@@ -1,0 +1,37 @@
+[
+  {
+    "name": "below-threshold",
+    "args": ["29999"],
+    "stdout": "3000\n",
+    "stderr": "",
+    "exitCode": 0
+  },
+  {
+    "name": "at-threshold",
+    "args": ["30000"],
+    "stdout": "0\n",
+    "stderr": "",
+    "exitCode": 0
+  },
+  {
+    "name": "negative",
+    "args": ["-1"],
+    "stdout": "",
+    "stderr": "subtotal must be a nonnegative i64 integer\n",
+    "exitCode": 2
+  },
+  {
+    "name": "missing-argument",
+    "args": [],
+    "stdout": "",
+    "stderr": "Usage: shipping-fee SUBTOTAL_WON\n",
+    "exitCode": 2
+  },
+  {
+    "name": "above-i64-max",
+    "args": ["9223372036854775808"],
+    "stdout": "",
+    "stderr": "subtotal must be a nonnegative i64 integer\n",
+    "exitCode": 2
+  }
+]

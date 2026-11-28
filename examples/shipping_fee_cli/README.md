@@ -15,3 +15,12 @@ fairyc run --locked -- 30000
 ```
 
 The last two commands print `3000` and `0`, respectively.
+
+From the repository root, run the CLI cases on Windows MSVC or Linux GNU amd64:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestShippingFeeExampleCLI$'
+```
+
+The runner builds the locked example once, then checks the executable's exact
+stdout, stderr, and exit status for each row in [the case table](tests/cli-cases.json).
