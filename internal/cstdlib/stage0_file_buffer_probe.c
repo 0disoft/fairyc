@@ -72,7 +72,29 @@ int main(void) {
     assert(result.file_status == 1 && result.os_code != 0 && result.allocation_status == 0 && result.count == 0);
     assert(buffer.length == 9 && memcmp(buffer.block.data, "preabcdef", 9) == 0);
     assert(fy_std_file_position_v0(&file).position == 0);
+#ifndef _WIN32
+    const int write_fd = (int)(file.handle - (uintptr_t)1);
+    int fd_flags = fcntl(write_fd, F_GETFD);
+    assert(fd_flags != -1 && (fd_flags & FD_CLOEXEC) != 0);
+    struct fy_std_file_result_v0 write_result = fy_std_file_write_all_v0(&file, (const uint8_t *)"z", 1);
+    assert(write_result.status == 0 && write_result.count == 1);
+#endif
     assert(fy_std_file_close_v0(&file).status == 0);
+#ifndef _WIN32
+    assert(fcntl(write_fd, F_GETFD) == -1 && errno == EBADF);
+    options.read = 1;
+    options.write = 0;
+    assert(fy_std_file_open_v0(path, &options, &file).status == 0);
+    const int read_fd = (int)(file.handle - (uintptr_t)1);
+    fd_flags = fcntl(read_fd, F_GETFD);
+    assert(fd_flags != -1 && (fd_flags & FD_CLOEXEC) != 0);
+    uint8_t bytes[6];
+    struct fy_std_file_result_v0 read_result = fy_std_file_read_exact_v0(&file, bytes, sizeof bytes);
+    assert(read_result.status == 0 && read_result.count == sizeof bytes);
+    assert(memcmp(bytes, "zbcdef", sizeof bytes) == 0);
+    assert(fy_std_file_close_v0(&file).status == 0);
+    assert(fcntl(read_fd, F_GETFD) == -1 && errno == EBADF);
+#endif
     assert(fy_std_file_remove_v0(path).status == 0);
     assert(fy_std_buffer_drop_v0(&buffer) == 0);
     assert(fy_std_system_heap_probe_live_allocations_v0() == 0);

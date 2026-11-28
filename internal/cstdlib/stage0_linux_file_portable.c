@@ -188,7 +188,7 @@ struct fy_std_file_result_v0 fy_std_file_open_v0(
     (void)storage_length;
     int descriptor;
     do {
-        descriptor = open((const char *)path, flags, (mode_t)0666);
+        descriptor = open((const char *)path, flags | O_CLOEXEC, (mode_t)0666);
     } while (descriptor < 0 && errno == EINTR);
     if (descriptor < 0) {
         return fy_std_file_result_v0(FY_STD_FILE_IO_ERROR_V0, errno, 0);
