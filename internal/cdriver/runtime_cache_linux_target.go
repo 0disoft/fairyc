@@ -49,11 +49,6 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 	if err != nil {
 		return uncached()
 	}
-	// The snapshot is preprocessed C, not another source translation unit.
-	sourcePath = filepath.Join(directory, "runtime.i")
-	if err := os.WriteFile(sourcePath, []byte(preprocessed), 0o600); err != nil {
-		return uncached()
-	}
 	snapshotFlags := linuxRuntimeSnapshotFlags(toolchain.Name, flags)
 	key := (runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
 		CompilerDigest: sha256.Sum256(compiler), Target: string(toolchain.Target), Libc: toolchain.Libc,
@@ -68,7 +63,14 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 		return Artifact{}, err
 	}
 	var contents []byte
+	var snapshotWriteFailed bool
 	status, err := useRuntimeObject(store, key, func() ([]byte, error) {
+		// A .i file is already preprocessed and retains system-header markers.
+		sourcePath := filepath.Join(directory, "runtime.i")
+		if err := os.WriteFile(sourcePath, []byte(preprocessed), 0o600); err != nil {
+			snapshotWriteFailed = true
+			return nil, err
+		}
 		args := append(append([]string{}, snapshotFlags...), "-c", sourcePath, "-o", objectPath)
 		if _, err := runBounded(toolchain.Path, args...); err != nil {
 			return nil, fmt.Errorf("compile runtime: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
@@ -86,6 +88,9 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 		contents, err = readArtifact(executablePath)
 		return err
 	})
+	if snapshotWriteFailed {
+		return uncached()
+	}
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, RuntimeCache: status}, err
 }
 

@@ -38,13 +38,15 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 	if err != nil {
 		return uncached()
 	}
-	if err := os.WriteFile(path, []byte(snapshot), 0o600); err != nil {
-		return uncached()
-	}
 	identity.Source = sourceDigest(source)
 	identity.Preprocessed = sourceDigest(snapshot)
 	var artifact WindowsHostArtifact
+	var snapshotWriteFailed bool
 	status, err := useRuntimeObject(store, identity.unitKey(), func() ([]byte, error) {
+		if err := os.WriteFile(path, []byte(snapshot), 0o600); err != nil {
+			snapshotWriteFailed = true
+			return nil, err
+		}
 		args := append(append([]string{}, flags...), "/c", "unit.c", "/Fo:unit.obj")
 		if _, err := runWindowsHostCommand(toolchain.Path, toolchain.Environment, directory, args...); err != nil {
 			return nil, fmt.Errorf("compile generated unit: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
@@ -61,6 +63,9 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 			}})
 		return err
 	})
+	if snapshotWriteFailed {
+		return uncached()
+	}
 	artifact.UnitCache = status
 	return artifact, err
 }
