@@ -36,6 +36,7 @@ func verifyLinuxAtlasPack(t *testing.T, image string) {
 func checkLinuxAtlasPack(t *testing.T, artifact cdriver.NativeArtifact) {
 	t.Helper()
 	t.Run("atlas-pack", func(t *testing.T) {
+		t.Parallel()
 		image := filepath.Join(t.TempDir(), "fairyc")
 		if err := os.WriteFile(image, artifact.Artifact.Bytes, 0700); err != nil {
 			t.Fatal(err)

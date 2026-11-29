@@ -220,9 +220,11 @@ fn i32 cli_probe() {
 			checkLinuxFetch(t, artifact)
 			checkLinuxAtlasImpact(t, artifact)
 			checkLinuxAtlasMCP(t, artifact)
-			checkLinuxAtlasSymbols(t, artifact)
 			checkLinuxAtlasCalls(t, artifact)
-			checkLinuxAtlasPack(t, artifact)
+			t.Run("atlas", func(t *testing.T) {
+				checkLinuxAtlasSymbols(t, artifact)
+				checkLinuxAtlasPack(t, artifact)
+			})
 			checkLinuxAtlasEdit(t, artifact)
 			checkLinuxCEmission(t, toolchain, artifact)
 		})
