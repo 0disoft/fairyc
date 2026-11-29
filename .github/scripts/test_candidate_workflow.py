@@ -54,11 +54,7 @@ def step_script(step):
     return textwrap.dedent(re.search(r"^        run: \|\n((?:          .*\n)+)", block, re.M).group(1))
 
 
-def permits(job, event, candidate="", changes="success", route="full", cancelled=False, success=True):
-    expression = re.search(r"^    if: \$\{\{ (.+) \}\}$", job_block(job), re.M).group(1)
-    values = {"github.event_name": event, "inputs.candidate_sha": candidate,
-              "needs.changes.result": changes, "needs.changes.outputs.route": route,
-              "cancelled()": cancelled, "success()": success}
+def evaluate(expression, values):
     for name, value in values.items():
         expression = expression.replace(name, repr(value))
     expression = re.sub(r"!(?!=)", " not ", expression).replace("&&", " and ").replace("||", " or ").strip()
@@ -68,6 +64,27 @@ def permits(job, event, candidate="", changes="success", route="full", cancelled
     if any(not isinstance(node, allowed) for node in ast.walk(tree)):
         raise ValueError("Unsupported workflow predicate in local test")
     return eval(compile(tree, "<workflow predicate>", "eval"), {"__builtins__": {}})
+
+
+def permits(job, event, candidate="", changes="success", route="full", cancelled=False,
+            validate="success", smoke="success", cli="success", parser="success"):
+    expression = re.search(r"^    if: (?:>-\n +)?\$\{\{ (.*?) \}\}$",
+                           job_block(job), re.M | re.S).group(1)
+    return evaluate(" ".join(expression.split()), {
+        "github.event_name": event, "inputs.candidate_sha": candidate,
+        "needs.changes.result": changes, "needs.changes.outputs.route": route,
+        "needs.validate.result": validate, "needs.windows-native.result": smoke,
+        "needs.windows-cli.result": cli, "needs.windows-parser.result": parser,
+        "cancelled()": cancelled,
+    })
+
+
+def frontend_platforms(route, changes="success"):
+    expression = re.search(r"^        os: \$\{\{ fromJSON\((.+)\) \}\}$",
+                           job_block("validate"), re.M).group(1)
+    return json.loads(evaluate(expression, {
+        "needs.changes.result": changes, "needs.changes.outputs.route": route,
+    }))
 
 
 class CandidateRouting(unittest.TestCase):
@@ -88,12 +105,38 @@ class CandidateRouting(unittest.TestCase):
             self.assertTrue(permits(job, "push", changes="failure", route=""))
             self.assertTrue(permits(job, "push", route=""))
             self.assertFalse(permits(job, "workflow_dispatch", "1" * 40, cancelled=True))
+        self.assertEqual(frontend_platforms("full"), ["ubuntu-latest", "windows-latest"])
+        self.assertEqual(frontend_platforms("", changes="failure"), ["ubuntu-latest", "windows-latest"])
+        self.assertTrue(permits("native-c", "push", changes="failure", route=""))
+
+    def test_ordinary_push_and_pull_request_run_smoke_and_both_linux_checks(self):
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                enabled = {job for job in (*self.compiler_jobs, "windows-preview", "native-c")
+                           if permits(job, event, route="windows-smoke", cli="skipped", parser="skipped")}
+                self.assertEqual(enabled, {"validate", "windows-native", "native-c"})
+        self.assertEqual(frontend_platforms("windows-smoke"), ["ubuntu-latest"])
+
+    def test_differential_requires_success_or_intentional_windows_suite_skips(self):
+        needs = re.search(r"^    needs: \[(.+)\]$", job_block("native-c"), re.M).group(1)
+        self.assertEqual(set(needs.split(", ")),
+                         {"changes", "validate", "windows-native", "windows-cli", "windows-parser"})
+        for route, suites in (("full", "success"), ("windows-smoke", "skipped")):
+            results = {"route": route, "cli": suites, "parser": suites}
+            for job in ("validate", "smoke", "cli", "parser"):
+                with self.subTest(route=route, dependency=job):
+                    self.assertFalse(permits("native-c", "push", **{**results, job: "failure"}))
+            self.assertFalse(permits("native-c", "push", cancelled=True, **results))
+        self.assertFalse(permits("native-c", "push", cli="skipped", parser="skipped"))
+        self.assertFalse(permits("native-c", "push", changes="failure",
+                                 route="windows-smoke", cli="skipped", parser="skipped"))
 
     def test_preview_only_and_docs_only_skip_compiler_and_linux_differential(self):
         for route in ("docs", "windows-preview"):
             for job in self.compiler_jobs:
                 self.assertFalse(permits(job, "push", route=route))
-            self.assertFalse(permits("native-c", "push", route=route, success=False))
+            self.assertFalse(permits("native-c", "push", route=route, validate="skipped",
+                                     smoke="skipped", cli="skipped", parser="skipped"))
             self.assertEqual(permits("windows-preview", "push", route=route), route == "windows-preview")
         self.assertFalse(permits("windows-preview", "push", changes="failure", route="windows-preview"))
         self.assertFalse(permits("windows-preview", "push", route="windows-preview", cancelled=True))

@@ -69,6 +69,35 @@ class GitDiffRouting(unittest.TestCase):
         self.assertEqual(self.push(self.base, head), "docs")
         self.assertEqual(self.pull_request(self.base, head), "docs")
 
+    def test_regular_sources_examples_and_linux_only_changes_use_smoke(self):
+        for name in (
+            "internal/compiler/check.go", "internal/languageserver/server.go",
+            "examples/shipping_fee_cli/src/main.fy", "spec/grammar/stage0.ebnf",
+            "internal/cstdlib/stage0_linux_file_portable.c", ".github/scripts/setup_linux_toolchain.sh",
+        ):
+            with self.subTest(name=name):
+                self.git("checkout", "--detach", self.base)
+                self.write(name, "Ordinary compiler input\n")
+                head = self.commit()
+                self.assertEqual(self.push(self.base, head), "windows-smoke")
+                self.assertEqual(self.pull_request(self.base, head), "windows-smoke")
+
+    def test_windows_build_runtime_shared_native_and_packaging_use_full(self):
+        for name in (
+            "internal/windowsbuild/plan.go", "internal/cdriver/windows_project_compile.go",
+            "internal/cli/build_publication.go", "internal/cbackend/runtime.go",
+            "internal/cruntime/stage0_scalar.c", "internal/sdkstdlib/sources/std/fs.fy",
+            "templates/win32_desktop/package_release.py", "internal/durablefile/replace_windows.go",
+            "tools/starter-smoke.mjs", "docs/ops/windows-preview-README.txt",
+            "THIRD_PARTY_NOTICES.md", ".github/workflows/frontend.yml", "go.mod",
+        ):
+            with self.subTest(name=name):
+                self.git("checkout", "--detach", self.base)
+                self.write(name, "Windows validation input\n")
+                head = self.commit()
+                self.assertEqual(self.push(self.base, head), "full")
+                self.assertEqual(self.pull_request(self.base, head), "full")
+
     def test_preview_verifier_with_docs_routes_push_and_pull_request_to_preview(self):
         self.write(PREVIEW_VERIFIER, "Initial verifier\n")
         base = self.commit()
@@ -114,7 +143,7 @@ class GitDiffRouting(unittest.TestCase):
         self.assertEqual(self.push(base, self.commit()), "full")
 
     def test_complete_push_not_just_latest_commit_or_first_300_files(self):
-        self.write("internal/compiler/change.go", "package compiler\n")
+        self.write("internal/cdriver/windows_project_compile.go", "package cdriver\n")
         self.commit()
         for number in range(301):
             self.write(f"docs/page-{number:03}.md", "Documentation\n")
@@ -126,6 +155,14 @@ class GitDiffRouting(unittest.TestCase):
         base = self.commit()
         self.git("mv", "internal/input.go", "README.md.old")
         self.git("mv", "README.md.old", "docs-moved.md")
+        self.assertEqual(self.push(base, self.commit()), "windows-smoke")
+
+    def test_removing_windows_source_from_mixed_diff_still_uses_full(self):
+        windows_source = "internal/windowsbuild/plan.go"
+        self.write(windows_source, "package windowsbuild\n")
+        base = self.commit()
+        self.git("rm", windows_source)
+        self.write("internal/compiler/check.go", "package compiler\n")
         self.assertEqual(self.push(base, self.commit()), "full")
 
     def test_pr_uses_merge_base_not_unrelated_base_branch_changes(self):

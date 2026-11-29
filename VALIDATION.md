@@ -50,14 +50,20 @@ download and verify the public preview.4 ZIP, require all 15 process checks, and
 corrupted copy is rejected before extraction or execution. Compiler jobs, including
 the Windows CLI shards and Linux C differential, are skipped on this route.
 
-Other paths, including fixture JSON, grammar, source, dependency files, and workflows,
-retain the full compiler checks. Routing changes without a preview script change and removal
-of either preview script also take the full route.
+Ordinary code, grammar, fixture, and example changes run Ubuntu Go frontend, Windows native
+target smoke, and Linux C differential. The Windows core Go suite, 12 CLI shards, and four
+candidate proof groups are reserved for the full route.
 
-The check reads the complete push diff or PR merge-base diff, including removed paths. Empty
-diffs, new branches, tags, missing history, and failed path classification run compiler checks.
-Manual Frontend runs without `candidate_sha` also execute the full checks. The scheduled/manual Measurements workflow
-keeps its existing triggers.
+Windows build, runtime, SDK, and packaging inputs take the full route, including shared C
+backend and native sources. The path rules in `.github/scripts/ci_changes.py` also send Go
+dependency and Frontend CI routing changes to the full route. Removing a public preview
+verification script or mixing its update with compiler inputs takes the full route.
+
+The classifier reads the complete push diff or PR merge-base diff, including removed paths.
+Tags, empty diffs, new branches, missing history, and failed classification take the full
+route. Before publishing, run the full suite on the release candidate with an empty
+`candidate_sha` manual dispatch or a candidate tag. The Measurements workflow retains its
+scheduled and manual triggers.
 
 The Go frontend jobs allow 30 minutes, with a per-package test timeout of 25 minutes.
 The Windows core job runs the non-CLI packages. Twelve Windows CLI shards partition
@@ -111,11 +117,14 @@ This adds no runner, native invocation, binary upload or Linux job. Configuratio
 validation do not constitute a hosted same-commit pass; that still requires an authorized push
 or exact-candidate dispatch after the workflow and commit are available remotely.
 The concurrency key includes the candidate SHA, so dispatches for different candidates do not
-cancel each other. Push, pull-request and empty-input manual runs keep the existing full path.
+cancel each other.
 An exact-candidate dispatch is not a replacement for full CI and does not establish the complete
 Go and Linux validation results.
 
-The existing `native-c` job uses `ubuntu-24.04` and provisions the
+On the ordinary route, Linux C differential waits for Ubuntu Go frontend and Windows native
+smoke to pass and accepts the intentional skips of the Windows CLI and candidate proof suites.
+On the full route it still requires all compiler jobs to pass. The `native-c` job uses
+`ubuntu-24.04` and provisions the
 [reference Linux toolchain](docs/abi/linux-toolchain-v0.md) with
 `.github/scripts/setup_linux_toolchain.sh`. Only missing compiler, development, linker, and sanitizer
 packages are installed; GCC 13 and Clang 18 are exposed through a job-local PATH directory.

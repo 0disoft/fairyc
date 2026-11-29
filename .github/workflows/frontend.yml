@@ -53,9 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
+        os: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.route == 'windows-smoke' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -95,7 +93,7 @@ jobs:
   windows-cli:
     name: Windows Go CLI (shard ${{ matrix.shard }})
     needs: changes
-    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview')) }}
+    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview' && needs.changes.outputs.route != 'windows-smoke')) }}
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
@@ -209,11 +207,11 @@ jobs:
   windows-parser:
     name: Windows candidate proof (${{ matrix.group }})
     needs: changes
-    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview')) }}
+    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview' && needs.changes.outputs.route != 'windows-smoke')) }}
     runs-on: windows-latest
     # Give the full lexer corpus its package timeout plus setup and cleanup.
     timeout-minutes: ${{ matrix.group == 'lexer' && 17 || 10 }}
-    # All groups remain required by native-c. Separate runners avoid shared
+    # All groups remain required by native-c on the full route. Separate runners avoid shared
     # native-build state; verbose output preserves the active test on timeout.
     strategy:
       fail-fast: false
@@ -240,9 +238,14 @@ jobs:
 
   native-c:
     name: C differential (Linux)
-    # Compiler dependencies are intentionally skipped for docs and preview-only routes.
-    if: ${{ success() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') }}
-    needs: [validate, windows-cli, windows-native, windows-parser]
+    needs: [changes, validate, windows-cli, windows-native, windows-parser]
+    # Only a successful smoke classification permits the two Windows suites to be skipped.
+    if: >-
+      ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '')
+          && needs.validate.result == 'success' && needs.windows-native.result == 'success'
+          && ((needs.windows-cli.result == 'success' && needs.windows-parser.result == 'success')
+              || (needs.changes.result == 'success' && needs.changes.outputs.route == 'windows-smoke'
+                  && needs.windows-cli.result == 'skipped' && needs.windows-parser.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

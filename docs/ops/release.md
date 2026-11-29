@@ -178,6 +178,10 @@ Run CI on the candidate revision itself before publishing its retained ZIP. A pu
 tip includes later documentation commits runs CI on that newer tip and does not by itself
 supply an exact-candidate workflow result. No workflow was dispatched during this check.
 
+For full release validation, use a tag pointing to the candidate or dispatch Frontend on a
+branch at the candidate revision with `candidate_sha` empty. Confirm the completed run's
+source revision and the Windows and Linux job results before publishing.
+
 ## Exact-candidate dispatch
 
 `frontend.yml` now has an optional `workflow_dispatch` input, `candidate_sha`. Use a full
