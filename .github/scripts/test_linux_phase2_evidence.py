@@ -77,6 +77,39 @@ class LinuxPhase2Evidence(unittest.TestCase):
         self.assertIn("bad assertion", output)
         self.assertNotIn("noise", output)
 
+    def test_ranks_twenty_test_and_subtest_results_from_the_whole_stream(self):
+        items = [
+            {"Package": "example/suite", "Test": f"TestCase/{i}", "Action": "pass", "Elapsed": i}
+            for i in range(25)
+        ]
+        items += [
+            {"Package": "example/suite", "Test": "TestCase", "Action": "pass", "Elapsed": 30},
+            {"Package": "example/peer", "Test": "TestCase/24", "Action": "skip", "Elapsed": 24},
+            {"Package": "example/suite", "Action": "pass", "Elapsed": 120},
+            {"Package": "example/suite", "Test": "TestIncomplete", "Action": "run", "Elapsed": 120},
+        ]
+        report, output = self.run_events(items + events())
+        self.assertTrue(report["complete"])
+        self.assertEqual(len(report["passedCases"]), 40)
+        self.assertEqual(output.splitlines()[:-1], [
+            "Slowest Go tests (up to 20, including subtests):",
+            "  30s pass example/suite::TestCase",
+            "  24s skip example/peer::TestCase/24",
+            *[f"  {i}s pass example/suite::TestCase/{i}" for i in range(24, 6, -1)],
+        ])
+        self.assertEqual(json.loads(output.splitlines()[-1]), report)
+
+    def test_reports_failure_timing_and_ignores_invalid_timing_metadata(self):
+        items = [
+            {"Package": "example/suite", "Test": "TestBad/subtest", "Action": "fail", "Elapsed": 3.5},
+            {"Package": "example/suite", "Test": "TestInvalid", "Action": "pass", "Elapsed": "99"},
+        ]
+        report, output = self.run_events(events() + items)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["errors"], ["failed: example/suite::TestBad/subtest"])
+        self.assertIn("3.5s fail example/suite::TestBad/subtest", output)
+        self.assertNotIn("TestInvalid", output)
+
     def test_package_failure_names_only_unfinished_running_tests(self):
         package = "example/timeout"
         items = [

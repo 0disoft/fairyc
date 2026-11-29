@@ -2,7 +2,9 @@
 
 import json
 import sys
+from bisect import insort
 from collections import defaultdict, deque
+from math import inf
 
 
 ROOTS = {
@@ -23,12 +25,14 @@ CASES = {
     for compiler in ("gcc", "clang")
     for profile in ("low", "optimized")
 }
+TIMING_LIMIT = 20
 
 
 def collect(lines, output=sys.stdout):
     passed, skipped, errors = set(), set(), []
     tails = defaultdict(lambda: deque(maxlen=80))
     running = defaultdict(set)
+    slowest = []
     for line in lines:
         try:
             event = json.loads(line)
@@ -68,6 +72,16 @@ def collect(lines, output=sys.stdout):
             passed.add(key)
         if action in ("pass", "skip", "fail"):
             tails.pop(key, None)
+            elapsed = event.get("Elapsed")
+            if test and type(elapsed) in (int, float) and 0 <= elapsed < inf:
+                insort(slowest, (-elapsed, package, test, action))
+                if len(slowest) > TIMING_LIMIT:
+                    slowest.pop()
+    if slowest:
+        print(f"Slowest Go tests (up to {TIMING_LIMIT}, including subtests):", file=output)
+        for duration, package, test, action in slowest:
+            print(f"  {-duration}s {action} {package}::{test}", file=output)
+
     missing = (ROOTS | CASES) - passed
     report = {
         "schema": "fairyc.phase2-linux-evidence/v5",

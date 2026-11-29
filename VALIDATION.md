@@ -134,6 +134,8 @@ headers, linking, startup, and sanitizers; version preflight is not a replacemen
 The Linux Go suite runs exactly once, with `go test -mod=readonly -count=1 -timeout 25m -json ./...` piped
 into `python3 -B .github/scripts/linux_phase2_evidence.py`, which streams selected test output,
 package summaries and failures. If a package fails with tests still running, the log names them.
+The same stream supplies a log ranking of up to 20 completed tests and subtests by Go's
+`Elapsed` value. Parent and subtest durations can overlap.
 The validator emits `fairyc.phase2-linux-evidence/v5` and marks a
 run complete only when `TestLinuxFileProgressNative`, `TestSystemHeapOOMNative`,
 `TestLinuxPreparedPublication`, `TestBytesEqualExecution`, `TestBytesCompareExecution`,
