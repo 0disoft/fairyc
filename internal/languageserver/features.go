@@ -147,8 +147,12 @@ func blockSymbols(b *ast.Block, pos int, add func(string, int, string)) {
 		if stmt.Span.StartByte >= pos {
 			break
 		}
-		if stmt.Binding != nil && stmt.Span.EndByte <= pos {
-			add(stmt.Binding.Name, 6, "local")
+		if binding := stmt.Binding; binding != nil {
+			if stmt.Span.EndByte <= pos {
+				add(binding.Name, 6, "local")
+			} else {
+				expressionSymbols(binding.Expression, pos, add)
+			}
 		}
 		if stmt.For != nil && stmt.For.Span.StartByte <= pos && pos <= stmt.For.Span.EndByte {
 			if init := stmt.For.Initializer; init != nil && init.Binding != nil {

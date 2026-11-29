@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,6 +69,53 @@ func send(t *testing.T, s *server, id int, method string, p any) {
 		t.Fatal(err)
 	}
 }
+
+func TestCompletionFindsLocalsInBindingInitializer(t *testing.T) {
+	root, filename := editorFixture(t)
+	uri := fileURI(filename)
+	var out bytes.Buffer
+	s := server{out: &out, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+	const input = `module main;
+fn i32 main() {
+    let i32 result = if (true) {
+        let i32 inner = 42;
+        inner
+    } else { 0 };
+    return result;
+}
+`
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{
+		"uri": uri, "languageId": "fairyc", "version": 1, "text": input,
+	}})
+	if !s.docs[uri].View.clean {
+		t.Fatalf("fixture has diagnostics: %+v", s.docs[uri].View.diagnostics)
+	}
+	query := func(offset int, name string) bool {
+		t.Helper()
+		out.Reset()
+		send(t, &s, 2, "textDocument/completion", map[string]any{
+			"textDocument": documentID{URI: uri},
+			"position":     bytePosition([]byte(input), offset),
+		})
+		var items []Completion
+		if err := json.Unmarshal(editorResult(t, &out), &items); err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(items, func(item Completion) bool { return item.Label == name })
+	}
+	inside := strings.LastIndex(input, "inner")
+	if !query(inside+2, "inner") {
+		t.Fatal("completion omitted a local in the binding initializer")
+	}
+	if query(inside, "result") {
+		t.Fatal("completion exposed the binding inside its own initializer")
+	}
+	if query(strings.Index(input, "return result"), "inner") {
+		t.Fatal("completion exposed the initializer local outside its scope")
+	}
+}
+
 func TestUnsavedDiagnosticsDefinitionCompletionAndVersions(t *testing.T) {
 	root, filename := editorFixture(t)
 	uri := fileURI(filename)
