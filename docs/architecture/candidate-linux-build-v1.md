@@ -281,6 +281,14 @@ gave the following elapsed times, including linking:
 
 With four workers, `part_22.c` started within 35 seconds on both compilers.
 
+On the same host, the four-worker driver passed the isolated
+`TestLinuxFileCLI/optimized` with GCC 13.4. At `56348ac1`, the complete
+`internal/cli` package passed in 1,787.8 seconds with GCC 15.2 as the
+default GCC, Go 1.27.4 and a 75-minute package test timeout. It reported
+635 top-level passes and 415 skips. Both Linux CLI profiles selected four
+workers. The separate native fixture run with GCC 15.2 and Clang 21.1.8
+passed 224 C executions, 112 sanitizer executions and 56 ABI probes.
+
 Host `MemAvailable: 0 kB` is a known zero budget: a larger remaining cgroup allowance
 cannot raise it. Invalid or overflowing KiB-to-byte conversions supply no host observation.
 
