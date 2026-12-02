@@ -40,6 +40,31 @@ func TestParseByteViewForPreservesHeaderAndSource(t *testing.T) {
 	}
 }
 
+func TestForInItemTypeBoundaries(t *testing.T) {
+	for _, typ := range []string{"(u8)", "((((((((u8))))))))", "a::b::c::d::e::f::g::h::i"} {
+		for _, tc := range []struct {
+			header string
+			kind   Kind
+		}{
+			{"let " + typ + " x in view", KindByteFor},
+			{"let " + typ + " x = y; ;", KindFor},
+		} {
+			input := "module main; fn void f() { for (" + tc.header + ") {} }"
+			tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+			if len(tree.Diagnostics) != 0 {
+				t.Fatalf("%s: %+v", tc.header, tree.Diagnostics)
+			}
+			found := false
+			for _, node := range tree.Nodes {
+				found = found || node.Kind == tc.kind
+			}
+			if !found {
+				t.Errorf("%s: missing %s", tc.header, tc.kind)
+			}
+		}
+	}
+}
+
 func TestParseByteViewForKeepsClassicInitializerDistinct(t *testing.T) {
 	input := "module main; fn i32 main() { for (let i32 index = 0; index < 2; index += 1) {} return 0; }"
 	tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())

@@ -223,21 +223,29 @@ func (p *parser) parseFor() NodeID {
 	return p.addNode(KindFor, start, []NodeID{init, condition, post, body}, "", "")
 }
 
-// A bounded header lookahead leaves every existing semicolon form on the
-// classic-for path. The wider type shapes are parsed for a useful semantic
-// rejection rather than accidentally becoming iterable types.
+// Parentheses in the item type do not end the loop header. Leave type
+// validation to parseType once the form of the loop is known.
 func (p *parser) looksLikeByteFor() bool {
 	if !p.at("let") {
 		return false
 	}
-	for offset := 1; offset <= 16; offset++ {
+	depth := 0
+	for offset := 1; p.budget.ChargeWork(1); offset++ {
 		switch p.peekText(offset) {
 		case "in":
-			return true
-		case "=", ";", ")", "":
+			return depth == 0
+		case "(":
+			depth++
+		case ")":
+			if depth == 0 {
+				return false
+			}
+			depth--
+		case "=", ";", "{", "}", "":
 			return false
 		}
 	}
+	p.emitExhausted()
 	return false
 }
 
