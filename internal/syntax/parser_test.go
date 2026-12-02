@@ -101,6 +101,30 @@ func TestResourceBodyAttributesRequireCleanup(t *testing.T) {
 	}
 }
 
+func TestClassicForRejectsBareExpressionsAndPreservesFollowingSource(t *testing.T) {
+	for _, header := range []string{"1; true; ", "; true; 1", "next(); ; ", "; ; next()"} {
+		input := "module main; fn void bad() { for (" + header + ") {} assert(true); } fn void kept() {}"
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0007" || tree.Diagnostics[0].Token != "=" {
+			t.Fatalf("%q: expected a missing assignment, got %+v", header, tree.Diagnostics)
+		}
+		var foundAssert, foundFunction bool
+		for _, n := range tree.Nodes {
+			switch n.Kind {
+			case KindAssert:
+				foundAssert = input[n.Span.StartByte:n.Span.EndByte] == "assert(true);"
+			case KindFunction:
+				if n.Text == "kept" {
+					foundFunction = n.Span.EndByte == len(input)
+				}
+			}
+		}
+		if !foundAssert || !foundFunction {
+			t.Fatalf("%q: recovery lost following source (assert=%v, kept=%v)", header, foundAssert, foundFunction)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")

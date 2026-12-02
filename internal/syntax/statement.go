@@ -273,7 +273,8 @@ func (p *parser) parseForClause(allowBinding bool) NodeID {
 		right := p.parseExpression(0, true)
 		return p.addNode(KindAssignment, start, []NodeID{left, right}, operator, "")
 	}
-	return p.addNode(KindExprStmt, start, []NodeID{left}, "", "")
+	p.expect("=")
+	return p.addNode(KindError, start, []NodeID{left}, "for assignment", "")
 }
 
 func (p *parser) matchAssignmentOperator() string {
