@@ -251,6 +251,23 @@ temp cleanup. Large splits use fresh objects/runtime C with no runtime-object ca
 small builds retain it. The companion's sequential `FYCPARTS1` route keeps its
 per-invocation 60-second limits.
 
+On 2026-12-02 the optimized `TestLinuxFileCLI` build at `571583fa` reached
+the shared deadline on WSL2 Ubuntu 26.04 (i5-11400F, 12 logical CPUs,
+`GOMAXPROCS=8`, approximately 14 GiB available). A diagnostic replay took
+the 28 generated C files, including support, and the 2,149,651-byte header
+from that run. It compiled them in numeric order with the driver's strict
+`-O2` flags, two workers, fresh objects and one final link. The replay ran to
+completion to measure work beyond the driver's deadline.
+
+| Compiler | Build and link | Start time of the slowest file | Compile time of that file | Link |
+| --- | ---: | ---: | ---: | ---: |
+| GCC 13.4 | 70.22 s | 62.64 s | 7.35 s | 0.24 s |
+| GCC 15.2 | 75.29 s | 66.72 s | 8.24 s | 0.33 s |
+
+In both runs the slowest file was `part_22.c`. Its start time, measured from
+materialization of the inputs, already exceeded the production deadline.
+Peak compiler-process RSS was 216.5 MiB and 227.4 MiB respectively.
+
 Host `MemAvailable: 0 kB` is a known zero budget: a larger remaining cgroup allowance
 cannot raise it. Invalid or overflowing KiB-to-byte conversions supply no host observation.
 
