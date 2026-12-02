@@ -244,8 +244,11 @@ All C files use the same strict flags:
 `-std=c11 -pedantic-errors -Wall -Wextra -Werror -fno-common`. Object linking
 omits C-only flags, avoiding Clang's unused-argument diagnostic.
 
-At most two workers compile, bounded by `GOMAXPROCS` and available memory:
-256 MiB reserved, 512 MiB per worker. Runtime C, all parts, and final link share one
+Up to four workers compile, bounded by the number of input files,
+`GOMAXPROCS` and available memory. The driver reserves 256 MiB and budgets
+512 MiB per worker, falling back to one worker on unknown or low memory.
+Three workers require 1,792 MiB available and four require 2,304 MiB.
+Runtime C, all parts, and final link share one
 60-second context. Failure cancels sibling process groups and joins workers before
 temp cleanup. Large splits use fresh objects/runtime C with no runtime-object cache;
 small builds retain it. The companion's sequential `FYCPARTS1` route keeps its
@@ -267,6 +270,16 @@ completion to measure work beyond the driver's deadline.
 In both runs the slowest file was `part_22.c`. Its start time, measured from
 materialization of the inputs, already exceeded the production deadline.
 Peak compiler-process RSS was 216.5 MiB and 227.4 MiB respectively.
+
+Replaying the same inputs twice per setting, with fresh objects on each run,
+gave the following elapsed times, including linking:
+
+| Compiler | Two workers | Four workers |
+| --- | --- | --- |
+| GCC 13.4 | 70.22 s, 69.35 s | 41.77 s, 39.97 s |
+| GCC 15.2 | 75.29 s, 73.47 s | 43.24 s, 43.23 s |
+
+With four workers, `part_22.c` started within 35 seconds on both compilers.
 
 Host `MemAvailable: 0 kB` is a known zero budget: a larger remaining cgroup allowance
 cannot raise it. Invalid or overflowing KiB-to-byte conversions supply no host observation.

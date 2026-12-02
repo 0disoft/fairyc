@@ -87,8 +87,10 @@ func TestCompileWorkerResourceCaps(t *testing.T) {
 		memory uint64
 		want   int
 	}{
-		{8, 0, 1}, {8, 256 << 20, 1}, {8, 1 << 30, 1}, {8, 4 << 30, 2}, {1, 4 << 30, 1},
+		{8, 0, 1}, {8, 256 << 20, 1}, {8, 1 << 30, 1}, {8, 4 << 30, 4}, {1, 4 << 30, 1},
 		{4, (1280 << 20) - 1, 1}, {4, 1280 << 20, 2}, {0, 4 << 30, 1},
+		{4, (1792 << 20) - 1, 2}, {4, 1792 << 20, 3},
+		{4, (2304 << 20) - 1, 3}, {4, 2304 << 20, 4}, {2, 4 << 30, 2},
 	} {
 		if got := linuxCompileWorkers(test.cpu, test.memory); got != test.want {
 			t.Fatalf("cpu=%d memory=%d: %d want %d", test.cpu, test.memory, got, test.want)

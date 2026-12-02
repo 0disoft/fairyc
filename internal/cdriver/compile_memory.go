@@ -14,7 +14,8 @@ func linuxCompileWorkers(cpus int, available uint64) int {
 	if available <= reserve {
 		return 1
 	}
-	return max(1, min(2, cpus, int(min(uint64(2), (available-reserve)/perWorker))))
+	memoryWorkers := min(uint64(4), (available-reserve)/perWorker)
+	return max(1, min(cpus, int(memoryWorkers)))
 }
 
 // Prefer currently available memory, including a container's remaining budget.

@@ -60,7 +60,7 @@ func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	flags := compilerArguments(profile, nil)
 	stats.GOMAXPROCS = runtime.GOMAXPROCS(0)
 	stats.AvailableMemoryBytes = availableCompileMemory()
-	stats.Workers = linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes)
+	stats.Workers = min(len(sources), linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes))
 	defer func() {
 		if err != nil {
 			err = &PartitionBuildError{Stats: stats, Err: err}

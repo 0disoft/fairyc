@@ -29,7 +29,7 @@ func TestLinuxPartitionedBuild(t *testing.T) {
 						t.Fatal(err)
 					}
 					stats := artifact.PartitionBuild
-					if stats == nil || stats.Workers != linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes) {
+					if stats == nil || stats.Workers != min(len(parts.Sources)+1, linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes)) {
 						t.Fatalf("missing or inconsistent compiler admission: %+v", stats)
 					}
 					t.Logf("partition resources: %+v", stats)
@@ -46,7 +46,7 @@ func TestLinuxPartitionedBuild(t *testing.T) {
 				t.Fatal("failed partition build published an image")
 			}
 			var failure *PartitionBuildError
-			if !errors.As(err, &failure) || failure.Stats.Workers < 1 || failure.Stats.Workers > 2 {
+			if !errors.As(err, &failure) || failure.Stats.Workers != min(len(broken.Sources)+1, linuxCompileWorkers(failure.Stats.GOMAXPROCS, failure.Stats.AvailableMemoryBytes)) {
 				t.Fatalf("failed build lost worker admission: %v", err)
 			}
 		})
