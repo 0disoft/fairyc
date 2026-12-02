@@ -5,6 +5,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/syntax"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 func TestWindowsFairyParserResources(t *testing.T) {
 	t.Run("cleanup attributes", testParserCleanupAttributes)
+	t.Run("resource attribute recovery", testParserResourceAttributeRecovery)
 	var p strings.Builder
 	p.WriteString("fn i32 main(){\n")
 	for _, decl := range []string{"resource R {}", "resource R {u8 x;}", "pub resource R {cleanup {}}", "@tag pub resource R {pub Box<u8> x;ref u8[] y;cleanup {/*empty*/}}"} {
@@ -52,6 +54,45 @@ var usize n=1024;while(n<=1025){
 }
 return 0;}`)
 	runParserProbe(t, p.String())
+}
+
+func testParserResourceAttributeRecovery(t *testing.T) {
+	var program strings.Builder
+	program.WriteString("fn i32 main() {\n")
+	for _, tc := range []struct {
+		body     string
+		problems int
+	}{
+		{"@tag i32 value;", 1},
+		{"@tag", 1},
+		{"@tag cleanup {}", 0},
+		{"i32 value; cleanup {}", 0},
+	} {
+		input := "module main; resource R { " + tc.body + " } pub fn i32 kept() { return 42; }"
+		parsed, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		if err != nil || parsed.Tree == nil || len(parsed.Tree.Diagnostics) != tc.problems || (parsed.AST == nil) != (tc.problems != 0) {
+			t.Fatalf("unexpected Go parser result for %q: %v", input, err)
+		}
+		root, _ := parsed.Tree.Node(parsed.Tree.Root)
+		last, ok := parsed.Tree.Node(root.Children[len(root.Children)-1])
+		if !ok || last.Kind != syntax.KindFunction || last.Text != "kept" || last.Span.EndByte != len(input) {
+			t.Fatalf("lost following function for %q: %+v", tc.body, last)
+		}
+		fmt.Fprintf(&program, `assert(switch(make(b%s)) {
+			case .ok(parsed): {
+				assert(syntax::problem_count(ref parsed) == %d && integrity::valid(ref parsed));
+				let usize count = syntax::declaration_count(ref parsed);
+				assert(count == %d);
+				let kept = syntax::declaration_at(ref parsed,count-1);
+				assert(kept.kind == 3 && kept.public && kept.name_start == %d && kept.name_end == %d && kept.end == %d);
+				0
+			}
+			case .err(_): { 1 }
+		} == 0);
+`, strconv.Quote(input), tc.problems, 3-tc.problems, last.NameSpan.StartByte, last.NameSpan.EndByte, last.Span.EndByte)
+	}
+	program.WriteString("return 0; }")
+	runParserProbe(t, program.String())
 }
 
 func testParserCleanupAttributes(t *testing.T) {
