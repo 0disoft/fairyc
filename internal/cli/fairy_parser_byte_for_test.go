@@ -31,6 +31,28 @@ func TestWindowsFairyParserByteFor(t *testing.T) {
  loop.second=0;assert(!integrity::valid_statement(ref parsed,loop,id));
  0}case .err(_):{1}};assert(r==0);}
 `, strconv.Quote(input), strings.Index(input, "for"), len(input)-1)
+	for _, typ := range []string{"(u8)", "((((((((u8))))))))", "a::b::c::d::e::f::g::h::i"} {
+		for _, tc := range []struct {
+			header string
+			kind   int
+		}{
+			{"let " + typ + " x in view", 18},
+			{"let " + typ + " x = y; ;", 14},
+		} {
+			input := "module main;fn void f(){for(" + tc.header + "){}}"
+			oracle, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+			if err != nil || oracle.AST == nil || len(oracle.Tree.Diagnostics) != 0 {
+				t.Fatalf("Go parser rejected %q: %v", tc.header, err)
+			}
+			fmt.Fprintf(&probe, `assert(switch(make(b%s)){case .ok(parsed):{
+				assert(syntax::problem_count(ref parsed)==0 && integrity::valid(ref parsed));
+				let block=syntax::statement_at(ref parsed,syntax::declaration_at(ref parsed,1).body);
+				let link=syntax::statement_at(ref parsed,block.first);
+				assert(syntax::statement_at(ref parsed,link.first).kind==%d);
+				0}case .err(_):{1}}==0);
+`, strconv.Quote(input), tc.kind)
+		}
+	}
 	for _, bad := range []string{
 		"for(let u8 byte in){}",
 		"for(let u8 byte in view {}",

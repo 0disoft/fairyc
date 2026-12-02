@@ -37,14 +37,17 @@ pub fn bool inferred_binding(ref scanner::Stream stream, usize index) {
 
 pub fn bool byte_for_header(ref scanner::Stream stream, usize index) {
     if (!word(stream,index,b"let")) { return false; }
-    var usize next = index;
-    var usize checked = 0;
-    while (checked < 16 && next < scanner::token_count(stream)) {
-        if (word(stream,next,b"in")) { return true; }
-        if (word(stream,next,b"=") || word(stream,next,b";") || word(stream,next,b")")) { return false; }
-        if (next + 1 >= scanner::token_count(stream)) { return false; }
+    var usize next = significant(stream,index + 1);
+    var usize depth = 0;
+    while (next + 1 < scanner::token_count(stream)) {
+        if (word(stream,next,b"in")) { return depth == 0; }
+        if (word(stream,next,b"=") || word(stream,next,b";") || word(stream,next,b"{") || word(stream,next,b"}")) { return false; }
+        if (word(stream,next,b"(")) { depth += 1; }
+        else if (word(stream,next,b")")) {
+            if (depth == 0) { return false; }
+            depth -= 1;
+        }
         next = significant(stream,next + 1);
-        checked += 1;
     }
     return false;
 }

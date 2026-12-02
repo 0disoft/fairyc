@@ -58,6 +58,19 @@ func TestWindowsFairyParserFor(t *testing.T) {
 		input := "module main;fn void bad(){" + body + "}fn void kept(){}"
 		fmt.Fprintf(&p, "{let i32 r=switch(make(b%s)){case .ok(parsed):{assert(syntax::problem_count(ref parsed)>0 && syntax::declaration_count(ref parsed)==2 && syntax::expression_count(ref parsed)==0 && syntax::entry_count(ref parsed)==0 && syntax::statement_count(ref parsed)==1 && integrity::valid(ref parsed));0}case .err(_):{1}};assert(r==0);}\n", strconv.Quote(input))
 	}
+	for _, header := range []string{"1; true;", "; true; 1"} {
+		input := "module main;fn void bad(){for(" + header + "){} assert(true);}fn void kept(){return;}"
+		oracle, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		if err != nil || oracle.Tree == nil || oracle.AST != nil || len(oracle.Tree.Diagnostics) != 1 {
+			t.Fatalf("unexpected Go recovery for %q: %v", header, err)
+		}
+		fmt.Fprintf(&p, `assert(switch(make(b%s)){case .ok(parsed):{
+			assert(syntax::problem_count(ref parsed)>0 && syntax::declaration_count(ref parsed)==2 && integrity::valid(ref parsed));
+			let kept=syntax::declaration_at(ref parsed,1);
+			assert(kept.kind==3 && kept.name_start==%d && kept.end==%d);
+			0}case .err(_):{1}}==0);
+`, strconv.Quote(input), strings.Index(input, "kept"), len(input))
+	}
 	p.WriteString(`
  var usize n=1023;while(n<=1024){
   var bytes::Buffer data=bytes::empty();discard bytes::append(ref mut data,b"module main;fn void f(){");
