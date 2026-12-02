@@ -88,7 +88,17 @@ func (p *parser) parseItem() NodeID {
 		children = append(children, p.parseAttribute())
 	}
 	p.match("pub")
-	unsafeItem := p.match("unsafe")
+	if p.at("unsafe") {
+		switch p.peekText(1) {
+		case "extern":
+			p.advance()
+			return p.parseForeignFunction(start, children)
+		case "fn":
+			p.advance()
+		default:
+			children = append(children, p.unexpected())
+		}
+	}
 	switch p.currentText() {
 	case "const":
 		return p.parseConst(start, children)
@@ -112,10 +122,6 @@ func (p *parser) parseItem() NodeID {
 		}
 	case "fn":
 		return p.parseFunction(start, children, false)
-	case "extern":
-		if unsafeItem {
-			return p.parseForeignFunction(start, children)
-		}
 	}
 	children = append(children, p.unexpected())
 	p.synchronize(";", "}")

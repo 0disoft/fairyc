@@ -54,6 +54,27 @@ func TestAttributeRejectsExpressionOnlyLiterals(t *testing.T) {
 	}
 }
 
+func TestUnsafeOnlyModifiesFunctions(t *testing.T) {
+	for _, decl := range []string{
+		"struct S {}", "const i32 x = 1;", "enum E { A; }",
+		"resource R { cleanup {} }", "state {}", "static_assert(true);",
+	} {
+		input := "module main; @tag pub unsafe " + decl
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		start := strings.Index(input, "unsafe")
+		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0008" ||
+			tree.Diagnostics[0].Span != (diagnostic.Span{StartByte: start, EndByte: start + len("unsafe")}) {
+			t.Errorf("%s: expected a diagnostic at unsafe, got %+v", decl, tree.Diagnostics)
+		}
+	}
+	for _, decl := range []string{"pub unsafe fn void f() {}", "unsafe extern C fn void f();"} {
+		tree := Parse(source.NewFile("main.fy", []byte("module main; "+decl)), source.DefaultLimits())
+		if len(tree.Diagnostics) != 0 {
+			t.Errorf("%s: %+v", decl, tree.Diagnostics)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")
