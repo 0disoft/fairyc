@@ -25,6 +25,23 @@ func TestNestedTypeArgumentTrailingComma(t *testing.T) {
 	}
 }
 
+func TestRejectEmptyTypeArguments(t *testing.T) {
+	for _, body := range []string{
+		"fn void f(i32<> value) {}",
+		"fn void f(Option<Option<>> value) {}",
+		"fn void f() { discard identity<>(1); }",
+		"fn void f() { let value = Cell<> { .value = 1 }; }",
+	} {
+		input := "module main; " + body
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		want := strings.Index(input, "<>") + 1
+		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0007" ||
+			tree.Diagnostics[0].Token != "type" || tree.Diagnostics[0].Span != (diagnostic.Span{StartByte: want, EndByte: want}) {
+			t.Errorf("%s: expected a missing type at %d, got %+v", body, want, tree.Diagnostics)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")

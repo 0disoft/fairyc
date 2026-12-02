@@ -44,7 +44,7 @@ func (p *parser) explicitTypeArgumentsAhead(left NodeID, continuation string) bo
 			return false
 		}
 		if depth <= 0 {
-			return depth == 0 && offset > 1 && p.peekText(offset+1) == continuation
+			return depth == 0 && offset > 0 && p.peekText(offset+1) == continuation
 		}
 	}
 	return false
@@ -53,6 +53,9 @@ func (p *parser) explicitTypeArgumentsAhead(left NodeID, continuation string) bo
 func (p *parser) parseTypeArguments() []NodeID {
 	p.expect("<")
 	var arguments []NodeID
+	if p.at(">") || p.at(">>") {
+		p.expect("type")
+	}
 	for !p.at(">") && !p.at(">>") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 		arguments = append(arguments, p.parseType())
 		if !p.match(",") {
