@@ -10,6 +10,21 @@ import (
 	"github.com/0disoft/fairyc/internal/source"
 )
 
+func TestNestedTypeArgumentTrailingComma(t *testing.T) {
+	for _, body := range []string{
+		"fn void f(Option<Option<i32,>> value) {}",
+		"fn void f(Option<Option<i32,> > value) {}",
+		"fn void f() { discard identity<Option<i32,>>(1); }",
+		"fn void f() { let value = Cell<Option<i32,>> { .value = 1 }; }",
+	} {
+		file := source.NewFile("main.fy", []byte("module main; " + body))
+		tree := Parse(file, source.DefaultLimits())
+		if len(tree.Diagnostics) != 0 {
+			t.Errorf("%s: %+v", body, tree.Diagnostics)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")

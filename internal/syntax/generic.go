@@ -53,7 +53,7 @@ func (p *parser) explicitTypeArgumentsAhead(left NodeID, continuation string) bo
 func (p *parser) parseTypeArguments() []NodeID {
 	p.expect("<")
 	var arguments []NodeID
-	for !p.at(">") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
+	for !p.at(">") && !p.at(">>") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 		arguments = append(arguments, p.parseType())
 		if !p.match(",") {
 			break

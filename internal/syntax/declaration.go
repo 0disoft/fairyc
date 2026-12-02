@@ -563,14 +563,8 @@ func (p *parser) parseType() NodeID {
 	default:
 		pathID, _, _ := p.pathNode()
 		children := []NodeID{pathID}
-		if p.match("<") {
-			for !p.at(">") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
-				children = append(children, p.parseType())
-				if !p.match(",") {
-					break
-				}
-			}
-			p.expectTypeClose()
+		if p.at("<") {
+			children = append(children, p.parseTypeArguments()...)
 		}
 		result = p.addTypeNode(start, children, TypeFormNamed)
 	}
