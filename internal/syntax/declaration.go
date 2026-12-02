@@ -242,6 +242,7 @@ func (p *parser) parseResource(start int, leading []NodeID) NodeID {
 			break
 		}
 		if p.at("@") {
+			attributeStart := p.currentFullIndex()
 			attributes := make([]NodeID, 0, 2)
 			for p.at("@") && !p.budget.Exhausted() {
 				attributes = append(attributes, p.parseAttribute())
@@ -250,7 +251,8 @@ func (p *parser) parseResource(start int, leading []NodeID) NodeID {
 				children = append(children, p.parseCleanup(attributes))
 				break
 			}
-			children = append(children, attributes...)
+			p.expect("cleanup")
+			children = append(children, p.addNode(KindError, attributeStart, attributes, "cleanup attributes", ""))
 			continue
 		}
 		if p.acceptsPreviousRevision() && p.at("drop") {

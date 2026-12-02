@@ -75,6 +75,32 @@ func TestUnsafeOnlyModifiesFunctions(t *testing.T) {
 	}
 }
 
+func TestResourceBodyAttributesRequireCleanup(t *testing.T) {
+	for _, tc := range []struct {
+		body    string
+		missing bool
+	}{
+		{"@tag i32 value;", true},
+		{"@tag", true},
+		{"i32 value; @ns::tag(1) @other", true},
+		{"@tag cleanup {}", false},
+		{"i32 value; cleanup {}", false},
+		{"i32 value; @ns::tag(1) @other cleanup {}", false},
+	} {
+		input := "module main; resource R { " + tc.body + " }"
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		if !tc.missing {
+			if len(tree.Diagnostics) != 0 {
+				t.Errorf("%q: unexpected diagnostics: %+v", tc.body, tree.Diagnostics)
+			}
+			continue
+		}
+		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0007" || tree.Diagnostics[0].Token != "cleanup" {
+			t.Errorf("%q: expected a missing cleanup diagnostic, got %+v", tc.body, tree.Diagnostics)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")
