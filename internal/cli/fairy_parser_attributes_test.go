@@ -50,6 +50,9 @@ func TestWindowsFairyParserAttributes(t *testing.T) {
 	for _, bad := range []string{
 		"@bad(,1) fn void bad() {}",
 		"@bad(true) fn void bad() {}",
+		"@bad(false) fn void bad() {}",
+		"@bad(null) fn void bad() {}",
+		"@bad(3.5) fn void bad() {}",
 		"@bad(x x) fn void bad() {}",
 		"@ns:: fn void bad() {}",
 		"@bad fn void bad() { let x = ; }",
@@ -58,9 +61,7 @@ func TestWindowsFairyParserAttributes(t *testing.T) {
 	} {
 		input := "module main; " + bad + " @kept fn void kept() {}"
 		oracle, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
-		// Boolean expressions remain outside the attribute argument grammar.
-		normativeOnly := strings.HasPrefix(bad, "@bad(true)")
-		if err != nil || oracle.Tree == nil || (!normativeOnly && len(oracle.Tree.Diagnostics) == 0) {
+		if err != nil || oracle.Tree == nil || len(oracle.Tree.Diagnostics) == 0 {
 			t.Fatalf("invalid attribute oracle %q: %v", bad, err)
 		}
 		fmt.Fprintf(&p, "{ let i32 result = switch(make(b%s)) { case .ok(parsed): { assert(syntax::problem_count(ref parsed) == 1 && syntax::declaration_count(ref parsed) == 2 && syntax::attribute_count(ref parsed) == 1); let syntax::Declaration d = syntax::declaration_at(ref parsed,1); assert(d.attribute_start == 0 && d.attribute_count == 1 && d.name_start == %d); assert(syntax::attribute_at(ref parsed,0).argument_start == 0 && syntax::attribute_at(ref parsed,0).argument_count == 0); 0 } case .err(_): { 1 } }; assert(result == 0); }\n", strconv.Quote(input), strings.LastIndex(input, "kept()"))

@@ -17,7 +17,7 @@ func TestNestedTypeArgumentTrailingComma(t *testing.T) {
 		"fn void f() { discard identity<Option<i32,>>(1); }",
 		"fn void f() { let value = Cell<Option<i32,>> { .value = 1 }; }",
 	} {
-		file := source.NewFile("main.fy", []byte("module main; " + body))
+		file := source.NewFile("main.fy", []byte("module main; "+body))
 		tree := Parse(file, source.DefaultLimits())
 		if len(tree.Diagnostics) != 0 {
 			t.Errorf("%s: %+v", body, tree.Diagnostics)
@@ -38,6 +38,18 @@ func TestRejectEmptyTypeArguments(t *testing.T) {
 		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0007" ||
 			tree.Diagnostics[0].Token != "type" || tree.Diagnostics[0].Span != (diagnostic.Span{StartByte: want, EndByte: want}) {
 			t.Errorf("%s: expected a missing type at %d, got %+v", body, want, tree.Diagnostics)
+		}
+	}
+}
+
+func TestAttributeRejectsExpressionOnlyLiterals(t *testing.T) {
+	for _, literal := range []string{"true", "false", "null", "3.5"} {
+		input := "module main; @tag(1, " + literal + ", name) fn void f() {}"
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		start := strings.Index(input, literal)
+		if len(tree.Diagnostics) != 1 || tree.Diagnostics[0].Code != "E0008" ||
+			tree.Diagnostics[0].Span != (diagnostic.Span{StartByte: start, EndByte: start + len(literal)}) {
+			t.Errorf("%s: expected one unexpected-token diagnostic, got %+v", literal, tree.Diagnostics)
 		}
 	}
 }

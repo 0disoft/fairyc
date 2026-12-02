@@ -159,9 +159,10 @@ func (p *parser) parseAttribute() NodeID {
 	children := []NodeID{pathID}
 	if p.match("(") {
 		for !p.at(")") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
-			if isLiteralToken(p.current(), p.currentText()) {
+			switch p.current().Kind {
+			case lexer.Integer, lexer.String, lexer.ByteString, lexer.CString:
 				children = append(children, p.parseLiteral())
-			} else {
+			default:
 				argument, _, _ := p.pathNode()
 				children = append(children, argument)
 			}
