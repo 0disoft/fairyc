@@ -61,7 +61,9 @@ terminates the session.
 - Quick fixes for isolated missing or skipped punctuation reported by the
   parser. The server checks the resulting syntax at the current document
   version. A deletion must also preserve all other significant tokens and
-  comments. Clients need code action literals and versioned workspace edits.
+  comments. For a missing semicolon, an empty client diagnostic list can use the
+  server's single current diagnostic within the requested range. Clients need
+  code action literals and versioned workspace edits.
 - Rename for local bindings, function and method parameters, plain functions,
   owner-qualified callables, plain struct/resource fields and plain enum
   variants and payload fields across the current checked workspace.

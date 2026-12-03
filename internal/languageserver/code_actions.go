@@ -116,7 +116,12 @@ func (s *server) codeActions(d *document, start, end int, requested codeActionCo
 	matches := func(diag lspDiagnostic) bool {
 		return diag.Code == fix.diagnostic.Code && diag.Range == r
 	}
-	if !slices.ContainsFunc(requested.Diagnostics, matches) {
+	confirmed := slices.ContainsFunc(requested.Diagnostics, matches)
+	if len(requested.Diagnostics) == 0 && fix.replacement == ";" {
+		current := d.View.diagnostics[fix.path]
+		confirmed = len(current) == 1 && matches(current[0])
+	}
+	if !confirmed {
 		return empty, nil
 	}
 	text := make([]byte, 0, size)

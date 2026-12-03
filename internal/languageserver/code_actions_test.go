@@ -38,13 +38,13 @@ func TestCodeActionInsertsVerifiedTokenWithDocumentVersion(t *testing.T) {
 		t.Fatalf("expected a single missing-token diagnostic: %s", &out)
 	}
 	diagnostics := d.View.diagnostics[path]
-	query := func(only []string) []codeAction {
+	query := func(only []string, requestRange Range, clientDiagnostics []lspDiagnostic) []codeAction {
 		t.Helper()
 		out.Reset()
 		send(t, &s, 2, "textDocument/codeAction", map[string]any{
 			"textDocument": documentID{URI: uri},
-			"range":        diagnostics[0].Range,
-			"context":      codeActionContext{Diagnostics: diagnostics, Only: only},
+			"range":        requestRange,
+			"context":      codeActionContext{Diagnostics: clientDiagnostics, Only: only},
 		})
 		var actions []codeAction
 		if err := json.Unmarshal(editorResult(t, &out), &actions); err != nil || actions == nil {
@@ -52,10 +52,22 @@ func TestCodeActionInsertsVerifiedTokenWithDocumentVersion(t *testing.T) {
 		}
 		return actions
 	}
-	if actions := query([]string{"refactor"}); len(actions) != 0 {
+	at := diagnostics[0].Range
+	if actions := query([]string{"refactor"}, at, diagnostics); len(actions) != 0 {
 		t.Fatalf("quick fix returned for refactor filter: %+v", actions)
 	}
-	actions := query([]string{"quickfix"})
+	mismatch := diagnostics[0]
+	mismatch.Range = textRange(d.Text, 0, 0)
+	if actions := query(nil, at, []lspDiagnostic{mismatch}); len(actions) != 0 {
+		t.Fatalf("mismatched client diagnostic returned a fix: %+v", actions)
+	}
+	if actions := query(nil, mismatch.Range, []lspDiagnostic{}); len(actions) != 0 {
+		t.Fatalf("empty diagnostics returned an out-of-range fix: %+v", actions)
+	}
+	if actions := query(nil, at, diagnostics); len(actions) != 1 {
+		t.Fatalf("matching diagnostics did not return a fix: %+v", actions)
+	}
+	actions := query([]string{"quickfix"}, at, []lspDiagnostic{})
 	if len(actions) != 1 || actions[0].Kind != "quickfix" || len(actions[0].Edit.DocumentChanges) != 1 {
 		t.Fatalf("quick fix missing: %+v", actions)
 	}
@@ -72,8 +84,11 @@ func TestCodeActionInsertsVerifiedTokenWithDocumentVersion(t *testing.T) {
 		"textDocument":   documentID{URI: uri, Version: 4},
 		"contentChanges": []map[string]string{{"text": text[:offset] + ";" + text[offset:]}},
 	})
-	if actions := query(nil); len(actions) != 0 || !d.View.clean {
+	if actions := query(nil, at, diagnostics); len(actions) != 0 || !d.View.clean {
 		t.Fatalf("stale diagnostic returned actions after correction: %+v", actions)
+	}
+	if actions := query(nil, at, []lspDiagnostic{}); len(actions) != 0 {
+		t.Fatalf("empty diagnostics returned a fix after correction: %+v", actions)
 	}
 
 	const extra = "module nested::repair; fn i32 value() { /* 😀 */ return 42; };"
@@ -85,7 +100,10 @@ func TestCodeActionInsertsVerifiedTokenWithDocumentVersion(t *testing.T) {
 	if len(diagnostics) != 1 || diagnostics[0].Code != "E0008" {
 		t.Fatalf("expected one skipped punctuation diagnostic: %+v", diagnostics)
 	}
-	actions = query([]string{"quickfix"})
+	if actions := query(nil, diagnostics[0].Range, []lspDiagnostic{}); len(actions) != 0 {
+		t.Fatalf("empty diagnostics returned a removal fix: %+v", actions)
+	}
+	actions = query([]string{"quickfix"}, diagnostics[0].Range, diagnostics)
 	if len(actions) != 1 || actions[0].Title != "Remove unexpected ;" || len(actions[0].Edit.DocumentChanges) != 1 {
 		t.Fatalf("unexpected removal fixes: %+v", actions)
 	}
