@@ -1,6 +1,10 @@
 package syntax
 
-import "github.com/0disoft/fairyc/internal/lexer"
+import (
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/lexer"
+)
 
 func (p *parser) parseTypeParameters() NodeID {
 	if !p.at("<") {
@@ -28,7 +32,7 @@ func (p *parser) parseTypeParameters() NodeID {
 // The caller separately decides whether records are legal in this expression context.
 func (p *parser) explicitTypeArgumentsAhead(left NodeID, continuation string) bool {
 	node, found := p.tree.Node(left)
-	if !found || node.Kind != KindPath {
+	if !found || node.Kind != KindPath || strings.HasPrefix(node.Text, ".") {
 		return false
 	}
 	depth := 0

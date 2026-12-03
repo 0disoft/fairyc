@@ -125,6 +125,30 @@ func TestClassicForRejectsBareExpressionsAndPreservesFollowingSource(t *testing.
 	}
 }
 
+func TestExplicitTypeArgumentsRequireNamedPath(t *testing.T) {
+	for _, tc := range []struct {
+		expr       string
+		valid      bool
+		specialize bool
+	}{
+		{".some<i32>(1)", false, false}, {".ok<i32>(1)", false, false},
+		{".some(1)", true, false}, {".some < other", true, false},
+		{"helper<i32>(1)", true, true}, {"pkg::helper<i32>(1)", true, true},
+	} {
+		input := "module main; fn void f() { discard " + tc.expr + "; } fn void kept() {}"
+		tree := Parse(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+		hasSpecialization := false
+		for _, node := range tree.Nodes {
+			hasSpecialization = hasSpecialization || node.Kind == KindSpecialize
+		}
+		root, _ := tree.Node(tree.Root)
+		last, _ := tree.Node(root.Children[len(root.Children)-1])
+		if (len(tree.Diagnostics) == 0) != tc.valid || hasSpecialization != tc.specialize || last.Kind != KindFunction || last.Text != "kept" {
+			t.Errorf("%s: diagnostics=%v specialization=%v last=%s", tc.expr, tree.Diagnostics, hasSpecialization, last.Text)
+		}
+	}
+}
+
 func TestParseBudgetFailsClosed(t *testing.T) {
 	t.Parallel()
 	input := []byte("module main;")
