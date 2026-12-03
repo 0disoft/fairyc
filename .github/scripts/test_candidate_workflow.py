@@ -66,80 +66,45 @@ def evaluate(expression, values):
     return eval(compile(tree, "<workflow predicate>", "eval"), {"__builtins__": {}})
 
 
-def permits(job, event, candidate="", changes="success", route="full", cancelled=False,
-            validate="success", smoke="success", cli="success", parser="success"):
+def permits(job, mode="full", candidate=""):
     expression = re.search(r"^    if: (?:>-\n +)?\$\{\{ (.*?) \}\}$",
                            job_block(job), re.M | re.S).group(1)
     return evaluate(" ".join(expression.split()), {
-        "github.event_name": event, "inputs.candidate_sha": candidate,
-        "needs.changes.result": changes, "needs.changes.outputs.route": route,
-        "needs.validate.result": validate, "needs.windows-native.result": smoke,
-        "needs.windows-cli.result": cli, "needs.windows-parser.result": parser,
-        "cancelled()": cancelled,
+        "inputs.mode": mode, "inputs.candidate_sha": candidate,
     })
 
 
-def frontend_platforms(route, changes="success"):
-    expression = re.search(r"^        os: \$\{\{ fromJSON\((.+)\) \}\}$",
-                           job_block("validate"), re.M).group(1)
-    return json.loads(evaluate(expression, {
-        "needs.changes.result": changes, "needs.changes.outputs.route": route,
-    }))
-
-
 class CandidateRouting(unittest.TestCase):
-    compiler_jobs = ("validate", "windows-cli", "windows-native", "windows-parser")
+    def test_hosted_workflows_have_only_manual_triggers(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+            with self.subTest(workflow=path.name):
+                contents = path.read_text(encoding="utf-8")
+                triggers = re.search(r"^on:\n((?:  .*\n)+)", contents, re.M).group(1)
+                self.assertEqual(re.findall(r"^  ([\w-]+):", triggers, re.M),
+                                 ["workflow_dispatch"])
 
-    def test_candidate_only_enables_windows_native_even_when_changes_is_skipped(self):
-        for candidate in ("1" * 40, "invalid-input"):
-            enabled = {job for job in ("changes", *self.compiler_jobs, "windows-preview", "native-c")
-                       if permits(job, "workflow_dispatch", candidate, changes="skipped", route="")}
-            self.assertEqual(enabled, {"windows-native"})
+    def test_manual_modes_select_only_the_requested_jobs(self):
+        workflow_jobs = WORKFLOW.split("\njobs:\n", 1)[1]
+        jobs = re.findall(r"^  ([\w-]+):$", workflow_jobs, re.M)
+        for mode, candidate, expected in (
+            ("full", "", {"validate", "windows-cli", "windows-native", "windows-parser", "native-c"}),
+            ("windows-preview", "", {"windows-preview"}),
+            ("full", "1" * 40, {"windows-native"}),
+            ("windows-preview", "1" * 40, {"windows-native"}),
+            ("full", "invalid-input", {"windows-native"}),
+        ):
+            with self.subTest(mode=mode, candidate=candidate):
+                self.assertEqual({job for job in jobs if permits(job, mode, candidate)}, expected)
 
-    def test_regular_events_and_empty_manual_input_preserve_full_guards(self):
-        for event in ("push", "pull_request", "workflow_dispatch"):
-            for job in ("changes", *self.compiler_jobs, "native-c"):
-                self.assertTrue(permits(job, event))
-            self.assertFalse(permits("windows-preview", event))
-        for job in self.compiler_jobs:
-            self.assertTrue(permits(job, "push", changes="failure", route=""))
-            self.assertTrue(permits(job, "push", route=""))
-            self.assertFalse(permits(job, "workflow_dispatch", "1" * 40, cancelled=True))
-        self.assertEqual(frontend_platforms("full"), ["ubuntu-latest", "windows-latest"])
-        self.assertEqual(frontend_platforms("", changes="failure"), ["ubuntu-latest", "windows-latest"])
-        self.assertTrue(permits("native-c", "push", changes="failure", route=""))
-
-    def test_ordinary_push_and_pull_request_run_smoke_and_both_linux_checks(self):
-        for event in ("push", "pull_request"):
-            with self.subTest(event=event):
-                enabled = {job for job in (*self.compiler_jobs, "windows-preview", "native-c")
-                           if permits(job, event, route="windows-smoke", cli="skipped", parser="skipped")}
-                self.assertEqual(enabled, {"validate", "windows-native", "native-c"})
-        self.assertEqual(frontend_platforms("windows-smoke"), ["ubuntu-latest"])
-
-    def test_differential_requires_success_or_intentional_windows_suite_skips(self):
-        needs = re.search(r"^    needs: \[(.+)\]$", job_block("native-c"), re.M).group(1)
+    def test_full_dispatch_includes_both_hosts_and_requires_all_prerequisites(self):
+        self.assertIn("        os: [ubuntu-latest, windows-latest]", job_block("validate"))
+        differential = job_block("native-c")
+        needs = re.search(r"^    needs: \[(.+)\]$", differential, re.M).group(1)
         self.assertEqual(set(needs.split(", ")),
-                         {"changes", "validate", "windows-native", "windows-cli", "windows-parser"})
-        for route, suites in (("full", "success"), ("windows-smoke", "skipped")):
-            results = {"route": route, "cli": suites, "parser": suites}
-            for job in ("validate", "smoke", "cli", "parser"):
-                with self.subTest(route=route, dependency=job):
-                    self.assertFalse(permits("native-c", "push", **{**results, job: "failure"}))
-            self.assertFalse(permits("native-c", "push", cancelled=True, **results))
-        self.assertFalse(permits("native-c", "push", cli="skipped", parser="skipped"))
-        self.assertFalse(permits("native-c", "push", changes="failure",
-                                 route="windows-smoke", cli="skipped", parser="skipped"))
-
-    def test_preview_only_and_docs_only_skip_compiler_and_linux_differential(self):
-        for route in ("docs", "windows-preview"):
-            for job in self.compiler_jobs:
-                self.assertFalse(permits(job, "push", route=route))
-            self.assertFalse(permits("native-c", "push", route=route, validate="skipped",
-                                     smoke="skipped", cli="skipped", parser="skipped"))
-            self.assertEqual(permits("windows-preview", "push", route=route), route == "windows-preview")
-        self.assertFalse(permits("windows-preview", "push", changes="failure", route="windows-preview"))
-        self.assertFalse(permits("windows-preview", "push", route="windows-preview", cancelled=True))
+                         {"validate", "windows-native", "windows-cli", "windows-parser"})
+        condition = re.search(r"^    if: (.+)$", differential, re.M).group(1)
+        # GitHub supplies its default success() guard unless a status function overrides it.
+        self.assertNotRegex(condition, r"\b(?:always|cancelled|failure)\s*\(")
 
 
 @unittest.skipUnless(PWSH, "PowerShell 7 is required to execute Windows workflow blocks locally")

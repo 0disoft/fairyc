@@ -37,33 +37,22 @@ pollution, tracked secret files, ignored build/cache artifacts, and generated-ou
 
 General validation routes must stay stack-neutral unless a runner file explicitly defines a command.
 
-## Frontend CI routing
+## Frontend CI dispatch
 
-`frontend.yml` first runs a lightweight changed-path check. Root Markdown, documentation and
-agent-guide Markdown, example/editor/fixture READMEs, example/editor guides, and images under
-`assets/brand/`, `docs/`, or `diagrams/` can skip compiler jobs when they are the only changes.
-Mermaid files under `diagrams/` also qualify. Adding or modifying
-`tools/windows-preview/verify-preview2.ps1` or `.github/scripts/test-windows-preview.ps1`
-runs the Windows public preview ZIP job when the remaining changes are limited to documentation
-or modifications to the path classifier and its tests. The job uses Windows PowerShell 5.1 to
-download and verify the public preview.4 ZIP, require all 15 process checks, and confirm that a
-corrupted copy is rejected before extraction or execution. Compiler jobs, including
-the Windows CLI shards and Linux C differential, are skipped on this route.
+Run focused checks locally for ordinary changes. The Frontend, Measurements and Build footprint
+workflows run only by manual dispatch. Pushes, pull requests and tags start no automatic checks,
+and Measurements has no scheduled run.
 
-Ordinary code, grammar, fixture, and example changes run Ubuntu Go frontend, Windows native
-target smoke, and Linux C differential. The Windows core Go suite, 12 CLI shards, and four
-candidate proof groups are reserved for the full route.
+Before publishing, dispatch Frontend once on a remote branch or tag at the exact release
+revision with `mode=full` and an empty `candidate_sha`. The full route runs Go validation on
+Ubuntu and Windows, Windows native smoke, 12 Windows CLI shards, four Windows candidate proof
+groups, and Linux C differential. The Ubuntu Go job also tests the CI scripts. Linux C
+differential requires the preceding Go and Windows jobs to pass.
 
-Windows build, runtime, SDK, and packaging inputs take the full route, including shared C
-backend and native sources. The path rules in `.github/scripts/ci_changes.py` also send Go
-dependency and Frontend CI routing changes to the full route. Removing a public preview
-verification script or mixing its update with compiler inputs takes the full route.
-
-The classifier reads the complete push diff or PR merge-base diff, including removed paths.
-Tags, empty diffs, new branches, missing history, and failed classification take the full
-route. Before publishing, run the full suite on the release candidate with an empty
-`candidate_sha` manual dispatch or a candidate tag. The Measurements workflow retains its
-scheduled and manual triggers.
+With `mode=windows-preview` and an empty `candidate_sha`, Frontend only runs the released-ZIP
+verification job. It uses Windows PowerShell 5.1 to download and verify the public preview.4
+ZIP, require all 15 process checks, and confirm that a corrupted copy is rejected before
+extraction or execution.
 
 The Go frontend jobs allow 30 minutes, with a per-package test timeout of 25 minutes.
 The Windows core job runs the non-CLI packages. Twelve Windows CLI shards partition
@@ -92,13 +81,12 @@ The Windows lexer proof allows 17 minutes for the job, including an explicit 15-
 Go package timeout for all lexer tests. The Windows native smoke, parser groups,
 and Linux C differential retain their 10-minute job limits.
 
-`workflow_dispatch` also accepts an optional `candidate_sha`. An empty value keeps the full route
-above. A nonempty value must be a full 40-character lowercase hexadecimal commit SHA other than
-40 zeroes. That dispatch skips changed-path classification, the Go matrix, the separate Windows
-parser groups, Windows CLI shards, and the Linux C differential job; only the existing `Windows native target smoke`
-job runs, with its 10-minute limit. The job checks the input before checkout, checks out the
-requested SHA, and fails if `git rev-parse HEAD` differs from it. This path is available only
-after the workflow version and target commit are on the remote repository.
+`workflow_dispatch` also accepts an optional `candidate_sha`. A nonempty value overrides `mode`
+and must be a full 40-character lowercase hexadecimal commit SHA other than 40 zeroes. Only
+`Windows native target smoke` runs, with its 10-minute limit. The job checks the input before
+checkout, checks out the requested SHA, and fails if `git rev-parse HEAD` differs from it.
+This path is available only after the workflow version and target commit are on the remote
+repository.
 
 Each Windows-native attempt whose revision check succeeds writes a
 `fairyc.windows-native-ci/v2` JSON receipt to the job log and step summary. It records
@@ -163,7 +151,7 @@ repeated.
 The explicit Bash shell preserves pipeline failure if either the Go suite or receipt checker fails.
 
 Local CI helper checks: `python -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
-Workflow syntax: `actionlint .github/workflows/frontend.yml .github/workflows/measurements.yml`.
+Workflow syntax: `actionlint` from the repository root.
 
 Local Windows cache-only measurements:
 `go run -mod=readonly ./tools/dev/fairyc-windows-host-smoke --cache-measurements-only`.

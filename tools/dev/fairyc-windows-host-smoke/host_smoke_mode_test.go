@@ -66,12 +66,12 @@ func TestWorkflowRoutesCorrectnessAndMeasurementsSeparately(t *testing.T) {
 	if strings.Count(measurements, command+" --with-measurements") != 1 {
 		t.Fatalf("measurement workflow does not own exactly one explicit measurement command: %q", measurements)
 	}
-	for _, required := range []string{"workflow_dispatch:", "schedule:", `CGO_ENABLED: "0"`} {
+	for _, required := range []string{"workflow_dispatch:", `CGO_ENABLED: "0"`} {
 		if !strings.Contains(measurements, required) {
 			t.Fatalf("measurement workflow is missing %q", required)
 		}
 	}
-	for _, forbidden := range []string{"push:", "pull_request:"} {
+	for _, forbidden := range []string{"push:", "pull_request:", "schedule:"} {
 		if strings.Contains(measurements, forbidden) {
 			t.Fatalf("measurement workflow unexpectedly contains %q", forbidden)
 		}

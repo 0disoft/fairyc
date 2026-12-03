@@ -1,12 +1,17 @@
 name: Frontend
 
 on:
-  push: {}
-  pull_request: {}
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'Validation to run when candidate_sha is empty'
+        type: choice
+        options:
+          - full
+          - windows-preview
+        default: full
       candidate_sha:
-        description: 'Full lowercase commit SHA: run only Windows native smoke; empty runs all checks'
+        description: 'Full lowercase commit SHA: run only Windows native smoke, overriding mode'
         type: string
         required: false
         default: ''
@@ -19,44 +24,26 @@ env:
   CGO_ENABLED: "0"
 
 concurrency:
-  group: frontend-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.candidate_sha || 'full' }}
+  group: frontend-${{ inputs.candidate_sha || github.sha }}-${{ inputs.candidate_sha != '' && 'windows-native' || inputs.mode }}
   cancel-in-progress: true
 
 jobs:
-  changes:
-    name: Classify changed paths
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    outputs:
-      route: ${{ steps.paths.outputs.route }}
-    steps:
-      - name: Check out history for the complete push or PR diff
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Test CI path routing
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Select validation route
-        id: paths
-        run: python3 .github/scripts/ci_changes.py >> "$GITHUB_OUTPUT"
-
   validate:
     name: Go frontend (${{ matrix.os }})
-    needs: changes
-    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview')) }}
+    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
     runs-on: ${{ matrix.os }}
     # Allow setup and vet in addition to the native-heavy Go package timeouts.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.route == 'windows-smoke' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test CI scripts
+        if: runner.os == 'Linux'
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -92,8 +79,7 @@ jobs:
 
   windows-cli:
     name: Windows Go CLI (shard ${{ matrix.shard }})
-    needs: changes
-    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview' && needs.changes.outputs.route != 'windows-smoke')) }}
+    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
@@ -111,8 +97,7 @@ jobs:
 
   windows-preview:
     name: Windows public preview ZIP
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.route == 'windows-preview' }}
+    if: ${{ inputs.mode == 'windows-preview' && inputs.candidate_sha == '' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -125,11 +110,10 @@ jobs:
 
   windows-native:
     name: Windows native target smoke
-    needs: changes
-    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') || needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview')) }}
+    if: ${{ inputs.mode == 'full' || inputs.candidate_sha != '' }}
     runs-on: windows-latest
     env:
-      CANDIDATE_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_sha || '' }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
     # Keep native proof independent of the full Go suite's timeout budget.
     timeout-minutes: 10
     steps:
@@ -206,8 +190,7 @@ jobs:
 
   windows-parser:
     name: Windows candidate proof (${{ matrix.group }})
-    needs: changes
-    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '') && (needs.changes.result != 'success' || (needs.changes.outputs.route != 'docs' && needs.changes.outputs.route != 'windows-preview' && needs.changes.outputs.route != 'windows-smoke')) }}
+    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
     runs-on: windows-latest
     # Give the full lexer corpus its package timeout plus setup and cleanup.
     timeout-minutes: ${{ matrix.group == 'lexer' && 17 || 10 }}
@@ -238,14 +221,8 @@ jobs:
 
   native-c:
     name: C differential (Linux)
-    needs: [changes, validate, windows-cli, windows-native, windows-parser]
-    # Only a successful smoke classification permits the two Windows suites to be skipped.
-    if: >-
-      ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.candidate_sha != '')
-          && needs.validate.result == 'success' && needs.windows-native.result == 'success'
-          && ((needs.windows-cli.result == 'success' && needs.windows-parser.result == 'success')
-              || (needs.changes.result == 'success' && needs.changes.outputs.route == 'windows-smoke'
-                  && needs.windows-cli.result == 'skipped' && needs.windows-parser.result == 'skipped')) }}
+    needs: [validate, windows-cli, windows-native, windows-parser]
+    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

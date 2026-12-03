@@ -77,7 +77,7 @@ func reportHostCorrectnessSuccess(receipt hostSmokeReceipt) {
 		receipt.abiCases+receipt.layoutCases,
 		receipt.toolchainVersion,
 	)
-	fmt.Println("Windows host measurements skipped; use --with-measurements for the scheduled/manual measurement lane")
+	fmt.Println("Windows host measurements skipped; use --with-measurements for the manual measurement lane")
 }
 
 func reportHostSmokeSuccess(receipt hostSmokeReceipt) {

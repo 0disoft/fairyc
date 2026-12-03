@@ -4,8 +4,11 @@
 
 ## Current frontend gate
 
-`.github/workflows/frontend.yml` runs on pushes and pull requests. It validates the Go frontend on
-GitHub-hosted Ubuntu and Windows runners using the version declared by `go.mod`.
+`.github/workflows/frontend.yml` runs only on manual dispatch. Use local checks for day-to-day
+changes and the full hosted run for the exact release candidate. It validates the Go frontend
+on GitHub-hosted Ubuntu and Windows runners using the version declared by `go.mod`. A
+`windows-preview` dispatch only verifies the published ZIP. An explicit `candidate_sha` selects
+only Windows native smoke for that SHA. See the [release procedure](release.md#exact-candidate-dispatch).
 
 The first exact hosted native receipt is GitHub Actions run `30442310794` for commit `0bb4199`,
 completed successfully on 2026-07-29. ADR 0214 records its Ubuntu frontend, Windows frontend/native,
@@ -13,7 +16,7 @@ and Linux C-differential jobs. This observation removes the two hosted-receipt m
 pin a runner image or toolchain baseline and does not promote either target.
 
 - Token permissions are limited to `contents: read`.
-- Concurrent runs for the same workflow and ref cancel the older run.
+- Duplicate Frontend runs for the same source revision and mode cancel the older run.
 - Retained GitHub Actions dependency and build caching remains disabled. The compiler has one small
   pinned TOML parser dependency, and clean runners may fetch it through ordinary `go -mod=readonly`
   resolution; no retained CI cache budget has been justified yet. Local configured validation keeps
@@ -22,13 +25,13 @@ pin a runner image or toolchain baseline and does not promote either target.
 - Both frontend jobs run `go vet -mod=readonly ./...`. Ubuntu runs the full Go suite and a
   contract-state race check. Windows runs the Go suite excluding the lexer/parser proofs owned by
   separate Windows jobs and eight native cost-comparison tests. Those cost tests remain in the
-  source suite for targeted local validation; they do not gate every push. The separate Windows
+  source suite for targeted local validation. The separate Windows
   native-target job runs the default correctness mode of `tools/dev/fairyc-windows-host-smoke`. The
   command discovers the hosted runner's local x64 MSVC and
   Windows SDK without WSL, exercises single- and multi-source target-neutral paths plus the declared-target path, safe File and owned-text source lifecycles, layout, ABI,
   raw owned-text and Arena allocation-failure preservation, PE/COFF, and unwind probes, and retains no executable,
   object, generated C, PDB, or report artifact. Process-cache, build-time, Atlas scaling, and
-  retained-heap measurements are not part of the push or pull-request gate.
+  retained-heap measurements run through the separate Measurements workflow.
 - The workflow uploads no build artifact and performs no deploy, release, publication, or write to
   repository state.
 - The existing Windows native job also binds its mixed-stack/callback/trap observations to the
@@ -132,10 +135,10 @@ pin a runner image or toolchain baseline and does not promote either target.
   temporary working directory, write and sync `Fairy C`, reopen and read the exact bytes, consume
   both owners, and return 42 under both compilers and profiles.
 
-## Scheduled and manual measurements
+## Manual measurements
 
-`.github/workflows/measurements.yml` owns the non-blocking Windows measurement lane. It runs weekly
-and through `workflow_dispatch`, not for pushes or pull requests. The lane invokes
+`.github/workflows/measurements.yml` owns the non-blocking Windows measurement lane. It runs only
+through `workflow_dispatch`. The lane invokes
 `tools/dev/fairyc-windows-host-smoke --with-measurements`, so the existing correctness setup establishes
 the compiler, source-root, MSVC, and workspace identities before collecting process-cache,
 workspace-build, persistent-cache, workspace-session, Atlas process/scaling, and retained-heap
