@@ -23,4 +23,7 @@ directory prints `lines=0 matches=0`.
 File and directory paths must be UTF-8. Pass an absolute path when using
 `fairyc run --locked -- FILE` or `fairyc run --locked -- --dir DIR`.
 A file, directory, or output error exits with status 1. An invalid invocation
-or path argument exits with status 2. Diagnostics go to stderr.
+or path argument exits with status 2. Diagnostics go to stderr. If a regular
+file fails to open, read, or close during a directory scan, stderr reports
+its name relative to the scanned directory. The name is quoted and escapes
+control bytes, quotes, and backslashes as hexadecimal byte escapes.

@@ -13,6 +13,30 @@ fn i32 fail(ref str message, i32 code) {
 }
 
 @effects(console)
+fn i32 fail_input(ref str message, ref u8[] name) {
+    if (name.len == 0) { return fail(message, 1); }
+    discard io::write_stderr("file-search: input \"");
+    let ref u8[] hex = b"0123456789abcdef";
+    var usize start = 0;
+    var bool c1 = false;
+    let usize length = name.len;
+    for (var usize i = 0; i < length; i += 1) {
+        let u8 byte = name[i];
+        let bool lead = byte == 194 && i + 1 < name.len && name[i + 1] >= 128 && name[i + 1] <= 159;
+        if (byte < 32 || byte == 127 || byte == 34 || byte == 92 || lead || c1) {
+            if (start < i) { discard io::write_stderr_bytes(name[start..i]); }
+            let u8[4] escape = [92, 120, hex[(byte / 16) as usize], hex[(byte % 16) as usize]];
+            discard io::write_stderr_bytes(ref escape);
+            start = i + 1;
+        }
+        c1 = lead;
+    }
+    if (start < name.len) { discard io::write_stderr_bytes(name[start..]); }
+    discard io::write_stderr("\"\n");
+    return fail(message, 1);
+}
+
+@effects(console)
 fn i32 usage() {
     return fail("usage: file-search FILE | file-search --dir DIR\n", 2);
 }
@@ -28,10 +52,10 @@ fn i32 report(search::Scan result) {
 }
 
 @effects(filesystem, console)
-fn Result<search::Scan, i32> scan_file(ref str path) {
+fn Result<search::Scan, i32> scan_file(ref str path, ref u8[] name) {
     let fs::File input = switch (fs::open_read_utf8(path)) {
         case .ok(file) : { file }
-        case .err(_) : { return .err(fail("file-search: cannot open input\n", 1)); }
+        case .err(_) : { return .err(fail_input("file-search: cannot open input\n", name)); }
     };
     var fs::File file = input;
     var u8[4096] buffer = [0; 4096];
@@ -39,14 +63,14 @@ fn Result<search::Scan, i32> scan_file(ref str path) {
     while (true) {
         let usize count = switch (fs::read(ref mut file, ref mut buffer)) {
             case .ok(n) : { n }
-            case .err(_) : { return .err(fail("file-search: cannot read input\n", 1)); }
+            case .err(_) : { return .err(fail_input("file-search: cannot read input\n", name)); }
         };
         if (count == 0) { break; }
         let ref u8[] bytes = ref buffer;
         state = search::feed(state, bytes[..count]);
     }
     if (!fs::close(file).is_ok) {
-        return .err(fail("file-search: cannot close input\n", 1));
+        return .err(fail_input("file-search: cannot close input\n", name));
     }
     return .ok(search::finish(state));
 }
@@ -83,7 +107,7 @@ fn i32 scan_directory(ref str path) {
             case .ok(value) : { value }
             case .err(_) : { return fail("file-search: child path must be UTF-8\n", 1); }
         };
-        let search::Scan file = switch (scan_file(child_path)) {
+        let search::Scan file = switch (scan_file(child_path, name_bytes[..entry.name_length])) {
             case .ok(value) : { value }
             case .err(code) : { return code; }
         };
@@ -118,7 +142,7 @@ fn i32 main() {
     return switch (text::validate_utf8(bytes[..count])) {
         case .ok(name) : {
             if (directory_mode) { scan_directory(name) } else {
-                switch (scan_file(name)) {
+                switch (scan_file(name, b"")) {
                     case .ok(result) : { report(result) }
                     case .err(code) : { code }
                 }
