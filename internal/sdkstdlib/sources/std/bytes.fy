@@ -173,6 +173,42 @@ pub fn i32 compare(ref u8[] left, ref u8[] right) {
     return 0;
 }
 
+/// Reports the first failed precondition, including the byte offset of an invalid digit.
+pub enum HexDecodeError {
+    OddLength;
+    OutputTooSmall;
+    InvalidDigit { usize offset; };
+}
+
+fn u8 lower_hex_digit(u8 byte) {
+    if (byte >= 48 && byte <= 57) { return byte - 48; }
+    if (byte >= 97 && byte <= 102) { return byte - 97 + 10; }
+    return 16;
+}
+
+/// Decodes ASCII [0-9a-f] pairs into output and returns the number of bytes written.
+/// Checks length, capacity, then digits in order. Errors leave all of output unchanged.
+/// InvalidDigit offsets start at zero. Successful calls preserve the unused output suffix.
+pub fn Result<usize, HexDecodeError> decode_lower_hex(ref u8[] source, ref mut u8[] output) {
+    if (source.len % 2 != 0) { return .err(.OddLength); }
+    let usize count = source.len / 2;
+    if (count > output.len) { return .err(.OutputTooSmall); }
+    var usize at = 0;
+    while (at < source.len) {
+        if (lower_hex_digit(source[at]) == 16) {
+            return .err(.InvalidDigit { .offset = at });
+        }
+        at += 1;
+    }
+    var usize written = 0;
+    while (written < count) {
+        let usize pair = written * 2;
+        output[written] = lower_hex_digit(source[pair]) * 16 + lower_hex_digit(source[pair + 1]);
+        written += 1;
+    }
+    return .ok(count);
+}
+
 /// Borrows the initialized prefix for read-only access.
 pub fn ref u8[] view(ref Buffer buffer) {
     return unsafe {

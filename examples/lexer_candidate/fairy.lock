@@ -3,40 +3,40 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/20",
-  "root": "fypi1-sha256-1b3e85a8b8dfbc170aa75fab3b625d26d88abe479ab781520599ac24172740b5",
+  "root": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
   "packages": [
     {
-      "id": "fypi1-sha256-1b3e85a8b8dfbc170aa75fab3b625d26d88abe479ab781520599ac24172740b5",
-      "role": "root",
-      "packageUid": "example.lexer-candidate",
-      "sourceKind": "local",
-      "localPath": ".",
-      "sdkIdentity": "",
-      "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-9158d39f1d470c6f3373e1b374880068fc7654def75591d36891bae37b731413",
-      "sourceDigest": "fysrc1-sha256-9158d39f1d470c6f3373e1b374880068fc7654def75591d36891bae37b731413",
-      "version": "0.71.0",
-      "features": []
-    },
-    {
-      "id": "fypi1-sha256-9c71d321b59a5dfbf3b20f6f1cea078dd323510565dd8f47d90ed99b4f63f1d7",
+      "id": "fypi1-sha256-af4ec004e3b9766df8ead347246b9964792aecb8cf1a82d3b04b081a53f7729f",
       "role": "standard-library",
       "packageUid": "fairyc.std",
       "sourceKind": "sdk",
       "localPath": "",
       "sdkIdentity": "fairyc-sdk-stdlib/0",
       "runtimeAbi": "fairyc-runtime/0",
-      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-9358b8ed205e6dc34dd58b7639b070a94b0aabd7a9636381b6d6bbb4b9d2897b",
-      "sourceDigest": "fysrc1-sha256-9358b8ed205e6dc34dd58b7639b070a94b0aabd7a9636381b6d6bbb4b9d2897b",
-      "version": "0.0.0-stage0.87",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121",
+      "sourceDigest": "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121",
+      "version": "0.0.0-stage0.88",
+      "features": []
+    },
+    {
+      "id": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
+      "role": "root",
+      "packageUid": "example.lexer-candidate",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-4038bcf5233d9b4bf79c09eca62a95e3695a3b67a2ced65ff04fc04d2f0f986b",
+      "sourceDigest": "fysrc1-sha256-4038bcf5233d9b4bf79c09eca62a95e3695a3b67a2ced65ff04fc04d2f0f986b",
+      "version": "0.71.0",
       "features": []
     }
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-1b3e85a8b8dfbc170aa75fab3b625d26d88abe479ab781520599ac24172740b5",
+      "owner": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
       "binding": "stdlib",
-      "target": "fypi1-sha256-9c71d321b59a5dfbf3b20f6f1cea078dd323510565dd8f47d90ed99b4f63f1d7"
+      "target": "fypi1-sha256-af4ec004e3b9766df8ead347246b9964792aecb8cf1a82d3b04b081a53f7729f"
     }
   ]
 }

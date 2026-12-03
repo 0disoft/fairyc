@@ -1182,6 +1182,19 @@ execution evidence and the separately discovered MIR issue for invalid UTF-8
 byte literals. [ADR 0423](../adr/0423-lossless-mir-static-bytes.md) fixes the
 codec; both literal and numeric-array/subview byte inputs are now verified.
 
+## Lowercase hexadecimal decoding
+
+SDK `0.0.0-stage0.88` adds
+`std::bytes::decode_lower_hex(ref u8[] source, ref mut u8[] output) -> Result<usize, HexDecodeError>`.
+It accepts pairs of ASCII digits `0-9` and lowercase letters `a-f`. It checks
+for `OddLength`, then `OutputTooSmall`, then `InvalidDigit` at the first invalid
+byte's zero-based offset. Every error leaves the entire output view unchanged.
+
+On success it returns the number of bytes written and preserves the unused
+suffix of the output view. Empty input succeeds with zero bytes written.
+The decoder uses linear work and constant auxiliary storage, with no heap
+allocation.
+
 ## Explicit exclusions
 
 Hidden allocation, infallible heap allocation, generic allocator vtables, public raw realloc, nested
