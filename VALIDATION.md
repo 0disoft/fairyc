@@ -109,6 +109,10 @@ cancel each other.
 An exact-candidate dispatch is not a replacement for full CI and does not establish the complete
 Go and Linux validation results.
 
+At `740fa587075c1714bee5744090096bf511bb49c5`, the first attempt of full Frontend CI
+passed native smoke and the mixed-stack receipt check with all ten observations.
+[Windows native smoke job](https://github.com/0disoft/fairyc/actions/runs/47341454178/job/145070086116)
+
 On the ordinary route, Linux C differential waits for Ubuntu Go frontend and Windows native
 smoke to pass and accepts the intentional skips of the Windows CLI and candidate proof suites.
 On the full route it still requires all compiler jobs to pass. The `native-c` job uses
@@ -135,8 +139,11 @@ also rejecting completeness. The schema
 version changed because the required evidence set grew from 32 to 40 cases (ten roots, four
 compiler/profile cases each). The two File Buffer roots cover the native reserve/read/commit
 implementation and the public SDK's binary and multi-window reads. They are consumed from the
-same Go suite; no job or repeated native invocation is added. A native Linux v5 receipt remains
-pending. Each trap-receipt case runs six progress/failure scenarios.
+same Go suite; no job or repeated native invocation is added. At
+`740fa587075c1714bee5744090096bf511bb49c5`, the v5 receipt recorded `complete: true`,
+40 passed cases and zero missing, skipped or erroneous cases.
+[Ubuntu Go frontend job](https://github.com/0disoft/fairyc/actions/runs/47341454178/job/145070085481)
+Each trap-receipt case runs six progress/failure scenarios.
 The nested-resource root checks parent mutation and active payload cleanup, with one extra
 ASan+UBSan execution per compiler inside its low-profile case. These two executions are separate
 from the native fixture report's sanitizer count. The

@@ -1,6 +1,6 @@
 # Windows mixed-stack, callback and trap CI wiring - 2026-11-01
 
-Status: Windows locally verified; hosted same-commit execution pending.
+Status: Hosted Windows verification passed at `740fa587075c1714bee5744090096bf511bb49c5`.
 
 Ordered item 9 connects the existing native smoke's mixed-stack matrix to a source-addressed
 CI receipt. It does not add a runner or repeat the native probe in that job. Native trace and
@@ -47,11 +47,17 @@ retains the compact identity and digest. The enclosing `fairyc.windows-native-ci
 requires both smoke and mixed-stack checker outcomes to succeed.
 
 Job logs follow the existing Actions retention policy; no upload, new permission, cache or
-binary/PDB retention is added. There is no hosted run URL for this change yet. A later authorized
-push or Windows-only exact-candidate dispatch must execute this wiring at the desired SHA before
-item 9 can claim hosted completion. A local receipt does not establish that condition.
+binary/PDB retention is added.
 
-## Windows validation
+## Hosted Windows verification
+
+The first attempt of full Frontend run `47341454178` verified source and workflow revision
+`740fa587075c1714bee5744090096bf511bb49c5`. The `fairyc.windows-native-ci/v2` receipt recorded
+`smokeOutcome: success`, `mixedStackOutcome: success` and `passed: true`. Its mixed-stack
+receipt recorded all ten observations across both profiles with zero errors.
+[Windows native smoke job](https://github.com/0disoft/fairyc/actions/runs/47341454178/job/145070086116)
+
+## Local validation at initial wiring
 
 Passed:
 
