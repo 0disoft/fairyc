@@ -766,6 +766,56 @@ fn i32 main() {
 	}
 }
 
+func TestEmitUnsignedZeroComparisons(t *testing.T) {
+	t.Parallel()
+	var source strings.Builder
+	source.WriteString("module main;\n")
+	for _, typ := range []string{"u8", "u32", "usize"} {
+		fmt.Fprintf(&source, `fn void check_%s(%s value) {
+    assert(value >= 0 && 0 <= value && !(value < 0) && !(0 > value));
+}
+`, typ, typ)
+	}
+	source.WriteString(`fn bool nonnegative(i32 value) { return value >= 0; }
+fn bool positive(usize value) { return value > 0; }
+fn i32 main() {
+    check_u8(0);
+    check_u8(255);
+    check_u32(0);
+    check_u32(4294967295);
+    check_usize(0);
+    check_usize(18446744073709551615);
+    assert(!nonnegative(-1) && nonnegative(0));
+    assert(!positive(0) && positive(1));
+    return 0;
+}
+`)
+	program := lowerSource(t, source.String())
+	outcome, err := interpreter.Execute(program, "main::main")
+	if err != nil || outcome.Kind != interpreter.OutcomeReturn || outcome.Value != 0 {
+		t.Fatalf("interpreter = %+v, %v", outcome, err)
+	}
+	for _, profile := range []cbackend.Profile{cbackend.Stage0Profile(), cbackend.Stage0WindowsMSVCProfile()} {
+		t.Run(string(profile.Target), func(t *testing.T) {
+			unit, err := cbackend.Emit(program, "main::main", profile)
+			if err != nil {
+				t.Fatalf("Emit() error = %v", err)
+			}
+			for _, result := range []string{"0", "1"} {
+				assignment := regexp.MustCompile(`= \(\(void\)\(fy_l_\d+\), INT32_C\(` + result + `\)\);`)
+				if got := len(assignment.FindAllString(unit.Source, -1)); got != 6 {
+					t.Errorf("constant comparison result %s: got %d emissions, want 6", result, got)
+				}
+			}
+			for _, normal := range []string{") >= (INT32_C(0))", ") > (((uintptr_t)UINT64_C(0)))"} {
+				if !strings.Contains(unit.Source, normal) {
+					t.Errorf("ordinary comparison %q missing", normal)
+				}
+			}
+		})
+	}
+}
+
 func TestEmitCheckedUnsignedArithmetic(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;

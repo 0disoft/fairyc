@@ -687,6 +687,23 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 				fmt.Fprintf(output, "    fy_l_%d = (%s) %s (%s);\n", operation.DestinationLocal, leftValue, operation.Operator, rightValue)
 			}
 		case "==", "!=", "<", "<=", ">", ">=":
+			operand := ""
+			switch {
+			case (operation.Operator == ">=" || operation.Operator == "<") && isUnsignedZero(right):
+				operand = leftValue
+			case (operation.Operator == "<=" || operation.Operator == ">") && isUnsignedZero(left):
+				operand = rightValue
+			}
+			if operand != "" {
+				// GCC diagnoses tautological unsigned orderings against zero.
+				// Consume the operand so its MIR local is still used in C.
+				result := 0
+				if operation.Operator == ">=" || operation.Operator == "<=" {
+					result = 1
+				}
+				fmt.Fprintf(output, "    fy_l_%d = ((void)(%s), INT32_C(%d));\n", operation.DestinationLocal, operand, result)
+				break
+			}
 			fmt.Fprintf(output, "    fy_l_%d = ((%s) %s (%s)) ? INT32_C(1) : INT32_C(0);\n", operation.DestinationLocal, leftValue, operation.Operator, rightValue)
 		}
 	case mir.OperationResultConstruct:

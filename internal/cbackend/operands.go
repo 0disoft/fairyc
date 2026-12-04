@@ -59,6 +59,15 @@ func isRawPointer(value hir.Type) bool {
 	return pointer
 }
 
+func isUnsignedZero(operand mir.Operand) bool {
+	switch operand.Kind {
+	case mir.OperandU8, mir.OperandU32, mir.OperandUSize:
+		return operand.U64 == 0
+	default:
+		return false
+	}
+}
+
 func cI32(value int32) string {
 	if value == -2147483648 {
 		return "INT32_MIN"
