@@ -133,8 +133,9 @@ Local Ubuntu WSL now runs the authored GNU companion and adapter with GCC 15.2 a
 21.1 in both profiles. All 24 companion and four adapter cases pass. The companion cases
 also compare the shared packet outcomes with the Go backend, including failure-stage
 diagnostics and preservation of existing images. The earlier WSL launch error above
-records the historical attempt. Opt-in installation beside the complete Linux CLI and
-fixed-point reproduction remain separate gates.
+records the historical attempt. A separate [full CLI opt-in execution](../architecture/candidate-linux-build-v1.md#full-cli-opt-in-execution)
+compares real workspace builds and runs with both build companions. Fixed-point
+reproduction and distribution remain separate gates.
 
 ## Item 3 progress: aggregate call transport
 

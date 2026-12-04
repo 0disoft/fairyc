@@ -24,8 +24,8 @@ The existing Go bootstrap companion remains the default and retains its original
 
 ### Runtime assets and plan selection
 
-`tools/package-candidate-linux-runtime.py` reads 33 authoritative raw C sources from the
-repository and verifies their exact bytes while producing a 176,611-byte asset pack. The
+`tools/package-candidate-linux-runtime.py` reads 37 authoritative raw C sources from the
+repository and verifies their exact bytes while producing a 203,541-byte asset pack. The
 loader accepts at most 1 MiB, checks the generated pin, and assembles at most 8 MiB of
 runtime C. Windows dependencies and unknown target markers fail admission.
 
@@ -135,8 +135,27 @@ the production outer capture to own compiler descendants for the authored entry.
 
 The focused `TestLinuxGNUCompanion` suite and all four `TestLinuxGNUAdapterNative` cases pass
 on WSL. The MSVC POSIX substitute test `TestLinuxGNUAdapterBoundaries` runs separately on
-Windows. The native harness launches the companion executable directly. Opt-in installation
-beside the complete Linux CLI, fixed-point reproduction and distribution remain unverified.
+Windows. The native harness launches the companion executable directly.
+
+### Full CLI opt-in execution
+
+On Ubuntu WSL x86-64 with GCC 15.2 and the libcurl development headers, the Go
+bootstrap built the full Linux CLI and the Fairy GNU companion. Two separate
+directories held identical copies of the CLI. One held the Go build companion;
+the other held the Fairy build companion and its matching runtime pack.
+
+In `examples/file_search` both pairs completed `build --locked` and
+`run --locked` in development and release. The generated programs and CLI runs
+printed `lines=4 matches=2` for the sample and `lines=8 matches=4` for a directory
+with two copies. Missing input exited 1 with `file-search: cannot open input`.
+The paired build, run and failure outputs matched byte for byte.
+Starting the Fairy pair without its runtime pack returned status 6 and left
+the output path empty.
+
+The Go companion admits legacy filesystem ABI names through the Linux SDK
+symbol contract. The authored C emitter copies `os_code` from directory open
+and close results, while ordinary Linux file results retain `error_number`.
+Fixed-point reproduction and distribution remain separate from this execution record.
 
 ## Historical Go bootstrap backend (retained default)
 

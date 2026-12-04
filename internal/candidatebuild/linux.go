@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/cstdlibcontract"
 	"github.com/0disoft/fairyc/internal/nativesupport"
 	"github.com/0disoft/fairyc/internal/target"
 )
@@ -26,10 +27,13 @@ func linuxRuntimeSourceForRun(header string, run bool) (string, error) {
 	}
 	var symbols []string
 	for _, match := range linuxRuntimeSymbols.FindAllStringSubmatch(header, -1) {
-		if strings.HasPrefix(match[1], "fy_std_windows_") || strings.HasPrefix(match[1], "fairyc_private_windows_") {
-			return "", fmt.Errorf("Windows runtime symbol cannot enter Linux build: %s", match[1])
+		symbol := match[1]
+		// Some portable filesystem calls keep their original ABI names.
+		if strings.HasPrefix(symbol, "fairyc_private_windows_") ||
+			(strings.HasPrefix(symbol, "fy_std_windows_") && !cstdlibcontract.AdmittedForTarget(symbol, target.X8664LinuxGNU)) {
+			return "", fmt.Errorf("Windows runtime symbol cannot enter Linux build: %s", symbol)
 		}
-		symbols = append(symbols, match[1])
+		symbols = append(symbols, symbol)
 	}
 	return nativesupport.Source(target.X8664LinuxGNU, symbols, nativesupport.Options{SDKStorage: true, CandidateHost: true, TrapReceipt: run})
 }

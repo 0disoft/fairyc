@@ -205,6 +205,25 @@ import std::fs as fs;
 	if strings.Contains(sdkPacket.Header, "fy_std_windows_read_dir_drop_v0(") {
 		t.Fatal("unreachable Windows directory cleanup leaked into Linux File packet")
 	}
+	writeTestSource(t, root, "src/main.fy", `module main;
+import std::fs as fs;
+@effects(filesystem) fn i32 main(){
+    let directory=switch(fs::read_dir_utf8(".")){case .ok(p):{p}case .err(_):{return 1;}};
+    return if(fs::close_dir(directory).is_ok){0}else{2};
+}
+`)
+	directoryPacket, err := candidatebuild.Decode([]byte(run(args, 0).Stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"open", "close"} {
+		prefix := "struct fy_std_directory_result_v0 raw=fy_std_windows_read_dir_" + name + "_v0("
+		_, body, found := strings.Cut(directoryPacket.Header, prefix)
+		body, _, ended := strings.Cut(body, "return result;")
+		if !found || !ended || !strings.Contains(body, "=raw.os_code;") || strings.Contains(body, "=raw.error_number;") {
+			t.Fatalf("directory %s used the wrong Linux result fields: %q", name, body)
+		}
+	}
 	writeTestSource(t, root, "src/main.fy", "module main; fn i32 main(){return true;}\n")
 	failed := run(args, 3)
 	if failed.Stdout != "" || !strings.Contains(failed.Stderr, "E1009") {

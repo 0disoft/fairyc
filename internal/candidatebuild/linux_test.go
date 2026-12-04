@@ -13,7 +13,7 @@ import (
 )
 
 func TestLinuxPacketRuntimeSelection(t *testing.T) {
-	for _, header := range []string{"", LinuxPacketMarker + "\nfy_std_windows_file_kind_v0(", LinuxPacketMarker + "\nfy_std_unknown_v0(", LinuxPacketMarker + "\nfy_private_vector_unknown_v0(", LinuxPacketMarker + "\nfairyc_private_windows_host_path_v1("} {
+	for _, header := range []string{"", LinuxPacketMarker + "\nfy_std_windows_file_open_v0(", LinuxPacketMarker + "\nfy_std_unknown_v0(", LinuxPacketMarker + "\nfy_private_vector_unknown_v0(", LinuxPacketMarker + "\nfairyc_private_windows_host_path_v1("} {
 		if _, err := linuxRuntimeSource(header); err == nil {
 			t.Fatalf("admitted incompatible runtime: %q", header)
 		}
@@ -21,6 +21,10 @@ func TestLinuxPacketRuntimeSelection(t *testing.T) {
 	source, err := linuxRuntimeSource(LinuxPacketMarker + "\nfy_std_file_open_v0( fy_private_vector_reserve_v0(")
 	if err != nil || !strings.Contains(source, "struct fy_std_file_result_v0") || strings.Contains(source, "windows.h") {
 		t.Fatalf("Linux runtime closure: %v", err)
+	}
+	portability, err := linuxRuntimeSource(LinuxPacketMarker + "\nfy_std_windows_read_dir_open_v0( fy_std_windows_file_kind_v0(")
+	if err != nil || !strings.Contains(portability, "struct fy_std_directory_result_v0") || strings.Contains(portability, "windows.h") {
+		t.Fatalf("portable filesystem runtime closure: %v", err)
 	}
 	runSource, err := linuxRuntimeSourceForRun(LinuxPacketMarker, true)
 	if err != nil || !strings.Contains(runSource, "write(3,") || strings.Contains(source, "write(3,") {

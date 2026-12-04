@@ -94,7 +94,8 @@ pub fn bool definitions(ref ir::Program p,ref Plan plan,ref mut bytes::Buffer ou
 }
 // SDK record parameters are bridged through local wire objects. Mutable
 // pointers copy the official output fields back after the synchronous call.
-fn bool runtime_result(ref ir::Program p,ref Plan plan,usize code,usize result,ref mut bytes::Buffer out,ref mut w::State s){if(code==66 || code==68){return w::text(out,s,b"struct fy_std_directory_result_v0");}return type(p,plan,result,out,s);}
+fn bool directory_result(usize code){return code==66 || code==68;}
+fn bool runtime_result(ref ir::Program p,ref Plan plan,usize code,usize result,ref mut bytes::Buffer out,ref mut w::State s){if(directory_result(code)){return w::text(out,s,b"struct fy_std_directory_result_v0");}return type(p,plan,result,out,s);}
 pub fn bool signature(ref ir::Program p,ref Plan plan,usize id,ref mut bytes::Buffer out,ref mut w::State s,ref mut usize work){let c=ir::callable_at(p,id-1);let code=rule(plan,id-1);
     if(code>=9 && code<=15){if(plan.buffer==0){s.code=1001;return false;}return buffer::signature(code,ir::linker_name(p,id-1),id,out,s);}
     if(code==70 || code==71){return w::text(out,s,b"extern uint32_t ") && w::text(out,s,ir::linker_name(p,id-1)) && w::text(out,s,b"(struct fy_std_arena_v0 *);\nstatic uint32_t ") && name(out,s,id) && w::text(out,s,b"(void *a0){if(!a0)return ") && w::text(out,s,ir::linker_name(p,id-1)) && w::text(out,s,b"(NULL);struct fy_std_arena_v0 wire;\n") && (code==70 || w::text(out,s,b"fy_unit_copy(&wire,a0,sizeof wire);\n")) && w::text(out,s,b"uint32_t raw=") && w::text(out,s,ir::linker_name(p,id-1)) && w::text(out,s,b"(&wire);\n") && (code!=70 || w::text(out,s,b"if(!raw)")) && w::text(out,s,b"fy_unit_copy(a0,&wire,sizeof wire);return raw;}\n");}
@@ -111,5 +112,9 @@ pub fn bool signature(ref ir::Program p,ref Plan plan,usize id,ref mut bytes::Bu
     while(j<c.parameter_count){let t=clean::type_at(ir::cleanup_ir(p),ir::parameter_at(p,c.parameter_start+j));let wire=record(plan,t.first);if(wire!=0 && (t.kind==8 || t.kind==12 && t.scalar==1)){let shape=ir::layout_at(p,layout(plan,t.first)-1).value;var usize k=0;while(k<field_count(wire)){if(!w::text(out,s,b"a") || !w::number(out,s,j) || !w::text(out,s,b"->") || !aggregate::field(out,s,shape.field_start+k+1) || !w::text(out,s,b"=b") || !w::number(out,s,j) || !w::text(out,s,b".") || !w::text(out,s,field_name(wire,k)) || !w::text(out,s,b";\n")){return false;}k+=1;}}j+=1;}
     if(code==47 && !w::text(out,s,b"if(a1)fy_unit_copy(a1,&buffer_wire,sizeof buffer_wire);\n")){return false;}
     let wire=record(plan,c.result);if(wire==0){return w::text(out,s,b"return raw;\n}\n");}let shape=ir::layout_at(p,layout(plan,c.result)-1).value;if(!aggregate::type(p,c.result,out,s) || !w::text(out,s,b" result;\n")){return false;}j=0;
-    while(j<field_count(wire)){if(!w::text(out,s,b"result.") || !aggregate::field(out,s,shape.field_start+j+1) || !w::text(out,s,b"=raw.") || !w::text(out,s,field_name(wire,j)) || !w::text(out,s,b";\n")){return false;}j+=1;}return w::text(out,s,b"return result;\n}\n");
+    while(j<field_count(wire)){
+        let ref u8[] raw_field=if(directory_result(code) && j==1){b"os_code"}else{field_name(wire,j)};
+        if(!w::text(out,s,b"result.") || !aggregate::field(out,s,shape.field_start+j+1) || !w::text(out,s,b"=raw.") || !w::text(out,s,raw_field) || !w::text(out,s,b";\n")){return false;}
+        j+=1;
+    }return w::text(out,s,b"return result;\n}\n");
 }
