@@ -30,10 +30,9 @@ loader accepts at most 1 MiB, checks the generated pin, and assembles at most 8 
 runtime C. Windows dependencies and unknown target markers fail admission.
 
 The authored selector is compared with the live Go standard-library contract and Linux
-host-source inventory by `TestLinuxGNUCompanionRuntime`. The current focused checks cover
-120 plans and 80 complete runtime C outputs in low/optimized profiles. Both-target emission
-and Windows MSVC checks pass. These are Windows-development observations, not Linux-native
-execution.
+host-source inventory by `TestLinuxGNUCompanionRuntime`. The focused checks cover 140 plans
+and 88 complete runtime C outputs in low/optimized profiles. Both-target emission and
+Windows MSVC checks also pass.
 
 The package-directory/file, monotonic-clock and HTTPS protocol/worker/reader/parent
 sources are included. HTTPS selects its clock dependency and `_GNU_SOURCE` before
@@ -125,20 +124,19 @@ closes the Linux native support set without Windows foreign symbols. The origina
 passes `check` and `check --locked` with 574 source files and 7,232 MIR functions. The
 isolated companion workspace passes those commands with 574 files and 7,230 functions.
 
-`TestLinuxGNUCompanionNative` is authored for GCC/Clang low/optimized. It builds the actual
-Fairy entry and exercises runtime-pack loading, compile/link/publication, argument startup,
-private run-image output, old-image preservation on compile/link failure and pack corruption.
-The harness uses the production outer capture to own compiler descendants. It is skipped
-on Windows along with `TestLinuxGNUAdapterNative`; the local WSL query fails with
-`Wsl/CallMsi/Install/REGDB_E_CLASSNOTREG`. These native cases have not run here.
+`TestLinuxGNUCompanionNative` passed 24 native cases on Ubuntu WSL x86-64 with glibc 2.43,
+GCC 15.2 and Clang 21.1. It builds the Fairy entry in low and optimized profiles and exercises
+runtime-pack loading, compile/link/publication, argument startup, private run-image output,
+old-image preservation on compile/link failure and pack corruption. The same normal, argument,
+private run-image and build-error packets exercise the Go bootstrap backend in separate stages
+and check the same execution outcomes, failure stages and preservation of existing outputs.
+Pack rejection exercises only the authored companion, which loads the pack. The harness uses
+the production outer capture to own compiler descendants for the authored entry.
 
-The complete focused `TestLinuxGNUCompanion` suite and `TestLinuxGNUAdapterBoundaries`
-pass locally, with the native cases explicitly skipped. Runtime-pack pin verification,
-Python syntax checks, `go vet -mod=readonly ./internal/candidatehost ./internal/cli` and
-`git diff --check` also pass. Earlier Debian results below apply to the Go bootstrap path.
-Native Linux GNU launch, fixed-point reproduction and distribution remain unverified.
-`x86_64-linux-gnu` maturity is unchanged. Item 2 work introduces no new owner approval gate;
-this implementation and documentation imply no push, CI dispatch, release or deployment.
+The focused `TestLinuxGNUCompanion` suite and all four `TestLinuxGNUAdapterNative` cases pass
+on WSL. The MSVC POSIX substitute test `TestLinuxGNUAdapterBoundaries` runs separately on
+Windows. The native harness launches the companion executable directly. Opt-in installation
+beside the complete Linux CLI, fixed-point reproduction and distribution remain unverified.
 
 ## Historical Go bootstrap backend (retained default)
 

@@ -118,25 +118,77 @@ func TestLinuxGNUCompanionNative(t *testing.T) {
 							if !bytes.Equal(data, old) || !strings.Contains(outcome.Stderr, diagnostic) {
 								t.Fatalf("failed build changed output: %+v", outcome)
 							}
+							if mode != "tampered-pack" {
+								compareGoGNUCompanion(t, tc, companion, profile, packet, mode)
+							}
 							return
 						}
 						if outcome.Stderr != "" {
 							t.Fatal(outcome.Stderr)
 						}
-						program := companion
-						program.Artifact.Bytes = data
-						programArgs := []string{}
-						if mode == "arguments" {
-							programArgs = []string{"", "two words"}
-						}
-						run, err := tc.Execute(program, cdriver.NativeExecutionOptions{WorkingDirectory: root, Arguments: programArgs, Timeout: 5 * time.Second})
-						if err != nil || run.ExitCode != 42 || run.Stdout != "" || run.Stderr != "" {
-							t.Fatalf("published image: %+v %v", run, err)
-						}
+						checkLinuxGNUImage(t, tc, companion, data, root, mode)
+						compareGoGNUCompanion(t, tc, companion, profile, packet, mode)
 					})
 				}
 			})
 		}
+	}
+}
+
+func compareGoGNUCompanion(t *testing.T, toolchain cdriver.NativeToolchain, program cdriver.NativeArtifact, profile cdriver.Profile, packet []byte, mode string) {
+	t.Helper()
+	root := t.TempDir()
+	stage := filepath.Join(root, "stage")
+	if err := os.Mkdir(stage, 0700); err != nil {
+		t.Fatal(err)
+	}
+	input := filepath.Join(stage, "packet.bin")
+	if err := os.WriteFile(input, packet, 0600); err != nil {
+		t.Fatal(err)
+	}
+	options := candidatebuild.Options{Output: "program", OutputRoot: root, Release: profile == cdriver.OptimizedProfile}
+	if mode == "run-image" {
+		options.RunTrapControl = true
+		options.OutputRoot = stage
+	}
+	output := filepath.Join(options.OutputRoot, options.Output)
+	old := []byte("previous Go image")
+	if !options.RunTrapControl {
+		if err := os.WriteFile(output, old, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, buildErr := candidatebuild.BuildLinuxInput(options, input, stage, program.Artifact.Toolchain.Name)
+	if diagnostic := map[string]string{"compile-error": "compile fy_part_1.c:", "link-error": "link Linux project:"}[mode]; diagnostic != "" {
+		if buildErr == nil || !strings.HasPrefix(buildErr.Error(), diagnostic) {
+			t.Fatalf("Go companion diagnostic for %s: %v", mode, buildErr)
+		}
+		data, err := os.ReadFile(output)
+		if err != nil || !bytes.Equal(data, old) {
+			t.Fatalf("Go companion did not preserve the previous image: %v", err)
+		}
+		return
+	}
+	if buildErr != nil {
+		t.Fatalf("Go companion build: %v", buildErr)
+	}
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkLinuxGNUImage(t, toolchain, program, data, root, mode)
+}
+
+func checkLinuxGNUImage(t *testing.T, toolchain cdriver.NativeToolchain, program cdriver.NativeArtifact, data []byte, root, mode string) {
+	t.Helper()
+	program.Artifact.Bytes = data
+	var args []string
+	if mode == "arguments" {
+		args = []string{"", "two words"}
+	}
+	run, err := toolchain.Execute(program, cdriver.NativeExecutionOptions{WorkingDirectory: root, Arguments: args, Timeout: 5 * time.Second})
+	if err != nil || run.ExitCode != 42 || run.Stdout != "" || run.Stderr != "" {
+		t.Fatalf("published image: %+v %v", run, err)
 	}
 }
 

@@ -129,6 +129,13 @@ Linux GNU launch, fixed-point reproduction and distribution remain unverified. I
 **Next / in progress** and the target maturity state is unchanged. This progress introduces no
 new owner approval gate and does not trigger push, CI, release or deployment.
 
+Local Ubuntu WSL now runs the authored GNU companion and adapter with GCC 15.2 and Clang
+21.1 in both profiles. All 24 companion and four adapter cases pass. The companion cases
+also compare the shared packet outcomes with the Go backend, including failure-stage
+diagnostics and preservation of existing images. The earlier WSL launch error above
+records the historical attempt. Opt-in installation beside the complete Linux CLI and
+fixed-point reproduction remain separate gates.
+
 ## Item 3 progress: aggregate call transport
 
 Code `d558eb1f` introduces the shared bidirectional probe and fixes accidental backend admission
