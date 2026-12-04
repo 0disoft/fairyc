@@ -17,11 +17,11 @@ func analyzeEmission(program mir.Program, entry string, profile Profile, storage
 	return analyzeEmissionContext(context.Background(), program, entry, profile, storageTransfers)
 }
 
-func analyzeEmissionContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool) (*emissionAnalysis, error) {
-	return analyzeEmissionTrace(ctx, program, entry, profile, storageTransfers, nil)
+func analyzeEmissionContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, privateFunctions ...string) (*emissionAnalysis, error) {
+	return analyzeEmissionTrace(ctx, program, entry, profile, storageTransfers, nil, privateFunctions...)
 }
 
-func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, record func(from, to *mir.Function, reason string)) (*emissionAnalysis, error) {
+func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, record func(from, to *mir.Function, reason string), privateFunctions ...string) (*emissionAnalysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -74,7 +74,11 @@ func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string
 	if err != nil {
 		return nil, err
 	}
-	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, record)
+	privateRoots, err := privateApplicationRoots(functions, entry, privateFunctions)
+	if err != nil {
+		return nil, err
+	}
+	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, record, privateRoots...)
 	if err != nil {
 		return nil, err
 	}

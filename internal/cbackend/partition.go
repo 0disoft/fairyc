@@ -28,11 +28,16 @@ func EmitBuildContext(ctx context.Context, program mir.Program, entry string, pr
 	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes)
 }
 
-func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int) (BuildUnit, error) {
+// EmitPrivateApplicationBuild keeps the verified functions used by project C.
+func EmitPrivateApplicationBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, partitionBytes int, names []string) (BuildUnit, error) {
+	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, names...)
+}
+
+func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int, privateFunctions ...string) (BuildUnit, error) {
 	if budget <= 0 || budget > 2<<20 {
 		return BuildUnit{}, fmt.Errorf("invalid C partition budget")
 	}
-	plan, err := analyzeEmissionContext(ctx, program, entry, profile, storageTransfers)
+	plan, err := analyzeEmissionContext(ctx, program, entry, profile, storageTransfers, privateFunctions...)
 	if err != nil {
 		return BuildUnit{}, err
 	}
@@ -56,7 +61,7 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 		}
 		total += len(body)
 	}
-	if total <= budget {
+	if total <= budget && len(privateFunctions) == 0 {
 		e.partitioned = false
 		unit, err := e.emitUnitFromBodies(bodies)
 		return BuildUnit{Unit: unit}, err
@@ -108,6 +113,9 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	}
 	for _, body := range inlineBodies {
 		header.WriteString(body)
+	}
+	if len(privateFunctions) != 0 {
+		e.emitPrivateApplicationBindings(&header, entry, privateFunctions)
 	}
 	header.WriteString("#endif\n")
 	const include = "#include \"fy_bootstrap.h\"\n"

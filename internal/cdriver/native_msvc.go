@@ -31,11 +31,24 @@ func resolveWindowsNative(name string) (result NativeToolchain, err error) {
 
 func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (result NativeArtifact, err error) {
 	defer func() { err = driverError(ErrorBuild, "Build", err) }()
-	if options.Partitions != nil {
-		return NativeArtifact{}, fmt.Errorf("partitioned native builds require the Linux target")
-	}
 	var artifact WindowsHostArtifact
-	if options.Windows != nil {
+	if options.Partitions != nil {
+		if options.Windows == nil || options.UnitSource != "" {
+			return NativeArtifact{}, fmt.Errorf("Windows C partitions require an application and one generated program")
+		}
+		const headerInclude = "#include \"fy_bootstrap.h\"\n"
+		const projectInclude = "#include \"fy_project.h\"\n"
+		units := make([]string, len(options.Partitions.Sources))
+		for i, unit := range options.Partitions.Sources {
+			body, ok := strings.CutPrefix(unit, headerInclude)
+			if !ok {
+				return NativeArtifact{}, fmt.Errorf("partition %d is missing the generated header", i)
+			}
+			units[i] = projectInclude + body
+		}
+		artifact, err = BuildWindowsApplicationParts(toolchain.toolchain, options.Profile,
+			options.Partitions.Header, projectInclude, units, options.RuntimeSource, commandTimeout, options.Windows)
+	} else if options.Windows != nil {
 		artifact, err = BuildWindowsApplicationParts(toolchain.toolchain, options.Profile, "/* application */\n", "typedef int fy_application_literals_unit;\n", []string{options.UnitSource}, options.RuntimeSource, commandTimeout, options.Windows)
 	} else {
 		artifact, err = buildWindowsObjectsCached(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource,

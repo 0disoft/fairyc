@@ -22,11 +22,12 @@ const MaxConfigBytes = 65536
 const MaxInputBytes = 4 << 20
 
 type Config struct {
-	Schema    string   `json:"schema"`
-	Subsystem string   `json:"subsystem"`
-	Libraries []string `json:"libraries,omitempty"`
-	Sources   []string `json:"sources,omitempty"`
-	Resources []string `json:"resources,omitempty"`
+	Schema           string   `json:"schema"`
+	Subsystem        string   `json:"subsystem"`
+	Libraries        []string `json:"libraries,omitempty"`
+	Sources          []string `json:"sources,omitempty"`
+	Resources        []string `json:"resources,omitempty"`
+	PrivateFunctions []string `json:"privateFunctions,omitempty"`
 }
 
 type Input struct {
@@ -41,6 +42,7 @@ type Project struct {
 }
 
 var library = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}\.lib$`)
+var privateFunction = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]*::)+[A-Za-z_][A-Za-z0-9_]*$`)
 var segment = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 
 func ValidPath(name, extension string) bool {
@@ -95,6 +97,8 @@ func Parse(data []byte) (Config, error) {
 			value = &c.Sources
 		case "resources":
 			value = &c.Resources
+		case "privateFunctions":
+			value = &c.PrivateFunctions
 		default:
 			return c, fmt.Errorf("unknown Windows build field %s", name)
 		}
@@ -114,6 +118,16 @@ func Parse(data []byte) (Config, error) {
 func (c Config) Validate() error {
 	if c.Schema != Schema || c.Subsystem != "console" && c.Subsystem != "windows" {
 		return fmt.Errorf("Windows build requires schema %s and subsystem console/windows", Schema)
+	}
+	if len(c.PrivateFunctions) > 64 || (len(c.PrivateFunctions) != 0 && len(c.Sources) == 0) {
+		return fmt.Errorf("private Windows functions require C sources and permit at most 64 entries")
+	}
+	seenFunctions := map[string]bool{}
+	for _, name := range c.PrivateFunctions {
+		if len(name) > 240 || !privateFunction.MatchString(name) || seenFunctions[name] {
+			return fmt.Errorf("invalid/duplicate private Windows function %q", name)
+		}
+		seenFunctions[name] = true
 	}
 	for _, group := range []struct {
 		values    []string

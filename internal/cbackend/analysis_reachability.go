@@ -66,7 +66,7 @@ func reachableFunctionIndices(program mir.Program, functions []mir.Function, byS
 	return traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, nil)
 }
 
-func traceReachableFunctionIndices(program mir.Program, functions []mir.Function, bySymbol map[hir.SymbolID]int, entryIndex int, record func(from, to *mir.Function, reason string)) (map[int]struct{}, map[hir.SymbolID]struct{}, error) {
+func traceReachableFunctionIndices(program mir.Program, functions []mir.Function, bySymbol map[hir.SymbolID]int, entryIndex int, record func(from, to *mir.Function, reason string), privateRoots ...int) (map[int]struct{}, map[hir.SymbolID]struct{}, error) {
 	resourceTypes := make(map[hir.Type]mir.ResourceType, len(program.ResourceTypes))
 	for index := range program.ResourceTypes {
 		resourceTypes[program.ResourceTypes[index].Type] = program.ResourceTypes[index]
@@ -88,6 +88,9 @@ func traceReachableFunctionIndices(program mir.Program, functions []mir.Function
 		if record != nil {
 			record(&functions[from], &functions[to], reason)
 		}
+	}
+	for _, root := range privateRoots {
+		enqueue(entryIndex, root, "private application")
 	}
 	for len(pending) != 0 {
 		index := pending[len(pending)-1]

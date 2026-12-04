@@ -1,7 +1,8 @@
 # Windows same-build C bindings review
 
-Status: proposed implementation scope. The current Windows build manifest is
-specified by [ADR 0552](../adr/0552-minimal-windows-gui-build.md).
+The Go CLI implementation and Windows build manifest are specified by
+[ADR 0552](../adr/0552-minimal-windows-gui-build.md). The reproduction below
+records the pre-implementation compiler and downstream patch.
 
 ## Reproduction
 

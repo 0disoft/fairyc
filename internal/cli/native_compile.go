@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -38,11 +39,23 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 	if !found {
 		return nativeBuildPlan{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
 	}
-	build, err := emitNativeBuildUnit(program, entry, cbackend.Profile{Target: options.targetID, Dialect: cbackend.DialectC11, PackageTrapSources: policy.packageTrapSources}, sdkStorage)
+	profile := cbackend.Profile{Target: options.targetID, Dialect: cbackend.DialectC11, PackageTrapSources: policy.packageTrapSources}
+	privateApplication := options.windows != nil && len(options.windows.PrivateFunctions) != 0
+	var build cbackend.BuildUnit
+	var err error
+	if privateApplication {
+		// Bound the input to each application MSVC invocation by function boundary.
+		build, err = cbackend.EmitPrivateApplicationBuild(context.Background(), program, entry, profile, sdkStorage, 512<<10, options.windows.PrivateFunctions)
+	} else {
+		build, err = emitNativeBuildUnit(program, entry, profile, sdkStorage)
+	}
 	if err != nil {
 		var capability cbackend.CapabilityError
 		if errors.As(err, &capability) {
 			return nativeBuildPlan{}, workspaceSubsetCapabilityError(policy, stderr, native.EmissionLabel+" C-emission", capability)
+		}
+		if privateApplication {
+			return nativeBuildPlan{}, buildFailure(stderr, err)
 		}
 		return nativeBuildPlan{}, internalError(stderr)
 	}

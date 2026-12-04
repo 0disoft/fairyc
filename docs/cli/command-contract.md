@@ -849,8 +849,9 @@ the previous artifact and remove staging state.
 
 On Windows, the optional workspace-root `fairy.windows.json` adds the prototype
 native application inputs defined by [ADR 0552](../adr/0552-minimal-windows-gui-build.md):
-an explicit console/GUI subsystem, bare SDK libraries, C bridge files and `.rc`
-resources. GUI startup retains Fairy `main()` through CRT `mainCRTStartup`.
+an explicit console/GUI subsystem, bare SDK libraries, C bridge files, `.rc`
+resources and explicit Fairy functions used by the same C build. GUI startup
+retains Fairy `main()` through CRT `mainCRTStartup`.
 `build` and `run` read these native inputs freshly, separately from source locks
 and frontend caches. Missing config retains the existing console path; native
 tests and compiler-host bootstrap do not acquire GUI settings implicitly.
