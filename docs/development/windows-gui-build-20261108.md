@@ -7,6 +7,9 @@ Later button/input, caption repair and programmatic agent control are recorded
 in [the control follow-up](windows-gui-cli-control-20261108.md). The image sizes
 below describe the initial window; the follow-up records the current example.
 
+The [same-build C bindings review](windows-private-application-bindings.md)
+records the separate Brownie C use case and proposed Windows application scope.
+
 ## Result
 
 Go CLI and the authored Fairy CLI/companion build and run the
