@@ -40,12 +40,20 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		return nativeBuildPlan{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
 	}
 	profile := cbackend.Profile{Target: options.targetID, Dialect: cbackend.DialectC11, PackageTrapSources: policy.packageTrapSources}
-	privateApplication := options.windows != nil && len(options.windows.PrivateFunctions) != 0
+	var partitionBytes int
+	var privateFunctions []string
+	switch {
+	case options.windows != nil && len(options.windows.PrivateFunctions) != 0:
+		partitionBytes = 512 << 10
+		privateFunctions = options.windows.PrivateFunctions
+	case options.linux != nil:
+		partitionBytes = cbackend.DefaultPartitionBytes
+		privateFunctions = options.linux.PrivateFunctions
+	}
 	var build cbackend.BuildUnit
 	var err error
-	if privateApplication {
-		// Bound the input to each application MSVC invocation by function boundary.
-		build, err = cbackend.EmitPrivateApplicationBuild(context.Background(), program, entry, profile, sdkStorage, 512<<10, options.windows.PrivateFunctions)
+	if partitionBytes != 0 {
+		build, err = cbackend.EmitPrivateApplicationBuild(context.Background(), program, entry, profile, sdkStorage, partitionBytes, privateFunctions)
 	} else {
 		build, err = emitNativeBuildUnit(program, entry, profile, sdkStorage)
 	}
@@ -54,7 +62,7 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		if errors.As(err, &capability) {
 			return nativeBuildPlan{}, workspaceSubsetCapabilityError(policy, stderr, native.EmissionLabel+" C-emission", capability)
 		}
-		if privateApplication {
+		if partitionBytes != 0 {
 			return nativeBuildPlan{}, buildFailure(stderr, err)
 		}
 		return nativeBuildPlan{}, internalError(stderr)
@@ -72,6 +80,8 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		return nativeBuildPlan{}, buildFailure(stderr, err)
 	}
 	buildOptions := nativeBuildOptions(build, options.profile, support, policy.runTrapReceipt)
+	buildOptions.Windows = options.windows
+	buildOptions.Linux = options.linux
 	buildOptions.OverlapRuntimePreprocessing = policy.overlapRuntimePreprocessing
 	return nativeBuildPlan{options: buildOptions, toolchain: toolchain, target: native}, ExitSuccess
 }

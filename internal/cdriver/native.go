@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/0disoft/fairyc/internal/cruntime"
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
@@ -80,6 +81,7 @@ type NativeToolchain interface {
 
 type NativeBuildOptions struct {
 	Windows                     *windowsbuild.Project
+	Linux                       *linuxbuild.Project
 	Profile                     Profile
 	UnitSource, RuntimeSource   string
 	TrapControl                 bool

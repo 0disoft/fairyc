@@ -28,8 +28,11 @@ func (toolchain linuxNativeToolchain) Build(options NativeBuildOptions) (result 
 		if options.UnitSource != "" {
 			return NativeArtifact{}, fmt.Errorf("ambiguous single-unit and partitioned C inputs")
 		}
-		artifact, err := BuildLinuxPartitions(toolchain.toolchain, options.Profile, *options.Partitions, options.RuntimeSource)
+		artifact, err := buildLinuxPartitions(toolchain.toolchain, options.Profile, *options.Partitions, options.RuntimeSource, options.Linux)
 		return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
+	}
+	if options.Linux != nil {
+		return NativeArtifact{}, fmt.Errorf("Linux application requires a generated C header and partitions")
 	}
 	artifact, err := BuildCached(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource)
 	return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err

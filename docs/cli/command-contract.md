@@ -858,6 +858,11 @@ tests and compiler-host bootstrap do not acquire GUI settings implicitly.
 Native C and resource includes are trusted tool inputs. These inputs introduce
 no raw linker flags or public Fairy callback export contract.
 
+On Linux, [ADR 0562](../adr/0562-linux-native-application-c-inputs.md) defines
+the optional `fairy.linux.json` for declared project C sources and same-build
+Fairy bindings. The Go CLI resolves these inputs only in native workspace
+builds and runs.
+
 Success is exactly `built: <path> (<x86_64-windows-msvc|x86_64-linux-gnu>, <development|release>, lock
 <updated|unchanged|verified>)`. The command freezes codes 0, 2, 3, 4, 6, and 7. This command
 stability does not promote the target's independent `emittable`, `conformant`, or `supported`

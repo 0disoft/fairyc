@@ -10,6 +10,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/windowsbuild"
@@ -18,6 +19,7 @@ import (
 
 type workspaceTargetOptions struct {
 	windows      *windowsbuild.Project
+	linux        *linuxbuild.Project
 	targetID     target.ID
 	profile      cdriver.Profile
 	output       string
@@ -319,7 +321,8 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if code != ExitSuccess {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
 	}
-	if options.targetID == target.X8664WindowsMSVC {
+	switch options.targetID {
+	case target.X8664WindowsMSVC:
 		application, err := windowsbuild.Load(sourceRoot)
 		if err != nil {
 			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
@@ -330,10 +333,15 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 			_, err := os.Lstat(output)
 			policy.overlapRuntimePreprocessing = os.IsNotExist(err)
 		}
+	case target.X8664LinuxGNU:
+		application, err := linuxbuild.Load(sourceRoot)
+		if err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+		}
+		options.linux = application
 	}
 	policy.packageTrapSources = policy.runTrapReceipt
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
-	plan.options.Windows = options.windows
 	return plan, compiledNativeWorkspace{lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources}, code
 }
 

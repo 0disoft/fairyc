@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -21,12 +22,23 @@ type CPartitions struct {
 	Sources []string
 }
 
-func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string) (artifact Artifact, err error) {
+func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string) (Artifact, error) {
+	return buildLinuxPartitions(toolchain, profile, parts, support, nil)
+}
+
+func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string, application *linuxbuild.Project) (artifact Artifact, err error) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return Artifact{}, fmt.Errorf("partitioned C build requires linux/amd64")
 	}
 	if toolchain.Target != target.X8664LinuxGNU || toolchain.Path == "" || (toolchain.Name != "gcc" && toolchain.Name != "clang") || (profile != LowProfile && profile != OptimizedProfile) {
 		return Artifact{}, fmt.Errorf("invalid partitioned Linux C toolchain or profile")
+	}
+	generatedCount := len(parts.Sources)
+	if application != nil {
+		parts.Sources = append([]string(nil), parts.Sources...)
+		for _, input := range application.CInputs {
+			parts.Sources = append(parts.Sources, string(input.Data))
+		}
 	}
 	if err := validateCPartitions(parts, support); err != nil {
 		return Artifact{}, err
@@ -67,9 +79,17 @@ func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		}
 	}()
 	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
-		args := append(append([]string(nil), flags...), "-c", fmt.Sprintf("part_%d.c", index), "-o", objects[index])
+		partName := fmt.Sprintf("part_%d.c", index)
+		sourceName := partName
+		args := append([]string(nil), flags...)
+		if application != nil && index >= generatedCount && index < len(parts.Sources) {
+			sourceName = application.CInputs[index-generatedCount].Name
+			sourceDir := filepath.Join(application.Root, filepath.Dir(filepath.FromSlash(sourceName)))
+			args = append(args, "-iquote", sourceDir, "-I", ".", "-I", application.Root)
+		}
+		args = append(args, "-c", partName, "-o", objects[index])
 		if err := runPartitionCommand(ctx, toolchain.Path, directory, args...); err != nil {
-			return fmt.Errorf("compile part_%d.c: %w", index, err)
+			return fmt.Errorf("compile %s: %w", sourceName, err)
 		}
 		object, err := readArtifact(filepath.Join(directory, objects[index]))
 		if err != nil {

@@ -21,19 +21,20 @@ type BuildUnit struct {
 const DefaultPartitionBytes = 2 << 20
 
 func EmitBuild(program mir.Program, entry string, profile Profile, storageTransfers bool) (BuildUnit, error) {
-	return emitBuild(context.Background(), program, entry, profile, storageTransfers, DefaultPartitionBytes)
+	return emitBuild(context.Background(), program, entry, profile, storageTransfers, DefaultPartitionBytes, false, nil)
 }
 
 func EmitBuildContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, partitionBytes int) (BuildUnit, error) {
-	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes)
+	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, false, nil)
 }
 
-// EmitPrivateApplicationBuild keeps the verified functions used by project C.
+// EmitPrivateApplicationBuild generates a shared header for project C and
+// keeps the verified Fairy functions it uses.
 func EmitPrivateApplicationBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, partitionBytes int, names []string) (BuildUnit, error) {
-	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, names...)
+	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, true, names)
 }
 
-func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int, privateFunctions ...string) (BuildUnit, error) {
+func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int, application bool, privateFunctions []string) (BuildUnit, error) {
 	if budget <= 0 || budget > 2<<20 {
 		return BuildUnit{}, fmt.Errorf("invalid C partition budget")
 	}
@@ -61,7 +62,7 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 		}
 		total += len(body)
 	}
-	if total <= budget && len(privateFunctions) == 0 {
+	if total <= budget && !application {
 		e.partitioned = false
 		unit, err := e.emitUnitFromBodies(bodies)
 		return BuildUnit{Unit: unit}, err
