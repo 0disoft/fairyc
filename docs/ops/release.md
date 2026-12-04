@@ -2,7 +2,20 @@
 
 ## Published Windows AMD64 preview
 
-[v0.1.0-preview.4](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.4) is the current experimental prerelease.
+[v0.1.0-preview.5](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.5) is the current experimental prerelease.
+It contains the unsigned Go Stage 0 compiler and language server for Windows AMD64 with SDK `0.0.0-stage0.88`.
+Download the [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.5/fairyc-windows-amd64-preview-candidate.zip)
+and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.5/fairyc-windows-amd64-preview-candidate.zip.sha256).
+
+- Source revision `9badc9a67728c26e872546e2c624e20b4b524586`, built with Go 1.27.1.
+- The 11,004,166-byte ZIP has SHA-256 `1837f5960e718026079729f83692a6afe25cde9eb8de5619080bb125aabc314b`.
+- All 16 packaging smoke steps passed. The ZIP, sidecar, and all seven files listed in `SHA256SUMS.txt` passed hash verification.
+- Exact-revision CI had 20 passed jobs and one skipped optional published-ZIP job. Windows native smoke and Linux C differential both passed. [CI results](https://github.com/0disoft/fairyc/actions/runs/47298740019)
+- On the Windows build host, an anonymous download matched the retained ZIP and its seven internal file hashes. All 15 public package process checks passed.
+
+### Historical preview.4 publication
+
+[v0.1.0-preview.4](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.4) was published for Windows AMD64.
 It contains the unsigned Go Stage 0 compiler and language server for Windows AMD64.
 Download the [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.4/fairyc-windows-amd64-preview-candidate.zip)
 and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.4/fairyc-windows-amd64-preview-candidate.zip.sha256).
@@ -57,7 +70,7 @@ Linux target promotion, self-hosting and C-relative performance budgets are
 separate work.
 
 Source-built Linux GNU amd64 compilers also implement ordinary `build/run/test --native` with
-GCC or Clang and the production SDK. Linux C differential passed at the `preview.4` source revision.
+GCC or Clang and the production SDK. Linux C differential passed at the `preview.5` source revision.
 The release assets are Windows-only, and target maturity follows the existing contract.
 See [ADR 0426](../adr/0426-linux-native-workspace-tests.md) for the Linux workspace scope.
 
@@ -216,7 +229,7 @@ gh workflow run frontend.yml --ref main -f candidate_sha=FULL_CANDIDATE_SHA
   report route. Public issues are for nonsensitive bugs only.
 - Release blocker status: any failed user-path step, relevant exact-commit CI
   failure, artifact hash mismatch, or unavailable private security-report route.
-- Remaining operational risk: `preview.4` execution was verified on the build host.
+- Remaining operational risk: `preview.5` execution was verified on the build host.
   Native builds, tests and runs require x64 MSVC and the Windows SDK. The preview
   offers no compatibility or response-time promise.
 

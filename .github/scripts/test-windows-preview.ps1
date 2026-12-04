@@ -5,7 +5,7 @@ param([Parameter(Mandatory = $true)][string]$OutputDirectory)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$release = 'v0.1.0-preview.4'
+$release = 'v0.1.0-preview.5'
 $verifier = Join-Path $PSScriptRoot '../../tools/windows-preview/verify-preview2.ps1'
 $engine = Join-Path $PSHOME 'powershell.exe'
 $root = Join-Path $OutputDirectory ('fairyc-preview-ci-' + [Guid]::NewGuid().ToString('N'))

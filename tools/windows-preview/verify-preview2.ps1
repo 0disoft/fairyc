@@ -3,7 +3,7 @@
 param(
   [string]$ZipPath,
   [string]$OutputDirectory = (Join-Path $HOME 'Downloads'),
-  [ValidateSet('v0.1.0-preview.2', 'v0.1.0-preview.4')][string]$Release = 'v0.1.0-preview.2'
+  [ValidateSet('v0.1.0-preview.2', 'v0.1.0-preview.4', 'v0.1.0-preview.5')][string]$Release = 'v0.1.0-preview.2'
 )
 
 Set-StrictMode -Version Latest
@@ -22,6 +22,12 @@ $identity = switch ($tag) {
     bytes = 11001080
     sha256 = 'd71ac2491e8059b54fe382613827d74046cb79e9f0f361364b6c29dcc454b930'
     folder = 'fairyc-preview4-'
+  } }
+  'v0.1.0-preview.5' { @{
+    revision = '9badc9a67728c26e872546e2c624e20b4b524586'
+    bytes = 11004166
+    sha256 = '1837f5960e718026079729f83692a6afe25cde9eb8de5619080bb125aabc314b'
+    folder = 'fairyc-preview5-'
   } }
 }
 $revision = $identity.revision

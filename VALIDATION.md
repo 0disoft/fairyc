@@ -50,7 +50,7 @@ groups, and Linux C differential. The Ubuntu Go job also tests the CI scripts. L
 differential requires the preceding Go and Windows jobs to pass.
 
 With `mode=windows-preview` and an empty `candidate_sha`, Frontend only runs the released-ZIP
-verification job. It uses Windows PowerShell 5.1 to download and verify the public preview.4
+verification job. It uses Windows PowerShell 5.1 to download and verify the public preview.5
 ZIP, require all 15 process checks, and confirm that a corrupted copy is rejected before
 extraction or execution.
 
