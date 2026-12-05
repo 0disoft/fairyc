@@ -7,9 +7,14 @@ import {
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { distributionLinkerFlags } from '../release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from '../windows-preview/lsp-probe.mjs';
 
-assert.equal(process.argv.length, 2, 'usage: node tools/linux-release/pack.mjs');
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 2 && args[0] === '--release-version'),
+  'usage: node tools/linux-release/pack.mjs [--release-version <tag>]');
+const releaseVersion = args[1];
+const buildFlags = ['-mod=readonly', '-trimpath', distributionLinkerFlags(releaseVersion)];
 assert.equal(process.platform, 'linux', 'requires Linux');
 assert.equal(process.arch, 'x64', 'requires AMD64');
 const repo = realpathSync(resolve(import.meta.dirname, '../..'));
@@ -49,7 +54,6 @@ const scratch = join(root, 'scratch');
 for (const directory of [stage, extracted, scratch]) mkdirSync(directory);
 
 const executables = ['fairyc', 'fairyc-lsp'];
-const buildFlags = ['-mod=readonly', '-trimpath', '-ldflags=-s -w'];
 for (const name of executables) {
   const binary = join(stage, name);
   command('go', ['build', ...buildFlags, '-o', binary, './cmd/' + name]);
@@ -101,12 +105,18 @@ assert.ok(version.endsWith('revision: ' + revision + '\nmodified: false\n'));
 const lsp = join(extracted, 'fairyc-lsp');
 assert.match(command(lsp, ['--version'], scratch), /^fairyc-lsp \d+\.\d+\.\d+\n$/u);
 verifyLspProbe(command(lsp, [], scratch, lspProbeInput(pathToFileURL(scratch).href)));
+if (releaseVersion !== undefined) {
+  for (const binary of [compiler, lsp]) {
+    assert.equal(command(binary, ['--release-version'], scratch), `${releaseVersion}\n`);
+  }
+}
 assert.equal(git('rev-parse', 'HEAD'), revision, 'source revision changed during packaging');
 assert.equal(git('status', '--porcelain'), '', 'checkout changed during packaging');
 
 const receipt = {
   schema: 'fairyc.local-linux-release-candidate/v1',
   platform: 'linux/amd64', revision, go_version: goVersion, build_flags: buildFlags,
+  release_version: releaseVersion,
   archive: relative(repo, archive), archive_sha256: archiveHash, archive_bytes: lstatSync(archive).size,
   checksum: relative(repo, checksum), checksums_sha256: sha(join(extracted, manifest)),
   files_sha256: hashes, compiler: relative(repo, compiler), lsp_protocol: 'passed',

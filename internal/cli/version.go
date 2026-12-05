@@ -5,6 +5,7 @@ import (
 	"io"
 	"runtime/debug"
 
+	"github.com/0disoft/fairyc/internal/releaseidentity"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
@@ -12,6 +13,13 @@ import (
 func runVersion(stdout, stderr io.Writer) int {
 	info, _ := debug.ReadBuildInfo()
 	if _, err := io.WriteString(stdout, versionText(info)); err != nil {
+		return outputError(stderr)
+	}
+	return ExitSuccess
+}
+
+func runReleaseVersion(stdout, stderr io.Writer) int {
+	if _, err := fmt.Fprintln(stdout, releaseidentity.Version); err != nil {
 		return outputError(stderr)
 	}
 	return ExitSuccess

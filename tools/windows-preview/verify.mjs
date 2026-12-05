@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { distributionLinkerFlags } from '../release-version.mjs';
 import { verifyLspProbe } from './lsp-probe.mjs';
 
 const legacySteps = ['build', 'build-metadata', 'go-root', 'zip-roundtrip', 'new', 'check',
@@ -33,15 +34,21 @@ export async function verifyCandidate({ repo, receipt, revision }) {
   const input = JSON.parse(readFileSync(receipt, 'utf8'));
   assert.ok(['fairyc.local-starter-smoke/v1', 'fairyc.local-starter-smoke/v2'].includes(input.schema), 'unsupported smoke schema');
   const hasLsp = input.schema === 'fairyc.local-starter-smoke/v2';
+  const releaseVersion = input.release_version;
+  const stampedSteps = releaseVersion === undefined ? [] : ['release-version', 'lsp-release-version'];
+  assert.ok(hasLsp || stampedSteps.length === 0, 'only compiler and LSP receipts can carry a release version');
   const files = hasLsp ? [...legacyFiles, 'fairyc-lsp.exe'] : legacyFiles;
   const steps = hasLsp ? [...legacySteps.slice(0, 2), 'lsp-build', 'lsp-build-metadata',
-    ...legacySteps.slice(2, 4), 'lsp-version', 'lsp-protocol', ...legacySteps.slice(4)] : legacySteps;
+    ...legacySteps.slice(2, 4), 'lsp-version', 'lsp-protocol', ...stampedSteps, ...legacySteps.slice(4)] : legacySteps;
   assert.equal(input.platform, 'win32/x64');
   assert.equal(input.vcs_modified, false, 'candidate was built from modified source');
   assert.equal(input.vcs_revision, revision, 'candidate source revision differs');
-  assert.deepEqual(input.build_flags, ['-trimpath', '-ldflags=-s -w']);
+  assert.deepEqual(input.build_flags, ['-trimpath', distributionLinkerFlags(releaseVersion)]);
   assert.deepEqual(input.steps.map(step => step.name), steps, 'incomplete or reordered starter checks');
   assert.ok(input.steps.every(step => step.exit === 0), 'starter check failed');
+  for (const name of stampedSteps) {
+    assert.equal(input.steps.find(step => step.name === name).stdout, `${releaseVersion}\n`, 'release version differs');
+  }
   if (hasLsp) {
     const metadata = input.steps.find(step => step.name === 'lsp-build-metadata').stdout;
     for (const identity of [input.go_version, `vcs.revision=${revision}`, 'vcs.modified=false', 'CGO_ENABLED=0']) {
@@ -84,6 +91,7 @@ export async function verifyCandidate({ repo, receipt, revision }) {
   return { schema: 'fairyc.windows-preview-recheck/v1', passed: true, sourceRevision: revision,
     archive, archiveSHA256: input.archive_sha256, executableSHA256: input.executable_sha256,
     ...(hasLsp ? { lspSHA256: input.lsp_sha256 } : {}),
+    ...(releaseVersion === undefined ? {} : { releaseVersion }),
     starterSteps: steps.length, verifiedFiles: checked.size, cleanMachineEvidence: false, publicationApproved: false };
 }
 

@@ -88,6 +88,7 @@ Usage:
   fairyc experimental run <entry.fy> [--source <file.fy>]...
   fairyc --help
   fairyc --version
+  fairyc --release-version
 
 The experimental commands are unstable. "fairyc new" creates one no-overwrite child starter with
 an explicit package UID. --template win32 selects the embedded native Windows desktop starter;
@@ -142,6 +143,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 			return invocationError(stderr, "--version does not accept arguments")
 		}
 		return runVersion(stdout, stderr)
+	}
+	if args[0] == "--release-version" {
+		if len(args) != 1 {
+			return invocationError(stderr, "--release-version does not accept arguments")
+		}
+		return runReleaseVersion(stdout, stderr)
 	}
 	if args[0] == "new" {
 		if len(args) == 2 && isHelp(args[1]) {

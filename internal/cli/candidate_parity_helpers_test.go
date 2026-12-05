@@ -19,6 +19,7 @@ func candidateUsage() string {
 		return strings.HasPrefix(line, "Native test --jobs=2 ") ||
 			line == "The default is one C build at a time." ||
 			line == "  fairyc doctor" ||
+			line == "  fairyc --release-version" ||
 			strings.HasPrefix(line, "  fairyc experimental registry-resolve ") ||
 			strings.HasPrefix(line, "  fairyc experimental registry-update ") ||
 			strings.HasPrefix(line, "  fairyc experimental git-snapshot ") ||

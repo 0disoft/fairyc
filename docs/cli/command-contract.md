@@ -138,6 +138,13 @@ missing embedded VCS metadata says `unknown`. The report is bounded plain text
 with a trailing newline. Extra arguments return exit 2 without a success report;
 output failure returns exit 4. No JSON mode is admitted in v1.
 
+The Go Stage 0 `fairyc` compiler and `fairyc-lsp` also accept
+`--release-version`. They print the package's embedded `v`-prefixed SemVer tag
+and a newline, or `development` for an unstamped build. This separate inspection
+leaves `--version`, the LSP protocol version, and SDK identities unchanged. It
+reads no workspace, accepts no extra arguments (exit 2), and reports an output
+failure with exit 4.
+
 ## Stable starter project creation v5
 
 `fairyc new <package-name> --uid <package-uid>` creates one starter project as a direct child of the

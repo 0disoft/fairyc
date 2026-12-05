@@ -4,13 +4,18 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpa
 import { isAbsolute, resolve, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { distributionLinkerFlags } from './release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from './windows-preview/lsp-probe.mjs';
 
 const args = process.argv.slice(2);
-const packageLocal = args.length === 1 && args[0] === '--package-local';
+const packageLocal = args[0] === '--package-local' &&
+  (args.length === 1 || (args.length === 3 && args[1] === '--release-version'));
 const installed = args.length === 2 && args[0] === '--installed';
 assert.ok(args.length === 0 || packageLocal || installed,
-  'usage: node tools/starter-smoke.mjs [--package-local | --installed <absolute-path>]');
+  'usage: node tools/starter-smoke.mjs [--package-local [--release-version <tag>] | --installed <absolute-path>]');
+const releaseVersion = packageLocal ? args[2] : undefined;
+// Distribution builds omit compiler debugging data; ordinary development builds keep it.
+const buildFlags = packageLocal ? ['-trimpath', distributionLinkerFlags(releaseVersion)] : [];
 const windows = process.platform === 'win32';
 assert.ok(windows || (installed && process.platform === 'linux'),
   'requires Windows or Linux with --installed');
@@ -47,8 +52,6 @@ function command(name, binary, args, cwd, timeout = 45_000, input = '') {
   return result.stdout;
 }
 const sha = path => createHash('sha256').update(readFileSync(path)).digest('hex');
-// Distribution builds omit compiler debugging data; ordinary development builds keep it.
-const buildFlags = packageLocal ? ['-trimpath', '-ldflags=-s -w'] : [];
 if (!installed) {
   command('build', 'bun', ['tools/run-go.ts', 'build', '-mod=readonly', ...buildFlags, '-o', exe, './cmd/fairyc'], repo, 60_000);
 }
@@ -61,7 +64,7 @@ if (!installed) {
   const vcsModified = buildMetadata.match(/\bvcs\.modified=(true|false)\b/u)?.[1];
   assert.ok(goVersion && vcsRevision && vcsModified, 'missing Go build identity');
   buildIdentity = { build_flags: buildFlags, go_version: goVersion,
-    vcs_revision: vcsRevision, vcs_modified: vcsModified === 'true' };
+    vcs_revision: vcsRevision, vcs_modified: vcsModified === 'true', release_version: releaseVersion };
 }
 let archive, previewChecksumsHash, lsp, lspHash, lspBytes;
 if (packageLocal) {
@@ -114,6 +117,10 @@ if (packageLocal) {
   lsp = join(extracted, 'fairyc-lsp.exe');
   assert.match(command('lsp-version', lsp, ['--version'], scratch), /^fairyc-lsp \d+\.\d+\.\d+\r?\n$/u);
   verifyLspProbe(command('lsp-protocol', lsp, [], scratch, 15_000, lspProbeInput(pathToFileURL(scratch).href)));
+  if (releaseVersion !== undefined) {
+    assert.equal(command('release-version', exe, ['--release-version'], scratch), `${releaseVersion}\n`);
+    assert.equal(command('lsp-release-version', lsp, ['--release-version'], scratch), `${releaseVersion}\n`);
+  }
 }
 const nativeTarget = windows ? 'x86_64-windows-msvc' : 'x86_64-linux-gnu';
 if (installed) {

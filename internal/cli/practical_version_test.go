@@ -41,3 +41,18 @@ func TestPracticalVersionBuildIdentity(t *testing.T) {
 		t.Fatalf("lost build identity: %q", got)
 	}
 }
+
+func TestPracticalReleaseVersion(t *testing.T) {
+	var stdout, stderr strings.Builder
+	if code := Run([]string{"--release-version"}, "missing-workspace", &stdout, &stderr); code != ExitSuccess || stdout.String() != "development\n" || stderr.Len() != 0 {
+		t.Fatalf("release version: %d %q %q", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	if code := Run([]string{"--release-version", "extra"}, "missing-workspace", &stdout, &stderr); code != ExitInvalidInvocation || stdout.Len() != 0 {
+		t.Fatalf("arguments: %d %q %q", code, stdout.String(), stderr.String())
+	}
+	stderr.Reset()
+	if code := Run([]string{"--release-version"}, "missing-workspace", failingWriter{}, &stderr); code != ExitInternalFailure {
+		t.Fatalf("broken output: %d %q", code, stderr.String())
+	}
+}

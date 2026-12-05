@@ -42,7 +42,8 @@ func generate() ([]byte, error) {
 	put := func(name, value string) {
 		fmt.Fprintf(&out, "pub fn ref str %s(){return %s;}\n", name, strconv.Quote(value))
 	}
-	put("help", usage)
+	// The release stamp is provided only by the Go distribution packers.
+	put("help", strings.Replace(usage, "  fairyc --release-version\n", "", 1))
 	put("version", fmt.Sprintf("Fairy C Stage 0\ncompiler: development\nsdk: %s %s\nlanguage: %s\nruntime: %s\nrevision: unknown\nmodified: unknown\n", sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI))
 	var report strings.Builder
 	for i, spec := range target.All() {

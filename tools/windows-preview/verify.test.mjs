@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import test from 'node:test';
+import { distributionLinkerFlags } from '../release-version.mjs';
 import { verifyCandidate } from './verify.mjs';
 import { lspProbeInput, verifyLspProbe } from './lsp-probe.mjs';
 
@@ -47,8 +48,21 @@ function fixture() {
   return { repo, root, extracted, archive, sums, input, receipt: join(root, 'receipt.json') };
 }
 
+function stamp(f) {
+  const tag = 'v0.2.0';
+  f.input.release_version = tag;
+  f.input.build_flags[1] = distributionLinkerFlags(tag);
+  const index = f.input.steps.findIndex(step => step.name === 'lsp-protocol') + 1;
+  f.input.steps.splice(index, 0, ...['release-version', 'lsp-release-version'].map(name => ({ name, exit: 0, stdout: `${tag}\n` })));
+}
+
 for (const [name, edit, rejection] of [
   ['valid retained candidate', () => {}, null],
+  ['valid release-stamped candidate', stamp, null],
+  ['different stamped LSP version', f => {
+    stamp(f);
+    f.input.steps.find(step => step.name === 'lsp-release-version').stdout = 'development\n';
+  }, /release version differs/u],
   ['valid legacy compiler-only candidate', f => {
     f.input.schema = 'fairyc.local-starter-smoke/v1';
     f.input.steps = f.input.steps.filter(step => !step.name.startsWith('lsp-'));
@@ -91,9 +105,10 @@ for (const [name, edit, rejection] of [
         const before = hash(f.receipt);
         const result = await verifyCandidate(options);
         assert.equal(result.passed, true);
-        assert.equal(result.starterSteps, f.input.schema.endsWith('/v2') ? 16 : 12);
+        assert.equal(result.starterSteps, f.input.release_version ? 18 : f.input.schema.endsWith('/v2') ? 16 : 12);
         assert.equal(result.verifiedFiles, f.input.schema.endsWith('/v2') ? 7 : 6);
         assert.equal(result.lspSHA256, f.input.lsp_sha256);
+        assert.equal(result.releaseVersion, f.input.release_version);
         assert.equal(result.cleanMachineEvidence, false);
         assert.equal(result.publicationApproved, false);
         assert.equal(hash(f.receipt), before, 'recheck modified the retained receipt');
@@ -105,6 +120,15 @@ for (const [name, edit, rejection] of [
     }
   });
 }
+
+test('release linker flags accept SemVer tags only', () => {
+  for (const tag of ['v0.2.0', 'v0.2.0-preview.1', 'v0.2.0-rc.2+build.001']) {
+    assert.ok(distributionLinkerFlags(tag).endsWith(`Version=${tag}`));
+  }
+  for (const tag of ['0.2.0', 'v00.2.0', 'v0.02.0', 'v0.2.0-01', 'v0.2.0-', 'v0.2.0 ', 'v0.2.0\n']) {
+    assert.throws(() => distributionLinkerFlags(tag), /expected a release tag/u);
+  }
+});
 
 test('LSP probe uses byte lengths and rejects incomplete responses', () => {
   const input = lspProbeInput('file:///C:/프리뷰');
