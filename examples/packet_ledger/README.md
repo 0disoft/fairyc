@@ -1,0 +1,41 @@
+# Binary packet ledger
+
+This program reads one binary order packet from standard input. Each record
+contains a one-byte item ID, a one-byte quantity and a little-endian
+16-bit unit price. The program adds each quantity multiplied by its price
+and prints the total as one decimal line.
+
+A packet begins with the ASCII bytes `FB`, version byte 1 and a one-byte record
+count from 0 to 64. The records follow in strictly increasing order by nonzero
+ID. Each quantity must be nonzero. The last byte is the sum of all preceding
+bytes modulo 251.
+
+| Result | Meaning |
+| --- | --- |
+| 0 or greater | Total price |
+| -1 | Missing or invalid header or version |
+| -2 | Invalid length or record count |
+| -3 | Checksum mismatch |
+| -4 | Invalid item ID or order |
+| -5 | Zero quantity |
+
+Packets longer than 261 bytes return `-2`, even with an invalid header.
+Within that limit the parser verifies the header, size and checksum before
+examining records. It checks ID and quantity for each record in input order. A reported packet
+error prints its negative result and exits with status 0. An I/O error exits
+with status 1.
+
+From this directory with `fairyc` and the native toolchain on the path, run
+the fixed parser cases and build the command.
+
+```text
+fairyc check --locked
+fairyc test --locked
+fairyc test --native --locked
+fairyc test --native --release --locked
+fairyc build --locked
+```
+
+Run `build/packet-ledger.exe` on Windows or `build/packet-ledger` on Linux
+with binary data on standard input. The packet `464201010102020190` in hex
+prints `516`.
