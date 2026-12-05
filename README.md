@@ -49,6 +49,9 @@ See the [release document](docs/ops/release.md) for the verified source revision
 
 The prebuilt executables run without Go or Bun. For source builds, follow the
 [Windows compiler build guide](DEVELOPMENT.md#building-the-windows-compiler-binary).
+To check native toolchain discovery with `fairyc doctor` and verify the full starter workflow
+on Windows or WSL, follow the [local installation smoke guide](docs/ops/release.md#local-installation-smoke).
+The published preview.6 predates `doctor`. Use a source build or a local candidate that includes it.
 
 For a small native desktop application, see the [minimal Win32 GUI example](examples/win32_minimal/README.md). Its optional `fairy.windows.json` selects the GUI subsystem, C bridge files, SDK libraries and `.rc` resources while keeping Fairy's ordinary `main()` entry.
 Install Microsoft's [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)

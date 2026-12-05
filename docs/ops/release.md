@@ -113,6 +113,72 @@ artifact recheck, with clean-machine evidence and publication approval both fals
 authenticate a publisher or replace the exact-commit CI, security-reporting, or separate-host
 gates below. Regression command: `node --test tools/windows-preview/verify.test.mjs`.
 
+## Local installation smoke
+
+Use a Go Stage 0 compiler built from a revision with `fairyc doctor`.
+The published preview.6 predates this command. Run the smoke script from the
+repository root with Node.js and the host's native build tools. The script
+runs the supplied compiler by absolute path, so the verification step needs no
+global PATH change or separate Go or Bun installation.
+
+### Windows AMD64
+
+Install the Visual Studio Build Tools **Desktop development with C++**
+workload with x64 MSVC and the Windows SDK. For a local candidate, use
+`node tools/starter-smoke.mjs --package-local` from a clean commit. Use the
+ZIP path recorded as `preview_candidate_archive` in its receipt and the adjacent
+SHA-256 sidecar. The [candidate recheck](#recheck-a-retained-candidate) also verifies
+the compiler and language server hashes and the other ZIP contents.
+
+From PowerShell at the repository root, substitute the absolute path to the
+candidate ZIP and run:
+
+```powershell
+$zip = 'C:\path\to\fairyc-windows-amd64-preview-candidate.zip'
+$expected = (Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+', 2
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) {
+    throw 'Compiler ZIP SHA-256 mismatch'
+}
+$install = Join-Path ([IO.Path]::GetTempPath()) ("fairyc-" + [guid]::NewGuid())
+Expand-Archive -LiteralPath $zip -DestinationPath $install
+$fairyc = Join-Path $install 'fairyc.exe'
+node tools/starter-smoke.mjs --installed $fairyc
+```
+
+The `doctor` step should report `windows/amd64`, `x86_64-windows-msvc`,
+the selected MSVC toolset version, and the Windows SDK version.
+
+### WSL with GNU Linux AMD64
+
+Use the [Linux native toolchain baseline](../abi/linux-toolchain-v0.md) for
+glibc, GCC or Clang, development headers and linker tools. Open a WSL shell in
+a checkout on the Linux filesystem. With the Go toolchain selected by
+`go.mod`, build into a private directory and verify the Linux executable:
+
+```bash
+install_dir=$(mktemp -d "$HOME/fairyc-install-XXXXXX") &&
+  go build -mod=readonly -trimpath -o "$install_dir/fairyc" ./cmd/fairyc &&
+  node tools/starter-smoke.mjs --installed "$install_dir/fairyc"
+```
+
+The `doctor` step should report `linux/amd64`, `x86_64-linux-gnu`, GCC or
+Clang, and glibc. It uses the native toolchain selected inside the distribution.
+
+### What to check
+
+Both routes run `--version` and `doctor` in an empty directory, create a fresh
+`hello-fairy` project, and generate and verify `fairy.lock`. The runner checks
+semantic and native tests, builds and directly launches the resulting executable,
+and exercises `fairyc run`. Native tests, builds, and runs cover development
+and release profiles. Each step must exit zero with empty stderr. The starter
+files, lock, and installed compiler must retain their SHA-256 hashes.
+
+A successful run prints the `.cache/starter-smoke-*/receipt.json` path. The
+`fairyc.local-install-smoke/v1` receipt records the platform, executable and
+lock hashes, and all 14 steps. If a native prerequisite is missing, the
+compiler's `doctor` command exits 6 and the runner stops at that step.
+`--package-local` generates a separate release packaging receipt.
+
 ## Portability fixture
 
 Use the extracted preview compiler to prepare a separate transfer fixture:
