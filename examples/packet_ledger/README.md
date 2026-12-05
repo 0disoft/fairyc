@@ -39,3 +39,16 @@ fairyc build --locked
 Run `build/packet-ledger.exe` on Windows or `build/packet-ledger` on Linux
 with binary data on standard input. The packet `464201010102020190` in hex
 prints `516`.
+
+## Randomized local regression
+
+With Python 3.9 or later, run `python -B verify.py` from this directory.
+Pass `--fairyc PATH` if `fairyc` is outside your executable search path.
+The verifier builds both profiles with the locked manifest and compares
+stdout against an independent packet decoder. It tests prefix truncation,
+interior deletion, single-bit flips, multi-byte corruption, length changes,
+checksum changes, re-checksummed mutations and random bytes.
+
+The default run checks 128 distinct inputs per profile. Add `--full` to
+check 1,024. Both runs use seed `20261205`. Each process has eight seconds
+to complete. A failure prints the profile, case and exact input bytes in hex.

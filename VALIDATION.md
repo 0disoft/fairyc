@@ -168,6 +168,15 @@ receipts to stdout with the same labels as the full measurement lane and removes
 workspaces and compiler. Compiler construction is outside the recorded durations. It does not
 run native or Atlas smokes, and neither workflow selects this mode automatically.
 
+## Local packet ledger regression
+
+From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases
+and `fairyc test --native --locked` in both profiles for native coverage.
+`python -B verify.py` compares 128 seeded inputs per profile with an independent
+decoder. Pass `--full` for 1,024 cases per profile. The verifier builds and
+executes both profiles locally on Windows AMD64 or Linux GNU AMD64.
+[Packet ledger usage](examples/packet_ledger/README.md#randomized-local-regression)
+
 ## Repository Shape
 
 cli-tool and monorepo validation must stay focused on repository shape and must not imply generated application source code.
