@@ -177,6 +177,40 @@ decoder. Pass `--full` for 1,024 cases per profile. The verifier builds and
 executes both profiles locally on Windows AMD64 or Linux GNU AMD64.
 [Packet ledger usage](examples/packet_ledger/README.md#randomized-local-regression)
 
+## Local Linux GNU scalar-generic CLI and cache regression
+
+Run from a fresh Linux AMD64 checkout with GCC, Clang and the libcurl development
+headers. Build the authored Linux candidate CLI and GNU build companion once,
+then replay the same scalar and cross-package cache fixtures with
+each C compiler in development and release.
+
+```bash
+mkdir -p .cache
+go build -mod=readonly -o .cache/fairyc-bootstrap ./cmd/fairyc
+python3 -B tools/prepare-candidate-linux-cli.py --output .cache/generic-cli
+(
+  cd .cache/generic-cli
+  ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu \
+    --cc gcc --profile low --output build/fairyc
+)
+python3 -B tools/prepare-candidate-linux-cli.py --output .cache/generic-companion --companion
+(
+  cd .cache/generic-companion
+  ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu \
+    --cc gcc --profile low --output build/fairyc-candidate-linux-build
+)
+cp .cache/generic-companion/build/fairyc-candidate-linux-build .cache/generic-cli/build/
+python3 -B tools/package-candidate-linux-runtime.py \
+  --output .cache/generic-cli/build/fairyc-linux-runtime-assets.pack
+FAIRYC_RUN_PARITY_INTEGRATION=1 FAIRYC_GENERIC_LINUX_CLI_DIR="$PWD/.cache/generic-cli/build" \
+  go test -mod=readonly -count=1 -v ./internal/cli \
+  -run '^TestCandidateGenericTransport(CLI|PersistentCache)$'
+```
+
+The tests verify the native output and seven scalar values in fresh companion
+packets. The cache replay checks cold and warm processes, provider and caller
+edits, corrupted entries, and rejected provider code. The Linux replay is opt-in.
+
 ## Repository Shape
 
 cli-tool and monorepo validation must stay focused on repository shape and must not imply generated application source code.

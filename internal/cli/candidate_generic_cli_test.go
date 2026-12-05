@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -64,42 +65,81 @@ source = "src"
 	return root
 }
 
-func TestCandidateGenericTransportCLI(t *testing.T) {
+func runGenericCLIHosts(t *testing.T, verify func(t *testing.T, image, compiler string)) {
+	t.Helper()
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		if os.Getenv("FAIRYC_RUN_PARITY_INTEGRATION") != "1" {
+			t.Skip("set FAIRYC_RUN_PARITY_INTEGRATION=1 for GNU CLI and persistent cache replay")
+		}
+		installation := os.Getenv("FAIRYC_GENERIC_LINUX_CLI_DIR")
+		if installation == "" {
+			t.Skip("set FAIRYC_GENERIC_LINUX_CLI_DIR to the prepared Linux candidate CLI build directory")
+		}
+		for _, compiler := range []string{"gcc", "clang"} {
+			t.Run(compiler, func(t *testing.T) {
+				imageDir := t.TempDir()
+				for _, name := range []string{"fairyc", "fairyc-candidate-linux-build", "fairyc-linux-runtime-assets.pack"} {
+					data, err := os.ReadFile(filepath.Join(installation, name))
+					if err != nil {
+						t.Fatal(err)
+					}
+					mode := os.FileMode(0700)
+					if name == "fairyc-linux-runtime-assets.pack" {
+						mode = 0600
+					}
+					if err := os.WriteFile(filepath.Join(imageDir, name), data, mode); err != nil {
+						t.Fatal(err)
+					}
+				}
+				verify(t, filepath.Join(imageDir, "fairyc"), compiler)
+			})
+		}
+		return
+	}
 	t.Setenv("FAIRYC_CLOSURE_CLI_PROFILE", os.Getenv("FAIRYC_GENERIC_CLI_PROFILE"))
 	for _, profile := range copiedClosureCLIProfiles(t) {
 		t.Run(profile.Name, func(t *testing.T) {
-			image := copiedClosureCLIHost(t, profile)
-			installGenericCLIPacketCapture(t, image)
-			root := genericCLIWorkspace(t)
-			packet := filepath.Join(root, "observed.bin")
-			t.Setenv("FAIRYC_GENERIC_CLI_PACKET", packet)
-			command := copiedClosureCommand{t: t, image: image, root: root}
-			command.cache(0, "cache: cold stored", "check")
-			command.cache(0, "cache: hit", "check", "--locked")
-			for _, release := range []bool{false, true} {
-				args := []string{"build", "--locked"}
-				if release {
-					args = append(args, "--release")
-				}
-				command.cache(0, "cache: hit", args...)
-				observeGenericCLIPacket(t, packet, false, 42)
-				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-				out, err := exec.CommandContext(ctx, filepath.Join(root, "build", "generic-cli.exe")).CombinedOutput()
-				cancel()
-				if e, ok := err.(*exec.ExitError); !ok || e.ExitCode() != 42 || len(out) != 0 {
-					t.Fatalf("generated generic executable: %v %s", err, out)
-				}
-				args[0] = "run"
-				command.cache(42, "cache: hit", args...)
-			}
-			command.run(0, "test", "--list", "--json", "--locked")
-			for _, flags := range [][]string{nil, {"--native"}, {"--native", "--release"}} {
-				out, _ := command.run(0, append([]string{"test", "--json", "--locked"}, flags...)...)
-				if !strings.Contains(out, `"passed":1`) {
-					t.Fatal(out)
-				}
-			}
-			t.Logf("%d independent CLI processes; seven actual scalar observations per product profile", command.calls)
+			verify(t, copiedClosureCLIHost(t, profile), "")
 		})
 	}
+}
+
+func TestCandidateGenericTransportCLI(t *testing.T) {
+	runGenericCLIHosts(t, func(t *testing.T, image, compiler string) {
+		installGenericCLIPacketCaptureWithCompiler(t, image, compiler)
+		root := genericCLIWorkspace(t)
+		packet := filepath.Join(root, "observed.bin")
+		t.Setenv("FAIRYC_GENERIC_CLI_PACKET", packet)
+		command := copiedClosureCommand{t: t, image: image, root: root}
+		product := "generic-cli"
+		if compiler == "" {
+			product += ".exe"
+		}
+		command.cache(0, "cache: cold stored", "check")
+		command.cache(0, "cache: hit", "check", "--locked")
+		for _, release := range []bool{false, true} {
+			args := []string{"build", "--locked"}
+			if release {
+				args = append(args, "--release")
+			}
+			command.cache(0, "cache: hit", args...)
+			observeGenericCLIPacketWithCompiler(t, packet, false, 42, compiler, release)
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			out, err := exec.CommandContext(ctx, filepath.Join(root, "build", product)).CombinedOutput()
+			cancel()
+			if e, ok := err.(*exec.ExitError); !ok || e.ExitCode() != 42 || len(out) != 0 {
+				t.Fatalf("generated generic executable: %v %s", err, out)
+			}
+			args[0] = "run"
+			command.cache(42, "cache: hit", args...)
+		}
+		command.run(0, "test", "--list", "--json", "--locked")
+		for _, flags := range [][]string{nil, {"--native"}, {"--native", "--release"}} {
+			out, _ := command.run(0, append([]string{"test", "--json", "--locked"}, flags...)...)
+			if !strings.Contains(out, `"passed":1`) {
+				t.Fatal(out)
+			}
+		}
+		t.Logf("%d independent CLI processes; seven actual scalar observations per product profile", command.calls)
+	})
 }

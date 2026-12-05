@@ -17,14 +17,24 @@ import (
 	"github.com/0disoft/fairyc/internal/cruntime"
 )
 
-// Capture exactly the fresh packet handed to the original C-only companion.
-// The proxy does not parse Fairy, produce C, replay cached packets or alter CLI
-// product builds. The additional observer image below is a test-only consumer.
 func installGenericCLIPacketCapture(t *testing.T, image string) {
 	t.Helper()
+	installGenericCLIPacketCaptureWithCompiler(t, image, "")
+}
+
+// Record the fresh packet sent to the companion and select the GNU compiler for
+// the Linux replay. The observer image is a separate test-only consumer.
+func installGenericCLIPacketCaptureWithCompiler(t *testing.T, image, compiler string) {
+	t.Helper()
 	dir := filepath.Dir(image)
-	proxy := filepath.Join(dir, "fairyc-candidate-build.exe")
-	real := filepath.Join(t.TempDir(), "fairyc-candidate-build.exe")
+	name := "fairyc-candidate-build.exe"
+	proxy := filepath.Join(dir, name)
+	real := filepath.Join(t.TempDir(), name)
+	if compiler != "" {
+		proxy = filepath.Join(dir, "fairyc-candidate-linux-build")
+		// The authored companion opens its runtime pack beside its executable.
+		real = filepath.Join(dir, "original-fairyc-candidate-linux-build")
+	}
 	if err := os.Rename(proxy, real); err != nil {
 		t.Fatal(err)
 	}
@@ -38,28 +48,60 @@ func installGenericCLIPacketCapture(t *testing.T, image string) {
 	})
 	source := filepath.Join(t.TempDir(), "main.go")
 	writeTestSource(t, filepath.Dir(source), "main.go", `package main
-import("fmt";"os";"os/exec")
-func main(){
- args:=os.Args[1:]
- for i:=0;i+1<len(args);i++{if args[i]=="--packet-input"{
-  raw,e:=os.ReadFile(args[i+1]);if e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(1)}
-  path:=os.Getenv("FAIRYC_GENERIC_CLI_PACKET");if path==""{fmt.Fprintln(os.Stderr,"missing test packet capture path");os.Exit(1)}
-  if e=os.WriteFile(path,raw,0600);e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(1)}
- }}
- cmd:=exec.Command(`+strconv.Quote(real)+`,args...)
- cmd.Stdin=os.Stdin;cmd.Stdout=os.Stdout;cmd.Stderr=os.Stderr
- if e:=cmd.Run();e!=nil{if x,ok:=e.(*exec.ExitError);ok{os.Exit(x.ExitCode())};fmt.Fprintln(os.Stderr,e);os.Exit(1)}
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
+}
+
+func main() {
+	args := os.Args[1:]
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] != "--packet-input" {
+			continue
+		}
+		raw, err := os.ReadFile(args[i+1])
+		if err != nil {
+			fail(err)
+		}
+		if err := os.WriteFile(os.Getenv("FAIRYC_GENERIC_CLI_PACKET"), raw, 0600); err != nil {
+			fail(err)
+		}
+		break
+	}
+	if compiler := `+strconv.Quote(compiler)+`; compiler != "" {
+		args = append(args, "--cc", compiler)
+	}
+	cmd := exec.Command(`+strconv.Quote(real)+`, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		if exit, ok := err.(*exec.ExitError); ok {
+			os.Exit(exit.ExitCode())
+		}
+		fail(err)
+	}
 }
 `)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", filepath.Join(dir, "fairyc-candidate-build.exe"), source)
+	cmd := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", proxy, source)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("capture proxy: %v %s", err, out)
 	}
 }
 
 func observeGenericCLIPacket(t *testing.T, path string, second bool, code int32) {
+	t.Helper()
+	observeGenericCLIPacketWithCompiler(t, path, second, code, "", false)
+}
+
+func observeGenericCLIPacketWithCompiler(t *testing.T, path string, second bool, code int32, compiler string, release bool) {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -98,11 +140,31 @@ func observeGenericCLIPacket(t *testing.T, path string, second bool, code int32)
 	if err != nil {
 		t.Fatal(err)
 	}
+	support := rt + "\n" + observer.String()
+	if compiler != "" {
+		if !strings.Contains(packet.Header, candidatebuild.LinuxPacketMarker) {
+			t.Fatal("missing GNU target marker in companion packet")
+		}
+		profile := cdriver.LowProfile
+		if release {
+			profile = cdriver.OptimizedProfile
+		}
+		artifact, err := cdriver.BuildLinuxTargetParts(newLinuxRemoteBuildStage(t), compiler, profile, packet.Header, packet.Literals, packet.Units, support, false, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := cdriver.ExecuteLinuxTarget(artifact)
+		if err != nil || result.ExitCode != code || result.Stdout != "" || result.Stderr != "" || result.TrapCategory != 0 {
+			t.Fatalf("seven-scalar GNU packet observation: %+v %v", result, err)
+		}
+		t.Logf("seven current packet scalar values observed with %s/%s; second=%t exit=%d", compiler, profile.Name, second, code)
+		return
+	}
 	tc, err := cdriver.ResolveWindowsHostMSVC()
 	if err != nil {
 		t.Fatal(err)
 	}
-	artifact, err := cdriver.BuildWindowsMSVCTargetParts(tc, cdriver.LowProfile, packet.Header, packet.Literals, packet.Units, rt+"\n"+observer.String())
+	artifact, err := cdriver.BuildWindowsMSVCTargetParts(tc, cdriver.LowProfile, packet.Header, packet.Literals, packet.Units, support)
 	if err != nil {
 		t.Fatal(err)
 	}
