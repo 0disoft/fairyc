@@ -19,10 +19,16 @@ func workspaceArenaInterpreterOptions(workspace workspaceloader.Workspace) (inte
 	if !found {
 		return interpreter.Options{}, nil
 	}
-	if loaded.SourceKind != workspaceloader.SourceKindSDK || loaded.SDKIdentity != sdkstdlib.SDKIdentity || loaded.RuntimeABI != sdkstdlib.RuntimeABI {
+	version := workspace.SDKVersion()
+	if loaded.SourceKind != workspaceloader.SourceKindSDK || loaded.SDKIdentity != sdkstdlib.SDKIdentity ||
+		loaded.RuntimeABI != sdkstdlib.RuntimeABI || loaded.Manifest.Package.Version != version {
 		return interpreter.Options{}, fmt.Errorf("semantic Arena adapter requires the bundled SDK owner")
 	}
-	definition, err := referenceArenaSDK()
+	load := referenceArenaSDK
+	if version != sdkstdlib.Version {
+		load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadVersion(version, false) }
+	}
+	definition, err := load()
 	if err != nil {
 		return interpreter.Options{}, err
 	}

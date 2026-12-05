@@ -55,7 +55,11 @@ func ReadSource(relative string) ([]byte, error) {
 }
 
 func Load() (Definition, error) {
-	entries, err := sourceFS.ReadDir("sources/std")
+	return loadSources(sourceFS, "sources")
+}
+
+func loadSources(files fs.FS, directory string) (Definition, error) {
+	entries, err := fs.ReadDir(files, directory+"/std")
 	if err != nil {
 		return Definition{}, err
 	}
@@ -67,7 +71,7 @@ func Load() (Definition, error) {
 			continue
 		}
 		relative := "std/" + entry.Name()
-		contents, readErr := sourceFS.ReadFile("sources/" + relative)
+		contents, readErr := fs.ReadFile(files, directory+"/"+relative)
 		if readErr != nil {
 			return Definition{}, readErr
 		}

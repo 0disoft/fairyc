@@ -33,8 +33,12 @@ func LoadVector() (Definition, error) {
 	if err != nil {
 		return Definition{}, err
 	}
+	return withVector(definition, vectorSource)
+}
+
+func withVector(definition Definition, vector []byte) (Definition, error) {
 	const path = "std/vec.fy"
-	contents := slices.Clone(vectorSource)
+	contents := slices.Clone(vector)
 	analysis, err := frontend.AnalyzeSyntax(source.NewFile(path, contents), source.DefaultLimits())
 	if err != nil || analysis.AST == nil || len(analysis.Tree.Diagnostics) != 0 || analysis.AST.Path != "std::vec" {
 		return Definition{}, fmt.Errorf("embedded vector module is invalid")
@@ -49,10 +53,11 @@ func LoadVector() (Definition, error) {
 	for i, file := range definition.Sources {
 		files[i] = packagecontent.File{Path: file.Path, Bytes: file.Bytes}
 	}
-	definition.Digest, err = packagecontent.Compute(files)
+	digest, err := packagecontent.Compute(files)
 	if err != nil {
 		return Definition{}, err
 	}
+	definition.Digest = digest
 	definition.SourceIdentity = SourceIdentity(SDKIdentity, RuntimeABI, definition.Digest)
 	return definition, nil
 }

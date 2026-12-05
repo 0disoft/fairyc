@@ -18,9 +18,21 @@ import (
 )
 
 func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
-	fixture := os.DirFS("testdata/compatibility/preview-6-file-search")
+	testLockedFileSearchCompatibility(t, preview6FileSearch(), nil)
+}
+
+func TestRetainedSDKLockedWorkspaceCompatibility(t *testing.T) {
+	testLockedFileSearchCompatibility(t, preview6FileSearch(), retainedFileSearchLock(t))
+}
+
+func preview6FileSearch() fs.FS {
+	return os.DirFS("testdata/compatibility/preview-6-file-search")
+}
+
+func testLockedFileSearchCompatibility(t *testing.T, fixture fs.FS, pinnedLock []byte) {
+	t.Helper()
 	t.Run("check", func(t *testing.T) {
-		root := copyPreview6Workspace(t, fixture)
+		root := copyLockedFileSearch(t, fixture, pinnedLock)
 		code, stdout, stderr := runForTest([]string{"check", "--locked"}, root)
 		if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {
 			t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
@@ -29,7 +41,7 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 		if code != ExitSuccess || !strings.HasSuffix(stdout, "test result: ok. 3 passed; 0 failed; lock verified\n") || stderr != "" {
 			t.Fatalf("locked test: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
-		requirePreview6InputsUnchanged(t, root, fixture)
+		requireFileSearchSourcesUnchanged(t, root, fixture)
 	})
 
 	t.Run("native", func(t *testing.T) {
@@ -41,7 +53,7 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 		output := path.Join("build", "file-search"+native.ExecutableSuffix)
 		for _, profile := range []string{"development", "release"} {
 			t.Run(profile, func(t *testing.T) {
-				root := copyPreview6Workspace(t, fixture)
+				root := copyLockedFileSearch(t, fixture, pinnedLock)
 				args := []string{"build", "--locked"}
 				if profile == "release" {
 					args = append(args, "--release")
@@ -61,12 +73,12 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 				if err := command.Run(); err != nil || programOutput.String() != "lines=4 matches=2\n" || programError.Len() != 0 {
 					t.Fatalf("built executable: err=%v stdout=%q stderr=%q", err, &programOutput, &programError)
 				}
-				requirePreview6InputsUnchanged(t, root, fixture)
+				requireFileSearchSourcesUnchanged(t, root, fixture)
 			})
 		}
 
 		t.Run("stale-source", func(t *testing.T) {
-			root := copyPreview6Workspace(t, fixture)
+			root := copyLockedFileSearch(t, fixture, pinnedLock)
 			// A valid source edit must still invalidate the historical lock.
 			source := "src/main.fy"
 			original, err := fs.ReadFile(fixture, source)
@@ -85,14 +97,19 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 	})
 }
 
-func copyPreview6Workspace(t *testing.T, fixture fs.FS) string {
+func copyLockedFileSearch(t *testing.T, fixture fs.FS, pinnedLock []byte) string {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.CopyFS(root, fixture); err != nil {
 		t.Fatal(err)
 	}
 	lockPath := filepath.Join(root, lockfile.FileName)
-	frozenLock, err := fs.ReadFile(fixture, lockfile.FileName)
+	if pinnedLock != nil {
+		if err := os.WriteFile(lockPath, pinnedLock, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	frozenLock, err := os.ReadFile(lockPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,10 +136,10 @@ func copyPreview6Workspace(t *testing.T, fixture fs.FS) string {
 	return root
 }
 
-func requirePreview6InputsUnchanged(t *testing.T, root string, fixture fs.FS) {
+func requireFileSearchSourcesUnchanged(t *testing.T, root string, fixture fs.FS) {
 	t.Helper()
 	err := fs.WalkDir(fixture, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
+		if err != nil || entry.IsDir() || name == lockfile.FileName {
 			return err
 		}
 		want, err := fs.ReadFile(fixture, name)

@@ -100,6 +100,7 @@ type Workspace struct {
 	Instances       []Instance
 	Graph           packagegraph.Graph
 	Resolution      packagegraph.Result
+	sdkVersion      string
 	vectorCandidate bool
 }
 
@@ -136,6 +137,20 @@ func LoadContext(ctx context.Context, root string) (Workspace, error) {
 	return loadWorkspaceOverlaysContext(ctx, root, false, nil)
 }
 
+// LoadWithSDKPin reads the pin once after validating local sources and before
+// injecting the SDK. The caller still verifies the complete workspace lock.
+func LoadWithSDKPin(root string, readPin func() (*sdkstdlib.Pin, error)) (Workspace, error) {
+	return loadWorkspaceInputs(context.Background(), root, false, nil, nil, readPin)
+}
+
+// SDKVersion reports the source revision used for SDK injection and test overlays.
+func (workspace Workspace) SDKVersion() string {
+	if workspace.sdkVersion != "" {
+		return workspace.sdkVersion
+	}
+	return sdkstdlib.Version
+}
+
 func loadWorkspace(root string, vectorCandidate bool) (Workspace, error) {
 	return loadWorkspaceOverlays(root, vectorCandidate, nil)
 }
@@ -145,10 +160,10 @@ func loadWorkspaceOverlays(root string, vectorCandidate bool, overlays map[strin
 }
 
 func loadWorkspaceOverlaysContext(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte) (result Workspace, err error) {
-	return loadWorkspaceInputs(ctx, root, vectorCandidate, overlays, nil)
+	return loadWorkspaceInputs(ctx, root, vectorCandidate, overlays, nil, nil)
 }
 
-func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse) (result Workspace, err error) {
+func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error)) (result Workspace, err error) {
 	if err := ctx.Err(); err != nil {
 		return Workspace{}, err
 	}
@@ -227,8 +242,19 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 	if err := validateDependencyDeclarations(packages, pathIndexes); err != nil {
 		return Workspace{}, err
 	}
+	var pin *sdkstdlib.Pin
+	sdkVersion := sdkstdlib.Version
+	if readPin != nil {
+		pin, err = readPin()
+		if err != nil {
+			return Workspace{}, err
+		}
+		if pin != nil {
+			sdkVersion = pin.Version
+		}
+	}
 	graph, instances := buildGraph(packages, pathIndexes)
-	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, vectorCandidate)
+	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, sdkVersion, vectorCandidate, pin)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -239,7 +265,10 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 	if rejection != nil {
 		return Workspace{}, &LoadError{Reason: ReasonPackageGraph, Detail: fmt.Sprintf("%s: %v", rejection.Reason, rejection.Subjects)}
 	}
-	return Workspace{Root: workspaceRoot, Packages: packages, Instances: instances, Graph: graph, Resolution: resolution, vectorCandidate: vectorCandidate}, nil
+	return Workspace{
+		Root: workspaceRoot, Packages: packages, Instances: instances, Graph: graph, Resolution: resolution,
+		sdkVersion: sdkVersion, vectorCandidate: vectorCandidate,
+	}, nil
 }
 
 func resolveRoot(root string) (string, error) {
@@ -453,7 +482,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 	return Package{Path: packagePath, Directory: directory, SourceRoot: sourceRoot, Manifest: manifest, Sources: sources, Modules: modules, Digest: digest, SourceKind: SourceKindLocal}, nil
 }
 
-func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, vectorCandidate bool) ([]Package, packagegraph.Graph, []Instance, error) {
+func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin) ([]Package, packagegraph.Graph, []Instance, error) {
 	owners := make([]string, 0)
 	needsVector := false
 	for _, node := range graph.Nodes {
@@ -473,17 +502,25 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 	if len(owners) == 0 {
 		return packages, graph, instances, nil
 	}
-	loadSDK, sdkIdentity := sdkstdlib.Load, sdkstdlib.SDKIdentity
+	var definition sdkstdlib.Definition
+	var err error
+	sdkIdentity := sdkstdlib.SDKIdentity
 	if vectorCandidate {
-		loadSDK, sdkIdentity = sdkstdlib.LoadVectorCandidate, sdkstdlib.VectorCandidateIdentity
-	} else if needsVector {
-		loadSDK = sdkstdlib.LoadVector
+		definition, err = sdkstdlib.LoadVectorCandidate()
+		sdkIdentity = sdkstdlib.VectorCandidateIdentity
+	} else {
+		definition, err = sdkstdlib.LoadVersion(version, needsVector)
 	}
-	definition, err := loadSDK()
 	if err != nil {
 		return nil, packagegraph.Graph{}, nil, &LoadError{Reason: ReasonStandardLibrary, Cause: err, Detail: err.Error()}
 	}
-	manifest := projectmanifest.Manifest{Schema: projectmanifest.SchemaVersion, Package: projectmanifest.Package{UID: sdkstdlib.PackageUID, Name: sdkstdlib.PackageName, Version: sdkstdlib.Version, Language: sdkstdlib.LanguageRevision, Source: "src"}}
+	if pin != nil && definition.Digest != pin.Digest {
+		return nil, packagegraph.Graph{}, nil, &LoadError{
+			Reason: ReasonStandardLibrary,
+			Detail: fmt.Sprintf("lockfile is stale for the current workspace: SDK %q source digest does not match the bundled source for its imports", version),
+		}
+	}
+	manifest := projectmanifest.Manifest{Schema: projectmanifest.SchemaVersion, Package: projectmanifest.Package{UID: sdkstdlib.PackageUID, Name: sdkstdlib.PackageName, Version: version, Language: sdkstdlib.LanguageRevision, Source: "src"}}
 	sources := make([]SourceFile, len(definition.Sources))
 	for index, file := range definition.Sources {
 		sources[index] = SourceFile{Path: file.Path, Bytes: slices.Clone(file.Bytes), Module: file.Module}
@@ -496,7 +533,7 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 	const standardLibraryNode = "sdk:stdlib[]"
 	graph.Nodes = append(graph.Nodes, packagegraph.Node{
 		ID: standardLibraryNode, Role: packagegraph.RoleStandardLibrary,
-		Identity: packagegraph.Identity{PackageUID: sdkstdlib.PackageUID, SourceIdentity: definition.SourceIdentity, VersionIdentity: sdkstdlib.Version, Features: []string{}},
+		Identity: packagegraph.Identity{PackageUID: sdkstdlib.PackageUID, SourceIdentity: definition.SourceIdentity, VersionIdentity: version, Features: []string{}},
 		Modules:  slices.Clone(definition.Modules),
 	})
 	instances = append(instances, Instance{NodeID: standardLibraryNode, PackagePath: sdkstdlib.PackagePath, Features: []string{}})

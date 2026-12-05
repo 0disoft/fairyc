@@ -524,8 +524,12 @@ func (session *Session) packageKeys(metadata []workspaceloader.SemanticPackage, 
 
 func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, inline ...map[hir.PackageID]inlinebody.Hash) (map[hir.PackageID]packagecache.Inputs, error) {
 	byID := make(map[hir.PackageID]workspaceloader.SemanticPackage, len(metadata))
+	standardLibrary, runtimeABI := session.standardLibrary, sdkstdlib.RuntimeABI
 	for _, loaded := range metadata {
 		byID[loaded.ID] = loaded
+		if loaded.Role == packagegraph.RoleStandardLibrary {
+			standardLibrary, runtimeABI = loaded.Instance, loaded.RuntimeABI
+		}
 	}
 	result := make(map[hir.PackageID]packagecache.Inputs, len(owners))
 	for _, packageID := range owners {
@@ -566,7 +570,7 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 			LanguageRevision: sdkstdlib.LanguageRevision, MIRVersion: mircodec.MIRVersion,
 			TargetSchema: session.target.SchemaVersion, ABIProfile: abiProfile(session.target),
 			ToolchainFingerprint: toolchainIdentity, Backend: backendIdentity,
-			RuntimeABI: sdkstdlib.RuntimeABI, StandardLibrary: session.standardLibrary,
+			RuntimeABI: runtimeABI, StandardLibrary: standardLibrary,
 			Package: loaded.Instance, Source: loaded.Source, CurrentInterface: currentInterface, CurrentBody: currentBody, Dependencies: dependencies,
 			Features: slices.Clone(loaded.Features),
 		}

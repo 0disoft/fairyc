@@ -43,9 +43,20 @@ zero-byte successful reads fail with `io.ErrNoProgress` at 100 attempts.
 Handle identity does not make an in-place concurrent rewrite an atomic content snapshot;
 `MatchesWorkspace` still owns comparison with the newly validated workspace.
 
-The library does not decide whether a CLI invocation may refresh a missing/stale lock. ADR 0147
-selects one compiler-bundled Stage 0 SDK package without filesystem discovery; public stable build
-policy remains separate.
+The library does not decide whether a CLI invocation may refresh a missing or stale lock.
+An SDK record carries an exact version and source digest. Lock parsing validates
+the record and its identity. On `--locked` paths the CLI reads the lock once,
+selects the named bundled SDK before package resolution, verifies its source
+digest, and compares the complete resolved graph with the same lock document.
+An unavailable version or different source digest fails without a fallback.
+
+The Go compiler bundles `0.0.0-stage0.88` as its default and retains
+`0.0.0-stage0.87` for `fairyc-language/20` and `fairyc-runtime/0`.
+Each version supports the core bundle and the bundle with `std::vec`.
+Production imports determine which bundle must match the lock digest.
+Test-only imports may add the optional module from the same SDK version
+without changing the production lock. SDK selection uses only compiler-bundled
+sources. Commands without `--locked` continue to use the default SDK.
 
 The unstable `experimental check-workspace` supplied the first narrow policy: ordinary mode
 refreshes after a valid graph exists; `--locked` requires an exact match and never writes. ADR 0175

@@ -7,6 +7,9 @@
 - Runtime source: `docs/runtime/runtime-stdlib-v0.md`
 - Implementation: `internal/sdkstdlib/`, `internal/workspaceloader/`, `internal/lockfile/`
 
+The [current lockfile contract](../package/lockfile-v1.md) extends this decision
+with selection among retained, compiler-bundled SDK revisions.
+
 ## Context
 
 Package fixtures already require `std::*` to resolve through an explicit standard-library package
@@ -62,7 +65,7 @@ surface without changing the package-discovery boundary established here.
 
 ## Consequences
 
-- One compiler binary has one reproducible Stage 0 SDK source package on Windows and other hosts.
+- Each workspace resolves one reproducible Stage 0 SDK source package on Windows and other hosts.
 - A lock detects SDK source, ABI, identity, and version drift without recording an installation path.
 - Unknown `std::*` imports still fail package resolution; injection does not manufacture modules.
 - Adding any public standard-library source API requires an explicit contract, SDK version review,

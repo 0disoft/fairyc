@@ -29,6 +29,7 @@ func (workspace Workspace) VectorCandidateStorageOwners() ([]hir.PackageID, erro
 // Module presence requests verification; it never grants authority by itself.
 func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 	load, identity := referenceVectorSDK, sdkstdlib.SDKIdentity
+	version := workspace.SDKVersion()
 	if workspace.vectorCandidate {
 		load, identity = referenceVectorCandidateSDK, sdkstdlib.VectorCandidateIdentity
 	} else {
@@ -43,6 +44,9 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 		}
 		if !present {
 			return nil, nil
+		}
+		if version != sdkstdlib.Version {
+			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadVersion(version, true) }
 		}
 	}
 	definition, err := load()
@@ -59,6 +63,7 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 		}
 		count++
 		if count != 1 || loaded.SourceKind != SourceKindSDK || loaded.SDKIdentity != identity ||
+			loaded.Manifest.Package.Version != version ||
 			loaded.RuntimeABI != sdkstdlib.RuntimeABI || loaded.Digest != definition.Digest ||
 			len(loaded.Sources) != len(definition.Sources) || !reflect.DeepEqual(loaded.Modules, definition.Modules) {
 			return nil, fmt.Errorf("vector SDK catalog does not match embedded source")

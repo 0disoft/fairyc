@@ -170,11 +170,14 @@ run native or Atlas smokes, and neither workflow selects this mode automatically
 
 ## Local locked-workspace compatibility regression
 
-Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^TestPreview6LockedWorkspaceCompatibility$'`.
-The test starts from the [frozen preview.6 workspace](internal/cli/testdata/compatibility/README.md)
-with its original `fairyc-language/20` manifest and `fairy.lock`. Locked check,
+Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshesRetainedSDK)$'`.
+The tests start from the [frozen workspace](internal/cli/testdata/compatibility/README.md)
+with its original `fairyc-language/20` manifest and replay the preview.6 and
+stage0.87 locks on the same sources. Locked check,
 semantic test and build must preserve the inputs. Editing the source with a
-stale lock must prevent executable publication. Native cases build and run the
+stale lock must prevent executable publication. The SDK selection tests also
+cover the optional vector import in a test and reject missing SDK versions and
+mismatched source digests. Native cases build and run the
 development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
 

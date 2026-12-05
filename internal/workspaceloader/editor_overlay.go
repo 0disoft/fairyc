@@ -59,5 +59,5 @@ func loadEditorOverlays(ctx context.Context, root string, overlays map[string][]
 		// or diagnostic. Keep the immutable input borrowed until then.
 		normalized[absolute] = data
 	}
-	return loadWorkspaceInputs(ctx, canonical, false, normalized, reuse)
+	return loadWorkspaceInputs(ctx, canonical, false, normalized, reuse, nil)
 }

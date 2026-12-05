@@ -12,6 +12,7 @@ import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -134,6 +135,30 @@ func loadWorkspaceWithLock(sourceRoot string, locked bool) (workspaceloader.Work
 }
 
 func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[sha256.Size]byte) (workspaceloader.Workspace, string, error) {
+	lockPath := filepath.Join(sourceRoot, lockfile.FileName)
+	if locked {
+		var existing lockfile.Document
+		var contents []byte
+		workspace, err := workspaceloader.LoadWithSDKPin(sourceRoot, func() (*sdkstdlib.Pin, error) {
+			var err error
+			existing, contents, err = lockfile.Read(lockPath)
+			if err != nil {
+				return nil, fmt.Errorf("locked workspace requires a valid %s: %w", lockfile.FileName, err)
+			}
+			return existing.SDKPin()
+		})
+		if err != nil {
+			return workspaceloader.Workspace{}, "", err
+		}
+		if err := lockfile.MatchesWorkspace(existing, workspace); err != nil {
+			return workspaceloader.Workspace{}, "", err
+		}
+		if verifiedLock != nil {
+			*verifiedLock = sha256.Sum256(contents)
+		}
+		return workspace, "verified", nil
+	}
+
 	workspace, err := workspaceloader.Load(sourceRoot)
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
@@ -146,30 +171,14 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
 	}
-	lockPath := filepath.Join(sourceRoot, lockfile.FileName)
-	lockState := "unchanged"
-	if locked {
-		existing, contents, err := lockfile.Read(lockPath)
-		if err != nil {
-			return workspaceloader.Workspace{}, "", fmt.Errorf("locked workspace requires a valid %s: %w", lockfile.FileName, err)
-		}
-		if err := lockfile.MatchesWorkspace(existing, workspace); err != nil {
-			return workspaceloader.Workspace{}, "", err
-		}
-		if verifiedLock != nil {
-			*verifiedLock = sha256.Sum256(contents)
-		}
-		lockState = "verified"
-	} else {
-		_, existingBytes, readErr := lockfile.Read(lockPath)
-		if readErr != nil || !bytes.Equal(existingBytes, canonical) {
-			if err := lockfile.WriteAtomic(lockPath, canonical); err != nil {
-				return workspaceloader.Workspace{}, "", err
-			}
-			lockState = "updated"
-		}
+	_, existingBytes, readErr := lockfile.Read(lockPath)
+	if readErr == nil && bytes.Equal(existingBytes, canonical) {
+		return workspace, "unchanged", nil
 	}
-	return workspace, lockState, nil
+	if err := lockfile.WriteAtomic(lockPath, canonical); err != nil {
+		return workspaceloader.Workspace{}, "", err
+	}
+	return workspace, "updated", nil
 }
 
 func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Workspace, diagnostics []semantic.Diagnostic) error {

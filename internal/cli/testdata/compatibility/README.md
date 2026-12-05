@@ -10,3 +10,9 @@ Keep its files byte-for-byte as released, including the existing lock.
 `TestPreview6LockedWorkspaceCompatibility` copies the fixture to a temporary
 workspace and expects `build --locked` in both profiles to produce an executable
 that prints `lines=4 matches=2` for `sample.txt`.
+
+`stage0.87-file-search.lock` preserves the lock from commit
+`74f765e0890d5e2286bddcbc02b57915b04ed02b`. That revision has the same
+manifest, sources, tests and sample as the frozen preview.6 workspace.
+`TestRetainedSDKLockedWorkspaceCompatibility` uses that workspace with the
+stage0.87 lock to verify selection of a different bundled SDK.

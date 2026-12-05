@@ -12,6 +12,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagegraph"
+	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -152,6 +153,21 @@ func Read(path string) (Document, []byte, error) {
 	return ReadWithOptions(path)
 }
 
+// SDKPin extracts the source selection from a validated lock. A workspace
+// with no standard-library dependency has no pin.
+func (document Document) SDKPin() (*sdkstdlib.Pin, error) {
+	for _, record := range document.Packages {
+		if record.SourceKind == workspaceloader.SourceKindSDK {
+			digest, err := packagecontent.ParseDigest(record.SourceDigest)
+			if err != nil {
+				return nil, err
+			}
+			return &sdkstdlib.Pin{Version: record.Version, Digest: digest}, nil
+		}
+	}
+	return nil, nil
+}
+
 func Validate(document Document) error {
 	if document.Schema != SchemaVersion || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language == "" {
 		return fmt.Errorf("invalid lockfile header")
@@ -200,7 +216,7 @@ func Validate(document Document) error {
 		case workspaceloader.SourceKindSDK:
 			standardLibraryCount++
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||
-				record.PackageUID != sdkstdlib.PackageUID || record.Version != sdkstdlib.Version ||
+				record.PackageUID != sdkstdlib.PackageUID || !projectmanifest.ValidExactVersion(record.Version) ||
 				record.SDKIdentity != sdkstdlib.SDKIdentity || record.RuntimeABI != sdkstdlib.RuntimeABI ||
 				document.Language != sdkstdlib.LanguageRevision || len(record.Features) != 0 ||
 				record.SourceIdentity != sdkstdlib.SourceIdentity(record.SDKIdentity, record.RuntimeABI, digest) {
