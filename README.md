@@ -45,6 +45,13 @@ Download [v0.1.0](https://github.com/0disoft/fairyc/releases/tag/v0.1.0)
 as a [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip)
 with its [SHA-256 checksum](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip.sha256).
 Check that the ZIP hash matches the checksum file, then extract the unsigned ZIP and keep the license files together.
+
+[v0.2.0-preview.1](https://github.com/0disoft/fairyc/releases/tag/v0.2.0-preview.1)
+has prebuilt compiler and language-server packages for both platforms.
+
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz.sha256)
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip.sha256)
+
 See the [release document](docs/ops/release.md) for the verified source revision and build evidence.
 
 The prebuilt executables run without Go or Bun. For source builds, follow the

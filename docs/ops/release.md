@@ -1,5 +1,22 @@
 # Release
 
+## Published Linux and Windows AMD64 preview
+
+[v0.2.0-preview.1](https://github.com/0disoft/fairyc/releases/tag/v0.2.0-preview.1)
+contains the unsigned Go Stage 0 compiler and language server for Linux GNU
+AMD64 and Windows AMD64. Both packages were built with Go 1.27.1 from
+`489190b83661d1185d25f8195bfdb6a75f02823f`.
+
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `506cd0ab7201fed2c608e63ed9f0628f4fbe7950bec70146cb176409183d74c9`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `690532151a9f193366d5986a88823851eb02c98ec87f5fb0d54fdf7452e3931a`.
+
+Anonymous downloads matched both approved archives and sidecars. The seven file
+hashes in each package matched, and both the Windows and WSL installation smoke
+runs passed all 14 steps. The exact-source CI run passed 20 jobs and skipped
+the published-ZIP-only job. [CI results](https://github.com/0disoft/fairyc/actions/runs/47546630199)
+
 ## Published Windows AMD64 release
 
 [v0.1.0](https://github.com/0disoft/fairyc/releases/tag/v0.1.0) contains the unsigned
@@ -81,9 +98,10 @@ native tests and execution require a local x64 MSVC toolchain and Windows SDK.
 Linux target promotion, self-hosting and C-relative performance budgets are
 separate work.
 
-Source-built Linux GNU amd64 compilers also implement ordinary `build/run/test --native` with
-GCC or Clang and the production SDK. Linux C differential passed at the `v0.1.0` source revision.
-The release assets are Windows-only, and target maturity follows the existing contract.
+Linux GNU AMD64 compilers implement ordinary `build/run/test --native` with
+GCC or Clang and the production SDK. Linux C differential passed at the `v0.1.0`
+source revision. The [published preview](#published-linux-and-windows-amd64-preview)
+offers a prebuilt Linux archive. Target maturity follows the existing contract.
 See [ADR 0426](../adr/0426-linux-native-workspace-tests.md) for the Linux workspace scope.
 
 Build one candidate from a clean `main` commit with
@@ -127,8 +145,9 @@ gates below. Regression command: `node --test tools/windows-preview/verify.test.
 
 ## Local installation smoke
 
-Use the [v0.1.0 Windows AMD64 ZIP](#published-windows-amd64-release) or a
-source-built Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
+Use a package from the [AMD64 preview](#published-linux-and-windows-amd64-preview),
+the [v0.1.0 Windows AMD64 ZIP](#published-windows-amd64-release), or a source-built
+Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
 from the repository root with Node.js and the host's native build tools. It runs
 the supplied compiler by absolute path, so the verification step needs no
 global PATH change or separate Go or Bun installation.
@@ -165,8 +184,9 @@ the selected MSVC toolset version, and the Windows SDK version.
 
 Use the [Linux native toolchain baseline](../abi/linux-toolchain-v0.md) for
 glibc, GCC or Clang, development headers and linker tools. Open a WSL shell in
-a checkout on the Linux filesystem. With the Go toolchain selected by
-`go.mod`, build into a private directory and verify the Linux executable:
+a checkout on the Linux filesystem. To use the published Linux tarball, follow
+the [archive verification and smoke steps](#verify-and-extract-the-linux-archive).
+For a source build, use the Go toolchain selected by `go.mod`.
 
 ```bash
 install_dir=$(mktemp -d "$HOME/fairyc-install-XXXXXX") &&
@@ -186,8 +206,12 @@ with CGO disabled. It records the source revision and digests in
 `.cache/linux-release-*/receipt.json`, verifies the archive round trip
 and checks language server initialization and shutdown.
 
-Use the candidate's `archive` and `checksum` paths from the receipt. From
-their directory, verify and extract into a fresh install directory.
+Use the candidate's `archive` and `checksum` paths from the receipt.
+
+### Verify and extract the Linux archive
+
+From the directory containing the tarball and its SHA-256 sidecar, verify the
+archive and extract it into a fresh install directory.
 
 ```bash
 sha256sum --check fairyc-linux-amd64-candidate.tar.gz.sha256
