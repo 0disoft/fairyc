@@ -181,6 +181,26 @@ mismatched source digests. Native cases build and run the
 development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
 
+### Compare the published CLI with a local candidate
+
+Set `FAIRYC_PREVIEW6_BASELINE` and `FAIRYC_COMPAT_CANDIDATE` to the absolute
+paths of the two compiler executables. On Windows AMD64, use the compiler
+from the verified [preview.6 ZIP](docs/ops/release.md#published-windows-amd64-preview).
+On GNU Linux AMD64, build the baseline from release commit
+`740fa587075c1714bee5744090096bf511bb49c5` in a clean Git checkout. Use a
+candidate built from the revision being reviewed.
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestPreview6PublicCLIParity$'
+```
+
+The test runs each executable in a separate copy of the frozen workspace.
+It compares locked check output and exact JSON bytes for test discovery
+and reports. Both executables must build and run the fixture in development
+and release, propagate its nonzero program status, and preserve the source
+files and lock. The comparison requires local native build tools. Ordinary
+test runs skip it when both executable paths are unset.
+
 ## Local packet ledger regression
 
 From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases
