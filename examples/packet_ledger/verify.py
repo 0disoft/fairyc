@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryFile
 
 ROOT = Path(__file__).resolve().parent
 SEED = 20261205
@@ -14,6 +15,7 @@ FULL_CASES_PER_GROUP = 128
 QUICK_CASES_PER_GROUP = 16
 BUILD_TIMEOUT = 120
 RUN_TIMEOUT = 8
+CHUNK_PAUSE_SECONDS = 0.025
 HEADER = b"FB\x01"
 RECORD = struct.Struct("<BBH")
 
@@ -153,16 +155,65 @@ def check_packet(executable, payload, expected):
     except subprocess.TimeoutExpired as error:
         raise ValueError(f"no result within {RUN_TIMEOUT} seconds") from error
 
-    code = result.returncode
+    check_result(result.returncode, result.stdout, result.stderr, expected)
+
+
+def check_result(code, stdout, stderr, expected):
     if code != 0:
         crashed = (code & 0xC0000000) == 0xC0000000 if os.name == "nt" else code < 0
         status = "crash" if crashed else "unexpected exit"
-        raise ValueError(f"{status} ({code}), stderr={result.stderr!r}")
-    if result.stderr or not re.fullmatch(rb"-?\d+\r?\n", result.stdout):
-        raise ValueError(f"unexpected output {result.stdout!r}, stderr={result.stderr!r}")
-    actual = int(result.stdout)
+        raise ValueError(f"{status} ({code}), stderr={stderr!r}")
+    if stderr or not re.fullmatch(rb"-?\d+\r?\n", stdout):
+        raise ValueError(f"unexpected output {stdout!r}, stderr={stderr!r}")
+    actual = int(stdout)
     if actual != expected:
         raise ValueError(f"expected {expected}, got {actual}")
+
+
+def check_split_packet(executable, chunks, expected):
+    # Use files for output so a diagnostic cannot fill a pipe while input is staged.
+    with TemporaryFile() as stdout, TemporaryFile() as stderr, subprocess.Popen(
+        [executable], stdin=subprocess.PIPE, stdout=stdout, stderr=stderr, cwd=ROOT, bufsize=0,
+    ) as process:
+        early_exit = False
+        try:
+            for chunk in chunks:
+                try:
+                    process.stdin.write(chunk)
+                    process.stdin.flush()
+                except BrokenPipeError:
+                    early_exit = True
+                    break
+                try:
+                    process.wait(timeout=CHUNK_PAUSE_SECONDS)
+                except subprocess.TimeoutExpired:
+                    continue
+                early_exit = True
+                break
+            process.stdin.close()
+            code = process.wait(timeout=RUN_TIMEOUT)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError(f"no result within {RUN_TIMEOUT} seconds after EOF") from error
+        finally:
+            if process.poll() is None:
+                process.kill()
+        stdout.seek(0)
+        stderr.seek(0)
+        check_result(code, stdout.read(2048), stderr.read(2048), expected)
+        if early_exit:
+            raise ValueError("process exited before EOF")
+
+
+def check_fragmented_input(executable):
+    chunks = (b"\x46", b"\x42\x01", b"\x01\x01\x02", b"\x02\x01", b"\x90")
+    for label, count, expected in (
+        ("complete", 5, 516), ("header EOF", 2, -1),
+        ("record EOF", 3, -2), ("checksum EOF", 4, -2),
+    ):
+        try:
+            check_split_packet(executable, chunks[:count], expected)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"fragmented stdin {label}: {error}") from error
 
 
 def main():
@@ -188,6 +239,8 @@ def main():
                 [Path(compiler).resolve(), "build", "--locked", *flags],
                 cwd=ROOT, check=True, timeout=BUILD_TIMEOUT,
             )
+            check_fragmented_input(executable)
+            print(f"{profile}: complete fragmented stdin and three early EOF cases passed")
             for name, number, payload, expected in cases:
                 try:
                     check_packet(executable, payload, expected)

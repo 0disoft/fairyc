@@ -48,6 +48,8 @@ The verifier builds both profiles with the locked manifest and compares
 stdout against an independent packet decoder. It tests prefix truncation,
 interior deletion, single-bit flips, multi-byte corruption, length changes,
 checksum changes, re-checksummed mutations and random bytes.
+Four fixed cases send a packet in timed chunks. They check the complete
+result and EOF before the header, record or checksum is complete.
 
 The default run checks 128 distinct inputs per profile. Add `--full` to
 check 1,024. Both runs use seed `20261205`. Each process has eight seconds
