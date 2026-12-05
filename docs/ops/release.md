@@ -177,6 +177,30 @@ install_dir=$(mktemp -d "$HOME/fairyc-install-XXXXXX") &&
 The `doctor` step should report `linux/amd64`, `x86_64-linux-gnu`, GCC or
 Clang, and glibc. It uses the native toolchain selected inside the distribution.
 
+### Package a local Linux AMD64 candidate
+
+From a clean Linux AMD64 checkout, run `node tools/linux-release/pack.mjs`
+with Node.js, the Go toolchain listed in [the distribution notices](../../THIRD_PARTY_NOTICES.md#go-runtime-and-standard-library)
+and GNU tar. The packer builds `fairyc` and `fairyc-lsp` from that commit,
+with CGO disabled. It records the source revision and digests in
+`.cache/linux-release-*/receipt.json`, verifies the archive round trip
+and checks language server initialization and shutdown.
+
+Use the candidate's `archive` and `checksum` paths from the receipt. From
+their directory, verify and extract into a fresh install directory.
+
+```bash
+sha256sum --check fairyc-linux-amd64-candidate.tar.gz.sha256
+install_dir=$(mktemp -d)
+tar -xzf fairyc-linux-amd64-candidate.tar.gz -C "$install_dir"
+(cd "$install_dir" && sha256sum --check SHA256SUMS.txt)
+```
+
+From the repository root, run
+`node tools/starter-smoke.mjs --installed "$install_dir/fairyc"` for each
+reference native toolchain. See [the release example checks](../../VALIDATION.md#local-release-example-checks)
+for file, path, arguments and binary stdin coverage.
+
 ### What to check
 
 Both routes run `--version` and `doctor` in an empty directory, create a fresh

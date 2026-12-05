@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,8 +11,57 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/target"
 )
+
+func TestTaskManagerInstalledNativeSmoke(t *testing.T) {
+	compiler := os.Getenv("FAIRYC_RELEASE_COMPILER")
+	if compiler == "" {
+		t.Skip("set FAIRYC_RELEASE_COMPILER to test an extracted release compiler")
+	}
+	if !filepath.IsAbs(compiler) {
+		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
+	}
+	id, err := cdriver.HostNativeTarget()
+	if err != nil {
+		t.Fatal(err)
+	}
+	native, _ := cdriver.LookupNativeTarget(id)
+	output := "build/task-manager-cli" + native.ExecutableSuffix
+	workspace := taskManagerWorkspace(t)
+	initial := observePublicCLI(t, workspace, compiler, "check")
+	if initial.status != ExitSuccess || initial.stderr != "" || !strings.HasSuffix(initial.stdout, "lock updated\n") {
+		t.Fatalf("initial check did not generate a lock: %+v", initial)
+	}
+	lockPath := filepath.Join(workspace, lockfile.FileName)
+	before, err := os.ReadFile(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, profile := range []string{"development", "release"} {
+		t.Run(profile, func(t *testing.T) {
+			args := []string{"build", "--locked"}
+			if profile == "release" {
+				args = append(args, "--release")
+			}
+			want := publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, %s, lock verified)\n", output, id, profile)}
+			requirePublicCLIObservation(t, observePublicCLI(t, workspace, compiler, args...), want)
+			executable := filepath.Join(workspace, filepath.FromSlash(output))
+			dataDir := t.TempDir()
+			taskManagerCases(t, executable, dataDir)
+			store := filepath.Join(dataDir, "작업 목록.tsv")
+			requirePublicCLIObservation(t, observePublicCLI(t, dataDir, executable, store, "add", "보고서 작성"),
+				publicCLIObservation{stdout: "added id=1\n"})
+			requirePublicCLIObservation(t, observePublicCLI(t, dataDir, executable, store, "list"),
+				publicCLIObservation{stdout: "1\topen\t보고서 작성\n"})
+			after, err := os.ReadFile(lockPath)
+			if err != nil || !bytes.Equal(after, before) {
+				t.Fatalf("locked build changed %s: %v", lockfile.FileName, err)
+			}
+		})
+	}
+}
 
 func taskManagerWorkspace(t *testing.T) string {
 	t.Helper()

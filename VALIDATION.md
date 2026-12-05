@@ -245,6 +245,26 @@ decoder. Pass `--full` for 1,024 cases per profile. The verifier builds and
 executes both profiles locally on Windows AMD64 or Linux GNU AMD64.
 [Packet ledger usage](examples/packet_ledger/README.md#randomized-local-regression)
 
+## Local release example checks
+
+After verifying and extracting the [Linux AMD64 candidate](docs/ops/release.md#package-a-local-linux-amd64-candidate)
+or the Windows ZIP, point `FAIRYC_RELEASE_COMPILER` to the absolute path of
+that compiler. From the repository root, run:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestTaskManagerInstalledNativeSmoke$'
+```
+
+The task-manager test uses the installed CLI to build against a newly
+generated lock in both profiles. It runs the same UTF-8 paths and arguments,
+file operations and sidecar checks on Windows AMD64 and Linux GNU AMD64.
+Repeat the Linux check with GCC selected and with Clang selected.
+
+From a copy of `examples/packet_ledger`, run
+`python -B verify.py --full --fairyc <absolute-compiler-path>` to test
+1,024 inputs and fragmented binary stdin in each profile. The verifier
+uses the existing locked sources and runs the generated native programs.
+
 ## Local Linux GNU scalar-generic CLI and cache regression
 
 Run from a fresh Linux AMD64 checkout with GCC, Clang and the libcurl development
