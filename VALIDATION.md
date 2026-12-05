@@ -168,6 +168,16 @@ receipts to stdout with the same labels as the full measurement lane and removes
 workspaces and compiler. Compiler construction is outside the recorded durations. It does not
 run native or Atlas smokes, and neither workflow selects this mode automatically.
 
+## Local locked-workspace compatibility regression
+
+Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^TestPreview6LockedWorkspaceCompatibility$'`.
+The test starts from the [frozen preview.6 workspace](internal/cli/testdata/compatibility/README.md)
+with its original `fairyc-language/20` manifest and `fairy.lock`. Locked check,
+semantic test and build must preserve the inputs. Editing the source with a
+stale lock must prevent executable publication. Native cases build and run the
+development and release outputs on Windows AMD64 with MSVC or Linux AMD64
+with GCC or Clang.
+
 ## Local packet ledger regression
 
 From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases

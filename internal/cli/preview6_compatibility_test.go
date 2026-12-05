@@ -1,0 +1,144 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/lockfile"
+)
+
+func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
+	fixture := os.DirFS("testdata/compatibility/preview-6-file-search")
+	t.Run("check", func(t *testing.T) {
+		root := copyPreview6Workspace(t, fixture)
+		code, stdout, stderr := runForTest([]string{"check", "--locked"}, root)
+		if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {
+			t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		code, stdout, stderr = runForTest([]string{"test", "--locked"}, root)
+		if code != ExitSuccess || !strings.HasSuffix(stdout, "test result: ok. 3 passed; 0 failed; lock verified\n") || stderr != "" {
+			t.Fatalf("locked test: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		requirePreview6InputsUnchanged(t, root, fixture)
+	})
+
+	t.Run("native", func(t *testing.T) {
+		id, err := cdriver.HostNativeTarget()
+		if err != nil {
+			t.Skip(err)
+		}
+		native, _ := cdriver.LookupNativeTarget(id)
+		output := path.Join("build", "file-search"+native.ExecutableSuffix)
+		for _, profile := range []string{"development", "release"} {
+			t.Run(profile, func(t *testing.T) {
+				root := copyPreview6Workspace(t, fixture)
+				args := []string{"build", "--locked"}
+				if profile == "release" {
+					args = append(args, "--release")
+				}
+				code, stdout, stderr := runForTest(args, root)
+				want := fmt.Sprintf("built: %s (%s, %s, lock verified)\n", output, id, profile)
+				if code != ExitSuccess || stdout != want || stderr != "" {
+					t.Fatalf("locked build: exit=%d stdout=%q stderr=%q; want stdout=%q", code, stdout, stderr, want)
+				}
+
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				defer cancel()
+				command := exec.CommandContext(ctx, filepath.Join(root, filepath.FromSlash(output)), "sample.txt")
+				command.Dir = root
+				var programOutput, programError bytes.Buffer
+				command.Stdout, command.Stderr = &programOutput, &programError
+				if err := command.Run(); err != nil || programOutput.String() != "lines=4 matches=2\n" || programError.Len() != 0 {
+					t.Fatalf("built executable: err=%v stdout=%q stderr=%q", err, &programOutput, &programError)
+				}
+				requirePreview6InputsUnchanged(t, root, fixture)
+			})
+		}
+
+		t.Run("stale-source", func(t *testing.T) {
+			root := copyPreview6Workspace(t, fixture)
+			// A valid source edit must still invalidate the historical lock.
+			source := "src/main.fy"
+			original, err := fs.ReadFile(fixture, source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestSource(t, root, source, string(original)+"\n// Lock mismatch control.\n")
+			code, stdout, stderr := runForTest([]string{"build", "--locked"}, root)
+			if code != ExitPackageFailure || stdout != "" || !strings.Contains(stderr, "lockfile is stale") {
+				t.Fatalf("stale lock: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+			}
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(output))); !os.IsNotExist(err) {
+				t.Fatalf("stale build must leave no executable, stat error=%v", err)
+			}
+		})
+	})
+}
+
+func copyPreview6Workspace(t *testing.T, fixture fs.FS) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, fixture); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(root, lockfile.FileName)
+	frozenLock, err := fs.ReadFile(fixture, lockfile.FileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Detect a rewrite even if it produced the same bytes.
+	timestamp := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(lockPath, timestamp, timestamp); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		lock, err := os.ReadFile(lockPath)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		info, err := os.Stat(lockPath)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if !bytes.Equal(lock, frozenLock) || !info.ModTime().Equal(timestamp) {
+			t.Errorf("fairy.lock changed: bytesEqual=%t modTime=%s", bytes.Equal(lock, frozenLock), info.ModTime())
+		}
+	})
+	return root
+}
+
+func requirePreview6InputsUnchanged(t *testing.T, root string, fixture fs.FS) {
+	t.Helper()
+	err := fs.WalkDir(fixture, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		want, err := fs.ReadFile(fixture, name)
+		if err != nil {
+			return err
+		}
+		actual, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(actual, want) {
+			return fmt.Errorf("release fixture input %q changed", name)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
