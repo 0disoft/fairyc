@@ -236,6 +236,29 @@ and release, propagate its nonzero program status, and preserve the source
 files and lock. The comparison requires local native build tools. Ordinary
 test runs skip it when both executable paths are unset.
 
+### Check existing locks with an installed release
+
+Verify and extract the [published archives](docs/ops/release.md#published-linux-and-windows-amd64-preview).
+Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the extracted compiler,
+then run from the repository root:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestReleaseInstalledLockedWorkspace$'
+```
+
+Both historical SDK locks must pass `check --locked` and `test --locked` on the
+frozen `fairyc-language/20` sources. The test builds and runs the resulting
+native executable in development and release, checks both `fairyc run` paths,
+and verifies that the workspace inputs and lock bytes are unchanged. The test
+also detects a rewrite of the lock with identical bytes. Repeat on Windows with
+MSVC and on Ubuntu 24.04 with GCC and Clang selected individually.
+
+The public `v0.2.0-preview.1` archives from `489190b8` passed on Windows AMD64
+with MSVC 14.52 and Windows SDK 10.0.26100.0, on Ubuntu 26.04.1 under WSL2
+with GCC 15.2, and in a local Ubuntu 24.04 container with glibc 2.39,
+GCC 13.3, and Clang 18.1.3. All four toolchain runs passed both locks and
+both build profiles.
+
 ## Local packet ledger regression
 
 From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases
