@@ -1,8 +1,20 @@
 # Release
 
-## Published Windows AMD64 preview
+## Published Windows AMD64 release
 
-[v0.1.0-preview.6](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.6) is the current experimental prerelease.
+[v0.1.0](https://github.com/0disoft/fairyc/releases/tag/v0.1.0) contains the unsigned
+Go Stage 0 compiler and language server for Windows AMD64 with SDK `0.0.0-stage0.88`.
+Download the [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip)
+and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip.sha256).
+
+- Source revision `e5b2ccad7495f0fefd9c3e61981fc38a413bd45d`, built with Go 1.27.1.
+- The 11,032,398-byte ZIP has SHA-256 `f0c41f196a4336c674a591369486fb94dc05699992efd3ed571cfe33b213bbc6`.
+- All 16 packaging smoke steps passed. On the Windows build host, anonymous downloads matched the approved ZIP and sidecar, all seven internal file hashes matched, and the extracted compiler passed all 14 installation smoke steps.
+- Exact-revision CI had 20 passed jobs, including Windows native smoke and Linux C differential, and one skipped published-ZIP job. [CI results](https://github.com/0disoft/fairyc/actions/runs/47537788382)
+
+### Published Windows AMD64 preview
+
+[v0.1.0-preview.6](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.6) was published as an experimental prerelease.
 It contains the unsigned Go Stage 0 compiler and language server for Windows AMD64 with SDK `0.0.0-stage0.88`.
 Download the [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.6/fairyc-windows-amd64-preview-candidate.zip)
 and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.6/fairyc-windows-amd64-preview-candidate.zip.sha256).
@@ -12,9 +24,6 @@ and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0
 - All 16 packaging smoke steps passed. The ZIP, sidecar, and all seven files listed in `SHA256SUMS.txt` passed hash verification.
 - Exact-revision CI had 20 passed jobs and one skipped optional published-ZIP job. Windows native smoke and Linux C differential both passed. [CI results](https://github.com/0disoft/fairyc/actions/runs/47341454178)
 - On the Windows build host, an anonymous download matched the retained ZIP and its seven internal file hashes. All 15 public package process checks passed.
-
-The [v0.1.0 release notes draft](v0.1.0-release-notes.md) describes the changes
-planned for the next release.
 
 ### Historical preview.4 publication
 
@@ -73,7 +82,7 @@ Linux target promotion, self-hosting and C-relative performance budgets are
 separate work.
 
 Source-built Linux GNU amd64 compilers also implement ordinary `build/run/test --native` with
-GCC or Clang and the production SDK. Linux C differential passed at the `preview.6` source revision.
+GCC or Clang and the production SDK. Linux C differential passed at the `v0.1.0` source revision.
 The release assets are Windows-only, and target maturity follows the existing contract.
 See [ADR 0426](../adr/0426-linux-native-workspace-tests.md) for the Linux workspace scope.
 
@@ -118,23 +127,24 @@ gates below. Regression command: `node --test tools/windows-preview/verify.test.
 
 ## Local installation smoke
 
-Use a Go Stage 0 compiler built from a revision with `fairyc doctor`.
-The published preview.6 predates this command. Run the smoke script from the
-repository root with Node.js and the host's native build tools. The script
-runs the supplied compiler by absolute path, so the verification step needs no
+Use the [v0.1.0 Windows AMD64 ZIP](#published-windows-amd64-release) or a
+source-built Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
+from the repository root with Node.js and the host's native build tools. It runs
+the supplied compiler by absolute path, so the verification step needs no
 global PATH change or separate Go or Bun installation.
 
 ### Windows AMD64
 
 Install the Visual Studio Build Tools **Desktop development with C++**
-workload with x64 MSVC and the Windows SDK. For a local candidate, use
+workload with x64 MSVC and the Windows SDK. Use the published ZIP and its
+SHA-256 sidecar, or build a local candidate with
 `node tools/starter-smoke.mjs --package-local` from a clean commit. Use the
-ZIP path recorded as `preview_candidate_archive` in its receipt and the adjacent
-SHA-256 sidecar. The [candidate recheck](#recheck-a-retained-candidate) also verifies
-the compiler and language server hashes and the other ZIP contents.
+local candidate's `preview_candidate_archive` receipt field to find the ZIP and
+its adjacent SHA-256 sidecar. The [candidate recheck](#recheck-a-retained-candidate)
+also verifies the compiler and language server hashes and the other ZIP contents.
 
 From PowerShell at the repository root, substitute the absolute path to the
-candidate ZIP and run:
+ZIP and run:
 
 ```powershell
 $zip = 'C:\path\to\fairyc-windows-amd64-preview-candidate.zip'
@@ -298,9 +308,8 @@ gh workflow run frontend.yml --ref main -f candidate_sha=FULL_CANDIDATE_SHA
   report route. Public issues are for nonsensitive bugs only.
 - Release blocker status: any failed user-path step, relevant exact-commit CI
   failure, artifact hash mismatch, or unavailable private security-report route.
-- Remaining operational risk: `preview.6` execution was verified on the build host.
-  Native builds, tests and runs require x64 MSVC and the Windows SDK. The preview
-  offers no compatibility or response-time promise.
+- Remaining operational risk: `v0.1.0` execution was verified on the build host.
+  Windows native builds, tests and runs require x64 MSVC and the Windows SDK.
 
 Only publish after the gates above have been checked. After publication,
 download the ZIP from the public page, compare its hash with the approved

@@ -40,10 +40,10 @@ This is a development harness for synchronous callbacks, not a source-export or 
 
 ### Get the compiler
 
-The experimental Windows AMD64 preview includes `fairyc.exe` and `fairyc-lsp.exe`.
-Download [v0.1.0-preview.6](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.6)
-as a [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.6/fairyc-windows-amd64-preview-candidate.zip)
-with its [SHA-256 checksum](https://github.com/0disoft/fairyc/releases/download/v0.1.0-preview.6/fairyc-windows-amd64-preview-candidate.zip.sha256).
+The Windows AMD64 release includes `fairyc.exe` and `fairyc-lsp.exe`.
+Download [v0.1.0](https://github.com/0disoft/fairyc/releases/tag/v0.1.0)
+as a [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip)
+with its [SHA-256 checksum](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip.sha256).
 Check that the ZIP hash matches the checksum file, then extract the unsigned ZIP and keep the license files together.
 See the [release document](docs/ops/release.md) for the verified source revision and build evidence.
 
@@ -51,7 +51,6 @@ The prebuilt executables run without Go or Bun. For source builds, follow the
 [Windows compiler build guide](DEVELOPMENT.md#building-the-windows-compiler-binary).
 To check native toolchain discovery with `fairyc doctor` and verify the full starter workflow
 on Windows or WSL, follow the [local installation smoke guide](docs/ops/release.md#local-installation-smoke).
-The published preview.6 predates `doctor`. Use a source build or a local candidate that includes it.
 
 For a small native desktop application, see the [minimal Win32 GUI example](examples/win32_minimal/README.md). Its optional `fairy.windows.json` selects the GUI subsystem, C bridge files, SDK libraries and `.rc` resources while keeping Fairy's ordinary `main()` entry.
 Install Microsoft's [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)
