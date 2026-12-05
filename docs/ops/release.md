@@ -13,6 +13,9 @@ and its [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0
 - Exact-revision CI had 20 passed jobs and one skipped optional published-ZIP job. Windows native smoke and Linux C differential both passed. [CI results](https://github.com/0disoft/fairyc/actions/runs/47341454178)
 - On the Windows build host, an anonymous download matched the retained ZIP and its seven internal file hashes. All 15 public package process checks passed.
 
+The [v0.1.0 release notes draft](v0.1.0-release-notes.md) describes the changes
+planned for the next release.
+
 ### Historical preview.4 publication
 
 [v0.1.0-preview.4](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.4) was published for Windows AMD64.
