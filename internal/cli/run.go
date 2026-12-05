@@ -41,6 +41,7 @@ Usage:
   fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]
   fairyc explain <diagnostic-code>
   fairyc targets
+  fairyc doctor
   fairyc experimental fetch-packages [--offline]
   fairyc experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>
   fairyc experimental registry-update <trust.json> <catalog.json> <signature.json> <requests.json> <current-sources.json>
@@ -159,6 +160,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 			return writeHelp(stdout, stderr)
 		}
 		return runTargets(args[1:], stdout, stderr)
+	}
+	if args[0] == "doctor" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runDoctor(args[1:], stdout, stderr)
 	}
 	if args[0] == "check" {
 		if len(args) == 2 && isHelp(args[1]) {

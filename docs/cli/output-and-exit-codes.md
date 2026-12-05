@@ -131,6 +131,23 @@ TargetSpec rows and evidence evolve independently. Success uses code `0`; unexpe
 code `2`; invalid compiler-owned target data and output-write failure use code `4`, without partial
 stdout.
 
+`fairyc doctor` writes five newline-terminated human-readable rows to stdout
+on success, in this order. The host uses Go's OS and architecture names.
+
+```text
+host: <os>/<arch>
+native target: <target-id>
+compiler: <msvc|gcc|clang>
+compiler version: "<version>"
+Windows SDK: <version>
+```
+
+GNU Linux replaces the last row with `libc: glibc <version>`. Successful
+discovery exits `0`. An unsupported host or failed toolchain discovery exits
+`6`, leaves stdout empty, and writes one `fairyc: doctor: <host>: <reason>`
+line to stderr. The compiler version and the failure reason are quoted and
+escaped. Unexpected arguments use `2` and a stream write failure uses `4`.
+
 `fairyc emit c ...` is no longer a stable command. It writes no stdout and returns code `2` with a
 migration direction to `fairyc experimental emit-workspace-c --target <target-id> [--locked]`.
 The experimental command writes exactly one raw same-version deterministic ISO C11 application

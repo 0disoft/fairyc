@@ -24,6 +24,7 @@ type WindowsHostToolchain struct {
 	Name        string
 	Path        string
 	Version     string
+	SDKVersion  string
 	Environment []string
 }
 

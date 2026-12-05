@@ -108,6 +108,38 @@ type NativeOutcome struct {
 	TrapLocation                 *TrapLocation
 }
 
+// NativeToolchainInfo describes the default toolchain without exposing its
+// installation paths or environment.
+type NativeToolchainInfo struct {
+	Target     target.ID
+	Compiler   string
+	Version    string
+	WindowsSDK string
+	Libc       string
+}
+
+// InspectNativeToolchain uses the same default discovery as a native build.
+func InspectNativeToolchain(id target.ID) (NativeToolchainInfo, error) {
+	resolved, err := ResolveNativeToolchain(id, "")
+	if err != nil {
+		return NativeToolchainInfo{}, err
+	}
+	switch toolchain := resolved.(type) {
+	case windowsNativeToolchain:
+		return NativeToolchainInfo{
+			Target: id, Compiler: toolchain.toolchain.Name, Version: toolchain.toolchain.Version,
+			WindowsSDK: toolchain.toolchain.SDKVersion,
+		}, nil
+	case linuxNativeToolchain:
+		return NativeToolchainInfo{
+			Target: id, Compiler: toolchain.toolchain.Name, Version: toolchain.toolchain.Version,
+			Libc: toolchain.toolchain.Libc,
+		}, nil
+	default:
+		return NativeToolchainInfo{}, fmt.Errorf("unknown native toolchain for %q", id)
+	}
+}
+
 func ResolveNativeToolchain(id target.ID, compiler string) (result NativeToolchain, err error) {
 	defer func() { err = driverError(ErrorToolchain, "ResolveNativeToolchain", err) }()
 	adapter, found := nativeAdapters[id]

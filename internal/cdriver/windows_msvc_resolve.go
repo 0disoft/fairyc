@@ -79,7 +79,7 @@ func discoverWindowsHostMSVC() (WindowsHostToolchain, error) {
 	if err != nil {
 		return WindowsHostToolchain{}, err
 	}
-	return WindowsHostToolchain{Name: "msvc", Path: compilerPath, Version: version, Environment: environment}, nil
+	return WindowsHostToolchain{Name: "msvc", Path: compilerPath, Version: version, SDKVersion: sdkVersion, Environment: environment}, nil
 }
 
 type msvcQueryOptions struct {

@@ -329,6 +329,21 @@ grammar, canonical ordering, atomic output, final newline, and codes 0, 2, and 4
 rows and maturity evidence evolve under TargetSpec compatibility. JSON, filtering, target selection,
 and local-toolchain availability remain outside v1.
 
+## Native toolchain preflight
+
+Run `fairyc doctor` from any directory to check whether the Go release CLI can
+discover the toolchain it would use for a native build. The command takes no
+arguments and uses the same target and compiler selection as `fairyc build`,
+`fairyc run`, and `fairyc test --native`. It reads no project files or stdin and
+writes no artifacts. It uses local toolchain discovery and version probes.
+
+Windows AMD64 reports x64 MSVC and the selected Windows SDK. GNU Linux AMD64,
+including supported WSL distributions, reports GCC or Clang and the glibc
+version. The Linux compiler and libc must satisfy the
+[native toolchain floor](../abi/linux-toolchain-v0.md). A successful preflight
+confirms discovery. Use `fairyc build` and run the output to verify compilation,
+linking, and execution.
+
 ## Private workspace C transport
 
 ADR 0335 removes `fairyc emit c --target <target-id> [--locked]` from the stable product surface.
@@ -1086,6 +1101,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]` | Compile-admit the complete selected test overlay and list all or exact-directory/file canonical identities as text or stable JSON, optionally with exact-current source anchors, without execution | No |
 | `fairyc explain <diagnostic-code>` | Explain a stable diagnostic code | No |
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
+| `fairyc doctor` | Check the current host and discover its native toolchain | No |
 
 Catalog-unreachable or feature-instance-ambiguous workspace test aggregation, fuzzy/tag/glob test filtering, parallel scheduling, cross-target native tests, target triples beyond
   the declared emit profiles and build/run's selected local host path,

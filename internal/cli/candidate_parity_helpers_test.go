@@ -18,6 +18,7 @@ func candidateUsage() string {
 	lines = slices.DeleteFunc(lines, func(line string) bool {
 		return strings.HasPrefix(line, "Native test --jobs=2 ") ||
 			line == "The default is one C build at a time." ||
+			line == "  fairyc doctor" ||
 			strings.HasPrefix(line, "  fairyc experimental registry-resolve ") ||
 			strings.HasPrefix(line, "  fairyc experimental registry-update ") ||
 			strings.HasPrefix(line, "  fairyc experimental git-snapshot ") ||
