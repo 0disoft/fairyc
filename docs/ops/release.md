@@ -104,16 +104,23 @@ source revision. The [published preview](#published-linux-and-windows-amd64-prev
 offers a prebuilt Linux archive. Target maturity follows the existing contract.
 See [ADR 0426](../adr/0426-linux-native-workspace-tests.md) for the Linux workspace scope.
 
-Build one candidate from a clean `main` commit with
-`node tools/starter-smoke.mjs --package-local`. Record its commit, ZIP SHA-256,
-both executable hashes and sizes, Go toolchain and smoke receipt. Choose a
-SemVer prerelease tag only after the candidate is fixed; the SDK version and
-language revision are separate identities and must not be used as the compiler
-release number. Publish the exact verified ZIP and its `.zip.sha256` file
-together. Do not rebuild after approving an artifact and then reuse the earlier
-validation receipt.
+Build both archives from the same clean `main` commit with the intended release
+tag and the Go version listed in the distribution notices. Run the first command
+on Windows and the second on the reference Linux system:
 
-The packaging command uses `-trimpath -ldflags="-s -w"` for both Go executables.
+```text
+node tools/starter-smoke.mjs --package-local --release-version v0.2.0
+node tools/linux-release/pack.mjs --release-version v0.2.0
+```
+
+The compiler and language server must both report the intended tag through
+`--release-version`. Record the source revision, archive SHA-256, executable
+hashes, Go toolchain, and packaging receipts. Keep each verified archive with
+its `.sha256` sidecar. Run the [release candidate checks](../../VALIDATION.md#local-release-candidate-checks)
+on freshly extracted binaries before approving the exact bytes for publication.
+An untagged local candidate can omit `--release-version`.
+
+Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
 It preserves version metadata and Go stack traces but omits native compiler debugging data.
 Ordinary development builds keep that data. The receipt records build flags and executable/ZIP
 bytes. At `3679d2a3` with Go 1.27.1, the compiler shrank from 17,849,344 to 13,094,400 bytes
@@ -127,8 +134,8 @@ Before transfer or publication, recheck the exact retained candidate without reb
 node tools/windows-preview/verify.mjs --receipt <.cache/starter-smoke-.../receipt.json> --revision <full-approved-source-commit>
 ```
 
-The command requires all sixteen successful starter steps (the original twelve
-plus `lsp-build`, `lsp-build-metadata`, `lsp-version` and `lsp-protocol`), clean
+The command requires all sixteen successful starter steps plus both release
+version probes for a stamped package (eighteen in total), clean
 Windows/AMD64 build identity, release build flags, the receipt-owned ZIP and its
 checksum sidecar, the exact extracted file set, and compiler, language-server
 and license-file hashes. A v2 receipt records both executable hashes and sizes.
@@ -318,7 +325,7 @@ No workflow was dispatched during this historical check.
 
 ## Exact-candidate dispatch
 
-Before publishing a retained ZIP, dispatch Frontend once on a remote branch or tag pointing at
+Before publishing retained archives, dispatch Frontend once on a remote branch or tag pointing at
 the exact candidate commit. Use `mode=full` and leave `candidate_sha` empty. Creating a branch
 or tag starts no validation by itself. Confirm the completed run's source revision and both the
 Windows and Linux results before publishing.

@@ -1,9 +1,8 @@
-Fairy C - EXPERIMENTAL WINDOWS/AMD64 PREVIEW CANDIDATE
+Fairy C - Windows AMD64
 
-This is an unsigned, experimental compiler and language-server package, not an
-installer or a production-supported release. Obtain a published package only
-from the project's official GitHub Releases page and verify its published
-SHA-256.
+This archive contains the unsigned Go Stage 0 compiler and language server.
+Obtain a published package from the project's official GitHub Releases page
+and verify its published SHA-256.
 Project-owned components use Apache-2.0; third-party components retain their
 licenses. See LICENSING.md for redistribution terms.
 
@@ -24,6 +23,8 @@ In PowerShell, retain the absolute executable path, then use an empty scratch
 parent folder (do not create hello-fairy yourself):
 
 $fairyc = (Resolve-Path .\fairyc.exe).Path
+& $fairyc --release-version
+& $fairyc doctor
 # Change to your chosen empty scratch parent folder before the next command.
 & $fairyc new hello-fairy --uid example.hello-fairy
 Set-Location hello-fairy

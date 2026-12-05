@@ -1,4 +1,4 @@
-Fairy C Linux GNU AMD64 release candidate
+Fairy C - Linux GNU AMD64
 
 The archive contains the unsigned Go Stage 0 compiler, language server and
 license notices. Verify the adjacent archive checksum, then extract into a new
@@ -18,6 +18,7 @@ Keep the absolute compiler path and run the starter from an empty directory.
 
     fairyc="$PWD/fairyc-linux/fairyc"
     cd "$(mktemp -d)"
+    "$fairyc" --release-version
     "$fairyc" doctor
     "$fairyc" new hello-fairy --uid example.hello-fairy
     cd hello-fairy

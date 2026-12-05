@@ -288,6 +288,32 @@ From a copy of `examples/packet_ledger`, run
 1,024 inputs and fragmented binary stdin in each profile. The verifier
 uses the existing locked sources and runs the generated native programs.
 
+## Local release candidate checks
+
+Build the [stamped archives](docs/ops/release.md#operational-contract) from the
+same clean commit. Verify both SHA-256 sidecars and the seven file hashes in
+each fresh extraction. Check that the compiler reports the recorded commit
+and `modified: false` via `--version`. Both executables must report the
+intended tag via `--release-version` and the packaging LSP probe must pass.
+
+Set `FAIRYC_RELEASE_COMPILER` to the extracted compiler. Run the
+[14-step installation smoke](docs/ops/release.md#local-installation-smoke),
+the [installed compatibility test](#check-existing-locks-with-an-installed-release),
+and the [Task Manager and full Packet Ledger checks](#local-release-example-checks)
+on Windows with MSVC and on the Ubuntu 24.04 Linux baseline, once each with
+GCC and Clang. When validating in WSL, retain the distribution and toolchain
+identity reported by `doctor`. Compare the Packet Ledger counts and fragmented
+input results across toolchains and both build profiles. Retain the archives,
+sidecars, and local receipts together with their source revision.
+
+The local stamped rehearsal at `2310dc80` passed the Windows package recheck
+with all 18 steps and seven file hashes. The Linux archive passed its round
+trip and seven file hashes. The extracted packages passed the installation,
+locked-workspace, Task Manager, and full Packet Ledger checks on Windows with
+MSVC, on Ubuntu 24.04 with GCC and Clang, and on Ubuntu 26.04.1 under WSL2
+with GCC. All runs produced the same Packet Ledger results for development
+and release (1,024 input cases and four fragmented-input cases per profile).
+
 ## Local Linux GNU scalar-generic CLI and cache regression
 
 Run from a fresh Linux AMD64 checkout with GCC, Clang and the libcurl development
