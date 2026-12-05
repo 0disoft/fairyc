@@ -181,6 +181,41 @@ mismatched source digests. Native cases build and run the
 development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
 
+### Ubuntu 24.04 native toolchain baseline
+
+Provision the [reference native toolchains](docs/abi/linux-toolchain-v0.md#provisioning)
+on Ubuntu 24.04 AMD64. Run from the compiler checkout with Go available.
+Each probe exposes one C compiler to `fairyc` and checks the compiler
+reported by `doctor` before replaying the locked workspaces.
+
+```bash
+set -eu
+test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.39'
+go_exe=$(command -v go)
+scratch=$(mktemp -d)
+"$go_exe" build -mod=readonly -o "$scratch/fairyc" ./cmd/fairyc
+for compiler in gcc clang; do
+    case "$compiler" in
+        gcc) compiler_exe=/usr/bin/gcc-13 ;;
+        clang) compiler_exe=/usr/bin/clang-18 ;;
+    esac
+    toolchain="$scratch/$compiler"
+    mkdir "$toolchain"
+    ln -s "$compiler_exe" "$toolchain/$compiler"
+    for tool in getconf as ld; do
+        ln -s "$(command -v "$tool")" "$toolchain/$tool"
+    done
+    doctor=$(PATH="$toolchain" "$scratch/fairyc" doctor)
+    printf '%s\n' "$doctor" | grep -Fx "compiler: $compiler"
+    PATH="$toolchain" "$go_exe" test -mod=readonly -count=1 -v ./internal/cli \
+        -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshesRetainedSDK)$'
+done
+```
+
+The local Ubuntu 24.04.5 AMD64 run at `da02c4ba` passed with glibc 2.39,
+GCC 13.3.0 and Clang 18.1.3. Both configurations passed the `stage0.87`
+and `stage0.88` locked builds and executions in development and release.
+
 ### Compare the published CLI with a local candidate
 
 Set `FAIRYC_PREVIEW6_BASELINE` and `FAIRYC_COMPAT_CANDIDATE` to the absolute
