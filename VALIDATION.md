@@ -298,30 +298,27 @@ uses the existing locked sources and runs the generated native programs.
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
 same clean commit. Verify both SHA-256 sidecars and the seven file hashes in
-each fresh extraction. Check that the compiler reports the recorded commit
-and `modified: false` via `--version`. Both executables must report the
-intended tag via `--release-version` and the packaging LSP probe must pass.
-
-Set `FAIRYC_RELEASE_COMPILER` to the extracted compiler. Run the
-[14-step installation smoke](docs/ops/release.md#local-installation-smoke),
-the [installed compatibility test](#check-existing-locks-with-an-installed-release),
-and the [Task Manager and full Packet Ledger checks](#local-release-example-checks)
-on Windows with MSVC and on the Ubuntu 24.04 Linux baseline, once each with
-GCC and Clang. When validating in WSL, retain the distribution and toolchain
-identity reported by `doctor`. Compare the Packet Ledger counts and fragmented
-input results across toolchains and both build profiles. Retain the archives,
-sidecars, and local receipts together with their source revision.
-
-For v0.3.0, also test the installed compiler's C library and offline restore:
+each fresh extraction. From the matching source checkout, run the complete
+local check with Node.js, Go and Python available on the validation machine:
 
 ```text
-go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(CABIInstalledBundle|ReleaseInstalledLockedOfflineFetch)$'
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.4.0 --revision <full-commit>
 ```
 
-The library check links and runs a separately compiled C consumer in both
-build profiles and tests refusal to overwrite a bundle. The offline restore
-check tests a populated cache, a missing cache, and a valid lock with a
-different source digest.
+The command verifies the extracted file hashes, compiler revision, both
+release stamps and LSP startup and shutdown. It runs the installation smoke,
+the locked-workspace regression, Task Manager, a separately compiled C
+consumer, and offline restoration. It also runs the source-level LSP
+regression for SDK selection across unsaved edits and the full Packet Ledger
+corpus in both build profiles. The receipt and step logs are written to
+`.cache/release-candidate-smoke-*/`.
+
+Run once on Windows with MSVC and once each with GCC and Clang in Ubuntu
+24.04. For the Clang pass, ensure `fairyc doctor` selects Clang and set
+`FAIRYC_C_ABI_CONSUMER_CC=clang`. When validating in WSL, record the
+distribution and the toolchain identified by `doctor`. Compare the Packet
+Ledger results from each receipt and keep them with the original archives,
+SHA-256 sidecars and packaging receipts.
 
 The local stamped rehearsal at `2310dc80` passed the Windows package recheck
 with all 18 steps and seven file hashes. The Linux archive passed its round

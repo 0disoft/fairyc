@@ -138,6 +138,14 @@ its `.sha256` sidecar. Run the [release candidate checks](../../VALIDATION.md#lo
 on freshly extracted binaries before approving the exact bytes for publication.
 An untagged local candidate can omit `--release-version`.
 
+For a stamped candidate, the local validation command takes the fresh
+extraction directory, expected release tag and full source commit. It leaves
+the packaging receipts and archives in place.
+
+```text
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.4.0 --revision <full-commit>
+```
+
 Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
 It preserves version metadata and Go stack traces but omits native compiler debugging data.
 Ordinary development builds keep that data. The receipt records build flags and executable/ZIP
