@@ -109,6 +109,13 @@ workspace rules. Source contents are overlaid in memory and receive fresh graph,
 digest and compilation identities. A file without a manifest receives
 single-file compiler analysis.
 
+When a project has a valid `fairy.lock`, the editor uses its bundled SDK pin.
+Unsaved source edits are analyzed with that SDK even if the edited source
+differs from the lock. A workspace with no SDK pin uses the default bundle.
+Changes to the lock invalidate the analysis, and an invalid lock or unavailable
+SDK is reported as a workspace analysis failure. SDK definition links return
+the exact embedded source bytes for the selected revision.
+
 When a workspace cannot load, publish the precise syntax diagnostics that are
 available and an explicit unavailable diagnostic for affected open files; never
 reuse stale definition results. Completion can use the last clean declaration

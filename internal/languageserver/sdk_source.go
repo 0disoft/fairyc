@@ -24,8 +24,12 @@ func readSDKSource(uri string) (string, bool) {
 		return "", false
 	}
 	text, err := sdkstdlib.ReadSource(relative)
-	if err != nil || sdkSourceURI(relative, text) != uri {
-		return "", false
+	if err == nil && sdkSourceURI(relative, text) == uri {
+		return string(text), true
 	}
-	return string(text), true
+	text, err = sdkstdlib.ReadRetainedSource(relative)
+	if err == nil && sdkSourceURI(relative, text) == uri {
+		return string(text), true
+	}
+	return "", false
 }

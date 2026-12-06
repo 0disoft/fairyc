@@ -3,6 +3,7 @@ package workspaceloader
 import (
 	"context"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/source"
 	"path/filepath"
 	"strings"
@@ -15,21 +16,27 @@ func LoadEditorOverlays(root string, overlays map[string][]byte) (Workspace, err
 }
 
 func LoadEditorOverlaysContext(ctx context.Context, root string, overlays map[string][]byte) (Workspace, error) {
-	return loadEditorOverlays(ctx, root, overlays, nil)
+	return loadEditorOverlays(ctx, root, overlays, nil, nil)
 }
 
 // LoadEditorSyntaxContext rebuilds the workspace from current inputs and can
 // reuse checked syntax trees for files with identical paths and bytes.
 func LoadEditorSyntaxContext(ctx context.Context, root string, overlays map[string][]byte, previous *EditorSyntaxSnapshot) (Workspace, *EditorSyntaxSnapshot, error) {
+	return LoadEditorSyntaxWithSDKPin(ctx, root, overlays, previous, nil)
+}
+
+// LoadEditorSyntaxWithSDKPin validates the selected SDK independently of local
+// source digests, which may differ from the lock during an editor session.
+func LoadEditorSyntaxWithSDKPin(ctx context.Context, root string, overlays map[string][]byte, previous *EditorSyntaxSnapshot, readPin func() (*sdkstdlib.Pin, error)) (Workspace, *EditorSyntaxSnapshot, error) {
 	reuse := &editorSyntaxReuse{previous: previous, next: EditorSyntaxSnapshot{trees: make(map[editorSyntaxKey]editorSyntaxEntry)}}
-	workspace, err := loadEditorOverlays(ctx, root, overlays, reuse)
+	workspace, err := loadEditorOverlays(ctx, root, overlays, reuse, readPin)
 	if err != nil {
 		return Workspace{}, nil, err
 	}
 	return workspace, &reuse.next, nil
 }
 
-func loadEditorOverlays(ctx context.Context, root string, overlays map[string][]byte, reuse *editorSyntaxReuse) (Workspace, error) {
+func loadEditorOverlays(ctx context.Context, root string, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error)) (Workspace, error) {
 	if err := ctx.Err(); err != nil {
 		return Workspace{}, err
 	}
@@ -59,5 +66,5 @@ func loadEditorOverlays(ctx context.Context, root string, overlays map[string][]
 		// or diagnostic. Keep the immutable input borrowed until then.
 		normalized[absolute] = data
 	}
-	return loadWorkspaceInputs(ctx, canonical, false, normalized, reuse, nil)
+	return loadWorkspaceInputs(ctx, canonical, false, normalized, reuse, readPin)
 }

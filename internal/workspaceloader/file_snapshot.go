@@ -31,7 +31,12 @@ type FileSnapshot struct {
 // NewLockedFileSnapshot binds a disk-only snapshot to the digest of the exact
 // lock bytes already read and validated against workspace by the caller.
 func NewLockedFileSnapshot(workspace Workspace, verifiedLock [sha256.Size]byte) *FileSnapshot {
-	return &FileSnapshot{workspace: workspace, lock: verifiedLock, lockPresent: true, overlays: overlayFingerprint(nil)}
+	return NewEditorFileSnapshot(workspace, nil, verifiedLock, true)
+}
+
+// NewEditorFileSnapshot records the lock observed during SDK selection.
+func NewEditorFileSnapshot(workspace Workspace, overlays map[string][]byte, lock [sha256.Size]byte, present bool) *FileSnapshot {
+	return &FileSnapshot{workspace: workspace, lock: lock, lockPresent: present, overlays: overlayFingerprint(overlays)}
 }
 
 func CaptureFileSnapshot(ctx context.Context, workspace Workspace, overlays map[string][]byte) (*FileSnapshot, error) {
@@ -47,7 +52,7 @@ func CaptureFileSnapshot(ctx context.Context, workspace Workspace, overlays map[
 	if err != nil {
 		return nil, err
 	}
-	return &FileSnapshot{workspace: workspace, lock: lock, lockPresent: present, overlays: overlayFingerprint(overlays)}, nil
+	return NewEditorFileSnapshot(workspace, overlays, lock, present), nil
 }
 
 func snapshotLock(root *os.Root) ([sha256.Size]byte, bool, error) {

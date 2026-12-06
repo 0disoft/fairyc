@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
@@ -261,7 +264,21 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		if previousSyntax == nil && d.LastClean != nil && d.LastClean.root == root {
 			previousSyntax = d.LastClean.syntaxSnapshot
 		}
-		workspace, parsedSyntax, err := workspaceloader.LoadEditorSyntaxContext(ctx, root, overlays, previousSyntax)
+		var lockDigest [sha256.Size]byte
+		var lockPresent bool
+		readPin := func() (*sdkstdlib.Pin, error) {
+			lock, contents, err := lockfile.ReadWithOptions(filepath.Join(root, lockfile.FileName), lockfile.ReadOptions{Context: ctx})
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, nil
+			}
+			if err != nil {
+				return nil, fmt.Errorf("read editor SDK selection from %s: %w", lockfile.FileName, err)
+			}
+			lockDigest = sha256.Sum256(contents)
+			lockPresent = true
+			return lock.SDKPin()
+		}
+		workspace, parsedSyntax, err := workspaceloader.LoadEditorSyntaxWithSDKPin(ctx, root, overlays, previousSyntax, readPin)
 		if err != nil {
 			if len(unsynchronized) != 0 {
 				return blockProject(), nil
@@ -342,7 +359,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		result, err := workspacecompiler.CheckContext(ctx, workspace)
 		a.result = result.Semantic
 		if err == nil {
-			a.snapshot, _ = workspaceloader.CaptureFileSnapshot(ctx, workspace, overlays)
+			a.snapshot = workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)
 		}
 		if err != nil {
 			a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))

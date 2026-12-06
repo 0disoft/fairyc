@@ -12,7 +12,7 @@ async function activate(context) {
 async function start(context) {
   if (client) return;
   const command = vscode.workspace.getConfiguration('fairyc').get('server.path', 'fairyc-lsp');
-  const watcher = vscode.workspace.createFileSystemWatcher('**/{*.fy,fairy.toml}');
+  const watcher = vscode.workspace.createFileSystemWatcher('**/{*.fy,fairy.toml,fairy.lock}');
   context.subscriptions.push(watcher);
   client = new LanguageClient('fairyc', 'Fairy C', { command, args: [] }, {
     documentSelector: [{ scheme: 'file', language: 'fairyc' }],

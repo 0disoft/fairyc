@@ -254,7 +254,7 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 		}
 	}
 	graph, instances := buildGraph(packages, pathIndexes)
-	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, sdkVersion, vectorCandidate, pin)
+	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, sdkVersion, vectorCandidate, pin, reuse != nil)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -482,7 +482,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 	return Package{Path: packagePath, Directory: directory, SourceRoot: sourceRoot, Manifest: manifest, Sources: sources, Modules: modules, Digest: digest, SourceKind: SourceKindLocal}, nil
 }
 
-func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin) ([]Package, packagegraph.Graph, []Instance, error) {
+func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin, editor bool) ([]Package, packagegraph.Graph, []Instance, error) {
 	owners := make([]string, 0)
 	needsVector := false
 	for _, node := range graph.Nodes {
@@ -515,9 +515,18 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		return nil, packagegraph.Graph{}, nil, &LoadError{Reason: ReasonStandardLibrary, Cause: err, Detail: err.Error()}
 	}
 	if pin != nil && definition.Digest != pin.Digest {
-		return nil, packagegraph.Graph{}, nil, &LoadError{
-			Reason: ReasonStandardLibrary,
-			Detail: fmt.Sprintf("lockfile is stale for the current workspace: SDK %q source digest does not match the bundled source for its imports", version),
+		// An editor can add or remove std::vec before refreshing the lock.
+		// Authenticate the locked bundle while using the current import shape.
+		matches := false
+		if editor {
+			alternate, loadErr := sdkstdlib.LoadVersion(version, !needsVector)
+			matches = loadErr == nil && alternate.Digest == pin.Digest
+		}
+		if !matches {
+			return nil, packagegraph.Graph{}, nil, &LoadError{
+				Reason: ReasonStandardLibrary,
+				Detail: fmt.Sprintf("lockfile is stale for the current workspace: SDK %q source digest does not match the bundled source for its imports", version),
+			}
 		}
 	}
 	manifest := projectmanifest.Manifest{Schema: projectmanifest.SchemaVersion, Package: projectmanifest.Package{UID: sdkstdlib.PackageUID, Name: sdkstdlib.PackageName, Version: version, Language: sdkstdlib.LanguageRevision, Source: "src"}}

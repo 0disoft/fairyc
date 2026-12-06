@@ -44,14 +44,18 @@ type Definition struct {
 
 // ReadSource serves source text directly from the embedded SDK catalog.
 func ReadSource(relative string) ([]byte, error) {
-	leaf, ok := strings.CutPrefix(relative, "std/")
-	if !ok || !fs.ValidPath(relative) || strings.Contains(leaf, "/") || !strings.HasSuffix(leaf, ".fy") {
+	if !validSourcePath(relative) {
 		return nil, fs.ErrNotExist
 	}
-	if leaf == "vec.fy" {
+	if relative == "std/vec.fy" {
 		return slices.Clone(vectorSource), nil
 	}
 	return sourceFS.ReadFile("sources/" + relative)
+}
+
+func validSourcePath(relative string) bool {
+	leaf, ok := strings.CutPrefix(relative, "std/")
+	return ok && fs.ValidPath(relative) && !strings.Contains(leaf, "/") && strings.HasSuffix(leaf, ".fy")
 }
 
 func Load() (Definition, error) {

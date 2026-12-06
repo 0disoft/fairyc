@@ -95,7 +95,7 @@ func withPackageTests(workspace Workspace, packagePaths []string) (Workspace, er
 	graph, instances := buildGraph(packages, pathIndexes)
 	// Test-only imports may add the optional vector module but must keep the
 	// SDK version selected for the production workspace.
-	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, workspace.SDKVersion(), workspace.vectorCandidate, nil)
+	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, workspace.SDKVersion(), workspace.vectorCandidate, nil, false)
 	if err != nil {
 		return Workspace{}, err
 	}
