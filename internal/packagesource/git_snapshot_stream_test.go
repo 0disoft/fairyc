@@ -70,7 +70,9 @@ func TestGitSnapshotStreamReapsRejectedProducer(t *testing.T) {
 	}
 	if os.Getenv("FAIRYC_TEST_REJECTED_BLOB_PRODUCER") == "1" {
 		fmt.Fprintf(os.Stdout, "%s blob %d\n", strings.Repeat("a", 40), MaxFileBytes+1)
-		io.Copy(os.Stdout, gitSnapshotZeros{})
+		// Closing the consumer's stdout pipe must not make the producer
+		// exit on its own. It stays blocked until canceled.
+		io.Copy(io.Discard, os.Stdin)
 		os.Exit(0)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -78,7 +80,12 @@ func TestGitSnapshotStreamReapsRejectedProducer(t *testing.T) {
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestGitSnapshotStreamReapsRejectedProducer$")
 	command.Env = append(os.Environ(), "FAIRYC_TEST_REJECTED_BLOB_PRODUCER=1")
 	command.WaitDelay = time.Second
-	err := consumeGitProcess(command, cancel, func(reader io.Reader) error {
+	input, err := command.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	err = consumeGitProcess(command, cancel, func(reader io.Reader) error {
 		_, err := writeGitSnapshotBlobs(ctx, reader, []gitTreeBlob{{name: "src/main.fy", object: strings.Repeat("a", 40)}}, zip.NewWriter(io.Discard))
 		return err
 	})
