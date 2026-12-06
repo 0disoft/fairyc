@@ -869,9 +869,9 @@ network, or child process.
 
 Go Stage 0 also accepts `fairyc check --locked --cache` on supported native hosts. It verifies the
 same lock and checks the current sources before reusing verified MIR under
-`build/fairyc-check-cache-v1`. The cache keeps at most 256 records and 64 MiB, and can be deleted
-between checks. Unavailable, stale, or invalid entries fall back to normal checking with the same
-output and exit codes. `--cache` requires `--locked` and is specific to `check`.
+`build/fairyc-check-cache-v1`. Each cache format keeps up to 256 records and 64 MiB. You can delete
+the cache directory between checks. Unavailable, stale, or invalid entries fall back to normal
+checking with the same output and exit codes. `--cache` requires `--locked` and is specific to `check`.
 
 Success is exactly `check ok: <instances> instance(s), <sources> source file(s), <functions> MIR
 function(s), lock <updated|unchanged|verified>`. The command freezes codes 0, 2, 3, 4, and 7 for
