@@ -72,6 +72,10 @@ func checkWorkspace(sourceRoot string, options workspaceCheckOptions, stdout, st
 		}
 		return packageFailure(stderr, err)
 	}
+	return checkLoadedWorkspace(workspace, lockState, options, stdout, stderr)
+}
+
+func checkLoadedWorkspace(workspace workspaceloader.Workspace, lockState string, options workspaceCheckOptions, stdout, stderr io.Writer) int {
 	input, err := workspace.SemanticInput()
 	if err != nil {
 		if options.json {
@@ -88,7 +92,7 @@ func checkWorkspace(sourceRoot string, options workspaceCheckOptions, stdout, st
 		if options.json {
 			switch pipelineFailureCode(err) {
 			case ExitSourceDiagnostics:
-				return writeCheckJSONSyntax(stdout, stderr, sourceRoot, lockState, workspaceSyntaxError(err))
+				return writeCheckJSONSyntax(stdout, stderr, workspace.Root, lockState, workspaceSyntaxError(err))
 			case ExitPackageFailure:
 				return writeCheckJSONPackageFailure(stdout, stderr, lockState, err)
 			}

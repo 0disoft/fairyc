@@ -66,7 +66,7 @@ func bundleArchiveName(pin Pin) string { return "archives/" + pin.SHA256 + ".zip
 
 func (inputs lockedSourceBundle) verify(ctx context.Context, read sourceArchiveReader) ([][]byte, error) {
 	archives := make([][]byte, 0, len(inputs.plan.Packages))
-	err := visitVerifiedSourceArchives(ctx, inputs.plan, inputs.language, read, func(pin Pin, data []byte, verified bundle) error {
+	err := visitVerifiedSourceArchives(ctx, inputs.plan, inputs.language, "source archive", read, func(pin Pin, data []byte, verified bundle) error {
 		if err := verifyLockedSource(inputs.lock, pin, verified); err != nil {
 			return err
 		}

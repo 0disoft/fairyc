@@ -126,8 +126,11 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := stage.WriteFile(lockfile.FileName, newLock, 0600); err != nil {
 		return fail(err)
 	}
+	if err := lockfile.MatchesWorkspace(candidateLock, candidate); err != nil {
+		return fail(err)
+	}
 	var check bytes.Buffer
-	if code := runStableCheck([]string{"--locked"}, temporary, &check, stderr); code != ExitSuccess {
+	if code := checkLoadedWorkspace(candidate, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
 		return code
 	}
 	match, err := workspaceloader.NewLockedFileSnapshot(workspace, lockHash).Matches(ctx, nil)

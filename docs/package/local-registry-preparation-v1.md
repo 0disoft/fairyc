@@ -95,8 +95,9 @@ the verified catalog pin.
 
 The review builds a temporary workspace with the updated manifest and
 source plan and copies the current local sources. It verifies and stages
-the archives, generates a new lock using the previous SDK selection and
-runs `check --locked`. A successful `fairyc.registry-update-review/v1`
+the archives, loads the candidate with the previous SDK selection, and
+generates a new lock. It checks that lock and runs the locked compiler check
+against the same loaded candidate. A successful `fairyc.registry-update-review/v1`
 report includes the ordinary proposal with before/after source pins, the
 manifest binding and its version change, before/after lock documents with
 their SHA-256 hashes, and the locked check output. An invalid baseline, a

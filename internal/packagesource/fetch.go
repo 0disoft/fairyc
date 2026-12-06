@@ -7,7 +7,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 )
 
@@ -68,12 +67,8 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 		return result, fmt.Errorf("cannot acquire exclusive package fetch lock: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Remove(fetchLock)) }()
-	var lock lockfile.Document
 	if locked {
-		lock, err = readFetchLock(root, manifest)
-		if err != nil {
-			return result, err
-		}
+		return restoreLockedSources(ctx, root, plan, manifest)
 	}
 	// The value receiver owns this operation's default connection pool. Reuse it
 	// across package downloads, then close it once; never close caller clients.
@@ -82,7 +77,6 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 		defer f.Client.CloseIdleConnections()
 	}
 	var compressed, expanded, files int
-	var verified []bundle
 	for _, pin := range plan.Packages {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -97,13 +91,6 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 		if compressed > MaxTotalBytes || expanded > MaxTotalBytes || files > MaxFiles {
 			return result, fmt.Errorf("combined source fetch byte/file limit exceeded")
 		}
-		if locked {
-			if err := verifyLockedSource(lock, pin, b); err != nil {
-				return result, fmt.Errorf("fetch %s: %w", pin.Path, err)
-			}
-			verified = append(verified, b)
-			continue
-		}
 		if !hit {
 			if err := storeArchive(root, pin, data); err != nil {
 				return result, err
@@ -115,6 +102,27 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 		if err := publishFetchedPackage(ctx, root, pin, b, &result); err != nil {
 			return result, err
 		}
+	}
+	return result, ctx.Err()
+}
+
+func restoreLockedSources(ctx context.Context, root *os.Root, plan Plan, manifest projectmanifest.Manifest) (Result, error) {
+	var result Result
+	lock, err := readFetchLock(root, manifest)
+	if err != nil {
+		return result, err
+	}
+	verified := make([]bundle, 0, len(plan.Packages))
+	err = visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "fetch", cachedSourceArchives(root),
+		func(pin Pin, _ []byte, extracted bundle) error {
+			if err := verifyLockedSource(lock, pin, extracted); err != nil {
+				return err
+			}
+			verified = append(verified, extracted)
+			return nil
+		})
+	if err != nil {
+		return result, err
 	}
 	// Verify the entire cached plan before making any member visible.
 	for i, b := range verified {

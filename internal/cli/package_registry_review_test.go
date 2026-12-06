@@ -57,21 +57,26 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	plan.Packages = append(plan.Packages, unchanged)
 	writeWorkspaceFile(t, root, packagesource.FileName, string(preparationJSON(t, plan)))
 	writeWorkspaceFile(t, root, packagesource.CachePath+"/"+unchanged.SHA256+".zip", string(offset))
-	run := func(args ...string) publicCLIObservation {
+	runAt := func(workspace string, args ...string) publicCLIObservation {
 		t.Helper()
 		if compiler != "" {
-			return observePublicCLI(t, root, compiler, args...)
+			return observePublicCLI(t, workspace, compiler, args...)
 		}
-		code, stdout, stderr := runForTest(args, root)
+		code, stdout, stderr := runForTest(args, workspace)
 		return publicCLIObservation{status: code, stdout: stdout, stderr: stderr}
 	}
+	run := func(args ...string) publicCLIObservation { return runAt(root, args...) }
 	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
 		if got := run(args...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare workspace %v: %+v", args, got)
 		}
 	}
+	localFiles := []string{"src/main.fy", "libs/local/fairy.toml", "libs/local/nested/src/local.fy"}
 	before := map[string][]byte{}
-	for _, name := range []string{"fairy.toml", packagesource.FileName, lockfile.FileName, "src/main.fy", "libs/local/fairy.toml", "vendor/math/src/math.fy"} {
+	for _, name := range append([]string{
+		"fairy.toml", packagesource.FileName, lockfile.FileName, "vendor/math/src/math.fy",
+		packagesource.CachePath + "/" + old.SHA256 + ".zip", packagesource.CachePath + "/" + unchanged.SHA256 + ".zip",
+	}, localFiles...) {
 		before[name] = readSourceFixture(t, root, name)
 	}
 	publish, key, err := ed25519.GenerateKey(rand.Reader)
@@ -120,7 +125,9 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	}
 	request(next.Version)
 	fail(ExitPackageFailure, "offline source cache miss")
-	writeWorkspaceFile(t, root, packagesource.CachePath+"/"+next.SHA256+".zip", string(source))
+	nextArchive := packagesource.CachePath + "/" + next.SHA256 + ".zip"
+	writeWorkspaceFile(t, root, nextArchive, string(source))
+	before[nextArchive] = source
 	success := run(args...)
 	if success.status != ExitSuccess || success.stderr != "" {
 		t.Fatalf("review: %+v", success)
@@ -146,6 +153,15 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The report embeds a JSON value. Reconstruct the canonical lock file,
+	// including its newline, before comparing the file digest.
+	replayLock, err := lockfile.Marshal(revised)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if review.Lock.AfterSHA256 != fmt.Sprintf("%x", sha256.Sum256(replayLock)) {
+		t.Fatal("proposed lock differs from the reported file digest")
+	}
 	found := false
 	for _, pkg := range revised.Packages {
 		if pkg.LocalPath == old.Path && pkg.Version == next.Version {
@@ -154,6 +170,39 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	}
 	if !found {
 		t.Fatalf("proposed lock is missing the updated package: %s", review.Lock.After)
+	}
+	// Replay the proposed lock against a freshly restored tree through the
+	// public locked-check path, independently of the review's loaded snapshot.
+	replay := t.TempDir()
+	oldBinding := "[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.0.0\""
+	newBinding := "[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.1.0\""
+	newRootManifest := strings.Replace(string(before["fairy.toml"]), oldBinding, newBinding, 1)
+	if newRootManifest == string(before["fairy.toml"]) {
+		t.Fatal("missing dependency binding in the replay fixture")
+	}
+	writeWorkspaceFile(t, replay, "fairy.toml", newRootManifest)
+	writeWorkspaceFile(t, replay, packagesource.FileName, string(preparationJSON(t, review.Proposal.Resolution.SourcePlan)))
+	writeWorkspaceFile(t, replay, lockfile.FileName, string(replayLock))
+	for _, name := range localFiles {
+		writeWorkspaceFile(t, replay, name, string(before[name]))
+	}
+	writeWorkspaceFile(t, replay, nextArchive, string(source))
+	offsetArchive := packagesource.CachePath + "/" + unchanged.SHA256 + ".zip"
+	writeWorkspaceFile(t, replay, offsetArchive, "corrupt archive")
+	if got := runAt(replay, "fetch", "--locked", "--offline"); got.status != ExitPackageFailure ||
+		got.stdout != "" || !strings.Contains(got.stderr, "fetch vendor/offset: source archive SHA-256 mismatch") {
+		t.Fatalf("unexpected rejected replay fetch: %+v", got)
+	}
+	if _, err := os.Lstat(filepath.Join(replay, "vendor", "math")); !os.IsNotExist(err) {
+		t.Fatalf("a failed later archive must leave earlier members unpublished: %v", err)
+	}
+	writeWorkspaceFile(t, replay, offsetArchive, string(offset))
+	requirePublicCLIObservation(t, runAt(replay, "fetch", "--locked", "--offline"), publicCLIObservation{
+		stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
+	})
+	requirePublicCLIObservation(t, runAt(replay, "check", "--locked"), publicCLIObservation{stdout: review.Check + "\n"})
+	if !bytes.Equal(readSourceFixture(t, replay, lockfile.FileName), replayLock) {
+		t.Fatal("independent locked check changed the proposed lock")
 	}
 	legacy := run("experimental", "registry-update", "trust.json", "catalog.json", "signature.json", "requests.json", packagesource.FileName)
 	if legacy.status != ExitSuccess || legacy.stdout != string(preparationJSON(t, review.Proposal))+"\n" || legacy.stderr != "" {
