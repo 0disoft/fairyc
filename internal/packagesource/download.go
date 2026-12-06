@@ -121,9 +121,13 @@ func (f Fetcher) prepareWithin(ctx context.Context, root *os.Root, pin Pin, lang
 			return bundle{}, nil, false, err
 		}
 	}
-	if hash(data) != pin.SHA256 {
-		return bundle{}, nil, false, fmt.Errorf("source archive SHA-256 mismatch: %s", pin.Path)
-	}
-	b, err := unpackWithin(ctx, data, pin, language, expanded, files)
+	b, err := verifySourceArchive(ctx, data, pin, language, expanded, files)
 	return b, data, hit, err
+}
+
+func verifySourceArchive(ctx context.Context, data []byte, pin Pin, language string, expanded, files int) (bundle, error) {
+	if hash(data) != pin.SHA256 {
+		return bundle{}, fmt.Errorf("source archive SHA-256 mismatch: %s", pin.Path)
+	}
+	return unpackWithin(ctx, data, pin, language, expanded, files)
 }

@@ -36,6 +36,8 @@ Usage:
   fairyc check [--locked]
   fairyc check --locked --cache
   fairyc fetch --locked --offline
+  fairyc source-bundle export <build/bundle.zip>
+  fairyc source-bundle import <bundle.zip>
   fairyc build [--release] [--locked]
   fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records]
   fairyc package [--locked] [--json]
@@ -188,6 +190,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 			return writeHelp(stdout, stderr)
 		}
 		return runLockedOfflineFetch(args[1:], sourceRoot, stdout, stderr)
+	}
+	if args[0] == "source-bundle" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runSourceBundle(args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {

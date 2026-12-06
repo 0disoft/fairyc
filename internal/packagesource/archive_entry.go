@@ -19,6 +19,10 @@ type archiveReadOptions struct {
 }
 
 func readArchiveEntry(f *zip.File, remaining int, options ...archiveReadOptions) ([]byte, error) {
+	return readArchiveEntryWithin(f, remaining, MaxFileBytes, options...)
+}
+
+func readArchiveEntryWithin(f *zip.File, remaining, maximum int, options ...archiveReadOptions) ([]byte, error) {
 	if len(options) > 1 {
 		return nil, fmt.Errorf("at most one ZIP entry read options value is supported")
 	}
@@ -33,7 +37,7 @@ func readArchiveEntry(f *zip.File, remaining int, options ...archiveReadOptions)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if f == nil || remaining < 0 || remaining > MaxFileBytes || f.UncompressedSize64 > uint64(remaining) {
+	if f == nil || remaining < 0 || remaining > maximum || f.UncompressedSize64 > uint64(remaining) {
 		return nil, fmt.Errorf("ZIP entry byte budget invalid or exhausted")
 	}
 	if policy.Open == nil {

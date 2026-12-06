@@ -13,21 +13,26 @@ import (
 )
 
 func readFetchLock(root *os.Root, manifest projectmanifest.Manifest) (lockfile.Document, error) {
+	lock, _, err := readFetchLockBytes(root, manifest)
+	return lock, err
+}
+
+func readFetchLockBytes(root *os.Root, manifest projectmanifest.Manifest) (lockfile.Document, []byte, error) {
 	data, err := readRegular(root, lockfile.FileName, lockfile.MaxBytes)
 	if err != nil {
-		return lockfile.Document{}, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
+		return lockfile.Document{}, nil, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
 	}
 	lock, err := lockfile.Parse(data)
 	if err != nil {
-		return lockfile.Document{}, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
+		return lockfile.Document{}, nil, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
 	}
 	for _, record := range lock.Packages {
 		if record.ID == lock.Root && record.PackageUID == manifest.Package.UID &&
 			record.Version == manifest.Package.Version && lock.Language == manifest.Package.Language {
-			return lock, nil
+			return lock, data, nil
 		}
 	}
-	return lockfile.Document{}, fmt.Errorf("%s root package identity differs from %s", lockfile.FileName, projectmanifest.FileName)
+	return lockfile.Document{}, nil, fmt.Errorf("%s root package identity differs from %s", lockfile.FileName, projectmanifest.FileName)
 }
 
 func verifyLockedSource(lock lockfile.Document, pin Pin, b bundle) error {

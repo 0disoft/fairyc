@@ -290,6 +290,14 @@ zero downloads. Exit codes are 0 for success, 2 for invocation, 4 for output
 failure and 7 for preparation failure.
 [Offline workflow and registry proposals](../package/remote-sources-v1.md#locked-offline-restoration)
 
+Go Stage 0 also exposes `fairyc source-bundle export <build/bundle.zip>` and
+`fairyc source-bundle import <bundle.zip>`. The bundle carries the archives
+bound to the exact source plan and lock bytes. After importing it into the
+cache of a matching workspace, run `fetch --locked --offline` to install the
+source trees. Both bundle commands operate offline. Invalid invocations use
+exit code 2, package and file failures use 7, and an output failure uses 4.
+[Source bundle format and workflow](../package/remote-sources-v1.md#portable-source-cache-bundles)
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.

@@ -35,6 +35,37 @@ This produces a read-only update proposal. It does not apply the proposal,
 fetch archives, or rewrite the lock.
 [Registry proposal contract](local-registry-preparation-v1.md)
 
+## Portable source cache bundles
+
+Export the cache from a workspace that has an existing lock and all pinned
+archives. Copy the ZIP to the destination workspace alongside the exact
+`fairy.sources.json` and `fairy.lock` used for the export. Keep the workspace
+manifest and project sources with those files.
+
+```text
+fairyc source-bundle export build/sources.zip
+fairyc source-bundle import sources.zip
+fairyc fetch --locked --offline
+fairyc check --locked
+```
+
+The stored ZIP contains `fairy.source-bundle.json` with schema
+`fairyc.source-bundle/v1` and SHA-256 hashes of the exact source plan and lock
+bytes. Each pinned archive appears as `archives/<sha256>.zip`. The exporter
+verifies every archive against the plan and lock before writing the bundle
+and refuses to replace an existing output.
+
+Import requires the exact expected entries, verifies the ZIP and archive
+hashes, checks the package identities and source digests against the lock,
+and applies the ordinary per-archive and aggregate fetch limits. It writes
+only verified objects to `build/package-sources/`. Identical cache objects
+are reusable. A different existing object is a conflict. Invalid input is
+rejected before cache publication. If publication stops partway through
+because of an I/O failure, already published verified objects can be reused
+on retry. Use locked offline fetch to install the sources. These commands
+leave the workspace manifest, source plan and lock unchanged and operate
+without network access.
+
 ## Source pins and resolution
 
 Commit a `fairy.sources.json` beside `fairy.toml`:
