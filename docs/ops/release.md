@@ -1,5 +1,23 @@
 # Release
 
+## Published Linux and Windows AMD64 release
+
+[v0.2.0](https://github.com/0disoft/fairyc/releases/tag/v0.2.0) contains the
+unsigned Go Stage 0 compiler and language server for Linux GNU AMD64 and
+Windows AMD64. Both packages were built with Go 1.27.1 from
+`7e1d43e1b1af9c3d7ac60e65a3e54453fc2678ab`.
+
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `469a959a8fe6d95eade9081f184fb781c0f5d0ea75b4326a93b76d367eeba7e9`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `bc54389c6c0f3d7e476bde03603e035c7d42be0d0aa11ce02830b94eb8f12bb8`.
+
+Anonymous downloads matched both approved archives and sidecars. Each package
+passed all seven internal file checks, and the Windows and WSL installation
+smoke runs passed all 14 steps each. Both executables reported `v0.2.0` via
+`--release-version`. The exact-source CI run passed 20 jobs and skipped the
+published-ZIP-only job. [CI results](https://github.com/0disoft/fairyc/actions/runs/47574522521)
+
 ## Published Linux and Windows AMD64 preview
 
 [v0.2.0-preview.1](https://github.com/0disoft/fairyc/releases/tag/v0.2.0-preview.1)
@@ -99,8 +117,8 @@ Linux target promotion, self-hosting and C-relative performance budgets are
 separate work.
 
 Linux GNU AMD64 compilers implement ordinary `build/run/test --native` with
-GCC or Clang and the production SDK. Linux C differential passed at the `v0.1.0`
-source revision. The [published preview](#published-linux-and-windows-amd64-preview)
+GCC or Clang and the production SDK. Linux C differential passed at the
+`v0.2.0` source revision. The [published release](#published-linux-and-windows-amd64-release)
 offers a prebuilt Linux archive. Target maturity follows the existing contract.
 See [ADR 0426](../adr/0426-linux-native-workspace-tests.md) for the Linux workspace scope.
 
@@ -152,9 +170,8 @@ gates below. Regression command: `node --test tools/windows-preview/verify.test.
 
 ## Local installation smoke
 
-Use a package from the [AMD64 preview](#published-linux-and-windows-amd64-preview),
-the [v0.1.0 Windows AMD64 ZIP](#published-windows-amd64-release), or a source-built
-Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
+Use a package from the [v0.2.0 AMD64 release](#published-linux-and-windows-amd64-release)
+or a source-built Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
 from the repository root with Node.js and the host's native build tools. It runs
 the supplied compiler by absolute path, so the verification step needs no
 global PATH change or separate Go or Bun installation.

@@ -40,17 +40,14 @@ This is a development harness for synchronous callbacks, not a source-export or 
 
 ### Get the compiler
 
-The Windows AMD64 release includes `fairyc.exe` and `fairyc-lsp.exe`.
-Download [v0.1.0](https://github.com/0disoft/fairyc/releases/tag/v0.1.0)
-as a [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip)
-with its [SHA-256 checksum](https://github.com/0disoft/fairyc/releases/download/v0.1.0/fairyc-windows-amd64-preview-candidate.zip.sha256).
-Check that the ZIP hash matches the checksum file, then extract the unsigned ZIP and keep the license files together.
+[v0.2.0](https://github.com/0disoft/fairyc/releases/tag/v0.2.0) provides prebuilt
+compiler and language-server packages for Linux GNU AMD64 and Windows AMD64.
 
-[v0.2.0-preview.1](https://github.com/0disoft/fairyc/releases/tag/v0.2.0-preview.1)
-has prebuilt compiler and language-server packages for both platforms.
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
 
-- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-linux-amd64-candidate.tar.gz.sha256)
-- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0-preview.1/fairyc-windows-amd64-preview-candidate.zip.sha256)
+Verify the SHA-256 before extracting the unsigned archive, and keep the license
+files with the executables. Run `fairyc --release-version` to confirm the version.
 
 See the [release document](docs/ops/release.md) for the verified source revision and build evidence.
 
