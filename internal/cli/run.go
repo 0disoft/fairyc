@@ -35,6 +35,7 @@ Usage:
   fairyc new <package-name> --uid <package-uid> [--template <console|win32>]
   fairyc check [--locked]
   fairyc build [--release] [--locked]
+  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked]
   fairyc package [--locked] [--json]
   fairyc run [--release] [--locked] [-- <program-args...>]
   fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1|2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]
@@ -186,6 +187,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		}
 		_, code := runStableBuild(args[1:], sourceRoot, stdout, stderr)
 		return code
+	}
+	if args[0] == "build-lib" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runBuildLib(args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "run" {
 		if len(args) == 2 && isHelp(args[1]) {

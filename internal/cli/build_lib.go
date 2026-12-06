@@ -1,0 +1,118 @@
+package cli
+
+import (
+	"archive/zip"
+	"bytes"
+	"fmt"
+	"io"
+	"path"
+	"regexp"
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/hir"
+)
+
+var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+	var options stableNativeOptions
+	var output string
+	var exports []cbackend.CABIExport
+	_, err := parseCommandFlags(arguments, flagSchema{
+		Command: "build-lib",
+		Flags: []flagDefinition{
+			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
+			{Name: "--locked"}, {Name: "--release"},
+		},
+		Required: []string{"--output", "--export"},
+	}, func(flag, value string) error {
+		switch flag {
+		case "--output":
+			if _, err := validateBuildOutput(value); err != nil || path.Ext(value) != ".zip" {
+				return fmt.Errorf("build-lib output must be a portable .zip path under build/")
+			}
+			output = value
+		case "--export":
+			name, symbol, found := strings.Cut(value, "=")
+			if !found || !cABIExportPath.MatchString(name) || symbol == "" {
+				return fmt.Errorf("build-lib --export requires module::function=C_symbol")
+			}
+			exports = append(exports, cbackend.CABIExport{Function: name, Symbol: symbol})
+		case "--locked":
+			options.locked = true
+		case "--release":
+			options.release = true
+		}
+		return nil
+	})
+	if err != nil {
+		return invocationError(stderr, err.Error())
+	}
+	native, err := stableNativeTargetOptions(options)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, options.locked)
+	if err != nil {
+		if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
+			return code
+		}
+		return packageFailure(stderr, err)
+	}
+	program, code := checkWorkspaceMIR(workspace, workspaceCompilePolicy{stableDiagnostics: true}, "C static library ABI v1", stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	rootID, err := workspace.RootPackageID()
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	for i := range exports {
+		exports[i].Function = hir.QualifiedModulePath(rootID, exports[i].Function)
+	}
+	emissionProfile, _ := workspaceEmissionProfile(native.targetID)
+	library, err := cbackend.EmitCABILibrary(program, exports, emissionProfile)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	name, archive, err := cdriver.BuildCABIArchive(native.targetID, native.compilerName, native.profile, library)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	bundle, err := zipCABILibrary(library.Header, name, archive)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	if err := publishBuildArtifactWithOptions(sourceRoot, output, bundle, false, buildPublicationOptions{Mode: 0o644}); err != nil {
+		return buildFailure(stderr, err)
+	}
+	if _, err := fmt.Fprintf(stdout, "built library: %s (%s, lock %s)\n", output, native.targetID, lockState); err != nil {
+		return outputError(stderr)
+	}
+	return ExitSuccess
+}
+
+func zipCABILibrary(header, archiveName string, archive []byte) ([]byte, error) {
+	var buffer bytes.Buffer
+	bundle := zip.NewWriter(&buffer)
+	for _, member := range []struct {
+		name string
+		data []byte
+	}{{cbackend.CABIHeader, []byte(header)}, {archiveName, archive}} {
+		entry := zip.FileHeader{Name: member.name, Method: zip.Deflate}
+		entry.SetMode(0o644)
+		writer, err := bundle.CreateHeader(&entry)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := writer.Write(member.data); err != nil {
+			return nil, err
+		}
+	}
+	if err := bundle.Close(); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
+}

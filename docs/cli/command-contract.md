@@ -855,6 +855,23 @@ success, invalid invocation, source diagnostics, internal/output failure, and pa
 failure. Stable JSON, target-specific validation, feature selection flags, persistent-cache defaults,
 and configuration precedence remain outside v1.
 
+## Stable C static library build
+
+`fairyc build-lib --output build/library.zip --export module::function=fairy_symbol`
+builds the [C static library ABI v1](../abi/c-abi-v0.md#c-static-library-abi-v1)
+in the Go CLI. Repeat `--export` to select other functions from the root package.
+The command uses the same native host, toolchain, profiles, and lock policy as
+`build`. Use `--release` for optimization and `--locked` to verify the existing
+lock without writing it. A workspace can build a library without a Fairy `main`.
+
+The portable output must end in `.zip` under `build/`. On either supported host,
+the ZIP contains `fairyc_exports.h` and the host archive
+(`libfairyc_exports.a` for Linux or `fairyc_exports.lib` for Windows).
+Publication creates one complete ZIP and refuses to overwrite an existing path.
+Success is `built library: <path> (<target>, lock <state>)`. Invalid invocation,
+source, transport, native build/publication and package failures use codes
+2, 3, 4, 6 and 7 respectively.
+
 ## Stable workspace build v1
 
 `fairyc build [--release] [--locked]` is the stable native build for the current workspace. It
@@ -1103,6 +1120,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc new <package-name> --uid <package-uid>` | Create one exact no-overwrite starter project below the current directory | Fairy C source only |
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc build [--release] [--locked]` | Build or replace the current root package's one host executable | Yes |
+| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked]` | Build a ZIP with one header and host archive from explicit root-package functions | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |
 | `fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]` | Compile-admit the complete selected test overlay and list all or exact-directory/file canonical identities as text or stable JSON, optionally with exact-current source anchors, without execution | No |

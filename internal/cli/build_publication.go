@@ -16,6 +16,7 @@ import (
 // Cancellation is cooperative; cleanup still runs after cancellation.
 type buildPublicationOptions struct {
 	Context       context.Context
+	Mode          fs.FileMode
 	CreateStaging func(*os.Root, string) (string, *os.File, error)
 	Promote       func(*os.Root, string, string, bool) error
 	Remove        func(*os.Root, string) error
@@ -31,6 +32,9 @@ func buildPublicationPolicy(options []buildPublicationOptions) (buildPublication
 	}
 	if selected.Context == nil {
 		selected.Context = context.Background()
+	}
+	if selected.Mode == 0 {
+		selected.Mode = 0o700
 	}
 	if selected.CreateStaging == nil {
 		selected.CreateStaging = createBuildStagingFile
@@ -100,8 +104,8 @@ func publishBuildArtifactWithOptions(sourceRoot, relativePath string, contents [
 	if _, err := bytes.NewReader(contents).WriteTo(file); err != nil {
 		return fmt.Errorf("write staged build output: %w", err)
 	}
-	if err := file.Chmod(0o700); err != nil {
-		return fmt.Errorf("set staged build output executable mode: %w", err)
+	if err := file.Chmod(policy.Mode); err != nil {
+		return fmt.Errorf("set staged build output mode: %w", err)
 	}
 	if err := file.Sync(); err != nil {
 		return fmt.Errorf("sync staged build output: %w", err)
