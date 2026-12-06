@@ -259,6 +259,12 @@ with GCC 15.2, and in a local Ubuntu 24.04 container with glibc 2.39,
 GCC 13.3, and Clang 18.1.3. All four toolchain runs passed both locks and
 both build profiles.
 
+The published `v0.2.0` archives from `7e1d43e1` are the baseline for v0.3.0.
+Both historical locks passed in both profiles with Windows MSVC 14.52, WSL2
+Ubuntu 26.04.1/GCC 15.2, and Ubuntu 24.04 with GCC 13.3 and Clang 18.1.3.
+Each run produced `lines=4 matches=2` through the executable and `fairyc run`,
+with unchanged inputs and lockfile.
+
 ## Local packet ledger regression
 
 From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases
