@@ -312,6 +312,17 @@ identity reported by `doctor`. Compare the Packet Ledger counts and fragmented
 input results across toolchains and both build profiles. Retain the archives,
 sidecars, and local receipts together with their source revision.
 
+For v0.3.0, also test the installed compiler's C library and offline restore:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(CABIInstalledBundle|ReleaseInstalledLockedOfflineFetch)$'
+```
+
+The library check links and runs a separately compiled C consumer in both
+build profiles and tests refusal to overwrite a bundle. The offline restore
+check tests a populated cache, a missing cache, and a valid lock with a
+different source digest.
+
 The local stamped rehearsal at `2310dc80` passed the Windows package recheck
 with all 18 steps and seven file hashes. The Linux archive passed its round
 trip and seven file hashes. The extracted packages passed the installation,
