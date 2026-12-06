@@ -302,15 +302,18 @@ each fresh extraction. From the matching source checkout, run the complete
 local check with Node.js, Go and Python available on the validation machine:
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.5.0 --revision <full-commit>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.7.0 --revision <full-commit>
 ```
 
 The command verifies the extracted file hashes, compiler revision, both
 release stamps and LSP startup and shutdown. It runs the installation smoke,
 the locked-workspace and cache-fallback regressions, Task Manager, separately
-compiled scalar and record C consumers, and offline restoration. It also runs
-the source-level LSP regression for SDK selection across unsaved edits and the full Packet Ledger
-corpus in both build profiles. The receipt and step logs are written to
+compiled scalar and record C consumers, offline restoration, source bundle
+round-tripping, and signed update review. It also runs the source-level LSP
+regression for SDK selection across unsaved edits and the full Packet Ledger
+corpus in both build profiles. Each Go regression has its own timeout and
+JSON event log, which is kept on failure. A successful run records each step
+and its duration in the receipt. Logs and receipts are written to
 `.cache/release-candidate-smoke-*/`.
 
 Run once on Windows with MSVC and once each with GCC and Clang in Ubuntu

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { distributionLinkerFlags } from './release-version.mjs';
@@ -60,6 +60,32 @@ function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000 } = 
   return result.stdout;
 }
 
+function goGate(name, packagePath, test) {
+  const log = name + '.jsonl';
+  const path = join(root, log);
+  const start = Date.now();
+  console.log('RUN ' + name);
+  const fd = openSync(path, 'wx');
+  let result;
+  try {
+    result = spawnSync('go', [
+      'test', '-mod=readonly', '-count=1', '-timeout', '4m', '-json', packagePath, '-run', '^' + test + '$',
+    ], { cwd: repo, env, stdio: ['ignore', fd, fd], timeout: 300_000, windowsHide: true });
+  } finally {
+    closeSync(fd);
+  }
+  if (result.error) throw new Error(`${name}: ${result.error.message}. See ${path}`, { cause: result.error });
+  assert.equal(result.status, 0, `${name} failed. See ${path}`);
+  const passed = readFileSync(path, 'utf8').split(/\r?\n/u).some(line => {
+    if (!line.startsWith('{')) return false;
+    const event = JSON.parse(line);
+    return event.Action === 'pass' && event.Package?.endsWith(packagePath.slice(1)) && event.Test === test;
+  });
+  assert.ok(passed, `${name}: required test did not pass: ${test}. See ${path}`);
+  steps.push({ name, elapsed_ms: Date.now() - start, log });
+  console.log('PASS ' + name);
+}
+
 assert.equal(run('source-revision', 'git', ['rev-parse', 'HEAD']).trim(), revision);
 const identity = run('compiler-identity', exe, ['--version']);
 assert.ok(identity.endsWith(`revision: ${revision}\nmodified: false\n`), 'candidate source revision or cleanliness differs');
@@ -68,20 +94,18 @@ assert.equal(run('lsp-release', lsp, ['--release-version']), version + '\n');
 const doctor = run('doctor', exe, ['doctor']);
 verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
 run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
-const cases = [
-  'ReleaseInstalledLockedWorkspace',
-  'ReleaseInstalledCheckCache',
-  'TaskManagerInstalledNativeSmoke',
-  'CABIInstalledBundle',
-  'ReleaseInstalledLockedOfflineFetch',
-  'EditorUsesLockedSDKAcrossUnsavedEdits',
+const gates = [
+  ['locked-workspace', './internal/cli', 'TestReleaseInstalledLockedWorkspace'],
+  ['check-cache', './internal/cli', 'TestReleaseInstalledCheckCache'],
+  ['native-example', './internal/cli', 'TestTaskManagerInstalledNativeSmoke'],
+  ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
+  ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],
+  ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
+  ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],
+  ['editor-sdk', './internal/languageserver', 'TestEditorUsesLockedSDKAcrossUnsavedEdits'],
 ];
-const tests = run('installed-regressions', 'go', [
-  'test', '-mod=readonly', '-count=1', '-timeout', '8m', '-v', './internal/cli', './internal/languageserver',
-  '-run', '^Test(' + cases.join('|') + ')$',
-], { timeout: 540_000 });
-for (const test of cases) {
-  assert.ok(tests.includes('--- PASS: Test' + test + ' ('), 'required test did not pass: ' + test);
+for (const [name, packagePath, test] of gates) {
+  goGate(name, packagePath, test);
 }
 const packet = join(root, 'packet-ledger');
 mkdirSync(packet);

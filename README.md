@@ -33,7 +33,10 @@ go run ./tools/dev/fairyc-c-interop --profile low
 go run ./tools/dev/fairyc-c-interop --profile optimized
 ```
 
-This is a development harness for synchronous callbacks, not a source-export or public object-library API. Generated C11 is a compiler-private bootstrap transport, and native Linux execution is deferred.
+The callback example above uses the Windows development harness. For C consumers of a Fairy library,
+[`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) produces a static library and generated header for
+the supported scalar and record ABI on Windows AMD64 and Linux GNU AMD64.
+See [the installed C consumer checks](VALIDATION.md#local-release-candidate-checks).
 
 <a id="human-quickstart"></a>
 ## Quickstart
@@ -137,7 +140,7 @@ Do not post sensitive credentials, confidential code, or vulnerability details i
 The Go Stage 0 compiler now implements immutable source bytes, a lossless lexer, compact recoverable
 syntax, error-free AST lowering, typed HIR, resource and borrow Flow, verified MIR, a bounded
 interpreter, deterministic C11 transport, strict local workspaces, stable `new`/`check`/`build`/
-`run`/`test`/C emission commands, and experimental Atlas fact export.
+`run`/`test`/`build-lib` commands, and experimental Atlas fact export.
 
 The step-by-step record of what each phase implemented, including the command surface at the
 time, has moved to [docs/development/implementation-status.md](docs/development/implementation-status.md).
