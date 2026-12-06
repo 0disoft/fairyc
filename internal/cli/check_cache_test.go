@@ -127,3 +127,47 @@ func TestStableLockedCheckCacheFallsBackForBlockedBuild(t *testing.T) {
 		t.Fatalf("blocked path modified: %q %v", data, err)
 	}
 }
+
+func TestReleaseInstalledCheckCache(t *testing.T) {
+	compiler := os.Getenv("FAIRYC_RELEASE_COMPILER")
+	if compiler == "" {
+		t.Skip("set FAIRYC_RELEASE_COMPILER to test an extracted release compiler")
+	}
+	if !filepath.IsAbs(compiler) {
+		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
+	}
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+		t.Fatalf("prepare lock: %+v", got)
+	}
+	lockPath := filepath.Join(root, "fairy.lock")
+	lock, err := os.ReadFile(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := publicCLIObservation{
+		stdout: "check ok: 2 instance(s), 2 source file(s), 2 MIR function(s), lock verified\n",
+	}
+	requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "check", "--locked"), want)
+	for range 2 {
+		requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "check", "--locked", "--cache"), want)
+	}
+	var record string
+	cache := filepath.Join(root, filepath.FromSlash(checkCachePath))
+	if err := filepath.WalkDir(cache, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && filepath.Ext(path) == ".json" {
+			record = path
+		}
+		return err
+	}); err != nil || record == "" {
+		t.Fatalf("missing persistent cache record: %v", err)
+	}
+	if err := os.WriteFile(record, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "check", "--locked", "--cache"), want)
+	after, err := os.ReadFile(lockPath)
+	if err != nil || !bytes.Equal(lock, after) {
+		t.Fatalf("locked cache checks changed fairy.lock: %v", err)
+	}
+}

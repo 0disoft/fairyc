@@ -41,3 +41,23 @@ Reproduce from the repository root in PowerShell:
 $env:CGO_ENABLED = "0"
 go run -mod=readonly ./tools/dev/fairyc-windows-host-smoke --cache-measurements-only
 ```
+
+## Opt-in locked check in v0.5.0
+
+This comparison measures fresh CLI processes from start through exit. The
+workspace has one root and eight member packages, each with one source file,
+64 private functions and one public function. The root calls each public
+function, for 521 MIR functions in all. Go 1.27.1 built the compiler for
+each host with CGO disabled. After generating the lock and warming both
+commands, the benchmark alternated the order of 11 pairs and compared
+exit status, stderr and stdout.
+
+| Host | `check --locked` median | `check --locked --cache` median |
+| --- | ---: | ---: |
+| Windows AMD64 | 504 ms | 1,953 ms |
+| Ubuntu WSL2 AMD64 | 219 ms | 2,165 ms |
+
+This workload missed the target of a 20% median reduction. The cache can
+skip MIR lowering on a complete hit, but still runs source analysis,
+decodes and re-encodes persistent records for validation, and verifies the
+reassembled MIR. The stable command keeps persistence opt-in.

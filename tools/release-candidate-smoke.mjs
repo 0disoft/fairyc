@@ -70,6 +70,7 @@ verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pa
 run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
 const cases = [
   'ReleaseInstalledLockedWorkspace',
+  'ReleaseInstalledCheckCache',
   'TaskManagerInstalledNativeSmoke',
   'CABIInstalledBundle',
   'ReleaseInstalledLockedOfflineFetch',
