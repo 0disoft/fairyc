@@ -862,10 +862,16 @@ never binds host symbols and reports the interpreter capability boundary.
 
 `fairyc check [--locked]` is the stable current-workspace verification command. It accepts no
 positional sources and loads the strict `fairy.toml` closure under the process source root. Ordinary
-mode creates or refreshes canonical `fairy.lock`; `--locked` requires an exact existing lock and
-writes nothing. The loader selects the bundled SDK only for actual `std::*` imports, and the compiler
-runs package-aware syntax, semantic, Flow, MIR lowering, and MIR verification without requiring an
-entry point or invoking a target, backend, toolchain, cache, network, or child process.
+mode creates or refreshes canonical `fairy.lock`. Plain `--locked` requires an exact existing lock
+and writes nothing. The loader selects the bundled SDK for actual `std::*` imports. The compiler checks
+the package closure and produces verified MIR without requiring an entry point, backend, toolchain,
+network, or child process.
+
+Go Stage 0 also accepts `fairyc check --locked --cache` on supported native hosts. It verifies the
+same lock and checks the current sources before reusing verified MIR under
+`build/fairyc-check-cache-v1`. The cache keeps at most 256 records and 64 MiB, and can be deleted
+between checks. Unavailable, stale, or invalid entries fall back to normal checking with the same
+output and exit codes. `--cache` requires `--locked` and is specific to `check`.
 
 Success is exactly `check ok: <instances> instance(s), <sources> source file(s), <functions> MIR
 function(s), lock <updated|unchanged|verified>`. The command freezes codes 0, 2, 3, 4, and 7 for

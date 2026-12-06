@@ -45,6 +45,7 @@ func generate() ([]byte, error) {
 	// The release stamp is provided only by the Go distribution packers.
 	put("help", strings.NewReplacer(
 		"  fairyc --release-version\n", "",
+		"  fairyc check --locked --cache\n", "",
 		"  fairyc fetch --locked --offline\n", "",
 		"  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked]\n", "",
 	).Replace(usage))

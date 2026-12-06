@@ -20,6 +20,7 @@ func candidateUsage() string {
 			line == "The default is one C build at a time." ||
 			line == "  fairyc doctor" ||
 			line == "  fairyc --release-version" ||
+			line == "  fairyc check --locked --cache" ||
 			strings.HasPrefix(line, "  fairyc build-lib ") ||
 			line == "  fairyc fetch --locked --offline" ||
 			strings.HasPrefix(line, "  fairyc experimental registry-resolve ") ||

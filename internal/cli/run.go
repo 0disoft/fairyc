@@ -34,6 +34,7 @@ const usage = `Fairy C Stage 0 compiler prototype
 Usage:
   fairyc new <package-name> --uid <package-uid> [--template <console|win32>]
   fairyc check [--locked]
+  fairyc check --locked --cache
   fairyc fetch --locked --offline
   fairyc build [--release] [--locked]
   fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked]

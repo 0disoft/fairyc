@@ -1,0 +1,71 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/0disoft/fairyc/internal/buildidentity"
+	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
+	"github.com/0disoft/fairyc/internal/workspaceloader"
+)
+
+const checkCachePath = "build/fairyc-check-cache-v1"
+
+func checkWorkspaceWithCache(workspace workspaceloader.Workspace) (compiler.Result, error) {
+	if result, ok := checkWorkspaceFromCache(workspace); ok {
+		return result.Compiler, nil
+	}
+	return workspacecompiler.Check(workspace)
+}
+
+func checkWorkspaceFromCache(workspace workspaceloader.Workspace) (workspacecompiler.Result, bool) {
+	id, err := cdriver.HostNativeTarget()
+	if err != nil || checkCacheOverlapsSources(workspace) {
+		return workspacecompiler.Result{}, false
+	}
+	root, err := os.OpenRoot(workspace.Root)
+	if err != nil {
+		return workspacecompiler.Result{}, false
+	}
+	defer root.Close()
+	if info, err := root.Lstat("build"); (err == nil && !info.IsDir()) || (err != nil && !os.IsNotExist(err)) {
+		return workspacecompiler.Result{}, false
+	}
+	identity, err := buildidentity.Current()
+	if err != nil {
+		return workspacecompiler.Result{}, false
+	}
+	session, err := openWorkspaceCacheSession(root, identity, workspaceCacheOptions{
+		target: id, cacheDirectory: checkCachePath,
+		cacheEntries: 256, cacheBytes: 64 << 20, maxRecordBytes: 8 << 20,
+		maxArtifactBytes: 2 << 20, tempMaxAge: 24 * time.Hour,
+	})
+	if err != nil {
+		return workspacecompiler.Result{}, false
+	}
+	result, checkErr := session.Check(workspace)
+	closeErr := session.Close()
+	return result, checkErr == nil && closeErr == nil
+}
+
+func checkCacheOverlapsSources(workspace workspaceloader.Workspace) bool {
+	cache := filepath.Join(workspace.Root, filepath.FromSlash(checkCachePath))
+	overlaps := func(directory string) bool {
+		above := func(parent, child string) bool {
+			relative, err := filepath.Rel(strings.ToLower(parent), strings.ToLower(child))
+			return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+		}
+		return above(directory, cache) || above(cache, directory)
+	}
+	for _, pkg := range workspace.Packages {
+		if pkg.SourceKind == workspaceloader.SourceKindLocal &&
+			(overlaps(pkg.SourceRoot) || (pkg.Path != "." && overlaps(pkg.Directory))) {
+			return true
+		}
+	}
+	return false
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -23,18 +24,28 @@ func runWorkspaceCheck(arguments []string, sourceRoot string, stdout, stderr io.
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	return checkWorkspace(sourceRoot, locked, false, "workspace check ok", stdout, stderr)
+	return checkWorkspace(sourceRoot, locked, false, "workspace check ok", workspacecompiler.Check, stdout, stderr)
 }
 
 func runStableCheck(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+	if slices.Contains(arguments, "--cache") {
+		seen, err := parseCommandFlags(arguments, flagSchema{
+			Command: "check", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--cache"}},
+			Required: []string{"--locked"},
+		}, func(string, string) error { return nil })
+		if err != nil {
+			return invocationError(stderr, err.Error())
+		}
+		return checkWorkspace(sourceRoot, seen["--locked"], true, "check ok", checkWorkspaceWithCache, stdout, stderr)
+	}
 	locked, err := parseOptionalLocked(`command "check"`, arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	return checkWorkspace(sourceRoot, locked, true, "check ok", stdout, stderr)
+	return checkWorkspace(sourceRoot, locked, true, "check ok", workspacecompiler.Check, stdout, stderr)
 }
 
-func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string, stdout, stderr io.Writer) int {
+func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string, check func(workspaceloader.Workspace) (compiler.Result, error), stdout, stderr io.Writer) int {
 	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, locked)
 	if err != nil {
 		if stable {
@@ -48,7 +59,7 @@ func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string,
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	result, err := workspacecompiler.Check(workspace)
+	result, err := check(workspace)
 	if err != nil {
 		return pipelineFailure(stderr, err)
 	}

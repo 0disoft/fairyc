@@ -86,7 +86,7 @@ A stable JSON generation may add no hidden source text, arbitrary file content, 
 
 Stable workspace commands use exactly the `fairy.toml` located at the supplied process source root/current workspace root. There is no parent-directory search, environment-variable override, user config, system config, implicit profile file, network config, or prompt.
 
-Manifest values are the configuration authority. Command-line flags only select behavior explicitly owned by that command and do not mutate manifest defaults. Ordinary workspace operation may refresh canonical `fairy.lock`; `--locked` verifies without writing. Test source overlays are not production lock inputs.
+Manifest values are the configuration authority. Command-line flags only select behavior explicitly owned by that command and do not mutate manifest defaults. Ordinary workspace operation may refresh canonical `fairy.lock`; `--locked` verifies without changing that file. Go Stage 0's opt-in `check --locked --cache` may write disposable verified MIR entries under `build/fairyc-check-cache-v1`. Test source overlays are not production lock inputs.
 
 This precedence is fixed for the stable commands. Experimental commands may require extra explicit flags but cannot alter stable configuration discovery.
 
