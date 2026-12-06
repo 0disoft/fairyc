@@ -23,8 +23,9 @@ const (
 )
 
 type bundle struct {
-	files map[string][]byte
-	bytes int
+	files      map[string][]byte
+	bytes      int
+	sourceRoot string
 }
 
 func portableEntry(name string) bool {
@@ -180,6 +181,7 @@ func validateArchiveBundle(b bundle, pin Pin, language string) (bundle, error) {
 	}
 	for name := range b.files {
 		if strings.HasPrefix(name, manifest.Package.Source+"/") && strings.HasSuffix(name, ".fy") {
+			b.sourceRoot = manifest.Package.Source
 			return b, nil
 		}
 	}

@@ -17,9 +17,31 @@ func runPackageFetch(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	} else if len(arguments) != 0 {
 		return invocationError(stderr, "experimental fetch-packages accepts only optional --offline")
 	}
+	return runSourceFetch(sourceRoot, offline, false, stdout, stderr)
+}
+
+func runLockedOfflineFetch(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+	_, err := parseCommandFlags(arguments, flagSchema{
+		Command: "fetch", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--offline"}},
+		Required: []string{"--locked", "--offline"},
+	}, func(string, string) error { return nil })
+	if err != nil {
+		return invocationError(stderr, err.Error())
+	}
+	return runSourceFetch(sourceRoot, true, true, stdout, stderr)
+}
+
+func runSourceFetch(sourceRoot string, offline, locked bool, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	result, err := (packagesource.Fetcher{}).Fetch(ctx, sourceRoot, offline)
+	var fetcher packagesource.Fetcher
+	var result packagesource.Result
+	var err error
+	if locked {
+		result, err = fetcher.FetchLockedOffline(ctx, sourceRoot)
+	} else {
+		result, err = fetcher.Fetch(ctx, sourceRoot, offline)
+	}
 	if err != nil {
 		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %v\n", err); writeErr != nil {
 			return ExitInternalFailure

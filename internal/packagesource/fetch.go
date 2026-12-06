@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 )
 
@@ -17,7 +18,16 @@ type Result struct {
 }
 
 // Fetch prepares exact local members. It never runs package code or updates either manifest/lock.
-func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (result Result, err error) {
+func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (Result, error) {
+	return f.fetch(ctx, workspace, offline, false)
+}
+
+// FetchLockedOffline restores only cached sources verified against fairy.lock.
+func (f Fetcher) FetchLockedOffline(ctx context.Context, workspace string) (Result, error) {
+	return f.fetch(ctx, workspace, true, true)
+}
+
+func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bool) (result Result, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
@@ -58,6 +68,13 @@ func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (res
 		return result, fmt.Errorf("cannot acquire exclusive package fetch lock: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Remove(fetchLock)) }()
+	var lock lockfile.Document
+	if locked {
+		lock, err = readFetchLock(root, manifest)
+		if err != nil {
+			return result, err
+		}
+	}
 	// The value receiver owns this operation's default connection pool. Reuse it
 	// across package downloads, then close it once; never close caller clients.
 	if !offline && f.Client == nil {
@@ -65,6 +82,7 @@ func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (res
 		defer f.Client.CloseIdleConnections()
 	}
 	var compressed, expanded, files int
+	var verified []bundle
 	for _, pin := range plan.Packages {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -79,6 +97,13 @@ func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (res
 		if compressed > MaxTotalBytes || expanded > MaxTotalBytes || files > MaxFiles {
 			return result, fmt.Errorf("combined source fetch byte/file limit exceeded")
 		}
+		if locked {
+			if err := verifyLockedSource(lock, pin, b); err != nil {
+				return result, fmt.Errorf("fetch %s: %w", pin.Path, err)
+			}
+			verified = append(verified, b)
+			continue
+		}
 		if !hit {
 			if err := storeArchive(root, pin, data); err != nil {
 				return result, err
@@ -87,16 +112,30 @@ func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (res
 		} else {
 			result.CacheHits++
 		}
-		installed, err := publish(ctx, root, pin, b)
-		if err != nil {
-			return result, fmt.Errorf("publish %s: %w", pin.Path, err)
+		if err := publishFetchedPackage(ctx, root, pin, b, &result); err != nil {
+			return result, err
 		}
-		if installed {
-			result.Installed++
-		} else {
-			result.Reused++
+	}
+	// Verify the entire cached plan before making any member visible.
+	for i, b := range verified {
+		result.CacheHits++
+		if err := publishFetchedPackage(ctx, root, plan.Packages[i], b, &result); err != nil {
+			return result, err
 		}
-		result.Packages++
 	}
 	return result, ctx.Err()
+}
+
+func publishFetchedPackage(ctx context.Context, root *os.Root, pin Pin, b bundle, result *Result) error {
+	installed, err := publish(ctx, root, pin, b)
+	if err != nil {
+		return fmt.Errorf("publish %s: %w", pin.Path, err)
+	}
+	if installed {
+		result.Installed++
+	} else {
+		result.Reused++
+	}
+	result.Packages++
+	return nil
 }

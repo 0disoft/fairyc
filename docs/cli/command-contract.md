@@ -272,6 +272,24 @@ lock or missing packaging helper. Failure emits no success report. A completed
 build may remain if later packaging fails; ZIP and checksum sidecar replacements
 are not a crash-atomic pair. Output failure cannot undo published local files.
 
+## Stable locked offline package restoration
+
+`fairyc fetch --locked --offline` in the Go CLI restores the packages in
+`fairy.sources.json` from the workspace archive cache. Both switches are
+required. The command checks each archive's SHA-256 from the plan and the
+extracted Fairy source digest and identity from `fairy.lock`. It verifies all
+cached packages before installing any. An existing tree is reused only if its
+contents match the archive. Each new package is published atomically. A
+filesystem failure during publication can leave an earlier completed package
+installed and the command can be retried.
+
+The command uses no network and writes neither the manifest, source plan nor
+the lock. Run `fairyc check --locked` after restoration to verify the full
+workspace graph. Success reports the same counts as experimental fetch with
+zero downloads. Exit codes are 0 for success, 2 for invocation, 4 for output
+failure and 7 for preparation failure.
+[Offline workflow and registry proposals](../package/remote-sources-v1.md#locked-offline-restoration)
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.
@@ -1121,6 +1139,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc build [--release] [--locked]` | Build or replace the current root package's one host executable | Yes |
 | `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked]` | Build a ZIP with one header and host archive from explicit root-package functions | Yes |
+| `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |
 | `fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]` | Compile-admit the complete selected test overlay and list all or exact-directory/file canonical identities as text or stable JSON, optionally with exact-current source anchors, without execution | No |

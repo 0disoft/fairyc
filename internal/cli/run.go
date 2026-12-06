@@ -34,6 +34,7 @@ const usage = `Fairy C Stage 0 compiler prototype
 Usage:
   fairyc new <package-name> --uid <package-uid> [--template <console|win32>]
   fairyc check [--locked]
+  fairyc fetch --locked --offline
   fairyc build [--release] [--locked]
   fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked]
   fairyc package [--locked] [--json]
@@ -180,6 +181,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 			return writeHelp(stdout, stderr)
 		}
 		return runStableCheck(args[1:], sourceRoot, stdout, stderr)
+	}
+	if args[0] == "fetch" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runLockedOfflineFetch(args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {

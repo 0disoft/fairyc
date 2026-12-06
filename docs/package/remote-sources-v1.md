@@ -11,6 +11,30 @@ proposals and immutable local Git ZIP preparation, see
 [local preparation v1](local-registry-preparation-v1.md). Their outputs still
 use the exact source-pin contract below; ordinary fetch does not query a registry.
 
+## Locked offline restoration
+
+Keep `fairy.sources.json`, `fairy.lock`, and the pinned archives under
+`build/package-sources/` available together. This workflow restores previously
+locked workspace members from those local archives.
+
+```text
+fairyc fetch --locked --offline
+fairyc check --locked
+```
+
+Each ZIP must match the plan's SHA-256. Each archive's package identity and the
+canonical digest of its source-root-relative `.fy` files must match the
+dependency record for that member in `fairy.lock`. Other archive files are
+covered by the archive SHA-256. The existing experimental fetch can prepare
+the cache and local members before generating the first lock with
+`fairyc check`.
+
+To review pin changes against a trusted local registry snapshot, use
+`fairyc experimental registry-update trust.json catalog.json signature.json requests.json fairy.sources.json`.
+This produces a read-only update proposal. It does not apply the proposal,
+fetch archives, or rewrite the lock.
+[Registry proposal contract](local-registry-preparation-v1.md)
+
 ## Source pins and resolution
 
 Commit a `fairy.sources.json` beside `fairy.toml`:
