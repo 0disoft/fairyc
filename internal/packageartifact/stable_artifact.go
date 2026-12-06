@@ -210,10 +210,15 @@ func RebindStableArtifacts(artifacts []StableArtifact, coordinates map[hir.Packa
 // RebindStableArtifactsWithBindings reconstructs one closed verified MIR
 // program and returns its deterministic fresh function-symbol assignments.
 func RebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates map[hir.PackageID]packagegraph.CoordinateID, firstFunctionSymbol, firstForeignSymbol hir.SymbolID, firstLocal mir.LocalID) (StableReassembly, error) {
-	return rebindStableArtifactsWithBindings(artifacts, coordinates, firstFunctionSymbol, firstForeignSymbol, firstLocal, false)
+	return rebindStableArtifactsWithBindings(artifacts, coordinates, firstFunctionSymbol, firstForeignSymbol, firstLocal, stableRebindPolicy{})
 }
 
-func rebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates map[hir.PackageID]packagegraph.CoordinateID, firstFunctionSymbol, firstForeignSymbol hir.SymbolID, firstLocal mir.LocalID, transfers bool) (StableReassembly, error) {
+type stableRebindPolicy struct {
+	transfers bool
+	verified  bool
+}
+
+func rebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates map[hir.PackageID]packagegraph.CoordinateID, firstFunctionSymbol, firstForeignSymbol hir.SymbolID, firstLocal mir.LocalID, policy stableRebindPolicy) (StableReassembly, error) {
 	if len(artifacts) == 0 {
 		return StableReassembly{}, fmt.Errorf("no stable package MIR artifacts to rebind")
 	}
@@ -227,8 +232,10 @@ func rebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates m
 	contexts := make([]ContextDescriptor, 0, len(artifacts))
 	resolvePackage := indexedPackageResolver(coordinates)
 	for index, artifact := range artifacts {
-		if err := validateStableArtifact(artifact, transfers); err != nil {
-			return StableReassembly{}, fmt.Errorf("stable artifact %d: %w", index, err)
+		if !policy.verified {
+			if err := validateStableArtifact(artifact, policy.transfers); err != nil {
+				return StableReassembly{}, fmt.Errorf("stable artifact %d: %w", index, err)
+			}
 		}
 		contexts = append(contexts, artifact.Context)
 		if _, duplicate := seenPackages[artifact.Package]; duplicate {
@@ -299,7 +306,7 @@ func rebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates m
 			}
 			foreignByContext[item.context] = foreignSymbols
 		}
-		// validateStableArtifact above already validated every owned body.
+		// Cache lookup or the loop above already validated every owned body.
 		function, err := rebindValidatedStableBodyInContext(item.body, item.context, coordinates, functionSymbols, foreignSymbols, firstLocal)
 		if err != nil {
 			return StableReassembly{}, fmt.Errorf("rebind stable function %s: %w", id, err)
@@ -308,7 +315,7 @@ func rebindStableArtifactsWithBindings(artifacts []StableArtifact, coordinates m
 	}
 	slices.SortFunc(program.Functions, func(left, right mir.Function) int { return strings.Compare(left.Name, right.Name) })
 	verify := mir.Verify
-	if transfers {
+	if policy.transfers {
 		verify = mir.VerifyStorageTransfers
 	}
 	if failures := verify(program); len(failures) != 0 {

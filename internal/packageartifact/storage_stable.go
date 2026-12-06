@@ -40,6 +40,6 @@ func DecodeStorageTransferStableArtifact(encoded []byte, maxBytes uint64) (Stabl
 // RebindStorageTransferStableArtifacts resolves the complete package closure into
 // fresh namespaces and verifies transfer ownership before returning any MIR.
 func RebindStorageTransferStableArtifacts(artifacts []StableArtifact, coordinates map[hir.PackageID]packagegraph.CoordinateID, firstFunctionSymbol, firstForeignSymbol hir.SymbolID, firstLocal mir.LocalID) (mir.Program, error) {
-	result, err := rebindStableArtifactsWithBindings(artifacts, coordinates, firstFunctionSymbol, firstForeignSymbol, firstLocal, true)
+	result, err := rebindStableArtifactsWithBindings(artifacts, coordinates, firstFunctionSymbol, firstForeignSymbol, firstLocal, stableRebindPolicy{transfers: true})
 	return result.MIR, err
 }

@@ -98,6 +98,9 @@ func (session *SourceSession) CheckContext(ctx context.Context, workspace worksp
 		}
 		session.mode = mode
 	}
+	if ordinary, ok := session.active.(*Session); ok {
+		return ordinary.checkContext(ctx, workspace, &input)
+	}
 	return session.active.CheckContext(ctx, workspace)
 }
 

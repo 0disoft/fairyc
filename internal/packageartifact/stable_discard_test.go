@@ -23,8 +23,8 @@ func TestStableLookupDiscardPreservesOtherGeneration(t *testing.T) {
 	if lookup.Status != LookupHit {
 		t.Fatal("missing observed generation")
 	}
-	// Caller-owned decoded payload mutations must not alter the rejection receipt.
-	lookup.Compilation.MIR.Functions[0].Function.Entry = 999
+	// Mutable decoded payloads must not alter the rejection receipt.
+	lookup.compilation.MIR.Functions[0].Function.Entry = 999
 	assertDiscardPreservesOtherGeneration(t, cache.store, key, lookup.Discard)
 	if (StableLookup{}).Discard() {
 		t.Fatal("empty lookup discarded a generation")

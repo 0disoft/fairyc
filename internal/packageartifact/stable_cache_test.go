@@ -35,17 +35,20 @@ func TestStableCacheRoundTripsAcrossIndependentAdapters(t *testing.T) {
 	if lookup.Status != LookupHit {
 		t.Fatalf("warm lookup = %+v", lookup)
 	}
-	if err := ValidateStableCompilationArtifact(lookup.Compilation); err != nil {
+	if err := ValidateStableCompilationArtifact(lookup.compilation); err != nil {
 		t.Fatalf("returned stable compilation: %v", err)
 	}
-	if len(lookup.Compilation.StateBody.Transactions) != 1 || len(lookup.Compilation.StateBody.Transactions[0].Operations) != 1 {
-		t.Fatalf("returned compilation lost nonempty state operations: %#v", lookup.Compilation.StateBody)
+	if len(lookup.compilation.StateBody.Transactions) != 1 || len(lookup.compilation.StateBody.Transactions[0].Operations) != 1 {
+		t.Fatalf("returned compilation lost nonempty state operations: %#v", lookup.compilation.StateBody)
 	}
-	lookup.Compilation.MIR.Functions[0].Function.Entry = 999
-	lookup.Compilation.StateBody.Hash[0] ^= 0xff
+	lookup.compilation.MIR.Functions[0].Function.Entry = 999
+	lookup.compilation.StateBody.Hash[0] ^= 0xff
 	again := writer.Get(key, outputInterface, artifact.Package, stateBody.Hash)
-	if again.Status != LookupHit || again.Compilation.MIR.Functions[0].Function.Entry == 999 || again.Compilation.StateBody.Hash != stateBody.Hash {
+	if again.Status != LookupHit || again.compilation.MIR.Functions[0].Function.Entry == 999 || again.compilation.StateBody.Hash != stateBody.Hash {
 		t.Fatalf("stable cache payload mutated through caller: %+v", again)
+	}
+	if _, err := RebindStableLookups([]StableLookup{{Status: LookupHit}}, nil); err == nil {
+		t.Fatal("a hit status without a validated payload authorized reassembly")
 	}
 	stats, err := reader.Stats()
 	if err != nil {

@@ -172,6 +172,10 @@ func (session *Session) Check(workspace workspaceloader.Workspace) (Result, erro
 }
 
 func (session *Session) CheckContext(ctx context.Context, workspace workspaceloader.Workspace) (result Result, err error) {
+	return session.checkContext(ctx, workspace, nil)
+}
+
+func (session *Session) checkContext(ctx context.Context, workspace workspaceloader.Workspace, input *semantic.PackageInput) (result Result, err error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, &compiler.Error{Stage: compiler.StageSemantic, Cause: err}
 	}
@@ -183,9 +187,12 @@ func (session *Session) CheckContext(ctx context.Context, workspace workspaceloa
 	if session == nil || session.cache == nil && session.stableCache == nil || session.analyze == nil || session.lower == nil {
 		return Result{}, fmt.Errorf("workspace compiler session is not initialized")
 	}
-	input, err := workspace.SemanticInput()
-	if err != nil {
-		return Result{}, err
+	if input == nil {
+		prepared, err := workspace.SemanticInput()
+		if err != nil {
+			return Result{}, err
+		}
+		input = &prepared
 	}
 	metadata, err := workspace.SemanticPackages()
 	if err != nil {
@@ -195,7 +202,7 @@ func (session *Session) CheckContext(ctx context.Context, workspace workspaceloa
 	if err != nil {
 		return Result{}, err
 	}
-	analysis, err := session.analyze(ctx, input)
+	analysis, err := session.analyze(ctx, *input)
 	if err != nil {
 		return Result{}, err
 	}
@@ -320,8 +327,7 @@ func (session *Session) PersistentStats() (packageartifact.StableCacheStats, err
 }
 
 func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report) (Result, error) {
-	compilations := make([]packageartifact.StableCompilationArtifact, 0, len(owners))
-	var hits []packageartifact.StableLookup
+	hits := make([]packageartifact.StableLookup, 0, len(owners))
 	allHit := true
 	for _, packageID := range owners {
 		if err := ctx.Err(); err != nil {
@@ -339,7 +345,6 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		switch lookup.Status {
 		case packageartifact.LookupHit:
 			report.Hits++
-			compilations = append(compilations, lookup.Compilation)
 			hits = append(hits, lookup)
 		case packageartifact.LookupMiss:
 			report.Misses++
@@ -353,7 +358,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	if allHit {
 		program, stateTransactions, reassemblyErr := rebindPersistentCompilations(
-			compilations, analysis.Semantic.HIR, coordinates, bodies, owners,
+			hits, analysis.Semantic.HIR, coordinates, bodies, owners,
 		)
 		compiled := compiler.Result{
 			Semantic: analysis.Semantic, MIR: program,
@@ -434,33 +439,16 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	return Result{Compiler: compiled, Cache: report}, nil
 }
 
-func rebindPersistentCompilations(compilations []packageartifact.StableCompilationArtifact, input hir.Package, coordinates map[hir.PackageID]packagegraph.CoordinateID, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID) (mir.Program, []contractstatemir.LoweredTransaction, error) {
-	artifacts := make([]packageartifact.StableArtifact, 0, len(compilations))
-	stateByCoordinate := make(map[packagegraph.CoordinateID]contractstatemir.StableStateBodyArtifact, len(compilations))
-	for _, compilation := range compilations {
-		artifacts = append(artifacts, compilation.MIR)
-		if _, duplicate := stateByCoordinate[compilation.MIR.Coordinate]; duplicate {
-			return mir.Program{}, nil, fmt.Errorf("stable package compilation coordinate %s is duplicated", compilation.MIR.Coordinate)
-		}
-		stateByCoordinate[compilation.MIR.Coordinate] = compilation.StateBody
-	}
-	functionCount := 0
-	for _, artifact := range artifacts {
-		if len(artifact.Functions) > int(^uint(0)>>1)-functionCount {
-			return mir.Program{}, nil, fmt.Errorf("stable package function namespace overflows")
-		}
-		functionCount += len(artifact.Functions)
-	}
-	firstFunction := hir.SymbolID(1)
-	firstForeign := firstFunction + hir.SymbolID(functionCount)
-	if firstForeign < firstFunction {
-		return mir.Program{}, nil, fmt.Errorf("stable package symbol namespace overflows")
-	}
-	reassembled, err := packageartifact.RebindStableArtifactsWithBindings(artifacts, coordinates, firstFunction, firstForeign, mir.LocalID(1))
+func rebindPersistentCompilations(hits []packageartifact.StableLookup, input hir.Package, coordinates map[hir.PackageID]packagegraph.CoordinateID, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID) (mir.Program, []contractstatemir.LoweredTransaction, error) {
+	reassembled, err := packageartifact.RebindStableLookups(hits, coordinates)
 	if err != nil {
 		return mir.Program{}, nil, err
 	}
-	symbolsByCoordinate := make(map[packagegraph.CoordinateID]map[string]hir.SymbolID, len(compilations))
+	stateByCoordinate := make(map[packagegraph.CoordinateID]packageartifact.StableLookup, len(hits))
+	for _, lookup := range hits {
+		stateByCoordinate[lookup.Coordinate()] = lookup
+	}
+	symbolsByCoordinate := make(map[packagegraph.CoordinateID]map[string]hir.SymbolID, len(hits))
 	for _, binding := range reassembled.Functions {
 		symbols := symbolsByCoordinate[binding.Package]
 		if symbols == nil {
@@ -486,8 +474,8 @@ func rebindPersistentCompilations(compilations []packageartifact.StableCompilati
 		if !found || expected == (contractstatemir.StateBodyHash{}) {
 			return mir.Program{}, nil, fmt.Errorf("function-owning package %d has no expected contract-state body identity", packageID)
 		}
-		rebound, err := contractstatemir.RebindStableStateBodyWithSymbols(
-			stateBody, expected, input, packageID, coordinates, symbolsByCoordinate[coordinate],
+		rebound, err := stateBody.RebindStateBody(
+			expected, input, packageID, coordinates, symbolsByCoordinate[coordinate],
 		)
 		if err != nil {
 			return mir.Program{}, nil, fmt.Errorf("rebind package %d cached contract-state body: %w", packageID, err)
@@ -612,12 +600,12 @@ func semanticReady(result semantic.Result) bool {
 }
 
 func standardLibraryInstance() (packagegraph.InstanceID, error) {
-	definition, err := sdkstdlib.Load()
+	sourceIdentity, err := sdkstdlib.BundledSourceIdentity()
 	if err != nil {
 		return packagegraph.InstanceID{}, fmt.Errorf("load bundled standard library identity: %w", err)
 	}
 	identity, err := packagegraph.ComputeInstanceID(packagegraph.Identity{
-		PackageUID: sdkstdlib.PackageUID, SourceIdentity: definition.SourceIdentity,
+		PackageUID: sdkstdlib.PackageUID, SourceIdentity: sourceIdentity,
 		VersionIdentity: sdkstdlib.Version, Features: []string{},
 	})
 	if err != nil {

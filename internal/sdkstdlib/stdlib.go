@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/frontend"
@@ -62,13 +63,27 @@ func Load() (Definition, error) {
 	return loadSources(sourceFS, "sources")
 }
 
-func loadSources(files fs.FS, directory string) (Definition, error) {
+var bundledSourceIdentity = sync.OnceValues(func() (string, error) {
+	files, err := readSourceFiles(sourceFS, "sources")
+	if err != nil {
+		return "", err
+	}
+	digest, err := packagecontent.Compute(files)
+	if err != nil {
+		return "", err
+	}
+	return SourceIdentity(SDKIdentity, RuntimeABI, digest), nil
+})
+
+// BundledSourceIdentity fingerprints the default SDK without building syntax.
+// Consumers that admit SDK code still use Load or LoadVersion to parse it.
+func BundledSourceIdentity() (string, error) { return bundledSourceIdentity() }
+
+func readSourceFiles(files fs.FS, directory string) ([]packagecontent.File, error) {
 	entries, err := fs.ReadDir(files, directory+"/std")
 	if err != nil {
-		return Definition{}, err
+		return nil, err
 	}
-	sources := make([]Source, 0, len(entries))
-	modules := make([]packagegraph.Module, 0, len(entries))
 	digestFiles := make([]packagecontent.File, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".fy") {
@@ -77,26 +92,36 @@ func loadSources(files fs.FS, directory string) (Definition, error) {
 		relative := "std/" + entry.Name()
 		contents, readErr := fs.ReadFile(files, directory+"/"+relative)
 		if readErr != nil {
-			return Definition{}, readErr
+			return nil, readErr
 		}
-		analysis, analyzeErr := frontend.AnalyzeSyntax(source.NewFile(relative, contents), source.DefaultLimits())
+		digestFiles = append(digestFiles, packagecontent.File{Path: relative, Bytes: contents})
+	}
+	if len(digestFiles) == 0 {
+		return nil, fmt.Errorf("embedded standard library has no Fairy source files")
+	}
+	return digestFiles, nil
+}
+
+func loadSources(files fs.FS, directory string) (Definition, error) {
+	digestFiles, err := readSourceFiles(files, directory)
+	if err != nil {
+		return Definition{}, err
+	}
+	sources := make([]Source, 0, len(digestFiles))
+	modules := make([]packagegraph.Module, 0, len(digestFiles))
+	for _, file := range digestFiles {
+		analysis, analyzeErr := frontend.AnalyzeSyntax(source.NewFile(file.Path, file.Bytes), source.DefaultLimits())
 		if analyzeErr != nil || analysis.AST == nil || len(analysis.Tree.Diagnostics) != 0 {
-			return Definition{}, fmt.Errorf("embedded standard library source %q is invalid", relative)
+			return Definition{}, fmt.Errorf("embedded standard library source %q is invalid", file.Path)
 		}
 		imports := make([]string, len(analysis.AST.Imports))
 		for index, imported := range analysis.AST.Imports {
 			imports[index] = imported.Path
 		}
-		sources = append(sources, Source{Path: relative, Bytes: slices.Clone(contents), Module: analysis.AST})
+		sources = append(sources, Source{Path: file.Path, Bytes: file.Bytes, Module: analysis.AST})
 		modules = append(modules, packagegraph.Module{Path: analysis.AST.Path, Imports: imports})
-		digestFiles = append(digestFiles, packagecontent.File{Path: relative, Bytes: contents})
 	}
-	if len(sources) == 0 {
-		return Definition{}, fmt.Errorf("embedded standard library has no Fairy source files")
-	}
-	sort.Slice(sources, func(left, right int) bool { return sources[left].Path < sources[right].Path })
 	sort.Slice(modules, func(left, right int) bool { return modules[left].Path < modules[right].Path })
-	sort.Slice(digestFiles, func(left, right int) bool { return digestFiles[left].Path < digestFiles[right].Path })
 	digest, err := packagecontent.Compute(digestFiles)
 	if err != nil {
 		return Definition{}, err

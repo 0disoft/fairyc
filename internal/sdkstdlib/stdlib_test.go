@@ -36,6 +36,9 @@ func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	if !strings.HasPrefix(definition.SourceIdentity, SDKIdentity+";"+RuntimeABI+";fysrc1-sha256-") {
 		t.Fatalf("source identity = %q", definition.SourceIdentity)
 	}
+	if identity, err := BundledSourceIdentity(); err != nil || identity != definition.SourceIdentity {
+		t.Fatalf("identity-only SDK load = %q, %v; want %q", identity, err, definition.SourceIdentity)
+	}
 	var fileKindVariants []string
 	var pathKindVariants []string
 	createDirAllPublic := false

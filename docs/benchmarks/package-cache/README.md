@@ -61,3 +61,36 @@ This workload missed the target of a 20% median reduction. The cache can
 skip MIR lowering on a complete hit, but still runs source analysis,
 decodes and re-encodes persistent records for validation, and verifies the
 reassembled MIR. The stable command keeps persistence opt-in.
+
+## Paired locked checks in v0.8.0
+
+The 521-function fixture was run on Windows AMD64 and Ubuntu WSL2 AMD64
+using Go 1.27.1 builds with CGO disabled. The runner interleaved the v0.7.0
+and v0.8.0 processes for 11 samples per case, checked exact JSON output parity,
+and refreshed locks outside the timed edit samples. Private edits change a
+member's function body. Public edits add a member export.
+
+| Host | Input | v0.7.0 cached | v0.8.0 cached | v0.8.0 plain |
+| --- | --- | ---: | ---: | ---: |
+| Windows | Unchanged | 204.07 ms | 179.45 ms | 102.50 ms |
+| Windows | Private edit | 423.02 ms | 399.05 ms | 101.93 ms |
+| Windows | Public edit | 367.98 ms | 356.46 ms | 94.25 ms |
+| WSL2 | Unchanged | 123.03 ms | 99.94 ms | 22.97 ms |
+| WSL2 | Private edit | 346.32 ms | 301.21 ms | 21.53 ms |
+| WSL2 | Public edit | 341.86 ms | 311.37 ms | 20.19 ms |
+
+The unchanged cache path was 12% faster on Windows and 19% faster in WSL2
+relative to the old cache path. It missed the target of 20% below plain
+`check --locked` on both hosts. A WSL2 CPU profile of the baseline showed time
+in the executable digest, SDK setup, artifact decoding, canonical encoding,
+and MIR reassembly. The revised path fingerprints embedded SDK bytes without
+parsing them for the fallback cache identity, shares prepared ordinary
+package input, and avoids validating individually sealed MIR artifacts twice.
+The executable digest, canonical record checks, and final program verification
+still run. Persistent reuse remains opt-in.
+
+To reproduce, pass the local executables built from the two revisions:
+
+```text
+python -B tools/measure-locked-check.py --fairyc <candidate> --baseline <v0.7.0-compiler> --json
+```

@@ -75,6 +75,39 @@ func stableJSONSchema(t reflect.Type) error {
 
 type stableSchemaResult struct{ err error }
 
+type stableJSONField struct {
+	index     int
+	nameBytes uint64
+	omitEmpty bool
+}
+
+var stableJSONFieldCache sync.Map
+
+func stableJSONFields(t reflect.Type) []stableJSONField {
+	if cached, ok := stableJSONFieldCache.Load(t); ok {
+		return cached.([]stableJSONField)
+	}
+	fields := make([]stableJSONField, 0, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		field := t.Field(i)
+		tag := field.Tag.Get("json")
+		if field.PkgPath != "" || tag == "-" {
+			continue
+		}
+		name, options, _ := strings.Cut(tag, ",")
+		if name == "" {
+			name = field.Name
+		}
+		bound := ^uint64(0)
+		remaining := bound
+		stableJSONString(name, true, &remaining)
+		omitEmpty := strings.Contains(","+options+",", ",omitempty,")
+		fields = append(fields, stableJSONField{index: i, nameBytes: bound - remaining + 1, omitEmpty: omitEmpty})
+	}
+	actual, _ := stableJSONFieldCache.LoadOrStore(t, fields)
+	return actual.([]stableJSONField)
+}
+
 func stableJSONCheckType(t reflect.Type, seen map[reflect.Type]bool) error {
 	if t == nil || seen[t] {
 		return nil
@@ -247,28 +280,16 @@ func stableJSONCount(v reflect.Value, remaining *uint64) bool {
 			return false
 		}
 		fields := 0
-		for i := 0; i < v.NumField(); i++ {
-			field := typ.Field(i)
-			if field.PkgPath != "" {
-				continue
-			}
-			tag := field.Tag.Get("json")
-			if tag == "-" {
-				continue
-			}
-			name, options, _ := strings.Cut(tag, ",")
-			if name == "" {
-				name = field.Name
-			}
-			value := v.Field(i)
-			if strings.Contains(","+options+",", ",omitempty,") && stableJSONEmpty(value) {
+		for _, field := range stableJSONFields(typ) {
+			value := v.Field(field.index)
+			if field.omitEmpty && stableJSONEmpty(value) {
 				continue
 			}
 			if fields > 0 && !stableJSONTake(remaining, 1) {
 				return false
 			}
 			fields++
-			if !stableJSONString(name, true, remaining) || !stableJSONTake(remaining, 1) || !stableJSONCount(value, remaining) {
+			if !stableJSONTake(remaining, field.nameBytes) || !stableJSONCount(value, remaining) {
 				return false
 			}
 		}

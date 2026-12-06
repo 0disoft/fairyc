@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"github.com/0disoft/fairyc/internal/contractstatemir"
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/packagegraph"
@@ -19,9 +21,42 @@ var ErrStableCacheStore = errors.New("stable package artifact disk store failed"
 // contract-state body identity check.
 type StableLookup struct {
 	Status      string
-	Compilation StableCompilationArtifact
 	Reason      string
+	compilation StableCompilationArtifact
 	discard     func() bool
+}
+
+// Coordinate identifies the owner of a verified hit.
+func (lookup StableLookup) Coordinate() packagegraph.CoordinateID {
+	return lookup.compilation.MIR.Coordinate
+}
+
+// RebindStateBody still checks the current layout, HIR and expected body identity.
+func (lookup StableLookup) RebindStateBody(expected contractstatemir.StateBodyHash, input hir.Package, packageID hir.PackageID,
+	coordinates map[hir.PackageID]packagegraph.CoordinateID, symbols map[string]hir.SymbolID,
+) (contractstatemir.ReboundStateBody, error) {
+	return contractstatemir.RebindStableStateBodyWithSymbols(lookup.compilation.StateBody, expected, input, packageID, coordinates, symbols)
+}
+
+// RebindStableLookups only accepts payloads verified and retained by Get.
+// Their MIR has never escaped the cache package. Cross-package and final
+// program verification still run in the shared reassembly path.
+func RebindStableLookups(lookups []StableLookup, coordinates map[hir.PackageID]packagegraph.CoordinateID) (StableReassembly, error) {
+	artifacts := make([]StableArtifact, 0, len(lookups))
+	firstForeign := hir.SymbolID(1)
+	for _, lookup := range lookups {
+		if lookup.Status != LookupHit || lookup.discard == nil {
+			return StableReassembly{}, fmt.Errorf("stable compilation reassembly requires verified cache hits")
+		}
+		artifact := lookup.compilation.MIR
+		next := firstForeign + hir.SymbolID(len(artifact.Functions))
+		if next < firstForeign {
+			return StableReassembly{}, fmt.Errorf("stable package symbol namespace overflows")
+		}
+		firstForeign = next
+		artifacts = append(artifacts, artifact)
+	}
+	return rebindStableArtifactsWithBindings(artifacts, coordinates, 1, firstForeign, mir.LocalID(1), stableRebindPolicy{verified: true})
 }
 
 // StableCacheStats separates reusable stable artifacts from lower-level disk-record observations.
@@ -153,7 +188,7 @@ func (cache *StableCache) Get(key packagecache.Key, expectedInterface moduleinte
 	cache.mu.Lock()
 	cache.verifiedHits++
 	cache.mu.Unlock()
-	return StableLookup{Status: LookupHit, Compilation: compilation, discard: func() bool {
+	return StableLookup{Status: LookupHit, compilation: compilation, discard: func() bool {
 		if !cache.store.DeleteIfMatch(record) {
 			return false
 		}
@@ -196,7 +231,7 @@ func (cache *StableCache) recordStableMiss() {
 }
 
 // Discard quarantines only the immutable generation observed by this lookup.
-// It preserves distinct concurrent generations and ignores caller mutations of Compilation.
+// It preserves distinct concurrent generations.
 func (lookup StableLookup) Discard() bool {
 	return lookup.Status == LookupHit && lookup.discard != nil && lookup.discard()
 }
