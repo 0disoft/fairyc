@@ -3,6 +3,7 @@ package workspaceloader
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -482,31 +483,55 @@ func (workspace Workspace) RootReachableLocalPackagePaths() ([]string, error) {
 // DiagnosticSource resolves one build-local semantic span back to a host-path-free workspace path
 // and immutable source bytes.
 func (workspace Workspace) DiagnosticSource(packageID hir.PackageID, sourcePath string) (string, []byte, bool) {
+	pkg, file, found := workspace.diagnosticSource(packageID, sourcePath)
+	if !found {
+		return "", nil, false
+	}
+	display := file.Path
+	if pkg.Path != "." {
+		display = pkg.Path + "/" + file.Path
+	}
+	return display, slices.Clone(file.Bytes), true
+}
+
+// DiagnosticLocalSource locates an existing local file in the analyzed
+// workspace. The size is from the analyzed bytes, without reopening the file.
+func (workspace Workspace) DiagnosticLocalSource(span hir.Span) (absolute string, size int) {
+	pkg, file, found := workspace.diagnosticSource(span.SourceFile())
+	if !found || pkg.SourceKind != SourceKindLocal {
+		return "", 0
+	}
+	return pkg.LocalSourcePath(file.Path), len(file.Bytes)
+}
+
+// LocalSourcePath expands a validated package-relative local source path for
+// diagnostic consumers, including editor overlays that need not be on disk.
+func (pkg Package) LocalSourcePath(path string) string {
+	return filepath.Join(pkg.SourceRoot, filepath.FromSlash(path))
+}
+
+func (workspace Workspace) diagnosticSource(packageID hir.PackageID, sourcePath string) (Package, SourceFile, bool) {
 	index := semanticClassIndex(packageID)
 	if index < 0 || index >= len(workspace.Resolution.InstanceClasses) {
-		return "", nil, false
+		return Package{}, SourceFile{}, false
 	}
 	class := workspace.Resolution.InstanceClasses[index]
 	if len(class.Members) == 0 {
-		return "", nil, false
+		return Package{}, SourceFile{}, false
 	}
 	mapping, found := workspace.instance(representativeNode(class))
 	if !found {
-		return "", nil, false
+		return Package{}, SourceFile{}, false
 	}
 	loaded, found := workspace.Package(mapping.PackagePath)
 	if !found {
-		return "", nil, false
+		return Package{}, SourceFile{}, false
 	}
 	for _, file := range loaded.Sources {
 		if file.Path != sourcePath {
 			continue
 		}
-		display := file.Path
-		if mapping.PackagePath != "." {
-			display = mapping.PackagePath + "/" + file.Path
-		}
-		return display, slices.Clone(file.Bytes), true
+		return loaded, file, true
 	}
-	return "", nil, false
+	return Package{}, SourceFile{}, false
 }

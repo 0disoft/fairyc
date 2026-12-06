@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -348,7 +349,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 						view.SDKURI = sdkSourceURI(file.Path, file.Bytes)
 					}
 				} else {
-					view.Path = filepath.Join(loaded.SourceRoot, filepath.FromSlash(file.Path))
+					view.Path = loaded.LocalSourcePath(file.Path)
 				}
 				a.files[sourceKey{p.ID, file.Path}] = view
 			}
@@ -423,7 +424,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 	}
 	for _, u := range a.result.Unsupported {
 		if f, ok := a.file(u.Span); ok && f.Path != "" {
-			a.add(f.Path, f.Text, u.Span.StartByte, u.Span.EndByte, "unsupported-source", u.Feature)
+			a.add(f.Path, f.Text, u.Span.StartByte, u.Span.EndByte, diagnostic.UnsupportedSourceCode, u.Feature)
 		}
 	}
 	for _, diags := range a.diagnostics {
@@ -437,13 +438,8 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 	return a, nil
 }
 func (a *analysis) file(span hir.Span) (sourceView, bool) {
-	key := sourceKey{span.Package, span.Source}
-	if key.Package == 0 {
-		if pkg, relative := hir.SourcePathParts(span.Source); pkg != 0 {
-			key = sourceKey{pkg, relative}
-		}
-	}
-	f, ok := a.files[key]
+	pkg, path := span.SourceFile()
+	f, ok := a.files[sourceKey{pkg, path}]
 	return f, ok
 }
 func (a *analysis) borrowMoveRelatedInfo(diag semantic.Diagnostic) []diagnosticRelatedInfo {

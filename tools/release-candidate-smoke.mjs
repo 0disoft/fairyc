@@ -97,6 +97,7 @@ run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--instal
 const gates = [
   ['locked-workspace', './internal/cli', 'TestReleaseInstalledLockedWorkspace'],
   ['check-cache', './internal/cli', 'TestReleaseInstalledCheckCache'],
+  ['check-json', './internal/cli', 'TestReleaseInstalledCheckJSON'],
   ['native-example', './internal/cli', 'TestTaskManagerInstalledNativeSmoke'],
   ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
   ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],

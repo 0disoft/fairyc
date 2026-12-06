@@ -46,6 +46,7 @@ func generate() ([]byte, error) {
 	put("help", strings.NewReplacer(
 		"  fairyc --release-version\n", "",
 		"  fairyc check --locked --cache\n", "",
+		"  fairyc check --json [--locked [--cache]]\n", "",
 		"  fairyc fetch --locked --offline\n", "",
 		"  fairyc source-bundle export <build/bundle.zip>\n", "",
 		"  fairyc source-bundle import <bundle.zip>\n", "",

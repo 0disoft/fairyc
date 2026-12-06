@@ -21,6 +21,7 @@ func candidateUsage() string {
 			line == "  fairyc doctor" ||
 			line == "  fairyc --release-version" ||
 			line == "  fairyc check --locked --cache" ||
+			line == "  fairyc check --json [--locked [--cache]]" ||
 			strings.HasPrefix(line, "  fairyc build-lib ") ||
 			line == "  fairyc fetch --locked --offline" ||
 			strings.HasPrefix(line, "  fairyc source-bundle ") ||

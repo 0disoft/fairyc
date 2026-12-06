@@ -307,7 +307,7 @@ node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory
 
 The command verifies the extracted file hashes, compiler revision, both
 release stamps and LSP startup and shutdown. It runs the installation smoke,
-the locked-workspace and cache-fallback regressions, Task Manager, separately
+the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Manager, separately
 compiled scalar and record C consumers, offline restoration, source bundle
 round-tripping, and signed update review. It also runs the source-level LSP
 regression for SDK selection across unsaved edits and the full Packet Ledger

@@ -13,23 +13,37 @@ import (
 // pipelineFailure handles propagated failures by ownership, never message text.
 // Cache misses and optional cache-store failures are handled before this boundary.
 func pipelineFailure(stderr io.Writer, err error) int {
+	switch pipelineFailureCode(err) {
+	case ExitBuildFailure:
+		return buildFailure(stderr, err)
+	case ExitSourceDiagnostics:
+		code, _ := stableWorkspaceLoadFailure(stderr, err)
+		return code
+	case ExitPackageFailure:
+		return packageFailure(stderr, err)
+	default:
+		return internalError(stderr)
+	}
+}
+
+func pipelineFailureCode(err error) int {
 	var compiled *compiler.Error
 	var driver *cdriver.Error
 	var loaded *workspaceloader.LoadError
 	var cached *packagecache.Error
 	switch {
 	case errors.As(err, &compiled):
-		return internalError(stderr)
+		return ExitInternalFailure
 	case errors.As(err, &driver):
-		return buildFailure(stderr, err)
+		return ExitBuildFailure
 	case errors.As(err, &loaded):
-		if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
-			return code
+		if workspaceSyntaxError(err) != nil {
+			return ExitSourceDiagnostics
 		}
-		return packageFailure(stderr, err)
+		return ExitPackageFailure
 	case errors.As(err, &cached):
-		return packageFailure(stderr, err)
+		return ExitPackageFailure
 	default:
-		return internalError(stderr)
+		return ExitInternalFailure
 	}
 }

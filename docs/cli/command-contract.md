@@ -886,11 +886,28 @@ same lock and checks the current sources before reusing verified MIR under
 the cache directory between checks. Unavailable, stale, or invalid entries fall back to normal
 checking with the same output and exit codes. `--cache` requires `--locked` and is specific to `check`.
 
-Success is exactly `check ok: <instances> instance(s), <sources> source file(s), <functions> MIR
-function(s), lock <updated|unchanged|verified>`. The command freezes codes 0, 2, 3, 4, and 7 for
+Text-mode success is exactly `check ok: <instances> instance(s), <sources> source file(s), <functions>
+MIR function(s), lock <updated|unchanged|verified>`. The command freezes codes 0, 2, 3, 4, and 7 for
 success, invalid invocation, source diagnostics, internal/output failure, and package/manifest/lock
-failure. Stable JSON, target-specific validation, feature selection flags, persistent-cache defaults,
-and configuration precedence remain outside v1.
+failure.
+
+In the Go CLI, `fairyc check --json [--locked [--cache]]` returns one newline-terminated
+`fairyc.check-report/v1` object on stdout for those outcomes with exit codes 0, 3 and 7.
+The report has `schemaVersion`, `status` (`ok` or `failed`), `lock`, `summary`, and
+`diagnostics`. `lock` is `updated`, `unchanged`, or `verified` when lock processing
+completed, and null otherwise. Successful reports contain a summary with `instances`,
+`sourceFiles`, and `mirFunctions`, and an empty diagnostics array. Failed reports have
+a null summary.
+
+Each diagnostic has a `code` and a `location`. The compiler uses its existing source
+codes, `unsupported-source` for unsupported constructs, and `lock-failure` or
+`workspace-failure` for package-category errors. Locations contain a canonical
+workspace-relative `path` with slash separators and zero-based, half-open source byte
+offsets `startByte` and `endByte`. A missing local source location is null. The optional
+`related` array contains `role` and `location` for related spans in compiler order.
+Reports omit human diagnostic text and source excerpts. Usage and internal failures keep the
+text diagnostic on stderr. JSON mode preserves lock and cache behavior, and cache hits and
+fallback use the same report.
 
 ## Stable C static library build
 
@@ -1161,6 +1178,7 @@ separators. Consumers must match both identities before treating a retained span
 | --- | --- | --- |
 | `fairyc new <package-name> --uid <package-uid>` | Create one exact no-overwrite starter project below the current directory | Fairy C source only |
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
+| `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
 | `fairyc build [--release] [--locked]` | Build or replace the current root package's one host executable | Yes |
 | `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked]` | Build a ZIP with one header and host archive from explicit root-package functions | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |

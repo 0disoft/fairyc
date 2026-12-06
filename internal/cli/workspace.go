@@ -24,31 +24,48 @@ func runWorkspaceCheck(arguments []string, sourceRoot string, stdout, stderr io.
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	return checkWorkspace(sourceRoot, locked, false, "workspace check ok", workspacecompiler.Check, stdout, stderr)
+	return checkWorkspace(sourceRoot, workspaceCheckOptions{locked: locked}, stdout, stderr)
+}
+
+type workspaceCheckOptions struct {
+	locked bool
+	cache  bool
+	stable bool
+	json   bool
 }
 
 func runStableCheck(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	if slices.Contains(arguments, "--cache") {
-		seen, err := parseCommandFlags(arguments, flagSchema{
-			Command: "check", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--cache"}},
-			Required: []string{"--locked"},
-		}, func(string, string) error { return nil })
+	options := workspaceCheckOptions{stable: true, cache: slices.Contains(arguments, "--cache"), json: slices.Contains(arguments, "--json")}
+	if options.cache || options.json {
+		schema := flagSchema{Command: "check", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--cache"}, {Name: "--json"}}}
+		if options.cache {
+			schema.Required = []string{"--locked"}
+		}
+		seen, err := parseCommandFlags(arguments, schema, func(string, string) error { return nil })
 		if err != nil {
 			return invocationError(stderr, err.Error())
 		}
-		return checkWorkspace(sourceRoot, seen["--locked"], true, "check ok", checkWorkspaceWithCache, stdout, stderr)
+		options.locked = seen["--locked"]
+	} else {
+		locked, err := parseOptionalLocked(`command "check"`, arguments)
+		if err != nil {
+			return invocationError(stderr, err.Error())
+		}
+		options.locked = locked
 	}
-	locked, err := parseOptionalLocked(`command "check"`, arguments)
-	if err != nil {
-		return invocationError(stderr, err.Error())
-	}
-	return checkWorkspace(sourceRoot, locked, true, "check ok", workspacecompiler.Check, stdout, stderr)
+	return checkWorkspace(sourceRoot, options, stdout, stderr)
 }
 
-func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string, check func(workspaceloader.Workspace) (compiler.Result, error), stdout, stderr io.Writer) int {
-	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, locked)
+func checkWorkspace(sourceRoot string, options workspaceCheckOptions, stdout, stderr io.Writer) int {
+	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, options.locked)
 	if err != nil {
-		if stable {
+		if options.json {
+			if failed := workspaceSyntaxError(err); failed != nil {
+				return writeCheckJSONSyntax(stdout, stderr, sourceRoot, "", failed)
+			}
+			return writeCheckJSONPackageFailure(stdout, stderr, "", err)
+		}
+		if options.stable {
 			if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
 				return code
 			}
@@ -57,11 +74,29 @@ func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string,
 	}
 	input, err := workspace.SemanticInput()
 	if err != nil {
+		if options.json {
+			return writeCheckJSONPackageFailure(stdout, stderr, lockState, err)
+		}
 		return packageFailure(stderr, err)
+	}
+	check := workspacecompiler.Check
+	if options.cache {
+		check = checkWorkspaceWithCache
 	}
 	result, err := check(workspace)
 	if err != nil {
+		if options.json {
+			switch pipelineFailureCode(err) {
+			case ExitSourceDiagnostics:
+				return writeCheckJSONSyntax(stdout, stderr, sourceRoot, lockState, workspaceSyntaxError(err))
+			case ExitPackageFailure:
+				return writeCheckJSONPackageFailure(stdout, stderr, lockState, err)
+			}
+		}
 		return pipelineFailure(stderr, err)
+	}
+	if options.json {
+		return writeCheckJSONResult(stdout, stderr, workspace, lockState, len(input.Files), result)
 	}
 	if len(result.Semantic.Diagnostics) != 0 {
 		if err := writeWorkspaceDiagnostics(stderr, workspace, result.Semantic.Diagnostics); err != nil {
@@ -71,7 +106,7 @@ func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string,
 	}
 	if len(result.Semantic.Unsupported) != 0 {
 		writeUnsupported := writeUnsupportedSemantics
-		if stable {
+		if options.stable {
 			writeUnsupported = writeStableUnsupportedSemantics
 		}
 		if err := writeUnsupported(stderr, result.Semantic.Unsupported); err != nil {
@@ -82,6 +117,10 @@ func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string,
 	if !result.Verified {
 		return internalError(stderr)
 	}
+	successLabel := "workspace check ok"
+	if options.stable {
+		successLabel = "check ok"
+	}
 	if _, err := fmt.Fprintf(stdout, "%s: %d instance(s), %d source file(s), %d MIR function(s), lock %s\n", successLabel, len(workspace.Graph.Nodes), len(input.Files), len(result.MIR.Functions), lockState); err != nil {
 		return outputError(stderr)
 	}
@@ -89,14 +128,22 @@ func checkWorkspace(sourceRoot string, locked, stable bool, successLabel string,
 }
 
 func stableWorkspaceLoadFailure(stderr io.Writer, err error) (int, bool) {
-	var loadError *workspaceloader.LoadError
-	if !errors.As(err, &loadError) || loadError.Reason != workspaceloader.ReasonSourceSyntax || len(loadError.Diagnostics) == 0 {
+	loadError := workspaceSyntaxError(err)
+	if loadError == nil {
 		return 0, false
 	}
 	if writeErr := writeDiagnostics(stderr, loadError.Path, loadError.Source, loadError.Diagnostics); writeErr != nil {
 		return ExitInternalFailure, true
 	}
 	return ExitSourceDiagnostics, true
+}
+
+func workspaceSyntaxError(err error) *workspaceloader.LoadError {
+	var loadError *workspaceloader.LoadError
+	if errors.As(err, &loadError) && loadError.Reason == workspaceloader.ReasonSourceSyntax && len(loadError.Diagnostics) != 0 {
+		return loadError
+	}
+	return nil
 }
 
 func checkWorkspaceMIR(workspace workspaceloader.Workspace, policy workspaceCompilePolicy, subset string, stderr io.Writer) (mir.Program, int) {
@@ -145,6 +192,10 @@ func loadWorkspaceWithLock(sourceRoot string, locked bool) (workspaceloader.Work
 	return loadWorkspaceWithLockDigest(sourceRoot, locked, nil)
 }
 
+type workspaceLockError struct{ error }
+
+func (err workspaceLockError) Unwrap() error { return err.error }
+
 func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[sha256.Size]byte) (workspaceloader.Workspace, string, error) {
 	lockPath := filepath.Join(sourceRoot, lockfile.FileName)
 	if locked {
@@ -154,15 +205,23 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 			var err error
 			existing, contents, err = lockfile.Read(lockPath)
 			if err != nil {
-				return nil, fmt.Errorf("locked workspace requires a valid %s: %w", lockfile.FileName, err)
+				return nil, workspaceLockError{fmt.Errorf("locked workspace requires a valid %s: %w", lockfile.FileName, err)}
 			}
-			return existing.SDKPin()
+			pin, err := existing.SDKPin()
+			if err != nil {
+				return nil, workspaceLockError{err}
+			}
+			return pin, nil
 		})
 		if err != nil {
+			var loadError *workspaceloader.LoadError
+			if errors.As(err, &loadError) && loadError.Reason == workspaceloader.ReasonStandardLibrary {
+				err = workspaceLockError{err}
+			}
 			return workspaceloader.Workspace{}, "", err
 		}
 		if err := lockfile.MatchesWorkspace(existing, workspace); err != nil {
-			return workspaceloader.Workspace{}, "", err
+			return workspaceloader.Workspace{}, "", workspaceLockError{err}
 		}
 		if verifiedLock != nil {
 			*verifiedLock = sha256.Sum256(contents)
@@ -187,7 +246,7 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 		return workspace, "unchanged", nil
 	}
 	if err := lockfile.WriteAtomic(lockPath, canonical); err != nil {
-		return workspaceloader.Workspace{}, "", err
+		return workspaceloader.Workspace{}, "", workspaceLockError{err}
 	}
 	return workspace, "updated", nil
 }

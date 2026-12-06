@@ -3,6 +3,9 @@ package diagnostic
 
 import "cmp"
 
+// UnsupportedSourceCode is used when a parsed construct is outside the implemented subset.
+const UnsupportedSourceCode = "unsupported-source"
+
 // Span is a zero-based, half-open byte range over the original source file.
 type Span struct {
 	StartByte int

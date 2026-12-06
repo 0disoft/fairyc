@@ -66,17 +66,21 @@ No future compiler failure class may reuse an ordinary executed-program status b
 
 ## stdout and stderr
 
-Stable success payloads go to stdout. Invocation, source, package, toolchain, target, and internal diagnostics go to stderr unless a command's versioned machine report explicitly represents a completed language-test outcome. Compilation or admission failures must not emit a partial success report. External writer failures can retain a prefix already accepted by the operating system and return code 4; the CLI does not claim stream rollback.
+Stable success payloads go to stdout. Invocation, source, package, toolchain, target, and internal diagnostics go to stderr unless a command's versioned report explicitly owns that outcome. Stable JSON test reports own completed language-test outcomes. `check --json` owns success, source diagnostics, and package/lock failure. Compilation or admission failures must not emit a partial success report. External writer failures can retain a prefix already accepted by the operating system and return code 4; the CLI does not claim stream rollback.
 
 Help is deterministic, ANSI-free compiler-owned text. Stable machine reports contain no absolute host paths or source/file contents unless an explicitly versioned schema and opt-in field contract says otherwise.
 
-For type mismatches in ordinary direct function calls, E1006 retains the expected and actual canonical types internally. stderr shows both names quoted and module-qualified, preserving build-local package qualifiers when the names differ only by package instance. Exit code 3, the primary argument span, and the expected-type related span are unchanged. No semantic-diagnostic JSON report is added: stable --json test modes report compilation failure on stderr without a partial stdout report, and success schemas are unchanged. Other mismatch sites, method and foreign calls, grammar, and SDK version are unchanged.
+For type mismatches in ordinary direct function calls, E1006 retains the expected and actual canonical types internally. Text-mode stderr shows both names quoted and module-qualified, preserving build-local package qualifiers when the names differ only by package instance. Exit code 3, the primary argument span, and the expected-type related span are unchanged. Stable JSON test modes report compilation failure on stderr without a partial stdout report. The check report uses diagnostic codes and source locations. Other mismatch sites, method and foreign calls, grammar, and SDK version are unchanged.
 
 For ordinary direct calls, E1006 adds expected-type-declaration and actual-type-declaration related spans only when the canonical type is itself a named struct, with no fabricated declaration span for scalar, ref, or container types. Related spans retain the existing role-based ordering and expected-type parameter span; code 3, the primary span, and the JSON contract are unchanged.
 
 ## Machine-readable envelopes
 
 Only commands that explicitly advertise `--json` or an experimental versioned JSON command may emit machine-readable success documents. Stable test reports use the existing `fairyc.test-report/v1`, `/v2`, `/v3`, and `/v4` families and stable test listing uses `fairyc.test-list/v1`, `/v2`, and `/v3`. Schema selection is driven only by the documented command mode, workspace/package scope, locations flag, and native capture mode.
+
+Stable workspace check uses [`fairyc.check-report/v1`](command-contract.md#stable-workspace-check-v1)
+only with `--json`. Its portable source locations are byte spans over the checked snapshot.
+Machine reports do not change exit codes or the lock and cache policy.
 
 Experimental JSON identities such as `fairyc.experimental.parse/v0`, target-spec, Atlas, cache, and session documents remain experimental even though their bytes are deterministic within their current schema generation. They may not be treated as a stable top-level CLI envelope.
 

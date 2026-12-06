@@ -35,6 +35,7 @@ Usage:
   fairyc new <package-name> --uid <package-uid> [--template <console|win32>]
   fairyc check [--locked]
   fairyc check --locked --cache
+  fairyc check --json [--locked [--cache]]
   fairyc fetch --locked --offline
   fairyc source-bundle export <build/bundle.zip>
   fairyc source-bundle import <bundle.zip>

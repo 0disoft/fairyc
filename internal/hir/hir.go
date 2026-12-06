@@ -329,6 +329,15 @@ type Span struct {
 	EndByte   int
 }
 
+// SourceFile resolves a span's package and package-relative source, including
+// identities from compiler paths that still carry a package prefix.
+func (span Span) SourceFile() (PackageID, string) {
+	if span.Package == DefaultPackage {
+		return SourcePathParts(span.Source)
+	}
+	return span.Package, span.Source
+}
+
 // Package contains typed modules in deterministic source-path order.
 type Package struct {
 	Modules           []Module
