@@ -18,13 +18,14 @@ var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_]
 
 func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	var options stableNativeOptions
+	var abi cbackend.CABILibraryOptions
 	var output string
 	var exports []cbackend.CABIExport
 	_, err := parseCommandFlags(arguments, flagSchema{
 		Command: "build-lib",
 		Flags: []flagDefinition{
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
-			{Name: "--locked"}, {Name: "--release"},
+			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -44,6 +45,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			options.locked = true
 		case "--release":
 			options.release = true
+		case "--abi-records":
+			abi.Records = true
 		}
 		return nil
 	})
@@ -73,7 +76,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		exports[i].Function = hir.QualifiedModulePath(rootID, exports[i].Function)
 	}
 	emissionProfile, _ := workspaceEmissionProfile(native.targetID)
-	library, err := cbackend.EmitCABILibrary(program, exports, emissionProfile)
+	library, err := cbackend.EmitCABILibraryWithOptions(program, exports, emissionProfile, abi)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}

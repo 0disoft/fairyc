@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,7 +38,8 @@ func TestCABILibraryBundle(t *testing.T) {
 	if os.Getenv("FAIRYC_RUN_C_ABI") == "" {
 		t.Skip("set FAIRYC_RUN_C_ABI to verify native library bundles")
 	}
-	proveCABILibraryBundle(t, "")
+	t.Run("scalar", func(t *testing.T) { proveCABILibraryBundle(t, "", false) })
+	t.Run("record", func(t *testing.T) { proveCABILibraryBundle(t, "", true) })
 }
 
 func TestCABIInstalledBundle(t *testing.T) {
@@ -45,16 +47,28 @@ func TestCABIInstalledBundle(t *testing.T) {
 	if compiler == "" {
 		t.Skip("set FAIRYC_RELEASE_COMPILER to test an extracted release compiler")
 	}
-	proveCABILibraryBundle(t, compiler)
+	t.Run("scalar", func(t *testing.T) { proveCABILibraryBundle(t, compiler, false) })
+	t.Run("record", func(t *testing.T) { proveCABILibraryBundle(t, compiler, true) })
 }
 
-func proveCABILibraryBundle(t *testing.T, compiler string) {
+func proveCABILibraryBundle(t *testing.T, compiler string, records bool) {
 	t.Helper()
 	id, err := cdriver.HostNativeTarget()
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := cABIExampleWorkspace(t)
+	var root, want string
+	var exports []cbackend.CABIExport
+	if records {
+		root = cABICopyExample(t, "c_record_library", "records")
+		writeTestSource(t, root, "src/rejected.fy", cABIRejectedRecordSource)
+		exports = cABIRecordExports("records::")
+		want = "C ABI record consumer passed\n"
+	} else {
+		root = cABIExampleWorkspace(t)
+		exports = cABIExampleExports("selection::")
+		want = "C ABI v1 consumer passed\n"
+	}
 	run := func(args ...string) publicCLIObservation {
 		if compiler != "" {
 			return observePublicCLI(t, root, compiler, args...)
@@ -74,28 +88,47 @@ func proveCABILibraryBundle(t *testing.T, compiler string) {
 		t.Run(profile, func(t *testing.T) {
 			output := "build/" + profile + ".zip"
 			absolute := filepath.Join(root, filepath.FromSlash(output))
-			flags := []string{"build-lib", "--locked", "--output", output,
-				"--export", "selection::minimum=fairy_example_minimum",
-				"--export", "selection::keep_value=fairy_example_keep_value"}
+			flags := []string{"build-lib", "--locked", "--output", output}
 			if profile == "release" {
 				flags = append(flags, "--release")
 			}
-			badFlags := append([]string(nil), flags...)
-			badFlags[5] = "selection::absent=fairy_example_minimum"
-			if got := run(badFlags...); got.status != ExitBuildFailure || got.stdout != "" {
-				t.Fatalf("missing export: %+v", got)
+			exportArgs := func(base []string, selections []cbackend.CABIExport) []string {
+				args := slices.Clone(base)
+				for _, item := range selections {
+					args = append(args, "--export", item.Function+"="+item.Symbol)
+				}
+				return args
 			}
-			if _, err := os.Stat(absolute); !os.IsNotExist(err) {
-				t.Fatalf("failed export created an output: %v", err)
+			reject := func(label, diagnostic string, args []string) {
+				t.Helper()
+				if got := run(args...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, diagnostic) {
+					t.Fatalf("%s: %+v", label, got)
+				}
+				if _, err := os.Stat(absolute); !os.IsNotExist(err) {
+					t.Fatalf("%s created an output: %v", label, err)
+				}
 			}
-			requirePublicCLIObservation(t, run(flags...), publicCLIObservation{
+			if records {
+				reject("missing opt-in", "scalar", exportArgs(flags, exports))
+				flags = append(flags, "--abi-records")
+				for _, rejected := range []string{"plain", "nested", "array_field", "machine", "floating"} {
+					reject(rejected, "C ABI v1", exportArgs(flags, []cbackend.CABIExport{
+						{Function: "rejected::" + rejected, Symbol: "fairy_rejected"},
+					}))
+				}
+			}
+			reject("missing export", "is missing", exportArgs(flags, []cbackend.CABIExport{
+				{Function: exports[0].Function + "_absent", Symbol: "fairy_absent"},
+			}))
+			goodFlags := exportArgs(flags, exports)
+			requirePublicCLIObservation(t, run(goodFlags...), publicCLIObservation{
 				stdout: "built library: " + output + " (" + string(id) + ", lock verified)\n",
 			})
 			artifact, err := os.ReadFile(absolute)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := run(flags...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "refusing to overwrite") {
+			if got := run(goodFlags...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "refusing to overwrite") {
 				t.Fatalf("existing bundle: %+v", got)
 			}
 			after, err := os.ReadFile(absolute)
@@ -121,7 +154,7 @@ func proveCABILibraryBundle(t *testing.T, compiler string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proveCABIConsumer(t, id, root, string(header), name, archive)
+			proveCABIConsumer(t, id, root, string(header), name, archive, want)
 		})
 	}
 	after, err := os.ReadFile(filepath.Join(root, "fairy.lock"))

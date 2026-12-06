@@ -8,6 +8,7 @@ type emitter struct {
 	analysis      *emissionAnalysis
 	output        strings.Builder
 	partitioned   bool
+	headerStructs map[int]bool
 	dropHelpers   []dropSiteKey
 	dropHelperIDs map[dropSiteKey]int
 }

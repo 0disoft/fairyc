@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
@@ -29,6 +30,14 @@ var cABISymbol = regexp.MustCompile("^fairy_[a-zA-Z0-9_]+$")
 // EmitCABILibrary emits ordinary verified Fairy MIR and C-callable wrappers
 // in one translation unit. All Fairy function names retain internal linkage.
 func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile) (CABILibrary, error) {
+	return EmitCABILibraryWithOptions(program, exports, profile, CABILibraryOptions{})
+}
+
+type CABILibraryOptions struct {
+	Records bool
+}
+
+func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions) (CABILibrary, error) {
 	if len(exports) == 0 || profile.Instrumentation != "" {
 		return CABILibrary{}, fmt.Errorf("C ABI v1 requires explicit exports and a product profile")
 	}
@@ -50,7 +59,7 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 	if err != nil {
 		return CABILibrary{}, err
 	}
-	if err := validateCABILibrary(plan); err != nil {
+	if err := validateCABILibrary(plan, options.Records); err != nil {
 		return CABILibrary{}, err
 	}
 	indices, err := cABIAdditionalRoots(plan.functions, names)
@@ -58,28 +67,37 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 		return CABILibrary{}, err
 	}
 	e := &emitter{analysis: plan}
-	if err := e.emitUnitPrefix(&e.output); err != nil {
-		return CABILibrary{}, err
-	}
-	fmt.Fprintf(&e.output, "#include %q\n\n", CABIHeader)
-	for i := range plan.functions {
-		if err := e.emitFunction(&e.output, i); err != nil {
-			return CABILibrary{}, err
+	publicRecords := make(map[int]bool)
+	transport := func(typ hir.Type) (string, bool) {
+		if name, ok := cABIFixedInteger(typ); ok {
+			return name, true
 		}
+		if index, ok := plan.cABIRecord(typ); options.Records && ok {
+			publicRecords[index] = true
+			return plan.structCTypeName(index), true
+		}
+		return "", false
 	}
-	var declarations strings.Builder
+	allowed := "fixed-width integers"
+	if options.Records {
+		allowed += " or flat @repr(C) records of fixed-width integers"
+	}
+	var declarations, wrappers strings.Builder
 	for i, item := range exports {
 		index := indices[i]
 		fn := plan.functions[index]
-		result, ok := cABIFixedInteger(fn.ResultType)
+		result, ok := transport(fn.ResultType)
 		if !ok {
-			return CABILibrary{}, fmt.Errorf("C ABI v1 result of %q must be a fixed-width integer", item.Function)
+			if !options.Records {
+				return CABILibrary{}, fmt.Errorf("C ABI v1 result of %q must be a fixed-width integer", item.Function)
+			}
+			return CABILibrary{}, fmt.Errorf("C ABI v1 result of %q only supports %s", item.Function, allowed)
 		}
 		var parameters, arguments []string
 		for n, typ := range fn.ParameterTypes {
-			cType, ok := cABIFixedInteger(typ)
+			cType, ok := transport(typ)
 			if !ok {
-				return CABILibrary{}, fmt.Errorf("C ABI v1 parameters of %q must be fixed-width integers", item.Function)
+				return CABILibrary{}, fmt.Errorf("C ABI v1 parameters of %q must be %s", item.Function, allowed)
 			}
 			name := fmt.Sprintf("arg%d", n)
 			parameters = append(parameters, cType+" "+name)
@@ -90,12 +108,82 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 		}
 		signature := fmt.Sprintf("%s %s(%s)", result, item.Symbol, strings.Join(parameters, ", "))
 		fmt.Fprintf(&declarations, "%s;\n", signature)
-		fmt.Fprintf(&e.output, "\n%s {\n    return fy_fn_%d(%s);\n}\n", signature, index, strings.Join(arguments, ", "))
+		fmt.Fprintf(&wrappers, "\n%s {\n    return fy_fn_%d(%s);\n}\n", signature, index, strings.Join(arguments, ", "))
 	}
-	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(declarations.String())))
-	header := fmt.Sprintf("/* Fairy C static library ABI v1 */\n#ifndef %s\n#define %s\n#include <stdint.h>\n\n%s\n#endif\n",
-		guard, guard, declarations.String())
+	body := declarations.String()
+	extraIncludes := ""
+	if len(publicRecords) != 0 {
+		definitions, err := e.cABIRecordDefinitions(profile, publicRecords)
+		if err != nil {
+			return CABILibrary{}, err
+		}
+		e.headerStructs = publicRecords
+		body = definitions + body
+		extraIncludes = "#include <stddef.h>\n"
+		fmt.Fprintf(&e.output, "#include %q\n\n", CABIHeader)
+	}
+	if err := e.emitUnitPrefix(&e.output); err != nil {
+		return CABILibrary{}, err
+	}
+	if len(publicRecords) == 0 {
+		fmt.Fprintf(&e.output, "#include %q\n\n", CABIHeader)
+	}
+	for i := range plan.functions {
+		if err := e.emitFunction(&e.output, i); err != nil {
+			return CABILibrary{}, err
+		}
+	}
+	e.output.WriteString(wrappers.String())
+	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(body)))
+	header := fmt.Sprintf("/* Fairy C static library ABI v1 */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
+		guard, guard, extraIncludes, body)
 	return CABILibrary{Header: header, Source: e.output.String()}, nil
+}
+
+func (plan *emissionAnalysis) cABIRecord(typ hir.Type) (int, bool) {
+	index, ok := plan.structByType[typ]
+	if !ok {
+		return 0, false
+	}
+	definition := plan.structTypes[index].definition
+	if !definition.ReprC || len(definition.Fields) == 0 {
+		return 0, false
+	}
+	for _, field := range definition.Fields {
+		if _, ok := cABIFixedInteger(field.Type); !ok {
+			return 0, false
+		}
+	}
+	return index, true
+}
+
+func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool) (string, error) {
+	spec, err := emissionTarget(profile)
+	if err != nil {
+		return "", err
+	}
+	classifier, err := cabi.New(spec)
+	if err != nil {
+		return "", err
+	}
+	var header strings.Builder
+	for index, structure := range e.analysis.structTypes {
+		if !records[index] {
+			continue
+		}
+		name := e.analysis.structCTypeName(index)
+		if _, err := classifier.Classify(structure.layoutType); err != nil {
+			return "", fmt.Errorf("C ABI v1 could not classify %s: %w", name, err)
+		}
+		var declaration strings.Builder
+		if err := e.emitStructTypeWithLabel(&declaration, index, name); err != nil {
+			return "", err
+		}
+		body := declaration.String()
+		guard := fmt.Sprintf("FAIRYC_C_ABI_RECORD_%X", sha256.Sum256([]byte(body)))
+		fmt.Fprintf(&header, "#ifndef %s\n#define %s\n%s#endif\n\n", guard, guard, body)
+	}
+	return header.String(), nil
 }
 
 func cABIAdditionalRoots(functions []mir.Function, names []string) ([]int, error) {
@@ -129,19 +217,29 @@ func cABIFixedInteger(typ hir.Type) (string, bool) {
 	}
 }
 
-func validateCABILibrary(plan *emissionAnalysis) error {
+func validateCABILibrary(plan *emissionAnalysis, records bool) error {
 	if len(plan.foreignFunctions) != 0 {
 		return fmt.Errorf("C ABI v1 does not admit foreign calls")
 	}
 	for index, fn := range plan.functions {
 		if fn.ClosureTarget || fn.InlineBody != "" || fn.DropGlueFor != (hir.Type{}) ||
 			len(fn.Effects)+len(fn.Resources)+len(fn.Loans)+len(fn.RegionScopes)+len(fn.UnsafeOperations) != 0 {
+			if records {
+				return fmt.Errorf("C ABI v1 requires an effect-free body in %q", fn.Name)
+			}
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
 		for _, typ := range plan.localTypes[index] {
-			if _, ok := cABIFixedInteger(canonicalCValueType(typ)); !ok {
-				return fmt.Errorf("C ABI v1 requires scalar locals in %q", fn.Name)
+			if _, ok := cABIFixedInteger(canonicalCValueType(typ)); ok {
+				continue
 			}
+			if records {
+				if _, ok := plan.cABIRecord(typ); ok {
+					continue
+				}
+				return fmt.Errorf("C ABI v1 requires scalar or flat @repr(C) integer record locals in %q", fn.Name)
+			}
+			return fmt.Errorf("C ABI v1 requires scalar locals in %q", fn.Name)
 		}
 		for _, block := range fn.Blocks {
 			if !plan.reachableBlocks[index][int(block.ID)] {
@@ -156,9 +254,13 @@ func validateCABILibrary(plan *emissionAnalysis) error {
 				switch op.Kind {
 				case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary,
 					mir.OperationBinary, mir.OperationScalarCast:
-				default:
-					return fmt.Errorf("C ABI v1 does not admit %s in %q", op.Kind, fn.Name)
+					continue
+				case mir.OperationStructConstruct, mir.OperationFieldRead:
+					if records {
+						continue
+					}
 				}
+				return fmt.Errorf("C ABI v1 does not admit %s in %q", op.Kind, fn.Name)
 			}
 		}
 	}

@@ -460,6 +460,27 @@ compilation. A reachable trap, effect, external call, resource, pointer or borro
 cannot be exported. Internal function names have static linkage. The library
 requires no Fairy runtime initialization and defines no executable entry point.
 
+### Opt-in record exports
+
+`build-lib --abi-records` also accepts nonempty, flat `@repr(C)` records
+as by-value parameters and return values. Each field must be one of the
+eight fixed-width integer types listed above. The interface uses the source
+record tag and field names in declaration order. The generated C11 header
+asserts the default target size, alignment and offset of every field. Compile
+the caller with the archive's target ABI and default record packing.
+
+The type rules apply to reachable helpers too. Record construction and
+field reads join the admitted operations. Plain structs, nested records,
+arrays, pointers, borrows, machine-width integers, floating-point fields,
+resources and callbacks fall outside this option. A failed export leaves
+the requested ZIP unpublished. Existing scalar-only headers, symbols and
+bundle member names retain their ABI v1 format.
+
+Record layout or field order changes require rebuilding the archive and
+caller together. The [C record library example](../../examples/c_record_library/README.md)
+links a C11 caller independently and exercises 8-, 16- and 24-byte records
+and signed and unsigned boundary values.
+
 ## Startup, linking, and debugging
 
 The C compiler driver owns compilation, CRT startup objects, default libraries, and linking. The generated program uses a small C entry shim that calls Fairy source `fn i32 main()`. Stage 0 does not directly invoke `ld`, `lld`, or a native object writer.

@@ -549,6 +549,9 @@ func (e *emitter) emitAggregateTypes(output *strings.Builder) error {
 	}
 	for _, node := range ordered {
 		if node.structure >= 0 {
+			if e.headerStructs[node.structure] {
+				continue
+			}
 			if err := e.emitStructType(output, node.structure); err != nil {
 				return err
 			}
@@ -570,6 +573,10 @@ func (e *emitter) emitAggregateTypes(output *strings.Builder) error {
 }
 
 func (e *emitter) emitStructType(output *strings.Builder, index int) error {
+	return e.emitStructTypeWithLabel(output, index, fmt.Sprintf("struct %d", index))
+}
+
+func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, label string) error {
 	structure := e.analysis.structTypes[index]
 	if structure.definition.ReprC {
 		fmt.Fprintf(output, "struct %s {\n", structure.definition.Name)
@@ -601,10 +608,10 @@ func (e *emitter) emitStructType(output *strings.Builder, index int) error {
 	} else {
 		fmt.Fprintf(output, "} %s;\n", cType)
 	}
-	fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc struct %d size\");\n", cType, structure.layout.SizeBytes, index)
-	fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc struct %d alignment\");\n", cType, structure.layout.AlignmentBytes, index)
+	fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc %s size\");\n", cType, structure.layout.SizeBytes, label)
+	fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc %s alignment\");\n", cType, structure.layout.AlignmentBytes, label)
 	for fieldIndex, field := range structure.layout.Fields {
-		fmt.Fprintf(output, "_Static_assert(offsetof(%s, %s) == UINT64_C(%d), \"fairyc struct %d field %d offset\");\n", cType, e.analysis.structCFieldName(index, fieldIndex), field.OffsetBytes, index, fieldIndex)
+		fmt.Fprintf(output, "_Static_assert(offsetof(%s, %s) == UINT64_C(%d), \"fairyc %s field %d offset\");\n", cType, e.analysis.structCFieldName(index, fieldIndex), field.OffsetBytes, label, fieldIndex)
 	}
 	output.WriteByte('\n')
 	return nil

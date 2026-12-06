@@ -20,9 +20,14 @@ import (
 
 func cABIExampleWorkspace(t *testing.T) string {
 	t.Helper()
+	return cABICopyExample(t, "c_static_library", "selection")
+}
+
+func cABICopyExample(t *testing.T, directory, module string) string {
+	t.Helper()
 	root := t.TempDir()
-	example := os.DirFS(filepath.Join("..", "..", "examples", "c_static_library"))
-	for _, name := range []string{"fairy.toml", "src/selection.fy", "consumer.c"} {
+	example := os.DirFS(filepath.Join("..", "..", "examples", directory))
+	for _, name := range []string{"fairy.toml", "src/" + module + ".fy", "consumer.c"} {
 		data, err := fs.ReadFile(example, name)
 		if err != nil {
 			t.Fatal(err)
@@ -32,7 +37,7 @@ func cABIExampleWorkspace(t *testing.T) string {
 	return root
 }
 
-func cABIExampleProgram(t *testing.T, root string) (mir.Program, string) {
+func cABIExampleProgram(t *testing.T, root, module string) (mir.Program, string) {
 	t.Helper()
 	workspace, _, err := loadWorkspaceWithLock(root, false)
 	if err != nil {
@@ -47,7 +52,7 @@ func cABIExampleProgram(t *testing.T, root string) (mir.Program, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return program, hir.QualifiedModulePath(rootID, "selection") + "::"
+	return program, hir.QualifiedModulePath(rootID, module) + "::"
 }
 
 func cABIExampleExports(prefix string) []cbackend.CABIExport {
@@ -60,13 +65,17 @@ func cABIExampleExports(prefix string) []cbackend.CABIExport {
 func TestCABILibrarySubset(t *testing.T) {
 	root := cABIExampleWorkspace(t)
 	writeTestSource(t, root, "src/rejections.fy", "module rejections; fn i32 risky(i32 n){return n+1;} fn usize machine(usize n){return n;}")
-	program, prefix := cABIExampleProgram(t, root)
+	program, prefix := cABIExampleProgram(t, root, "selection")
 	for _, profile := range []cbackend.Profile{cbackend.Stage0Profile(), cbackend.Stage0WindowsMSVCProfile()} {
 		t.Run(string(profile.Target), func(t *testing.T) {
 			exports := cABIExampleExports(prefix)
 			library, err := cbackend.EmitCABILibrary(program, exports, profile)
 			if err != nil {
 				t.Fatal(err)
+			}
+			optIn, err := cbackend.EmitCABILibraryWithOptions(program, exports, profile, cbackend.CABILibraryOptions{Records: true})
+			if err != nil || optIn != library {
+				t.Fatalf("opt-in changed the legacy scalar output: %v", err)
 			}
 			if !strings.Contains(library.Header, "int32_t fairy_example_minimum(int32_t arg0, int32_t arg1);") ||
 				!strings.Contains(library.Header, "int64_t fairy_example_keep_value(int64_t arg0);") ||
@@ -109,7 +118,7 @@ func TestCABIIndependentConsumer(t *testing.T) {
 	}
 	emissionProfile, _ := workspaceEmissionProfile(id)
 	root := cABIExampleWorkspace(t)
-	program, prefix := cABIExampleProgram(t, root)
+	program, prefix := cABIExampleProgram(t, root, "selection")
 	library, err := cbackend.EmitCABILibrary(program, cABIExampleExports(prefix), emissionProfile)
 	if err != nil {
 		t.Fatal(err)
@@ -120,12 +129,12 @@ func TestCABIIndependentConsumer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proveCABIConsumer(t, id, root, library.Header, name, data)
+			proveCABIConsumer(t, id, root, library.Header, name, data, "C ABI v1 consumer passed\n")
 		})
 	}
 }
 
-func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName string, data []byte) {
+func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName string, data []byte, want string) {
 	t.Helper()
 	dir := t.TempDir()
 	consumer, err := os.ReadFile(filepath.Join(root, "consumer.c"))
@@ -170,5 +179,5 @@ func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName str
 	if id == target.X8664WindowsMSVC {
 		got.stdout = strings.ReplaceAll(got.stdout, "\r\n", "\n")
 	}
-	requirePublicCLIObservation(t, got, publicCLIObservation{stdout: "C ABI v1 consumer passed\n"})
+	requirePublicCLIObservation(t, got, publicCLIObservation{stdout: want})
 }

@@ -888,6 +888,11 @@ The command uses the same native host, toolchain, profiles, and lock policy as
 `build`. Use `--release` for optimization and `--locked` to verify the existing
 lock without writing it. A workspace can build a library without a Fairy `main`.
 
+Add `--abi-records` to export flat, nonempty `@repr(C)` records of fixed-width
+integer fields by value. The header declares each public C record and checks
+its size, alignment and offsets. Scalar-only exports keep the same header
+with or without the flag. See the [record library example](../../examples/c_record_library/README.md).
+
 The portable output must end in `.zip` under `build/`. On either supported host,
 the ZIP contains `fairyc_exports.h` and the host archive
 (`libfairyc_exports.a` for Linux or `fairyc_exports.lib` for Windows).
