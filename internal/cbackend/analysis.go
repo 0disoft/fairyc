@@ -22,6 +22,10 @@ func analyzeEmissionContext(ctx context.Context, program mir.Program, entry stri
 }
 
 func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, record func(from, to *mir.Function, reason string), privateFunctions ...string) (*emissionAnalysis, error) {
+	return analyzeRootedEmission(ctx, program, entry, profile, storageTransfers, false, record, privateFunctions)
+}
+
+func analyzeRootedEmission(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers, library bool, record func(from, to *mir.Function, reason string), additionalRoots []string) (*emissionAnalysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -74,11 +78,16 @@ func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string
 	if err != nil {
 		return nil, err
 	}
-	privateRoots, err := privateApplicationRoots(functions, entry, privateFunctions)
+	var roots []int
+	if library {
+		roots, err = cABIAdditionalRoots(functions, additionalRoots)
+	} else {
+		roots, err = privateApplicationRoots(functions, entry, additionalRoots)
+	}
 	if err != nil {
 		return nil, err
 	}
-	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, record, privateRoots...)
+	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, record, roots...)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +258,7 @@ func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string
 		return nil, err
 	}
 	entryFunction := &functions[value.entryIndex]
-	if len(entryFunction.Parameters) != 0 || entryFunction.ResultType != hir.TypeI32 {
+	if !library && (len(entryFunction.Parameters) != 0 || entryFunction.ResultType != hir.TypeI32) {
 		return nil, fmt.Errorf("C entry %q must have type fn() -> i32", entry)
 	}
 	for index := range functions {

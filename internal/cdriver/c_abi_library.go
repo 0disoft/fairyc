@@ -1,0 +1,98 @@
+package cdriver
+
+import (
+	"bytes"
+	"debug/elf"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/pecoff"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+// BuildCABIArchive creates the static library for one native C ABI translation
+// unit. The caller owns publication of the archive and matching header.
+func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary) (string, []byte, error) {
+	if profile != LowProfile && profile != OptimizedProfile {
+		return "", nil, fmt.Errorf("unsupported C library profile %q", profile.Name)
+	}
+	toolchain, err := ResolveNativeToolchain(id, compiler)
+	if err != nil {
+		return "", nil, err
+	}
+	directory, err := os.MkdirTemp("", "fairyc-c-library-")
+	if err != nil {
+		return "", nil, err
+	}
+	defer os.RemoveAll(directory)
+	if err := os.WriteFile(filepath.Join(directory, cbackend.CABIHeader), []byte(library.Header), 0o600); err != nil {
+		return "", nil, err
+	}
+	if err := os.WriteFile(filepath.Join(directory, "exports.c"), []byte(library.Source), 0o600); err != nil {
+		return "", nil, err
+	}
+
+	switch tc := toolchain.(type) {
+	case linuxNativeToolchain:
+		const name = "libfairyc_exports.a"
+		ar, err := exec.LookPath("ar")
+		if err != nil {
+			return "", nil, fmt.Errorf("resolve Linux static librarian ar: %w", err)
+		}
+		if err := runLinuxProjectCommand(tc.toolchain.Path, directory, commandTimeout,
+			"-std=c11", "-Wall", "-Wextra", "-Werror", profile.optimizationFlag, "-c", "exports.c", "-o", "exports.o"); err != nil {
+			return "", nil, fmt.Errorf("compile C library: %w", err)
+		}
+		object, err := readArtifact(filepath.Join(directory, "exports.o"))
+		if err != nil {
+			return "", nil, err
+		}
+		if err := inspectLinuxProjectELF(object, elf.ET_REL); err != nil {
+			return "", nil, err
+		}
+		if err := runLinuxProjectCommand(ar, directory, commandTimeout, "rcsD", name, "exports.o"); err != nil {
+			return "", nil, fmt.Errorf("archive C library: %w", err)
+		}
+		archive, err := readArtifact(filepath.Join(directory, name))
+		if err != nil {
+			return "", nil, err
+		}
+		if !bytes.HasPrefix(archive, []byte("!<arch>\n")) {
+			return "", nil, fmt.Errorf("invalid Linux static library")
+		}
+		return name, archive, nil
+
+	case windowsNativeToolchain:
+		const name = "fairyc_exports.lib"
+		msvc := tc.toolchain
+		args := append(msvcCompileArguments(profile, msvcC11Standard), "/c", "exports.c", "/Fo:exports.obj")
+		if _, err := runWindowsHostCommand(msvc.Path, msvc.Environment, directory, args...); err != nil {
+			return "", nil, fmt.Errorf("compile C library: %w", err)
+		}
+		object, err := readArtifact(filepath.Join(directory, "exports.obj"))
+		if err != nil {
+			return "", nil, err
+		}
+		if _, err := pecoff.InspectObject(object); err != nil {
+			return "", nil, err
+		}
+		lib := filepath.Join(filepath.Dir(msvc.Path), "lib.exe")
+		if _, err := runWindowsHostCommand(lib, msvc.Environment, directory, "/NOLOGO", "/OUT:"+name, "exports.obj"); err != nil {
+			return "", nil, fmt.Errorf("archive C library: %w", err)
+		}
+		archive, err := readArtifact(filepath.Join(directory, name))
+		if err != nil {
+			return "", nil, err
+		}
+		if _, err := pecoff.InspectArchive(archive); err != nil {
+			return "", nil, err
+		}
+		return name, archive, nil
+
+	default:
+		return "", nil, fmt.Errorf("unsupported C library target %q", id)
+	}
+}

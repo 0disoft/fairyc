@@ -69,7 +69,7 @@ and dependency-ordered C definitions. This does not make the containing private
 type a C ABI type. A `@repr(C)` parent still requires every nested struct to have
 `@repr(C)`; resource fields remain excluded from this inert-struct path.
 
-The external ABI consists only of:
+The existing source declarations for C interoperation are:
 
 ```text
 unsafe extern C fn
@@ -78,6 +78,8 @@ unsafe extern C fn
 ```
 
 `pub` is not an ABI marker.
+
+The opt-in static library has its own [C ABI v1](#c-static-library-abi-v1).
 
 The current executable source subset implements `unsafe extern C fn` imports with an optional
 single nonempty `@link_name("symbol")`, using
@@ -443,6 +445,20 @@ receipt](../development/phase2-target-scope.md#hosted-f2-6-receipt-2026-10-23) c
 [recorded separately](../ops/windows-ordinary-callbacks-20261101.md); its Linux execution is deferred.
 
 Fairy source TLS, C TLS symbol import or export, C++ ABI, and foreign unwinding are excluded.
+
+## C static library ABI v1
+
+On x86-64 Linux GNU and x86-64 Windows MSVC, an explicit export maps a root-package
+Fairy function to a unique ASCII C symbol starting with `fairy_`. Exported arguments
+and results use `i8/i16/i32/i64` or `u8/u16/u32/u64`, spelled as the corresponding
+`<stdint.h>` types. The generated declarations define the C interface. Callers
+compile the header independently and link the archive for the same target.
+
+The archive contains the selected functions and their reachable private scalar
+helpers. The admitted functions use scalar control flow and calls within the
+compilation. A reachable trap, effect, external call, resource, pointer or borrow
+cannot be exported. Internal function names have static linkage. The library
+requires no Fairy runtime initialization and defines no executable entry point.
 
 ## Startup, linking, and debugging
 
