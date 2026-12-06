@@ -62,38 +62,21 @@ func readLockedSourceBundle(root *os.Root) (lockedSourceBundle, error) {
 	return lockedSourceBundle{plan: plan, language: manifest.Package.Language, lock: lock, header: header}, nil
 }
 
-func cacheArchiveName(pin Pin) string { return path.Join(CachePath, pin.SHA256+".zip") }
-
 func bundleArchiveName(pin Pin) string { return "archives/" + pin.SHA256 + ".zip" }
 
-func (inputs lockedSourceBundle) verify(ctx context.Context, read func(Pin, int) ([]byte, error)) ([][]byte, error) {
-	var compressed, expanded, files int
+func (inputs lockedSourceBundle) verify(ctx context.Context, read sourceArchiveReader) ([][]byte, error) {
 	archives := make([][]byte, 0, len(inputs.plan.Packages))
-	for _, pin := range inputs.plan.Packages {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	err := visitVerifiedSourceArchives(ctx, inputs.plan, inputs.language, read, func(pin Pin, data []byte, verified bundle) error {
+		if err := verifyLockedSource(inputs.lock, pin, verified); err != nil {
+			return err
 		}
-		limit := min(MaxArchiveBytes, MaxTotalBytes-compressed)
-		if limit <= 0 || expanded >= MaxTotalBytes || files >= MaxFiles {
-			return nil, fmt.Errorf("source bundle byte or file budget exhausted")
-		}
-		data, err := read(pin, limit)
-		if err != nil {
-			return nil, fmt.Errorf("source bundle %s: %w", pin.Path, err)
-		}
-		verified, err := verifySourceArchive(ctx, data, pin, inputs.language, MaxTotalBytes-expanded, MaxFiles-files)
-		if err == nil {
-			err = verifyLockedSource(inputs.lock, pin, verified)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("source bundle %s: %w", pin.Path, err)
-		}
-		compressed += len(data)
-		expanded += verified.bytes
-		files += len(verified.files)
 		archives = append(archives, data)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return archives, ctx.Err()
+	return archives, nil
 }
 
 // ExportSourceBundle copies locked cache objects without fetching or installing packages.
@@ -102,9 +85,7 @@ func ExportSourceBundle(ctx context.Context, root *os.Root) ([]byte, int, error)
 	if err != nil {
 		return nil, 0, err
 	}
-	archives, err := inputs.verify(ctx, func(pin Pin, limit int) ([]byte, error) {
-		return readRegular(root, cacheArchiveName(pin), int64(limit))
-	})
+	archives, err := inputs.verify(ctx, cachedSourceArchives(root))
 	if err != nil {
 		return nil, 0, err
 	}

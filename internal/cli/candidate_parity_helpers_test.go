@@ -26,6 +26,7 @@ func candidateUsage() string {
 			strings.HasPrefix(line, "  fairyc source-bundle ") ||
 			strings.HasPrefix(line, "  fairyc experimental registry-resolve ") ||
 			strings.HasPrefix(line, "  fairyc experimental registry-update ") ||
+			strings.HasPrefix(line, "  fairyc experimental registry-update-review ") ||
 			strings.HasPrefix(line, "  fairyc experimental git-snapshot ") ||
 			strings.HasPrefix(line, "  fairyc experimental test-plan ") ||
 			strings.HasPrefix(line, "  fairyc experimental atlas-diff ") ||

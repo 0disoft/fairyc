@@ -35,6 +35,9 @@ This produces a read-only update proposal. It does not apply the proposal,
 fetch archives, or rewrite the lock.
 [Registry proposal contract](local-registry-preparation-v1.md)
 
+Use `registry-update-review` to check a single exact dependency update against
+verified cached archives before applying it. [Offline update review](local-registry-preparation-v1.md#check-one-proposed-update-offline)
+
 ## Portable source cache bundles
 
 Export the cache from a workspace that has an existing lock and all pinned

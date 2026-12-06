@@ -47,6 +47,10 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 	if len(args) != count {
 		return invocationError(stderr, command+" requires trust, catalog, signature, requests and (for update) current sources files")
 	}
+	if command == "registry-update-review" {
+		args = append(append([]string(nil), args...), packagesource.FileName)
+		count++
+	}
 	root, err := os.OpenRoot(sourceRoot)
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -65,12 +69,19 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 		return packageFailure(stderr, err)
 	}
 	var result any
-	if command == "registry-update" {
+	if command == "registry-update" || command == "registry-update-review" {
 		current, parseErr := packagesource.Parse(data[4])
 		if parseErr != nil {
 			return packageFailure(stderr, parseErr)
 		}
-		result, err = packagesource.ProposeRegistryUpdate(current, verified, data[3])
+		proposal, proposalErr := packagesource.ProposeRegistryUpdate(current, verified, data[3])
+		if proposalErr != nil {
+			return packageFailure(stderr, proposalErr)
+		}
+		if command == "registry-update-review" {
+			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, stdout, stderr)
+		}
+		result = proposal
 	} else {
 		result, err = packagesource.ResolveRegistry(verified, data[3])
 	}

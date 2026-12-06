@@ -7,13 +7,14 @@ plans, manifests, graph locks, fetch behavior and build networking are unchanged
 ```text
 fairyc experimental registry-resolve trust.json catalog.json signature.json requests.json
 fairyc experimental registry-update trust.json catalog.json signature.json requests.json fairy.sources.json
+fairyc experimental registry-update-review trust.json catalog.json signature.json requests.json
 fairyc experimental git-snapshot local-repository full-immutable-commit snapshot.zip
 ```
 
 JSON inputs and ZIP output use canonical portable paths under the current
 workspace. The repository argument can be an explicit absolute local path, or
 workspace-relative. Every command prints one JSON receipt/proposal on success.
-Registry commands only read files. Git preparation creates an output exclusively;
+Registry commands leave the original workspace files unchanged. Git preparation creates an output exclusively;
 an existing output is never replaced. No command applies an update, changes a
 trust floor, downloads a catalog, checks out code or executes a package.
 
@@ -81,6 +82,28 @@ current-plan hash, resolution and before/after pin records. It preserves the
 complete path/UID set, refuses downgrades and refuses a new digest for an existing
 exact version. A same-digest URL mirror change can be proposed. It does not
 write the manifest, source plan, graph lock or trust document.
+
+## Check one proposed update offline
+
+`registry-update-review` reads the current workspace's `fairy.sources.json`
+and verifies its existing lock. Provide an exact requested version for the
+one direct dependency whose version will change. Other catalogued pins and
+their installed files must match the cached archives. The cache must hold all proposed archives,
+including the new version. An archive can be carried over from a prepared
+workspace's cache or supplied by the publisher. Its exact bytes must match
+the verified catalog pin.
+
+The review builds a temporary workspace with the updated manifest and
+source plan and copies the current local sources. It verifies and stages
+the archives, generates a new lock using the previous SDK selection and
+runs `check --locked`. A successful `fairyc.registry-update-review/v1`
+report includes the ordinary proposal with before/after source pins, the
+manifest binding and its version change, before/after lock documents with
+their SHA-256 hashes, and the locked check output. An invalid baseline, a
+missing cache entry or a compiler diagnostic fails the review and leaves
+stdout empty. The command operates offline and discards its temporary
+workspace. It leaves the original manifest, source plan, lock and cache
+unchanged.
 
 ## Immutable local Git snapshots
 

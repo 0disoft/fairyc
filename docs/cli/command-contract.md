@@ -298,6 +298,11 @@ source trees. Both bundle commands operate offline. Invalid invocations use
 exit code 2, package and file failures use 7, and an output failure uses 4.
 [Source bundle format and workflow](../package/remote-sources-v1.md#portable-source-cache-bundles)
 
+The Go experimental `registry-update-review` command checks a signed, exact
+update to one direct dependency in a temporary workspace using cached source
+archives. It reports the manifest and lock changes and the result of
+`check --locked`. [Registry update review](../package/local-registry-preparation-v1.md#check-one-proposed-update-offline)
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.
