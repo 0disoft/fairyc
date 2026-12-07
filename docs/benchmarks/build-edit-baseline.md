@@ -1,0 +1,59 @@
+# Local build and edit baseline
+
+Run from the compiler checkout on Windows AMD64 with MSVC and in WSL on the
+Linux filesystem with GCC or Clang. Record the checkout commit, the compiler
+identity (`fairyc --version`) and native tools (`fairyc doctor`). Run the
+probes sequentially on an otherwise idle machine.
+
+Run the existing footprint tool with an absolute path to the compiler and a
+new output directory:
+
+```text
+go run -mod=readonly ./tools/dev/fairyc-bench run --output .cache/build-edit-footprint --fairyc <absolute-compiler> --languages fairy --profiles dev --workloads many-modules --modules 16 --repetitions 5 --edits 1
+```
+
+The runner writes `receipt.json` with cold, unchanged, and private-edit builds,
+including process startup and publication. It compares each executable's
+stdout with an independent reference and inventories retained files. The
+five repetitions use new workspaces with empty build outputs and local
+caches. OS and toolchain caches can be warm. The workspace uses ordinary
+unlocked builds so a source edit can refresh its lock.
+
+Set `FAIRYC_LOCAL_BASELINE=1` in the local shell and run:
+
+```text
+go test -p 1 -mod=readonly -count=1 -v ./internal/cli ./internal/languageserver -run "^TestLocal(WorkspaceBuild|EditDiagnostic)Baseline$"
+```
+
+- `TestLocalWorkspaceBuildBaseline` measures a two-package, locked,
+  development build inside the test process. It separates preparation
+  (workspace load, lock verification, frontend and C emission), native
+  compilation and linking, and executable publication. It checks the exit code
+  of each compiled program. Lock creation and refresh, process startup, and
+  program execution are outside the timers. Retained MIR cache bytes are
+  measured separately, after a successful `check --locked --cache`.
+- `TestLocalEditDiagnosticBaseline` keeps one or two independent projects
+  open and changes the same source file 40 times per configuration. Samples
+  time the server's entire change handler through diagnostic publication,
+  including message encoding. The edited document must receive empty
+  diagnostics at the requested version. The test reports the nearest-rank p95
+  and the raw samples. Editor and stdio transport time are outside the timer.
+
+Keep the footprint receipt and both test report logs together for each host.
+Compare matched workloads on the same host and toolchain. The measurements
+have no timing pass threshold and are outside the hosted CI measurements.
+
+## Initial v0.10.0 observations
+
+The local probes ran with Go 1.27.4, MSVC 14.52 and Windows SDK 10.0.26100.0
+on Windows, and GCC 15.2 with glibc 2.43 on WSL Ubuntu 26.04.1. Each host
+validated 15 native executables and 80 versioned diagnostic publications.
+
+| Host | Unchanged build preparation, median | Unchanged build C compile/link, median | Populated MIR check cache | Diagnostics p95, one / two roots |
+| --- | ---: | ---: | ---: | ---: |
+| Windows/MSVC | 180 ms | 5.21 s | 10,624 bytes | 2,847 / 2,207 ms |
+| WSL/GCC | 9.40 ms | 4.86 s | 10,624 bytes | 11.98 / 9.90 ms |
+
+Other local builds were active during these observations. The Windows
+diagnostic samples varied by orders of magnitude. Rerun on an idle host
+before using latency ratios to evaluate an optimization.

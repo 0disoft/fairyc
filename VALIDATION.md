@@ -312,6 +312,13 @@ the compiler's reported standard for each build. Mismatched system and
 compiler targets must fail during configuration. The test also compares the
 header with the default two-file ZIP.
 
+## Local build and edit baseline
+
+Use the [build and edit measurement procedure](docs/benchmarks/build-edit-baseline.md)
+on Windows and WSL. The opt-in tests record build phases, retained check cache
+bytes and the p95 of versioned diagnostic publication. The existing footprint
+runner separately measures real compiler processes and verifies their program output.
+
 ## Local release candidate checks
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
