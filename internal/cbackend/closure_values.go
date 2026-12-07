@@ -87,7 +87,7 @@ func (e *emitter) emitClosureValueType(output *strings.Builder) {
 	if _, needed := e.analysis.features["copied-closure-value"]; !needed {
 		return
 	}
-	output.WriteString("typedef struct fy_closure_i32 {\n    int32_t (*invoke)(const int32_t *, int32_t);\n    int32_t captures[4];\n} fy_closure_i32;\n\n")
+	output.WriteString("typedef struct {\n    int32_t (*invoke)(const int32_t *, int32_t);\n    int32_t captures[4];\n} fy_closure_i32;\n\n")
 }
 
 func closureAdapterPrototype(index int) string {

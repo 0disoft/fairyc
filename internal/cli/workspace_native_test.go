@@ -440,6 +440,57 @@ func TestStableWorkspaceBuildRejectsMissingRootEntryBeforeToolchain(t *testing.T
 	}
 }
 
+func TestStableWorkspaceRunRecordTagsWithPrivateTransports(t *testing.T) {
+	if _, err := cdriver.HostNativeTarget(); err != nil {
+		t.Skip(err)
+	}
+	for _, test := range []struct {
+		name, source string
+	}{
+		{"closure", `module main;
+@repr(C) struct fy_closure_i32 { i32 value; }
+fn i32 main() {
+    let record = fy_closure_i32 { .value = 41 };
+    let fn i32(i32) identity = fn [] i32(i32 x) { return x; };
+    return identity(record.value) - 41;
+}
+`},
+		{"mutable-struct-view", `module main;
+@repr(C) struct fy_mut_struct_slice { i32 value; }
+struct Point { i32 value; }
+fn void change(ref mut Point[] items) {
+    for (let ref mut Point item in items) { item.value = 7; }
+}
+fn i32 main() {
+    let record = fy_mut_struct_slice { .value = 7 };
+    var points = [Point { .value = 0 }, Point { .value = 0 }];
+    let ref mut Point[] view = ref mut points;
+    change(view);
+    return points[0].value - record.value;
+}
+`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTestSource(t, root, "fairy.toml", `schema = "fairyc.manifest/v1"
+[package]
+uid = "test.native-record-tag"
+name = "native-record-tag"
+version = "1.0.0"
+language = "fairyc-language/20"
+source = "src"
+`)
+			writeTestSource(t, root, "src/main.fy", test.source)
+			if code, out, diag := runForTest([]string{"check"}, root); code != ExitSuccess || diag != "" {
+				t.Fatalf("check: %d %q %q", code, out, diag)
+			}
+			if code, out, diag := runForTest([]string{"run", "--locked"}, root); code != ExitSuccess || out != "" || diag != "" {
+				t.Fatalf("run: %d %q %q", code, out, diag)
+			}
+		})
+	}
+}
+
 func TestStableWorkspaceRunRejectsMissingRootEntryBeforeToolchain(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

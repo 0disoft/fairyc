@@ -53,7 +53,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	}
 	_, usesStaticByteString := e.analysis.features["static-byte-string"]
 	if e.analysis.needsMutStructSlice {
-		output.WriteString("typedef struct fy_mut_struct_slice { void *data; uintptr_t length; } fy_mut_struct_slice;\n\n")
+		output.WriteString("typedef struct { void *data; uintptr_t length; } fy_mut_struct_slice;\n\n")
 	}
 	if e.analysis.needsStructSlice {
 		output.WriteString("typedef struct fy_struct_slice { const void *data; uintptr_t length; } fy_struct_slice;\n\n")
