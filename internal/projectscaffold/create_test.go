@@ -98,6 +98,9 @@ func TestCreateCancellationBoundaries(t *testing.T) {
 			if readErr != nil || len(entries) != 0 || closes != wantCloses {
 				t.Fatalf("cancelled creation leaked state: entries=%v closes=%d error=%v", entries, closes, readErr)
 			}
+			if err := Create(parent, spec); err != nil {
+				t.Fatalf("retry after cancellation: %v", err)
+			}
 		})
 	}
 }

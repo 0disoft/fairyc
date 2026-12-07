@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 
 	"github.com/0disoft/fairyc/internal/projectscaffold"
 )
@@ -12,7 +15,9 @@ func runStableNew(arguments []string, sourceRoot string, stdout, stderr io.Write
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	if err := projectscaffold.Create(sourceRoot, spec); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := projectscaffold.CreateWithOptions(sourceRoot, spec, projectscaffold.CreateOptions{Context: ctx}); err != nil {
 		if _, writeErr := fmt.Fprintf(stderr, "fairyc: project creation failed: %s\n", err); writeErr != nil {
 			return ExitInternalFailure
 		}

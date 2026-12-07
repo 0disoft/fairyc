@@ -187,7 +187,8 @@ The internal Go `CreateWithOptions` entry optionally accepts a caller context an
 exclusive-write/root-close operations; nil fields retain Background and the host operations.
 `Create` retains its required signature. Cancellation is checked between I/O operations and
 after closing the project root, and failed/cancelled attempts still try identity-checked rollback.
-Filesystem calls themselves are synchronous; these controls add no CLI flags or timeout.
+Ctrl+C requests cancellation in the Go CLI. An in-progress filesystem call can
+complete before rollback begins.
 
 Success is exactly `created Fairy C package "<name>" at <name>`. Codes are 0 for success, 2 for
 invocation or identity rejection, 4 for internal/output failure, and 7 for parent, target,
