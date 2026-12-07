@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/durablefile"
@@ -75,34 +76,52 @@ func openContainedDirectory(root *os.Root, absolute string) (*os.Root, error) {
 }
 
 func readBoundedRootFile(root *os.Root, name string, maximum int) ([]byte, error) {
-	file, err := openBoundedRootFile(root, name, maximum)
+	file, size, err := openBoundedRootFile(root, name, maximum)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	contents, err := io.ReadAll(io.LimitReader(file, int64(maximum)+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(contents) > maximum {
-		return nil, fmt.Errorf("file exceeds %d-byte implementation guard", maximum)
-	}
-	return contents, nil
+	return readSizedSource(file, size, maximum)
 }
 
-func openBoundedRootFile(root *os.Root, name string, maximum int) (*os.File, error) {
+// Use the observed size as a capacity hint. One extra byte detects file
+// growth and distinguishes EOF at the byte limit from oversized input.
+func readSizedSource(reader io.Reader, size, maximum int) ([]byte, error) {
+	limit := maximum + 1
+	contents := make([]byte, 0, size+1)
+	for {
+		n, err := reader.Read(contents[len(contents):cap(contents)])
+		contents = contents[:len(contents)+n]
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
+		if len(contents) > maximum {
+			return nil, fmt.Errorf("file exceeds %d-byte implementation guard", maximum)
+		}
+		if err == io.EOF {
+			return contents, nil
+		}
+		if len(contents) == cap(contents) {
+			growth := min(limit-len(contents), max(512, len(contents)/2))
+			contents = slices.Grow(contents, growth)
+			contents = contents[:len(contents):min(cap(contents), limit)]
+		}
+	}
+}
+
+func openBoundedRootFile(root *os.Root, name string, maximum int) (*os.File, int, error) {
 	file, err := durablefile.OpenRegular(root, name)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	info, err := file.Stat()
 	if err != nil {
 		file.Close()
-		return nil, err
+		return nil, 0, err
 	}
 	if info.Size() > int64(maximum) {
 		file.Close()
-		return nil, fmt.Errorf("file exceeds %d-byte implementation guard", maximum)
+		return nil, 0, fmt.Errorf("file exceeds %d-byte implementation guard", maximum)
 	}
-	return file, nil
+	return file, int(info.Size()), nil
 }

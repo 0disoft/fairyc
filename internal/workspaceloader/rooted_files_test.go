@@ -3,8 +3,37 @@ package workspaceloader
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestReadSizedSourceHandlesSizeChanges(t *testing.T) {
+	for _, test := range []struct {
+		name, content string
+		size          int
+		tooLarge      bool
+	}{
+		{name: "empty"},
+		{name: "unchanged at limit", content: "1234", size: 4},
+		{name: "shrunk", content: "12", size: 4},
+		{name: "grew up to limit", content: "1234", size: 1},
+		{name: "grew past limit", content: "12345", size: 1, tooLarge: true},
+		{name: "grew past initial full buffer", content: "12345", size: 4, tooLarge: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := readSizedSource(strings.NewReader(test.content), test.size, 4)
+			if test.tooLarge {
+				if err == nil || !strings.Contains(err.Error(), "4-byte implementation guard") || got != nil {
+					t.Fatalf("oversized read: %q, %v", got, err)
+				}
+				return
+			}
+			if err != nil || string(got) != test.content {
+				t.Fatalf("read: %q, %v, want %q", got, err, test.content)
+			}
+		})
+	}
+}
 
 func TestSourceBoundaryKeepsOpenedDirectoryAfterReplacement(t *testing.T) {
 	root := t.TempDir()

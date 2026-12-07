@@ -11,7 +11,7 @@ import (
 const snapshotCompareBufferBytes = 32 << 10
 
 func matchBoundedRootFile(ctx context.Context, root *os.Root, name string, maximum int, expected, buffer []byte) (bool, error) {
-	file, err := openBoundedRootFile(root, name, maximum)
+	file, _, err := openBoundedRootFile(root, name, maximum)
 	if err != nil {
 		return false, err
 	}
