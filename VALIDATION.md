@@ -319,6 +319,21 @@ on Windows and WSL. The opt-in tests record build phases, retained check cache
 bytes and the p95 of versioned diagnostic publication. The existing footprint
 runner separately measures real compiler processes and verifies their program output.
 
+## Local offline batch review transfer check
+
+Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
+and run on Windows and Linux:
+
+```text
+go test -mod=readonly -count=1 ./internal/cli -run '^(TestRegistryUpdateReview|TestReleaseInstalledRegistryUpdateReview)$'
+```
+
+The check compares both review commands with replay in a separate workspace
+without a cache. It verifies the published digest, refusal to overwrite,
+recipient trust policy, mismatched baseline, changed ZIP, invalid source
+bundle and unreproducible report. It also checks that replay leaves the
+recipient's workspace intact.
+
 ## Local locked build cache check
 
 Run with native build tools on both Windows and Linux:

@@ -85,7 +85,7 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 			return packageFailure(stderr, proposalErr)
 		}
 		if review {
-			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, stdout, stderr)
+			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, nil, stdout, stderr)
 		}
 		result = proposal
 	} else {

@@ -23,6 +23,10 @@ var errArchiveEntryLimit = errors.New("ZIP entry limit exceeded")
 // archive/zip still owns all ZIP decoding and integrity checks. Its reader scans
 // beyond the advertised directory size/count, so admission must do the same.
 func admitArchiveDirectory(data []byte) error {
+	return admitArchiveDirectoryWithin(data, maxArchivePathEntries)
+}
+
+func admitArchiveDirectoryWithin(data []byte, maxEntries int) error {
 	end := -1
 	for index := len(data) - zipEndBytes; index >= max(0, len(data)-65*1024); index-- {
 		if binary.LittleEndian.Uint32(data[index:]) != zipEndSignature {
@@ -57,7 +61,7 @@ func admitArchiveDirectory(data []byte) error {
 			offset = binary.LittleEndian.Uint64(data[end+48:])
 		}
 	}
-	if records == 0 || records > maxArchivePathEntries {
+	if records == 0 || records > uint64(maxEntries) {
 		return errArchiveEntryLimit
 	}
 	if size > uint64(end) || offset > 1<<63-1 {
@@ -74,7 +78,7 @@ func admitArchiveDirectory(data []byte) error {
 		if !ok {
 			return nil
 		}
-		if count == maxArchivePathEntries {
+		if count == maxEntries {
 			return errArchiveEntryLimit
 		}
 		start = next

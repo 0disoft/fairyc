@@ -308,6 +308,12 @@ includes the affected lock entries.
 [Single review](../package/local-registry-preparation-v1.md#check-one-proposed-update-offline) ·
 [Batch review](../package/local-registry-preparation-v1.md#check-multiple-proposed-updates-offline)
 
+Use `registry-update-review-export` to publish a ZIP under `build/` with the
+signed evidence and verified candidate archives. Use
+`registry-update-review-replay` with the recipient's trust file and the
+independently obtained ZIP digest to reproduce the batch review offline.
+[Batch review transfer](../package/local-registry-preparation-v1.md#export-and-replay-a-batch-review-offline)
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.

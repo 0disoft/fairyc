@@ -1,0 +1,179 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/packagesource"
+)
+
+const registryReviewBundleSchema = "fairyc.registry-review-bundle/v1"
+
+type registryReviewEvidence struct {
+	Schema           string                    `json:"schema"`
+	SourcePlanSHA256 string                    `json:"sourcePlanSha256"`
+	Review           registryBatchUpdateReview `json:"review"`
+}
+
+type registryReviewExportReceipt struct {
+	Schema string `json:"schema"`
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+type registryReviewTransfer struct {
+	bundle packagesource.ReviewBundle
+	output string
+	replay *registryReviewEvidence
+}
+
+func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
+	export := command == "registry-update-review-export"
+	var transfer registryReviewTransfer
+	if export {
+		if len(args) != 5 {
+			return invocationError(stderr, command+" requires trust, catalog, signature, requests and a ZIP output")
+		}
+		output, err := validateBuildOutput(args[4])
+		if err != nil {
+			return invocationError(stderr, err.Error())
+		}
+		if path.Ext(output) != ".zip" {
+			return invocationError(stderr, command+" requires a .zip output")
+		}
+		transfer.output = output
+	} else {
+		if len(args) != 3 {
+			return invocationError(stderr, command+" requires trust, a review ZIP and its SHA-256")
+		}
+		digest, err := hex.DecodeString(args[2])
+		if err != nil || len(digest) != sha256.Size || strings.ToLower(args[2]) != args[2] {
+			return invocationError(stderr, command+" requires a lowercase SHA-256 digest")
+		}
+	}
+	root, err := os.OpenRoot(sourceRoot)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	defer root.Close()
+	trust, err := readPackageReview(root, args[0], packagesource.MaxTrustBytes)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	if export {
+		transfer.bundle.Catalog, err = readPackageReview(root, args[1], packagesource.MaxCatalogBytes)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
+		transfer.bundle.Signature, err = readPackageReview(root, args[2], packagesource.MaxSignatureBytes)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
+		transfer.bundle.Requests, err = readPackageReview(root, args[3], packagesource.MaxPlanBytes)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
+	} else {
+		data, err := readPackageReview(root, args[1], packagesource.MaxReviewBundleBytes)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
+		if fmt.Sprintf("%x", sha256.Sum256(data)) != args[2] {
+			return packageFailure(stderr, fmt.Errorf("review bundle SHA-256 does not match"))
+		}
+		transfer.bundle, err = packagesource.ParseReviewBundle(data)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
+		var evidence registryReviewEvidence
+		if err := json.Unmarshal(transfer.bundle.Report, &evidence); err != nil {
+			return packageFailure(stderr, err)
+		}
+		if evidence.Schema != registryReviewBundleSchema {
+			return packageFailure(stderr, fmt.Errorf("unsupported review bundle schema"))
+		}
+		transfer.replay = &evidence
+	}
+	bundle := transfer.bundle
+	verified, err := packagesource.VerifyRegistryCatalog(trust, bundle.Catalog, bundle.Signature, time.Now().UTC())
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	plan, err := readPackageReview(root, packagesource.FileName, packagesource.MaxPlanBytes)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	current, err := packagesource.Parse(plan)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	proposal, err := packagesource.ProposeRegistryUpdate(current, verified, bundle.Requests)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	return runRegistryUpdateReview(sourceRoot, root, bundle.Requests, plan, proposal, true, &transfer, stdout, stderr)
+}
+
+func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, stage *os.Root) error {
+	// The claimed lock binds the archives during import. The review independently
+	// generates the candidate lock from the staged workspace afterwards.
+	claimed := transfer.replay.Review.Lock
+	document, err := lockfile.Parse(claimed.After)
+	if err != nil {
+		return err
+	}
+	lock, err := lockfile.Marshal(document)
+	if err != nil {
+		return err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(lock)) != claimed.AfterSHA256 {
+		return fmt.Errorf("review bundle candidate lock digest differs")
+	}
+	if err := stage.WriteFile(lockfile.FileName, lock, 0o600); err != nil {
+		return err
+	}
+	if err := stage.WriteFile(packagesource.ReviewBundleSources, transfer.bundle.Sources, 0o600); err != nil {
+		return err
+	}
+	_, err = packagesource.ImportSourceBundle(ctx, stage, packagesource.ReviewBundleSources)
+	return err
+}
+
+func (transfer registryReviewTransfer) finish(ctx context.Context, sourceRoot string, stage *os.Root, plan []byte, review registryBatchUpdateReview) (*registryReviewExportReceipt, error) {
+	evidence, err := json.Marshal(registryReviewEvidence{
+		Schema: registryReviewBundleSchema, SourcePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)), Review: review,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if transfer.replay != nil {
+		if !bytes.Equal(evidence, transfer.bundle.Report) {
+			return nil, fmt.Errorf("review bundle report differs from the reproduced review")
+		}
+		return nil, nil
+	}
+	bundle := transfer.bundle
+	bundle.Report = evidence
+	bundle.Sources, _, err = packagesource.ExportSourceBundle(ctx, stage)
+	if err != nil {
+		return nil, err
+	}
+	data, err := packagesource.MarshalReviewBundle(ctx, bundle)
+	if err != nil {
+		return nil, err
+	}
+	if err := publishBuildArtifactWithOptions(sourceRoot, transfer.output, data, false, buildPublicationOptions{Context: ctx, Mode: 0o600}); err != nil {
+		return nil, err
+	}
+	return &registryReviewExportReceipt{Schema: "fairyc.registry-review-export/v1", Path: transfer.output, SHA256: fmt.Sprintf("%x", sha256.Sum256(data))}, nil
+}

@@ -306,6 +306,9 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	}
 	requireLockChanges(batchDoc, originalDoc, diff.AddedPackages, diff.AddedDependencies, next.Version)
 	requireLockChanges(originalDoc, batchDoc, diff.RemovedPackages, diff.RemovedDependencies, old.Version)
+	t.Run("offline bundle", func(t *testing.T) {
+		proveRegistryReviewTransfer(t, runAt, root, before, trust, batch)
+	})
 	badOffsetArchive := packagesource.CachePath + "/" + badOffset.SHA256 + ".zip"
 	writeWorkspaceFile(t, root, badOffsetArchive, string(badOffsetSource))
 	before[badOffsetArchive] = badOffsetSource
@@ -321,5 +324,108 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	}
 	if got := run("check", "--locked"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("original lock after review: %+v", got)
+	}
+}
+
+func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, before map[string][]byte, trust packagesource.RegistryTrust, batch publicCLIObservation) {
+	t.Helper()
+	const output = "build/review.zip"
+	export := []string{"experimental", "registry-update-review-export", "trust.json", "catalog.json", "signature.json", "requests.json", output}
+	result := runAt(root, export...)
+	if result.status != ExitSuccess || result.stderr != "" {
+		t.Fatalf("export: %+v", result)
+	}
+	var receipt registryReviewExportReceipt
+	if err := json.Unmarshal([]byte(result.stdout), &receipt); err != nil {
+		t.Fatal(err)
+	}
+	data := readSourceFixture(t, root, output)
+	if receipt.Schema != "fairyc.registry-review-export/v1" || receipt.Path != output ||
+		receipt.SHA256 != fmt.Sprintf("%x", sha256.Sum256(data)) {
+		t.Fatalf("export receipt: %+v", receipt)
+	}
+	if got := runAt(root, export...); got.status != ExitPackageFailure || got.stdout != "" ||
+		!bytes.Equal(readSourceFixture(t, root, output), data) {
+		t.Fatalf("export should preserve existing bundle: %+v", got)
+	}
+	secondExport := slices.Clone(export)
+	secondExport[len(secondExport)-1] = "build/second.zip"
+	if got := runAt(root, secondExport...); got.status != ExitSuccess || got.stderr != "" ||
+		!bytes.Equal(readSourceFixture(t, root, "build/second.zip"), data) {
+		t.Fatalf("export should be reproducible: %+v", got)
+	}
+	destination := t.TempDir()
+	for name, contents := range before {
+		if !strings.HasPrefix(name, packagesource.CachePath+"/") {
+			writeWorkspaceFile(t, destination, name, string(contents))
+		}
+	}
+	const input = "incoming/review.zip"
+	trustBytes := preparationJSON(t, trust)
+	writeWorkspaceFile(t, destination, input, string(data))
+	writeWorkspaceFile(t, destination, "trust.json", string(trustBytes))
+	replay := []string{"experimental", "registry-update-review-replay", "trust.json", input, receipt.SHA256}
+	requirePublicCLIObservation(t, runAt(destination, replay...), batch)
+
+	failReplay := func(digest, message string) {
+		t.Helper()
+		args := slices.Clone(replay)
+		args[len(args)-1] = digest
+		got := runAt(destination, args...)
+		if got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, message) {
+			t.Fatalf("replay error should contain %q: %+v", message, got)
+		}
+	}
+	untrusted := trust
+	untrusted.MinimumSequence++
+	writeWorkspaceFile(t, destination, "trust.json", string(preparationJSON(t, untrusted)))
+	failReplay(receipt.SHA256, "rollback floor")
+	writeWorkspaceFile(t, destination, "trust.json", string(trustBytes))
+	for _, name := range []string{packagesource.FileName, lockfile.FileName} {
+		writeWorkspaceFile(t, destination, name, string(before[name])+"\n")
+		failReplay(receipt.SHA256, "baseline differs")
+		writeWorkspaceFile(t, destination, name, string(before[name]))
+	}
+	mutated := slices.Clone(data)
+	mutated[len(mutated)/2] ^= 1
+	writeWorkspaceFile(t, destination, input, string(mutated))
+	failReplay(receipt.SHA256, "SHA-256 does not match")
+
+	bundle, err := packagesource.ParseReviewBundle(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeBundle := func(contents packagesource.ReviewBundle) string {
+		t.Helper()
+		encoded, err := packagesource.MarshalReviewBundle(t.Context(), contents)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeWorkspaceFile(t, destination, input, string(encoded))
+		return fmt.Sprintf("%x", sha256.Sum256(encoded))
+	}
+	badSources := bundle
+	badSources.Sources = []byte("invalid source bundle")
+	failReplay(writeBundle(badSources), "not a valid zip file")
+	var evidence registryReviewEvidence
+	if err := json.Unmarshal(bundle.Report, &evidence); err != nil {
+		t.Fatal(err)
+	}
+	evidence.Review.Check += " changed"
+	bundle.Report = preparationJSON(t, evidence)
+	failReplay(writeBundle(bundle), "differs from the reproduced review")
+	writeWorkspaceFile(t, destination, input, string(data))
+	requirePublicCLIObservation(t, runAt(destination, replay...), batch)
+
+	if _, err := os.Lstat(filepath.Join(destination, filepath.FromSlash(packagesource.CachePath))); !os.IsNotExist(err) {
+		t.Fatalf("replay created a cache: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(destination, "build")); !os.IsNotExist(err) {
+		t.Fatalf("replay wrote a build directory: %v", err)
+	}
+	for name, contents := range before {
+		if !strings.HasPrefix(name, packagesource.CachePath+"/") && !bytes.Equal(readSourceFixture(t, destination, name), contents) {
+			t.Fatalf("replay changed %s", name)
+		}
 	}
 }

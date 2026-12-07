@@ -52,6 +52,8 @@ Usage:
   fairyc experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>
   fairyc experimental registry-update <trust.json> <catalog.json> <signature.json> <requests.json> <current-sources.json>
   fairyc experimental registry-update-review [--batch] <trust.json> <catalog.json> <signature.json> <requests.json>
+  fairyc experimental registry-update-review-export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>
+  fairyc experimental registry-update-review-replay <trust.json> <review.zip> <sha256>
   fairyc experimental git-snapshot <local-repository> <full-commit> <output.zip>
   fairyc experimental atlas-edit replace-body --package-uid <root-uid> --symbol <symbol-id> --body-file <workspace-file> --expected-source-sha256 <hash> [--apply]
   fairyc experimental atlas-edit preview-batch --package-uid <root-uid> --edit-file <workspace-file>
@@ -302,6 +304,8 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runPackageFetch(args[1:], sourceRoot, stdout, stderr)
 	case "registry-resolve", "registry-update", "registry-update-review":
 		return runPackageRegistry(command, args[1:], sourceRoot, stdout, stderr)
+	case "registry-update-review-export", "registry-update-review-replay":
+		return runRegistryReviewTransfer(command, args[1:], sourceRoot, stdout, stderr)
 	case "git-snapshot":
 		return runPackageGitSnapshot(args[1:], sourceRoot, stdout, stderr)
 	case "parse":

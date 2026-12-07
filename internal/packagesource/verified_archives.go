@@ -68,19 +68,25 @@ func visitVerifiedSourceArchives(ctx context.Context, plan Plan, language, opera
 	return ctx.Err()
 }
 
-// StageCachedReviewSources installs signed-plan archives into a caller-owned
-// temporary workspace. It reads the original cache and may write only the stage.
-func StageCachedReviewSources(ctx context.Context, cache, stage *os.Root, plan Plan, manifest projectmanifest.Manifest, updatedPaths map[string]bool) error {
+// StageCachedReviewSources verifies unchanged packages against the original
+// tree and installs candidate archives in the caller-owned temporary stage.
+// The cache can be the original workspace or an isolated replay cache.
+func StageCachedReviewSources(ctx context.Context, original, cache, stage *os.Root, plan Plan, manifest projectmanifest.Manifest, updatedPaths map[string]bool, retainArchives bool) error {
 	if err := Bind(plan, manifest); err != nil {
 		return err
 	}
-	return visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "source archive", cachedSourceArchives(cache), func(pin Pin, _ []byte, verified bundle) error {
+	return visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "source archive", cachedSourceArchives(cache), func(pin Pin, data []byte, verified bundle) error {
 		if !updatedPaths[pin.Path] {
-			if err := verifyTree(ctx, cache, pin.Path, verified); err != nil {
+			if err := verifyTree(ctx, original, pin.Path, verified); err != nil {
 				return fmt.Errorf("unchanged source differs from the current installed tree: %w", err)
 			}
 		}
-		_, err := publish(ctx, stage, pin, verified)
-		return err
+		if _, err := publish(ctx, stage, pin, verified); err != nil {
+			return err
+		}
+		if retainArchives {
+			return storeArchive(stage, pin, data)
+		}
+		return nil
 	})
 }

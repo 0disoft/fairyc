@@ -57,7 +57,7 @@ type registryReviewLockDiff struct {
 	RemovedDependencies []lockfile.DependencyRecord `json:"removedDependencies"`
 }
 
-func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, stdout, stderr io.Writer) int {
+func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fail := func(err error) int {
@@ -77,6 +77,12 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	}
 	if sha256.Sum256(originalLock) != lockHash {
 		return fail(fmt.Errorf("%s changed during review preparation", lockfile.FileName))
+	}
+	if transfer != nil && transfer.replay != nil {
+		if transfer.replay.SourcePlanSHA256 != fmt.Sprintf("%x", sha256.Sum256(plan)) ||
+			transfer.replay.Review.Lock.BeforeSHA256 != fmt.Sprintf("%x", lockHash) {
+			return fail(fmt.Errorf("review bundle baseline differs from the local source plan or lock"))
+		}
 	}
 	currentLock, err := lockfile.Parse(originalLock)
 	if err != nil {
@@ -131,7 +137,15 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := stageLocalReviewPackages(ctx, original, stage, workspace, proposal.Resolution.SourcePlan, newManifest); err != nil {
 		return fail(err)
 	}
-	if err := packagesource.StageCachedReviewSources(ctx, original, stage, proposal.Resolution.SourcePlan, manifest, updatedPaths); err != nil {
+	cache := original
+	if transfer != nil && transfer.replay != nil {
+		if err := transfer.stageReplaySources(ctx, stage); err != nil {
+			return fail(err)
+		}
+		cache = stage
+	}
+	retainArchives := transfer != nil && transfer.replay == nil
+	if err := packagesource.StageCachedReviewSources(ctx, original, cache, stage, proposal.Resolution.SourcePlan, manifest, updatedPaths, retainArchives); err != nil {
 		return fail(err)
 	}
 	candidate, err := workspaceloader.LoadWithSDKPin(temporary, currentLock.SDKPin)
@@ -177,9 +191,19 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	checkSummary := strings.TrimSuffix(check.String(), "\n")
 	var review any
 	if batch {
-		review = registryBatchUpdateReview{
+		report := registryBatchUpdateReview{
 			Schema: "fairyc.registry-update-batch-review/v1", Proposal: proposal,
 			Manifest: manifestChanges, Lock: lock, LockDiff: reviewLockDiff(currentLock, candidateLock), Check: checkSummary,
+		}
+		review = report
+		if transfer != nil {
+			receipt, err := transfer.finish(ctx, sourceRoot, stage, plan, report)
+			if err != nil {
+				return fail(err)
+			}
+			if receipt != nil {
+				review = receipt
+			}
 		}
 	} else {
 		review = registryUpdateReview{

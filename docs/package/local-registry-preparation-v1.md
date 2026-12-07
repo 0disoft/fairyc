@@ -128,6 +128,39 @@ and package preparation failures use exit 7. The original manifest, installed
 packages, source plan, lock and archive cache stay unchanged. Omitting
 `--batch` retains the single-dependency review and its existing JSON schema.
 
+## Export and replay a batch review offline
+
+From the baseline workspace, export a batch that can already pass
+`registry-update-review --batch` with its local cache:
+
+```sh
+fairyc experimental registry-update-review-export trust.json catalog.json signature.json requests.json build/review.zip
+```
+
+The command publishes one ZIP under `build/`, refuses to replace an existing
+file, and prints a `fairyc.registry-review-export/v1` receipt with the portable
+path and SHA-256. The bundle includes the signed catalog and signature,
+exact requests, the baseline source plan digest, the batch report with both
+locks, and verified candidate source archives.
+
+Deliver the ZIP and convey its SHA-256 independently over a trusted channel.
+In a workspace with the same baseline sources, source plan and lock, use the
+recipient's own trust file and that SHA-256:
+
+```sh
+fairyc experimental registry-update-review-replay trust.json incoming/review.zip <sha256>
+```
+
+Replay validates the ZIP digest and applies the local trust rules to the
+catalog signature, sequence and expiry at replay time. It verifies the
+baseline and candidate archive pins, recomputes the candidate lock and
+lock diff, and checks that the entire report matches. On success stdout
+contains the ordinary batch review report. A failed replay leaves stdout
+empty. The recipient needs the SDK pinned in the baseline lock and needs no
+candidate archives in their cache. Both commands operate offline in a
+temporary workspace and leave the baseline files, installed packages and
+cache unchanged.
+
 ## Immutable local Git snapshots
 
 The repository must be its explicit worktree root and the commit a full lowercase
