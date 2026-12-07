@@ -142,6 +142,26 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 	requireFailure(target, ExitPackageFailure, "hashes differ", "source-bundle", "import", "sources.zip")
 	writeWorkspaceFile(t, target, packagesource.FileName, string(protected[packagesource.FileName]))
 
+	// A conflict in the second cache slot must prevent publication of the first.
+	const existingCacheBytes = "incomplete cached archive"
+	cacheFile := pin.SHA256 + ".zip"
+	cachePath := packagesource.CachePath + "/" + cacheFile
+	writeWorkspaceFile(t, target, cachePath, existingCacheBytes)
+	requireFailure(target, ExitPackageFailure, "source cache conflicts with source bundle: vendor/offset", "source-bundle", "import", "sources.zip")
+	entries, err := os.ReadDir(filepath.Join(target, filepath.FromSlash(packagesource.CachePath)))
+	if err != nil || len(entries) != 1 || entries[0].Name() != cacheFile {
+		t.Fatalf("cache conflict left unexpected files: %v (%v)", entries, err)
+	}
+	if got := readSourceFixture(t, target, cachePath); string(got) != existingCacheBytes {
+		t.Fatalf("cache conflict replaced existing bytes: %q", got)
+	}
+	if _, err := os.Lstat(filepath.Join(target, ".fairyc-fetch.lock")); !os.IsNotExist(err) {
+		t.Fatalf("cache conflict did not release the fetch lock: %v", err)
+	}
+	if err := os.Remove(filepath.Join(target, filepath.FromSlash(cachePath))); err != nil {
+		t.Fatal(err)
+	}
+
 	want := publicCLIObservation{stdout: "source bundle imported: sources.zip (2 archive(s))\n"}
 	requirePublicCLIObservation(t, run(target, "source-bundle", "import", "sources.zip"), want)
 	requirePublicCLIObservation(t, run(target, "source-bundle", "import", "sources.zip"), want)
