@@ -155,6 +155,10 @@ its `.sha256` sidecar. Run the [release candidate checks](../../VALIDATION.md#lo
 on freshly extracted binaries before approving the exact bytes for publication.
 An untagged local candidate can omit `--release-version`.
 
+Run `node tools/release-preflight.mjs` before packaging to check the shared
+CLI help and argument contract locally. The installed-candidate check also
+runs this preflight.
+
 For a stamped candidate, the local validation command takes the fresh
 extraction directory, expected release tag and full source commit. It leaves
 the packaging receipts and archives in place.

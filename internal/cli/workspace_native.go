@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/clihelp"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -165,19 +167,15 @@ func splitStableProgramArguments(command string, arguments []string) (compilerAr
 
 func parseStableNativeOptions(command string, arguments []string) (stableNativeOptions, error) {
 	options := stableNativeOptions{}
-	flags := []flagDefinition{
-		{Name: "--locked", Kind: flagSwitch},
-		{Name: "--release", Kind: flagSwitch},
-	}
-	optional := "--release and --locked"
-	if command == "build" {
-		flags = append(flags, flagDefinition{Name: "--cache", Kind: flagSwitch})
-		optional = "--release, --locked, and --cache"
+	names := clihelp.NativeFlags(command)
+	flags := make([]flagDefinition, 0, len(names))
+	for _, name := range names {
+		flags = append(flags, flagDefinition{Name: name, Kind: flagSwitch})
 	}
 	_, err := parseCommandFlags(arguments, flagSchema{Command: command,
 		Flags: flags,
 		Unknown: func(string) error {
-			return fmt.Errorf(`command %q accepts only optional %s`, command, optional)
+			return errors.New(clihelp.NativeFlagDiagnostic(command))
 		},
 	}, func(flag, value string) error {
 		switch flag {

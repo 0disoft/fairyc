@@ -87,6 +87,7 @@ func TestDeclarativeFlagsInvocationContract(t *testing.T) {
 		{[]string{"test", "--native", "--capture-output"}, `command "test" requires --json when --capture-output is supplied`},
 		{[]string{"test", "--file", "a.fy", "--file", "a.fy"}, `command "test" received test file "a.fy" more than once`},
 		{[]string{"build", "--release", "--release"}, `command "build" received --release more than once`},
+		{[]string{"build", "--", "x"}, `command "build" accepts only optional --release, --locked, and --cache`},
 		{[]string{"run", "--unknown", "--", "--release"}, `command "run" accepts only optional --release and --locked`},
 		{[]string{"experimental", "run", "main.fy", "--source"}, `experimental command "run" requires a value for --source`},
 		{[]string{"experimental", "build-target", "main.fy", "--target", "x86_64-windows-msvc", "--profile", "low", "--output"}, `experimental command "build-target" requires a value for --output`},

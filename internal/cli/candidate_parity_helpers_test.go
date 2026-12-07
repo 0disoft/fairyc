@@ -12,7 +12,7 @@ import (
 )
 
 func candidateUsage() string {
-	return clihelp.CandidateUsage(usage)
+	return clihelp.CandidateUsage()
 }
 
 // Copy only the actual authored import closure. Whole-compiler rebuilding is a

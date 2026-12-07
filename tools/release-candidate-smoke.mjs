@@ -88,6 +88,7 @@ function goGate(name, packagePath, test) {
 }
 
 assert.equal(run('source-revision', 'git', ['rev-parse', 'HEAD']).trim(), revision);
+run('cli-preflight', process.execPath, ['tools/release-preflight.mjs'], { timeout: 660_000 });
 const identity = run('compiler-identity', exe, ['--version']);
 assert.ok(identity.endsWith(`revision: ${revision}\nmodified: false\n`), 'candidate source revision or cleanliness differs');
 assert.equal(run('compiler-release', exe, ['--release-version']), version + '\n');

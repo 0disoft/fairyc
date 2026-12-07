@@ -8,7 +8,7 @@ Accepted pre-1 command contract for the implemented stable `fairyc` surface. Exp
 
 `internal/cli` owns command parsing, flags, stdin ownership, stdout/stderr separation, process status classification, workspace configuration loading, lock behavior, and stable JSON selection for the `fairyc` executable.
 
-The exact command and flag inventory is the compiler-owned `usage` value in `internal/cli/run.go`. A command or flag not present there is not admitted. `docs/cli/command-contract.md` owns human semantics and `docs/cli/output-and-exit-codes.md` owns byte/status semantics. Experimental subcommands are inventory-visible but do not gain compatibility merely by appearing in help.
+The exact command and flag inventory is declared in `internal/clihelp/usage.go`. The Go CLI and the bootstrap candidate help render their supported entries from that inventory. `docs/cli/command-contract.md` owns human semantics and `docs/cli/output-and-exit-codes.md` owns byte/status semantics. Experimental subcommands are inventory-visible but do not gain compatibility merely by appearing in help.
 
 The stable top-level commands are `new`, `check`, `build`, `package`, `run`, `test`, `explain`, `targets`, and `doctor`, with source-independent `--help` and `--version` inspection. Go Stage 0 builds also expose `build-lib`, `fetch --locked --offline`, `source-bundle export/import`, and `--release-version`. The removed `emit` spelling is a stable rejection/migration surface. Every command below `experimental` is owned by `internal/cli` but remains explicitly unstable.
 

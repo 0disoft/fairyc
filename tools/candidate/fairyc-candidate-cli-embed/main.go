@@ -4,9 +4,6 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,23 +16,6 @@ import (
 )
 
 func generate() ([]byte, error) {
-	file, err := parser.ParseFile(token.NewFileSet(), "internal/cli/run.go", nil, 0)
-	if err != nil {
-		return nil, err
-	}
-	var usage string
-	ast.Inspect(file, func(node ast.Node) bool {
-		spec, ok := node.(*ast.ValueSpec)
-		if ok && len(spec.Names) == 1 && spec.Names[0].Name == "usage" && len(spec.Values) == 1 {
-			if literal, ok := spec.Values[0].(*ast.BasicLit); ok {
-				usage, err = strconv.Unquote(literal.Value)
-			}
-		}
-		return true
-	})
-	if err != nil || usage == "" {
-		return nil, fmt.Errorf("cannot read owning CLI usage: %v", err)
-	}
 	var out strings.Builder
 	// Preserve the historical producer label: relocating the Go tool must not
 	// change the embedded Fairy source or its authenticated source identities.
@@ -43,7 +23,7 @@ func generate() ([]byte, error) {
 	put := func(name, value string) {
 		fmt.Fprintf(&out, "pub fn ref str %s(){return %s;}\n", name, strconv.Quote(value))
 	}
-	put("help", clihelp.CandidateUsage(usage))
+	put("help", clihelp.CandidateUsage())
 	put("version", fmt.Sprintf("Fairy C Stage 0\ncompiler: development\nsdk: %s %s\nlanguage: %s\nruntime: %s\nrevision: unknown\nmodified: unknown\n", sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI))
 	var report strings.Builder
 	for i, spec := range target.All() {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cli"
+	"github.com/0disoft/fairyc/internal/clihelp"
 	"github.com/0disoft/fairyc/internal/pecoff"
 )
 
@@ -221,8 +222,8 @@ func runProcessArgsQuickstartProof(root string) (int, int, error) {
 		contains  string
 	}{
 		{name: "embedded NUL", arguments: []string{"run", "--", "a\x00b"}, contains: "NUL byte"},
-		{name: "unknown flag before delimiter", arguments: []string{"run", "--bogus", "--", "x"}, contains: "accepts only optional --release and --locked"},
-		{name: "build delimiter", arguments: []string{"build", "--", "x"}, contains: `command "build" accepts only optional --release, --locked, and --cache`},
+		{name: "unknown flag before delimiter", arguments: []string{"run", "--bogus", "--", "x"}, contains: clihelp.NativeFlagDiagnostic("run")},
+		{name: "build delimiter", arguments: []string{"build", "--", "x"}, contains: clihelp.NativeFlagDiagnostic("build")},
 	} {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer

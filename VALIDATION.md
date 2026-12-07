@@ -355,6 +355,12 @@ publication of pending document versions after cancellation.
 
 ## Local release candidate checks
 
+From the source checkout, run `node tools/release-preflight.mjs` on Windows
+and Linux before building release archives. It checks that the checked-in
+candidate CLI metadata matches the shared help inventory and requires the
+selected Go CLI help, exit-code, and argument rejection tests to pass. It
+requires Node.js and Go and runs without a native C toolchain.
+
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
 same clean commit. Verify both SHA-256 sidecars and the seven file hashes in
 each fresh extraction. From the matching source checkout, run the complete
@@ -365,7 +371,7 @@ CMake generator. Set `FAIRYC_CMAKE` if CMake is outside PATH:
 node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
 ```
 
-The command verifies the extracted file hashes, compiler revision, both
+The command runs the CLI preflight and verifies the extracted file hashes, compiler revision, both
 release stamps and LSP startup and shutdown. It runs the installation smoke,
 the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Manager, separately
 compiled scalar and record C consumers, the relocated CMake consumer in C11
