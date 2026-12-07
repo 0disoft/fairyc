@@ -40,6 +40,12 @@ func readPackageReview(root *os.Root, name string, limit int) ([]byte, error) {
 }
 
 func runPackageRegistry(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
+	review := command == "registry-update-review"
+	// Four positional arguments still allow a trust file literally named --batch.
+	batch := review && len(args) == 5 && args[0] == "--batch"
+	if batch {
+		args = args[1:]
+	}
 	count := 4
 	if command == "registry-update" {
 		count = 5
@@ -47,7 +53,7 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 	if len(args) != count {
 		return invocationError(stderr, command+" requires trust, catalog, signature, requests and (for update) current sources files")
 	}
-	if command == "registry-update-review" {
+	if review {
 		args = append(append([]string(nil), args...), packagesource.FileName)
 		count++
 	}
@@ -69,7 +75,7 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 		return packageFailure(stderr, err)
 	}
 	var result any
-	if command == "registry-update" || command == "registry-update-review" {
+	if command == "registry-update" || review {
 		current, parseErr := packagesource.Parse(data[4])
 		if parseErr != nil {
 			return packageFailure(stderr, parseErr)
@@ -78,8 +84,8 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 		if proposalErr != nil {
 			return packageFailure(stderr, proposalErr)
 		}
-		if command == "registry-update-review" {
-			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, stdout, stderr)
+		if review {
+			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, stdout, stderr)
 		}
 		result = proposal
 	} else {

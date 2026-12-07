@@ -302,7 +302,11 @@ The Go experimental `registry-update-review` command checks a signed, exact
 update to one direct dependency in a temporary workspace using cached source
 archives. It reports the manifest and lock changes and the locked check
 result for the loaded candidate.
-[Registry update review](../package/local-registry-preparation-v1.md#check-one-proposed-update-offline)
+Pass `--batch` before the input files to check two or more exact direct
+dependency updates as one candidate. Batch mode uses its own JSON schema and
+includes the affected lock entries.
+[Single review](../package/local-registry-preparation-v1.md#check-one-proposed-update-offline) ·
+[Batch review](../package/local-registry-preparation-v1.md#check-multiple-proposed-updates-offline)
 
 ## Experimental explicit remote package preparation
 

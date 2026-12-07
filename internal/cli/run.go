@@ -51,7 +51,7 @@ Usage:
   fairyc experimental fetch-packages [--offline]
   fairyc experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>
   fairyc experimental registry-update <trust.json> <catalog.json> <signature.json> <requests.json> <current-sources.json>
-  fairyc experimental registry-update-review <trust.json> <catalog.json> <signature.json> <requests.json>
+  fairyc experimental registry-update-review [--batch] <trust.json> <catalog.json> <signature.json> <requests.json>
   fairyc experimental git-snapshot <local-repository> <full-commit> <output.zip>
   fairyc experimental atlas-edit replace-body --package-uid <root-uid> --symbol <symbol-id> --body-file <workspace-file> --expected-source-sha256 <hash> [--apply]
   fairyc experimental atlas-edit preview-batch --package-uid <root-uid> --edit-file <workspace-file>

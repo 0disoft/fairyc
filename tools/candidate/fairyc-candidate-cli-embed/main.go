@@ -50,7 +50,7 @@ func generate() ([]byte, error) {
 		"  fairyc fetch --locked --offline\n", "",
 		"  fairyc source-bundle export <build/bundle.zip>\n", "",
 		"  fairyc source-bundle import <bundle.zip>\n", "",
-		"  fairyc experimental registry-update-review <trust.json> <catalog.json> <signature.json> <requests.json>\n", "",
+		"  fairyc experimental registry-update-review [--batch] <trust.json> <catalog.json> <signature.json> <requests.json>\n", "",
 		"  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records]\n", "",
 	).Replace(usage))
 	put("version", fmt.Sprintf("Fairy C Stage 0\ncompiler: development\nsdk: %s %s\nlanguage: %s\nruntime: %s\nrevision: unknown\nmodified: unknown\n", sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI))

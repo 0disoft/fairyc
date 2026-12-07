@@ -41,7 +41,23 @@ type registryUpdateReview struct {
 	Check    string                       `json:"check"`
 }
 
-func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, stdout, stderr io.Writer) int {
+type registryBatchUpdateReview struct {
+	Schema   string                       `json:"schema"`
+	Proposal packagesource.UpdateProposal `json:"proposal"`
+	Manifest []registryManifestChange     `json:"manifest"`
+	Lock     registryReviewLock           `json:"lock"`
+	LockDiff registryReviewLockDiff       `json:"lockDiff"`
+	Check    string                       `json:"check"`
+}
+
+type registryReviewLockDiff struct {
+	AddedPackages       []string                    `json:"addedPackages"`
+	RemovedPackages     []string                    `json:"removedPackages"`
+	AddedDependencies   []lockfile.DependencyRecord `json:"addedDependencies"`
+	RemovedDependencies []lockfile.DependencyRecord `json:"removedDependencies"`
+}
+
+func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fail := func(err error) int {
@@ -70,21 +86,28 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if !found {
 		return fail(fmt.Errorf("workspace has no root package"))
 	}
-	dependency, err := reviewDependency(rootPackage.Manifest, proposal, requests)
+	changes, err := reviewDependencyChanges(rootPackage.Manifest, proposal, requests, batch)
 	if err != nil {
 		return fail(err)
 	}
-	change := proposal.Changes[0]
-	oldPackage, found := workspace.Package(change.Before.Path)
-	if !found || oldPackage.Manifest.Package.UID != change.Before.PackageUID ||
-		oldPackage.Manifest.Package.Version != change.Before.Version {
-		return fail(fmt.Errorf("current source pin differs from the locked dependency"))
+	updatedPaths := make(map[string]bool, len(changes))
+	manifestChanges := make([]registryManifestChange, 0, len(changes))
+	for i, change := range proposal.Changes {
+		oldPackage, found := workspace.Package(change.Before.Path)
+		if !found || oldPackage.Manifest.Package.UID != change.Before.PackageUID ||
+			oldPackage.Manifest.Package.Version != change.Before.Version {
+			return fail(fmt.Errorf("current source pin differs from the locked dependency"))
+		}
+		updatedPaths[change.After.Path] = true
+		manifestChanges = append(manifestChanges, registryManifestChange{
+			Binding: changes[i].Before.Binding, Path: change.After.Path, Before: change.Before.Version, After: change.After.Version,
+		})
 	}
 	manifestBytes, err := readReviewPackageManifest(original, rootPackage)
 	if err != nil {
 		return fail(err)
 	}
-	newManifest, manifest, err := projectmanifest.ReviewDependencyVersion(manifestBytes, dependency, change.After.Version)
+	newManifest, manifest, err := projectmanifest.ReviewDependencyVersions(manifestBytes, changes)
 	if err != nil {
 		return fail(err)
 	}
@@ -108,7 +131,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := stageLocalReviewPackages(ctx, original, stage, workspace, proposal.Resolution.SourcePlan, newManifest); err != nil {
 		return fail(err)
 	}
-	if err := packagesource.StageCachedReviewSources(ctx, original, stage, proposal.Resolution.SourcePlan, manifest, change.After.Path); err != nil {
+	if err := packagesource.StageCachedReviewSources(ctx, original, stage, proposal.Resolution.SourcePlan, manifest, updatedPaths); err != nil {
 		return fail(err)
 	}
 	candidate, err := workspaceloader.LoadWithSDKPin(temporary, currentLock.SDKPin)
@@ -147,14 +170,22 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if !bytes.Equal(plan, currentPlan) {
 		return fail(fmt.Errorf("%s changed during review", packagesource.FileName))
 	}
-	review := registryUpdateReview{
-		Schema: "fairyc.registry-update-review/v1", Proposal: proposal,
-		Manifest: registryManifestChange{Binding: dependency.Binding, Path: dependency.Path, Before: dependency.Version, After: change.After.Version},
-		Lock: registryReviewLock{
-			BeforeSHA256: fmt.Sprintf("%x", lockHash), AfterSHA256: fmt.Sprintf("%x", sha256.Sum256(newLock)),
-			Before: originalLock, After: newLock,
-		},
-		Check: strings.TrimSuffix(check.String(), "\n"),
+	lock := registryReviewLock{
+		BeforeSHA256: fmt.Sprintf("%x", lockHash), AfterSHA256: fmt.Sprintf("%x", sha256.Sum256(newLock)),
+		Before: originalLock, After: newLock,
+	}
+	checkSummary := strings.TrimSuffix(check.String(), "\n")
+	var review any
+	if batch {
+		review = registryBatchUpdateReview{
+			Schema: "fairyc.registry-update-batch-review/v1", Proposal: proposal,
+			Manifest: manifestChanges, Lock: lock, LockDiff: reviewLockDiff(currentLock, candidateLock), Check: checkSummary,
+		}
+	} else {
+		review = registryUpdateReview{
+			Schema: "fairyc.registry-update-review/v1", Proposal: proposal,
+			Manifest: manifestChanges[0], Lock: lock, Check: checkSummary,
+		}
 	}
 	if err := json.NewEncoder(stdout).Encode(review); err != nil {
 		return outputError(stderr)
@@ -162,29 +193,44 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	return ExitSuccess
 }
 
-func reviewDependency(manifest projectmanifest.Manifest, proposal packagesource.UpdateProposal, requests []byte) (projectmanifest.Dependency, error) {
-	if len(proposal.Changes) != 1 || proposal.Changes[0].Before.Version == proposal.Changes[0].After.Version {
-		return projectmanifest.Dependency{}, fmt.Errorf("review requires one direct dependency version change")
+func reviewDependencyChanges(manifest projectmanifest.Manifest, proposal packagesource.UpdateProposal, requests []byte, batch bool) ([]projectmanifest.DependencyVersionChange, error) {
+	if batch {
+		if len(proposal.Changes) < 2 {
+			return nil, fmt.Errorf("batch review requires at least two direct dependency version changes")
+		}
+	} else if len(proposal.Changes) != 1 || proposal.Changes[0].Before.Version == proposal.Changes[0].After.Version {
+		return nil, fmt.Errorf("review requires one direct dependency version change")
 	}
-	change := proposal.Changes[0]
 	var requested packagesource.RegistryRequests
 	if err := json.Unmarshal(requests, &requested); err != nil {
-		return projectmanifest.Dependency{}, err
+		return nil, err
 	}
-	exact := false
+	versions := make(map[string]string, len(requested.Packages))
 	for _, request := range requested.Packages {
-		if request.Path == change.After.Path && request.Version == change.After.Version {
-			exact = true
-			break
+		versions[request.Path] = request.Version
+	}
+	changes := make([]projectmanifest.DependencyVersionChange, 0, len(proposal.Changes))
+	for _, change := range proposal.Changes {
+		if change.Before.Version == change.After.Version {
+			return nil, fmt.Errorf("batch review requires a version change for %s", change.After.Path)
 		}
+		if versions[change.After.Path] != change.After.Version {
+			return nil, fmt.Errorf("review requires an exact requested version for %s", change.After.Path)
+		}
+		dependency, err := reviewDependencyBinding(manifest, change.Before)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, projectmanifest.DependencyVersionChange{Before: dependency, After: change.After.Version})
 	}
-	if !exact {
-		return projectmanifest.Dependency{}, fmt.Errorf("review requires an exact requested version for %s", change.After.Path)
-	}
+	return changes, nil
+}
+
+func reviewDependencyBinding(manifest projectmanifest.Manifest, before packagesource.Pin) (projectmanifest.Dependency, error) {
 	var selected projectmanifest.Dependency
 	for _, dependency := range manifest.Dependencies {
-		if dependency.Path == change.Before.Path {
-			if selected.Binding != "" || dependency.Version != change.Before.Version {
+		if dependency.Path == before.Path {
+			if selected.Binding != "" || dependency.Version != before.Version {
 				return projectmanifest.Dependency{}, fmt.Errorf("review requires one matching direct dependency binding")
 			}
 			selected = dependency
@@ -194,6 +240,40 @@ func reviewDependency(manifest projectmanifest.Manifest, proposal packagesource.
 		return projectmanifest.Dependency{}, fmt.Errorf("review can only change a direct dependency")
 	}
 	return selected, nil
+}
+
+// Lock documents already sort package IDs and dependency triples canonically.
+func reviewLockDiff(before, after lockfile.Document) registryReviewLockDiff {
+	missingPackages := func(source, other []lockfile.PackageRecord) []string {
+		ids := make(map[string]bool, len(other))
+		for _, record := range other {
+			ids[record.ID] = true
+		}
+		missing := []string{}
+		for _, record := range source {
+			if !ids[record.ID] {
+				missing = append(missing, record.ID)
+			}
+		}
+		return missing
+	}
+	missingDependencies := func(source, other []lockfile.DependencyRecord) []lockfile.DependencyRecord {
+		edges := make(map[lockfile.DependencyRecord]bool, len(other))
+		for _, record := range other {
+			edges[record] = true
+		}
+		missing := []lockfile.DependencyRecord{}
+		for _, record := range source {
+			if !edges[record] {
+				missing = append(missing, record)
+			}
+		}
+		return missing
+	}
+	return registryReviewLockDiff{
+		AddedPackages: missingPackages(after.Packages, before.Packages), RemovedPackages: missingPackages(before.Packages, after.Packages),
+		AddedDependencies: missingDependencies(after.Dependencies, before.Dependencies), RemovedDependencies: missingDependencies(before.Dependencies, after.Dependencies),
+	}
 }
 
 func readReviewPackageManifest(original *os.Root, pkg workspaceloader.Package) ([]byte, error) {

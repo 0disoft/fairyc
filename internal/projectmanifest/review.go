@@ -7,9 +7,13 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// ReviewDependencyVersion makes a TOML copy for an isolated update review.
-// The caller uses the original document to display the semantic version change.
-func ReviewDependencyVersion(contents []byte, dependency Dependency, version string) ([]byte, Manifest, error) {
+type DependencyVersionChange struct {
+	Before Dependency
+	After  string
+}
+
+// ReviewDependencyVersions makes one TOML copy for an isolated update review.
+func ReviewDependencyVersions(contents []byte, changes []DependencyVersionChange) ([]byte, Manifest, error) {
 	if _, err := Parse(contents); err != nil {
 		return nil, Manifest{}, err
 	}
@@ -17,12 +21,15 @@ func ReviewDependencyVersion(contents []byte, dependency Dependency, version str
 	if _, err := toml.Decode(string(contents), &raw); err != nil {
 		return nil, Manifest{}, err
 	}
-	value, ok := raw.Dependencies[dependency.Binding]
-	if !ok || value.Path != dependency.Path || value.Version != dependency.Version {
-		return nil, Manifest{}, fmt.Errorf("current manifest dependency differs from the update proposal")
+	for _, change := range changes {
+		dependency := change.Before
+		value, ok := raw.Dependencies[dependency.Binding]
+		if !ok || value.Path != dependency.Path || value.Version != dependency.Version {
+			return nil, Manifest{}, fmt.Errorf("current manifest dependency differs from the update proposal")
+		}
+		value.Version = change.After
+		raw.Dependencies[dependency.Binding] = value
 	}
-	value.Version = version
-	raw.Dependencies[dependency.Binding] = value
 	var output bytes.Buffer
 	if err := toml.NewEncoder(&output).Encode(raw); err != nil {
 		return nil, Manifest{}, err

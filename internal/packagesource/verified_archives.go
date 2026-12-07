@@ -70,12 +70,12 @@ func visitVerifiedSourceArchives(ctx context.Context, plan Plan, language, opera
 
 // StageCachedReviewSources installs signed-plan archives into a caller-owned
 // temporary workspace. It reads the original cache and may write only the stage.
-func StageCachedReviewSources(ctx context.Context, cache, stage *os.Root, plan Plan, manifest projectmanifest.Manifest, updatedPath string) error {
+func StageCachedReviewSources(ctx context.Context, cache, stage *os.Root, plan Plan, manifest projectmanifest.Manifest, updatedPaths map[string]bool) error {
 	if err := Bind(plan, manifest); err != nil {
 		return err
 	}
 	return visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "source archive", cachedSourceArchives(cache), func(pin Pin, _ []byte, verified bundle) error {
-		if pin.Path != updatedPath {
+		if !updatedPaths[pin.Path] {
 			if err := verifyTree(ctx, cache, pin.Path, verified); err != nil {
 				return fmt.Errorf("unchanged source differs from the current installed tree: %w", err)
 			}

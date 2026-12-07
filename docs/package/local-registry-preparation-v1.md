@@ -8,6 +8,7 @@ plans, manifests, graph locks, fetch behavior and build networking are unchanged
 fairyc experimental registry-resolve trust.json catalog.json signature.json requests.json
 fairyc experimental registry-update trust.json catalog.json signature.json requests.json fairy.sources.json
 fairyc experimental registry-update-review trust.json catalog.json signature.json requests.json
+fairyc experimental registry-update-review --batch trust.json catalog.json signature.json requests.json
 fairyc experimental git-snapshot local-repository full-immutable-commit snapshot.zip
 ```
 
@@ -105,6 +106,27 @@ missing cache entry or a compiler diagnostic fails the review and leaves
 stdout empty. The command operates offline and discards its temporary
 workspace. It leaves the original manifest, source plan, lock and cache
 unchanged.
+
+## Check multiple proposed updates offline
+
+Pass `--batch` before the four input files to review two or more proposed
+version changes together. Each changed pin must name an existing direct
+dependency of the workspace root, with one matching manifest binding and an
+exact requested version. Unchanged pins may remain in the requests file.
+The command verifies the cached archives and runs one locked check on a
+temporary workspace containing all the proposed versions.
+
+A successful `fairyc.registry-update-batch-review/v1` report includes the
+proposal, a `manifest` array ordered by source path, the full before and after
+lock documents with their SHA-256 hashes, and the locked check output.
+`lockDiff` lists the added and removed package IDs in ID order and the
+added and removed dependency edges in owner, binding and target order.
+
+A missing or invalid archive, an invalid baseline or a failed check rejects
+the whole batch and leaves stdout empty. Compiler diagnostics use exit 3
+and package preparation failures use exit 7. The original manifest, installed
+packages, source plan, lock and archive cache stay unchanged. Omitting
+`--batch` retains the single-dependency review and its existing JSON schema.
 
 ## Immutable local Git snapshots
 
