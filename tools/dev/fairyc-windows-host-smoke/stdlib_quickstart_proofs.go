@@ -222,7 +222,7 @@ func runProcessArgsQuickstartProof(root string) (int, int, error) {
 	}{
 		{name: "embedded NUL", arguments: []string{"run", "--", "a\x00b"}, contains: "NUL byte"},
 		{name: "unknown flag before delimiter", arguments: []string{"run", "--bogus", "--", "x"}, contains: "accepts only optional --release and --locked"},
-		{name: "build delimiter", arguments: []string{"build", "--", "x"}, contains: "accepts only optional --release and --locked"},
+		{name: "build delimiter", arguments: []string{"build", "--", "x"}, contains: `command "build" accepts only optional --release, --locked, and --cache`},
 	} {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
