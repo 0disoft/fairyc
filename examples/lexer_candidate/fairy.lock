@@ -3,8 +3,21 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/20",
-  "root": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
+  "root": "fypi1-sha256-adb448119478a41bfc42bf2f36136d525a7ebf5066ddfdcc88a938b6c2b25a6b",
   "packages": [
+    {
+      "id": "fypi1-sha256-adb448119478a41bfc42bf2f36136d525a7ebf5066ddfdcc88a938b6c2b25a6b",
+      "role": "root",
+      "packageUid": "example.lexer-candidate",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-86463d53bb44e7e0c38e57c98339ade952fa8bfb47a3f2101ec33d7d0332d0a7",
+      "sourceDigest": "fysrc1-sha256-86463d53bb44e7e0c38e57c98339ade952fa8bfb47a3f2101ec33d7d0332d0a7",
+      "version": "0.71.0",
+      "features": []
+    },
     {
       "id": "fypi1-sha256-af4ec004e3b9766df8ead347246b9964792aecb8cf1a82d3b04b081a53f7729f",
       "role": "standard-library",
@@ -17,24 +30,11 @@
       "sourceDigest": "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121",
       "version": "0.0.0-stage0.88",
       "features": []
-    },
-    {
-      "id": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
-      "role": "root",
-      "packageUid": "example.lexer-candidate",
-      "sourceKind": "local",
-      "localPath": ".",
-      "sdkIdentity": "",
-      "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-4038bcf5233d9b4bf79c09eca62a95e3695a3b67a2ced65ff04fc04d2f0f986b",
-      "sourceDigest": "fysrc1-sha256-4038bcf5233d9b4bf79c09eca62a95e3695a3b67a2ced65ff04fc04d2f0f986b",
-      "version": "0.71.0",
-      "features": []
     }
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-d5a9d2df74ee33e5757bd3153ce89de33b6baed23d6b684d3ffef4326e6e1dd3",
+      "owner": "fypi1-sha256-adb448119478a41bfc42bf2f36136d525a7ebf5066ddfdcc88a938b6c2b25a6b",
       "binding": "stdlib",
       "target": "fypi1-sha256-af4ec004e3b9766df8ead347246b9964792aecb8cf1a82d3b04b081a53f7729f"
     }

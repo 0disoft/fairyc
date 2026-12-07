@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/clihelp"
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/target"
@@ -42,17 +43,7 @@ func generate() ([]byte, error) {
 	put := func(name, value string) {
 		fmt.Fprintf(&out, "pub fn ref str %s(){return %s;}\n", name, strconv.Quote(value))
 	}
-	// The release stamp is provided only by the Go distribution packers.
-	put("help", strings.NewReplacer(
-		"  fairyc --release-version\n", "",
-		"  fairyc check --locked --cache\n", "",
-		"  fairyc check --json [--locked [--cache]]\n", "",
-		"  fairyc fetch --locked --offline\n", "",
-		"  fairyc source-bundle export <build/bundle.zip>\n", "",
-		"  fairyc source-bundle import <bundle.zip>\n", "",
-		"  fairyc experimental registry-update-review [--batch] <trust.json> <catalog.json> <signature.json> <requests.json>\n", "",
-		"  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake]\n", "",
-	).Replace(usage))
+	put("help", clihelp.CandidateUsage(usage))
 	put("version", fmt.Sprintf("Fairy C Stage 0\ncompiler: development\nsdk: %s %s\nlanguage: %s\nruntime: %s\nrevision: unknown\nmodified: unknown\n", sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI))
 	var report strings.Builder
 	for i, spec := range target.All() {

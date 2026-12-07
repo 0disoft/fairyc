@@ -3,40 +3,16 @@ package cli
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/clihelp"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/source"
 )
 
-// Native candidate help covers shared CLI commands. The exclusions below
-// belong to the Go frontend.
 func candidateUsage() string {
-	lines := strings.Split(strings.Replace(usage, " [--jobs <1|2>]", "", 1), "\n")
-	lines = slices.DeleteFunc(lines, func(line string) bool {
-		return strings.HasPrefix(line, "Native test --jobs=2 ") ||
-			line == "The default is one C build at a time." ||
-			line == "  fairyc doctor" ||
-			line == "  fairyc --release-version" ||
-			line == "  fairyc check --locked --cache" ||
-			line == "  fairyc check --json [--locked [--cache]]" ||
-			strings.HasPrefix(line, "  fairyc build-lib ") ||
-			line == "  fairyc fetch --locked --offline" ||
-			strings.HasPrefix(line, "  fairyc source-bundle ") ||
-			strings.HasPrefix(line, "  fairyc experimental registry-resolve ") ||
-			strings.HasPrefix(line, "  fairyc experimental registry-update ") ||
-			strings.HasPrefix(line, "  fairyc experimental registry-update-review ") ||
-			strings.HasPrefix(line, "  fairyc experimental git-snapshot ") ||
-			strings.HasPrefix(line, "  fairyc experimental test-plan ") ||
-			strings.HasPrefix(line, "  fairyc experimental atlas-diff ") ||
-			strings.HasPrefix(line, "  fairyc experimental why-emitted ") ||
-			line == "  fairyc experimental scip" ||
-			strings.HasPrefix(line, "  fairyc experimental atlas-edit preview-batch ") ||
-			strings.HasPrefix(line, "  fairyc experimental atlas-edit apply-batch ")
-	})
-	return strings.Join(lines, "\n")
+	return clihelp.CandidateUsage(usage)
 }
 
 // Copy only the actual authored import closure. Whole-compiler rebuilding is a
