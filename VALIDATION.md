@@ -294,6 +294,22 @@ From a copy of `examples/packet_ledger`, run
 1,024 inputs and fragmented binary stdin in each profile. The verifier
 uses the existing locked sources and runs the generated native programs.
 
+## Local CMake consumer check
+
+Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
+and `FAIRYC_CMAKE` to the CMake 3.25 or newer executable. On Windows use an
+x64 MSVC CMake configuration. On Linux set `CC=gcc` or `CC=clang` to select
+the consumer compiler. Use an installed build tool for the CMake generator,
+for example Ninja with `CMAKE_GENERATOR=Ninja`.
+
+```text
+go test ./internal/cli -run '^TestCABIInstalled(CMakeBundle|Bundle)$' -count=1
+```
+
+The check extracts the bundle to a relocated directory, configures a separate
+C project, builds and runs the record consumer, and verifies that mismatched
+targets fail during configuration. It also exercises the default two-file ZIP.
+
 ## Local release candidate checks
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the

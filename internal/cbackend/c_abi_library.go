@@ -13,7 +13,11 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
-const CABIHeader = "fairyc_exports.h"
+const (
+	cABIStaticLibraryVersion = "v1"
+	CABIHeader               = "fairyc_exports.h"
+	CABIStaticLibraryABI     = "fairyc.c-static-library-abi/" + cABIStaticLibraryVersion
+)
 
 type CABIExport struct {
 	Function string
@@ -21,8 +25,10 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
-	Header string
-	Source string
+	Header           string
+	Source           string
+	ExportedSymbols  []string
+	HasRecordExports bool
 }
 
 var cABISymbol = regexp.MustCompile("^fairy_[a-zA-Z0-9_]+$")
@@ -83,6 +89,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		allowed += " or flat @repr(C) records of fixed-width integers"
 	}
 	var declarations, wrappers strings.Builder
+	symbols := make([]string, 0, len(exports))
 	for i, item := range exports {
 		index := indices[i]
 		fn := plan.functions[index]
@@ -109,6 +116,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		signature := fmt.Sprintf("%s %s(%s)", result, item.Symbol, strings.Join(parameters, ", "))
 		fmt.Fprintf(&declarations, "%s;\n", signature)
 		fmt.Fprintf(&wrappers, "\n%s {\n    return fy_fn_%d(%s);\n}\n", signature, index, strings.Join(arguments, ", "))
+		symbols = append(symbols, item.Symbol)
 	}
 	body := declarations.String()
 	extraIncludes := ""
@@ -135,9 +143,11 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	}
 	e.output.WriteString(wrappers.String())
 	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(body)))
-	header := fmt.Sprintf("/* Fairy C static library ABI v1 */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
-		guard, guard, extraIncludes, body)
-	return CABILibrary{Header: header, Source: e.output.String()}, nil
+	header := fmt.Sprintf("/* Fairy C static library ABI %s */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
+		cABIStaticLibraryVersion, guard, guard, extraIncludes, body)
+	return CABILibrary{
+		Header: header, Source: e.output.String(), ExportedSymbols: symbols, HasRecordExports: len(publicRecords) != 0,
+	}, nil
 }
 
 func (plan *emissionAnalysis) cABIRecord(typ hir.Type) (int, bool) {

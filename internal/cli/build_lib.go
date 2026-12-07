@@ -19,13 +19,14 @@ var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_]
 func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	var options stableNativeOptions
 	var abi cbackend.CABILibraryOptions
+	var cmake bool
 	var output string
 	var exports []cbackend.CABIExport
 	_, err := parseCommandFlags(arguments, flagSchema{
 		Command: "build-lib",
 		Flags: []flagDefinition{
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
-			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"},
+			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"}, {Name: "--cmake"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -47,6 +48,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			options.release = true
 		case "--abi-records":
 			abi.Records = true
+		case "--cmake":
+			cmake = true
 		}
 		return nil
 	})
@@ -84,7 +87,14 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	bundle, err := zipCABILibrary(library.Header, name, archive)
+	var extra []cABILibraryMember
+	if cmake {
+		extra, err = cABICMakeMembers(native.targetID, library, name)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+	}
+	bundle, err := zipCABILibrary(library.Header, name, archive, extra...)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -97,13 +107,16 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 	return ExitSuccess
 }
 
-func zipCABILibrary(header, archiveName string, archive []byte) ([]byte, error) {
+type cABILibraryMember struct {
+	name string
+	data []byte
+}
+
+func zipCABILibrary(header, archiveName string, archive []byte, extra ...cABILibraryMember) ([]byte, error) {
 	var buffer bytes.Buffer
 	bundle := zip.NewWriter(&buffer)
-	for _, member := range []struct {
-		name string
-		data []byte
-	}{{cbackend.CABIHeader, []byte(header)}, {archiveName, archive}} {
+	members := []cABILibraryMember{{cbackend.CABIHeader, []byte(header)}, {archiveName, archive}}
+	for _, member := range append(members, extra...) {
 		entry := zip.FileHeader{Name: member.name, Method: zip.Deflate}
 		entry.SetMode(0o644)
 		writer, err := bundle.CreateHeader(&entry)

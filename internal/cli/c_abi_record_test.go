@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -60,16 +61,16 @@ func TestCABIRecordSubset(t *testing.T) {
 			}
 			slices.Reverse(exports)
 			reordered, err := cbackend.EmitCABILibraryWithOptions(program, exports, profile, options)
-			if err != nil || reordered != library {
+			if err != nil || !reflect.DeepEqual(reordered, library) {
 				t.Fatalf("export order changed record artifacts: %v", err)
 			}
-			if got, err := cbackend.EmitCABILibrary(program, exports, profile); err == nil || got != (cbackend.CABILibrary{}) {
+			if got, err := cbackend.EmitCABILibrary(program, exports, profile); err == nil || !reflect.DeepEqual(got, cbackend.CABILibrary{}) {
 				t.Fatalf("legacy ABI accepted a record: %v", err)
 			}
 			rejectedPrefix := strings.TrimSuffix(prefix, "records::") + "rejected::"
 			for _, name := range []string{"plain", "nested", "array_field", "machine", "floating"} {
 				export := []cbackend.CABIExport{{Function: rejectedPrefix + name, Symbol: "fairy_rejected"}}
-				if got, err := cbackend.EmitCABILibraryWithOptions(program, export, profile, options); err == nil || got != (cbackend.CABILibrary{}) {
+				if got, err := cbackend.EmitCABILibraryWithOptions(program, export, profile, options); err == nil || !reflect.DeepEqual(got, cbackend.CABILibrary{}) {
 					t.Errorf("unsupported record %s produced output: %v", name, err)
 				}
 			}

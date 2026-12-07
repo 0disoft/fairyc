@@ -481,6 +481,40 @@ caller together. The [C record library example](../../examples/c_record_library/
 links a C11 caller independently and exercises 8-, 16- and 24-byte records
 and signed and unsigned boundary values.
 
+### CMake consumer bundle
+
+Add `--cmake` to `fairyc build-lib` to include `FairyCConfig.cmake` and
+`fairyc_library.json` next to the ABI v1 header and static archive. The
+JSON schema is `fairyc.cmake-library-bundle/v1`. It records the target,
+the `fairyc.c-static-library-abi/v1` identifier, relative header and
+archive names, sorted C symbols, and whether the header exports records.
+
+Extract the ZIP together in any directory. An independent CMake project
+can locate it through `FairyC_DIR` and link `FairyC::Exports`.
+
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(consumer LANGUAGES C)
+find_package(FairyC CONFIG REQUIRED)
+add_executable(consumer consumer.c)
+target_link_libraries(consumer PRIVATE FairyC::Exports)
+if(MSVC)
+  set_property(TARGET consumer PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()
+```
+
+```sh
+cmake -S . -B build -DFairyC_DIR="/path/to/extracted bundle"
+cmake --build build --config Release
+```
+
+The import uses bundle-relative paths and checks the configured C toolchain
+at configure time. Supported consumers are x64 Windows MSVC and x86-64
+Linux with glibc and GCC or Clang. For Windows, use the x64 generator target
+and the static MSVC C runtime (`/MT`), including when the consumer has debug
+information. CMake is a consumer dependency. Building the ZIP uses the
+ordinary Fairy C native toolchain.
+
 ## Startup, linking, and debugging
 
 The C compiler driver owns compilation, CRT startup objects, default libraries, and linking. The generated program uses a small C entry shim that calls Fairy source `fn i32 main()`. Stage 0 does not directly invoke `ld`, `lld`, or a native object writer.

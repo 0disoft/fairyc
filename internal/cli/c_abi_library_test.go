@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,8 +76,11 @@ func TestCABILibrarySubset(t *testing.T) {
 				t.Fatal(err)
 			}
 			optIn, err := cbackend.EmitCABILibraryWithOptions(program, exports, profile, cbackend.CABILibraryOptions{Records: true})
-			if err != nil || optIn != library {
+			if err != nil || !reflect.DeepEqual(optIn, library) {
 				t.Fatalf("opt-in changed the legacy scalar output: %v", err)
+			}
+			if library.HasRecordExports || !slices.Equal(library.ExportedSymbols, []string{"fairy_example_keep_value", "fairy_example_minimum"}) {
+				t.Fatalf("unexpected scalar ABI metadata: %v, records %v", library.ExportedSymbols, library.HasRecordExports)
 			}
 			if !strings.Contains(library.Header, "int32_t fairy_example_minimum(int32_t arg0, int32_t arg1);") ||
 				!strings.Contains(library.Header, "int64_t fairy_example_keep_value(int64_t arg0);") ||
@@ -83,7 +88,7 @@ func TestCABILibrarySubset(t *testing.T) {
 				t.Fatalf("unexpected C ABI output:\n%s", library.Header)
 			}
 			reordered, err := cbackend.EmitCABILibrary(program, []cbackend.CABIExport{exports[1], exports[0]}, profile)
-			if err != nil || reordered != library {
+			if err != nil || !reflect.DeepEqual(reordered, library) {
 				t.Fatalf("export order changed the ABI artifacts: %v", err)
 			}
 			rejections := strings.TrimSuffix(prefix, "selection::") + "rejections::"

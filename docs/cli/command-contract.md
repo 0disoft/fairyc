@@ -931,6 +931,9 @@ with or without the flag. See the [record library example](../../examples/c_reco
 The portable output must end in `.zip` under `build/`. On either supported host,
 the ZIP contains `fairyc_exports.h` and the host archive
 (`libfairyc_exports.a` for Linux or `fairyc_exports.lib` for Windows).
+Add `--cmake` to include a relocatable CMake import for `FairyC::Exports` and
+a JSON manifest with the target, ABI and exported symbols.
+See the [CMake consumer bundle](../abi/c-abi-v0.md#cmake-consumer-bundle).
 Publication creates one complete ZIP and refuses to overwrite an existing path.
 Success is `built library: <path> (<target>, lock <state>)`. Invalid invocation,
 source, transport, native build/publication and package failures use codes
@@ -1185,7 +1188,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
 | `fairyc build [--release] [--locked]` | Build or replace the current root package's one host executable | Yes |
-| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked]` | Build a ZIP with one header and host archive from explicit root-package functions | Yes |
+| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--cmake]` | Build a header and host archive ZIP from explicit root-package functions, optionally with CMake metadata | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |
