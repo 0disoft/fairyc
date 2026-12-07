@@ -1,7 +1,6 @@
 package attributedtext
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -68,51 +67,9 @@ func extractWorkspaceDocumentation(resolve exactSourceResolver, index *atlasmap.
 		return result, fmt.Errorf("Atlas attributed documentation span exceeds retained source bytes")
 	}
 	result.Subject = subjectFromExactSource(subject, exact, documentationSpan)
-	fragmentBytes := exact.Bytes[documentationSpan.StartByte:documentationSpan.EndByte]
-	fragmentLength := uint64(len(fragmentBytes))
-	omission := Omission{
-		Kind: KindDeclarationDocumentation, Origin: origin,
-		SymbolVisible: subject.Subject.Symbol.Visible, Bytes: fragmentLength,
-	}
-	if origin != OriginWorkspaceAuthored {
-		omission.Code = OmissionOriginNotAdmitted
-		result.Omissions = append(result.Omissions, omission)
-		return result, nil
-	}
-	if fragmentLength > request.Budget.MaxFragmentBytes || fragmentLength > request.Budget.MaxTextBytes {
-		omission.Code = OmissionFragmentByteLimit
-		result.Omissions = append(result.Omissions, omission)
-		return result, nil
-	}
-	record, err := New(Input{
-		Kind: KindDeclarationDocumentation, Origin: origin,
-		SymbolVisible: subject.Subject.Symbol.Visible, SymbolFull: subject.Subject.Symbol.Full,
-		PackageUID: exact.Package.PackageUID, PackageInstance: exact.Package.Instance.String(),
-		PackageCoordinate: exact.Package.Coordinate.String(), PackageSource: exact.Package.Source.String(),
-		Path: exact.File.Path, FileKind: result.Subject.FileKind,
-		FileIdentity: exact.File.Digest.String(), LineMapIdentity: exact.File.LineMap.String(),
-		StartByte: uint64(documentationSpan.StartByte), EndByte: uint64(documentationSpan.EndByte),
-		Format: FormatFairyDeclarationDocUTF8, Text: string(fragmentBytes),
-	})
-	if err != nil {
-		var validation *ValidationError
-		if !errors.As(err, &validation) {
-			return result, err
-		}
-		switch validation.Reason {
-		case ReasonInvalidUTF8:
-			omission.Code = OmissionInvalidUTF8
-		case ReasonDisallowedControl:
-			omission.Code = OmissionDisallowedControl
-		default:
-			return result, err
-		}
-		result.Omissions = append(result.Omissions, omission)
-		return result, nil
-	}
-	result.Records = append(result.Records, record)
-	result.Usage = Usage{Fragments: 1, TextBytes: fragmentLength}
-	return result, nil
+	err = result.addFragment(KindDeclarationDocumentation, FormatFairyDeclarationDocUTF8, origin,
+		exact.Bytes[documentationSpan.StartByte:documentationSpan.EndByte])
+	return result, err
 }
 
 func validateDocumentationRequest(request Request) error {
@@ -138,19 +95,4 @@ func exactDocumentationSpan(
 		return semanticsnapshot.Span{}, false, fmt.Errorf("Atlas attributed documentation %w", err)
 	}
 	return span, found, nil
-}
-
-func subjectFromExactSource(
-	subject atlasmap.AttributionSubject,
-	exact workspaceloader.ExactSource,
-	span semanticsnapshot.Span,
-) Subject {
-	return Subject{
-		SymbolVisible: subject.Subject.Symbol.Visible, SymbolFull: subject.Subject.Symbol.Full,
-		PackageUID: exact.Package.PackageUID, PackageInstance: exact.Package.Instance.String(),
-		PackageCoordinate: exact.Package.Coordinate.String(), PackageSource: exact.Package.Source.String(),
-		Path: exact.File.Path, FileKind: semanticsnapshot.FileKind(exact.File.Kind),
-		FileIdentity: exact.File.Digest.String(), LineMapIdentity: exact.File.LineMap.String(),
-		StartByte: uint64(span.StartByte), EndByte: uint64(span.EndByte),
-	}
 }

@@ -110,47 +110,45 @@ func extractWorkspaceSource(resolve exactSourceResolver, index *atlasmap.QueryIn
 	if end > uint64(len(exact.Bytes)) {
 		return result, fmt.Errorf("Atlas attributed source span exceeds retained source bytes")
 	}
-	result.Subject = Subject{
-		SymbolVisible: subject.Subject.Symbol.Visible, SymbolFull: subject.Subject.Symbol.Full,
-		PackageUID: exact.Package.PackageUID, PackageInstance: exact.Package.Instance.String(),
-		PackageCoordinate: exact.Package.Coordinate.String(), PackageSource: exact.Package.Source.String(),
-		Path: exact.File.Path, FileKind: semanticsnapshot.FileKind(exact.File.Kind),
-		FileIdentity: exact.File.Digest.String(), LineMapIdentity: exact.File.LineMap.String(),
-		StartByte: start, EndByte: end,
-	}
-	fragmentBytes := exact.Bytes[start:end]
-	fragmentLength := uint64(len(fragmentBytes))
+	result.Subject = subjectFromExactSource(subject, exact, span)
 	origin, err := sourceOrigin(exact.Package.SourceKind)
 	if err != nil {
 		return result, err
 	}
+	err = result.addFragment(KindSourceExcerpt, FormatFairySourceUTF8, origin, exact.Bytes[start:end])
+	return result, err
+}
+
+func (result *Result) addFragment(kind Kind, format Format, origin Origin, fragment []byte) error {
+	subject := result.Subject
+	fragmentLength := uint64(len(fragment))
 	omission := Omission{
-		Kind: KindSourceExcerpt, Origin: origin,
-		SymbolVisible: subject.Subject.Symbol.Visible, Bytes: fragmentLength,
+		Kind: kind, Origin: origin,
+		SymbolVisible: subject.SymbolVisible, Bytes: fragmentLength,
 	}
 	if origin != OriginWorkspaceAuthored {
 		omission.Code = OmissionOriginNotAdmitted
 		result.Omissions = append(result.Omissions, omission)
-		return result, nil
+		return nil
 	}
-	if fragmentLength > request.Budget.MaxFragmentBytes || fragmentLength > request.Budget.MaxTextBytes {
+	if fragmentLength > result.Budget.MaxFragmentBytes || fragmentLength > result.Budget.MaxTextBytes {
 		omission.Code = OmissionFragmentByteLimit
 		result.Omissions = append(result.Omissions, omission)
-		return result, nil
+		return nil
 	}
 	record, err := New(Input{
-		Kind: KindSourceExcerpt, Origin: origin,
-		SymbolVisible: subject.Subject.Symbol.Visible, SymbolFull: subject.Subject.Symbol.Full,
-		PackageUID: exact.Package.PackageUID, PackageInstance: exact.Package.Instance.String(),
-		PackageCoordinate: exact.Package.Coordinate.String(), PackageSource: exact.Package.Source.String(),
-		Path: exact.File.Path, FileKind: result.Subject.FileKind,
-		FileIdentity: exact.File.Digest.String(), LineMapIdentity: exact.File.LineMap.String(),
-		StartByte: start, EndByte: end, Format: FormatFairySourceUTF8, Text: string(fragmentBytes),
+		Kind: kind, Origin: origin,
+		SymbolVisible: subject.SymbolVisible, SymbolFull: subject.SymbolFull,
+		PackageUID: subject.PackageUID, PackageInstance: subject.PackageInstance,
+		PackageCoordinate: subject.PackageCoordinate, PackageSource: subject.PackageSource,
+		Path: subject.Path, FileKind: subject.FileKind,
+		FileIdentity: subject.FileIdentity, LineMapIdentity: subject.LineMapIdentity,
+		StartByte: subject.StartByte, EndByte: subject.EndByte, Format: format, Text: string(fragment),
 	})
 	if err != nil {
 		var validation *ValidationError
 		if !errors.As(err, &validation) {
-			return result, err
+			return err
 		}
 		switch validation.Reason {
 		case ReasonInvalidUTF8:
@@ -158,14 +156,29 @@ func extractWorkspaceSource(resolve exactSourceResolver, index *atlasmap.QueryIn
 		case ReasonDisallowedControl:
 			omission.Code = OmissionDisallowedControl
 		default:
-			return result, err
+			return err
 		}
 		result.Omissions = append(result.Omissions, omission)
-		return result, nil
+		return nil
 	}
 	result.Records = append(result.Records, record)
 	result.Usage = Usage{Fragments: 1, TextBytes: fragmentLength}
-	return result, nil
+	return nil
+}
+
+func subjectFromExactSource(
+	subject atlasmap.AttributionSubject,
+	exact workspaceloader.ExactSource,
+	span semanticsnapshot.Span,
+) Subject {
+	return Subject{
+		SymbolVisible: subject.Subject.Symbol.Visible, SymbolFull: subject.Subject.Symbol.Full,
+		PackageUID: exact.Package.PackageUID, PackageInstance: exact.Package.Instance.String(),
+		PackageCoordinate: exact.Package.Coordinate.String(), PackageSource: exact.Package.Source.String(),
+		Path: exact.File.Path, FileKind: semanticsnapshot.FileKind(exact.File.Kind),
+		FileIdentity: exact.File.Digest.String(), LineMapIdentity: exact.File.LineMap.String(),
+		StartByte: uint64(span.StartByte), EndByte: uint64(span.EndByte),
+	}
 }
 
 func validateSourceRequest(request Request) error {
