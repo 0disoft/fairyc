@@ -202,8 +202,9 @@ data. No publisher authentication is inferred from a commit or generated hash.
 The `fairyc.git-snapshot/v1` receipt includes the commit, package UID/version,
 language, file count and ZIP SHA-256. Validate all bytes before publication; a
 same-directory synced temporary is hard-linked without replacement, then cleaned
-up. Hard-link support is required. A directory-sync failure can report failure
-after publication; an already published valid file is not erased on that path.
+up. Hard-link support is required. If directory sync fails after publication,
+the diagnostic names the published output and reports the sync error. The
+archive stays at that path.
 
 Remote Git transport/authentication, service hosting, key distribution and
 automatic update application remain separate work.

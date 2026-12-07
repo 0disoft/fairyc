@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
 
@@ -129,7 +131,7 @@ func TestGitSnapshotExclusiveOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := writeGitSnapshot(root, "snapshot.zip", []byte("new")); err == nil {
+	if err := writeGitSnapshot(root, "snapshot.zip", []byte("new"), durablefile.SyncDirectory); err == nil {
 		t.Fatal("output overwrite accepted")
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "snapshot.zip"))
@@ -139,6 +141,29 @@ func TestGitSnapshotExclusiveOutput(t *testing.T) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 1 {
 		t.Fatal("snapshot temporary leaked")
+	}
+}
+
+func TestGitSnapshotReportsPublishedOutputWhenDirectorySyncFails(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	want := errors.New("injected directory sync failure")
+	contents := []byte("complete snapshot")
+	err = writeGitSnapshot(root, "snapshot.zip", contents, func(*os.Root, string) error { return want })
+	if !errors.Is(err, want) || !strings.Contains(err.Error(), `snapshot "snapshot.zip" was published`) {
+		t.Fatalf("missing publication state or sync failure cause: %v", err)
+	}
+	got, err := root.ReadFile("snapshot.zip")
+	if err != nil || !bytes.Equal(got, contents) {
+		t.Fatalf("published snapshot did not survive sync failure: %q %v", got, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("snapshot temporary remained after sync failure: %v %v", entries, err)
 	}
 }
 

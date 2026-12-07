@@ -100,11 +100,13 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 	return ExitSuccess
 }
 
-func writeGitSnapshot(root *os.Root, name string, data []byte) error {
+func writeGitSnapshot(root *os.Root, name string, data []byte, syncDirectory func(*os.Root, string) error) error {
 	if !packageReviewPath(name) {
 		return fmt.Errorf("snapshot output needs a portable workspace path")
 	}
-	file, temporary, err := durablefile.CreateTemporary(root, filepath.Dir(filepath.FromSlash(name)))
+	localPath := filepath.FromSlash(name)
+	directory := filepath.Dir(localPath)
+	file, temporary, err := durablefile.CreateTemporary(root, directory)
 	if err != nil {
 		return err
 	}
@@ -121,10 +123,13 @@ func writeGitSnapshot(root *os.Root, name string, data []byte) error {
 		return err
 	}
 	// Hard-link publication is atomic and never replaces an existing destination.
-	if err = root.Link(temporary, filepath.FromSlash(name)); err != nil {
+	if err = root.Link(temporary, localPath); err != nil {
 		return err
 	}
-	return durablefile.SyncDirectory(root, filepath.Dir(filepath.FromSlash(name)))
+	if err := syncDirectory(root, directory); err != nil {
+		return fmt.Errorf("snapshot %q was published with a directory sync failure: %w", name, err)
+	}
+	return nil
 }
 
 func runPackageGitSnapshot(args []string, sourceRoot string, stdout, stderr io.Writer) int {
@@ -149,7 +154,7 @@ func runPackageGitSnapshot(args []string, sourceRoot string, stdout, stderr io.W
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if err = writeGitSnapshot(root, args[2], snapshot.Archive); err != nil {
+	if err = writeGitSnapshot(root, args[2], snapshot.Archive, durablefile.SyncDirectory); err != nil {
 		return packageFailure(stderr, err)
 	}
 	if err = json.NewEncoder(stdout).Encode(snapshot); err != nil {
