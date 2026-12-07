@@ -20,6 +20,11 @@ func AnalyzeSyntax(file source.File, limits source.Limits) (SyntaxResult, error)
 	return lowerSyntax(file, syntax.Parse(file, limits))
 }
 
+// AnalyzeFormattingSyntax checks one file without binding its module to a path.
+func AnalyzeFormattingSyntax(file source.File, limits source.Limits) (SyntaxResult, error) {
+	return lowerSyntax(file, syntax.ParseForFormatting(file, limits))
+}
+
 // AnalyzeEditorSyntax produces the same syntax and AST as a fresh parse while
 // retaining eligible top-level prefix checkpoints for the next editor version.
 func AnalyzeEditorSyntax(file source.File, limits source.Limits, previous *syntax.EditorParseSnapshot) (SyntaxResult, *syntax.EditorParseSnapshot, error) {

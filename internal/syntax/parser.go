@@ -13,12 +13,18 @@ type parseMode uint8
 const (
 	parseCurrent parseMode = iota
 	parsePreviousRevision
+	parseFormatting
 )
 
 // Parse performs UTF-8-aware lexing, lossless CST construction, recovery, and module validation
 // for the current product grammar.
 func Parse(file source.File, limits source.Limits) *Tree {
 	return parse(file, limits, parseCurrent, nil)
+}
+
+// ParseForFormatting checks the current grammar without requiring a source root.
+func ParseForFormatting(file source.File, limits source.Limits) *Tree {
+	return parse(file, limits, parseFormatting, nil)
 }
 
 // ParsePreviousRevision accepts the immediately preceding source grammar for the standalone

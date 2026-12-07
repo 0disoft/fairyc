@@ -20,14 +20,15 @@ import (
 )
 
 const (
-	ExitSuccess           = 0
-	ExitInvalidInvocation = 2
-	ExitSourceDiagnostics = 3
-	ExitInternalFailure   = 4
-	ExitProgramTrap       = 5
-	ExitBuildFailure      = 6
-	ExitPackageFailure    = 7
-	maxExplicitInputFiles = 64
+	ExitSuccess              = 0
+	ExitFormattingDifference = 1
+	ExitInvalidInvocation    = 2
+	ExitSourceDiagnostics    = 3
+	ExitInternalFailure      = 4
+	ExitProgramTrap          = 5
+	ExitBuildFailure         = 6
+	ExitPackageFailure       = 7
+	maxExplicitInputFiles    = 64
 )
 
 var usage = clihelp.GoUsage()
@@ -91,6 +92,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 			return writeHelp(stdout, stderr)
 		}
 		return runStableCheck(args[1:], sourceRoot, stdout, stderr)
+	}
+	if args[0] == "fmt" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runFormatCheck(args[1:], sourceRoot, stderr)
 	}
 	if args[0] == "fetch" {
 		if len(args) == 2 && isHelp(args[1]) {

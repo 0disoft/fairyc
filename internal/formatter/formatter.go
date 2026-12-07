@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/lexer"
 	"github.com/0disoft/fairyc/internal/source"
@@ -72,9 +73,10 @@ func (tree GreenTree) Node(index uint32) (GreenNode, bool) {
 // Result contains a complete formatting decision. Malformed input is returned
 // byte-for-byte unchanged rather than partially rewritten.
 type Result struct {
-	Bytes     []byte
-	Tree      GreenTree
-	Malformed bool
+	Bytes       []byte
+	Tree        GreenTree
+	Malformed   bool
+	Diagnostics []diagnostic.Diagnostic
 }
 
 // Format performs a bounded full-file parse, formats only lexer-owned whitespace
@@ -84,14 +86,24 @@ func Format(relativePath string, input []byte, limits source.Limits) (Result, er
 	return FormatRange(relativePath, input, limits, 0, len(input))
 }
 
+// FormatDetached applies the same whitespace rules when the source root is unknown.
+func FormatDetached(relativePath string, input []byte, limits source.Limits) (Result, error) {
+	return formatRange(relativePath, input, limits, 0, len(input), frontend.AnalyzeFormattingSyntax)
+}
+
 // FormatRange formats only whitespace within [start, end) and verifies the
 // complete resulting file. A nonempty selection ending at EOF can also insert
 // a final newline.
 func FormatRange(relativePath string, input []byte, limits source.Limits, start, end int) (Result, error) {
+	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeSyntax)
+}
+
+func formatRange(relativePath string, input []byte, limits source.Limits, start, end int,
+	analyze func(source.File, source.Limits) (frontend.SyntaxResult, error)) (Result, error) {
 	if start < 0 || end < start || end > len(input) {
 		return Result{}, errors.New("invalid formatting byte range")
 	}
-	before, err := frontend.AnalyzeSyntax(source.NewFile(relativePath, input), limits)
+	before, err := analyze(source.NewFile(relativePath, input), limits)
 	if err != nil {
 		return Result{}, err
 	}
@@ -102,11 +114,11 @@ func FormatRange(relativePath string, input []byte, limits source.Limits, start,
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Bytes: slices.Clone(input), Tree: green, Malformed: true}, ErrMalformedSource
+		return Result{Bytes: slices.Clone(input), Tree: green, Malformed: true, Diagnostics: slices.Clone(before.Tree.Diagnostics)}, ErrMalformedSource
 	}
 
 	formatted := formatTrivia(before.Tree, start, end)
-	after, err := frontend.AnalyzeSyntax(source.NewFile(relativePath, formatted), limits)
+	after, err := analyze(source.NewFile(relativePath, formatted), limits)
 	if err != nil {
 		return Result{}, err
 	}

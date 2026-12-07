@@ -43,6 +43,13 @@ manifest, or lock failure. Success writes exactly one `check ok:` line documente
 failures emit no partial success. Workspace syntax errors retain their ordinary diagnostic codes and
 positions on stderr instead of being collapsed into package failure text. No stable JSON mode exists.
 
+`fairyc fmt --check <file.fy>` leaves stdout empty. It returns `0` with empty
+stderr when the input already matches the formatter, or `1` with
+`fairyc: <path>: formatting differs` on stderr when valid input needs changes.
+Invalid invocation or unreadable or oversized input returns `2`. Source
+diagnostics use the existing text format on stderr and return `3`.
+Internal or diagnostic output failure returns `4`.
+
 `fairyc build [--release] [--locked [--cache]]` stabilizes codes `0`, `2`, `3`, `4`, `6`, and `7` for
 success, invalid invocation or unsupported admitted subset, source diagnostics, internal/output
 failure, toolchain/link/artifact failure, and package/manifest/lock failure. Success writes exactly

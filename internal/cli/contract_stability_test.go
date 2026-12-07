@@ -27,6 +27,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 	for _, command := range []string{
 		"fairyc new <package-name> --uid <package-uid>",
 		"fairyc check [--locked]",
+		"fairyc fmt --check <file.fy>",
 		"fairyc build [--release] [--locked]",
 		"fairyc package [--locked] [--json]",
 		"fairyc run [--release] [--locked] [-- <program-args...>]",

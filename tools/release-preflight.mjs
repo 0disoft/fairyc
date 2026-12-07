@@ -36,6 +36,7 @@ const required = new Set([
   'TestStableConfigDiscoveryRemainsExactRootOnly',
   'TestDeclarativeFlagsInvocationContract',
   'TestStableBuildRejectsProgramDelimiter',
+  'TestStableFormatCheck',
   'TestStableRunRejectsUnknownFlagBeforeDelimiter',
   'TestLinuxCLIHelp',
 ]);

@@ -1213,12 +1213,22 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc explain <diagnostic-code>` | Explain a stable diagnostic code | No |
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
 | `fairyc doctor` | Check the current host and discover its native toolchain | No |
+| `fairyc fmt --check <file.fy>` | Check one Fairy C file against the canonical formatter | No |
 
 Catalog-unreachable or feature-instance-ambiguous workspace test aggregation, fuzzy/tag/glob test filtering, parallel scheduling, cross-target native tests, target triples beyond
   the declared emit profiles and build/run's selected local host path,
 additional program-input routing beyond stable run and explicit single-native-test stdin,
 feature flags, and configuration precedence
 remain UNDECIDED. The implemented `experimental` spellings do not settle those decisions.
+
+### Stable single-file format check
+
+`fairyc fmt --check <file.fy>` checks one regular, current-directory-relative
+`.fy` file with the same whitespace rules as the language server. It parses
+the current grammar without resolving the declared module against a source
+root. This allows checks of nested modules and files outside a package
+without loading `fairy.toml` or reading a lock. The command preserves the
+source and writes no files. See [output and exit codes](output-and-exit-codes.md#prototype-frontend-v0).
 
 ## General requirements
 

@@ -41,7 +41,7 @@ func (p *parser) parseModule() NodeID {
 	pathID, modulePath, ok := p.pathNode()
 	p.expect(";")
 	p.tree.Module = modulePath
-	if ok {
+	if ok && p.mode != parseFormatting {
 		expected, err := p.file.ExpectedModule()
 		if err != nil || expected != modulePath {
 			span := diagnostic.Span{}
