@@ -24,6 +24,44 @@ func TestStableNativeBuildFailurePreservesImage(t *testing.T) {
 	assertStableInvalidBuildPreservesImage(t, root, filepath.Join(root, "build", name))
 }
 
+func TestStableNativeRunUsesCurrentLockedSourcesWithRetainedImage(t *testing.T) {
+	if runtime.GOARCH != "amd64" || (runtime.GOOS != "windows" && runtime.GOOS != "linux") {
+		t.Skip("requires Windows MSVC or Linux GNU amd64")
+	}
+	root := t.TempDir()
+	writeNativeWorkspace(t, root, true)
+	if code, _, stderr := runForTest([]string{"build"}, root); code != ExitSuccess || stderr != "" {
+		t.Fatalf("prepare retained image: %d %q", code, stderr)
+	}
+	imageName := "app"
+	if runtime.GOOS == "windows" {
+		imageName += ".exe"
+	}
+	imagePath := filepath.Join(root, "build", imageName)
+	image := readSourceFixture(t, root, "build/"+imageName)
+	requirePublicCLIObservation(t, observePublicCLI(t, root, imagePath), publicCLIObservation{status: 42})
+	lock := readSourceFixture(t, root, "fairy.lock")
+
+	writeTestSource(t, root, "libs/answer/src/answer.fy", "module answer; pub fn i32 value() { return 43; }\n")
+	run := []string{"run", "--locked"}
+	if code, stdout, stderr := runForTest(run, root); code != ExitPackageFailure || stdout != "" || !strings.Contains(stderr, "lockfile is stale") {
+		t.Fatalf("run with a stale lock and an existing executable: %d %q %q", code, stdout, stderr)
+	}
+	lockPath := filepath.Join(root, "fairy.lock")
+	practicalFileEquals(t, lockPath, string(lock))
+	practicalFileEquals(t, imagePath, string(image))
+
+	if code, stdout, stderr := runForTest([]string{"check"}, root); code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+		t.Fatalf("refresh lock: %d %q %q", code, stdout, stderr)
+	}
+	refreshedLock := readSourceFixture(t, root, "fairy.lock")
+	if code, stdout, stderr := runForTest(run, root); code != 43 || stdout != "" || stderr != "" {
+		t.Fatalf("run after refreshing the lock: %d %q %q", code, stdout, stderr)
+	}
+	practicalFileEquals(t, lockPath, string(refreshedLock))
+	practicalFileEquals(t, imagePath, string(image))
+}
+
 // Source digests are lock inputs: stale --locked fails before semantic analysis.
 // Unlocked mode refreshes the lock and reports the actual source diagnostic.
 // Neither failure may replace an already valid executable.
