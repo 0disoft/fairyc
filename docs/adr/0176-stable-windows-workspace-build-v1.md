@@ -44,6 +44,11 @@ This is a stable command contract over one local host path, not a declaration th
 target is supported, distributable, ABI-stable, or self-hosted. Persistent cache defaults remain
 closed by their separate evidence gate.
 
+The Go CLI also accepts `build --locked --cache`, which opts into the bounded
+verified-MIR cache already used by locked checks. The original default and
+native artifact publication rules still apply. See the
+[current build contract](../cli/command-contract.md#stable-workspace-build-v1).
+
 ## Evidence
 
 - unit tests cover closed flags, default naming, lock/source failure categories, missing entry, and

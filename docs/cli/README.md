@@ -28,7 +28,7 @@ README distinguishes fast `fairyc test --locked` from isolated Windows `fairyc t
 The Go frontend currently exposes stable starter creation
 and source-independent `fairyc --version` build/SDK identity inspection,
 `fairyc new <package-name> --uid <package-uid>`, stable current-workspace commands
-`fairyc check [--locked]`, `fairyc build [--release] [--locked]`, and
+`fairyc check [--locked]`, `fairyc build [--release] [--locked [--cache]]`, and
 `fairyc run [--release] [--locked]`, the stable semantic-by-default or Windows-native
 `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` and execution-free
 `fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]`, plus the stable source-independent
@@ -265,7 +265,7 @@ creates or updates canonical `fairy.lock` only after a valid workspace exists; `
 exact existing lock and writes nothing. No positional source, target, profile, JSON, cache, or config
 flag is accepted in v1.
 
-`fairyc build [--release] [--locked]` uses the same workspace and lock boundary, requires root
+`fairyc build [--release] [--locked [--cache]]` uses the same workspace and lock boundary, requires root
 `main::main` as `fn() -> i32`, and retains exactly `build/<package-name>.exe`. Default mode selects
 the low-optimization development profile; `--release` selects ordinary optimization without LTO.
 It accepts no source, target, output, compiler, linker, profile-value, cache, JSON, configuration,

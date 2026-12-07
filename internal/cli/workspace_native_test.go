@@ -105,6 +105,18 @@ func TestParseStableNativeOptions(t *testing.T) {
 			}
 		}
 	}
+	cached, err := parseStableNativeOptions("build", []string{"--cache", "--locked", "--release"})
+	if err != nil || !cached.cache || !cached.locked || !cached.release {
+		t.Fatalf("cached build options = %+v, %v", cached, err)
+	}
+	for _, args := range [][]string{{"--cache"}, {"--cache", "--locked", "--cache"}} {
+		if _, err := parseStableNativeOptions("build", args); err == nil {
+			t.Errorf("build accepted %q", args)
+		}
+	}
+	if _, err := parseStableNativeOptions("run", []string{"--locked", "--cache"}); err == nil {
+		t.Error("run accepted --cache")
+	}
 }
 
 func TestSplitStableRunArgumentsSeparatesProgramArguments(t *testing.T) {
@@ -172,7 +184,7 @@ func TestStableRunRejectsUnknownFlagBeforeDelimiter(t *testing.T) {
 func TestStableBuildRejectsProgramDelimiter(t *testing.T) {
 	t.Parallel()
 	code, stdout, stderr := runForTest([]string{"build", "--", "x"}, t.TempDir())
-	if code != ExitInvalidInvocation || stdout != "" || !strings.Contains(stderr, "accepts only optional --release and --locked") {
+	if code != ExitInvalidInvocation || stdout != "" || !strings.Contains(stderr, "accepts only optional --release, --locked, and --cache") {
 		t.Fatalf("Run() = code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }

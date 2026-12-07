@@ -319,6 +319,18 @@ on Windows and WSL. The opt-in tests record build phases, retained check cache
 bytes and the p95 of versioned diagnostic publication. The existing footprint
 runner separately measures real compiler processes and verifies their program output.
 
+## Local locked build cache check
+
+Run with native build tools on both Windows and Linux:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestStableLocked(Build|Check)Cache'
+```
+
+The checks verify the shared MIR cache, executable output after private and
+public dependency edits, recovery when a cache record is damaged, and
+preservation of the previous executable on a stale lock.
+
 ## Local release candidate checks
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the

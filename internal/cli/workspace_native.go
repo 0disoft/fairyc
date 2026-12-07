@@ -30,6 +30,7 @@ type workspaceTargetOptions struct {
 type stableNativeOptions struct {
 	locked  bool
 	release bool
+	cache   bool
 }
 
 type compiledNativeWorkspace struct {
@@ -50,6 +51,7 @@ type loweredWorkspace struct {
 
 type workspaceCompilePolicy struct {
 	stableDiagnostics           bool
+	reuseCheckedMIR             bool
 	runTrapReceipt              bool
 	packageTrapSources          bool
 	overlapRuntimePreprocessing bool
@@ -68,7 +70,7 @@ func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Wri
 		return "", desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
 	}
 	compiled, code := compileWorkspace(sourceRoot, native, workspaceCompilePolicy{
-		stableDiagnostics: true, overlapRuntimePreprocessing: true,
+		stableDiagnostics: true, reuseCheckedMIR: options.cache, overlapRuntimePreprocessing: true,
 	}, stderr)
 	if code != ExitSuccess {
 		return "", code
@@ -163,13 +165,19 @@ func splitStableProgramArguments(command string, arguments []string) (compilerAr
 
 func parseStableNativeOptions(command string, arguments []string) (stableNativeOptions, error) {
 	options := stableNativeOptions{}
+	flags := []flagDefinition{
+		{Name: "--locked", Kind: flagSwitch},
+		{Name: "--release", Kind: flagSwitch},
+	}
+	optional := "--release and --locked"
+	if command == "build" {
+		flags = append(flags, flagDefinition{Name: "--cache", Kind: flagSwitch})
+		optional = "--release, --locked, and --cache"
+	}
 	_, err := parseCommandFlags(arguments, flagSchema{Command: command,
-		Flags: []flagDefinition{
-			{Name: "--locked", Kind: flagSwitch},
-			{Name: "--release", Kind: flagSwitch},
-		},
+		Flags: flags,
 		Unknown: func(string) error {
-			return fmt.Errorf(`command %q accepts only optional --release and --locked`, command)
+			return fmt.Errorf(`command %q accepts only optional %s`, command, optional)
 		},
 	}, func(flag, value string) error {
 		switch flag {
@@ -177,11 +185,16 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.locked = true
 		case "--release":
 			options.release = true
+		case "--cache":
+			options.cache = true
 		}
 		return nil
 	})
 	if err != nil {
 		return stableNativeOptions{}, err
+	}
+	if options.cache && !options.locked {
+		return stableNativeOptions{}, fmt.Errorf(`command %q requires --locked with --cache`, command)
 	}
 	return options, nil
 }

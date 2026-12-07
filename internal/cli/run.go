@@ -39,7 +39,7 @@ Usage:
   fairyc fetch --locked --offline
   fairyc source-bundle export <build/bundle.zip>
   fairyc source-bundle import <bundle.zip>
-  fairyc build [--release] [--locked]
+  fairyc build [--release] [--locked] [--cache]
   fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake]
   fairyc package [--locked] [--json]
   fairyc run [--release] [--locked] [-- <program-args...>]

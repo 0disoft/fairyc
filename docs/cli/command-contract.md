@@ -889,7 +889,8 @@ Go Stage 0 also accepts `fairyc check --locked --cache` on supported native host
 same lock and checks the current sources before reusing verified MIR under
 `build/fairyc-check-cache-v1`. Each cache format keeps up to 256 records and 64 MiB. You can delete
 the cache directory between checks. Unavailable, stale, or invalid entries fall back to normal
-checking with the same output and exit codes. `--cache` requires `--locked` and is specific to `check`.
+checking with the same output and exit codes. `--cache` requires `--locked`.
+The Go CLI also shares these cache entries with locked executable builds.
 
 Text-mode success is exactly `check ok: <instances> instance(s), <sources> source file(s), <functions>
 MIR function(s), lock <updated|unchanged|verified>`. The command freezes codes 0, 2, 3, 4, and 7 for
@@ -941,8 +942,9 @@ source, transport, native build/publication and package failures use codes
 
 ## Stable workspace build v1
 
-`fairyc build [--release] [--locked]` is the stable native build for the current workspace. It
-accepts no positional source, output path, target, compiler, linker, profile value, cache, JSON,
+`fairyc build [--release] [--locked [--cache]]` is the stable native build for the current workspace.
+The Go CLI takes `--cache` only with `--locked`. The command
+accepts no positional source, output path, target, compiler, linker, profile value, cache path, JSON,
 configuration flags, network, or stdin input. The validated root package name selects
 `build/<package-name>.exe` on Windows or `build/<package-name>` on Linux. Default mode uses the low-optimization development profile;
 `--release` selects the ordinary optimized profile without LTO.
@@ -975,10 +977,13 @@ stability does not promote the target's independent `emittable`, `conformant`, o
 status. Native compilation uses the bounded private runtime-object cache
 described in [ADR 0428](../adr/0428-native-runtime-object-reuse.md) and, for Windows release builds, the separate
 two-entry generated-unit cache in [ADR 0486](../adr/0486-bounded-windows-generated-unit-reuse.md).
-Package MIR and executables are not reused. Source checking, C emission, header preprocessing,
-linking and image inspection remain current. The OS user cache is separate from
-workspace outputs and may be written with `--locked`. Cache failure falls back
-to object compilation without changing stable output or exit codes.
+`build --locked --cache` verifies the lock, checks the current semantic inputs, and can reuse
+verified package MIR from `build/fairyc-check-cache-v1`, the same bounded cache as
+`check --locked --cache`. A missing or unusable entry uses normal compilation. The option can
+populate the cache and preserves the lock, output format, exit codes and artifact publication
+rules. C emission, header preprocessing, linking and image inspection continue to process the
+current build. The OS user cache is separate from workspace outputs and may be written with
+`--locked`. Failure of native object caching falls back to ordinary object compilation.
 
 ## Stable workspace run v4
 
@@ -1187,7 +1192,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc new <package-name> --uid <package-uid>` | Create one exact no-overwrite starter project below the current directory | Fairy C source only |
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
-| `fairyc build [--release] [--locked]` | Build or replace the current root package's one host executable | Yes |
+| `fairyc build [--release] [--locked [--cache]]` | Build or replace the current root package's one host executable | Yes |
 | `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--cmake]` | Build a header and host archive ZIP from explicit root-package functions, optionally with CMake metadata | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
