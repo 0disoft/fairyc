@@ -27,6 +27,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		Flags: []flagDefinition{
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
 			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"}, {Name: "--cmake"},
+			{Name: "--abi-nested-records"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -48,6 +49,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			options.release = true
 		case "--abi-records":
 			abi.Records = true
+		case "--abi-nested-records":
+			abi.NestedRecords = true
 		case "--cmake":
 			cmake = true
 		}
@@ -67,7 +70,11 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		}
 		return packageFailure(stderr, err)
 	}
-	program, code := checkWorkspaceMIR(workspace, workspaceCompilePolicy{stableDiagnostics: true}, "C static library ABI v1", stderr)
+	subset := "C static library ABI v1"
+	if abi.NestedRecords {
+		subset = "C static library ABI v2"
+	}
+	program, code := checkWorkspaceMIR(workspace, workspaceCompilePolicy{stableDiagnostics: true}, subset, stderr)
 	if code != ExitSuccess {
 		return code
 	}

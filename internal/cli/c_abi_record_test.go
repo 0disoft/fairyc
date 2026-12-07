@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -78,7 +79,73 @@ func TestCABIRecordSubset(t *testing.T) {
 	}
 }
 
+func cABINestedExports(prefix string) []cbackend.CABIExport {
+	return []cbackend.CABIExport{
+		{Function: prefix + "replace_words", Symbol: "fairy_nested_replace_words"},
+		{Function: prefix + "wrap", Symbol: "fairy_nested_wrap"},
+	}
+}
+
+func TestCABINestedRecordSubset(t *testing.T) {
+	root := cABICopyExample(t, "c_nested_record_library", "records")
+	var source strings.Builder
+	source.WriteString("module rejected;\n@repr(C) struct Level1 { u32 value; }\n")
+	for depth := 2; depth <= 9; depth++ {
+		fmt.Fprintf(&source, "@repr(C) struct Level%d { Level%d value; }\n", depth, depth-1)
+	}
+	source.WriteString(`fn Level8 within_limit(Level8 x) { return x; }
+fn Level9 too_deep(Level9 x) { return x; }
+@repr(C) struct ArrayLeaf { u8[4] values; }
+@repr(C) struct ArrayParent { ArrayLeaf leaf; }
+fn ArrayParent bad_leaf(ArrayParent x) { return x; }
+`)
+	writeTestSource(t, root, "src/rejected.fy", source.String())
+	program, prefix := cABIExampleProgram(t, root, "records")
+	for _, profile := range []cbackend.Profile{cbackend.Stage0Profile(), cbackend.Stage0WindowsMSVCProfile()} {
+		t.Run(string(profile.Target), func(t *testing.T) {
+			options := cbackend.CABILibraryOptions{NestedRecords: true}
+			exports := cABINestedExports(prefix)[1:]
+			library, err := cbackend.EmitCABILibraryWithOptions(program, exports, profile, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if library.ABI != cbackend.CABINestedRecordABI {
+				t.Fatalf("nested ABI: %q", library.ABI)
+			}
+			previous := -1
+			for _, name := range []string{"FairyWords", "FairySmall", "FairyEnvelope"} {
+				definition := "struct " + name + " {"
+				next := strings.Index(library.Header, definition)
+				if next <= previous || strings.Contains(library.Source, definition) {
+					t.Fatalf("invalid public definition of %s", name)
+				}
+				previous = next
+			}
+			if _, err := cbackend.EmitCABILibraryWithOptions(program, exports, profile, cbackend.CABILibraryOptions{Records: true}); err == nil {
+				t.Fatal("ABI v1 accepted nested records")
+			}
+			rejectedPrefix := strings.TrimSuffix(prefix, "records::") + "rejected::"
+			for _, name := range []string{"within_limit", "too_deep", "bad_leaf"} {
+				export := []cbackend.CABIExport{{Function: rejectedPrefix + name, Symbol: "fairy_" + name}}
+				_, err := cbackend.EmitCABILibraryWithOptions(program, export, profile, options)
+				if (err == nil) != (name == "within_limit") {
+					t.Errorf("%s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
 func TestCABIRecordIndependentConsumer(t *testing.T) {
+	testCABIRecordIndependentConsumer(t, "c_record_library", cABIRecordExports, cbackend.CABILibraryOptions{Records: true}, "C ABI record consumer passed\n")
+}
+
+func TestCABINestedRecordIndependentConsumer(t *testing.T) {
+	testCABIRecordIndependentConsumer(t, "c_nested_record_library", cABINestedExports, cbackend.CABILibraryOptions{NestedRecords: true}, "C ABI nested record consumer passed\n")
+}
+
+func testCABIRecordIndependentConsumer(t *testing.T, example string, exports func(string) []cbackend.CABIExport, options cbackend.CABILibraryOptions, expected string) {
+	t.Helper()
 	if os.Getenv("FAIRYC_RUN_C_ABI") == "" {
 		t.Skip("set FAIRYC_RUN_C_ABI to run the independent native C consumer")
 	}
@@ -87,9 +154,9 @@ func TestCABIRecordIndependentConsumer(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, _ := workspaceEmissionProfile(id)
-	root := cABICopyExample(t, "c_record_library", "records")
+	root := cABICopyExample(t, example, "records")
 	program, prefix := cABIExampleProgram(t, root, "records")
-	library, err := cbackend.EmitCABILibraryWithOptions(program, cABIRecordExports(prefix), profile, cbackend.CABILibraryOptions{Records: true})
+	library, err := cbackend.EmitCABILibraryWithOptions(program, exports(prefix), profile, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +166,7 @@ func TestCABIRecordIndependentConsumer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proveCABIConsumer(t, id, root, library.Header, name, data, "C ABI record consumer passed\n")
+			proveCABIConsumer(t, id, root, library.Header, name, data, expected)
 		})
 	}
 }

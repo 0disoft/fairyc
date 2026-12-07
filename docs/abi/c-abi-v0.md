@@ -481,12 +481,27 @@ caller together. The [C record library example](../../examples/c_record_library/
 links a C11 caller independently and exercises 8-, 16- and 24-byte records
 and signed and unsigned boundary values.
 
+### Opt-in nested record exports (ABI v2)
+
+`fairyc build-lib --abi-nested-records` enables ABI v2 for by-value
+exports. A record must be nonempty and use `@repr(C)`. Its fields must
+be fixed-width integers or records that follow the same rules. A flat
+record has depth one, and nesting is limited to eight levels.
+
+The header defines every required record in dependency order and includes
+size, alignment and offset assertions for each. The
+[nested record example](../../examples/c_nested_record_library/)
+shows parameter and return values exercised by an independent C caller
+on x86-64 Linux and x64 Windows. The default and `--abi-records` continue
+to emit ABI v1.
+
 ### CMake consumer bundle
 
 Add `--cmake` to `fairyc build-lib` to include `FairyCConfig.cmake` and
-`fairyc_library.json` next to the ABI v1 header and static archive. The
+`fairyc_library.json` next to the public header and static archive. The
 JSON schema is `fairyc.cmake-library-bundle/v1`. It records the target,
-the `fairyc.c-static-library-abi/v1` identifier, relative header and
+the `fairyc.c-static-library-abi/v1` or `fairyc.c-static-library-abi/v2`
+identifier, relative header and
 archive names, sorted C symbols, and whether the header exports records.
 
 Extract the ZIP together in any directory. An independent CMake project

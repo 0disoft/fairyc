@@ -303,7 +303,7 @@ the consumer compiler. Use an installed build tool for the CMake generator,
 for example Ninja with `CMAKE_GENERATOR=Ninja`.
 
 ```text
-go test ./internal/cli -run '^TestCABIInstalled(CMakeBundle|Bundle)$' -count=1
+go test ./internal/cli -run '^TestCABIInstalled(CMakeBundle|NestedCMakeBundle|Bundle)$' -count=1
 ```
 
 The check extracts the bundle to a relocated directory and builds and runs a

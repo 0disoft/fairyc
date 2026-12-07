@@ -40,7 +40,7 @@ Usage:
   fairyc source-bundle export <build/bundle.zip>
   fairyc source-bundle import <bundle.zip>
   fairyc build [--release] [--locked] [--cache]
-  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake]
+  fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake] [--abi-nested-records]
   fairyc package [--locked] [--json]
   fairyc run [--release] [--locked] [-- <program-args...>]
   fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1|2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]

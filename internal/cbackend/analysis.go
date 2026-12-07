@@ -80,7 +80,7 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 	}
 	var roots []int
 	if library {
-		roots, err = cABIAdditionalRoots(functions, additionalRoots)
+		roots, err = cABIAdditionalRoots(functions, additionalRoots, "C ABI "+cABIStaticLibraryVersion)
 	} else {
 		roots, err = privateApplicationRoots(functions, entry, additionalRoots)
 	}

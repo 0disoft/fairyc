@@ -21,6 +21,15 @@ import (
 )
 
 func TestCABIInstalledCMakeBundle(t *testing.T) {
+	testCABIInstalledCMakeBundle(t, false)
+}
+
+func TestCABIInstalledNestedCMakeBundle(t *testing.T) {
+	testCABIInstalledCMakeBundle(t, true)
+}
+
+func testCABIInstalledCMakeBundle(t *testing.T, nested bool) {
+	t.Helper()
 	compiler, cmake := os.Getenv("FAIRYC_RELEASE_COMPILER"), os.Getenv("FAIRYC_CMAKE")
 	if compiler == "" || cmake == "" {
 		t.Skip("set FAIRYC_RELEASE_COMPILER and FAIRYC_CMAKE to verify the installed CMake bundle")
@@ -29,13 +38,20 @@ func TestCABIInstalledCMakeBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := cABICopyExample(t, "c_record_library", "records")
+	example, mode := "c_record_library", "--abi-records"
+	exports, abi := cABIRecordExports("records::"), cbackend.CABIStaticLibraryABI
+	passed := "C ABI record consumer passed"
+	if nested {
+		example, mode = "c_nested_record_library", "--abi-nested-records"
+		exports, abi = cABINestedExports("records::"), cbackend.CABINestedRecordABI
+		passed = "C ABI nested record consumer passed"
+	}
+	root := cABICopyExample(t, example, "records")
 	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
 	}
-	exports := cABIRecordExports("records::")
 	slices.Reverse(exports)
-	args := []string{"build-lib", "--release", "--locked", "--abi-records"}
+	args := []string{"build-lib", "--release", "--locked", mode}
 	var symbols []string
 	for _, export := range exports {
 		args = append(args, "--export", export.Function+"="+export.Symbol)
@@ -88,7 +104,7 @@ func TestCABIInstalledCMakeBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := cABICMakeMetadata{
-		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: "fairyc.c-static-library-abi/v1",
+		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: abi,
 		Header: cbackend.CABIHeader, Archive: archiveName, Symbols: symbols, Records: true,
 	}
 	if !reflect.DeepEqual(metadata, want) {
@@ -157,7 +173,7 @@ add_custom_target(run_consumer COMMAND $<TARGET_FILE:consumer> DEPENDS consumer 
 				t.Fatalf("configure independent consumer: %v\n%s", err, output)
 			}
 			output, err = runCMake("--build", binaryDir, "--config", "Release", "--target", "run_consumer")
-			if err != nil || !strings.Contains(output, "C ABI record consumer passed") {
+			if err != nil || !strings.Contains(output, passed) {
 				t.Fatalf("build and run independent consumer: %v\n%s", err, output)
 			}
 		})

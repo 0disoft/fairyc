@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/target"
@@ -45,20 +46,21 @@ int fairyc_target_probe;
 		return nil, fmt.Errorf("unsupported CMake library target %q", id)
 	}
 	metadata, err := json.MarshalIndent(cABICMakeMetadata{
-		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: cbackend.CABIStaticLibraryABI,
+		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: library.ABI,
 		Header: cbackend.CABIHeader, Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
 	}, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	config := fmt.Sprintf(cABICMakeConfig, id, system, compiler, probe, archive, cbackend.CABIHeader)
+	version := strings.TrimPrefix(library.ABI, "fairyc.c-static-library-abi/")
+	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, cbackend.CABIHeader)
 	return []cABILibraryMember{
 		{cABICMakeConfigName, []byte(config)},
 		{cABICMakeMetadataName, append(metadata, '\n')},
 	}, nil
 }
 
-const cABICMakeConfig = `# Fairy C C static library ABI v1
+const cABICMakeConfig = `# Fairy C C static library ABI %s
 if(CMAKE_VERSION VERSION_LESS "3.25")
   set(FairyC_FOUND FALSE)
   set(FairyC_NOT_FOUND_MESSAGE "The Fairy C bundle requires CMake 3.25 or newer.")
