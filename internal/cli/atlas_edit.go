@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 
 	"github.com/0disoft/fairyc/internal/atlasmap"
 	"github.com/0disoft/fairyc/internal/semanticsnapshot"
@@ -66,7 +69,12 @@ func runAtlasEdit(arguments []string, root string, stdout, stderr io.Writer) int
 		return invocationError(stderr, "edit report exceeds output byte limit")
 	}
 	if apply {
-		if err := plan.Apply(); err != nil {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := plan.ApplyWithOptions(sourceedit.ApplyOptions{Context: ctx}); err != nil {
+			if plan.Report.Applied && errors.Is(err, context.Canceled) {
+				err = fmt.Errorf("edit published before interruption: %w", err)
+			}
 			return packageFailure(stderr, err)
 		}
 	}

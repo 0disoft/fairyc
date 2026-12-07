@@ -399,11 +399,12 @@ against their expected identities and bytes. Successful reports mark every
 entry as applied. The production graph lock still requires an ordinary check
 after applying changes.
 
-On a publication failure, the command attempts to restore earlier files in
-reverse order. Each restore checks that the destination still contains the
-published replacement and that the original backup passes verification. If
+On a publication failure or Ctrl+C observed before the final rename, the Go
+command attempts to restore earlier files in reverse order. Each restore checks
+that the destination still contains the published replacement and that the
+original backup passes verification. If
 restoration fails, the error identifies the journal in `.fairyc-edit.lock`
-and preserves the remaining original backups. After interruption, inspect the
+and preserves the remaining original backups. After abrupt termination, inspect the
 journal and compare current file hashes before manually restoring a backup or
 removing the edit lock. Application uses separate file renames. Readers can
 observe intermediate states, and process or power loss can require manual
@@ -455,7 +456,9 @@ not a serialized old plan; keep that input fixed between review and application.
 Apply acquires `.fairyc-edit.lock`, repeats local manifest/production-source/graph-lock fingerprints
 and candidate validation, writes/syncs a same-directory temporary, rechecks the closure and original
 file, then performs one opened-root rename. No delete-and-retry fallback is used. Ordinary staging
-errors clean temporaries/locks. Crash leftovers require inspection; hostile concurrent writers and
+errors clean temporaries/locks. A Ctrl+C during Go CLI apply requests cancellation and lets cleanup
+run. If the rename already succeeded, the error identifies the edit as published.
+Crash leftovers require inspection; hostile concurrent writers and
 physical-media durability are not guaranteed. Output or lock-cleanup errors can follow publication;
 inspect hashes before retrying. Keep `fairy.lock` unchanged and run ordinary `check` before locked
 build/run/test. Language/runtime/SDK/map schemas do not change. MCP never exposes apply.

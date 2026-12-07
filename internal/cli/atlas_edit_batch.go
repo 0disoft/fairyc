@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 
 	"github.com/0disoft/fairyc/internal/atlasmap"
 	"github.com/0disoft/fairyc/internal/sourceedit"
@@ -78,7 +80,9 @@ func runAtlasEditBatch(action string, args []string, root string, stdout, stderr
 		return invocationError(stderr, "edit batch report exceeds output byte limit")
 	}
 	if action == "apply-batch" {
-		if err := plan.ApplyWithOptions(); err != nil {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := plan.ApplyWithOptions(sourceedit.ApplyOptions{Context: ctx}); err != nil {
 			return packageFailure(stderr, err)
 		}
 		// Applied states encode as true, which is shorter than false.

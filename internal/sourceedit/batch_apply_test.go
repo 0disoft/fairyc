@@ -1,6 +1,7 @@
 package sourceedit
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,12 +13,16 @@ import (
 )
 
 func TestApplyBatchRestoresEarlierFilesOnPublicationFailure(t *testing.T) {
-	for _, failRollback := range []bool{false, true} {
-		name := "restore"
-		if failRollback {
-			name = "preserve recovery"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		cancel       bool
+		failRollback bool
+	}{
+		{name: "restore"},
+		{name: "preserve recovery", failRollback: true},
+		{name: "cancel after first publication", cancel: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			first := editApplyFixture(t)
 			const second = "module other;fn i32 helper(){return 2;}\n"
 			editFile(t, first.root, "src/other.fy", second)
@@ -34,24 +39,34 @@ func TestApplyBatchRestoresEarlierFilesOnPublicationFailure(t *testing.T) {
 			}
 			publishFailure := errors.New("injected publish failure")
 			rollbackFailure := errors.New("injected rollback failure")
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			wantErr, wantCalls := error(publishFailure), 3
+			if test.cancel {
+				wantErr, wantCalls = context.Canceled, 2
+			}
 			calls := 0
-			err = plan.ApplyWithOptions(ApplyOptions{Rename: func(root *os.Root, from, to string) error {
+			err = plan.ApplyWithOptions(ApplyOptions{Context: ctx, Rename: func(root *os.Root, from, to string) error {
 				calls++
-				if calls == 2 {
+				if calls == 2 && !test.cancel {
 					return publishFailure
 				}
-				if failRollback && calls == 3 {
+				if test.failRollback && calls == 3 {
 					return rollbackFailure
 				}
-				return root.Rename(from, to)
+				err := root.Rename(from, to)
+				if err == nil && test.cancel && calls == 1 {
+					cancel()
+				}
+				return err
 			}})
-			if !errors.Is(err, publishFailure) || errors.Is(err, rollbackFailure) != failRollback || calls != 3 ||
+			if !errors.Is(err, wantErr) || errors.Is(err, rollbackFailure) != test.failRollback || calls != wantCalls ||
 				plan.Report.Edits[0].Applied || plan.Report.Edits[1].Applied {
 				t.Fatalf("publication failure = %v, renames = %d", err, calls)
 			}
 			wantMain := first.before
 			lock := filepath.Join(first.root, editLock)
-			if failRollback {
+			if test.failRollback {
 				wantMain = first.after
 				checkBatchRecoveryJournal(t, first.root, err, map[string]batchRecoveryContents{
 					"src/main.fy":  {string(first.before), string(first.after)},
