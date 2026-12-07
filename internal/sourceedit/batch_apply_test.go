@@ -9,18 +9,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 func TestApplyBatchRestoresEarlierFilesOnPublicationFailure(t *testing.T) {
 	for _, test := range []struct {
-		name         string
-		cancel       bool
-		failRollback bool
+		name                  string
+		cancel                bool
+		failRollback          bool
+		modifyPublishedSource bool
 	}{
 		{name: "restore"},
 		{name: "preserve recovery", failRollback: true},
 		{name: "cancel after first publication", cancel: true},
+		{name: "preserve intervening edit", modifyPublishedSource: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			first := editApplyFixture(t)
@@ -39,16 +42,28 @@ func TestApplyBatchRestoresEarlierFilesOnPublicationFailure(t *testing.T) {
 			}
 			publishFailure := errors.New("injected publish failure")
 			rollbackFailure := errors.New("injected rollback failure")
+			interveningEdit := strings.Replace(string(first.after), "return 1", "return 9", 1)
+			if interveningEdit == string(first.after) {
+				t.Fatal("fixture must change the published source without changing its size")
+			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			wantErr, wantCalls := error(publishFailure), 3
 			if test.cancel {
 				wantErr, wantCalls = context.Canceled, 2
 			}
+			if test.modifyPublishedSource {
+				wantCalls = 2
+			}
 			calls := 0
 			err = plan.ApplyWithOptions(ApplyOptions{Context: ctx, Rename: func(root *os.Root, from, to string) error {
 				calls++
 				if calls == 2 && !test.cancel {
+					if test.modifyPublishedSource {
+						if err := root.WriteFile(filepath.FromSlash(first.path), []byte(interveningEdit), 0o600); err != nil {
+							t.Fatal(err)
+						}
+					}
 					return publishFailure
 				}
 				if test.failRollback && calls == 3 {
@@ -60,14 +75,19 @@ func TestApplyBatchRestoresEarlierFilesOnPublicationFailure(t *testing.T) {
 				}
 				return err
 			}})
-			if !errors.Is(err, wantErr) || errors.Is(err, rollbackFailure) != test.failRollback || calls != wantCalls ||
+			if !errors.Is(err, wantErr) || errors.Is(err, rollbackFailure) != test.failRollback ||
+				errors.Is(err, durablefile.ErrIdentityChanged) != test.modifyPublishedSource || calls != wantCalls ||
 				plan.Report.Edits[0].Applied || plan.Report.Edits[1].Applied {
 				t.Fatalf("publication failure = %v, renames = %d", err, calls)
 			}
 			wantMain := first.before
 			lock := filepath.Join(first.root, editLock)
-			if test.failRollback {
+			if test.modifyPublishedSource {
+				wantMain = []byte(interveningEdit)
+			} else if test.failRollback {
 				wantMain = first.after
+			}
+			if test.failRollback || test.modifyPublishedSource {
 				checkBatchRecoveryJournal(t, first.root, err, map[string]batchRecoveryContents{
 					"src/main.fy":  {string(first.before), string(first.after)},
 					"src/other.fy": {second, strings.Replace(second, "return 2", "return 3", 1)},
