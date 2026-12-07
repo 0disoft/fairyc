@@ -117,16 +117,27 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err != nil {
 		return fail(err)
 	}
-	temporary, err := os.MkdirTemp("", "fairyc-update-review-")
-	if err != nil {
-		return fail(err)
+	var stage *os.Root
+	var publication *registryReviewWorkspacePublication
+	if transfer != nil && transfer.workspaceOutput != "" {
+		publication, err = prepareRegistryReviewWorkspace(original, workspace, transfer.workspaceOutput)
+		if err != nil {
+			return fail(err)
+		}
+		defer publication.close()
+		stage = publication.stage
+	} else {
+		temporary, err := os.MkdirTemp("", "fairyc-update-review-")
+		if err != nil {
+			return fail(err)
+		}
+		defer os.RemoveAll(temporary)
+		stage, err = os.OpenRoot(temporary)
+		if err != nil {
+			return fail(err)
+		}
+		defer stage.Close()
 	}
-	defer os.RemoveAll(temporary)
-	stage, err := os.OpenRoot(temporary)
-	if err != nil {
-		return fail(err)
-	}
-	defer stage.Close()
 	newPlan, err := json.Marshal(proposal.Resolution.SourcePlan)
 	if err != nil {
 		return fail(err)
@@ -148,7 +159,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := packagesource.StageCachedReviewSources(ctx, original, cache, stage, proposal.Resolution.SourcePlan, manifest, updatedPaths, retainArchives); err != nil {
 		return fail(err)
 	}
-	candidate, err := workspaceloader.LoadWithSDKPin(temporary, currentLock.SDKPin)
+	candidate, err := workspaceloader.LoadWithSDKPin(stage.Name(), currentLock.SDKPin)
 	if err != nil {
 		return fail(err)
 	}
@@ -203,6 +214,11 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			}
 			if receipt != nil {
 				review = receipt
+			}
+		}
+		if publication != nil {
+			if err := publication.publish(ctx); err != nil {
+				return fail(err)
 			}
 		}
 	} else {

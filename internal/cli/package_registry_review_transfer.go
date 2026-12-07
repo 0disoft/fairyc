@@ -32,9 +32,10 @@ type registryReviewExportReceipt struct {
 }
 
 type registryReviewTransfer struct {
-	bundle packagesource.ReviewBundle
-	output string
-	replay *registryReviewEvidence
+	bundle          packagesource.ReviewBundle
+	output          string
+	workspaceOutput string
+	replay          *registryReviewEvidence
 }
 
 func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
@@ -53,8 +54,16 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		}
 		transfer.output = output
 	} else {
+		if len(args) == 5 && args[3] == "--workspace" {
+			output, err := validateBuildOutput(args[4])
+			if err != nil {
+				return invocationError(stderr, err.Error())
+			}
+			transfer.workspaceOutput = output
+			args = args[:3]
+		}
 		if len(args) != 3 {
-			return invocationError(stderr, command+" requires trust, a review ZIP and its SHA-256")
+			return invocationError(stderr, command+" requires trust, a review ZIP and its SHA-256, optionally followed by --workspace <build/directory>")
 		}
 		digest, err := hex.DecodeString(args[2])
 		if err != nil || len(digest) != sha256.Size || strings.ToLower(args[2]) != args[2] {
@@ -146,6 +155,9 @@ func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, s
 		return err
 	}
 	_, err = packagesource.ImportSourceBundle(ctx, stage, packagesource.ReviewBundleSources)
+	if err == nil && transfer.workspaceOutput != "" {
+		err = stage.Remove(packagesource.ReviewBundleSources)
+	}
 	return err
 }
 

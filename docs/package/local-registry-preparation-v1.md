@@ -161,6 +161,32 @@ candidate archives in their cache. Both commands operate offline in a
 temporary workspace and leave the baseline files, installed packages and
 cache unchanged.
 
+### Open the reviewed candidate as a separate workspace
+
+On Linux AMD64 or Windows AMD64, append `--workspace` to replay a review and
+publish the reviewed workspace at a new path under `build/`.
+
+```sh
+fairyc experimental registry-update-review-replay trust.json incoming/review.zip <sha256> --workspace build/reviewed
+cd build/reviewed
+fairyc fetch --locked --offline
+fairyc build --locked
+```
+
+The published directory contains the reviewed manifests, the `.fy` files
+loaded from each package's configured source directory, candidate `fairy.lock`,
+source plan, verified remote package trees, and their pinned archives under
+`build/package-sources/`. Replay uses the recipient's trust file and review ZIP
+from the original workspace. Separate test directories, local assets, build
+artifacts and repository metadata are outside the published workspace. A root with
+`fairy.linux.json` or `fairy.windows.json` is rejected for this option because
+those build inputs are outside the reviewed Fairy source snapshot.
+
+The destination must be absent and separate from existing packages and the
+archive cache. The final directory becomes visible after the reproduced
+report matches. The JSON report has the same shape and contents with either
+form of replay.
+
 ## Immutable local Git snapshots
 
 The repository must be its explicit worktree root and the commit a full lowercase

@@ -313,6 +313,8 @@ Use `registry-update-review-export` to publish a ZIP under `build/` with the
 signed evidence and verified candidate archives. Use
 `registry-update-review-replay` with the recipient's trust file and the
 independently obtained ZIP digest to reproduce the batch review offline.
+Append `--workspace <build/directory>` to publish the verified candidate as a
+separate workspace for `fetch --locked --offline` and `build --locked`.
 [Batch review transfer](../package/local-registry-preparation-v1.md#export-and-replay-a-batch-review-offline)
 
 ## Experimental explicit remote package preparation

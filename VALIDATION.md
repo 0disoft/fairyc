@@ -326,7 +326,7 @@ Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
 and run on Windows and Linux:
 
 ```text
-go test -mod=readonly -count=1 ./internal/cli -run '^(TestRegistryUpdateReview|TestReleaseInstalledRegistryUpdateReview)$'
+go test -mod=readonly -count=1 ./internal/cli -run '^(TestRegistryUpdateReview|TestReleaseInstalledRegistryUpdateReview|TestRegistryReviewWorkspacePromotionIsExclusive)$'
 ```
 
 The check compares both review commands with replay in a separate workspace
@@ -334,6 +334,9 @@ without a cache. It verifies the published digest, refusal to overwrite,
 recipient trust policy, mismatched baseline, changed ZIP, invalid source
 bundle and unreproducible report. It also checks that replay leaves the
 recipient's workspace intact.
+The installed CLI also publishes the replayed workspace, restores its remote
+packages from the local archive cache with `fetch --locked --offline`, runs a
+locked native build and executes the result.
 
 ## Local locked build cache check
 

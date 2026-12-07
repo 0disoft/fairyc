@@ -38,7 +38,7 @@ var commands = [...]usageLine{
 	goOnly(`experimental registry-update <trust.json> <catalog.json> <signature.json> <requests.json> <current-sources.json>`),
 	goOnly(`experimental registry-update-review [--batch] <trust.json> <catalog.json> <signature.json> <requests.json>`),
 	goOnly(`experimental registry-update-review-export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`),
-	goOnly(`experimental registry-update-review-replay <trust.json> <review.zip> <sha256>`),
+	goOnly(`experimental registry-update-review-replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`),
 	goOnly(`experimental git-snapshot <local-repository> <full-commit> <output.zip>`),
 	shared(`experimental atlas-edit replace-body --package-uid <root-uid> --symbol <symbol-id> --body-file <workspace-file> --expected-source-sha256 <hash> [--apply]`),
 	goOnly(`experimental atlas-edit preview-batch --package-uid <root-uid> --edit-file <workspace-file>`),

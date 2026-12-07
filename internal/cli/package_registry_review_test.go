@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
+	"github.com/0disoft/fairyc/internal/projectmanifest"
 )
 
 func TestRegistryUpdateReview(t *testing.T) {
@@ -307,7 +309,7 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	requireLockChanges(batchDoc, originalDoc, diff.AddedPackages, diff.AddedDependencies, next.Version)
 	requireLockChanges(originalDoc, batchDoc, diff.RemovedPackages, diff.RemovedDependencies, old.Version)
 	t.Run("offline bundle", func(t *testing.T) {
-		proveRegistryReviewTransfer(t, runAt, root, before, trust, batch)
+		proveRegistryReviewTransfer(t, runAt, root, before, trust, batch, compiler != "")
 	})
 	badOffsetArchive := packagesource.CachePath + "/" + badOffset.SHA256 + ".zip"
 	writeWorkspaceFile(t, root, badOffsetArchive, string(badOffsetSource))
@@ -327,7 +329,7 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	}
 }
 
-func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, before map[string][]byte, trust packagesource.RegistryTrust, batch publicCLIObservation) {
+func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, before map[string][]byte, trust packagesource.RegistryTrust, batch publicCLIObservation, installed bool) {
 	t.Helper()
 	const output = "build/review.zip"
 	export := []string{"experimental", "registry-update-review-export", "trust.json", "catalog.json", "signature.json", "requests.json", output}
@@ -413,7 +415,8 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	}
 	evidence.Review.Check += " changed"
 	bundle.Report = preparationJSON(t, evidence)
-	failReplay(writeBundle(bundle), "differs from the reproduced review")
+	badDigest := writeBundle(bundle)
+	failReplay(badDigest, "differs from the reproduced review")
 	writeWorkspaceFile(t, destination, input, string(data))
 	requirePublicCLIObservation(t, runAt(destination, replay...), batch)
 
@@ -422,6 +425,82 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	}
 	if _, err := os.Lstat(filepath.Join(destination, "build")); !os.IsNotExist(err) {
 		t.Fatalf("replay wrote a build directory: %v", err)
+	}
+	t.Run("buildable workspace", func(t *testing.T) {
+		if runtime.GOARCH != "amd64" || runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+			t.Skip("reviewed workspace publication requires native Windows or Linux AMD64")
+		}
+		publish := append(slices.Clone(replay), "--workspace", "build/reviewed")
+		candidate := filepath.Join(destination, "build", "reviewed")
+		writeBundle(bundle)
+		badReplay := slices.Clone(publish)
+		badReplay[len(replay)-1] = badDigest
+		if got := runAt(destination, badReplay...); got.status != ExitPackageFailure ||
+			got.stdout != "" || !strings.Contains(got.stderr, "differs from the reproduced review") {
+			t.Fatalf("unmatched review workspace: %+v", got)
+		}
+		if entries, err := os.ReadDir(filepath.Dir(candidate)); err != nil || len(entries) != 0 {
+			t.Fatalf("failed replay left a stage or candidate: %v, %v", entries, err)
+		}
+		writeWorkspaceFile(t, destination, input, string(data))
+		writeWorkspaceFile(t, destination, "unrelated.txt", "not part of the review")
+		writeWorkspaceFile(t, destination, "fairy.linux.json", `{}`)
+		if got := runAt(destination, publish...); got.status != ExitPackageFailure || !strings.Contains(got.stderr, "native project inputs") {
+			t.Fatalf("native configuration was silently dropped: %+v", got)
+		}
+		if err := os.Remove(filepath.Join(destination, "fairy.linux.json")); err != nil {
+			t.Fatal(err)
+		}
+		requirePublicCLIObservation(t, runAt(destination, publish...), batch)
+		var review registryBatchUpdateReview
+		if err := json.Unmarshal([]byte(batch.stdout), &review); err != nil {
+			t.Fatal(err)
+		}
+		lock := readSourceFixture(t, candidate, lockfile.FileName)
+		if fmt.Sprintf("%x", sha256.Sum256(lock)) != review.Lock.AfterSHA256 {
+			t.Fatal("candidate did not retain the reviewed lock")
+		}
+		for _, name := range []string{"trust.json", "unrelated.txt", input, packagesource.ReviewBundleSources} {
+			if _, err := os.Lstat(filepath.Join(candidate, filepath.FromSlash(name))); !os.IsNotExist(err) {
+				t.Fatalf("published unreviewed file %s: %v", name, err)
+			}
+		}
+		for _, name := range []string{"src/main.fy", "libs/local/fairy.toml", "libs/local/nested/src/local.fy"} {
+			if !bytes.Equal(readSourceFixture(t, candidate, name), before[name]) {
+				t.Fatalf("candidate changed checked local file %s", name)
+			}
+		}
+		if got := runAt(destination, publish...); got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "already exists") {
+			t.Fatalf("existing candidate was not refused: %+v", got)
+		}
+		// Move the installed packages aside so successful fetch proves the
+		// candidate contains usable cached archives, with no network fallback.
+		if err := os.Rename(filepath.Join(candidate, "vendor"), filepath.Join(candidate, "saved-vendor")); err != nil {
+			t.Fatal(err)
+		}
+		requirePublicCLIObservation(t, runAt(candidate, "fetch", "--locked", "--offline"), publicCLIObservation{
+			stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
+		})
+		if installed {
+			if got := runAt(candidate, "build", "--locked"); got.status != ExitSuccess || got.stderr != "" {
+				t.Fatalf("build candidate: %+v", got)
+			}
+			manifest, err := projectmanifest.Parse(readSourceFixture(t, candidate, projectmanifest.FileName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			executable := filepath.Join(candidate, "build", manifest.Package.Name)
+			if runtime.GOOS == "windows" {
+				executable += ".exe"
+			}
+			requirePublicCLIObservation(t, observePublicCLI(t, candidate, executable), publicCLIObservation{status: 45})
+		}
+		if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
+			t.Fatal("offline fetch or build modified the reviewed lock")
+		}
+	})
+	if _, err := os.Lstat(filepath.Join(destination, filepath.FromSlash(packagesource.CachePath))); !os.IsNotExist(err) {
+		t.Fatalf("publication wrote a cache in the recipient workspace: %v", err)
 	}
 	for name, contents := range before {
 		if !strings.HasPrefix(name, packagesource.CachePath+"/") && !bytes.Equal(readSourceFixture(t, destination, name), contents) {
