@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/0disoft/fairyc/internal/linuxbuild"
+	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -70,6 +71,12 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		objects[index] = fmt.Sprintf("part_%d.o", index)
 	}
 	flags := compilerArguments(profile, nil)
+	cache := newLinuxPartitionCache(toolchain, profile, flags, directory, parts.Header, generatedCount)
+	var reused []packagecache.Record
+	if cache != nil {
+		defer cache.close()
+		reused = make([]packagecache.Record, generatedCount)
+	}
 	stats.GOMAXPROCS = runtime.GOMAXPROCS(0)
 	stats.AvailableMemoryBytes = availableCompileMemory()
 	stats.Workers = min(len(sources), linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes))
@@ -78,7 +85,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 			err = &PartitionBuildError{Stats: stats, Err: err}
 		}
 	}()
-	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
+	compile := func(ctx context.Context, index int) error {
 		partName := fmt.Sprintf("part_%d.c", index)
 		sourceName := partName
 		args := append([]string(nil), flags...)
@@ -96,18 +103,54 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 			return err
 		}
 		return validateLinuxRuntimeObject(object)
+	}
+	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
+		if cache != nil && index < generatedCount {
+			available, record := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index])
+			if available {
+				reused[index] = record
+				return nil
+			}
+		}
+		return compile(ctx, index)
 	})
 	if err != nil {
 		return Artifact{}, err
 	}
+	var reusedIndexes []int
+	for index, record := range reused {
+		if len(record.Artifacts) != 0 {
+			reusedIndexes = append(reusedIndexes, index)
+		}
+	}
+	stats.GeneratedObjectHits = len(reusedIndexes)
+	stats.GeneratedObjectCompiles = generatedCount - stats.GeneratedObjectHits
 	if err := write("objects.rsp", strings.Join(objects, "\n")+"\n"); err != nil {
 		return Artifact{}, err
 	}
 	// These are already strict-compiled objects. C-only flags at link time can
 	// trigger Clang's unused-command-line-argument diagnostic.
 	args := []string{"@objects.rsp", "-o", "program"}
-	if err := runPartitionCommand(ctx, toolchain.Path, directory, args...); err != nil {
-		return Artifact{}, fmt.Errorf("link partitions: %w", err)
+	linkErr := runPartitionCommand(ctx, toolchain.Path, directory, args...)
+	if linkErr != nil && ctx.Err() == nil && len(reusedIndexes) != 0 {
+		// A bounded cache recovery uses the ordinary source build, preserving
+		// its diagnostics even when an otherwise valid ELF object cannot link.
+		err = compileParallel(ctx, stats.Workers, len(reusedIndexes), func(ctx context.Context, index int) error {
+			return compile(ctx, reusedIndexes[index])
+		})
+		if err != nil {
+			return Artifact{}, err
+		}
+		stats.GeneratedObjectCompiles += len(reusedIndexes)
+		linkErr = runPartitionCommand(ctx, toolchain.Path, directory, args...)
+		if linkErr == nil {
+			for _, index := range reusedIndexes {
+				cache.store.DeleteIfMatch(reused[index])
+			}
+		}
+	}
+	if linkErr != nil {
+		return Artifact{}, fmt.Errorf("link partitions: %w", linkErr)
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))
 	if err != nil {

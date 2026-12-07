@@ -18,6 +18,8 @@ type PartitionBuildStats struct {
 	GoHeapAllocAfterBytes    uint64
 	GoHeapReleasedAfterBytes uint64
 	MemoryPreparation        time.Duration
+	GeneratedObjectHits      int
+	GeneratedObjectCompiles  int
 }
 
 type PartitionBuildError struct {

@@ -52,9 +52,13 @@ type runtimeObjectIdentity struct {
 }
 
 func (identity runtimeObjectIdentity) key() packagecache.Key {
-	identity.Version = "fairyc.native-runtime-object/1"
-	identity.Host = runtime.GOOS + "/" + runtime.GOARCH
 	identity.Environment = canonicalRuntimeEnvironment(identity.Environment)
+	return identity.cacheKey("fairyc.native-runtime-object/1")
+}
+
+func (identity runtimeObjectIdentity) cacheKey(version string) packagecache.Key {
+	identity.Version = version
+	identity.Host = runtime.GOOS + "/" + runtime.GOARCH
 	encoded, _ := json.Marshal(identity)
 	return packagecache.Key(sha256.Sum256(encoded))
 }
