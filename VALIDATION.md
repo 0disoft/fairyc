@@ -331,6 +331,13 @@ The checks verify the shared MIR cache, executable output after private and
 public dependency edits, recovery when a cache record is damaged, and
 preservation of the previous executable on a stale lock.
 
+## Local editor project recheck
+
+Run `go test -mod=readonly -count=1 ./internal/languageserver ./internal/workspaceloader`
+on Windows and Linux. The editor regressions cover independent projects,
+overlapping source directories, disk changes missed by watchers, and
+publication of pending document versions after cancellation.
+
 ## Local release candidate checks
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the

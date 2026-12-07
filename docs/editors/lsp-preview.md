@@ -109,6 +109,14 @@ workspace rules. Source contents are overlaid in memory and receive fresh graph,
 digest and compilation identities. A file without a manifest receives
 single-file compiler analysis.
 
+An unsaved edit refreshes the edited project and other open projects whose
+resolved source directories can include that file. For an independent project
+with an established snapshot, diagnostics stay at their last published
+version until a recheck is needed. Before answering a query in a deferred
+project, the server validates its current project and files. Watched changes
+to source files, manifests and locks recheck open projects, including their SDK
+selections. A canceled recheck leaves the pending work available for recovery.
+
 When a project has a valid `fairy.lock`, the editor uses its bundled SDK pin.
 Unsaved source edits are analyzed with that SDK even if the edited source
 differs from the lock. A workspace with no SDK pin uses the default bundle.
@@ -170,8 +178,8 @@ Reused tokens, literal expansion, nodes and parser work count toward the
 same budget as a fresh parse. With no eligible checkpoint, the corresponding
 stage starts from the beginning. Each
 generation can retain an estimated 8 MiB of syntax and checkpoints, with a
-separate 16 MiB session limit. The server lowers fresh ASTs and rechecks the
-workspace after each change.
+separate 16 MiB session limit. Each affected project still goes through the
+ordinary semantic and MIR analysis path.
 Work is synchronous with cooperative cancellation of superseded requests and
 edits. Saved external changes are refreshed on watched-file notifications.
 

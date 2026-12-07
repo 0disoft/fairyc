@@ -21,6 +21,7 @@ type document struct {
 	View            *analysis
 	LastClean       *analysis
 	analysisEvicted bool
+	analysisRefresh bool
 	completionIndex *completionContextIndex
 	positionIndex   *positionIndex
 }
@@ -182,7 +183,10 @@ func (s *server) handle(m message) error {
 		d.rejectedVersion = 0
 		d.completionIndex = nil
 		d.positionIndex = nil
-		return s.recheck()
+		if s.analysisPending {
+			return s.recheckFocused(d.URI, false)
+		}
+		return s.recheckProjects(d.URI, false, d.Path)
 	case "textDocument/didSave":
 		return s.recheck()
 	case "workspace/didChangeWatchedFiles":
@@ -392,7 +396,7 @@ func (s *server) ensureAnalysis(d *document) error {
 	if s.analysisPending {
 		return s.recheckFocused(d.URI, false)
 	}
-	if d.analysisEvicted || d.View == nil {
+	if d.analysisRefresh || d.analysisEvicted || d.View == nil {
 		return s.recheckFocused(d.URI, true)
 	}
 	return nil
@@ -417,6 +421,10 @@ func (s *server) recheck() error {
 }
 
 func (s *server) recheckFocused(focusURI string, onlyFocus bool) error {
+	return s.recheckProjects(focusURI, onlyFocus, "")
+}
+
+func (s *server) recheckProjects(focusURI string, onlyFocus bool, changedPath string) error {
 	// A newer notification can cancel this analysis and then fail validation.
 	// Queries must recover it before reading views of older document contents.
 	s.analysisPending = true
@@ -485,6 +493,14 @@ func (s *server) recheckFocused(focusURI string, onlyFocus bool) error {
 	defer func() { s.analysisProtect = nil }()
 	for _, key := range groupKeys {
 		group := groups[key]
+		if changedPath != "" && key != focusGroup && !groupMayUseEdit(group.documents, group.root, changedPath) {
+			// An editor query must still notice disk changes missed by a
+			// client's file watcher before it uses this project's facts.
+			for _, d := range group.documents {
+				d.analysisRefresh = true
+			}
+			continue
+		}
 		view, err := s.analyzeContext(ctx, group.documents[0], group.root)
 		if err != nil {
 			return err
@@ -516,6 +532,23 @@ func (s *server) recheckFocused(focusURI string, onlyFocus bool) error {
 	return nil
 }
 
+func groupMayUseEdit(documents []*document, root, changedPath string) bool {
+	for _, d := range documents {
+		view := d.View
+		if view == nil || view.root != root {
+			return true
+		}
+		if root == "" {
+			if !view.standaloneValid || sameDocumentPath(d.Path, changedPath) {
+				return true
+			}
+		} else if view.snapshot == nil || view.snapshot.MayUseLocalSource(changedPath) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *server) setDocumentView(d *document, view *analysis) {
 	if d.LastClean != nil && (d.LastClean.root != view.root || view.unsynchronized) {
 		d.LastClean = nil
@@ -525,5 +558,6 @@ func (s *server) setDocumentView(d *document, view *analysis) {
 		d.LastClean = view
 	}
 	d.analysisEvicted = view.budgetExceeded
+	d.analysisRefresh = false
 }
 func internalDiagnostic(err error) string { return fmt.Sprintf("editor analysis: %v", err) }

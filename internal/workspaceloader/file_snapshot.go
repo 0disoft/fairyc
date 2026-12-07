@@ -39,6 +39,21 @@ func NewEditorFileSnapshot(workspace Workspace, overlays map[string][]byte, lock
 	return &FileSnapshot{workspace: workspace, lock: lock, lockPresent: present, overlays: overlayFingerprint(overlays)}
 }
 
+// MayUseLocalSource includes potential new overlays in the resolved local
+// source directories as well as files already present in the snapshot.
+func (snapshot *FileSnapshot) MayUseLocalSource(filename string) bool {
+	for _, pkg := range snapshot.workspace.Packages {
+		if pkg.SourceKind != SourceKindLocal {
+			continue
+		}
+		rel, err := filepath.Rel(pkg.SourceRoot, filename)
+		if err == nil && rel != "." && filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	return false
+}
+
 func CaptureFileSnapshot(ctx context.Context, workspace Workspace, overlays map[string][]byte) (*FileSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
