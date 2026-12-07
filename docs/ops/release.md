@@ -2,6 +2,23 @@
 
 ## Published Linux and Windows AMD64 release
 
+[v0.9.0](https://github.com/0disoft/fairyc/releases/tag/v0.9.0) contains the unsigned
+Go Stage 0 compiler and language server for Linux GNU AMD64 and Windows AMD64,
+built from `abbc8637afc9783a1f8d173459c81456c633048f`.
+
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `3bb94ec7675c3667a75032d2c01897e3c20a7e98c7436656f3e002e184815ebe`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `0438149c57c7e62a2b8bc30ef9118251c561c97571fe86b642e31fe0f058ec6f`.
+
+Follow the [installation smoke guide](#local-installation-smoke) and confirm
+`fairyc --release-version` and `fairyc-lsp --release-version` both report `v0.9.0`.
+For an existing `fairyc-language/20` project, keep its `fairy.lock` and run
+`fairyc check --locked` and `fairyc build --locked` from its workspace.
+[Release notes](v0.9.0-release-notes.md) · [Exact-revision CI](https://github.com/0disoft/fairyc/actions/runs/47792621342)
+
+### Historical v0.2.0 AMD64 release
+
 [v0.2.0](https://github.com/0disoft/fairyc/releases/tag/v0.2.0) contains the
 unsigned Go Stage 0 compiler and language server for Linux GNU AMD64 and
 Windows AMD64. Both packages were built with Go 1.27.1 from
@@ -127,8 +144,8 @@ tag and the Go version listed in the distribution notices. Run the first command
 on Windows and the second on the reference Linux system:
 
 ```text
-node tools/starter-smoke.mjs --package-local --release-version v0.2.0
-node tools/linux-release/pack.mjs --release-version v0.2.0
+node tools/starter-smoke.mjs --package-local --release-version <tag>
+node tools/linux-release/pack.mjs --release-version <tag>
 ```
 
 The compiler and language server must both report the intended tag through
@@ -143,7 +160,7 @@ extraction directory, expected release tag and full source commit. It leaves
 the packaging receipts and archives in place.
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.4.0 --revision <full-commit>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
 ```
 
 Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
@@ -178,7 +195,7 @@ gates below. Regression command: `node --test tools/windows-preview/verify.test.
 
 ## Local installation smoke
 
-Use a package from the [v0.2.0 AMD64 release](#published-linux-and-windows-amd64-release)
+Use a package from the [current AMD64 release](#published-linux-and-windows-amd64-release)
 or a source-built Go Stage 0 compiler with `fairyc doctor`. Run the smoke script
 from the repository root with Node.js and the host's native build tools. It runs
 the supplied compiler by absolute path, so the verification step needs no
@@ -205,6 +222,15 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) {
 }
 $install = Join-Path ([IO.Path]::GetTempPath()) ("fairyc-" + [guid]::NewGuid())
 Expand-Archive -LiteralPath $zip -DestinationPath $install
+foreach ($line in (Get-Content -LiteralPath (Join-Path $install 'SHA256SUMS.txt'))) {
+    if ($line -cnotmatch '^([0-9a-f]{64})  ([A-Za-z0-9_][A-Za-z0-9_.-]*)$') {
+        throw 'Invalid installed checksum entry'
+    }
+    $hash, $name = $Matches[1], $Matches[2]
+    if ((Get-FileHash -LiteralPath (Join-Path $install $name) -Algorithm SHA256).Hash -ne $hash) {
+        throw "Installed file SHA-256 mismatch: $name"
+    }
+}
 $fairyc = Join-Path $install 'fairyc.exe'
 node tools/starter-smoke.mjs --installed $fairyc
 ```

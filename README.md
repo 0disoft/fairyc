@@ -43,16 +43,10 @@ See [the installed C consumer checks](VALIDATION.md#local-release-candidate-chec
 
 ### Get the compiler
 
-[v0.2.0](https://github.com/0disoft/fairyc/releases/tag/v0.2.0) provides prebuilt
-compiler and language-server packages for Linux GNU AMD64 and Windows AMD64.
-
-- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
-- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256](https://github.com/0disoft/fairyc/releases/download/v0.2.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
-
-Verify the SHA-256 before extracting the unsigned archive, and keep the license
-files with the executables. Run `fairyc --release-version` to confirm the version.
-
-See the [release document](docs/ops/release.md) for the verified source revision and build evidence.
+Download the [current release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
+keep the license files with the executables, and run `fairyc --release-version`
+to confirm the installed version.
 
 The prebuilt executables run without Go or Bun. For source builds, follow the
 [Windows compiler build guide](DEVELOPMENT.md#building-the-windows-compiler-binary).
