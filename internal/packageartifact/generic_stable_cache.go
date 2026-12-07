@@ -128,6 +128,11 @@ func (cache *GenericStableCache) put(key packagecache.GenericKey, hash moduleint
 	return nil
 }
 
+// MayContain is an availability hint for callers that require every package.
+func (cache *GenericStableCache) MayContain(key packagecache.GenericKey) bool {
+	return cache.store.MayContain(stableDiskAddress(cache.schema(), key))
+}
+
 func (cache *GenericStableCache) Get(key packagecache.GenericKey, hash moduleinterface.GenericHash, expectedPackage packagegraph.InstanceID, expectedCoordinate packagegraph.CoordinateID) GenericStableLookup {
 	if cache == nil || cache.store == nil {
 		return GenericStableLookup{Status: LookupRejected, Reason: "generic stable cache is not initialized"}

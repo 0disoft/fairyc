@@ -72,8 +72,23 @@ func NewGenericSessionWithCapabilities(configuration Configuration, limits gener
 			return nil, fmt.Errorf("generic workspace cannot combine memory and persistent cache policies")
 		}
 		persistent := configuration.Persistent
-		if _, err := buildidentity.Parse(persistent.CompilerBuild); err != nil {
-			return nil, fmt.Errorf("generic persistent cache requires an exact compiler executable identity: %w", err)
+		encode := func(identity string) string {
+			encoded := strings.Join([]string{artifacts.family, identity, artifacts.version, packagecache.DiskRecordVersion}, ";")
+			if capabilities.SDKTemplates() {
+				encoded += ":sdk-owned-storage-v1"
+			}
+			return encoded
+		}
+		if persistent.ResolveCompilerBuild == nil {
+			if _, err := buildidentity.Parse(persistent.CompilerBuild); err != nil {
+				return nil, fmt.Errorf("generic persistent cache requires an exact compiler executable identity: %w", err)
+			}
+			session.keys.compilerBuild = encode(persistent.CompilerBuild)
+		} else {
+			if persistent.CompilerBuild != "" {
+				return nil, fmt.Errorf("persistent cache requires one compiler build identity source")
+			}
+			session.keys.resolveBuild = persistent.deferredBuildIdentity(encode)
 		}
 		if persistent.RootBoundary == nil {
 			session.stableCache, err = artifacts.newDisk(persistent.Root, persistent.Limits, configuration.MaxArtifactBytes)
@@ -83,10 +98,10 @@ func NewGenericSessionWithCapabilities(configuration Configuration, limits gener
 		if err != nil {
 			return nil, err
 		}
-		session.keys.compilerBuild = strings.Join([]string{artifacts.family, persistent.CompilerBuild, artifacts.version, packagecache.DiskRecordVersion}, ";")
+		session.keys.skipIncomplete = persistent.SkipIncompleteLookups
 		session.storage = StorageDisk
 	}
-	if capabilities.SDKTemplates() {
+	if configuration.Persistent == nil && capabilities.SDKTemplates() {
 		session.keys.compilerBuild += ":sdk-owned-storage-v1"
 	}
 	return session, nil
@@ -155,6 +170,11 @@ func (session *GenericSession) CheckContext(ctx context.Context, workspace works
 		return Result{}, err
 	}
 	base, err := session.keys.packageInputs(metadata, analysis.OrdinaryInterfaces, bodies, owners, inline)
+	if errors.Is(err, errPersistentBuildIdentity) {
+		compiled, lowerErr := session.lower(ctx, analysis.Analysis, policy.Capabilities)
+		report.Lowered = compiled.Verified
+		return Result{Compiler: compiled, Cache: report}, lowerErr
+	}
 	if err != nil {
 		return Result{}, err
 	}

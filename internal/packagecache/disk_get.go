@@ -15,6 +15,16 @@ var errDiskGenerationCorrupt = errors.New("package cache generation is corrupt")
 // Any other verified generation count is a miss, never a selection by order.
 const diskHitGenerationCount = 1
 
+// MayContain reports whether a key directory could hold a generation. A
+// positive result still requires Get, including its validation and repair.
+func (store *DiskStore) MayContain(key Key) bool {
+	if store == nil || store.root == nil {
+		return false
+	}
+	_, err := store.root.Lstat(store.keyDirectoryName(key))
+	return !errors.Is(err, os.ErrNotExist)
+}
+
 // DiskGetOptions supplies per-lookup I/O and Go's cancellation signal. Nil fields
 // retain the opened root and Background. Callbacks use root-relative paths and
 // must preserve the corresponding host operation's semantics. Only the built-in

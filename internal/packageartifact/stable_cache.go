@@ -153,6 +153,11 @@ func (cache *StableCache) put(key packagecache.Key, publicInterface moduleinterf
 	return nil
 }
 
+// MayContain is an availability hint for callers that require every package.
+func (cache *StableCache) MayContain(key packagecache.Key) bool {
+	return cache.store.MayContain(key)
+}
+
 // Get returns only a stable compilation for the exact expected interface, package instance, and
 // contract-state body hash. Every record-derived semantic rejection quarantines only the complete
 // generation that produced it.

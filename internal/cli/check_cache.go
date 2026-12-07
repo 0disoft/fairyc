@@ -35,21 +35,19 @@ func checkWorkspaceFromCache(workspace workspaceloader.Workspace) (workspacecomp
 	if info, err := root.Lstat("build"); (err == nil && !info.IsDir()) || (err != nil && !os.IsNotExist(err)) {
 		return workspacecompiler.Result{}, false
 	}
-	identity, err := buildidentity.Current()
-	if err != nil {
-		return workspacecompiler.Result{}, false
-	}
-	session, err := openWorkspaceCacheSession(root, identity, workspaceCacheOptions{
+	session, err := openWorkspaceCacheSession(root, workspaceCacheOptions{
 		target: id, cacheDirectory: checkCachePath,
 		cacheEntries: 256, cacheBytes: 64 << 20, maxRecordBytes: 8 << 20,
 		maxArtifactBytes: 2 << 20, tempMaxAge: 24 * time.Hour,
+	}, workspacecompiler.PersistentConfiguration{
+		ResolveCompilerBuild: buildidentity.Current, SkipIncompleteLookups: true,
 	})
 	if err != nil {
 		return workspacecompiler.Result{}, false
 	}
 	result, checkErr := session.Check(workspace)
-	closeErr := session.Close()
-	return result, checkErr == nil && closeErr == nil
+	_ = session.Close() // Cache cleanup cannot invalidate a finished compilation.
+	return result, checkErr == nil
 }
 
 func checkCacheOverlapsSources(workspace workspaceloader.Workspace) bool {

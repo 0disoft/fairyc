@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/0disoft/fairyc/internal/buildidentity"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/contractstatemir"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -42,13 +43,16 @@ const (
 const maxCompilerBuildIdentityBytes = 512
 
 // PersistentConfiguration opts one Session into cross-process stable package-compilation reuse.
-// CompilerBuild must identify the exact compiler build; using a release family or moving label is
-// unsafe.
+// A caller may supply the exact CompilerBuild or defer hashing its executable
+// through ResolveCompilerBuild. SkipIncompleteLookups trades verified partial
+// hit counts for avoiding artifact reads when the complete set cannot exist.
 type PersistentConfiguration struct {
-	Root          string
-	RootBoundary  *os.Root
-	Limits        packagecache.DiskLimits
-	CompilerBuild string
+	Root                  string
+	RootBoundary          *os.Root
+	Limits                packagecache.DiskLimits
+	CompilerBuild         string
+	ResolveCompilerBuild  func() (buildidentity.Identity, error)
+	SkipIncompleteLookups bool
 }
 
 // Configuration supplies the explicit target, artifact bound, and exactly one cache policy.
@@ -69,6 +73,7 @@ type Report struct {
 	Hits               int
 	Misses             int
 	Rejected           int
+	Uninspected        int
 	Stored             int
 	StoreSkipped       int
 	StoreFailed        int
@@ -89,6 +94,8 @@ type Session struct {
 	cache           *packageartifact.Cache
 	stableCache     *packageartifact.StableCache
 	compilerBuild   string
+	resolveBuild    func() (string, error)
+	skipIncomplete  bool
 	storage         string
 	target          target.Spec
 	standardLibrary packagegraph.InstanceID
@@ -110,6 +117,8 @@ func NewSession(configuration Configuration) (*Session, error) {
 	var stableCache *packageartifact.StableCache
 	var err error
 	compilerBuild := ""
+	var resolveBuild func() (string, error)
+	skipIncomplete := false
 	storage := StorageMemory
 	if configuration.Persistent == nil {
 		processCache, err = packageartifact.NewCache(configuration.Cache, configuration.MaxArtifactBytes)
@@ -121,8 +130,21 @@ func NewSession(configuration Configuration) (*Session, error) {
 		if configuration.Cache != (packagecache.Limits{}) {
 			return nil, fmt.Errorf("workspace compiler cannot combine memory and persistent cache policies")
 		}
-		if configuration.Persistent.CompilerBuild == "" || !utf8.ValidString(configuration.Persistent.CompilerBuild) || len(configuration.Persistent.CompilerBuild) > maxCompilerBuildIdentityBytes {
-			return nil, fmt.Errorf("persistent cache compiler build identity must be 1..%d bytes of valid UTF-8", maxCompilerBuildIdentityBytes)
+		persistent := configuration.Persistent
+		encode := func(identity string) string {
+			return strings.Join([]string{compilerStableEncoding, identity, packageartifact.StableCompilationVersion,
+				packageartifact.StableArtifactVersion, contractstatemir.StableStateBodyVersion, packagecache.DiskRecordVersion}, ";")
+		}
+		if persistent.ResolveCompilerBuild == nil {
+			if persistent.CompilerBuild == "" || !utf8.ValidString(persistent.CompilerBuild) || len(persistent.CompilerBuild) > maxCompilerBuildIdentityBytes {
+				return nil, fmt.Errorf("persistent cache compiler build identity must be 1..%d bytes of valid UTF-8", maxCompilerBuildIdentityBytes)
+			}
+			compilerBuild = encode(persistent.CompilerBuild)
+		} else {
+			if persistent.CompilerBuild != "" {
+				return nil, fmt.Errorf("persistent cache requires one compiler build identity source")
+			}
+			resolveBuild = persistent.deferredBuildIdentity(encode)
 		}
 		if configuration.Persistent.RootBoundary == nil {
 			stableCache, err = packageartifact.NewStableCache(configuration.Persistent.Root, configuration.Persistent.Limits, configuration.MaxArtifactBytes)
@@ -132,14 +154,7 @@ func NewSession(configuration Configuration) (*Session, error) {
 		if err != nil {
 			return nil, err
 		}
-		compilerBuild = strings.Join([]string{
-			compilerStableEncoding,
-			configuration.Persistent.CompilerBuild,
-			packageartifact.StableCompilationVersion,
-			packageartifact.StableArtifactVersion,
-			contractstatemir.StableStateBodyVersion,
-			packagecache.DiskRecordVersion,
-		}, ";")
+		skipIncomplete = persistent.SkipIncompleteLookups
 		storage = StorageDisk
 	}
 	standardLibrary, err := standardLibraryInstance()
@@ -151,6 +166,7 @@ func NewSession(configuration Configuration) (*Session, error) {
 	}
 	return &Session{
 		cache: processCache, stableCache: stableCache, compilerBuild: compilerBuild, storage: storage,
+		resolveBuild: resolveBuild, skipIncomplete: skipIncomplete,
 		target: targetSpec, standardLibrary: standardLibrary,
 		analyze: compiler.AnalyzePackagesContext,
 		lower:   compiler.LowerAnalyzedContext,
@@ -231,6 +247,11 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 		return Result{}, err
 	}
 	keys, err := session.packageKeys(metadata, interfaces, bodies, owners, inline)
+	if errors.Is(err, errPersistentBuildIdentity) {
+		compiled, lowerErr := session.lower(ctx, analysis)
+		report.Lowered = compiled.Verified
+		return Result{Compiler: compiled, Cache: report}, lowerErr
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -327,9 +348,12 @@ func (session *Session) PersistentStats() (packageartifact.StableCacheStats, err
 }
 
 func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report) (Result, error) {
-	hits := make([]packageartifact.StableLookup, 0, len(owners))
-	allHit := true
-	for _, packageID := range owners {
+	lookupOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete, &report)
+	if err != nil {
+		return Result{}, err
+	}
+	hits := make([]packageartifact.StableLookup, 0, len(lookupOwners))
+	for _, packageID := range lookupOwners {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
@@ -348,15 +372,13 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			hits = append(hits, lookup)
 		case packageartifact.LookupMiss:
 			report.Misses++
-			allHit = false
 		case packageartifact.LookupRejected:
 			report.Rejected++
-			allHit = false
 		default:
 			return Result{}, fmt.Errorf("workspace compiler persistent cache returned unknown status %q", lookup.Status)
 		}
 	}
-	if allHit {
+	if len(hits) == len(owners) {
 		program, stateTransactions, reassemblyErr := rebindPersistentCompilations(
 			hits, analysis.Semantic.HIR, coordinates, bodies, owners,
 		)
@@ -511,6 +533,14 @@ func (session *Session) packageKeys(metadata []workspaceloader.SemanticPackage, 
 }
 
 func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, inline ...map[hir.PackageID]inlinebody.Hash) (map[hir.PackageID]packagecache.Inputs, error) {
+	compilerBuild := session.compilerBuild
+	if session.resolveBuild != nil {
+		var err error
+		compilerBuild, err = session.resolveBuild()
+		if err != nil {
+			return nil, err
+		}
+	}
 	byID := make(map[hir.PackageID]workspaceloader.SemanticPackage, len(metadata))
 	standardLibrary, runtimeABI := session.standardLibrary, sdkstdlib.RuntimeABI
 	for _, loaded := range metadata {
@@ -554,7 +584,7 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 			return nil, err
 		}
 		result[packageID] = packagecache.Inputs{
-			CompilerBuild:    session.compilerBuild,
+			CompilerBuild:    compilerBuild,
 			LanguageRevision: sdkstdlib.LanguageRevision, MIRVersion: mircodec.MIRVersion,
 			TargetSchema: session.target.SchemaVersion, ABIProfile: abiProfile(session.target),
 			ToolchainFingerprint: toolchainIdentity, Backend: backendIdentity,

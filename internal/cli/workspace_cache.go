@@ -93,7 +93,7 @@ func runWorkspaceCacheCheck(arguments []string, sourceRoot string, stdout, stder
 		return packageFailure(stderr, fmt.Errorf("open workspace filesystem boundary: %w", err))
 	}
 	defer workspaceRoot.Close()
-	session, err := openWorkspaceCacheSession(workspaceRoot, compilerBuild, options)
+	session, err := openWorkspaceCacheSession(workspaceRoot, options, workspacecompiler.PersistentConfiguration{CompilerBuild: compilerBuild.String()})
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("initialize persistent workspace cache: %w", err))
 	}
@@ -143,18 +143,17 @@ func runWorkspaceCacheCheck(arguments []string, sourceRoot string, stdout, stder
 	return ExitSuccess
 }
 
-func openWorkspaceCacheSession(root *os.Root, compilerBuild buildidentity.Identity, options workspaceCacheOptions) (*workspacecompiler.SourceSession, error) {
+func openWorkspaceCacheSession(root *os.Root, options workspaceCacheOptions, persistent workspacecompiler.PersistentConfiguration) (*workspacecompiler.SourceSession, error) {
+	persistent.Root = filepath.FromSlash(options.cacheDirectory)
+	persistent.RootBoundary = root
+	persistent.Limits = packagecache.DiskLimits{
+		MaxEntries: options.cacheEntries, MaxBytes: options.cacheBytes,
+		MaxRecordBytes: options.maxRecordBytes, TempMaxAge: options.tempMaxAge,
+	}
 	return workspacecompiler.NewSourceSession(workspacecompiler.Configuration{
 		Target:           options.target,
 		MaxArtifactBytes: options.maxArtifactBytes,
-		Persistent: &workspacecompiler.PersistentConfiguration{
-			Root: filepath.FromSlash(options.cacheDirectory), RootBoundary: root,
-			Limits: packagecache.DiskLimits{
-				MaxEntries: options.cacheEntries, MaxBytes: options.cacheBytes,
-				MaxRecordBytes: options.maxRecordBytes, TempMaxAge: options.tempMaxAge,
-			},
-			CompilerBuild: compilerBuild.String(),
-		},
+		Persistent:       &persistent,
 	})
 }
 

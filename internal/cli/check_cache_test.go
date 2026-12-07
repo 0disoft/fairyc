@@ -86,8 +86,8 @@ func TestStableLockedCheckCache(t *testing.T) {
 	}
 
 	for _, step := range []struct {
-		source string
-		hits   int
+		source      string
+		uninspected int
 	}{
 		{"module answer; pub fn i32 value() { return 43; }", 1},
 		{"module answer; pub fn i32 value() { return 43; } pub fn i32 extra() { return 1; }", 0},
@@ -98,7 +98,7 @@ func TestStableLockedCheckCache(t *testing.T) {
 			t.Fatal(stderr)
 		}
 		report := cacheReport()
-		if report.Hits != step.hits || report.Misses != 2-step.hits || !report.Lowered {
+		if report.Hits != 0 || report.Uninspected != step.uninspected || report.Misses != 2-step.uninspected || !report.Lowered {
 			t.Fatalf("dependency edit invalidated the wrong set: %+v", report)
 		}
 		sameCheck(ExitSuccess)

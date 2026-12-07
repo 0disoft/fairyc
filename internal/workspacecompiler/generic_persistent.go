@@ -15,10 +15,13 @@ import (
 )
 
 func (session *GenericSession) checkGenericPersistent(ctx context.Context, analysis compiler.GenericAnalysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, owners []hir.PackageID, keys map[hir.PackageID]packagecache.GenericKey, report Report, capabilities admission.Capabilities) (Result, error) {
+	lookupOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.keys.skipIncomplete, &report)
+	if err != nil {
+		return Result{}, err
+	}
 	var artifacts []packageartifact.StableArtifact
 	var hits []packageartifact.GenericStableLookup
-	allHit := true
-	for _, id := range owners {
+	for _, id := range lookupOwners {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
@@ -30,15 +33,13 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 			hits = append(hits, lookup)
 		case packageartifact.LookupMiss:
 			report.Misses++
-			allHit = false
 		case packageartifact.LookupRejected:
 			report.Rejected++
-			allHit = false
 		default:
 			return Result{}, fmt.Errorf("unknown generic persistent lookup status")
 		}
 	}
-	if allHit {
+	if len(hits) == len(owners) {
 		functionCount := uint64(0)
 		maxSymbols := uint64(^uint(0) >> 1)
 		for _, artifact := range artifacts {
