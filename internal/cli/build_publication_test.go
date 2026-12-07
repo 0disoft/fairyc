@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -19,7 +21,7 @@ func TestBuildPublicationCleanupPreservesPromotedOutput(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			directory := t.TempDir()
-			local := filepath.FromSlash("build/app.exe")
+			local := "app.exe"
 			contents := []byte("complete image")
 			want := bytes.Clone(contents)
 			cleanupErr := errors.New("staging deletion denied")
@@ -47,7 +49,7 @@ func TestBuildPublicationCleanupPreservesPromotedOutput(t *testing.T) {
 			if !errors.Is(err, cleanupErr) {
 				t.Fatalf("lost cleanup failure: %v", err)
 			}
-			got, readErr := os.ReadFile(filepath.Join(directory, local))
+			got, readErr := os.ReadFile(filepath.Join(directory, "build", local))
 			if readErr != nil || !bytes.Equal(got, want) || finalRemovals != 0 {
 				t.Fatalf("published output deleted: got=%q want=%q removals=%d error=%v", got, want, finalRemovals, readErr)
 			}
@@ -69,7 +71,7 @@ func TestBuildPublicationPersistentCleanupFailureRetainsImage(t *testing.T) {
 	err := publishBuildArtifactWithOptions(directory, "build/app.exe", contents, false, buildPublicationOptions{
 		CreateStaging: fixedBuildStaging,
 		Remove: func(_ *os.Root, name string) error {
-			if name != filepath.Join("build", ".fairyc-fixture.tmp") {
+			if name != ".fairyc-fixture.tmp" {
 				t.Fatalf("cleanup targeted final output: %q", name)
 			}
 			removals++
@@ -90,7 +92,7 @@ func TestBuildPublicationPersistentCleanupFailureRetainsImage(t *testing.T) {
 func TestBuildPublicationReportsCleanupFailureBeforePromotion(t *testing.T) {
 	directory := t.TempDir()
 	promotionErr := errors.New("promotion denied")
-	staging := filepath.Join("build", ".fairyc-fixture.tmp")
+	staging := ".fairyc-fixture.tmp"
 	err := publishBuildArtifactWithOptions(directory, "build/app.exe", []byte("image"), false, buildPublicationOptions{
 		CreateStaging: fixedBuildStaging,
 		Promote:       func(*os.Root, string, string, bool) error { return promotionErr },
@@ -104,11 +106,50 @@ func TestBuildPublicationReportsCleanupFailureBeforePromotion(t *testing.T) {
 	if !errors.Is(err, promotionErr) || !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), filepath.Base(staging)) {
 		t.Fatalf("missing promotion or staging cleanup failure: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(directory, staging)); err != nil {
+	if _, err := os.Stat(filepath.Join(directory, "build", staging)); err != nil {
 		t.Fatalf("retained staging file: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(directory, "build", "app.exe")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("unexpected final output: %v", err)
+	}
+}
+
+func TestBuildPublicationRejectsLinkedOutputDirectories(t *testing.T) {
+	for _, linkedDirectory := range []string{"build", "build/nested"} {
+		t.Run(linkedDirectory, func(t *testing.T) {
+			workspace := t.TempDir()
+			link := filepath.Join(workspace, filepath.FromSlash(linkedDirectory))
+			if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			otherDirectory, err := os.MkdirTemp(workspace, "other-")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if runtime.GOOS == "windows" {
+				cmd := exec.CommandContext(t.Context(), "cmd.exe", "/c", "mklink", "/J", link, otherDirectory)
+				if output, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("create test junction: %v %s", err, output)
+				}
+			} else if err := os.Symlink(otherDirectory, link); err != nil {
+				t.Fatal(err)
+			}
+			output := "build/nested/app.exe"
+			for _, replace := range []bool{false, true} {
+				err := publishBuildArtifactWithOptions(workspace, output, []byte("fixture"), replace, buildPublicationOptions{
+					CreateStaging: func(*os.Root, string) (string, *os.File, error) {
+						t.Fatal("reached staging for a linked output directory")
+						return "", nil, nil
+					},
+				})
+				if err == nil || !strings.Contains(err.Error(), "must be a directory without links") {
+					t.Fatalf("replace=%v: missing linked directory rejection: %v", replace, err)
+				}
+			}
+			if entries, err := os.ReadDir(otherDirectory); err != nil || len(entries) != 0 {
+				t.Fatalf("linked directory contents changed: %v %v", entries, err)
+			}
+		})
 	}
 }
 
