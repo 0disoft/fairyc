@@ -32,6 +32,9 @@ go test -p 1 -mod=readonly -count=1 -v ./internal/cli ./internal/languageserver 
   of each compiled program. Lock creation and refresh, process startup, and
   program execution are outside the timers. Retained MIR cache bytes are
   measured separately, after a successful `check --locked --cache`.
+  Set `FAIRYC_LOCAL_BUILD_CACHE=1` in addition to `FAIRYC_LOCAL_BASELINE=1`
+  to run the same build phases with the v0.11.0 MIR cache policy. Leave it
+  unset to measure the default. The `mir_cache` field identifies the policy.
 - `TestLocalEditDiagnosticBaseline` keeps one or two independent projects
   open and changes the same source file 40 times per configuration. Samples
   time the server's entire change handler through diagnostic publication,
@@ -57,3 +60,31 @@ validated 15 native executables and 80 versioned diagnostic publications.
 Other local builds were active during these observations. The Windows
 diagnostic samples varied by orders of magnitude. Rerun on an idle host
 before using latency ratios to evaluate an optimization.
+
+## v0.11.0 comparison
+
+The editor probe alternated the v0.10.0 server and the changed server three
+times on each host. The table reports the median of three p95 values, with
+40 edits in each run. The one-root control also varied, so these timings
+describe the local runs rather than an isolated production effect.
+
+| Host | One root, before → after | Two roots, before → after |
+| --- | ---: | ---: |
+| Windows/MSVC | 21.44 → 13.91 ms | 25.87 → 19.65 ms |
+| WSL/GCC | 8.27 → 5.80 ms | 9.55 → 5.37 ms |
+
+The build probe uses the same two-package executable and runs five
+independent sequences per cache setting. Its warm, unchanged-build
+preparation time includes reading the lock, analyzing current input, and
+emitting C. With the cache enabled it also includes hashing the test
+executable and validating the cache. The cache tests separately verify that
+a warm cache reuses MIR without lowering.
+
+| Host | Warm preparation, default → cached | Warm C compile/link, default → cached |
+| --- | ---: | ---: |
+| Windows/MSVC | 8.72 → 159.01 ms | 650.78 → 1,318.46 ms |
+| WSL/GCC | 9.95 → 79.18 ms | 1,018.97 → 362.30 ms |
+
+Cache validation cost more than fresh lowering for this small workspace.
+Native phase times also varied between runs. Use a representative workload
+before deciding whether persistent reuse saves build time.

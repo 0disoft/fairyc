@@ -22,7 +22,8 @@ func TestLocalWorkspaceBuildBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := workspaceCompilePolicy{stableDiagnostics: true, overlapRuntimePreprocessing: true}
+	useCache := os.Getenv("FAIRYC_LOCAL_BUILD_CACHE") == "1"
+	policy := workspaceCompilePolicy{stableDiagnostics: true, reuseCheckedMIR: useCache, overlapRuntimePreprocessing: true}
 	type sample struct {
 		Sequence      int    `json:"sequence"`
 		Stage         string `json:"stage"`
@@ -73,7 +74,7 @@ func TestLocalWorkspaceBuildBaseline(t *testing.T) {
 			samples = append(samples, sample{sequence, stage, prepared.Sub(start).Nanoseconds(),
 				compiledAt.Sub(prepared).Nanoseconds(), published.Sub(compiledAt).Nanoseconds(), len(compiled.artifact.Bytes)})
 		}
-		// Cache size belongs to locked check on this revision, separately from build.
+		// Measure the shared cache after check for either build policy.
 		check("--locked", "--cache")
 		var size int64
 		if err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(checkCachePath)), func(_ string, entry fs.DirEntry, err error) error {
@@ -94,9 +95,10 @@ func TestLocalWorkspaceBuildBaseline(t *testing.T) {
 		Schema     string   `json:"schema"`
 		Host       string   `json:"host"`
 		Go         string   `json:"go"`
+		MIRCache   bool     `json:"mir_cache"`
 		Samples    []sample `json:"samples"`
 		CacheSizes []int64  `json:"check_cache_bytes"`
-	}{"fairyc.local-workspace-build-baseline/v1", runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), samples, cacheSizes}
+	}{"fairyc.local-workspace-build-baseline/v1", runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), useCache, samples, cacheSizes}
 	data, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)
