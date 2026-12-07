@@ -1,6 +1,7 @@
 package languageserver
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,10 +36,16 @@ func documentDiskPath(path string) string {
 	if spelling == path {
 		return path
 	}
-	original, originalErr := os.Lstat(path)
-	onDisk, diskErr := os.Lstat(spelling)
-	if originalErr != nil || diskErr != nil || !os.SameFile(original, onDisk) {
-		return path
+	// A new source may have no directory entry yet. Compare its deepest
+	// existing ancestor so the loader and the unsaved overlay agree on casing.
+	for originalPath, diskPath := path, spelling; ; originalPath, diskPath = filepath.Dir(originalPath), filepath.Dir(diskPath) {
+		original, originalErr := os.Lstat(originalPath)
+		onDisk, diskErr := os.Lstat(diskPath)
+		if originalErr == nil && diskErr == nil && os.SameFile(original, onDisk) {
+			return spelling
+		}
+		if !errors.Is(originalErr, os.ErrNotExist) || !errors.Is(diskErr, os.ErrNotExist) || filepath.Dir(originalPath) == originalPath {
+			return path
+		}
 	}
-	return spelling
 }
