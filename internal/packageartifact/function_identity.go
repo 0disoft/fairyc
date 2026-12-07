@@ -307,7 +307,7 @@ func logicalFunctionName(name string, owner hir.PackageID) (string, error) {
 		}
 		return name, nil
 	}
-	prefix := "$p" + strconv.FormatUint(uint64(owner), 10) + "::"
+	prefix := hir.QualifiedModulePath(owner, "")
 	if !strings.HasPrefix(name, prefix) || len(name) == len(prefix) {
 		return "", fmt.Errorf("function %q does not match owner package %d", name, owner)
 	}
@@ -398,7 +398,7 @@ func writeStableType(output *strings.Builder, value hir.Type, coordinates map[hi
 
 // Leaf nominal types keep the original direct projection without a builder.
 func stableNominalType(value hir.Type, coordinates map[hir.PackageID]packagegraph.CoordinateID) (string, error) {
-	packageID, logicalName, ok := nominalTypeParts(value)
+	packageID, logicalName, ok := hir.NominalTypeNameParts(value, hir.DefaultPackage)
 	if !ok {
 		return "", fmt.Errorf("unsupported canonical type %q", value)
 	}
@@ -512,25 +512,6 @@ func rebindStableTypeBase(value string, resolve packageResolver) (hir.Type, erro
 	}
 	logicalName := value[separator+3:]
 	return hir.ParseType(hir.QualifiedModulePath(binding.id, logicalName)), nil
-}
-
-func nominalTypeParts(value hir.Type) (hir.PackageID, string, bool) {
-	text := value.String()
-	if strings.HasPrefix(text, "$p") {
-		separator := strings.Index(text, "::")
-		if separator <= 2 || separator+2 >= len(text) {
-			return 0, "", false
-		}
-		parsed, err := strconv.ParseUint(text[2:separator], 10, 32)
-		if err != nil || parsed == 0 {
-			return 0, "", false
-		}
-		return hir.PackageID(parsed), text[separator+2:], true
-	}
-	if !strings.Contains(text, "::") {
-		return 0, "", false
-	}
-	return hir.DefaultPackage, text, true
 }
 
 func builtinType(value hir.Type) bool {

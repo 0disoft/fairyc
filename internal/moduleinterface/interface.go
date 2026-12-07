@@ -397,7 +397,7 @@ func stableType(value hir.Type, packageID hir.PackageID, coordinates map[hir.Pac
 		return "Result<" + stableSuccess + ", " + stableFailure + ">", nil
 	}
 
-	typePackage, name, ok := userTypeParts(value, packageID)
+	typePackage, name, ok := hir.NominalTypeNameParts(value, packageID)
 	if !ok {
 		return "", fmt.Errorf("unsupported canonical type %q", value)
 	}
@@ -412,25 +412,6 @@ func stableType(value hir.Type, packageID hir.PackageID, coordinates map[hir.Pac
 		return "", fmt.Errorf("type %q references package %d without PackageCoordinateId", value, typePackage)
 	}
 	return "dep[" + coordinate.String() + "]::" + name, nil
-}
-
-func userTypeParts(value hir.Type, current hir.PackageID) (hir.PackageID, string, bool) {
-	text := value.String()
-	if strings.HasPrefix(text, "$p") {
-		separator := strings.Index(text, "::")
-		if separator <= 2 || separator+2 >= len(text) {
-			return 0, "", false
-		}
-		parsed, err := strconv.ParseUint(text[2:separator], 10, 32)
-		if err != nil || parsed == 0 {
-			return 0, "", false
-		}
-		return hir.PackageID(parsed), text[separator+2:], true
-	}
-	if !strings.Contains(text, "::") {
-		return 0, "", false
-	}
-	return current, text, true
 }
 
 func builtinType(value hir.Type) bool {

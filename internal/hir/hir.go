@@ -292,6 +292,27 @@ func QualifiedModulePath(packageID PackageID, modulePath string) string {
 	return "$p" + strconv.FormatUint(uint64(packageID), 10) + "::" + modulePath
 }
 
+// NominalTypeNameParts separates a module-qualified type name and its build-local package.
+// defaultPackage supplies the package when the name has no private package prefix.
+func NominalTypeNameParts(value Type, defaultPackage PackageID) (PackageID, string, bool) {
+	text := value.String()
+	if strings.HasPrefix(text, "$p") {
+		separator := strings.Index(text, "::")
+		if separator <= 2 || separator+2 >= len(text) {
+			return 0, "", false
+		}
+		parsed, err := strconv.ParseUint(text[2:separator], 10, 32)
+		if err != nil || parsed == 0 {
+			return 0, "", false
+		}
+		return PackageID(parsed), text[separator+2:], true
+	}
+	if !strings.Contains(text, "::") {
+		return 0, "", false
+	}
+	return defaultPackage, text, true
+}
+
 // QualifiedSourcePath returns one compiler-private source identity. The original path remains
 // recoverable by the package input owner; this prevents equal package-local paths from collapsing
 // build-local spans before a public diagnostic path-mapping contract exists.

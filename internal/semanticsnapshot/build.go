@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -710,7 +709,7 @@ func normalizeType(value hir.Type, metadata map[hir.PackageID]packageMetadata) (
 		right, err := normalizeType(failure, metadata)
 		return TypeRef{Kind: TypeResult, Arguments: []TypeRef{left, right}}, err
 	}
-	packageID, logicalName, ok := nominalTypeParts(value)
+	packageID, logicalName, ok := hir.NominalTypeNameParts(value, hir.DefaultPackage)
 	if !ok {
 		return TypeRef{}, fmt.Errorf("semantic snapshot cannot normalize type %q", value)
 	}
@@ -724,25 +723,6 @@ func normalizeType(value hir.Type, metadata map[hir.PackageID]packageMetadata) (
 		}
 	}
 	return TypeRef{Kind: TypeNominal, Name: logicalName, PackageCoordinate: packageInfo.coord}, nil
-}
-
-func nominalTypeParts(value hir.Type) (hir.PackageID, string, bool) {
-	text := value.String()
-	if strings.HasPrefix(text, "$p") {
-		separator := strings.Index(text, "::")
-		if separator <= 2 || separator+2 >= len(text) {
-			return 0, "", false
-		}
-		parsed, err := strconv.ParseUint(text[2:separator], 10, 32)
-		if err != nil || parsed == 0 {
-			return 0, "", false
-		}
-		return hir.PackageID(parsed), text[separator+2:], true
-	}
-	if !strings.Contains(text, "::") {
-		return 0, "", false
-	}
-	return hir.DefaultPackage, text, true
 }
 
 func builtinType(value hir.Type) bool {

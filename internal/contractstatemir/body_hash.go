@@ -444,7 +444,7 @@ func stableStateBodyType(value hir.Type, coordinates map[hir.PackageID]packagegr
 		}
 		return "Result<" + stableSuccess + ", " + stableFailure + ">", nil
 	}
-	packageID, logicalName, ok := stateBodyNominalTypeParts(value)
+	packageID, logicalName, ok := hir.NominalTypeNameParts(value, hir.DefaultPackage)
 	if !ok || !validStateBodyLogicalName(logicalName) {
 		return "", fmt.Errorf("unsupported canonical type %q", value)
 	}
@@ -466,25 +466,6 @@ func validStateBodyLogicalName(value string) bool {
 		}
 	}
 	return true
-}
-
-func stateBodyNominalTypeParts(value hir.Type) (hir.PackageID, string, bool) {
-	text := value.String()
-	if strings.HasPrefix(text, "$p") {
-		separator := strings.Index(text, "::")
-		if separator <= 2 || separator+2 >= len(text) {
-			return 0, "", false
-		}
-		parsed, err := strconv.ParseUint(text[2:separator], 10, 32)
-		if err != nil || parsed == 0 {
-			return 0, "", false
-		}
-		return hir.PackageID(parsed), text[separator+2:], true
-	}
-	if !strings.Contains(text, "::") {
-		return 0, "", false
-	}
-	return hir.DefaultPackage, text, true
 }
 
 func stateBodyBuiltinType(value hir.Type) bool {
