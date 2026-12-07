@@ -18,6 +18,7 @@ const (
 	CABIHeader               = "fairyc_exports.h"
 	CABIStaticLibraryABI     = "fairyc.c-static-library-abi/" + cABIStaticLibraryVersion
 	CABINestedRecordABI      = "fairyc.c-static-library-abi/v2"
+	CABIByteArrayRecordABI   = "fairyc.c-static-library-abi/v3"
 	maxCABINestedRecordDepth = 8
 )
 
@@ -45,12 +46,25 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 type CABILibraryOptions struct {
 	Records       bool
 	NestedRecords bool
+	ByteArrays    bool
+}
+
+func (options CABILibraryOptions) Version() string {
+	if options.ByteArrays {
+		return "v3"
+	}
+	if options.NestedRecords {
+		return "v2"
+	}
+	return cABIStaticLibraryVersion
 }
 
 func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions) (CABILibrary, error) {
-	version, abi := cABIStaticLibraryVersion, CABIStaticLibraryABI
+	version := options.Version()
+	if options.ByteArrays {
+		options.NestedRecords = true
+	}
 	if options.NestedRecords {
-		version, abi = "v2", CABINestedRecordABI
 		options.Records = true
 	}
 	label := "C ABI " + version
@@ -110,6 +124,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	allowed := "fixed-width integers"
 	if options.NestedRecords {
 		allowed += fmt.Sprintf(" or @repr(C) records of fixed-width integers or other such records (depth at most %d)", maxCABINestedRecordDepth)
+		if options.ByteArrays {
+			allowed += fmt.Sprintf(", allowing u8[1..%d] fields", hir.MaxExecutableFixedArrayElements)
+		}
 	} else if options.Records {
 		allowed += " or flat @repr(C) records of fixed-width integers"
 	}
@@ -171,7 +188,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	header := fmt.Sprintf("/* Fairy C static library ABI %s */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
 		version, guard, guard, extraIncludes, body)
 	return CABILibrary{
-		ABI: abi, Header: header, Source: e.output.String(), ExportedSymbols: symbols, HasRecordExports: len(publicRecords) != 0,
+		ABI: "fairyc.c-static-library-abi/" + version, Header: header, Source: e.output.String(), ExportedSymbols: symbols, HasRecordExports: len(publicRecords) != 0,
 	}, nil
 }
 
@@ -191,6 +208,9 @@ func (plan *emissionAnalysis) cABIRecordDepths(options CABILibraryOptions) map[h
 			if _, ok := cABIFixedInteger(field.Type); ok {
 				continue
 			}
+			if options.ByteArrays && cABIByteArray(field.Type) {
+				continue
+			}
 			nested := depths[field.Type]
 			if !options.NestedRecords || nested == 0 {
 				depth = 0
@@ -203,6 +223,11 @@ func (plan *emissionAnalysis) cABIRecordDepths(options CABILibraryOptions) map[h
 		}
 	}
 	return depths
+}
+
+func cABIByteArray(typ hir.Type) bool {
+	element, length, ok := hir.FixedArrayParts(typ)
+	return ok && element == hir.TypeU8 && hir.ExecutableFixedArrayShape(element, length)
 }
 
 func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string) (string, error) {
@@ -282,8 +307,11 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 				continue
 			}
 			if options.Records {
-				if recordDepths[typ] > 0 {
+				if recordDepths[typ] > 0 || options.ByteArrays && cABIByteArray(typ) {
 					continue
+				}
+				if options.ByteArrays {
+					return fmt.Errorf("%s requires fixed-width integer, byte array or supported @repr(C) record locals in %q", label, fn.Name)
 				}
 				if options.NestedRecords {
 					return fmt.Errorf("%s requires scalar or @repr(C) integer record locals of depth at most %d in %q", label, maxCABINestedRecordDepth, fn.Name)
@@ -308,6 +336,11 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 					continue
 				case mir.OperationStructConstruct, mir.OperationFieldRead:
 					if options.Records {
+						continue
+					}
+				case mir.OperationArrayConstruct, mir.OperationArrayLength, mir.OperationArrayIndexCheck,
+					mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationFieldStore:
+					if options.ByteArrays {
 						continue
 					}
 				}

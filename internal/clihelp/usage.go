@@ -25,7 +25,7 @@ var commands = [...]usageLine{
 	goOnly(`source-bundle export <build/bundle.zip>`),
 	goOnly(`source-bundle import <bundle.zip>`),
 	variant(nativeSynopsis("build", true), nativeSynopsis("build", false)),
-	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake] [--abi-nested-records]`),
+	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake] [--abi-nested-records] [--abi-byte-arrays]`),
 	shared(`package [--locked] [--json]`),
 	shared(nativeSynopsis("run", true)),
 	variant(testNativeStart+" [--jobs <1|2>]"+testNativeEnd, testNativeStart+testNativeEnd),

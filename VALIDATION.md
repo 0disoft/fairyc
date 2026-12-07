@@ -300,10 +300,11 @@ Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
 and `FAIRYC_CMAKE` to the CMake 3.25 or newer executable. On Windows use an
 x64 MSVC CMake configuration. On Linux set `CC=gcc` or `CC=clang` to select
 the consumer compiler. Use an installed build tool for the CMake generator,
-for example Ninja with `CMAKE_GENERATOR=Ninja`.
+for example Ninja with `CMAKE_GENERATOR=Ninja`. Set `FAIRYC_RUN_C_ABI=1`
+to include the separate direct C11 and C17 callers.
 
 ```text
-go test ./internal/cli -run '^TestCABIInstalled(CMakeBundle|NestedCMakeBundle|Bundle)$' -count=1
+go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|Bundle)|ByteArrayRecords)$' -count=1
 ```
 
 The check extracts the bundle to a relocated directory and builds and runs a

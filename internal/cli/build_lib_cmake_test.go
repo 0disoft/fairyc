@@ -21,14 +21,21 @@ import (
 )
 
 func TestCABIInstalledCMakeBundle(t *testing.T) {
-	testCABIInstalledCMakeBundle(t, false)
+	testCABIInstalledCMakeBundle(t, "c_record_library", "--abi-records", cbackend.CABIStaticLibraryABI,
+		"C ABI record consumer passed", cABIRecordExports("records::"))
 }
 
 func TestCABIInstalledNestedCMakeBundle(t *testing.T) {
-	testCABIInstalledCMakeBundle(t, true)
+	testCABIInstalledCMakeBundle(t, "c_nested_record_library", "--abi-nested-records", cbackend.CABINestedRecordABI,
+		"C ABI nested record consumer passed", cABINestedExports("records::"))
 }
 
-func testCABIInstalledCMakeBundle(t *testing.T, nested bool) {
+func TestCABIInstalledByteArrayCMakeBundle(t *testing.T) {
+	testCABIInstalledCMakeBundle(t, "c_byte_array_library", "--abi-byte-arrays", cbackend.CABIByteArrayRecordABI,
+		"C ABI byte array consumer passed", cABIByteArrayExports("records::"))
+}
+
+func testCABIInstalledCMakeBundle(t *testing.T, example, mode, abi, passed string, exports []cbackend.CABIExport) {
 	t.Helper()
 	compiler, cmake := os.Getenv("FAIRYC_RELEASE_COMPILER"), os.Getenv("FAIRYC_CMAKE")
 	if compiler == "" || cmake == "" {
@@ -37,14 +44,6 @@ func testCABIInstalledCMakeBundle(t *testing.T, nested bool) {
 	id, err := cdriver.HostNativeTarget()
 	if err != nil {
 		t.Fatal(err)
-	}
-	example, mode := "c_record_library", "--abi-records"
-	exports, abi := cABIRecordExports("records::"), cbackend.CABIStaticLibraryABI
-	passed := "C ABI record consumer passed"
-	if nested {
-		example, mode = "c_nested_record_library", "--abi-nested-records"
-		exports, abi = cABINestedExports("records::"), cbackend.CABINestedRecordABI
-		passed = "C ABI nested record consumer passed"
 	}
 	root := cABICopyExample(t, example, "records")
 	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {

@@ -141,6 +141,11 @@ func TestCABIIndependentConsumer(t *testing.T) {
 
 func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName string, data []byte, want string) {
 	t.Helper()
+	proveCABIConsumerMode(t, id, root, header, archiveName, data, want, cdriver.C11ConsumerMode)
+}
+
+func proveCABIConsumerMode(t *testing.T, id target.ID, root, header, archiveName string, data []byte, want string, mode cdriver.ConsumerMode) {
+	t.Helper()
 	dir := t.TempDir()
 	consumer, err := os.ReadFile(filepath.Join(root, "consumer.c"))
 	if err != nil {
@@ -160,7 +165,7 @@ func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName str
 			t.Fatal(err)
 		}
 		compiler, env, executable = tc.Path, tc.Environment, "consumer.exe"
-		args = []string{"/nologo", "/std:c11", "/W4", "/WX", "/MT", "consumer.c", archiveName, "/Fe:" + executable}
+		args = []string{"/nologo", "/std:" + string(mode), "/W4", "/WX", "/MT", "consumer.c", archiveName, "/Fe:" + executable}
 	} else {
 		name := os.Getenv("FAIRYC_C_ABI_CONSUMER_CC")
 		if name == "" {
@@ -171,7 +176,7 @@ func proveCABIConsumer(t *testing.T, id target.ID, root, header, archiveName str
 			t.Fatal(err)
 		}
 		compiler, executable = tc.Path, "consumer"
-		args = []string{"-std=c11", "-Wall", "-Wextra", "-Werror", "consumer.c", archiveName, "-o", executable}
+		args = []string{"-std=" + string(mode), "-Wall", "-Wextra", "-Werror", "consumer.c", archiveName, "-o", executable}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()

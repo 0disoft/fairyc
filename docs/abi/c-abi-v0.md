@@ -495,13 +495,23 @@ shows parameter and return values exercised by an independent C caller
 on x86-64 Linux and x64 Windows. The default and `--abi-records` continue
 to emit ABI v1.
 
+### Opt-in byte array record exports (ABI v3)
+
+`fairyc build-lib --abi-byte-arrays` selects ABI v3. It accepts the ABI v2
+record fields and fixed `u8[N]` members with `1 <= N <= 4096`. The header
+declares each byte array as a `uint8_t` C array and checks the containing
+record's size, alignment and offsets. Callers pass and return the enclosing
+record by value. Bare array parameters and results, arrays with other element
+types, and the other exclusions of ABI v2 remain outside this contract.
+The [byte array library example](../../examples/c_byte_array_library/) uses
+both a small identifier and a larger digest through an independent C caller.
+
 ### CMake consumer bundle
 
 Add `--cmake` to `fairyc build-lib` to include `FairyCConfig.cmake` and
 `fairyc_library.json` next to the public header and static archive. The
 JSON schema is `fairyc.cmake-library-bundle/v1`. It records the target,
-the `fairyc.c-static-library-abi/v1` or `fairyc.c-static-library-abi/v2`
-identifier, relative header and
+the ABI identifier (`fairyc.c-static-library-abi/v1`, `/v2`, or `/v3`), relative header and
 archive names, sorted C symbols, and whether the header exports records.
 
 Extract the ZIP together in any directory. An independent CMake project
