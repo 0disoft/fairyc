@@ -109,7 +109,10 @@ func TestCABIInstalledCMakeBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := t.TempDir()
-	writeTestSource(t, project, "consumer.c", string(consumer))
+	writeTestSource(t, project, "consumer.c", `#if !defined(__STDC_VERSION__) || __STDC_VERSION__ != FAIRYC_EXPECTED_C_VERSION
+#error CMake did not select the requested ISO C standard
+#endif
+`+string(consumer))
 	writeTestSource(t, project, "CMakeLists.txt", `cmake_minimum_required(VERSION 3.25)
 project(IndependentConsumer LANGUAGES C)
 if(DEFINED FAIRYC_TEST_FLAGS)
@@ -122,6 +125,10 @@ find_package(FairyC CONFIG REQUIRED PATHS "${FAIRYC_PACKAGE_DIR}" NO_DEFAULT_PAT
 find_package(FairyC CONFIG REQUIRED PATHS "${FAIRYC_PACKAGE_DIR}" NO_DEFAULT_PATH)
 add_executable(consumer consumer.c)
 target_link_libraries(consumer PRIVATE FairyC::Exports)
+if(DEFINED FAIRYC_TEST_C_STANDARD)
+  set_target_properties(consumer PROPERTIES C_STANDARD "${FAIRYC_TEST_C_STANDARD}" C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  target_compile_definitions(consumer PRIVATE FAIRYC_EXPECTED_C_VERSION=${FAIRYC_TEST_C_VERSION}L)
+endif()
 if(MSVC)
   set_property(TARGET consumer PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
 endif()
@@ -142,13 +149,18 @@ add_custom_target(run_consumer COMMAND $<TARGET_FILE:consumer> DEPENDS consumer 
 		output, err := runCMake(append(args, flags...)...)
 		return binaryDir, output, err
 	}
-	binaryDir, output, err := configure("native")
-	if err != nil {
-		t.Fatalf("configure independent consumer: %v\n%s", err, output)
-	}
-	output, err = runCMake("--build", binaryDir, "--config", "Release", "--target", "run_consumer")
-	if err != nil || !strings.Contains(output, "C ABI record consumer passed") {
-		t.Fatalf("build and run independent consumer: %v\n%s", err, output)
+	for _, standard := range []struct{ level, macro string }{{"11", "201112"}, {"17", "201710"}} {
+		t.Run("c"+standard.level, func(t *testing.T) {
+			binaryDir, output, err := configure("c"+standard.level,
+				"-DFAIRYC_TEST_C_STANDARD="+standard.level, "-DFAIRYC_TEST_C_VERSION="+standard.macro)
+			if err != nil {
+				t.Fatalf("configure independent consumer: %v\n%s", err, output)
+			}
+			output, err = runCMake("--build", binaryDir, "--config", "Release", "--target", "run_consumer")
+			if err != nil || !strings.Contains(output, "C ABI record consumer passed") {
+				t.Fatalf("build and run independent consumer: %v\n%s", err, output)
+			}
+		})
 	}
 	for _, tc := range []struct{ name, flag string }{
 		{"wrong-system", "-DFAIRYC_TEST_WRONG_SYSTEM=ON"},

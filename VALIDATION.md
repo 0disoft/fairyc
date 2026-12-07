@@ -306,25 +306,29 @@ for example Ninja with `CMAKE_GENERATOR=Ninja`.
 go test ./internal/cli -run '^TestCABIInstalled(CMakeBundle|Bundle)$' -count=1
 ```
 
-The check extracts the bundle to a relocated directory, configures a separate
-C project, builds and runs the record consumer, and verifies that mismatched
-targets fail during configuration. It also exercises the default two-file ZIP.
+The check extracts the bundle to a relocated directory and builds and runs a
+separate record consumer in ISO C11 and ISO C17 modes. The consumer checks
+the compiler's reported standard for each build. Mismatched system and
+compiler targets must fail during configuration. The test also compares the
+header with the default two-file ZIP.
 
 ## Local release candidate checks
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
 same clean commit. Verify both SHA-256 sidecars and the seven file hashes in
 each fresh extraction. From the matching source checkout, run the complete
-local check with Node.js, Go and Python available on the validation machine:
+local check with Node.js, Go, Python, CMake 3.25 or newer and a working native
+CMake generator. Set `FAIRYC_CMAKE` if CMake is outside PATH:
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version v0.7.0 --revision <full-commit>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
 ```
 
 The command verifies the extracted file hashes, compiler revision, both
 release stamps and LSP startup and shutdown. It runs the installation smoke,
 the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Manager, separately
-compiled scalar and record C consumers, offline restoration, source bundle
+compiled scalar and record C consumers, the relocated CMake consumer in C11
+and C17, offline restoration, source bundle
 round-tripping, and signed update review. It also runs the source-level LSP
 regression for SDK selection across unsaved edits and the full Packet Ledger
 corpus in both build profiles. Each Go regression has its own timeout and

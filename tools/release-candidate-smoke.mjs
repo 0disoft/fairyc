@@ -21,6 +21,7 @@ const install = realpathSync(installed);
 const extension = windows ? '.exe' : '';
 const compiler = 'fairyc' + extension;
 const server = 'fairyc-lsp' + extension;
+const cmake = process.env.FAIRYC_CMAKE || 'cmake';
 const manifest = 'SHA256SUMS.txt';
 const files = [compiler, server, 'README.txt', 'LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt'];
 assert.deepEqual(readdirSync(install).sort(), [...files, manifest].sort(), 'unexpected installation contents');
@@ -45,7 +46,7 @@ console.log('Validation logs: ' + relative(repo, root));
 const steps = [];
 const exe = join(install, compiler);
 const lsp = join(install, server);
-const env = { ...process.env, FAIRYC_RELEASE_COMPILER: exe, CGO_ENABLED: '0' };
+const env = { ...process.env, FAIRYC_RELEASE_COMPILER: exe, FAIRYC_CMAKE: cmake, CGO_ENABLED: '0' };
 function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000 } = {}) {
   const start = Date.now();
   const result = spawnSync(binary, args, {
@@ -100,6 +101,7 @@ const gates = [
   ['check-json', './internal/cli', 'TestReleaseInstalledCheckJSON'],
   ['native-example', './internal/cli', 'TestTaskManagerInstalledNativeSmoke'],
   ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
+  ['cmake-consumer', './internal/cli', 'TestCABIInstalledCMakeBundle'],
   ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],
   ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
   ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],
