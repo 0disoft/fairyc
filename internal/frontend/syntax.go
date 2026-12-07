@@ -3,7 +3,6 @@ package frontend
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/source"
@@ -33,8 +32,7 @@ func AnalyzeEditorSyntax(file source.File, limits source.Limits, previous *synta
 }
 
 func lowerSyntax(file source.File, tree *syntax.Tree) (SyntaxResult, error) {
-	reconstructed, ok := tree.Reconstruct()
-	if !ok || !slices.Equal(reconstructed, file.Bytes) {
+	if !tree.MatchesSource(file.Bytes) {
 		return SyntaxResult{}, errors.New("lossless syntax reconstruction failed")
 	}
 	result := SyntaxResult{Tree: tree}

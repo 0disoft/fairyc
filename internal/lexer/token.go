@@ -60,21 +60,35 @@ type Result struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
-// Reconstruct concatenates every real token span and returns the original bytes on success.
+// Reconstruct copies the source bytes covered by the contiguous token stream.
 func (r Result) Reconstruct() ([]byte, bool) {
-	reconstructed := make([]byte, 0, len(r.Source))
+	end, ok := r.coveredPrefix()
+	if !ok {
+		return nil, false
+	}
+	reconstructed := make([]byte, end, len(r.Source))
+	copy(reconstructed, r.Source[:end])
+	return reconstructed, end == len(r.Source)
+}
+
+// MatchesSource verifies full token coverage and exact source bytes without reconstructing a copy.
+func (r Result) MatchesSource(expected []byte) bool {
+	end, ok := r.coveredPrefix()
+	return ok && end == len(r.Source) && slices.Equal(r.Source, expected)
+}
+
+func (r Result) coveredPrefix() (int, bool) {
 	position := 0
 	for _, token := range r.Tokens {
 		if token.Kind == EOF {
 			continue
 		}
 		if token.Span.StartByte != position || !token.Span.Valid(len(r.Source)) {
-			return nil, false
+			return 0, false
 		}
-		reconstructed = append(reconstructed, r.Source[token.Span.StartByte:token.Span.EndByte]...)
 		position = token.Span.EndByte
 	}
-	return reconstructed, position == len(r.Source) && slices.Equal(reconstructed, r.Source)
+	return position, true
 }
 
 // LiteralKind is the manifest-facing literal class.

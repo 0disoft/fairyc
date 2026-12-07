@@ -147,6 +147,14 @@ func (t *Tree) Reconstruct() ([]byte, bool) {
 	return lexer.Result{Source: t.Source, Tokens: t.Tokens}.Reconstruct()
 }
 
+// MatchesSource verifies that the token stream covers the expected source exactly.
+func (t *Tree) MatchesSource(expected []byte) bool {
+	if t == nil {
+		return false
+	}
+	return lexer.Result{Source: t.Source, Tokens: t.Tokens}.MatchesSource(expected)
+}
+
 func sortAndDedupeDiagnostics(values []diagnostic.Diagnostic) []diagnostic.Diagnostic {
 	slices.SortFunc(values, diagnostic.Compare)
 	return slices.CompactFunc(values, func(a, b diagnostic.Diagnostic) bool {
