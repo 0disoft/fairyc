@@ -92,22 +92,10 @@ func withPackageTests(workspace Workspace, packagePaths []string) (Workspace, er
 	if err := validateDependencyDeclarations(packages, pathIndexes); err != nil {
 		return Workspace{}, err
 	}
-	graph, instances := buildGraph(packages, pathIndexes)
 	// Test-only imports may add the optional vector module but must keep the
 	// SDK version selected for the production workspace.
-	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, workspace.SDKVersion(), workspace.vectorCandidate, nil, false)
-	if err != nil {
-		return Workspace{}, err
-	}
-	resolution, rejection, err := packagegraph.Resolve(graph)
-	if err != nil {
-		return Workspace{}, &LoadError{Reason: ReasonPackageGraph, Cause: err, Detail: err.Error()}
-	}
-	if rejection != nil {
-		return Workspace{}, &LoadError{Reason: ReasonPackageGraph, Detail: fmt.Sprintf("%s: %v", rejection.Reason, rejection.Subjects)}
-	}
-	workspace.Packages, workspace.Instances, workspace.Graph, workspace.Resolution = packages, instances, graph, resolution
-	return workspace, nil
+	workspace.Packages = packages
+	return resolveWorkspacePackages(workspace, pathIndexes, workspace.SDKVersion(), nil, false)
 }
 
 func appendPackageTests(selectedPackage *Package, budget *limits) (bool, error) {

@@ -253,8 +253,14 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 			sdkVersion = pin.Version
 		}
 	}
-	graph, instances := buildGraph(packages, pathIndexes)
-	packages, graph, instances, err = injectStandardLibrary(packages, graph, instances, sdkVersion, vectorCandidate, pin, reuse != nil)
+	return resolveWorkspacePackages(Workspace{
+		Root: workspaceRoot, Packages: packages, sdkVersion: sdkVersion, vectorCandidate: vectorCandidate,
+	}, pathIndexes, sdkVersion, pin, reuse != nil)
+}
+
+func resolveWorkspacePackages(workspace Workspace, pathIndexes map[string]int, sdkVersion string, pin *sdkstdlib.Pin, editor bool) (Workspace, error) {
+	graph, instances := buildGraph(workspace.Packages, pathIndexes)
+	packages, graph, instances, err := injectStandardLibrary(workspace.Packages, graph, instances, sdkVersion, workspace.vectorCandidate, pin, editor)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -265,10 +271,8 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 	if rejection != nil {
 		return Workspace{}, &LoadError{Reason: ReasonPackageGraph, Detail: fmt.Sprintf("%s: %v", rejection.Reason, rejection.Subjects)}
 	}
-	return Workspace{
-		Root: workspaceRoot, Packages: packages, Instances: instances, Graph: graph, Resolution: resolution,
-		sdkVersion: sdkVersion, vectorCandidate: vectorCandidate,
-	}, nil
+	workspace.Packages, workspace.Instances, workspace.Graph, workspace.Resolution = packages, instances, graph, resolution
+	return workspace, nil
 }
 
 func resolveRoot(root string) (string, error) {
