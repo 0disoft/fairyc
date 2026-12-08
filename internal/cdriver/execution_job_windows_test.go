@@ -63,8 +63,10 @@ func TestWindowsOwnedJobReapsLockedImage(t *testing.T) {
 				receipt := filepath.Join(t.TempDir(), "child.txt")
 				t.Setenv("FAIRYC_OWNED_JOB_MODE", mode)
 				t.Setenv("FAIRYC_OWNED_JOB_RECEIPT", receipt)
+				// Allow both Windows test images to start before exercising job cleanup.
+				const timeout = 6 * time.Second
 				_, err := executeWindowsMSVCArtifactWithInputArgsAndTimeout(WindowsHostArtifact{Bytes: image, TrapControl: trap},
-					"owned job helper", nil, []string{"-test.run=^TestWindowsOwnedJobHelper$"}, 3*time.Second)
+					"owned job helper", nil, []string{"-test.run=^TestWindowsOwnedJobHelper$"}, timeout)
 				data, readErr := os.ReadFile(receipt)
 				if readErr != nil {
 					t.Fatalf("child did not report: %v (execution %v)", readErr, err)
@@ -91,7 +93,7 @@ func TestWindowsOwnedJobReapsLockedImage(t *testing.T) {
 				if mode == "success" && err != nil {
 					t.Fatal(err)
 				}
-				if mode == "timeout" && (err == nil || !strings.Contains(err.Error(), "exceeded 3s")) {
+				if mode == "timeout" && (err == nil || !strings.Contains(err.Error(), "exceeded "+timeout.String())) {
 					t.Fatalf("timeout lost: %v", err)
 				}
 				if _, err := os.Stat(parts[1]); !os.IsNotExist(err) {

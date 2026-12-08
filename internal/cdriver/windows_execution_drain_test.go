@@ -3,6 +3,7 @@
 package cdriver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -46,7 +47,7 @@ func TestWindowsExecutionDrainHelper(t *testing.T) {
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if _, err := os.Stat(os.Getenv("FAIRYC_EXECUTION_DRAIN_PID")); err == nil {
+		if data, err := os.ReadFile(os.Getenv("FAIRYC_EXECUTION_DRAIN_PID")); err == nil && string(data) == strconv.Itoa(child.Process.Pid) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -74,13 +75,20 @@ func TestWindowsExecutionBoundsInheritedOutput(t *testing.T) {
 				t.Setenv("FAIRYC_EXECUTION_DRAIN_IMAGE", os.Args[0])
 				timeout := 10 * time.Second
 				if mode == "timeout" {
-					timeout = time.Second
+					// The execution budget includes Windows loading two test images.
+					// Bound pipe draining independently after the deadline.
+					timeout = 6 * time.Second
 				}
-				done := make(chan error, 1)
+				type execution struct {
+					outcome WindowsHostOutcome
+					err     error
+				}
+				done := make(chan execution, 1)
+				started := time.Now()
 				go func() {
-					_, err := executeWindowsMSVCArtifactWithInputArgsAndTimeout(WindowsHostArtifact{Bytes: image, TrapControl: trap},
+					outcome, err := executeWindowsMSVCArtifactWithInputArgsAndTimeout(WindowsHostArtifact{Bytes: image, TrapControl: trap},
 						"drain helper", nil, []string{"-test.run=^TestWindowsExecutionDrainHelper$"}, timeout)
-					done <- err
+					done <- execution{outcome: outcome, err: err}
 				}()
 				// Always kill the exact descendant and join the execution, even if
 				// the old unbounded implementation fails this regression.
@@ -99,32 +107,44 @@ func TestWindowsExecutionBoundsInheritedOutput(t *testing.T) {
 						}
 					}
 				}()
-				deadline := time.Now().Add(5 * time.Second)
-				for time.Now().Before(deadline) {
+				startup := time.NewTimer(timeout + 2*time.Second)
+				defer startup.Stop()
+				poll := time.NewTicker(10 * time.Millisecond)
+				defer poll.Stop()
+				for process == nil {
 					data, _ := os.ReadFile(pidFile)
-					if pid, parseErr := strconv.Atoi(string(data)); parseErr == nil {
-						process, err = os.FindProcess(pid)
-						if err != nil {
-							t.Fatal(err)
+					if pid, parseErr := strconv.Atoi(string(data)); parseErr == nil && pid > 0 {
+						var findErr error
+						process, findErr = os.FindProcess(pid)
+						if findErr != nil {
+							t.Fatal(findErr)
 						}
 						break
 					}
-					time.Sleep(10 * time.Millisecond)
+					select {
+					case result := <-done:
+						joined = true
+						t.Fatalf("execution finished before descendant readiness: %+v, %v", result.outcome, result.err)
+					case <-startup.C:
+						t.Fatal("descendant did not report readiness")
+					case <-poll.C:
+					}
 				}
-				if process == nil {
-					t.Fatal("descendant did not report its PID")
+				completion := 4 * time.Second
+				if mode == "timeout" {
+					completion += max(0, time.Until(started.Add(timeout)))
 				}
 				select {
-				case err := <-done:
+				case result := <-done:
 					joined = true
 					if mode == "timeout" {
-						if err == nil || !strings.Contains(err.Error(), "executable exceeded 1s") {
-							t.Fatalf("lost timeout diagnostic: %v", err)
+						if !errors.Is(result.err, context.DeadlineExceeded) || !strings.Contains(result.err.Error(), "executable exceeded "+timeout.String()) {
+							t.Fatalf("lost timeout diagnostic: %v", result.err)
 						}
-					} else if !errors.Is(err, exec.ErrWaitDelay) {
-						t.Fatalf("incomplete output must fail with ErrWaitDelay: %v", err)
+					} else if !errors.Is(result.err, exec.ErrWaitDelay) {
+						t.Fatalf("incomplete output must fail with ErrWaitDelay: %+v, %v", result.outcome, result.err)
 					}
-				case <-time.After(4 * time.Second):
+				case <-time.After(completion):
 					t.Fatal("execution remained blocked by descendant output handles")
 				}
 			})
