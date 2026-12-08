@@ -28,7 +28,10 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return "", nil, err
 	}
 	defer os.RemoveAll(directory)
-	if err := os.WriteFile(filepath.Join(directory, cbackend.CABIHeader), []byte(library.Header), 0o600); err != nil {
+	if library.BundleName != "" && !cbackend.ValidCABIBundleName(library.BundleName) {
+		return "", nil, fmt.Errorf("invalid C ABI bundle name %q", library.BundleName)
+	}
+	if err := os.WriteFile(filepath.Join(directory, library.HeaderName()), []byte(library.Header), 0o600); err != nil {
 		return "", nil, err
 	}
 	if err := os.WriteFile(filepath.Join(directory, "exports.c"), []byte(library.Source), 0o600); err != nil {
@@ -37,7 +40,7 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 
 	switch tc := toolchain.(type) {
 	case linuxNativeToolchain:
-		const name = "libfairyc_exports.a"
+		name := "lib" + library.ArchiveStem() + ".a"
 		ar, err := exec.LookPath("ar")
 		if err != nil {
 			return "", nil, fmt.Errorf("resolve Linux static librarian ar: %w", err)
@@ -66,7 +69,7 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return name, archive, nil
 
 	case windowsNativeToolchain:
-		const name = "fairyc_exports.lib"
+		name := library.ArchiveStem() + ".lib"
 		msvc := tc.toolchain
 		args := append(msvcCompileArguments(profile, msvcC11Standard), "/c", "exports.c", "/Fo:exports.obj")
 		if _, err := runWindowsHostCommand(msvc.Path, msvc.Environment, directory, args...); err != nil {

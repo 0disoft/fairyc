@@ -540,6 +540,18 @@ and the static MSVC C runtime (`/MT`), including when the consumer has debug
 information. CMake is a consumer dependency. Building the ZIP uses the
 ordinary Fairy C native toolchain.
 
+Use `--cmake --bundle-name telemetry` to link several Fairy C libraries
+into one C program. Names contain 1–32 lowercase ASCII letters or digits
+and start with a letter. This bundle contains `FairyC_telemetryConfig.cmake`,
+`fairyc_telemetry_exports.h`, `fairyc_telemetry_library.json`, and
+`fairyc_telemetry_exports.lib` or `libfairyc_telemetry_exports.a`.
+Load it with `find_package(FairyC_telemetry CONFIG REQUIRED)` and link
+`FairyC_telemetry::Exports`. Exported record tags use the
+`fairyc_telemetry_` prefix, including tags in nested fields. Their
+field layout and the C symbols specified through `--export` stay the
+same. Give each bundle a distinct name and each export a distinct C
+symbol when linking them into one program.
+
 ## Startup, linking, and debugging
 
 The C compiler driver owns compilation, CRT startup objects, default libraries, and linking. The generated program uses a small C entry shim that calls Fairy source `fn i32 main()`. Stage 0 does not directly invoke `ld`, `lld`, or a native object writer.

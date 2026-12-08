@@ -578,8 +578,9 @@ func (e *emitter) emitStructType(output *strings.Builder, index int) error {
 
 func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, label string) error {
 	structure := e.analysis.structTypes[index]
+	cType := e.analysis.structCTypeName(index)
 	if structure.definition.ReprC {
-		fmt.Fprintf(output, "struct %s {\n", structure.definition.Name)
+		fmt.Fprintf(output, "%s {\n", cType)
 	} else {
 		output.WriteString("typedef struct {\n")
 	}
@@ -602,7 +603,6 @@ func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, la
 		}
 		fmt.Fprintf(output, "    %s %s;\n", cType, e.analysis.structCFieldName(index, fieldIndex))
 	}
-	cType := e.analysis.structCTypeName(index)
 	if structure.definition.ReprC {
 		output.WriteString("};\n")
 	} else {

@@ -33,9 +33,30 @@ type CABILibrary struct {
 	Source           string
 	ExportedSymbols  []string
 	HasRecordExports bool
+	BundleName       string
 }
 
 var cABISymbol = regexp.MustCompile("^fairy_[a-zA-Z0-9_]+$")
+var cABIBundleName = regexp.MustCompile("^[a-z][a-z0-9]{0,31}$")
+
+// ValidCABIBundleName admits portable suffixes for C, CMake, and filenames.
+func ValidCABIBundleName(name string) bool {
+	return cABIBundleName.MatchString(name)
+}
+
+func (library CABILibrary) HeaderName() string {
+	if library.BundleName == "" {
+		return CABIHeader
+	}
+	return library.ArchiveStem() + ".h"
+}
+
+func (library CABILibrary) ArchiveStem() string {
+	if library.BundleName == "" {
+		return "fairyc_exports"
+	}
+	return "fairyc_" + library.BundleName + "_exports"
+}
 
 // EmitCABILibrary emits ordinary verified Fairy MIR and C-callable wrappers
 // in one translation unit. All Fairy function names retain internal linkage.
@@ -47,6 +68,7 @@ type CABILibraryOptions struct {
 	Records       bool
 	NestedRecords bool
 	ByteArrays    bool
+	BundleName    string
 }
 
 func (options CABILibraryOptions) Version() string {
@@ -60,6 +82,10 @@ func (options CABILibraryOptions) Version() string {
 }
 
 func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions) (CABILibrary, error) {
+	library := CABILibrary{BundleName: options.BundleName}
+	if options.BundleName != "" && !ValidCABIBundleName(options.BundleName) {
+		return CABILibrary{}, fmt.Errorf("invalid C ABI bundle name %q", options.BundleName)
+	}
 	version := options.Version()
 	if options.ByteArrays {
 		options.NestedRecords = true
@@ -85,9 +111,15 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		seen[item.Function] = true
 		names = append(names, item.Function)
 	}
-	plan, err := analyzeRootedEmission(context.Background(), program, names[0], profile, false, true, nil, names[1:])
+	analysis, err := analyzeRootedEmission(context.Background(), program, names[0], profile, false, true, nil, names[1:])
 	if err != nil {
 		return CABILibrary{}, err
+	}
+	plan := analysis
+	if options.BundleName != "" {
+		named := *analysis
+		named.cABIRecordPrefix = "fairyc_" + options.BundleName + "_"
+		plan = &named
 	}
 	recordDepths := plan.cABIRecordDepths(options)
 	if err := validateCABILibrary(plan, options, recordDepths, label); err != nil {
@@ -170,13 +202,13 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		e.headerStructs = publicRecords
 		body = definitions + body
 		extraIncludes = "#include <stddef.h>\n"
-		fmt.Fprintf(&e.output, "#include %q\n\n", CABIHeader)
+		fmt.Fprintf(&e.output, "#include %q\n\n", library.HeaderName())
 	}
 	if err := e.emitUnitPrefix(&e.output); err != nil {
 		return CABILibrary{}, err
 	}
 	if len(publicRecords) == 0 {
-		fmt.Fprintf(&e.output, "#include %q\n\n", CABIHeader)
+		fmt.Fprintf(&e.output, "#include %q\n\n", library.HeaderName())
 	}
 	for i := range plan.functions {
 		if err := e.emitFunction(&e.output, i); err != nil {
@@ -187,9 +219,10 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(body)))
 	header := fmt.Sprintf("/* Fairy C static library ABI %s */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
 		version, guard, guard, extraIncludes, body)
-	return CABILibrary{
-		ABI: "fairyc.c-static-library-abi/" + version, Header: header, Source: e.output.String(), ExportedSymbols: symbols, HasRecordExports: len(publicRecords) != 0,
-	}, nil
+	library.ABI = "fairyc.c-static-library-abi/" + version
+	library.Header, library.Source = header, e.output.String()
+	library.ExportedSymbols, library.HasRecordExports = symbols, len(publicRecords) != 0
+	return library, nil
 }
 
 func (plan *emissionAnalysis) cABIRecordDepths(options CABILibraryOptions) map[hir.Type]int {

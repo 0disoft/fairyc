@@ -304,7 +304,7 @@ for example Ninja with `CMAKE_GENERATOR=Ninja`. Set `FAIRYC_RUN_C_ABI=1`
 to include the separate direct C11 and C17 callers.
 
 ```text
-go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|Bundle)|ByteArrayRecords)$' -count=1
+go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|NamedCMakeBundles|Bundle)|ByteArrayRecords)$' -count=1
 ```
 
 The check extracts the bundle to a relocated directory and builds and runs a

@@ -192,7 +192,7 @@ func (e *emissionAnalysis) safeBorrowCType(value hir.Type) (string, bool) {
 func (e *emissionAnalysis) structCTypeName(index int) string {
 	definition := e.structTypes[index].definition
 	if definition.ReprC {
-		return "struct " + definition.Name
+		return "struct " + e.cABIRecordPrefix + definition.Name
 	}
 	return fmt.Sprintf("fy_struct_%d", index)
 }

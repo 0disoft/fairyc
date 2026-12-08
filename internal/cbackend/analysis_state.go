@@ -27,6 +27,7 @@ type emissionAnalysis struct {
 	arrayByType        map[hir.Type]int
 	structTypes        []structCType
 	structByType       map[hir.Type]int
+	cABIRecordPrefix   string
 	enumTypes          []enumCType
 	enumByType         map[hir.Type]int
 	resourceTypes      []resourceCType

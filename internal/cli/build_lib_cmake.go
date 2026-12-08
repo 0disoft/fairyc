@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	cABICMakeConfigName   = "FairyCConfig.cmake"
 	cABICMakeMetadataName = "fairyc_library.json"
 )
 
@@ -47,37 +46,42 @@ int fairyc_target_probe;
 	}
 	metadata, err := json.MarshalIndent(cABICMakeMetadata{
 		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: library.ABI,
-		Header: cbackend.CABIHeader, Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
+		Header: library.HeaderName(), Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
 	}, "", "  ")
 	if err != nil {
 		return nil, err
 	}
+	pkg, metadataName := "FairyC", cABICMakeMetadataName
+	if library.BundleName != "" {
+		pkg += "_" + library.BundleName
+		metadataName = "fairyc_" + library.BundleName + "_library.json"
+	}
 	version := strings.TrimPrefix(library.ABI, "fairyc.c-static-library-abi/")
-	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, cbackend.CABIHeader)
+	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, library.HeaderName(), pkg)
 	return []cABILibraryMember{
-		{cABICMakeConfigName, []byte(config)},
-		{cABICMakeMetadataName, append(metadata, '\n')},
+		{pkg + "Config.cmake", []byte(config)},
+		{metadataName, append(metadata, '\n')},
 	}, nil
 }
 
 const cABICMakeConfig = `# Fairy C C static library ABI %s
 if(CMAKE_VERSION VERSION_LESS "3.25")
-  set(FairyC_FOUND FALSE)
-  set(FairyC_NOT_FOUND_MESSAGE "The Fairy C bundle requires CMake 3.25 or newer.")
+  set(%[8]s_FOUND FALSE)
+  set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle requires CMake 3.25 or newer.")
   return()
 endif()
 if(NOT CMAKE_C_COMPILER_LOADED)
-  set(FairyC_FOUND FALSE)
-  set(FairyC_NOT_FOUND_MESSAGE "Enable the C language before finding FairyC.")
+  set(%[8]s_FOUND FALSE)
+  set(%[8]s_NOT_FOUND_MESSAGE "Enable the C language before finding %[8]s.")
   return()
 endif()
 
-set(_fairyc_expected_target "%s")
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "%s" OR
+set(_fairyc_expected_target "%[2]s")
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "%[3]s" OR
     NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR
-    NOT CMAKE_C_COMPILER_ID MATCHES "%s")
-  set(FairyC_FOUND FALSE)
-  set(FairyC_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
+    NOT CMAKE_C_COMPILER_ID MATCHES "%[4]s")
+  set(%[8]s_FOUND FALSE)
+  set(%[8]s_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
   return()
 endif()
 
@@ -85,33 +89,33 @@ endif()
 function(_fairyc_probe_c_target result)
   set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
   try_compile(matches SOURCE_FROM_CONTENT fairyc_target.c [=[
-%s]=] NO_CACHE)
+%[5]s]=] NO_CACHE)
   set("${result}" "${matches}" PARENT_SCOPE)
 endfunction()
 _fairyc_probe_c_target(_fairyc_compiler_matches)
 if(NOT _fairyc_compiler_matches)
-  set(FairyC_FOUND FALSE)
-  set(FairyC_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
+  set(%[8]s_FOUND FALSE)
+  set(%[8]s_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
   return()
 endif()
 
-set(_fairyc_archive "${CMAKE_CURRENT_LIST_DIR}/%s")
-if(NOT EXISTS "${_fairyc_archive}" OR NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/%s")
-  set(FairyC_FOUND FALSE)
-  set(FairyC_NOT_FOUND_MESSAGE "The Fairy C bundle is missing its archive or header.")
+set(_fairyc_archive "${CMAKE_CURRENT_LIST_DIR}/%[6]s")
+if(NOT EXISTS "${_fairyc_archive}" OR NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/%[7]s")
+  set(%[8]s_FOUND FALSE)
+  set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle is missing its archive or header.")
   return()
 endif()
-if(TARGET FairyC::Exports)
-  get_target_property(_fairyc_imported_archive FairyC::Exports IMPORTED_LOCATION)
+if(TARGET %[8]s::Exports)
+  get_target_property(_fairyc_imported_archive %[8]s::Exports IMPORTED_LOCATION)
   if(NOT _fairyc_imported_archive STREQUAL _fairyc_archive)
-    set(FairyC_FOUND FALSE)
-    set(FairyC_NOT_FOUND_MESSAGE "FairyC::Exports already points to a different library.")
+    set(%[8]s_FOUND FALSE)
+    set(%[8]s_NOT_FOUND_MESSAGE "%[8]s::Exports already points to a different library.")
   endif()
   return()
 endif()
 
-add_library(FairyC::Exports STATIC IMPORTED)
-set_target_properties(FairyC::Exports PROPERTIES
+add_library(%[8]s::Exports STATIC IMPORTED)
+set_target_properties(%[8]s::Exports PROPERTIES
   IMPORTED_LOCATION "${_fairyc_archive}"
   INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}"
   INTERFACE_COMPILE_FEATURES c_std_11)

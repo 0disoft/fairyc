@@ -23,6 +23,9 @@ func TestCABILibraryInvocation(t *testing.T) {
 		{"--output", "output.zip", "--export", "selection::minimum=fairy_min"},
 		{"--output", "build/library.lib", "--export", "selection::minimum=fairy_min"},
 		{"--output", "build/library.zip", "--export", "minimum=fairy_min"},
+		{"--output", "build/library.zip", "--export", "selection::minimum=fairy_min", "--bundle-name", "alpha"},
+		{"--output", "build/library.zip", "--export", "selection::minimum=fairy_min", "--cmake", "--bundle-name", "bad/name"},
+		{"--output", "build/library.zip", "--export", "selection::minimum=fairy_min", "--cmake", "--bundle-name", "Alpha"},
 	} {
 		var out, stderr bytes.Buffer
 		if code := Run(append([]string{"build-lib"}, flags...), root, &out, &stderr); code != ExitInvalidInvocation || out.Len() != 0 {
