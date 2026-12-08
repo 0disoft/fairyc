@@ -248,7 +248,7 @@ func TestDiskGetRemovesOnlyVerifiedContentCorruption(t *testing.T) {
 			if err := store.root.WriteFile(path, data, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.readGeneration(path, name, key, int64(len(data))); !errors.Is(err, errDiskGenerationCorrupt) {
+			if _, err := store.readGeneration(path, name, key); !errors.Is(err, errDiskGenerationCorrupt) {
 				t.Fatalf("content corruption was not classified: %v", err)
 			}
 			got, hit := store.Get(key)

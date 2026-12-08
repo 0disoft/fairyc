@@ -401,12 +401,12 @@ func (store *DiskStore) Stats() (result DiskStats, err error) {
 	return stats, nil
 }
 
-func (store *DiskStore) readGeneration(path, name string, expected Key, sizeHint int64) (Record, error) {
-	file, err := durablefile.OpenRegular(store.root, path)
+func (store *DiskStore) readGeneration(path, name string, expected Key) (Record, error) {
+	file, info, err := durablefile.OpenRegularWithInfo(store.root, path)
 	if err != nil {
 		return Record{}, err
 	}
-	encoded, readErr := readDiskBytes(file, sizeHint, store.limits.MaxRecordBytes)
+	encoded, readErr := readDiskBytes(file, info.Size(), store.limits.MaxRecordBytes)
 	if err := errors.Join(readErr, file.Close()); err != nil {
 		return Record{}, err
 	}
@@ -498,38 +498,6 @@ func encodeDiskRecord(record Record, maxBytes uint64) (result []byte, err error)
 		return nil, ErrRecordTooLarge
 	}
 	return encoded, nil
-}
-
-func decodeDiskRecord(encoded []byte, maxBytes uint64) (Record, error) {
-	if maxBytes == 0 || len(encoded) == 0 || uint64(len(encoded)) > maxBytes {
-		return Record{}, ErrRecordTooLarge
-	}
-	var envelope diskEnvelope
-	if err := json.Unmarshal(encoded, &envelope); err != nil {
-		return Record{}, fmt.Errorf("decode package cache disk record: %w", err)
-	}
-	if envelope.Schema != DiskRecordSchema || envelope.Version != DiskRecordVersion {
-		return Record{}, fmt.Errorf("package cache disk record schema or version is incompatible")
-	}
-	record := Record{Key: envelope.Record.Key, PublicInterface: envelope.Record.PublicInterface}
-	// JSON decoding already allocated the base64 payloads independently of
-	// encoded. Transfer those buffers to the returned record rather than clone.
-	for _, artifact := range envelope.Record.Artifacts {
-		record.Artifacts = append(record.Artifacts, Artifact{Kind: artifact.Kind, Data: artifact.Data})
-	}
-	if _, err := validateRecord(record); err != nil {
-		return Record{}, err
-	}
-	canonical, err := encodeDiskRecord(record, maxBytes)
-	if err != nil {
-		return Record{}, err
-	}
-	if !bytes.Equal(encoded, canonical) {
-		// This exact comparison also rejects unknown/duplicate fields, field
-		// reordering and whitespace without a streaming decoder's input copy.
-		return Record{}, fmt.Errorf("package cache disk record is not canonically encoded")
-	}
-	return record, nil
 }
 
 func validDigestDirectory(name string) bool {

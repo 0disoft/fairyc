@@ -116,27 +116,39 @@ func DecodeStableCompilationArtifact(encoded []byte, maxBytes uint64) (StableCom
 	if uint64(len(encoded)) > maxBytes {
 		return StableCompilationArtifact{}, ErrStableCompilationTooLarge
 	}
+	var envelope stableCompilationEnvelope
+	// The canonical comparison below rejects unknown fields, duplicate fields,
+	// alternate spellings and extra bytes. Decode directly from the bounded
+	// input so a hit needs no streaming input buffer.
+	if err := json.Unmarshal(encoded, &envelope); err != nil {
+		return StableCompilationArtifact{}, stableCompilationDecodeError(encoded, err)
+	}
+	if envelope.Schema != StableCompilationSchema || envelope.Version != StableCompilationVersion {
+		return StableCompilationArtifact{}, stableCompilationDecodeError(encoded, fmt.Errorf("stable package compilation artifact schema or version is incompatible"))
+	}
+	if err := ValidateStableCompilationArtifact(envelope.Compilation); err != nil {
+		return StableCompilationArtifact{}, stableCompilationDecodeError(encoded, fmt.Errorf("verify decoded stable package compilation artifact: %w", err))
+	}
+	canonical, err := marshalStableCompilationArtifact(envelope.Compilation, maxBytes)
+	if err != nil {
+		return StableCompilationArtifact{}, stableCompilationDecodeError(encoded, err)
+	}
+	if !bytes.Equal(encoded, canonical) {
+		return StableCompilationArtifact{}, stableCompilationDecodeError(encoded, ErrStableCompilationEncoding)
+	}
+	return envelope.Compilation, nil
+}
+
+// Preserve strict-field and trailing-value errors on the rejected-input path.
+func stableCompilationDecodeError(encoded []byte, fallback error) error {
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	var envelope stableCompilationEnvelope
 	if err := decoder.Decode(&envelope); err != nil {
-		return StableCompilationArtifact{}, fmt.Errorf("decode stable package compilation artifact: %w", err)
+		return fmt.Errorf("decode stable package compilation artifact: %w", err)
 	}
 	if hasTrailingJSON(encoded, decoder) {
-		return StableCompilationArtifact{}, fmt.Errorf("decode stable package compilation artifact: trailing JSON value or invalid data")
+		return fmt.Errorf("decode stable package compilation artifact: trailing JSON value or invalid data")
 	}
-	if envelope.Schema != StableCompilationSchema || envelope.Version != StableCompilationVersion {
-		return StableCompilationArtifact{}, fmt.Errorf("stable package compilation artifact schema or version is incompatible")
-	}
-	if err := ValidateStableCompilationArtifact(envelope.Compilation); err != nil {
-		return StableCompilationArtifact{}, fmt.Errorf("verify decoded stable package compilation artifact: %w", err)
-	}
-	canonical, err := marshalStableCompilationArtifact(envelope.Compilation, maxBytes)
-	if err != nil {
-		return StableCompilationArtifact{}, err
-	}
-	if !bytes.Equal(encoded, canonical) {
-		return StableCompilationArtifact{}, ErrStableCompilationEncoding
-	}
-	return envelope.Compilation, nil
+	return fallback
 }

@@ -96,14 +96,10 @@ func (store *DiskStore) diskGetPolicy(options []DiskGetOptions) DiskGetOptions {
 	}
 	if policy.ReadGeneration == nil {
 		policy.ReadGeneration = func(ctx context.Context, path, name string, key Key) (Record, error) {
-			var sizeHint int64
-			if info, err := store.root.Lstat(path); err == nil {
-				sizeHint = info.Size()
-			}
 			if err := ctx.Err(); err != nil {
 				return Record{}, err
 			}
-			return store.readGeneration(path, name, key, sizeHint)
+			return store.readGeneration(path, name, key)
 		}
 	}
 	if policy.Remove == nil {

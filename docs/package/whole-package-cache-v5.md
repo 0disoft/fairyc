@@ -16,6 +16,12 @@ The text form is `fycache5-sha256-` plus the full 64 lowercase hexadecimal diges
 ParseKey rejects v4 and earlier prefixes. Old disk records need no migration and cannot
 be selected as v5 hits. Record/artifact checks and bounded retention continue unchanged.
 
+The disk reader checks the v1 record's exact JSON framing, digest spellings,
+ordered artifact kinds and canonical base64 directly. It decodes each payload once
+and checks its generation digest against the filename and its key against the
+directory. The compilation artifact still has its own canonical encoding and
+semantic verification before it can supply a cache hit.
+
 Only explicit bounded @inline exports contribute to the independent inline class.
 Changing a published inline body, adding/removing its marker, renaming the exported
 function or changing its signature invalidates the owning package and its direct

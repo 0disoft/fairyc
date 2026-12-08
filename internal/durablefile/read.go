@@ -22,29 +22,39 @@ func OpenRegular(root *os.Root, name string) (*os.File, error) {
 	return openRegular(root, name, openReadFile)
 }
 
+// OpenRegularWithInfo also returns the metadata from the identity-checked handle.
+func OpenRegularWithInfo(root *os.Root, name string) (*os.File, os.FileInfo, error) {
+	return openRegularWithInfo(root, name, openReadFile)
+}
+
 func openRegular(root *os.Root, name string, open func(*os.Root, string) (*os.File, error)) (*os.File, error) {
+	file, _, err := openRegularWithInfo(root, name, open)
+	return file, err
+}
+
+func openRegularWithInfo(root *os.Root, name string, open func(*os.Root, string) (*os.File, error)) (*os.File, os.FileInfo, error) {
 	if root == nil || !validRelativePath(name) {
-		return nil, fmt.Errorf("regular file requires an opened root and canonical path")
+		return nil, nil, fmt.Errorf("regular file requires an opened root and canonical path")
 	}
 	before, err := root.Lstat(name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !before.Mode().IsRegular() {
-		return nil, ErrNotRegularFile
+		return nil, nil, ErrNotRegularFile
 	}
 	file, err := open(root, name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	after, err := file.Stat()
 	if err != nil {
-		return nil, errors.Join(ErrIdentityChanged, file.Close(), err)
+		return nil, nil, errors.Join(ErrIdentityChanged, file.Close(), err)
 	}
 	if !after.Mode().IsRegular() || !os.SameFile(before, after) {
-		return nil, errors.Join(ErrIdentityChanged, file.Close())
+		return nil, nil, errors.Join(ErrIdentityChanged, file.Close())
 	}
-	return file, nil
+	return file, after, nil
 }
 
 // OpenDirectory opens a detached, caller-owned directory handle below root.

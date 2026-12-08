@@ -98,11 +98,32 @@ func TestDiskCodecStillRejectsNoncanonicalRecords(t *testing.T) {
 		"duplicate schema":    bytes.Replace(encoded, []byte(`"schema":`), []byte(`"schema":"ignored","schema":`), 1),
 		"duplicate key":       bytes.Replace(encoded, []byte(`"key":`), []byte(`"key":[],"key":`), 1),
 		"duplicate artifacts": bytes.Replace(encoded, []byte(`"artifacts":`), []byte(`"artifacts":[],"artifacts":`), 1),
+		"escaped field":       bytes.Replace(encoded, []byte(`"key"`), []byte(`"ke\u0079"`), 1),
+		"escaped kind":        bytes.Replace(encoded, []byte(`"mir"`), []byte(`"mi\u0072"`), 1),
+		"null payload":        bytes.Replace(encoded, []byte(`"aW5kZXBlbmRlbnQgTUlSIGJ5dGVz"`), []byte("null"), 1),
+		"unnecessary padding": bytes.Replace(encoded, []byte(`aW5kZXBlbmRlbnQgTUlSIGJ5dGVz"`),
+			[]byte(`aW5kZXBlbmRlbnQgTUlSIGJ5dGVz===="`), 1),
+		"base64 newlines": bytes.Replace(encoded, []byte(`aW5kZXBlbmRlbnQgTUlSIGJ5dGVz`),
+			[]byte("aW5k\r\n\r\nZXBlbmRlbnQgTUlSIGJ5dGVz"), 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := decodeDiskRecord(invalid, 1<<20); err == nil {
 				t.Fatal("noncanonical record was accepted")
 			}
 		})
+	}
+}
+
+func TestDiskCodecRejectsNonzeroBase64PaddingBits(t *testing.T) {
+	record := diskOwnershipRecord()
+	record.Artifacts[0].Data = []byte{0}
+	encoded, err := encodeDiskRecord(record, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if invalid := bytes.Replace(encoded, []byte(`"AA=="`), []byte(`"AB=="`), 1); bytes.Equal(encoded, invalid) {
+		t.Fatal("fixture has no padded payload")
+	} else if _, err := decodeDiskRecord(invalid, 1<<20); err == nil {
+		t.Fatal("noncanonical padding bits were accepted")
 	}
 }
