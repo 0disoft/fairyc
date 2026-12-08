@@ -1,8 +1,8 @@
 package packagecache
 
 import (
-	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -35,30 +35,32 @@ type GenericInputs struct {
 
 func ComputeGeneric(inputs GenericInputs) (result GenericKey, err error) {
 	defer func() { err = cacheError(ErrorKey, err) }()
-	base, err := Encode(inputs.Base)
+	var scratch [1536]byte
+	encoded := appendString(scratch[:0], "fairyc.generic-package-cache-key/v0")
+	sizeOffset := len(encoded)
+	encoded = binary.BigEndian.AppendUint64(encoded, 0)
+	baseOffset := len(encoded)
+	encoded, err = appendKey(encoded, inputs.Base, true)
 	if err != nil {
 		return GenericKey{}, err
 	}
+	binary.BigEndian.PutUint64(encoded[sizeOffset:baseOffset], uint64(len(encoded)-baseOffset))
 	if inputs.CurrentInterface == (moduleinterface.GenericHash{}) {
 		return GenericKey{}, fmt.Errorf("generic cache current interface must be set")
 	}
 	if len(inputs.Dependencies) != len(inputs.Base.Dependencies) {
 		return GenericKey{}, fmt.Errorf("generic cache dependencies must cover every ordinary dependency")
 	}
-	var encoded bytes.Buffer
-	writeString(&encoded, "fairyc.generic-package-cache-key/v0")
-	writeUint64(&encoded, uint64(len(base)))
-	encoded.Write(base)
-	encoded.Write(inputs.CurrentInterface[:])
-	writeUint64(&encoded, uint64(len(inputs.Dependencies)))
+	encoded = append(encoded, inputs.CurrentInterface[:]...)
+	encoded = binary.BigEndian.AppendUint64(encoded, uint64(len(inputs.Dependencies)))
 	for i, dependency := range inputs.Dependencies {
 		if dependency.Coordinate != inputs.Base.Dependencies[i].Coordinate || dependency.Interface == (moduleinterface.GenericHash{}) {
 			return GenericKey{}, fmt.Errorf("generic cache dependency %d has mismatched coordinate or missing interface", i)
 		}
-		encoded.Write(dependency.Coordinate[:])
-		encoded.Write(dependency.Interface[:])
+		encoded = append(encoded, dependency.Coordinate[:]...)
+		encoded = append(encoded, dependency.Interface[:]...)
 	}
-	writeUint64(&encoded, uint64(len(inputs.Specializations)))
+	encoded = binary.BigEndian.AppendUint64(encoded, uint64(len(inputs.Specializations)))
 	for i, id := range inputs.Specializations {
 		value := string(id)
 		if len(value) != 67 || !strings.HasPrefix(value, "g0_") || strings.ToLower(value) != value {
@@ -70,7 +72,7 @@ func ComputeGeneric(inputs GenericInputs) (result GenericKey, err error) {
 		if i > 0 && inputs.Specializations[i-1] >= id {
 			return GenericKey{}, fmt.Errorf("generic cache specializations must be sorted and unique")
 		}
-		writeString(&encoded, value)
+		encoded = appendString(encoded, value)
 	}
-	return sha256.Sum256(encoded.Bytes()), nil
+	return sha256.Sum256(encoded), nil
 }

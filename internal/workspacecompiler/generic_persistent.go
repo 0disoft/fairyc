@@ -19,13 +19,15 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 	if err != nil {
 		return Result{}, err
 	}
+	lookups, err := readPersistentLookups(ctx, lookupOwners, func(id hir.PackageID) packageartifact.GenericStableLookup {
+		return session.stableCache.GetContext(ctx, keys[id], analysis.Interfaces[id], identities[id], coordinates[id])
+	})
+	if err != nil {
+		return Result{}, err
+	}
 	var artifacts []packageartifact.StableArtifact
 	var hits []packageartifact.GenericStableLookup
-	for _, id := range lookupOwners {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
-		lookup := session.stableCache.Get(keys[id], analysis.Interfaces[id], identities[id], coordinates[id])
+	for _, lookup := range lookups {
 		switch lookup.Status {
 		case packageartifact.LookupHit:
 			report.Hits++

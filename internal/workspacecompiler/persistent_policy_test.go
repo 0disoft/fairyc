@@ -4,12 +4,31 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/buildidentity"
 	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/semantic"
 )
+
+func TestReadPersistentLookupsKeepsOrderAndHonorsCancellation(t *testing.T) {
+	owners := []hir.PackageID{9, 3, 2, 27, 12, 1, 6}
+	got, err := readPersistentLookups(context.Background(), owners, func(id hir.PackageID) hir.PackageID { return id })
+	if err != nil || !slices.Equal(got, owners) {
+		t.Fatalf("lookups = %v, %v; want %v", got, err, owners)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got, err = readPersistentLookups(ctx, owners[:1], func(id hir.PackageID) hir.PackageID {
+		cancel()
+		return id
+	})
+	if !errors.Is(err, context.Canceled) || got != nil {
+		t.Fatalf("canceled lookups = %v, %v", got, err)
+	}
+}
 
 func TestPersistentDeferredIdentityReusesKeys(t *testing.T) {
 	for _, kind := range []string{"ordinary", "generic"} {

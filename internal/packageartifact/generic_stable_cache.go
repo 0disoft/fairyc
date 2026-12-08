@@ -2,6 +2,7 @@ package packageartifact
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -134,6 +135,11 @@ func (cache *GenericStableCache) MayContain(key packagecache.GenericKey) bool {
 }
 
 func (cache *GenericStableCache) Get(key packagecache.GenericKey, hash moduleinterface.GenericHash, expectedPackage packagegraph.InstanceID, expectedCoordinate packagegraph.CoordinateID) GenericStableLookup {
+	return cache.GetContext(context.Background(), key, hash, expectedPackage, expectedCoordinate)
+}
+
+// GetContext carries cancellation into the disk generation scan.
+func (cache *GenericStableCache) GetContext(ctx context.Context, key packagecache.GenericKey, hash moduleinterface.GenericHash, expectedPackage packagegraph.InstanceID, expectedCoordinate packagegraph.CoordinateID) GenericStableLookup {
 	if cache == nil || cache.store == nil {
 		return GenericStableLookup{Status: LookupRejected, Reason: "generic stable cache is not initialized"}
 	}
@@ -141,7 +147,7 @@ func (cache *GenericStableCache) Get(key packagecache.GenericKey, hash moduleint
 		return cache.genericResult(GenericStableLookup{Status: LookupRejected, Reason: "generic stable cache expectations must be set"})
 	}
 	schema := cache.schema()
-	record, found := cache.store.Get(stableDiskAddress(schema, key))
+	record, found := cache.store.GetWithOptions(stableDiskAddress(schema, key), packagecache.DiskGetOptions{Context: ctx})
 	if !found {
 		return cache.genericResult(GenericStableLookup{Status: LookupMiss})
 	}

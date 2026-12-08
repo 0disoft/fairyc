@@ -133,3 +133,31 @@ workspace caching remains opt-in.
 For a paired comparison, run the previous reproduction command with the two
 local binaries, using `--small` for the smaller fixture and omitting it for
 the larger one.
+
+## Bounded package restoration in v0.22.0
+
+The ordinary and generic key encoders append canonical fields into caller-local
+storage. Generic keys append the base tuple directly and fill its original
+length field in place. The exact digest of the running executable still enters
+every persistent key. Each request can verify up to four independent disk
+records concurrently, capped by available Go parallelism. Reassembly consumes
+those results in package order and still verifies the resulting MIR. Unusable
+or incomplete records still take the existing fallback path.
+
+Paired fresh compiler processes built with Go 1.27.4, CGO disabled, compared
+the candidate with `68cc0473`. The warm columns use 11 pairs from
+`tools/measure-locked-check.py --json`. The first cached check uses nine
+alternating pairs, with a fresh fixture and a generated lock for every run.
+Every pair compares the complete JSON report.
+
+| Host / fixture | Warm unchanged, baseline → candidate | First cached check, baseline → candidate |
+| --- | ---: | ---: |
+| Windows / 521 functions | 240.50 → 181.15 ms | 789.24 → 734.86 ms |
+| Windows / small | 137.32 → 143.47 ms | 259.52 → 220.66 ms |
+| WSL2 / 521 functions | 177.12 → 137.15 ms | 427.23 → 387.09 ms |
+| WSL2 / small | 66.95 → 65.77 ms | 117.51 → 110.49 ms |
+
+The large warm case improved 24.7% on Windows and 22.6% on WSL2. The small
+Windows warm case took 4.5% longer while other local validation ran. Edit
+samples had mixed results. The large fixture's plain locked-check medians
+were 109.72 ms on Windows and 39.27 ms on WSL2 with the candidate.

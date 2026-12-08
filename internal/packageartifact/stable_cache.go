@@ -1,6 +1,7 @@
 package packageartifact
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -162,6 +163,11 @@ func (cache *StableCache) MayContain(key packagecache.Key) bool {
 // contract-state body hash. Every record-derived semantic rejection quarantines only the complete
 // generation that produced it.
 func (cache *StableCache) Get(key packagecache.Key, expectedInterface moduleinterface.Hash, expectedPackage packagegraph.InstanceID, expectedBody contractstatemir.StateBodyHash) StableLookup {
+	return cache.GetContext(context.Background(), key, expectedInterface, expectedPackage, expectedBody)
+}
+
+// GetContext carries cancellation into the disk generation scan.
+func (cache *StableCache) GetContext(ctx context.Context, key packagecache.Key, expectedInterface moduleinterface.Hash, expectedPackage packagegraph.InstanceID, expectedBody contractstatemir.StateBodyHash) StableLookup {
 	if cache == nil || cache.store == nil || cache.maxArtifactBytes == 0 {
 		return StableLookup{Status: LookupRejected, Reason: "stable package artifact cache is not initialized"}
 	}
@@ -169,7 +175,7 @@ func (cache *StableCache) Get(key packagecache.Key, expectedInterface moduleinte
 		cache.recordStableRejected()
 		return StableLookup{Status: LookupRejected, Reason: "expected contract-state body hash must be set"}
 	}
-	record, found := cache.store.Get(key)
+	record, found := cache.store.GetWithOptions(key, packagecache.DiskGetOptions{Context: ctx})
 	if !found {
 		cache.recordStableMiss()
 		return StableLookup{Status: LookupMiss}

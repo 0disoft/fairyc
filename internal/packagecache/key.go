@@ -96,7 +96,8 @@ func ParseKey(value string) (_ Key, err error) {
 
 // Compute validates and hashes one canonical whole-package input tuple.
 func Compute(inputs Inputs) (Key, error) {
-	encoded, err := Encode(inputs)
+	var scratch [1536]byte
+	encoded, err := appendKey(scratch[:0], inputs, true)
 	if err != nil {
 		return Key{}, err
 	}
@@ -104,7 +105,7 @@ func Compute(inputs Inputs) (Key, error) {
 }
 
 // Encode returns the versioned, platform-independent cache-key bytes.
-func Encode(inputs Inputs) ([]byte, error) { return encodeKey(inputs, true) }
+func Encode(inputs Inputs) ([]byte, error) { return appendKey(nil, inputs, true) }
 
 // EncodeLegacyV4 freezes the previous no-inline tuple for compatibility tests.
 // Old keys remain unreadable by the active v5 parser and cannot authorize reuse.
@@ -117,61 +118,59 @@ func EncodeLegacyV4(inputs Inputs) ([]byte, error) {
 			return nil, fmt.Errorf("v4 cannot encode inline dependencies")
 		}
 	}
-	return encodeKey(inputs, false)
+	return appendKey(nil, inputs, false)
 }
 
-func encodeKey(inputs Inputs, inline bool) (result []byte, err error) {
+func appendKey(encoded []byte, inputs Inputs, inline bool) (result []byte, err error) {
 	defer func() { err = cacheError(ErrorKey, err) }()
 	if err := validateInputs(inputs); err != nil {
 		return nil, err
 	}
 
-	var encoded bytes.Buffer
-	encoded.WriteString(keyDomain)
-	encoded.WriteByte(0)
+	encoded = append(encoded, keyDomain...)
+	encoded = append(encoded, 0)
 	if inline {
-		encoded.WriteByte(5)
-		writeString(&encoded, inlinebody.Encoding)
+		encoded = append(encoded, 5)
+		encoded = appendString(encoded, inlinebody.Encoding)
 	} else {
-		encoded.WriteByte(4)
+		encoded = append(encoded, 4)
 	}
-	writeString(&encoded, packagegraph.InstanceIDEncoding)
-	writeString(&encoded, packagegraph.InstanceIDAlgorithm)
-	writeString(&encoded, packagegraph.CoordinateIDEncoding)
-	writeString(&encoded, packagegraph.CoordinateIDAlgorithm)
-	writeString(&encoded, packagecontent.DigestEncoding)
-	writeString(&encoded, packagecontent.DigestAlgorithm)
-	writeString(&encoded, moduleinterface.HashEncoding)
-	writeString(&encoded, moduleinterface.HashAlgorithm)
-	writeString(&encoded, contractstatemir.StateBodyHashEncoding)
-	writeString(&encoded, contractstatemir.StateBodyHashAlgorithm)
-	writeString(&encoded, inputs.CompilerBuild)
-	writeString(&encoded, inputs.LanguageRevision)
-	writeString(&encoded, inputs.MIRVersion)
-	writeString(&encoded, inputs.TargetSchema)
-	writeString(&encoded, inputs.ABIProfile)
-	writeString(&encoded, inputs.ToolchainFingerprint)
-	writeString(&encoded, inputs.Backend)
-	writeStrings(&encoded, inputs.ProfileFlags)
-	writeString(&encoded, inputs.RuntimeABI)
-	encoded.Write(inputs.StandardLibrary[:])
-	encoded.Write(inputs.Package[:])
-	encoded.Write(inputs.Source[:])
-	encoded.Write(inputs.CurrentInterface[:])
-	encoded.Write(inputs.CurrentBody[:])
+	encoded = appendString(encoded, packagegraph.InstanceIDEncoding)
+	encoded = appendString(encoded, packagegraph.InstanceIDAlgorithm)
+	encoded = appendString(encoded, packagegraph.CoordinateIDEncoding)
+	encoded = appendString(encoded, packagegraph.CoordinateIDAlgorithm)
+	encoded = appendString(encoded, packagecontent.DigestEncoding)
+	encoded = appendString(encoded, packagecontent.DigestAlgorithm)
+	encoded = appendString(encoded, moduleinterface.HashEncoding)
+	encoded = appendString(encoded, moduleinterface.HashAlgorithm)
+	encoded = appendString(encoded, contractstatemir.StateBodyHashEncoding)
+	encoded = appendString(encoded, contractstatemir.StateBodyHashAlgorithm)
+	encoded = appendString(encoded, inputs.CompilerBuild)
+	encoded = appendString(encoded, inputs.LanguageRevision)
+	encoded = appendString(encoded, inputs.MIRVersion)
+	encoded = appendString(encoded, inputs.TargetSchema)
+	encoded = appendString(encoded, inputs.ABIProfile)
+	encoded = appendString(encoded, inputs.ToolchainFingerprint)
+	encoded = appendString(encoded, inputs.Backend)
+	encoded = appendStrings(encoded, inputs.ProfileFlags)
+	encoded = appendString(encoded, inputs.RuntimeABI)
+	encoded = append(encoded, inputs.StandardLibrary[:]...)
+	encoded = append(encoded, inputs.Package[:]...)
+	encoded = append(encoded, inputs.Source[:]...)
+	encoded = append(encoded, inputs.CurrentInterface[:]...)
+	encoded = append(encoded, inputs.CurrentBody[:]...)
 	if inline {
-		encoded.Write(inputs.InlineBodies[:])
+		encoded = append(encoded, inputs.InlineBodies[:]...)
 	}
-	writeUint64(&encoded, uint64(len(inputs.Dependencies)))
+	encoded = binary.BigEndian.AppendUint64(encoded, uint64(len(inputs.Dependencies)))
 	for _, dependency := range inputs.Dependencies {
-		encoded.Write(dependency.Coordinate[:])
-		encoded.Write(dependency.Interface[:])
+		encoded = append(encoded, dependency.Coordinate[:]...)
+		encoded = append(encoded, dependency.Interface[:]...)
 		if inline {
-			encoded.Write(dependency.InlineBodies[:])
+			encoded = append(encoded, dependency.InlineBodies[:]...)
 		}
 	}
-	writeStrings(&encoded, inputs.Features)
-	return encoded.Bytes(), nil
+	return appendStrings(encoded, inputs.Features), nil
 }
 
 func validateInputs(inputs Inputs) error {
@@ -246,22 +245,17 @@ func validateSortedStrings(name string, values []string) error {
 	return nil
 }
 
-func writeStrings(buffer *bytes.Buffer, values []string) {
-	writeUint64(buffer, uint64(len(values)))
+func appendStrings(encoded []byte, values []string) []byte {
+	encoded = binary.BigEndian.AppendUint64(encoded, uint64(len(values)))
 	for _, value := range values {
-		writeString(buffer, value)
+		encoded = appendString(encoded, value)
 	}
+	return encoded
 }
 
-func writeString(buffer *bytes.Buffer, value string) {
-	writeUint64(buffer, uint64(len(value)))
-	buffer.WriteString(value)
-}
-
-func writeUint64(buffer *bytes.Buffer, value uint64) {
-	var raw [8]byte
-	binary.BigEndian.PutUint64(raw[:], value)
-	buffer.Write(raw[:])
+func appendString(encoded []byte, value string) []byte {
+	encoded = binary.BigEndian.AppendUint64(encoded, uint64(len(value)))
+	return append(encoded, value...)
 }
 
 // CanonicalizeDependencies returns a sorted copy for callers assembling a key from graph edges.

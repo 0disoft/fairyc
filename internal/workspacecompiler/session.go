@@ -352,20 +352,22 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	if err != nil {
 		return Result{}, err
 	}
-	hits := make([]packageartifact.StableLookup, 0, len(lookupOwners))
 	for _, packageID := range lookupOwners {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
-		instance, found := identities[packageID]
-		if !found {
+		if _, found := identities[packageID]; !found {
 			return Result{}, fmt.Errorf("function-owning package %d has no stable package identity", packageID)
 		}
-		expectedBody, found := bodies[packageID]
-		if !found || expectedBody == (contractstatemir.StateBodyHash{}) {
+		if bodies[packageID] == (contractstatemir.StateBodyHash{}) {
 			return Result{}, fmt.Errorf("function-owning package %d has no contract-state body identity", packageID)
 		}
-		lookup := session.stableCache.Get(keys[packageID], interfaces[packageID], instance, expectedBody)
+	}
+	lookups, err := readPersistentLookups(ctx, lookupOwners, func(packageID hir.PackageID) packageartifact.StableLookup {
+		return session.stableCache.GetContext(ctx, keys[packageID], interfaces[packageID], identities[packageID], bodies[packageID])
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	hits := make([]packageartifact.StableLookup, 0, len(lookups))
+	for _, lookup := range lookups {
 		switch lookup.Status {
 		case packageartifact.LookupHit:
 			report.Hits++
@@ -549,6 +551,12 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 			standardLibrary, runtimeABI = loaded.Instance, loaded.RuntimeABI
 		}
 	}
+	base := packagecache.Inputs{
+		CompilerBuild: compilerBuild, LanguageRevision: sdkstdlib.LanguageRevision, MIRVersion: mircodec.MIRVersion,
+		TargetSchema: session.target.SchemaVersion, ABIProfile: abiProfile(session.target),
+		ToolchainFingerprint: toolchainIdentity, Backend: backendIdentity,
+		RuntimeABI: runtimeABI, StandardLibrary: standardLibrary,
+	}
 	result := make(map[hir.PackageID]packagecache.Inputs, len(owners))
 	for _, packageID := range owners {
 		loaded, found := byID[packageID]
@@ -583,20 +591,14 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 		if err != nil {
 			return nil, err
 		}
-		result[packageID] = packagecache.Inputs{
-			CompilerBuild:    compilerBuild,
-			LanguageRevision: sdkstdlib.LanguageRevision, MIRVersion: mircodec.MIRVersion,
-			TargetSchema: session.target.SchemaVersion, ABIProfile: abiProfile(session.target),
-			ToolchainFingerprint: toolchainIdentity, Backend: backendIdentity,
-			RuntimeABI: runtimeABI, StandardLibrary: standardLibrary,
-			Package: loaded.Instance, Source: loaded.Source, CurrentInterface: currentInterface, CurrentBody: currentBody, Dependencies: dependencies,
-			Features: slices.Clone(loaded.Features),
-		}
+		input := base
+		input.Package, input.Source = loaded.Instance, loaded.Source
+		input.CurrentInterface, input.CurrentBody = currentInterface, currentBody
+		input.Dependencies, input.Features = dependencies, slices.Clone(loaded.Features)
 		if len(inline) != 0 {
-			input := result[packageID]
 			input.InlineBodies = inline[0][packageID]
-			result[packageID] = input
 		}
+		result[packageID] = input
 	}
 	return result, nil
 }

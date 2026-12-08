@@ -89,7 +89,9 @@ func compute(reader io.Reader) (Identity, error) {
 	}
 	hash := sha256.New()
 	buffer := make([]byte, 128<<10)
-	written, err := io.CopyBuffer(hash, reader, buffer)
+	// os.File.WriteTo falls back to a smaller internal buffer for a hash sink.
+	// Expose only Read so CopyBuffer uses the buffer provided here.
+	written, err := io.CopyBuffer(hash, struct{ io.Reader }{reader}, buffer)
 	if err != nil {
 		return Identity{}, fmt.Errorf("hash compiler executable: %w", err)
 	}
@@ -97,6 +99,5 @@ func compute(reader io.Reader) (Identity, error) {
 		return Identity{}, fmt.Errorf("compiler executable is empty")
 	}
 	var identity Identity
-	copy(identity[:], hash.Sum(nil))
-	return identity, nil
+	return Identity(hash.Sum(identity[:0])), nil
 }

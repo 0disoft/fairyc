@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"sync"
 
 	"github.com/0disoft/fairyc/internal/buildidentity"
@@ -23,6 +24,30 @@ func (policy *PersistentConfiguration) deferredBuildIdentity(encode func(string)
 		}
 		return encode(identity.String()), nil
 	})
+}
+
+// Independent immutable records can be decoded together. Limit the additional
+// live decode buffers and keep reassembly in the original package order.
+func readPersistentLookups[T any](ctx context.Context, owners []hir.PackageID, read func(hir.PackageID) T) ([]T, error) {
+	results := make([]T, len(owners))
+	workers := min(len(owners), runtime.GOMAXPROCS(0), 4)
+	readBatch := func(start int) {
+		for index := start; index < len(owners) && ctx.Err() == nil; index += workers {
+			results[index] = read(owners[index])
+		}
+	}
+	var pending sync.WaitGroup
+	for start := 1; start < workers; start++ {
+		pending.Go(func() { readBatch(start) })
+	}
+	if workers != 0 {
+		readBatch(0)
+	}
+	pending.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return results, nil
 }
 
 // If any directory is absent, none of the remaining artifact bodies can be
