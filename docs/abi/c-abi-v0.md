@@ -552,6 +552,29 @@ field layout and the C symbols specified through `--export` stay the
 same. Give each bundle a distinct name and each export a distinct C
 symbol when linking them into one program.
 
+### Public C interface report
+
+`fairyc build-lib --abi-report` adds `fairyc_abi.json` to the ZIP. A
+named bundle instead adds `fairyc_<name>_abi.json`. The report uses the
+`fairyc.c-library-interface/v1` schema. It records the target, ABI version,
+C symbols and their ordered parameter and result types, and the transitive
+public record definitions. Each record includes its C tag, size and alignment.
+Fields appear in declaration order with their C type, byte offset and array
+length, where applicable. The existing CMake metadata v1 stays available
+with the same fields.
+
+Compare two extracted reports for the same target in baseline-to-candidate order.
+
+```sh
+fairyc abi-diff previous/fairyc_abi.json candidate/fairyc_abi.json
+```
+
+Private implementation changes leave the report unchanged. Adding public
+functions and their record definitions is compatible. Removing or changing a
+signature, changing a public record's definition, or changing the selected
+ABI version yields exit 1. The check compares C declarations and layouts.
+Behavioral compatibility still requires consumer tests.
+
 ## Startup, linking, and debugging
 
 The C compiler driver owns compilation, CRT startup objects, default libraries, and linking. The generated program uses a small C entry shim that calls Fairy source `fn i32 main()`. Stage 0 does not directly invoke `ld`, `lld`, or a native object writer.

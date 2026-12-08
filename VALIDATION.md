@@ -313,6 +313,18 @@ the compiler's reported standard for each build. Mismatched system and
 compiler targets must fail during configuration. The test also compares the
 header with the default two-file ZIP.
 
+## Local C library interface comparison
+
+Set `FAIRYC_RELEASE_COMPILER` to the built compiler and run:
+
+```text
+go test ./internal/cli -run '^TestCABI(InstalledInterfaceReport|InterfaceDiffWithoutWorkspace)$' -count=1
+```
+
+The test builds named bundles with and without reports, then compares
+reports for private implementation changes, signature changes, nested
+array length changes, and added or removed exports.
+
 ## Local build and edit baseline
 
 Use the [build and edit measurement procedure](docs/benchmarks/build-edit-baseline.md)

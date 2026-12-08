@@ -16,9 +16,9 @@ import (
 const (
 	cABIStaticLibraryVersion = "v1"
 	CABIHeader               = "fairyc_exports.h"
-	CABIStaticLibraryABI     = "fairyc.c-static-library-abi/" + cABIStaticLibraryVersion
-	CABINestedRecordABI      = "fairyc.c-static-library-abi/v2"
-	CABIByteArrayRecordABI   = "fairyc.c-static-library-abi/v3"
+	CABIStaticLibraryABI     = cabi.StaticLibraryABI1
+	CABINestedRecordABI      = cabi.StaticLibraryABI2
+	CABIByteArrayRecordABI   = cabi.StaticLibraryABI3
 	maxCABINestedRecordDepth = 8
 )
 
@@ -34,6 +34,7 @@ type CABILibrary struct {
 	ExportedSymbols  []string
 	HasRecordExports bool
 	BundleName       string
+	Interface        *cabi.LibraryInterface
 }
 
 var cABISymbol = regexp.MustCompile("^fairy_[a-zA-Z0-9_]+$")
@@ -69,6 +70,7 @@ type CABILibraryOptions struct {
 	NestedRecords bool
 	ByteArrays    bool
 	BundleName    string
+	Report        bool
 }
 
 func (options CABILibraryOptions) Version() string {
@@ -87,6 +89,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		return CABILibrary{}, fmt.Errorf("invalid C ABI bundle name %q", options.BundleName)
 	}
 	version := options.Version()
+	library.ABI = "fairyc.c-static-library-abi/" + version
 	if options.ByteArrays {
 		options.NestedRecords = true
 	}
@@ -120,6 +123,12 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		named := *analysis
 		named.cABIRecordPrefix = "fairyc_" + options.BundleName + "_"
 		plan = &named
+	}
+	if options.Report {
+		library.Interface = &cabi.LibraryInterface{
+			Schema: cabi.LibraryInterfaceSchema, Target: plan.targetID, ABI: library.ABI,
+			Functions: make([]cabi.LibraryFunction, 0, len(exports)), Records: []cabi.LibraryRecord{},
+		}
 	}
 	recordDepths := plan.cABIRecordDepths(options)
 	if err := validateCABILibrary(plan, options, recordDepths, label); err != nil {
@@ -175,6 +184,10 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 			return CABILibrary{}, fmt.Errorf("%s result of %q only supports %s", label, item.Function, allowed)
 		}
 		var parameters, arguments []string
+		var signatureTypes []cabi.LibraryType
+		if library.Interface != nil {
+			signatureTypes = make([]cabi.LibraryType, 0, len(fn.ParameterTypes))
+		}
 		for n, typ := range fn.ParameterTypes {
 			cType, ok := transport(typ)
 			if !ok {
@@ -183,6 +196,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 			name := fmt.Sprintf("arg%d", n)
 			parameters = append(parameters, cType+" "+name)
 			arguments = append(arguments, name)
+			if library.Interface != nil {
+				signatureTypes = append(signatureTypes, cabi.LibraryType{C: cType})
+			}
 		}
 		if len(parameters) == 0 {
 			parameters = []string{"void"}
@@ -191,11 +207,16 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		fmt.Fprintf(&declarations, "%s;\n", signature)
 		fmt.Fprintf(&wrappers, "\n%s {\n    return fy_fn_%d(%s);\n}\n", signature, index, strings.Join(arguments, ", "))
 		symbols = append(symbols, item.Symbol)
+		if library.Interface != nil {
+			library.Interface.Functions = append(library.Interface.Functions, cabi.LibraryFunction{
+				Symbol: item.Symbol, Result: cabi.LibraryType{C: result}, Parameters: signatureTypes,
+			})
+		}
 	}
 	body := declarations.String()
 	extraIncludes := ""
 	if len(publicRecords) != 0 {
-		definitions, err := e.cABIRecordDefinitions(profile, publicRecords, label)
+		definitions, err := e.cABIRecordDefinitions(profile, publicRecords, label, library.Interface)
 		if err != nil {
 			return CABILibrary{}, err
 		}
@@ -219,7 +240,6 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(body)))
 	header := fmt.Sprintf("/* Fairy C static library ABI %s */\n#ifndef %s\n#define %s\n#include <stdint.h>\n%s\n%s\n#endif\n",
 		version, guard, guard, extraIncludes, body)
-	library.ABI = "fairyc.c-static-library-abi/" + version
 	library.Header, library.Source = header, e.output.String()
 	library.ExportedSymbols, library.HasRecordExports = symbols, len(publicRecords) != 0
 	return library, nil
@@ -263,7 +283,7 @@ func cABIByteArray(typ hir.Type) bool {
 	return ok && element == hir.TypeU8 && hir.ExecutableFixedArrayShape(element, length)
 }
 
-func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string) (string, error) {
+func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string, report *cabi.LibraryInterface) (string, error) {
 	spec, err := emissionTarget(profile)
 	if err != nil {
 		return "", err
@@ -288,6 +308,30 @@ func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, l
 		body := declaration.String()
 		guard := fmt.Sprintf("FAIRYC_C_ABI_RECORD_%X", sha256.Sum256([]byte(body)))
 		fmt.Fprintf(&header, "#ifndef %s\n#define %s\n%s#endif\n\n", guard, guard, body)
+		if report != nil {
+			record := cabi.LibraryRecord{
+				Tag: strings.TrimPrefix(name, "struct "), SizeBytes: structure.layout.SizeBytes,
+				AlignmentBytes: structure.layout.AlignmentBytes, Fields: make([]cabi.LibraryField, 0, len(structure.definition.Fields)),
+			}
+			for fieldIndex, field := range structure.definition.Fields {
+				typ, length := field.Type, uint64(0)
+				if e.analysis.reprCArrayField(typ) {
+					typ, length, _ = hir.FixedArrayParts(typ)
+				}
+				transport, err := e.analysis.cValueType(typ)
+				if err != nil {
+					return "", err
+				}
+				record.Fields = append(record.Fields, cabi.LibraryField{
+					Name: field.Name, Type: cabi.LibraryType{C: transport, ArrayLength: length},
+					OffsetBytes: structure.layout.Fields[fieldIndex].OffsetBytes,
+				})
+			}
+			report.Records = append(report.Records, record)
+		}
+	}
+	if report != nil {
+		slices.SortFunc(report.Records, func(a, b cabi.LibraryRecord) int { return strings.Compare(a.Tag, b.Tag) })
 	}
 	return header.String(), nil
 }

@@ -3,12 +3,14 @@ package cli
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"path"
 	"regexp"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -28,6 +30,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
 			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"}, {Name: "--cmake"},
 			{Name: "--abi-nested-records"}, {Name: "--abi-byte-arrays"}, {Name: "--bundle-name", Kind: flagScalar},
+			{Name: "--abi-report"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -53,6 +56,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			abi.NestedRecords = true
 		case "--abi-byte-arrays":
 			abi.ByteArrays = true
+		case "--abi-report":
+			abi.Report = true
 		case "--cmake":
 			cmake = true
 		case "--bundle-name":
@@ -107,6 +112,20 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
+	}
+	if library.Interface != nil {
+		data, err := json.MarshalIndent(library.Interface, "", "  ")
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		if len(data) >= cabi.MaxLibraryInterfaceBytes {
+			return buildFailure(stderr, fmt.Errorf("C library interface exceeds %d bytes", cabi.MaxLibraryInterfaceBytes))
+		}
+		reportName := "fairyc_abi.json"
+		if library.BundleName != "" {
+			reportName = "fairyc_" + library.BundleName + "_abi.json"
+		}
+		extra = append(extra, cABILibraryMember{reportName, append(data, '\n')})
 	}
 	bundle, err := zipCABILibrary(library, name, archive, extra...)
 	if err != nil {

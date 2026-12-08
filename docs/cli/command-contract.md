@@ -956,10 +956,23 @@ See the [CMake consumer bundle](../abi/c-abi-v0.md#cmake-consumer-bundle).
 With `--cmake --bundle-name <name>`, use `FairyC_<name>::Exports`. The name
 also qualifies the bundle filenames and public record tags. Exported C
 symbols still come from `--export`.
+Add `--abi-report` to include the public C interface as a separate JSON member.
+The option works with and without CMake metadata.
 Publication creates one complete ZIP and refuses to overwrite an existing path.
 Success is `built library: <path> (<target>, lock <state>)`. Invalid invocation,
 source, transport, native build/publication and package failures use codes
 2, 3, 4, 6 and 7 respectively.
+
+## Stable C library interface comparison
+
+`fairyc abi-diff <baseline.json> <candidate.json>` reads two extracted
+[C library interface reports](../abi/c-abi-v0.md#public-c-interface-report)
+for the same target. It does not need a Fairy workspace or native toolchain.
+Arguments may be absolute paths or relative to the invoking directory.
+Each report is a regular file of at most 4 MiB.
+The command prints changes in stable order and exits 0 for identical
+interfaces or additions only, 1 for incompatible changes, 2 for invalid
+reports or arguments, and 4 when writing the result fails.
 
 ## Stable workspace build v1
 
@@ -1218,7 +1231,8 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
 | `fairyc build [--release] [--locked [--cache]]` | Build or replace the current root package's one host executable | Yes |
-| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--cmake [--bundle-name <name>]]` | Build a header and host archive ZIP from explicit root-package functions, optionally with CMake metadata | Yes |
+| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--cmake [--bundle-name <name>]] [--abi-report]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
+| `fairyc abi-diff <baseline.json> <candidate.json>` | Compare public C library interfaces for the same target | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |
