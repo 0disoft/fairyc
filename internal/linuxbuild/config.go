@@ -27,7 +27,8 @@ type Input struct {
 type Project struct {
 	Root string
 	Config
-	CInputs []Input
+	ConfigBytes []byte
+	CInputs     []Input
 }
 
 func Parse(data []byte) (Config, error) {
@@ -70,7 +71,13 @@ func Load(directory string) (project *Project, err error) {
 			project = nil
 		}
 	}()
-	policy := (nativeinput.LoadOptions{}).WithDefaults()
+	project, err = LoadRoot(root, nativeinput.LoadOptions{})
+	return project, err
+}
+
+// LoadRoot reads the configuration and declared inputs through an already opened root.
+func LoadRoot(root *os.Root, policy nativeinput.LoadOptions) (*Project, error) {
+	policy = policy.WithDefaults()
 	data, err := nativeinput.Read(root, FileName, nativeinput.MaxManifestBytes, policy)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -82,7 +89,7 @@ func Load(directory string) (project *Project, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
-	p := &Project{Root: absolute, Config: config}
+	p := &Project{Root: root.Name(), Config: config, ConfigBytes: data}
 	total := 0
 	for _, name := range config.Sources {
 		data, err := nativeinput.Read(root, name, nativeinput.MaxInputBytes, policy)

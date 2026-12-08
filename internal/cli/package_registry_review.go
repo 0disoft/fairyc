@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/lockfile"
@@ -117,10 +118,25 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err != nil {
 		return fail(err)
 	}
+	var native []registryReviewNativeFile
+	bindNative := transfer != nil && (transfer.replay == nil || transfer.replay.Schema == registryNativeReviewBundleSchema)
+	if bindNative {
+		native, err = loadRegistryReviewNativeInputs(ctx, original)
+		if err != nil {
+			return fail(err)
+		}
+		if transfer.replay != nil && !slices.Equal(nativeReviewEvidence(native), transfer.replay.NativeInputs) {
+			return fail(fmt.Errorf("review bundle native inputs differ from the local workspace"))
+		}
+	} else if transfer != nil && transfer.workspaceOutput != "" {
+		if err := checkLegacyReviewNativeInputs(original); err != nil {
+			return fail(err)
+		}
+	}
 	var stage *os.Root
 	var publication *registryReviewWorkspacePublication
 	if transfer != nil && transfer.workspaceOutput != "" {
-		publication, err = prepareRegistryReviewWorkspace(original, workspace, transfer.workspaceOutput)
+		publication, err = prepareRegistryReviewWorkspace(original, workspace, transfer.workspaceOutput, native)
 		if err != nil {
 			return fail(err)
 		}
@@ -159,6 +175,9 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := packagesource.StageCachedReviewSources(ctx, original, cache, stage, proposal.Resolution.SourcePlan, manifest, updatedPaths, retainArchives); err != nil {
 		return fail(err)
 	}
+	if err := stageRegistryReviewNativeInputs(ctx, stage, native, proposal.Resolution.SourcePlan); err != nil {
+		return fail(err)
+	}
 	candidate, err := workspaceloader.LoadWithSDKPin(stage.Name(), currentLock.SDKPin)
 	if err != nil {
 		return fail(err)
@@ -195,6 +214,16 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if !bytes.Equal(plan, currentPlan) {
 		return fail(fmt.Errorf("%s changed during review", packagesource.FileName))
 	}
+	nativeEvidence := nativeReviewEvidence(native)
+	if bindNative {
+		current, err := loadRegistryReviewNativeInputs(ctx, original)
+		if err != nil {
+			return fail(err)
+		}
+		if !slices.Equal(nativeEvidence, nativeReviewEvidence(current)) {
+			return fail(fmt.Errorf("native project inputs changed during review"))
+		}
+	}
 	lock := registryReviewLock{
 		BeforeSHA256: fmt.Sprintf("%x", lockHash), AfterSHA256: fmt.Sprintf("%x", sha256.Sum256(newLock)),
 		Before: originalLock, After: newLock,
@@ -208,7 +237,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 		review = report
 		if transfer != nil {
-			receipt, err := transfer.finish(ctx, sourceRoot, stage, plan, report)
+			receipt, err := transfer.finish(ctx, sourceRoot, stage, plan, report, nativeEvidence)
 			if err != nil {
 				return fail(err)
 			}

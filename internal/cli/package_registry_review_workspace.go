@@ -10,9 +10,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
-	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/packagesource"
-	"github.com/0disoft/fairyc/internal/windowsbuild"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -27,27 +25,27 @@ type registryReviewWorkspacePublication struct {
 	published bool
 }
 
-func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader.Workspace, output string) (*registryReviewWorkspacePublication, error) {
+func reviewPathsOverlap(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+}
+
+func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader.Workspace, output string, native []registryReviewNativeFile) (*registryReviewWorkspacePublication, error) {
 	if _, err := cdriver.HostNativeTarget(); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{linuxbuild.FileName, windowsbuild.FileName} {
-		if _, err := original.Lstat(name); err == nil {
-			return nil, fmt.Errorf("reviewed workspace output does not support native project inputs from %s", name)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
+	for _, file := range native {
+		if reviewPathsOverlap(output, file.evidence.Path) {
+			return nil, fmt.Errorf("reviewed workspace output overlaps native input %q", file.evidence.Path)
 		}
 	}
-	overlaps := func(name string) bool {
-		a, b := strings.ToLower(output), strings.ToLower(name)
-		return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
-	}
-	if overlaps(packagesource.CachePath) {
+	if reviewPathsOverlap(output, packagesource.CachePath) {
 		return nil, fmt.Errorf("reviewed workspace output overlaps the package source cache")
 	}
 	for _, pkg := range workspace.Packages {
 		if pkg.SourceKind == workspaceloader.SourceKindLocal &&
-			(overlaps(path.Join(pkg.Path, pkg.Manifest.Package.Source)) || pkg.Path != "." && overlaps(pkg.Path)) {
+			(reviewPathsOverlap(output, path.Join(pkg.Path, pkg.Manifest.Package.Source)) ||
+				pkg.Path != "." && reviewPathsOverlap(output, pkg.Path)) {
 			return nil, fmt.Errorf("reviewed workspace output overlaps package %q", pkg.Path)
 		}
 	}

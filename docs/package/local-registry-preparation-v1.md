@@ -141,7 +141,14 @@ The command publishes one ZIP under `build/`, refuses to replace an existing
 file, and prints a `fairyc.registry-review-export/v1` receipt with the portable
 path and SHA-256. The bundle includes the signed catalog and signature,
 exact requests, the baseline source plan digest, the batch report with both
-locks, and verified candidate source archives.
+locks, and verified candidate source archives. An export with native project
+inputs uses `fairyc.registry-review-bundle/v2` for its evidence. In addition to
+the v1 fields, `nativeInputs` lists the portable paths and SHA-256 hashes of
+`fairy.linux.json`, `fairy.windows.json` and the C and resource files they
+declare, sorted by path. A shared file appears once. Both platform
+configurations supply evidence when present. The ZIP carries the hashes,
+and the recipient supplies matching native file bytes from the baseline.
+Pure Fairy workspaces continue to use v1.
 
 Deliver the ZIP and convey its SHA-256 independently over a trusted channel.
 In a workspace with the same baseline sources, source plan and lock, use the
@@ -159,7 +166,9 @@ contains the ordinary batch review report. A failed replay leaves stdout
 empty. The recipient needs the SDK pinned in the baseline lock and needs no
 candidate archives in their cache. Both commands operate offline in a
 temporary workspace and leave the baseline files, installed packages and
-cache unchanged.
+cache unchanged. With v2 evidence, replay also validates the complete native
+input list and exact file bytes, including line endings. A missing, added or
+changed input rejects the replay.
 
 ### Open the reviewed candidate as a separate workspace
 
@@ -178,9 +187,13 @@ loaded from each package's configured source directory, candidate `fairy.lock`,
 source plan, verified remote package trees, and their pinned archives under
 `build/package-sources/`. Replay uses the recipient's trust file and review ZIP
 from the original workspace. Separate test directories, local assets, build
-artifacts and repository metadata are outside the published workspace. A root with
-`fairy.linux.json` or `fairy.windows.json` is rejected for this option because
-those build inputs are outside the reviewed Fairy source snapshot.
+artifacts and repository metadata are outside the published workspace.
+With v2 evidence, the published candidate includes the exact verified
+copies of the native configurations and declared C and resource files.
+System headers, transitive local headers and resource assets still follow the
+native toolchain's input rules. The publication includes only the inputs
+declared in the two configurations. A v1 bundle can publish a pure Fairy
+baseline. Use a v2 bundle for a baseline with native configuration.
 
 The destination must be absent and separate from existing packages and the
 archive cache. The final directory becomes visible after the reproduced

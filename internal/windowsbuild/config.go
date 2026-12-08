@@ -37,6 +37,7 @@ type Input struct {
 type Project struct {
 	Root string
 	Config
+	ConfigBytes       []byte
 	CInputs, RCInputs []Input
 }
 
@@ -130,6 +131,16 @@ func LoadWithOptions(directory string, options ...LoadOptions) (project *Project
 	if root == nil {
 		return nil, fmt.Errorf("Windows build root handle is missing")
 	}
+	project, err = LoadRoot(root, policy)
+	if project != nil {
+		project.Root = absolute
+	}
+	return project, err
+}
+
+// LoadRoot reads the configuration and declared inputs through an already opened root.
+func LoadRoot(root *os.Root, policy LoadOptions) (*Project, error) {
+	policy = policy.WithDefaults()
 	data, err := nativeinput.Read(root, FileName, MaxConfigBytes, policy)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -141,7 +152,7 @@ func LoadWithOptions(directory string, options ...LoadOptions) (project *Project
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
-	p := &Project{Root: absolute, Config: config}
+	p := &Project{Root: root.Name(), Config: config, ConfigBytes: data}
 	total := 0
 	for _, group := range []struct {
 		names  []string

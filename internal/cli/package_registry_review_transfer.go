@@ -17,12 +17,16 @@ import (
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
 
-const registryReviewBundleSchema = "fairyc.registry-review-bundle/v1"
+const (
+	registryReviewBundleSchema       = "fairyc.registry-review-bundle/v1"
+	registryNativeReviewBundleSchema = "fairyc.registry-review-bundle/v2"
+)
 
 type registryReviewEvidence struct {
-	Schema           string                    `json:"schema"`
-	SourcePlanSHA256 string                    `json:"sourcePlanSha256"`
-	Review           registryBatchUpdateReview `json:"review"`
+	Schema           string                      `json:"schema"`
+	SourcePlanSHA256 string                      `json:"sourcePlanSha256"`
+	Review           registryBatchUpdateReview   `json:"review"`
+	NativeInputs     []registryReviewNativeInput `json:"nativeInputs,omitempty"`
 }
 
 type registryReviewExportReceipt struct {
@@ -108,8 +112,11 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if err := json.Unmarshal(transfer.bundle.Report, &evidence); err != nil {
 			return packageFailure(stderr, err)
 		}
-		if evidence.Schema != registryReviewBundleSchema {
+		if evidence.Schema != registryReviewBundleSchema && evidence.Schema != registryNativeReviewBundleSchema {
 			return packageFailure(stderr, fmt.Errorf("unsupported review bundle schema"))
+		}
+		if (evidence.Schema == registryNativeReviewBundleSchema) != (len(evidence.NativeInputs) > 0) {
+			return packageFailure(stderr, fmt.Errorf("review bundle schema does not match its native input evidence"))
 		}
 		transfer.replay = &evidence
 	}
@@ -161,9 +168,13 @@ func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, s
 	return err
 }
 
-func (transfer registryReviewTransfer) finish(ctx context.Context, sourceRoot string, stage *os.Root, plan []byte, review registryBatchUpdateReview) (*registryReviewExportReceipt, error) {
+func (transfer registryReviewTransfer) finish(ctx context.Context, sourceRoot string, stage *os.Root, plan []byte, review registryBatchUpdateReview, native []registryReviewNativeInput) (*registryReviewExportReceipt, error) {
+	schema := registryReviewBundleSchema
+	if len(native) > 0 {
+		schema = registryNativeReviewBundleSchema
+	}
 	evidence, err := json.Marshal(registryReviewEvidence{
-		Schema: registryReviewBundleSchema, SourcePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)), Review: review,
+		Schema: schema, SourcePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)), Review: review, NativeInputs: native,
 	})
 	if err != nil {
 		return nil, err

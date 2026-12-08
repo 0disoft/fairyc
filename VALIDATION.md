@@ -349,6 +349,10 @@ recipient's workspace intact.
 The installed CLI also publishes the replayed workspace, restores its remote
 packages from the local archive cache with `fetch --locked --offline`, runs a
 locked native build and executes the result.
+The native-input case runs the same cycle with both native configurations, a
+C bridge shared by Windows and Linux, and a Windows resource. It verifies
+v2 input digests and refusal to publish after edits to the configuration, C
+source or resource.
 
 ## Local locked build cache check
 

@@ -311,6 +311,9 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	t.Run("offline bundle", func(t *testing.T) {
 		proveRegistryReviewTransfer(t, runAt, root, before, trust, batch, compiler != "")
 	})
+	t.Run("native offline bundle", func(t *testing.T) {
+		proveNativeRegistryReviewTransfer(t, runAt, root, before, compiler)
+	})
 	badOffsetArchive := packagesource.CachePath + "/" + badOffset.SHA256 + ".zip"
 	writeWorkspaceFile(t, root, badOffsetArchive, string(badOffsetSource))
 	before[badOffsetArchive] = badOffsetSource
