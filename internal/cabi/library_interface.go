@@ -18,6 +18,7 @@ const (
 	StaticLibraryABI1        = "fairyc.c-static-library-abi/v1"
 	StaticLibraryABI2        = "fairyc.c-static-library-abi/v2"
 	StaticLibraryABI3        = "fairyc.c-static-library-abi/v3"
+	StaticLibraryABI4        = "fairyc.c-static-library-abi/v4"
 )
 
 type LibraryInterface struct {
@@ -92,7 +93,7 @@ func (report LibraryInterface) validate() error {
 		return fmt.Errorf("unsupported C library interface target %q", report.Target)
 	}
 	switch report.ABI {
-	case StaticLibraryABI1, StaticLibraryABI2, StaticLibraryABI3:
+	case StaticLibraryABI1, StaticLibraryABI2, StaticLibraryABI3, StaticLibraryABI4:
 	default:
 		return fmt.Errorf("unsupported C static library ABI %q", report.ABI)
 	}
@@ -114,7 +115,7 @@ func (report LibraryInterface) validate() error {
 			if !libraryIdentifier.MatchString(field.Name) || fields[field.Name] || field.OffsetBytes >= record.SizeBytes ||
 				(index == 0 && field.OffsetBytes != 0) ||
 				(index != 0 && record.Fields[index-1].OffsetBytes >= field.OffsetBytes) ||
-				!validLibraryType(field.Type, tags, report.ABI == StaticLibraryABI3) {
+				!validLibraryType(field.Type, tags, report.ABI) {
 				return fmt.Errorf("invalid or duplicate C field %q in record %q", field.Name, record.Tag)
 			}
 			fields[field.Name] = true
@@ -124,11 +125,11 @@ func (report LibraryInterface) validate() error {
 	for _, function := range report.Functions {
 		suffix, exported := strings.CutPrefix(function.Symbol, "fairy_")
 		if !exported || suffix == "" || !libraryIdentifier.MatchString(function.Symbol) ||
-			symbols[function.Symbol] || function.Parameters == nil || !validLibraryType(function.Result, tags, false) {
+			symbols[function.Symbol] || function.Parameters == nil || !validLibraryType(function.Result, tags, "") {
 			return fmt.Errorf("invalid or duplicate C export %q", function.Symbol)
 		}
 		for _, typ := range function.Parameters {
-			if !validLibraryType(typ, tags, false) {
+			if !validLibraryType(typ, tags, "") {
 				return fmt.Errorf("invalid parameter type for C export %q", function.Symbol)
 			}
 		}
@@ -137,9 +138,25 @@ func (report LibraryInterface) validate() error {
 	return nil
 }
 
-func validLibraryType(typ LibraryType, tags map[string]bool, arrayFields bool) bool {
+// ValidStaticLibraryArrayField is shared by C header emission and the ABI
+// report reader. Arrays are only admitted as fields of public records.
+func ValidStaticLibraryArrayField(abi, element string, length uint64) bool {
+	if length == 0 || length > 4096 {
+		return false
+	}
+	switch abi {
+	case StaticLibraryABI3:
+		return element == "uint8_t"
+	case StaticLibraryABI4:
+		return element == "uint8_t" || element == "uint16_t" || element == "int32_t"
+	default:
+		return false
+	}
+}
+
+func validLibraryType(typ LibraryType, tags map[string]bool, arrayABI string) bool {
 	if typ.ArrayLength != 0 {
-		return arrayFields && typ.C == "uint8_t" && typ.ArrayLength <= 4096
+		return ValidStaticLibraryArrayField(arrayABI, typ.C, typ.ArrayLength)
 	}
 	switch typ.C {
 	case "int8_t", "uint8_t", "int16_t", "uint16_t", "int32_t", "uint32_t", "int64_t", "uint64_t":

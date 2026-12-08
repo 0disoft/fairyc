@@ -969,6 +969,10 @@ Add `--abi-byte-arrays` to select ABI v3 and allow fixed `u8[N]` members in
 those records, including nested records. See
 [byte array record exports](../abi/c-abi-v0.md#opt-in-byte-array-record-exports-abi-v3).
 
+Add `--abi-integer-arrays` to select ABI v4 and allow fixed `u16[N]` and
+`i32[N]` members alongside the ABI v3 types. See
+[fixed integer array record exports](../abi/c-abi-v0.md#opt-in-fixed-integer-array-record-exports-abi-v4).
+
 The portable output must end in `.zip` under `build/`. On either supported host,
 the ZIP contains `fairyc_exports.h` and the host archive
 (`libfairyc_exports.a` for Linux or `fairyc_exports.lib` for Windows).
@@ -1281,7 +1285,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
 | `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` | Build or replace the current root package's one host executable | Yes |
-| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--cmake [--bundle-name <name>]] [--abi-report] [--verify-bundle]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
+| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cmake [--bundle-name <name>]] [--abi-report] [--verify-bundle]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
 | `fairyc abi-diff <baseline.json> <candidate.json>` | Compare public C library interfaces for the same target | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |

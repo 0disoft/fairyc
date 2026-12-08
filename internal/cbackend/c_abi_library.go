@@ -19,6 +19,7 @@ const (
 	CABIStaticLibraryABI     = cabi.StaticLibraryABI1
 	CABINestedRecordABI      = cabi.StaticLibraryABI2
 	CABIByteArrayRecordABI   = cabi.StaticLibraryABI3
+	CABIIntegerArrayABI      = cabi.StaticLibraryABI4
 	maxCABINestedRecordDepth = 8
 )
 
@@ -69,11 +70,15 @@ type CABILibraryOptions struct {
 	Records       bool
 	NestedRecords bool
 	ByteArrays    bool
+	IntegerArrays bool
 	BundleName    string
 	Report        bool
 }
 
 func (options CABILibraryOptions) Version() string {
+	if options.IntegerArrays {
+		return "v4"
+	}
 	if options.ByteArrays {
 		return "v3"
 	}
@@ -90,6 +95,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	}
 	version := options.Version()
 	library.ABI = "fairyc.c-static-library-abi/" + version
+	if options.IntegerArrays {
+		options.ByteArrays = true
+	}
 	if options.ByteArrays {
 		options.NestedRecords = true
 	}
@@ -165,7 +173,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	allowed := "fixed-width integers"
 	if options.NestedRecords {
 		allowed += fmt.Sprintf(" or @repr(C) records of fixed-width integers or other such records (depth at most %d)", maxCABINestedRecordDepth)
-		if options.ByteArrays {
+		if options.IntegerArrays {
+			allowed += fmt.Sprintf(", allowing u8, u16 and i32 array fields of length 1..%d", hir.MaxExecutableFixedArrayElements)
+		} else if options.ByteArrays {
 			allowed += fmt.Sprintf(", allowing u8[1..%d] fields", hir.MaxExecutableFixedArrayElements)
 		}
 	} else if options.Records {
@@ -261,7 +271,7 @@ func (plan *emissionAnalysis) cABIRecordDepths(options CABILibraryOptions) map[h
 			if _, ok := cABIFixedInteger(field.Type); ok {
 				continue
 			}
-			if options.ByteArrays && cABIByteArray(field.Type) {
+			if options.arrayField(field.Type) {
 				continue
 			}
 			nested := depths[field.Type]
@@ -278,9 +288,22 @@ func (plan *emissionAnalysis) cABIRecordDepths(options CABILibraryOptions) map[h
 	return depths
 }
 
-func cABIByteArray(typ hir.Type) bool {
+func (options CABILibraryOptions) arrayField(typ hir.Type) bool {
+	if !options.ByteArrays || !hir.ReprCArrayField(typ) {
+		return false
+	}
 	element, length, ok := hir.FixedArrayParts(typ)
-	return ok && element == hir.TypeU8 && hir.ExecutableFixedArrayShape(element, length)
+	if !ok {
+		return false
+	}
+	ctype, ok := cABIFixedInteger(element)
+	if !ok {
+		return false
+	}
+	if options.IntegerArrays {
+		return cabi.ValidStaticLibraryArrayField(CABIIntegerArrayABI, ctype, length)
+	}
+	return cabi.ValidStaticLibraryArrayField(CABIByteArrayRecordABI, ctype, length)
 }
 
 func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string, report *cabi.LibraryInterface) (string, error) {
@@ -384,10 +407,12 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 				continue
 			}
 			if options.Records {
-				if recordDepths[typ] > 0 || options.ByteArrays && cABIByteArray(typ) {
+				if recordDepths[typ] > 0 || options.arrayField(typ) {
 					continue
 				}
-				if options.ByteArrays {
+				if options.IntegerArrays {
+					return fmt.Errorf("%s requires fixed-width integer, supported integer array or supported @repr(C) record locals in %q", label, fn.Name)
+				} else if options.ByteArrays {
 					return fmt.Errorf("%s requires fixed-width integer, byte array or supported @repr(C) record locals in %q", label, fn.Name)
 				}
 				if options.NestedRecords {

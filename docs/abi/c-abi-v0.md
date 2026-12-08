@@ -506,12 +506,28 @@ types, and the other exclusions of ABI v2 remain outside this contract.
 The [byte array library example](../../examples/c_byte_array_library/) uses
 both a small identifier and a larger digest through an independent C caller.
 
+### Opt-in fixed integer array record exports (ABI v4)
+
+`fairyc build-lib --abi-integer-arrays` selects ABI v4. It admits the ABI v3
+record fields and fixed `u16[N]` and `i32[N]` fields for `1 <= N <= 4096`,
+including fields inside nested `@repr(C)` records. The generated C header
+uses `uint16_t` and `int32_t` arrays with target-specific size, alignment and
+offset assertions. Pass and return the enclosing records by value.
+
+ABI v4 keeps the existing language operations for these array types.
+`u16[N]` supports whole-array transport in the admitted source subset.
+Bare exported arrays and other element types remain outside the C export
+contract. The [integer array library example](../../examples/c_integer_array_library/)
+exercises small, medium and nested by-value records from independent C11 and
+C17 callers. The ABI report records every array length and `abi-diff` flags
+length changes as breaking.
+
 ### CMake consumer bundle
 
 Add `--cmake` to `fairyc build-lib` to include `FairyCConfig.cmake` and
 `fairyc_library.json` next to the public header and static archive. The
 JSON schema is `fairyc.cmake-library-bundle/v1`. It records the target,
-the ABI identifier (`fairyc.c-static-library-abi/v1`, `/v2`, or `/v3`), relative header and
+the ABI identifier (`fairyc.c-static-library-abi/v1` through `/v4`), relative header and
 archive names, sorted C symbols, and whether the header exports records.
 
 Extract the ZIP together in any directory. An independent CMake project

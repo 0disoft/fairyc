@@ -29,7 +29,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		Flags: []flagDefinition{
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
 			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"}, {Name: "--cmake"},
-			{Name: "--abi-nested-records"}, {Name: "--abi-byte-arrays"}, {Name: "--bundle-name", Kind: flagScalar},
+			{Name: "--abi-nested-records"}, {Name: "--abi-byte-arrays"}, {Name: "--abi-integer-arrays"},
+			{Name: "--bundle-name", Kind: flagScalar},
 			{Name: "--abi-report"}, {Name: "--verify-bundle"},
 		},
 		Required: []string{"--output", "--export"},
@@ -56,6 +57,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			abi.NestedRecords = true
 		case "--abi-byte-arrays":
 			abi.ByteArrays = true
+		case "--abi-integer-arrays":
+			abi.IntegerArrays = true
 		case "--abi-report":
 			abi.Report = true
 		case "--verify-bundle":

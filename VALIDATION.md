@@ -304,7 +304,7 @@ for example Ninja with `CMAKE_GENERATOR=Ninja`. Set `FAIRYC_RUN_C_ABI=1`
 to include the separate direct C11 and C17 callers.
 
 ```text
-go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|NamedCMakeBundles|Bundle)|ByteArrayRecords)$' -count=1
+go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|IntegerArrayCMakeBundle|IntegerArrayBundle|NamedCMakeBundles|Bundle)|(Byte|Integer)ArrayRecords)$' -count=1
 ```
 
 The check extracts the bundle to a relocated directory and builds and runs a
@@ -312,6 +312,9 @@ separate record consumer in ISO C11 and ISO C17 modes. The consumer checks
 the compiler's reported standard for each build. Mismatched system and
 compiler targets must fail during configuration. The test also compares the
 header with the default two-file ZIP.
+The ABI v4 checks compile independent callers for `u16[N]` and `i32[N]`
+in both C standard modes and check that the interface comparison detects a
+changed array length.
 
 ## Local C library interface comparison
 

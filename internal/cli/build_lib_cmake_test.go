@@ -35,6 +35,11 @@ func TestCABIInstalledByteArrayCMakeBundle(t *testing.T) {
 		"C ABI byte array consumer passed", cABIByteArrayExports("records::"))
 }
 
+func TestCABIInstalledIntegerArrayCMakeBundle(t *testing.T) {
+	testCABIInstalledCMakeBundle(t, "c_integer_array_library", "--abi-integer-arrays", cbackend.CABIIntegerArrayABI,
+		"C ABI integer array consumer passed", cABIIntegerArrayExports("records::"))
+}
+
 func testCABIInstalledCMakeBundle(t *testing.T, example, mode, abi, passed string, exports []cbackend.CABIExport) {
 	t.Helper()
 	compiler, cmake := os.Getenv("FAIRYC_RELEASE_COMPILER"), os.Getenv("FAIRYC_CMAKE")
