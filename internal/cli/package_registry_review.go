@@ -243,6 +243,8 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			}
 			if receipt != nil {
 				review = receipt
+			} else if transfer.stableReplay {
+				review = transfer.replayReceipt(report)
 			}
 		}
 		if publication != nil {

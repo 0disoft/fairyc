@@ -134,7 +134,7 @@ From the baseline workspace, export a batch that can already pass
 `registry-update-review --batch` with its local cache:
 
 ```sh
-fairyc experimental registry-update-review-export trust.json catalog.json signature.json requests.json build/review.zip
+fairyc review-bundle export trust.json catalog.json signature.json requests.json build/review.zip
 ```
 
 The command publishes one ZIP under `build/`, refuses to replace an existing
@@ -146,7 +146,8 @@ inputs uses `fairyc.registry-review-bundle/v2` for its evidence. In addition to
 the v1 fields, `nativeInputs` lists the portable paths and SHA-256 hashes of
 `fairy.linux.json`, `fairy.windows.json` and the C and resource files they
 declare, sorted by path. A shared file appears once. Both platform
-configurations supply evidence when present. The ZIP carries the hashes,
+configurations supply evidence when present. Native inputs belong to the
+local workspace outside pinned package directories. The ZIP carries the hashes,
 and the recipient supplies matching native file bytes from the baseline.
 Pure Fairy workspaces continue to use v1.
 
@@ -155,16 +156,19 @@ In a workspace with the same baseline sources, source plan and lock, use the
 recipient's own trust file and that SHA-256:
 
 ```sh
-fairyc experimental registry-update-review-replay trust.json incoming/review.zip <sha256>
+fairyc review-bundle replay trust.json incoming/review.zip <sha256>
 ```
 
 Replay validates the ZIP digest and applies the local trust rules to the
 catalog signature, sequence and expiry at replay time. It verifies the
 baseline and candidate archive pins, recomputes the candidate lock and
 lock diff, and checks that the entire report matches. On success stdout
-contains the ordinary batch review report. A failed replay leaves stdout
-empty. The recipient needs the SDK pinned in the baseline lock and needs no
-candidate archives in their cache. Both commands operate offline in a
+contains a `fairyc.registry-review-replay/v1` receipt. Its `bundleSchema` and
+`bundleSha256` identify the input, `lock` contains the baseline and candidate
+documents and hashes, and `check` records the locked check. `result` is
+`verified`, or `published` with `workspace` set to the new directory. A
+failed replay leaves stdout empty. Replay uses the SDK pinned in the baseline
+lock and reads the candidate archives from the ZIP. Both commands operate offline in a
 temporary workspace and leave the baseline files, installed packages and
 cache unchanged. With v2 evidence, replay also validates the complete native
 input list and exact file bytes, including line endings. A missing, added or
@@ -176,7 +180,7 @@ On Linux AMD64 or Windows AMD64, append `--workspace` to replay a review and
 publish the reviewed workspace at a new path under `build/`.
 
 ```sh
-fairyc experimental registry-update-review-replay trust.json incoming/review.zip <sha256> --workspace build/reviewed
+fairyc review-bundle replay trust.json incoming/review.zip <sha256> --workspace build/reviewed
 cd build/reviewed
 fairyc fetch --locked --offline
 fairyc build --locked
@@ -197,8 +201,9 @@ baseline. Use a v2 bundle for a baseline with native configuration.
 
 The destination must be absent and separate from existing packages and the
 archive cache. The final directory becomes visible after the reproduced
-report matches. The JSON report has the same shape and contents with either
-form of replay.
+report matches. The experimental export and replay commands remain available.
+Experimental replay prints the full batch report with and without
+`--workspace`.
 
 ## Immutable local Git snapshots
 

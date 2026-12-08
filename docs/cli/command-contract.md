@@ -320,6 +320,18 @@ and resource inputs against the recipient baseline and copies the verified
 files into the candidate.
 [Batch review transfer](../package/local-registry-preparation-v1.md#export-and-replay-a-batch-review-offline)
 
+## Stable offline review bundles
+
+The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`
+and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`.
+They use local inputs and the existing signed batch review verifier. Export
+prints a `fairyc.registry-review-export/v1` receipt for the ZIP. Replay
+prints a `fairyc.registry-review-replay/v1` receipt with the input digest,
+reproduced lock documents and locked check result. A publication receipt
+includes the new relative workspace path. Exit codes are 0 for success, 2
+for invocation, 3 for source diagnostics, 4 for output failure and 7 for
+preparation, verification or publication failure.
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.
@@ -327,7 +339,8 @@ ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage
 HTTPS/hash/identity policy, bounded ZIP extraction, content-addressed archive cache, exclusive
 publication, existing-tree refusal, output counts and exit codes. This is an explicit preparation
 step for ordinary local manifest members. It never updates `fairy.lock` or implicitly downloads
-during stable check/build/run/test. Stable registry commands and range solving are not admitted.
+during stable check/build/run/test. Registry resolution and range solving
+are experimental.
 
 The Windows Fairy-authored CLI admits both
 `fairyc experimental fetch-packages` and its `--offline` variant. Both use the

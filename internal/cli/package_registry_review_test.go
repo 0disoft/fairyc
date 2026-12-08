@@ -371,6 +371,15 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	writeWorkspaceFile(t, destination, "trust.json", string(trustBytes))
 	replay := []string{"experimental", "registry-update-review-replay", "trust.json", input, receipt.SHA256}
 	requirePublicCLIObservation(t, runAt(destination, replay...), batch)
+	var baselineEvidence registryReviewEvidence
+	bundle, err := packagesource.ParseReviewBundle(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(bundle.Report, &baselineEvidence); err != nil || baselineEvidence.Schema != registryReviewBundleSchema {
+		t.Fatalf("pure Fairy export should retain v1 evidence: %q, %v", baselineEvidence.Schema, err)
+	}
+	requireStableReviewReplay(t, runAt(destination, "review-bundle", "replay", "trust.json", input, receipt.SHA256), receipt, baselineEvidence, "")
 
 	failReplay := func(digest, message string) {
 		t.Helper()
@@ -396,10 +405,6 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	writeWorkspaceFile(t, destination, input, string(mutated))
 	failReplay(receipt.SHA256, "SHA-256 does not match")
 
-	bundle, err := packagesource.ParseReviewBundle(data)
-	if err != nil {
-		t.Fatal(err)
-	}
 	writeBundle := func(contents packagesource.ReviewBundle) string {
 		t.Helper()
 		encoded, err := packagesource.MarshalReviewBundle(t.Context(), contents)
@@ -412,10 +417,7 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	badSources := bundle
 	badSources.Sources = []byte("invalid source bundle")
 	failReplay(writeBundle(badSources), "not a valid zip file")
-	var evidence registryReviewEvidence
-	if err := json.Unmarshal(bundle.Report, &evidence); err != nil {
-		t.Fatal(err)
-	}
+	evidence := baselineEvidence
 	evidence.Review.Check += " changed"
 	bundle.Report = preparationJSON(t, evidence)
 	badDigest := writeBundle(bundle)

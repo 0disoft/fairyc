@@ -111,6 +111,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		}
 		return runSourceBundle(args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "review-bundle" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runStableReviewBundle(args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
@@ -221,7 +227,7 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 	case "registry-resolve", "registry-update", "registry-update-review":
 		return runPackageRegistry(command, args[1:], sourceRoot, stdout, stderr)
 	case "registry-update-review-export", "registry-update-review-replay":
-		return runRegistryReviewTransfer(command, args[1:], sourceRoot, stdout, stderr)
+		return runRegistryReviewTransfer(command, args[1:], sourceRoot, stdout, stderr, false)
 	case "git-snapshot":
 		return runPackageGitSnapshot(args[1:], sourceRoot, stdout, stderr)
 	case "parse":

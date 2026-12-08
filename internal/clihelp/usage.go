@@ -25,6 +25,8 @@ var commands = [...]usageLine{
 	goOnly(`fetch --locked --offline`),
 	goOnly(`source-bundle export <build/bundle.zip>`),
 	goOnly(`source-bundle import <bundle.zip>`),
+	goOnly(`review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`),
+	goOnly(`review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`),
 	variant(nativeSynopsis("build", true), nativeSynopsis("build", false)),
 	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-report]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),

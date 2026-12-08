@@ -89,6 +89,7 @@ int32_t bridge(void) { return fy_private_fn_%x(); }
 		t.Fatalf("wrong native evidence: %q %+v", evidence.Schema, evidence.NativeInputs)
 	}
 	writeWorkspaceFile(t, recipient, nativeReviewInputPath, string(archive))
+	proveStableNativeReviewTransfer(t, runAt, sender, recipient, archive, receipt, evidence, compiler)
 	replay := []string{"experimental", "registry-update-review-replay", "trust.json", nativeReviewInputPath, receipt.SHA256, "--workspace", "build/reviewed"}
 	for _, name := range []string{"native/bridge.c", "native/version.rc", "fairy.linux.json"} {
 		writeWorkspaceFile(t, recipient, name, native[name]+" ")

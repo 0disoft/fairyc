@@ -40,11 +40,16 @@ type registryReviewTransfer struct {
 	output          string
 	workspaceOutput string
 	replay          *registryReviewEvidence
+	stableReplay    bool
+	bundleSHA256    string
 }
 
-func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
 	export := command == "registry-update-review-export"
-	var transfer registryReviewTransfer
+	transfer := registryReviewTransfer{stableReplay: stable && !export}
+	if stable {
+		command = "review-bundle " + strings.TrimPrefix(command, "registry-update-review-")
+	}
 	if export {
 		if len(args) != 5 {
 			return invocationError(stderr, command+" requires trust, catalog, signature, requests and a ZIP output")
@@ -73,6 +78,7 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if err != nil || len(digest) != sha256.Size || strings.ToLower(args[2]) != args[2] {
 			return invocationError(stderr, command+" requires a lowercase SHA-256 digest")
 		}
+		transfer.bundleSHA256 = args[2]
 	}
 	root, err := os.OpenRoot(sourceRoot)
 	if err != nil {
@@ -101,7 +107,7 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if err != nil {
 			return packageFailure(stderr, err)
 		}
-		if fmt.Sprintf("%x", sha256.Sum256(data)) != args[2] {
+		if fmt.Sprintf("%x", sha256.Sum256(data)) != transfer.bundleSHA256 {
 			return packageFailure(stderr, fmt.Errorf("review bundle SHA-256 does not match"))
 		}
 		transfer.bundle, err = packagesource.ParseReviewBundle(data)
