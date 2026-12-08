@@ -32,6 +32,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			{Name: "--abi-nested-records"}, {Name: "--abi-byte-arrays"}, {Name: "--abi-integer-arrays"},
 			{Name: "--bundle-name", Kind: flagScalar},
 			{Name: "--abi-report"}, {Name: "--verify-bundle"},
+			{Name: "--cxx23"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -63,6 +64,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			abi.Report = true
 		case "--verify-bundle":
 			verifyBundle, abi.Report = true, true
+		case "--cxx23":
+			abi.CXX23 = true
 		case "--cmake":
 			cmake = true
 		case "--bundle-name":
@@ -127,7 +130,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 	}
 	var extra []cABILibraryMember
 	if cmake {
-		extra, err = cABICMakeMembers(native.targetID, library, name)
+		extra, err = cABICMakeMembers(native.targetID, library, name, abi.CXX23)
 		if err != nil {
 			return buildFailure(stderr, err)
 		}

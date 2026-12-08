@@ -577,6 +577,15 @@ func (e *emitter) emitStructType(output *strings.Builder, index int) error {
 }
 
 func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, label string) error {
+	if err := e.emitStructDeclaration(output, index); err != nil {
+		return err
+	}
+	e.emitStructLayoutAssertions(output, index, label, "_Static_assert", "_Alignof")
+	output.WriteByte('\n')
+	return nil
+}
+
+func (e *emitter) emitStructDeclaration(output *strings.Builder, index int) error {
 	structure := e.analysis.structTypes[index]
 	cType := e.analysis.structCTypeName(index)
 	if structure.definition.ReprC {
@@ -608,13 +617,17 @@ func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, la
 	} else {
 		fmt.Fprintf(output, "} %s;\n", cType)
 	}
-	fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc %s size\");\n", cType, structure.layout.SizeBytes, label)
-	fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc %s alignment\");\n", cType, structure.layout.AlignmentBytes, label)
-	for fieldIndex, field := range structure.layout.Fields {
-		fmt.Fprintf(output, "_Static_assert(offsetof(%s, %s) == UINT64_C(%d), \"fairyc %s field %d offset\");\n", cType, e.analysis.structCFieldName(index, fieldIndex), field.OffsetBytes, label, fieldIndex)
-	}
-	output.WriteByte('\n')
 	return nil
+}
+
+func (e *emitter) emitStructLayoutAssertions(output *strings.Builder, index int, label, assertion, alignment string) {
+	structure := e.analysis.structTypes[index]
+	cType := e.analysis.structCTypeName(index)
+	fmt.Fprintf(output, "%s(sizeof(%s) == UINT64_C(%d), \"fairyc %s size\");\n", assertion, cType, structure.layout.SizeBytes, label)
+	fmt.Fprintf(output, "%s(%s(%s) == UINT64_C(%d), \"fairyc %s alignment\");\n", assertion, alignment, cType, structure.layout.AlignmentBytes, label)
+	for fieldIndex, field := range structure.layout.Fields {
+		fmt.Fprintf(output, "%s(offsetof(%s, %s) == UINT64_C(%d), \"fairyc %s field %d offset\");\n", assertion, cType, e.analysis.structCFieldName(index, fieldIndex), field.OffsetBytes, label, fieldIndex)
+	}
 }
 
 func (e *emitter) emitEnumType(output *strings.Builder, enumIndex int) error {

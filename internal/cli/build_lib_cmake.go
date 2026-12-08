@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
@@ -23,7 +24,7 @@ type cABICMakeMetadata struct {
 	Records bool      `json:"records"`
 }
 
-func cABICMakeMembers(id target.ID, library cbackend.CABILibrary, archive string) ([]cABILibraryMember, error) {
+func cABICMakeMembers(id target.ID, library cbackend.CABILibrary, archive string, cxx23 bool) ([]cABILibraryMember, error) {
 	var system, compiler, probe string
 	switch id {
 	case target.X8664WindowsMSVC:
@@ -57,7 +58,8 @@ int fairyc_target_probe;
 		metadataName = "fairyc_" + library.BundleName + "_library.json"
 	}
 	version := strings.TrimPrefix(library.ABI, "fairyc.c-static-library-abi/")
-	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, library.HeaderName(), pkg)
+	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, library.HeaderName(), pkg,
+		strconv.FormatBool(cxx23), library.ExportedSymbols[0])
 	return []cABILibraryMember{
 		{pkg + "Config.cmake", []byte(config)},
 		{metadataName, append(metadata, '\n')},
@@ -70,30 +72,44 @@ if(CMAKE_VERSION VERSION_LESS "3.25")
   set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle requires CMake 3.25 or newer.")
   return()
 endif()
-if(NOT CMAKE_C_COMPILER_LOADED)
+if(NOT CMAKE_C_COMPILER_LOADED AND NOT (%[9]s AND CMAKE_CXX_COMPILER_LOADED))
   set(%[8]s_FOUND FALSE)
-  set(%[8]s_NOT_FOUND_MESSAGE "Enable the C language before finding %[8]s.")
+  if(%[9]s)
+    set(%[8]s_NOT_FOUND_MESSAGE "Enable C or CXX before finding %[8]s.")
+  else()
+    set(%[8]s_NOT_FOUND_MESSAGE "Enable the C language before finding %[8]s.")
+  endif()
   return()
 endif()
 
 set(_fairyc_expected_target "%[2]s")
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "%[3]s" OR
-    NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR
-    NOT CMAKE_C_COMPILER_ID MATCHES "%[4]s")
+    NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   set(%[8]s_FOUND FALSE)
   set(%[8]s_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
   return()
 endif()
 
 # Test the configured compiler's target, which may differ from the host.
-function(_fairyc_probe_c_target result)
+function(_fairyc_probe_target compiler_id extension result)
+  if(NOT compiler_id MATCHES "%[4]s")
+    set("${result}" FALSE PARENT_SCOPE)
+    return()
+  endif()
   set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-  try_compile(matches SOURCE_FROM_CONTENT fairyc_target.c [=[
+  try_compile(matches SOURCE_FROM_CONTENT "fairyc_target.${extension}" [=[
 %[5]s]=] NO_CACHE)
   set("${result}" "${matches}" PARENT_SCOPE)
 endfunction()
-_fairyc_probe_c_target(_fairyc_compiler_matches)
-if(NOT _fairyc_compiler_matches)
+set(_fairyc_c_matches TRUE)
+set(_fairyc_cxx_matches TRUE)
+if(CMAKE_C_COMPILER_LOADED)
+  _fairyc_probe_target("${CMAKE_C_COMPILER_ID}" c _fairyc_c_matches)
+endif()
+if(%[9]s AND CMAKE_CXX_COMPILER_LOADED)
+  _fairyc_probe_target("${CMAKE_CXX_COMPILER_ID}" cpp _fairyc_cxx_matches)
+endif()
+if(NOT _fairyc_c_matches OR NOT _fairyc_cxx_matches)
   set(%[8]s_FOUND FALSE)
   set(%[8]s_NOT_FOUND_MESSAGE "Fairy C bundle target mismatch: expected ${_fairyc_expected_target}.")
   return()
@@ -114,9 +130,41 @@ if(TARGET %[8]s::Exports)
   return()
 endif()
 
+set(_fairyc_features "")
+if(CMAKE_C_COMPILER_LOADED)
+  list(APPEND _fairyc_features c_std_11)
+endif()
+if(%[9]s AND CMAKE_CXX_COMPILER_LOADED)
+  # Link one symbol to check both the consumer language and this archive.
+  function(_fairyc_probe_cxx result)
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
+    if(MSVC)
+      set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+    endif()
+    try_compile(matches SOURCE_FROM_CONTENT fairyc_link.cpp [=[
+#include "%[7]s"
+static auto* volatile fairyc_probe_symbol = &%[10]s;
+int main() { return fairyc_probe_symbol == nullptr; }
+]=] NO_CACHE
+      CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_LIST_DIR}"
+      LINK_LIBRARIES "${_fairyc_archive}"
+      CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+      OUTPUT_VARIABLE output)
+    set("${result}" "${matches}" PARENT_SCOPE)
+    set(_fairyc_cxx_output "${output}" PARENT_SCOPE)
+  endfunction()
+  _fairyc_probe_cxx(_fairyc_cxx_links)
+  if(NOT _fairyc_cxx_links)
+    set(%[8]s_FOUND FALSE)
+    set(%[8]s_NOT_FOUND_MESSAGE "Fairy C bundle C++23 compile/link probe failed:\n${_fairyc_cxx_output}")
+    return()
+  endif()
+  list(APPEND _fairyc_features cxx_std_23)
+endif()
+
 add_library(%[8]s::Exports STATIC IMPORTED)
 set_target_properties(%[8]s::Exports PROPERTIES
   IMPORTED_LOCATION "${_fairyc_archive}"
   INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}"
-  INTERFACE_COMPILE_FEATURES c_std_11)
+  INTERFACE_COMPILE_FEATURES "${_fairyc_features}")
 `

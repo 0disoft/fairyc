@@ -111,6 +111,7 @@ const gates = [
   ['native-example', './internal/cli', 'TestTaskManagerInstalledNativeSmoke'],
   ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
   ['cmake-consumer', './internal/cli', 'TestCABIInstalledCMakeBundle'],
+  ['cxx23-consumer', './internal/cli', 'TestCABIInstalledCXX23Bundle'],
   ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],
   ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
   ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],

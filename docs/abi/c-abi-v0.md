@@ -568,6 +568,25 @@ field layout and the C symbols specified through `--export` stay the
 same. Give each bundle a distinct name and each export a distinct C
 symbol when linking them into one program.
 
+### C++23 consumers
+
+Use `fairyc build-lib --cxx23` with any admitted C static-library ABI mode.
+The generated `.h` keeps the C symbols, field names, and layout. It declares
+the functions with C linkage and checks record layout using C++ assertions
+when included from C++. The compiler reports incompatible exported symbols,
+record tags, and field names before publishing the ZIP.
+
+Add `--cmake` to use the same imported target in a `project(consumer LANGUAGES
+CXX)` project with a `consumer.cpp` source. The import probes the C++ target,
+checks that the bundled header and archive compile and link, and requests
+`cxx_std_23`. A project with both C and C++ enabled can use the same header
+and archive. Use x64 MSVC with `/MT` on Windows or x86-64 glibc with GCC or
+Clang on Linux, with a compiler that supports C++23. Without CMake, include
+the header and link the archive directly using the same native target and CRT.
+
+The bundle contains a native archive compiled as C11 and retains its C ABI
+version. `--verify-bundle` continues to validate that C interface and archive.
+
 ### Public C interface report
 
 `fairyc build-lib --abi-report` adds `fairyc_abi.json` to the ZIP. A

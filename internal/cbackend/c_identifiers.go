@@ -1,9 +1,11 @@
 package cbackend
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cstdlibcontract"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -20,6 +22,53 @@ func validCABIRecordIdentifier(value string) bool {
 
 func validCABIMemberIdentifier(value string) bool {
 	return validCIdentifier(value, cIdentifierMemberScope)
+}
+
+func validateCXXRecordNames(tag string, fields []mir.StructField) error {
+	if cxxReservedIdentifier(tag) || cxxStandardHeaderName(tag) {
+		return fmt.Errorf("C++23 cannot declare C ABI record %q: reserved identifier", tag)
+	}
+	for _, field := range fields {
+		if cxxReservedIdentifier(field.Name) {
+			return fmt.Errorf("C++23 cannot declare C ABI record %q field %q: reserved identifier", tag, field.Name)
+		}
+	}
+	return nil
+}
+
+// C permits a struct tag to share a typedef name. C++ puts the tag in
+// the same namespace as the typedefs from the public header's includes.
+func cxxStandardHeaderName(name string) bool {
+	switch name {
+	case "int8_t", "int16_t", "int32_t", "int64_t", "intmax_t", "intptr_t",
+		"uint8_t", "uint16_t", "uint32_t", "uint64_t", "uintmax_t", "uintptr_t",
+		"int_fast8_t", "int_fast16_t", "int_fast32_t", "int_fast64_t",
+		"uint_fast8_t", "uint_fast16_t", "uint_fast32_t", "uint_fast64_t",
+		"int_least8_t", "int_least16_t", "int_least32_t", "int_least64_t",
+		"uint_least8_t", "uint_least16_t", "uint_least32_t", "uint_least64_t",
+		"max_align_t", "nullptr_t", "ptrdiff_t", "size_t", "std", "wint_t":
+		return true
+	default:
+		return false
+	}
+}
+
+// These C++23 keywords can pass the existing C11 name checks. C++ also
+// reserves a double underscore anywhere in the identifier.
+func cxxReservedIdentifier(name string) bool {
+	switch name {
+	case "alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor", "bool",
+		"catch", "char8_t", "char16_t", "char32_t", "class", "compl", "concept",
+		"const_cast", "consteval", "constexpr", "constinit", "co_await", "co_return", "co_yield",
+		"decltype", "delete", "dynamic_cast", "explicit", "export", "false", "friend",
+		"mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator",
+		"or", "or_eq", "private", "protected", "public", "reinterpret_cast", "requires",
+		"static_assert", "static_cast", "template", "this", "thread_local", "throw", "true", "try",
+		"typeid", "typename", "using", "virtual", "wchar_t", "xor", "xor_eq":
+		return true
+	default:
+		return strings.Contains(name, "__")
+	}
 }
 
 func validExternalCIdentifier(value string, targetID target.ID) bool {

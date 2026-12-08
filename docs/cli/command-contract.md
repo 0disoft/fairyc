@@ -982,6 +982,10 @@ See the [CMake consumer bundle](../abi/c-abi-v0.md#cmake-consumer-bundle).
 With `--cmake --bundle-name <name>`, use `FairyC_<name>::Exports`. The name
 also qualifies the bundle filenames and public record tags. Exported C
 symbols still come from `--export`.
+Add `--cxx23` to make the generated C header usable from C++23. With
+`--cmake`, the imported target also works in C++-only projects. The option
+retains the selected C ABI and rejects incompatible public record identifiers
+before publication. See [C++23 consumers](../abi/c-abi-v0.md#c23-consumers).
 Add `--abi-report` to include the public C interface as a separate JSON member.
 The option works with and without CMake metadata.
 Add `--verify-bundle` to include the report, verify the C header and archive
@@ -1285,7 +1289,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
 | `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` | Build or replace the current root package's one host executable | Yes |
-| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cmake [--bundle-name <name>]] [--abi-report] [--verify-bundle]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
+| `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cxx23] [--cmake [--bundle-name <name>]] [--abi-report] [--verify-bundle]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
 | `fairyc abi-diff <baseline.json> <candidate.json>` | Compare public C library interfaces for the same target | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |

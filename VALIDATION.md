@@ -304,7 +304,7 @@ for example Ninja with `CMAKE_GENERATOR=Ninja`. Set `FAIRYC_RUN_C_ABI=1`
 to include the separate direct C11 and C17 callers.
 
 ```text
-go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|IntegerArrayCMakeBundle|IntegerArrayBundle|NamedCMakeBundles|Bundle)|(Byte|Integer)ArrayRecords)$' -count=1
+go test ./internal/cli -run '^TestCABI(Installed(CMakeBundle|NestedCMakeBundle|ByteArrayCMakeBundle|IntegerArrayCMakeBundle|IntegerArrayBundle|NamedCMakeBundles|CXX23Bundle|Bundle)|(Byte|Integer)ArrayRecords|LibraryCXXReservedNames)$' -count=1
 ```
 
 The check extracts the bundle to a relocated directory and builds and runs a
@@ -315,6 +315,10 @@ header with the default two-file ZIP.
 The ABI v4 checks compile independent callers for `u16[N]` and `i32[N]`
 in both C standard modes and check that the interface comparison detects a
 changed array length.
+For C++23, use MSVC or set `CXX=g++` or `CXX=clang++` on Linux. The C++23
+test links a relocated named ABI v4 bundle in a C++-only project and a mixed
+C17/C++23 project. It calls scalar and record exports and checks that a
+mismatched C++ target is rejected during configuration.
 
 ## Local C library interface comparison
 
@@ -432,7 +436,7 @@ The command runs the CLI preflight and verifies the extracted file hashes, compi
 release stamps and LSP startup and shutdown. It runs the installation smoke,
 the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Manager, separately
 compiled scalar and record C consumers, the relocated CMake consumer in C11
-and C17, offline restoration, source bundle
+and C17, the C++23 CMake consumer, offline restoration, source bundle
 round-tripping, and signed update review. It also runs the source-level LSP
 regression for SDK selection across unsaved edits and the full Packet Ledger
 corpus in both build profiles. Each Go regression has its own timeout and

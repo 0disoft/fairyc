@@ -73,6 +73,7 @@ type CABILibraryOptions struct {
 	IntegerArrays bool
 	BundleName    string
 	Report        bool
+	CXX23         bool
 }
 
 func (options CABILibraryOptions) Version() string {
@@ -115,6 +116,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	for i, item := range exports {
 		if !cABISymbol.MatchString(item.Symbol) || (i != 0 && item.Symbol == exports[i-1].Symbol) {
 			return CABILibrary{}, fmt.Errorf("invalid or duplicate %s symbol %q", label, item.Symbol)
+		}
+		if options.CXX23 && cxxReservedIdentifier(item.Symbol) {
+			return CABILibrary{}, fmt.Errorf("C++23 cannot declare C ABI symbol %q: reserved identifier", item.Symbol)
 		}
 		if item.Function == "" || seen[item.Function] {
 			return CABILibrary{}, fmt.Errorf("missing or repeated %s function %q", label, item.Function)
@@ -224,9 +228,12 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 	}
 	body := declarations.String()
+	if options.CXX23 {
+		body = "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" + body + "#ifdef __cplusplus\n}\n#endif\n"
+	}
 	extraIncludes := ""
 	if len(publicRecords) != 0 {
-		definitions, err := e.cABIRecordDefinitions(profile, publicRecords, label, library.Interface)
+		definitions, err := e.cABIRecordDefinitions(profile, publicRecords, label, library.Interface, options.CXX23)
 		if err != nil {
 			return CABILibrary{}, err
 		}
@@ -306,7 +313,7 @@ func (options CABILibraryOptions) arrayField(typ hir.Type) bool {
 	return cabi.ValidStaticLibraryArrayField(CABIByteArrayRecordABI, ctype, length)
 }
 
-func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string, report *cabi.LibraryInterface) (string, error) {
+func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string, report *cabi.LibraryInterface, cxx23 bool) (string, error) {
 	spec, err := emissionTarget(profile)
 	if err != nil {
 		return "", err
@@ -321,16 +328,34 @@ func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, l
 			continue
 		}
 		name := e.analysis.structCTypeName(index)
+		if cxx23 {
+			if err := validateCXXRecordNames(strings.TrimPrefix(name, "struct "), structure.definition.Fields); err != nil {
+				return "", err
+			}
+		}
 		if _, err := classifier.Classify(structure.layoutType); err != nil {
 			return "", fmt.Errorf("%s could not classify %s: %w", label, name, err)
 		}
 		var declaration strings.Builder
-		if err := e.emitStructTypeWithLabel(&declaration, index, name); err != nil {
+		if err := e.emitStructDeclaration(&declaration, index); err != nil {
 			return "", err
 		}
-		body := declaration.String()
-		guard := fmt.Sprintf("FAIRYC_C_ABI_RECORD_%X", sha256.Sum256([]byte(body)))
-		fmt.Fprintf(&header, "#ifndef %s\n#define %s\n%s#endif\n\n", guard, guard, body)
+		var assertions strings.Builder
+		e.emitStructLayoutAssertions(&assertions, index, name, "_Static_assert", "_Alignof")
+		// Keep the same record guard so C can include legacy and dual-language
+		// bundles that share a public record in one translation unit.
+		guard := fmt.Sprintf("FAIRYC_C_ABI_RECORD_%X", sha256.Sum256([]byte(declaration.String()+assertions.String()+"\n")))
+		fmt.Fprintf(&header, "#ifndef %s\n#define %s\n%s", guard, guard, declaration.String())
+		if cxx23 {
+			header.WriteString("#ifdef __cplusplus\n")
+			e.emitStructLayoutAssertions(&header, index, name, "static_assert", "alignof")
+			header.WriteString("#else\n")
+		}
+		header.WriteString(assertions.String())
+		if cxx23 {
+			header.WriteString("#endif\n")
+		}
+		header.WriteString("\n#endif\n\n")
 		if report != nil {
 			record := cabi.LibraryRecord{
 				Tag: strings.TrimPrefix(name, "struct "), SizeBytes: structure.layout.SizeBytes,
