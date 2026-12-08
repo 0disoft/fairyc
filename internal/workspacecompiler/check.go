@@ -2,6 +2,8 @@ package workspacecompiler
 
 import (
 	"context"
+	"iter"
+	"slices"
 
 	"github.com/0disoft/fairyc/internal/admission"
 	"github.com/0disoft/fairyc/internal/compiler"
@@ -23,12 +25,27 @@ func Prepare(workspace workspaceloader.Workspace) (PreparedWorkspace, error) {
 	return PreparedWorkspace{workspace: workspace, input: input}, err
 }
 
+// PrepareForEditor builds the input and its source mapping from one resolved
+// overlay snapshot so editor and compiler use the same disposable owners.
+func PrepareForEditor(workspace workspaceloader.Workspace) (PreparedWorkspace, []workspaceloader.SemanticSourcePackage, error) {
+	input, sources, err := workspace.SemanticInputWithSources()
+	return PreparedWorkspace{workspace: workspace, input: input}, sources, err
+}
+
+func (prepared PreparedWorkspace) Imports() iter.Seq[semantic.PackageImport] {
+	return slices.Values(prepared.input.Imports)
+}
+
 func (prepared PreparedWorkspace) Workspace() workspaceloader.Workspace { return prepared.workspace }
 
 func (prepared PreparedWorkspace) SourceFileCount() int { return len(prepared.input.Files) }
 
 func (prepared PreparedWorkspace) Check() (compiler.Result, error) {
-	return checkContext(context.Background(), prepared.workspace, &prepared.input, false)
+	return prepared.CheckContext(context.Background())
+}
+
+func (prepared PreparedWorkspace) CheckContext(ctx context.Context) (compiler.Result, error) {
+	return checkContext(ctx, prepared.workspace, &prepared.input, false)
 }
 
 // Check compiles the current resolved workspace without reading or writing an

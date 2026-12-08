@@ -82,6 +82,28 @@ func (workspace Workspace) semanticCatalog() (map[string]*Instance, map[string]*
 // SemanticInput converts the validated, root-reachable instance graph into build-local package
 // numbers and exact import-provider bindings. Numeric ids never enter lockfiles or diagnostics.
 func (workspace Workspace) SemanticInput() (semantic.PackageInput, error) {
+	return workspace.semanticInput(nil)
+}
+
+// SemanticSourcePackage links one build-local owner to its loaded source
+// catalog. Callers borrow the package and its sources for the same analysis.
+type SemanticSourcePackage struct {
+	ID      hir.PackageID
+	Package *Package
+}
+
+// SemanticInputWithSources collects the source catalog while enumerating the
+// same reachable instances used to build the compiler input.
+func (workspace Workspace) SemanticInputWithSources() (semantic.PackageInput, []SemanticSourcePackage, error) {
+	sources := make([]SemanticSourcePackage, 0, len(workspace.Resolution.InstanceClasses))
+	input, err := workspace.semanticInput(&sources)
+	if err != nil {
+		return semantic.PackageInput{}, nil, err
+	}
+	return input, sources, nil
+}
+
+func (workspace Workspace) semanticInput(sources *[]SemanticSourcePackage) (semantic.PackageInput, error) {
 	// Match the first-entry behavior of instance and Package without rescanning
 	// both catalogs for every resolved class. Rebuild for each Workspace call.
 	instances, packages := workspace.semanticCatalog()
@@ -105,6 +127,9 @@ func (workspace Workspace) SemanticInput() (semantic.PackageInput, error) {
 		loaded := packages[mapping.PackagePath]
 		if loaded == nil {
 			return semantic.PackageInput{}, fmt.Errorf("workspace package %q is missing", mapping.PackagePath)
+		}
+		if sources != nil {
+			*sources = append(*sources, SemanticSourcePackage{ID: packageID, Package: loaded})
 		}
 		for _, file := range loaded.Sources {
 			input.Files = append(input.Files, semantic.File{Package: packageID, Path: file.Path, Module: file.Module, Test: file.Test})

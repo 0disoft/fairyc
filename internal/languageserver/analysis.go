@@ -318,7 +318,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		if parsedSyntax.Weight() > 0 && parsedSyntax.Weight() <= options.syntaxRoom() {
 			a.syntaxSnapshot = parsedSyntax
 		}
-		input, err := workspace.SemanticInput()
+		prepared, packages, err := workspacecompiler.PrepareForEditor(workspace)
 		if err != nil {
 			if len(unsynchronized) != 0 {
 				return blockProject(), nil
@@ -326,22 +326,11 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))
 			return a, nil
 		}
-		for _, imported := range input.Imports {
+		for imported := range prepared.Imports() {
 			a.imports[sourceKey{imported.FromPackage, imported.ImportPath}] = imported.ToPackage
 		}
-		packages, err := workspace.SemanticPackages()
-		if err != nil {
-			if len(unsynchronized) != 0 {
-				return blockProject(), nil
-			}
-			a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))
-			return a, nil
-		}
 		for _, p := range packages {
-			loaded, ok := workspace.Package(p.Path)
-			if !ok {
-				continue
-			}
+			loaded := p.Package
 			for _, file := range loaded.Sources {
 				view := sourceView{Text: file.Bytes, Module: file.Module}
 				if loaded.SourceKind == workspaceloader.SourceKindSDK {
@@ -357,7 +346,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		if usesUnsynchronizedSource(a.files) {
 			return blockProject(), nil
 		}
-		result, err := workspacecompiler.CheckContext(ctx, workspace)
+		result, err := prepared.CheckContext(ctx)
 		a.result = result.Semantic
 		if err == nil {
 			a.snapshot = workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)

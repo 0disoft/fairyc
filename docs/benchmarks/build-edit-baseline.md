@@ -115,3 +115,22 @@ The cache applies to large generated partitions in Windows MSVC optimized
 applications with private Fairy bindings. The shared header, preprocessed
 input and toolchain identity enter the cache key. The build still compiles
 bridge sources and resources as needed, links the image, and validates it.
+
+## v0.22.0 editor semantic input reuse
+
+The editor builds its source and import indexes from the same reachable
+package instances used for the contextual compiler check. Each changed
+snapshot prepares the compiler input once. SDK authority checks and
+cancellation still run on the current snapshot.
+
+The existing edit-to-diagnostic probe ran in seven alternating pairs against
+`68cc0473` with Go 1.27.4. Each p95 covers 40 edits. The table reports the
+median of the seven p95 values in each configuration.
+
+| Host | One root, baseline → candidate | Two roots, baseline → candidate |
+| --- | ---: | ---: |
+| Windows | 17.61 → 14.65 ms | 15.25 → 14.09 ms |
+| WSL2 | 2.66 → 2.91 ms | 2.63 → 2.49 ms |
+
+The timings varied between runs, with other local validation active during
+the Windows probe. The WSL2 single-root median increased in this sample.

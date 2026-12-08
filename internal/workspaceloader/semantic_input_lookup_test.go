@@ -32,9 +32,13 @@ func TestSemanticInputLookupPreservesFirstMatchesAndFreshSources(t *testing.T) {
 	workspace.Packages = append(workspace.Packages, Package{Path: workspace.Packages[0].Path})
 	check := func() {
 		t.Helper()
-		input, err := workspace.SemanticInput()
-		if err != nil || len(input.Files) != len(workspace.Resolution.InstanceClasses) {
-			t.Fatalf("files=%d, error=%v", len(input.Files), err)
+		input, sources, err := workspace.SemanticInputWithSources()
+		if err != nil || len(input.Files) != len(workspace.Resolution.InstanceClasses) || len(sources) != len(input.Files) {
+			t.Fatalf("files=%d, source packages=%d, error=%v", len(input.Files), len(sources), err)
+		}
+		plain, err := workspace.SemanticInput()
+		if err != nil || !slices.Equal(input.Files, plain.Files) || !slices.Equal(input.Imports, plain.Imports) {
+			t.Fatalf("compiler input differs when collecting the source catalog: %v", err)
 		}
 		for index, class := range workspace.Resolution.InstanceClasses {
 			// The original linear lookup methods remain the first-match oracle.
@@ -49,6 +53,11 @@ func TestSemanticInputLookupPreservesFirstMatchesAndFreshSources(t *testing.T) {
 			file, want := input.Files[index], loaded.Sources[0]
 			if file.Package != hir.PackageID(index+1) || file.Path != want.Path || file.Module != want.Module || file.Test != want.Test {
 				t.Fatalf("file %d differs from the first matching source: %+v", index, file)
+			}
+			if source := sources[index]; source.ID != file.Package || source.Package.Path != loaded.Path ||
+				len(source.Package.Sources) != 1 || source.Package.Sources[0].Module != file.Module ||
+				source.Package.Sources[0].Path != file.Path {
+				t.Fatalf("source package %d differs from its compiler input: %+v", index, source)
 			}
 		}
 	}
