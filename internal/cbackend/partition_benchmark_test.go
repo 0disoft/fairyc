@@ -10,7 +10,7 @@ var benchmarkUnit Unit
 func benchmarkEmissionPlan(b *testing.B) *emissionAnalysis {
 	b.Helper()
 	program := fanoutDropProgram(b, 14)
-	plan, err := analyzeEmissionContext(context.Background(), program, "main::main", Stage0Profile(), false)
+	plan, err := prepareEmission(context.Background(), program, Stage0Profile(), emissionRequest{entry: "main::main"})
 	if err != nil {
 		b.Fatal(err)
 	}

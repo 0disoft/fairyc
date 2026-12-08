@@ -8,14 +8,14 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-// emissionAnalysis is frozen after analyzeEmission returns. Output methods may
+// emissionAnalysis is frozen after prepareEmission returns. Output methods may
 // query its metadata but cannot invoke analysisBuilder capability checks.
 type emissionAnalysis struct {
 	ctx                context.Context
 	profile            Profile
 	reachableBlocks    [][]bool
 	storageLayouts     map[hir.Type]ValueStorageLayout
-	targetID           target.ID
+	targetSpec         target.Spec
 	functions          []mir.Function
 	bySymbol           map[hir.SymbolID]int
 	nonReturning       map[hir.SymbolID]bool

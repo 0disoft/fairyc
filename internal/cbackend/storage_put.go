@@ -18,7 +18,7 @@ func (e *analysisBuilder) inspectStoragePut(functionIndex int, operation mir.Ope
 	if pointerErr != nil || valueErr != nil || pointerType != hir.RawPointer(hir.TypeVoid, true) || valueType != operation.OwnerType {
 		return fmt.Errorf("private storage put has incompatible pointer/value types %q/%q", pointerType, valueType)
 	}
-	computed, err := preparedStorageLayout(operation.OwnerType, e.targetID, e.layoutEngine,
+	computed, err := preparedStorageLayout(operation.OwnerType, e.targetSpec.ID, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return err

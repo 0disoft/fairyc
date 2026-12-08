@@ -62,7 +62,7 @@ func (e *analysisBuilder) inspectRegionOperation(functionIndex int, operation mi
 		symbols = append(symbols, "fy_std_region_copy_bytes_v0")
 	}
 	for _, symbol := range symbols {
-		if !cstdlibcontract.AdmittedForTarget(symbol, e.targetID) {
+		if !cstdlibcontract.AdmittedForTarget(symbol, e.targetSpec.ID) {
 			return CapabilityError{Function: function.Name, Feature: "Region runtime symbol " + strconv.Quote(symbol)}
 		}
 		e.usedForeignSymbols[symbol] = struct{}{}

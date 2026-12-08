@@ -126,7 +126,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		seen[item.Function] = true
 		names = append(names, item.Function)
 	}
-	analysis, err := analyzeRootedEmission(context.Background(), program, names[0], profile, false, true, nil, names[1:])
+	analysis, err := prepareEmission(context.Background(), program, profile, emissionRequest{
+		entry: names[0], additionalRoots: names[1:], library: true,
+	})
 	if err != nil {
 		return CABILibrary{}, err
 	}
@@ -138,7 +140,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	}
 	if options.Report {
 		library.Interface = &cabi.LibraryInterface{
-			Schema: cabi.LibraryInterfaceSchema, Target: plan.targetID, ABI: library.ABI,
+			Schema: cabi.LibraryInterfaceSchema, Target: plan.targetSpec.ID, ABI: library.ABI,
 			Functions: make([]cabi.LibraryFunction, 0, len(exports)), Records: []cabi.LibraryRecord{},
 		}
 	}
@@ -233,7 +235,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	}
 	extraIncludes := ""
 	if len(publicRecords) != 0 {
-		definitions, err := e.cABIRecordDefinitions(profile, publicRecords, label, library.Interface, options.CXX23)
+		definitions, err := e.cABIRecordDefinitions(publicRecords, label, library.Interface, options.CXX23)
 		if err != nil {
 			return CABILibrary{}, err
 		}
@@ -313,12 +315,8 @@ func (options CABILibraryOptions) arrayField(typ hir.Type) bool {
 	return cabi.ValidStaticLibraryArrayField(CABIByteArrayRecordABI, ctype, length)
 }
 
-func (e *emitter) cABIRecordDefinitions(profile Profile, records map[int]bool, label string, report *cabi.LibraryInterface, cxx23 bool) (string, error) {
-	spec, err := emissionTarget(profile)
-	if err != nil {
-		return "", err
-	}
-	classifier, err := cabi.New(spec)
+func (e *emitter) cABIRecordDefinitions(records map[int]bool, label string, report *cabi.LibraryInterface, cxx23 bool) (string, error) {
+	classifier, err := cabi.New(e.analysis.targetSpec)
 	if err != nil {
 		return "", err
 	}

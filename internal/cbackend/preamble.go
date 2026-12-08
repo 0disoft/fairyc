@@ -15,7 +15,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if usesCSSizeT {
 		transportProfile += " with POSIX.1-2008 typedefs"
 	}
-	fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetID, transportProfile)
+	fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetSpec.ID, transportProfile)
 	output.WriteString("#include <stdint.h>\n")
 	_, usesF32 := e.analysis.features["fairy-f32-transport"]
 	_, usesF64 := e.analysis.features["fairy-f64-transport"]
@@ -92,7 +92,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		}
 		scalar, available := e.analysis.cScalars[transport.sourceType]
 		if !available {
-			return CapabilityError{Feature: fmt.Sprintf("C scalar %q on target %q", transport.targetName, e.analysis.targetID)}
+			return CapabilityError{Feature: fmt.Sprintf("C scalar %q on target %q", transport.targetName, e.analysis.targetSpec.ID)}
 		}
 		fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc target %s size\");\n", transport.cType, scalar.Layout.SizeBytes, transport.targetName)
 		fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc target %s alignment\");\n", transport.cType, scalar.Layout.AlignmentBytes, transport.targetName)
@@ -111,9 +111,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if err := e.emitFloatingTransportAssertions(output); err != nil {
 		return err
 	}
-	if err := e.emitIntegerTransportAssertions(output); err != nil {
-		return err
-	}
+	e.emitIntegerTransportAssertions(output)
 	_, copyOption := e.analysis.features["copy-option"]
 	_, resourceOption := e.analysis.features["resource-option"]
 	if scalarOption || copyOption || resourceOption {

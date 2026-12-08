@@ -23,7 +23,7 @@ func (e *analysisBuilder) inspectStorageTake(functionIndex int, operation mir.Op
 	if err != nil || actual != hir.RawPointer(hir.TypeVoid, true) || actual != operation.OwnerType {
 		return fmt.Errorf("private storage take requires an exact mutable void pointer, got %q: %v", actual, err)
 	}
-	computed, err := preparedStorageLayout(operation.Type, e.targetID, e.layoutEngine,
+	computed, err := preparedStorageLayout(operation.Type, e.targetSpec.ID, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return err

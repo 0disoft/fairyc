@@ -75,7 +75,7 @@ func preparedStorageLayout(value hir.Type, targetID target.ID, engine *layout.En
 }
 
 func (e *analysisBuilder) storageQueryValue(operation mir.Operation) (uint64, error) {
-	computed, err := preparedStorageLayout(operation.OwnerType, e.targetID, e.layoutEngine,
+	computed, err := preparedStorageLayout(operation.OwnerType, e.targetSpec.ID, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return 0, err

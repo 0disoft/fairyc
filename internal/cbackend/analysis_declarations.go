@@ -10,8 +10,8 @@ func (e *analysisBuilder) inspectForeignFunctions() error {
 		if function.ABI != "C" {
 			return CapabilityError{Function: function.Name, Feature: "foreign ABI " + strconv.Quote(function.ABI)}
 		}
-		if !validExternalCIdentifier(function.LinkName, e.targetID) &&
-			!(e.storageTransfers && validVectorRuntimeFunction(function, e.targetID)) {
+		if !validExternalCIdentifier(function.LinkName, e.targetSpec.ID) &&
+			!(e.storageTransfers && validVectorRuntimeFunction(function, e.targetSpec.ID)) {
 			return CapabilityError{Function: function.Name, Feature: "external C symbol " + strconv.Quote(function.LinkName)}
 		}
 		if _, err := e.foreignCType(function.ResultType, true); err != nil {

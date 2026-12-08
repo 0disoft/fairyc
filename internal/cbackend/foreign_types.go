@@ -36,7 +36,7 @@ func (e *emissionAnalysis) foreignCType(value hir.Type, result bool) (string, er
 	}
 	if transport, found := cScalarTransportForType(value); found {
 		if _, available := e.cScalars[value]; !available {
-			return "", fmt.Errorf("C scalar %q is unavailable for target %q", transport.targetName, e.targetID)
+			return "", fmt.Errorf("C scalar %q is unavailable for target %q", transport.targetName, e.targetSpec.ID)
 		}
 		return transport.cType, nil
 	}

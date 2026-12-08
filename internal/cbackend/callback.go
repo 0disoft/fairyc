@@ -8,7 +8,6 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
-	"github.com/0disoft/fairyc/internal/target"
 )
 
 func callbackTypeName(typ hir.Type) string {
@@ -48,10 +47,7 @@ func (e *emitter) emitCallbackType(output *strings.Builder) error {
 	if _, callbacks := e.analysis.features["bounded-c-callback"]; !callbacks {
 		return nil
 	}
-	spec, found := target.Lookup(e.analysis.targetID)
-	if !found {
-		return fmt.Errorf("missing callback target layout %q", e.analysis.targetID)
-	}
+	pointer := e.analysis.targetSpec.FunctionPointer
 	seen := map[hir.Type]bool{}
 	var types []hir.Type
 	for _, function := range e.analysis.foreignFunctions {
@@ -70,8 +66,8 @@ func (e *emitter) emitCallbackType(output *strings.Builder) error {
 		}
 		name := callbackTypeName(typ)
 		fmt.Fprintf(output, "typedef %s (*%s)(%s);\n", result, name, strings.Join(args, ", "))
-		fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc callback pointer size\");\n", name, spec.FunctionPointer.SizeBytes)
-		fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc callback pointer alignment\");\n\n", name, spec.FunctionPointer.AlignmentBytes)
+		fmt.Fprintf(output, "_Static_assert(sizeof(%s) == UINT64_C(%d), \"fairyc callback pointer size\");\n", name, pointer.SizeBytes)
+		fmt.Fprintf(output, "_Static_assert(_Alignof(%s) == UINT64_C(%d), \"fairyc callback pointer alignment\");\n\n", name, pointer.AlignmentBytes)
 	}
 	return nil
 }

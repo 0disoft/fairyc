@@ -38,7 +38,9 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	if budget <= 0 || budget > 2<<20 {
 		return BuildUnit{}, fmt.Errorf("invalid C partition budget")
 	}
-	plan, err := analyzeEmissionContext(ctx, program, entry, profile, storageTransfers, privateFunctions...)
+	plan, err := prepareEmission(ctx, program, profile, emissionRequest{
+		entry: entry, storageTransfers: storageTransfers, additionalRoots: privateFunctions,
+	})
 	if err != nil {
 		return BuildUnit{}, err
 	}

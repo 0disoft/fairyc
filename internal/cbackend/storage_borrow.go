@@ -29,7 +29,7 @@ func (e *analysisBuilder) inspectStorageBorrow(functionIndex int, operation mir.
 		!pointer || pointerElement != hir.TypeVoid || (wantsMutable && !pointerMutable) {
 		return fmt.Errorf("private storage borrow has incompatible mutability")
 	}
-	computed, err := preparedStorageLayout(element, e.targetID, e.layoutEngine,
+	computed, err := preparedStorageLayout(element, e.targetSpec.ID, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return err

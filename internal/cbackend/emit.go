@@ -36,7 +36,7 @@ func emitContext(ctx context.Context, program mir.Program, entry string, profile
 			result, err = Unit{}, canceled
 		}
 	}()
-	plan, err := analyzeEmissionContext(ctx, program, entry, profile, storageTransfers)
+	plan, err := prepareEmission(ctx, program, profile, emissionRequest{entry: entry, storageTransfers: storageTransfers})
 	if err != nil {
 		return Unit{}, err
 	}

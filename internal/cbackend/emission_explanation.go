@@ -57,8 +57,11 @@ func emitWithExplanation(program mir.Program, entry string, profile Profile, sel
 		return Unit{}, EmissionExplanation{}, EmissionSelectorError{selector}
 	}
 	predecessors := make(map[hir.SymbolID]emissionPredecessor)
-	plan, err := analyzeEmissionTrace(context.Background(), program, entry, profile, storageTransfers, func(from, to *mir.Function, reason string) {
-		predecessors[to.Symbol] = emissionPredecessor{from.Symbol, EmissionStep{From: from.Name, To: to.Name, Reason: reason}}
+	plan, err := prepareEmission(context.Background(), program, profile, emissionRequest{
+		entry: entry, storageTransfers: storageTransfers,
+		recordReach: func(from, to *mir.Function, reason string) {
+			predecessors[to.Symbol] = emissionPredecessor{from.Symbol, EmissionStep{From: from.Name, To: to.Name, Reason: reason}}
+		},
 	})
 	if err != nil {
 		return Unit{}, EmissionExplanation{}, err

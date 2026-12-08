@@ -13,19 +13,17 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-func analyzeEmission(program mir.Program, entry string, profile Profile, storageTransfers bool) (*emissionAnalysis, error) {
-	return analyzeEmissionContext(context.Background(), program, entry, profile, storageTransfers)
+type emissionRequest struct {
+	entry            string
+	additionalRoots  []string
+	storageTransfers bool
+	library          bool
+	recordReach      func(from, to *mir.Function, reason string)
 }
 
-func analyzeEmissionContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, privateFunctions ...string) (*emissionAnalysis, error) {
-	return analyzeEmissionTrace(ctx, program, entry, profile, storageTransfers, nil, privateFunctions...)
-}
-
-func analyzeEmissionTrace(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, record func(from, to *mir.Function, reason string), privateFunctions ...string) (*emissionAnalysis, error) {
-	return analyzeRootedEmission(ctx, program, entry, profile, storageTransfers, false, record, privateFunctions)
-}
-
-func analyzeRootedEmission(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers, library bool, record func(from, to *mir.Function, reason string), additionalRoots []string) (*emissionAnalysis, error) {
+// prepareEmission resolves the target, verifies and admits MIR, and computes
+// the layouts and requirements shared by the different output paths.
+func prepareEmission(ctx context.Context, program mir.Program, profile Profile, request emissionRequest) (*emissionAnalysis, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -34,7 +32,7 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 		return nil, err
 	}
 	caps := admission.Capabilities{Storage: admission.StorageQueries}
-	if storageTransfers {
+	if request.storageTransfers {
 		caps.Storage = admission.StorageTransfers
 	}
 	failures, err := mir.VerifyWithCapabilitiesContext(ctx, program, caps)
@@ -74,20 +72,20 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 	slices.SortFunc(functions, func(left, right mir.Function) int {
 		return strings.Compare(left.Name, right.Name)
 	})
-	bySymbol, entryIndex, err := indexFunctions(functions, entry)
+	bySymbol, entryIndex, err := indexFunctions(functions, request.entry)
 	if err != nil {
 		return nil, err
 	}
 	var roots []int
-	if library {
-		roots, err = cABIAdditionalRoots(functions, additionalRoots, "C ABI "+cABIStaticLibraryVersion)
+	if request.library {
+		roots, err = cABIAdditionalRoots(functions, request.additionalRoots, "C ABI "+cABIStaticLibraryVersion)
 	} else {
-		roots, err = privateApplicationRoots(functions, entry, additionalRoots)
+		roots, err = privateApplicationRoots(functions, request.entry, request.additionalRoots)
 	}
 	if err != nil {
 		return nil, err
 	}
-	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, record, roots...)
+	reachable, reachableForeign, err := traceReachableFunctionIndices(program, functions, bySymbol, entryIndex, request.recordReach, roots...)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +142,7 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 			profile:            profile,
 			reachableBlocks:    make([][]bool, len(functions)),
 			storageLayouts:     make(map[hir.Type]ValueStorageLayout),
-			targetID:           profile.Target,
+			targetSpec:         targetSpec,
 			functions:          functions,
 			bySymbol:           make(map[hir.SymbolID]int, len(functions)),
 			nonReturning:       nonReturningFunctionsForC(functions, checkedFailures),
@@ -165,7 +163,7 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 			resourceLocals:     make([]map[hir.SymbolID]mir.ResourceLocal, len(functions)),
 			features:           make(map[string]struct{}),
 			usedForeignSymbols: make(map[string]struct{}),
-			storageTransfers:   storageTransfers,
+			storageTransfers:   request.storageTransfers,
 			trapCategories:     make(map[string]struct{}),
 			dynamicTrapTargets: make(map[int]map[mir.BlockID]struct{}),
 			localTypes:         make([]map[mir.LocalID]hir.Type, len(functions)),
@@ -233,9 +231,9 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 			return nil, fmt.Errorf("duplicate MIR function symbol %d", function.Symbol)
 		}
 		value.bySymbol[function.Symbol] = index
-		if function.Name == entry {
+		if function.Name == request.entry {
 			if value.entryIndex >= 0 {
-				return nil, fmt.Errorf("duplicate C entry function %q", entry)
+				return nil, fmt.Errorf("duplicate C entry function %q", request.entry)
 			}
 			value.entryIndex = index
 		}
@@ -249,7 +247,7 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 		value.resourceLocals[index] = locals
 	}
 	if value.entryIndex < 0 {
-		return nil, fmt.Errorf("C entry function %q is missing", entry)
+		return nil, fmt.Errorf("C entry function %q is missing", request.entry)
 	}
 	if err := value.inspectForeignFunctions(); err != nil {
 		return nil, err
@@ -258,8 +256,8 @@ func analyzeRootedEmission(ctx context.Context, program mir.Program, entry strin
 		return nil, err
 	}
 	entryFunction := &functions[value.entryIndex]
-	if !library && (len(entryFunction.Parameters) != 0 || entryFunction.ResultType != hir.TypeI32) {
-		return nil, fmt.Errorf("C entry %q must have type fn() -> i32", entry)
+	if !request.library && (len(entryFunction.Parameters) != 0 || entryFunction.ResultType != hir.TypeI32) {
+		return nil, fmt.Errorf("C entry %q must have type fn() -> i32", request.entry)
 	}
 	for index := range functions {
 		if err := ctx.Err(); err != nil {

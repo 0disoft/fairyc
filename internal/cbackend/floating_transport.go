@@ -26,7 +26,7 @@ func (e *emitter) emitFloatingTransportAssertions(output *strings.Builder) error
 		}
 		scalar, ok := e.analysis.floatingScalars[typ]
 		if !ok {
-			return CapabilityError{Feature: fmt.Sprintf("floating type %q on target %q", typ, e.analysis.targetID)}
+			return CapabilityError{Feature: fmt.Sprintf("floating type %q on target %q", typ, e.analysis.targetSpec.ID)}
 		}
 		cType, prefix, mantissa, minimum, maximum := "float", "FLT", 24, -125, 128
 		if typ == hir.TypeF64 {

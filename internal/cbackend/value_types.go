@@ -81,7 +81,7 @@ func (e *emissionAnalysis) cValueType(value hir.Type) (string, error) {
 	}
 	if transport, found := cScalarTransportForType(value); found {
 		if _, available := e.cScalars[value]; !available {
-			return "", fmt.Errorf("C scalar %q is unavailable for target %q", transport.targetName, e.targetID)
+			return "", fmt.Errorf("C scalar %q is unavailable for target %q", transport.targetName, e.targetSpec.ID)
 		}
 		return transport.cType, nil
 	}

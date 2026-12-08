@@ -1,6 +1,7 @@
 package cbackend
 
 import (
+	"context"
 	"maps"
 	"reflect"
 	"sync"
@@ -30,7 +31,7 @@ func TestCompletedAnalysisSupportsIndependentWriters(t *testing.T) {
 	}
 	for _, profile := range []Profile{Stage0Profile(), Stage0WindowsMSVCProfile(), Stage0DropTraceProfile(), Stage0WindowsMSVCDropTraceProfile()} {
 		t.Run(string(profile.Target)+"/"+profile.Instrumentation, func(t *testing.T) {
-			plan, err := analyzeEmission(program, "main::main", profile, false)
+			plan, err := prepareEmission(context.Background(), program, profile, emissionRequest{entry: "main::main"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -396,11 +396,11 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 				return err
 			}
 			qualifier := "const "
-			if e.analysis.targetID == target.X8664WindowsMSVC && e.analysis.needsMutStructSlice {
+			if e.analysis.targetSpec.ID == target.X8664WindowsMSVC && e.analysis.needsMutStructSlice {
 				qualifier += "volatile "
 			}
 			fmt.Fprintf(output, "    fy_l_%d = ((%s%s *)(%s).data)[%s];\n", operation.DestinationLocal, qualifier, typ, receiverValue, indexValue)
-		} else if e.analysis.targetID == target.X8664WindowsMSVC && e.analysis.needsMutI64Slice && operation.Type == hir.TypeI64 {
+		} else if e.analysis.targetSpec.ID == target.X8664WindowsMSVC && e.analysis.needsMutI64Slice && operation.Type == hir.TypeI64 {
 			fmt.Fprintf(output, "    fy_l_%d = ((const volatile int64_t *)(%s).data)[%s];\n", operation.DestinationLocal, receiverValue, indexValue)
 		} else {
 			fmt.Fprintf(output, "    fy_l_%d = (%s).data[%s];\n", operation.DestinationLocal, receiverValue, indexValue)
@@ -436,13 +436,13 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		if receiverErr != nil || indexErr != nil || valueErr != nil {
 			return fmt.Errorf("mutable byte-view index store in %s has an invalid operand", function)
 		}
-		if element, nominal := hir.StructViewElement(operation.OwnerType); nominal && e.analysis.targetID != target.X8664WindowsMSVC {
+		if element, nominal := hir.StructViewElement(operation.OwnerType); nominal && e.analysis.targetSpec.ID != target.X8664WindowsMSVC {
 			cType, err := e.analysis.cValueType(element)
 			if err != nil {
 				return err
 			}
 			fmt.Fprintf(output, "    ((%s *)(%s).data)[%s] = %s;\n", cType, receiverValue, indexValue, storedValue)
-		} else if e.analysis.targetID == target.X8664WindowsMSVC {
+		} else if e.analysis.targetSpec.ID == target.X8664WindowsMSVC {
 			// MSVC 14.51 /O2 loses inlined stores through a
 			// copied subview descriptor. Keep this store observable without
 			// changing descriptor layout or disabling function optimization.

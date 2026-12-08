@@ -19,7 +19,7 @@ func (e *analysisBuilder) inspectStorageElementAddress(functionIndex int, operat
 		indexType != hir.TypeUSize || operation.Type != hir.RawPointer(hir.TypeVoid, true) {
 		return fmt.Errorf("private storage element address requires mutable void pointer and usize, got %q/%q: %v %v", baseType, indexType, baseErr, indexErr)
 	}
-	layout, err := preparedStorageLayout(operation.OwnerType, e.targetID, e.layoutEngine,
+	layout, err := preparedStorageLayout(operation.OwnerType, e.targetSpec.ID, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return err
