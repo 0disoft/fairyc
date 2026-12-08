@@ -15,14 +15,7 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 	if err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}
-	if function.InlineBody != "" {
-		output.WriteString("static inline ")
-	} else {
-		output.WriteString(e.functionLinkage())
-	}
-	if e.analysis.nonReturning[function.Symbol] {
-		output.WriteString("_Noreturn ")
-	}
+	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
 	if err := e.emitParameters(output, function.Parameters, function.ParameterTypes); err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
@@ -77,7 +70,11 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 	dynamicTargets := e.analysis.dynamicTrapTargets[functionIndex]
 	if len(dynamicTargets) != 0 {
 		output.WriteString("    uint32_t fy_pending_trap = FY_TRAP_UNREACHABLE;\n")
-		output.WriteString("    struct fy_runtime_location_v0 fy_pending_trap_location = {0};\n")
+		if e.cxx23 {
+			output.WriteString("    struct fy_runtime_location_v0 fy_pending_trap_location{};\n")
+		} else {
+			output.WriteString("    struct fy_runtime_location_v0 fy_pending_trap_location = {0};\n")
+		}
 	}
 	fmt.Fprintf(output, "    goto fy_b_%d;\n", function.Entry)
 	blocks := slices.Clone(function.Blocks)

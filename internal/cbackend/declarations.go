@@ -22,14 +22,7 @@ func (e *emitter) emitPrototype(output *strings.Builder, functionIndex int) erro
 	if err != nil {
 		return fmt.Errorf("prototype for %s: %w", function.Name, err)
 	}
-	if function.InlineBody != "" {
-		output.WriteString("static inline ")
-	} else {
-		output.WriteString(e.functionLinkage())
-	}
-	if e.analysis.nonReturning[function.Symbol] {
-		output.WriteString("_Noreturn ")
-	}
+	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
 	// Shared prototypes need types only. Keeping definition-local names in every
 	// translation unit can push a large compiler over the bounded header limit.

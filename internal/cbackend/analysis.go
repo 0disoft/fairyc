@@ -18,6 +18,7 @@ type emissionRequest struct {
 	additionalRoots  []string
 	storageTransfers bool
 	library          bool
+	cxx23            bool
 	recordReach      func(from, to *mir.Function, reason string)
 }
 
@@ -93,6 +94,11 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	structTypes, structByType, enumTypes, enumByType, resourceTypes, resourceByType =
 		filterReachableAggregateTypes(functions, program.ForeignFunctions, reachableForeign,
 			structTypes, enumTypes, resourceTypes)
+	if request.cxx23 {
+		if err := checkCXX23Subset(ctx, functions, reachableForeign, structTypes, structByType); err != nil {
+			return nil, err
+		}
+	}
 	arrayTypes, arrayByType, err := prepareScalarArrayTypes(functions, structTypes)
 	if err != nil {
 		return nil, err

@@ -10,26 +10,33 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-const experimentalWorkspaceCCommand = "emit-workspace-c"
+const (
+	experimentalWorkspaceCCommand   = "emit-workspace-c"
+	experimentalWorkspaceCXXCommand = "emit-workspace-cxx"
+)
 
 type experimentalWorkspaceEmitOptions struct {
 	targetID target.ID
 	locked   bool
 }
 
-func runExperimentalWorkspaceEmit(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	options, err := parseExperimentalWorkspaceEmitOptions(arguments)
+func runExperimentalWorkspaceEmit(command string, arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+	options, err := parseWorkspaceEmitOptions(command, arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
 	// Demoting generated C changes command stability, not the existing workspace
 	// diagnostic and exit-code classification shared with stable build/run.
 	policy := workspaceCompilePolicy{stableDiagnostics: true}
+	subset, dialect := "workspace C transport", cbackend.DialectC11
+	if command == experimentalWorkspaceCXXCommand {
+		subset, dialect = "workspace C++23 transport", cbackend.DialectCXX23
+	}
 	lowered, code := lowerWorkspaceExecutable(
 		sourceRoot,
 		options.locked,
 		policy,
-		"workspace C transport",
+		subset,
 		stderr,
 	)
 	if code != ExitSuccess {
@@ -39,24 +46,31 @@ func runExperimentalWorkspaceEmit(arguments []string, sourceRoot string, stdout,
 	if !ok {
 		return internalError(stderr)
 	}
-	emit := cbackend.Emit
-	if lowered.sdkStorage {
-		emit = cbackend.EmitStorageTransfers
+	var unit cbackend.Unit
+	switch {
+	case dialect == cbackend.DialectCXX23:
+		unit, err = cbackend.EmitCXX23(lowered.program, lowered.entryName, profile, lowered.sdkStorage)
+	case lowered.sdkStorage:
+		unit, err = cbackend.EmitStorageTransfers(lowered.program, lowered.entryName, profile)
+	default:
+		unit, err = cbackend.Emit(lowered.program, lowered.entryName, profile)
 	}
-	unit, err := emit(lowered.program, lowered.entryName, profile)
 	if err != nil {
+		targetSubset := fmt.Sprintf("%s %s", options.targetID, subset)
+		var cxxError cbackend.CXX23SubsetError
+		if errors.As(err, &cxxError) {
+			if span := cxxError.Span; span.Source != "" {
+				err = fmt.Errorf("%s:%d-%d: %w", span.Source, span.StartByte, span.EndByte, err)
+			}
+			return workspaceSubsetCapabilityError(policy, stderr, targetSubset, err)
+		}
 		var capability cbackend.CapabilityError
 		if errors.As(err, &capability) {
-			return workspaceSubsetCapabilityError(
-				policy,
-				stderr,
-				fmt.Sprintf("%s workspace C transport", options.targetID),
-				capability,
-			)
+			return workspaceSubsetCapabilityError(policy, stderr, targetSubset, capability)
 		}
 		return internalError(stderr)
 	}
-	if unit.Target != string(options.targetID) || unit.Dialect != cbackend.DialectC11 ||
+	if unit.Target != string(options.targetID) || unit.Dialect != dialect ||
 		unit.Instrumentation != "" || unit.Source == "" || !strings.HasSuffix(unit.Source, "\n") {
 		return internalError(stderr)
 	}
@@ -85,17 +99,21 @@ func rejectRemovedStableEmit(stderr io.Writer) int {
 }
 
 func parseExperimentalWorkspaceEmitOptions(arguments []string) (experimentalWorkspaceEmitOptions, error) {
+	return parseWorkspaceEmitOptions(experimentalWorkspaceCCommand, arguments)
+}
+
+func parseWorkspaceEmitOptions(command string, arguments []string) (experimentalWorkspaceEmitOptions, error) {
 	options := experimentalWorkspaceEmitOptions{}
-	_, err := parseCommandFlags(arguments, flagSchema{Command: experimentalWorkspaceCCommand, Experimental: true,
+	_, err := parseCommandFlags(arguments, flagSchema{Command: command, Experimental: true,
 		Flags: []flagDefinition{
 			{Name: "--locked", Kind: flagSwitch},
 			{Name: "--target", Kind: flagScalar},
 		}, Required: []string{"--target"},
 		Unknown: func(flag string) error {
-			return fmt.Errorf(`experimental command %q does not accept argument %q`, experimentalWorkspaceCCommand, flag)
+			return fmt.Errorf(`experimental command %q does not accept argument %q`, command, flag)
 		},
 		RequiredError: func(string) error {
-			return fmt.Errorf(`experimental command %q requires --target <target-id>`, experimentalWorkspaceCCommand)
+			return fmt.Errorf(`experimental command %q requires --target <target-id>`, command)
 		},
 	}, func(flag, value string) error {
 		switch flag {
@@ -104,7 +122,7 @@ func parseExperimentalWorkspaceEmitOptions(arguments []string) (experimentalWork
 		case "--target":
 			candidate := target.ID(value)
 			if _, ok := workspaceEmissionProfile(candidate); !ok {
-				return fmt.Errorf(`experimental command %q does not know target %q`, experimentalWorkspaceCCommand, value)
+				return fmt.Errorf(`experimental command %q does not know target %q`, command, value)
 			}
 			options.targetID = candidate
 		}

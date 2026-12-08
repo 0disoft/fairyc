@@ -580,7 +580,8 @@ func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, la
 	if err := e.emitStructDeclaration(output, index); err != nil {
 		return err
 	}
-	e.emitStructLayoutAssertions(output, index, label, "_Static_assert", "_Alignof")
+	assertion, alignment := e.layoutKeywords()
+	e.emitStructLayoutAssertions(output, index, label, assertion, alignment)
 	output.WriteByte('\n')
 	return nil
 }

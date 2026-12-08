@@ -337,6 +337,17 @@ contracts remain independently versioned. AST, HIR, MIR, JSON, source maps, head
 executables are not stable emit forms. The removed `fairyc emit c ...` spelling returns code `2`
 with this migration direction instead of silently preserving the old product contract.
 
+`fairyc experimental emit-workspace-cxx --target <target-id> [--locked]` writes one C++23
+application unit to stdout for the same workspace, explicit targets, and lock policy. Save it as
+`.cpp` and select C++23 in the native toolchain, for example `g++ -std=c++23` on Linux or
+`cl /std:c++23` on Windows. The preview supports integer and boolean values, inert
+records, scalar fixed arrays, private calls, and checked operations. Unsupported constructs such
+as foreign calls, borrowed values, resources, and tagged values fail with a source path and
+zero-based byte span when available. Checked units with trap references link the same-version
+scalar trap runtime built as C11. The tool invocation and runtime object are separate from emission.
+The [native parity test](../../internal/cli/workspace_emit_cxx_test.go) shows how the compiler
+builds the companion runtime and compares both dialects.
+
 `fairyc explain` accepts one exact uppercase `Edddd`, `Adddd`, or `Vdddd` code and writes its
 reserved meaning, category, and catalog identity without reading source, configuration, or the
 current directory. It performs no toolchain discovery, target probe, process execution, network

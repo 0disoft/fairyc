@@ -419,5 +419,6 @@ func (e *emitter) pendingTrapAssignment(functionIndex int, failure mir.BlockID, 
 	if !valid {
 		return "fy_pending_trap = " + category + "; fy_pending_trap_location.length = 0; "
 	}
-	return "fy_pending_trap = " + category + "; fy_pending_trap_location = (struct fy_runtime_location_v0){" + arguments + "}; "
+	return "fy_pending_trap = " + category + "; fy_pending_trap_location = " +
+		e.aggregateValueType("struct fy_runtime_location_v0") + "{" + arguments + "}; "
 }

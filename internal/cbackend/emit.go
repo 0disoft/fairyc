@@ -27,7 +27,22 @@ func EmitStorageTransfersContext(ctx context.Context, program mir.Program, entry
 	return emitContext(ctx, program, entry, profile, true)
 }
 
-func emitContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool) (result Unit, err error) {
+func emitContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool) (Unit, error) {
+	return emitApplication(ctx, program, profile, emissionRequest{entry: entry, storageTransfers: storageTransfers})
+}
+
+// EmitCXX23 emits a private C++23 application unit from the admitted MIR subset.
+// The profile supplies the existing executable target and data layout.
+func EmitCXX23(program mir.Program, entry string, profile Profile, storageTransfers bool) (Unit, error) {
+	if profile.Instrumentation != "" {
+		return Unit{}, fmt.Errorf("C++23 workspace emission does not support instrumentation")
+	}
+	return emitApplication(context.Background(), program, profile, emissionRequest{
+		entry: entry, storageTransfers: storageTransfers, cxx23: true,
+	})
+}
+
+func emitApplication(ctx context.Context, program mir.Program, profile Profile, request emissionRequest) (result Unit, err error) {
 	if err := ctx.Err(); err != nil {
 		return Unit{}, err
 	}
@@ -36,11 +51,11 @@ func emitContext(ctx context.Context, program mir.Program, entry string, profile
 			result, err = Unit{}, canceled
 		}
 	}()
-	plan, err := prepareEmission(ctx, program, profile, emissionRequest{entry: entry, storageTransfers: storageTransfers})
+	plan, err := prepareEmission(ctx, program, profile, request)
 	if err != nil {
 		return Unit{}, err
 	}
-	return (&emitter{analysis: plan}).emitUnit()
+	return (&emitter{analysis: plan, cxx23: request.cxx23}).emitUnit()
 }
 
 func (value *emitter) emitUnit() (Unit, error) {
@@ -229,8 +244,12 @@ func (value *emitter) unitMetadata(source string) (Unit, error) {
 		foreignSymbols = append(foreignSymbols, symbol)
 	}
 	slices.Sort(foreignSymbols)
+	dialect := profile.Dialect
+	if value.cxx23 {
+		dialect = DialectCXX23
+	}
 	return Unit{
-		Target: string(profile.Target), Dialect: profile.Dialect, Instrumentation: profile.Instrumentation,
+		Target: string(profile.Target), Dialect: dialect, Instrumentation: profile.Instrumentation,
 		Entry: entry, Functions: names, ForeignSymbols: foreignSymbols, Features: features,
 		DropSites: slices.Clone(value.analysis.dropSites), Source: source,
 	}, nil

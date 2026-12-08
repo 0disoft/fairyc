@@ -39,8 +39,9 @@ environment override, recursive or multi-package aggregation, filter, target con
 or native-toolchain setting. Test bytes are not production lock inputs.
 
 `build` and `run` alone accept `--release`; their v1 target remains the fixed local
-`x86_64-windows-msvc` path. `experimental emit-workspace-c` requires one explicit `--target` value
-and accepts the declared `x86_64-linux-gnu` and `x86_64-windows-msvc` profiles without probing the
+`x86_64-windows-msvc` path. `experimental emit-workspace-c` and
+`experimental emit-workspace-cxx` require one explicit `--target` value and accept the declared
+`x86_64-linux-gnu` and `x86_64-windows-msvc` profiles without probing the
 host. There is no default transport target, target environment variable, C dialect flag,
 output-path flag, or implicit redirection. This private developer surface does not settle broader
 configuration precedence.

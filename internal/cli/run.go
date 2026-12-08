@@ -273,8 +273,8 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runWorkspaceBuild(args[1:], sourceRoot, stdout, stderr)
 	case "run-workspace":
 		return runWorkspaceTarget(args[1:], sourceRoot, stdout, stderr)
-	case experimentalWorkspaceCCommand:
-		return runExperimentalWorkspaceEmit(args[1:], sourceRoot, stdout, stderr)
+	case experimentalWorkspaceCCommand, experimentalWorkspaceCXXCommand:
+		return runExperimentalWorkspaceEmit(args[0], args[1:], sourceRoot, stdout, stderr)
 	case "run":
 		return runInterpreter(args[1:], sourceRoot, stdout, stderr)
 	case "target-spec":

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 func (e *emitter) emitPreamble(output *strings.Builder) error {
@@ -15,7 +17,17 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if usesCSSizeT {
 		transportProfile += " with POSIX.1-2008 typedefs"
 	}
-	fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetSpec.ID, transportProfile)
+	if e.cxx23 {
+		fmt.Fprintf(output, "/* fairyc experimental C++23 workspace: %s */\n", e.analysis.targetSpec.ID)
+		output.WriteString("#if !defined(__cplusplus) || (defined(_MSVC_LANG) ? _MSVC_LANG : __cplusplus) <= 202002L\n#error \"fairyc workspace emission requires C++23\"\n#endif\n")
+		platform := "defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__)"
+		if e.analysis.targetSpec.ID == target.X8664WindowsMSVC {
+			platform = "defined(_WIN32) && defined(_M_X64) && defined(_MSC_VER)"
+		}
+		fmt.Fprintf(output, "#if !(%s)\n#error \"fairyc workspace emission requires target %s\"\n#endif\n", platform, e.analysis.targetSpec.ID)
+	} else {
+		fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetSpec.ID, transportProfile)
+	}
 	output.WriteString("#include <stdint.h>\n")
 	_, usesF32 := e.analysis.features["fairy-f32-transport"]
 	_, usesF64 := e.analysis.features["fairy-f64-transport"]
@@ -176,8 +188,12 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 			name, code, _ := cTrapSpec(category)
 			fmt.Fprintf(output, "#define %s UINT32_C(%d)\n", name, code)
 		}
-		output.WriteString("_Noreturn void fy_runtime_trap(uint32_t category);\n\n")
-		output.WriteString("_Noreturn void fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t source_length, uint64_t start_byte, uint64_t end_byte);\n\n")
+		trapPrefix := "_Noreturn "
+		if e.cxx23 {
+			trapPrefix = "extern \"C\" [[noreturn]] "
+		}
+		fmt.Fprintf(output, "%svoid fy_runtime_trap(uint32_t category);\n\n", trapPrefix)
+		fmt.Fprintf(output, "%svoid fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t source_length, uint64_t start_byte, uint64_t end_byte);\n\n", trapPrefix)
 		output.WriteString("struct fy_runtime_location_v0 { const char *source; uint32_t length; uint64_t start, end; };\n\n")
 	}
 	if e.analysis.needsBitcast {

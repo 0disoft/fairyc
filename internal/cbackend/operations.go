@@ -174,7 +174,7 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 				return e.writeReprCArrayConstruction(output, operation, index)
 			}
 		}
-		fmt.Fprintf(output, "    fy_l_%d = (%s){ ", operation.DestinationLocal, e.analysis.structCTypeName(index))
+		fmt.Fprintf(output, "    fy_l_%d = %s{ ", operation.DestinationLocal, e.aggregateValueType(e.analysis.structCTypeName(index)))
 		if len(operation.Operands) == 0 {
 			output.WriteString("0")
 		}
@@ -291,7 +291,7 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		if !found {
 			return CapabilityError{Function: function, Feature: "fixed-array construction type " + strconv.Quote(operation.Type.String())}
 		}
-		fmt.Fprintf(output, "    fy_l_%d = (%s){ .data = { ", operation.DestinationLocal, e.analysis.arrayCTypeName(arrayIndex))
+		fmt.Fprintf(output, "    fy_l_%d = %s{ .data = { ", operation.DestinationLocal, e.aggregateValueType(e.analysis.arrayCTypeName(arrayIndex)))
 		if zeroIntegerArray(operation.Operands) {
 			output.WriteString("0 } };\n")
 			return nil

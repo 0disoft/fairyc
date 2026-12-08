@@ -11,6 +11,8 @@ const (
 	// DialectC11 identifies the C11 compiler dialect; target-qualified typedefs may require
 	// an explicit feature-test macro and provider header within that dialect.
 	DialectC11 = "c11"
+	// DialectCXX23 identifies the experimental C++23 application unit.
+	DialectCXX23 = "c++23"
 	// InstrumentationDropTraceV0 identifies the closed native-conformance drop observer.
 	InstrumentationDropTraceV0 = "drop-trace-v0"
 )

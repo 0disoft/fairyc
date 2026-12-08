@@ -73,6 +73,7 @@ var commands = [...]usageLine{
 	shared(`experimental run-workspace --target x86_64-windows-msvc --profile <low|optimized> [--locked]`),
 	shared(`experimental run-workspace --target x86_64-linux-gnu --cc <gcc|clang> --profile <low|optimized> [--locked]`),
 	shared(`experimental emit-workspace-c --target <target-id> [--locked]`),
+	goOnly(`experimental emit-workspace-cxx --target <target-id> [--locked]`),
 	shared(`experimental target-spec <target-id>`),
 	shared(`experimental emit-c <entry.fy> [--source <file.fy>]...`),
 	goOnly(`experimental why-emitted <entry.fy> --symbol <name> [--source <file.fy>]...`),

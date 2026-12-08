@@ -22,7 +22,12 @@ func writeRawArrayCopy(output *strings.Builder, destination, source string, typ 
 
 func (e *emitter) writeReprCArrayConstruction(output *strings.Builder, operation mir.Operation, index int) error {
 	definition := e.analysis.structTypes[index].definition
-	fmt.Fprintf(output, "    fy_l_%d = (%s){ 0 };\n", operation.DestinationLocal, e.analysis.structCTypeName(index))
+	cType := e.aggregateValueType(e.analysis.structCTypeName(index))
+	if e.cxx23 {
+		fmt.Fprintf(output, "    fy_l_%d = %s{};\n", operation.DestinationLocal, cType)
+	} else {
+		fmt.Fprintf(output, "    fy_l_%d = %s{ 0 };\n", operation.DestinationLocal, cType)
+	}
 	for fieldIndex, field := range definition.Fields {
 		value, err := cOperand(operation.Operands[fieldIndex])
 		if err != nil {

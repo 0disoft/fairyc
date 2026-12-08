@@ -8,9 +8,38 @@ type emitter struct {
 	analysis      *emissionAnalysis
 	output        strings.Builder
 	partitioned   bool
+	cxx23         bool
 	headerStructs map[int]bool
 	dropHelpers   []dropSiteKey
 	dropHelperIDs map[dropSiteKey]int
+}
+
+func (e *emitter) layoutKeywords() (assertion, alignment string) {
+	if e.cxx23 {
+		return "static_assert", "alignof"
+	}
+	return "_Static_assert", "_Alignof"
+}
+
+func (e *emitter) aggregateValueType(cType string) string {
+	if e.cxx23 {
+		return strings.TrimPrefix(cType, "struct ")
+	}
+	return "(" + cType + ")"
+}
+
+func (e *emitter) writeFunctionPrefix(output *strings.Builder, inline, nonReturning bool) {
+	if e.cxx23 && nonReturning {
+		output.WriteString("[[noreturn]] ")
+	}
+	if inline {
+		output.WriteString("static inline ")
+	} else {
+		output.WriteString(e.functionLinkage())
+	}
+	if !e.cxx23 && nonReturning {
+		output.WriteString("_Noreturn ")
+	}
 }
 
 func (e *emitter) functionLinkage() string {
