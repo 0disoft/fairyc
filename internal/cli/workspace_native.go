@@ -357,21 +357,42 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if code != ExitSuccess {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
 	}
+	options, err := loadWorkspaceNativeInputs(sourceRoot, options)
+	if err != nil {
+		return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+	}
+	if options.targetID == target.X8664WindowsMSVC && policy.overlapRuntimePreprocessing &&
+		options.windows == nil && options.profile == cdriver.LowProfile {
+		output := filepath.Join(sourceRoot, "build", lowered.rootPackageName+native.ExecutableSuffix)
+		_, err := os.Lstat(output)
+		policy.overlapRuntimePreprocessing = os.IsNotExist(err)
+	}
+	policy.packageTrapSources = policy.runTrapReceipt
+	if lowered.inputs != nil {
+		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
+	}
+	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
+	return plan, compiledNativeWorkspace{
+		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
+	}, code
+}
+
+func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions) (workspaceTargetOptions, error) {
 	var verifiedRoot *os.Root
 	var closure *nativeinput.Closure
 	if options.verifyNative {
 		absolute, err := filepath.Abs(sourceRoot)
 		if err != nil {
-			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+			return workspaceTargetOptions{}, err
 		}
 		verifiedRoot, err = os.OpenRoot(absolute)
 		if err != nil {
-			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+			return workspaceTargetOptions{}, err
 		}
 		defer verifiedRoot.Close()
 		closure, err = nativeinput.LoadClosure(verifiedRoot, nativeinput.LoadOptions{})
 		if err != nil {
-			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+			return workspaceTargetOptions{}, err
 		}
 	}
 	switch options.targetID {
@@ -388,14 +409,9 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 			}
 		}
 		if err != nil {
-			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+			return workspaceTargetOptions{}, err
 		}
 		options.windows = application
-		if policy.overlapRuntimePreprocessing && application == nil && options.profile == cdriver.LowProfile {
-			output := filepath.Join(sourceRoot, "build", lowered.rootPackageName+native.ExecutableSuffix)
-			_, err := os.Lstat(output)
-			policy.overlapRuntimePreprocessing = os.IsNotExist(err)
-		}
 	case target.X8664LinuxGNU:
 		var application *linuxbuild.Project
 		var err error
@@ -409,18 +425,11 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 			}
 		}
 		if err != nil {
-			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+			return workspaceTargetOptions{}, err
 		}
 		options.linux = application
 	}
-	policy.packageTrapSources = policy.runTrapReceipt
-	if lowered.inputs != nil {
-		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
-	}
-	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
-	return plan, compiledNativeWorkspace{
-		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
-	}, code
+	return options, nil
 }
 
 func lowerWorkspaceExecutable(sourceRoot string, locked bool, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {

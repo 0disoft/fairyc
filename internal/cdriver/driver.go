@@ -19,8 +19,10 @@ import (
 
 const (
 	maxProcessOutput = 64 * 1024
-	maxArtifactBytes = 64 * 1024 * 1024
-	commandTimeout   = 60 * time.Second
+	// MaxNativeArtifactBytes bounds native images accepted from linkers.
+	MaxNativeArtifactBytes = 64 * 1024 * 1024
+	maxArtifactBytes       = MaxNativeArtifactBytes
+	commandTimeout         = 60 * time.Second
 
 	// AddressUndefinedSanitizerMode identifies the validation-only ASan+UBSan build mode.
 	AddressUndefinedSanitizerMode = "address-undefined-o1"

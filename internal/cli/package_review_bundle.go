@@ -13,8 +13,11 @@ type registryReviewReplayReceipt struct {
 }
 
 func runStableReviewBundle(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+	if len(args) != 0 && args[0] == "verify-build" {
+		return runVerifyReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "export" && args[0] != "replay" {
-		return invocationError(stderr, "review-bundle requires export or replay")
+		return invocationError(stderr, "review-bundle requires export, replay or verify-build")
 	}
 	return runRegistryReviewTransfer("registry-update-review-"+args[0], args[1:], sourceRoot, stdout, stderr, true)
 }

@@ -499,6 +499,7 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 				executable += ".exe"
 			}
 			requirePublicCLIObservation(t, observePublicCLI(t, candidate, executable), publicCLIObservation{status: 45})
+			proveReviewBuildTransfer(t, runAt, destination, receipt, baselineEvidence, "")
 		}
 		if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
 			t.Fatal("offline fetch or build modified the reviewed lock")

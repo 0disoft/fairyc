@@ -200,7 +200,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if code := checkLoadedWorkspace(candidate, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
 		return code
 	}
-	if transfer != nil && transfer.verifyNative {
+	if transfer != nil && transfer.verifyNative && !transfer.build {
 		options, err := stableNativeTargetOptions(stableNativeOptions{locked: true, verifyNative: true})
 		if err != nil {
 			return fail(err)
@@ -239,6 +239,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	}
 	checkSummary := strings.TrimSuffix(check.String(), "\n")
 	var review any
+	var buildReceipt []byte
 	if batch {
 		report := registryBatchUpdateReview{
 			Schema: "fairyc.registry-update-batch-review/v1", Proposal: proposal,
@@ -252,6 +253,15 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			}
 			if receipt != nil {
 				review = receipt
+			} else if transfer.build {
+				var code int
+				buildReceipt, code, err = transfer.buildReviewedWorkspace(ctx, stage, candidate, newPlan, report, stderr)
+				if code != ExitSuccess {
+					return code
+				}
+				if err != nil {
+					return fail(err)
+				}
 			} else if transfer.stableReplay {
 				review = transfer.replayReceipt(report)
 			}
@@ -266,6 +276,12 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			Schema: "fairyc.registry-update-review/v1", Proposal: proposal,
 			Manifest: manifestChanges[0], Lock: lock, Check: checkSummary,
 		}
+	}
+	if buildReceipt != nil {
+		if _, err := stdout.Write(buildReceipt); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
 	}
 	if err := json.NewEncoder(stdout).Encode(review); err != nil {
 		return outputError(stderr)

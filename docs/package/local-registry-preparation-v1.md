@@ -207,6 +207,35 @@ report matches. The experimental export and replay commands remain available.
 Experimental replay prints the full batch report with and without
 `--workspace`.
 
+### Hand off a reviewed executable
+
+```text
+fairyc review-bundle replay trust.json incoming/review.zip <review-zip-sha256> --workspace build/reviewed --build
+```
+
+The publisher needs a host C compiler. Replay reproduces the review, builds
+the locked candidate in staging, then publishes the workspace with its
+executable and `build/review-build.json`. Only a successful replay and build
+creates the destination. Compute SHA-256 over the exact receipt file and communicate
+the digest through a trusted channel.
+
+Copy the review ZIP and the entire published workspace into a clean directory.
+With the pinned SDK available locally when required, run the following from
+that directory.
+
+```text
+fairyc review-bundle verify-build incoming/review.zip <receipt-sha256> --workspace reviewed
+```
+
+Verification checks the ZIP, candidate source plan and lock, SDK identity,
+native input hashes and executable bytes. A v2 bundle covers declared native
+inputs. A v3 bundle also covers the verified project-local headers and
+resource assets. Verification can run offline without the producer's compiler
+or trust file. The receipt digest anchors the producer's claims, including
+the recorded compiler identity. The receipt provides evidence about the
+published bytes and their recorded inputs. It does not certify a
+byte-identical rebuild on another machine.
+
 ### Verify project-local headers and resources
 
 Stable `review-bundle export … --verify-native` selects v3 input evidence.

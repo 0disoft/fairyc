@@ -323,7 +323,7 @@ files into the candidate.
 ## Stable offline review bundles
 
 The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`
-and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`.
+and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build]]`.
 They use local inputs and the existing signed batch review verifier. Export
 prints a `fairyc.registry-review-export/v1` receipt for the ZIP. Replay
 prints a `fairyc.registry-review-replay/v1` receipt with the input digest,
@@ -337,6 +337,21 @@ declared headers and resources through a native compile on the current host
 before publishing. A native compilation or dependency-report failure uses
 exit code 6. The v1 and v2 workflow and receipt formats remain available.
 [Verified local inputs](../package/local-registry-preparation-v1.md#verify-project-local-headers-and-resources)
+
+Replay with `--workspace <build/directory> --build` builds the locked candidate
+in the offline staging directory for the current host with the development
+profile. Replay publishes the workspace, executable and
+`build/review-build.json` together and prints the exact bytes of the receipt.
+The `fairyc.registry-review-build/v1` receipt links the review ZIP, source plans
+and lockfiles to the existing workspace build receipt.
+
+`fairyc review-bundle verify-build <review.zip> <receipt-sha256> --workspace <directory>`
+verifies a copy of the published workspace against the received ZIP and a
+trusted digest of the receipt. It needs the pinned SDK when the lock names one.
+It verifies the locked sources, reviewed native input files and executable
+offline without invoking a compiler. Success prints the target, executable
+path and digest. Verification failures use exit code 7 with empty stdout.
+[Review build receipt schema](../../spec/cli/stable-registry-review-build-v1.schema.json)
 
 ## Experimental explicit remote package preparation
 

@@ -44,6 +44,7 @@ type registryReviewTransfer struct {
 	stableReplay    bool
 	bundleSHA256    string
 	verifyNative    bool
+	build           bool
 }
 
 func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
@@ -69,6 +70,10 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		}
 		transfer.output = output
 	} else {
+		if stable && len(args) == 6 && args[3] == "--workspace" && args[5] == "--build" {
+			transfer.build = true
+			args = args[:5]
+		}
 		if len(args) == 5 && args[3] == "--workspace" {
 			output, err := validateBuildOutput(args[4])
 			if err != nil {

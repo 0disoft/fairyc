@@ -190,6 +190,8 @@ int32_t bridge(void) { return fy_private_fn_%x(); }
 	}
 	proveReviewedNativeBuild(t, runAt, candidate, evidence.Review.Lock.AfterSHA256, compiler)
 	if compiler != "" {
+		proveReviewBuildTransfer(t, runAt, recipient, receipt, evidence, "")
+		proveReviewBuildFailure(t, runAt, sender, recipient, native["native/bridge.c"])
 		proveVerifiedNativeReviewTransfer(t, runAt, sender, recipient, native, compiler)
 	}
 }
@@ -279,6 +281,7 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 		}
 	}
 	proveReviewedNativeBuild(t, runAt, candidate, evidence.Review.Lock.AfterSHA256, compiler, "--verify-native")
+	proveReviewBuildTransfer(t, runAt, recipient, receipt, evidence, nested)
 }
 
 func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, candidate, lockSHA, compiler string, flags ...string) {

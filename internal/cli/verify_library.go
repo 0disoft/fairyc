@@ -36,7 +36,7 @@ func runVerifyLibrary(args []string, sourceRoot string, stdout, stderr io.Writer
 	_, err := parseCommandFlags(args[1:], flagSchema{
 		Command: "verify-library", Flags: []flagDefinition{{Name: "--expected-sha256", Kind: flagScalar}},
 	}, func(_ string, value string) error {
-		if !validLibrarySHA256(value) {
+		if !validSHA256Hex(value) {
 			return fmt.Errorf("verify-library --expected-sha256 requires 64 hexadecimal digits")
 		}
 		expected = strings.ToLower(value)
@@ -67,7 +67,7 @@ func runVerifyLibrary(args []string, sourceRoot string, stdout, stderr io.Writer
 	return ExitSuccess
 }
 
-func validLibrarySHA256(value string) bool {
+func validSHA256Hex(value string) bool {
 	if len(value) != sha256.Size*2 {
 		return false
 	}

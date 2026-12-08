@@ -90,12 +90,16 @@ func describeWorkspaceNativeInputs(options workspaceTargetOptions) workspaceNati
 }
 
 func writeWorkspaceBuildReceipt(stdout io.Writer, output, profile string, compiled compiledNativeWorkspace) error {
+	return json.NewEncoder(stdout).Encode(describeWorkspaceBuild(output, profile, compiled))
+}
+
+func describeWorkspaceBuild(output, profile string, compiled compiledNativeWorkspace) workspaceBuildReceipt {
 	digest := sha256.Sum256(compiled.artifact.Bytes)
 	toolchain := compiled.artifact.Toolchain
-	return json.NewEncoder(stdout).Encode(workspaceBuildReceipt{
+	return workspaceBuildReceipt{
 		Schema: workspaceBuildReceiptSchema, Target: string(compiled.target.ID), Profile: profile,
 		Artifact:             nativeInputDigest{Path: output, SHA256: hex.EncodeToString(digest[:])},
 		Toolchain:            workspaceBuildToolchain{Name: toolchain.Name, Version: toolchain.Version, Libc: toolchain.Libc},
 		workspaceBuildInputs: *compiled.inputs,
-	})
+	}
 }
