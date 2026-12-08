@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/packagegraph"
 	"github.com/0disoft/fairyc/internal/source"
 )
 
@@ -37,6 +38,25 @@ func NewLockedFileSnapshot(workspace Workspace, verifiedLock [sha256.Size]byte) 
 // NewEditorFileSnapshot records the lock observed during SDK selection.
 func NewEditorFileSnapshot(workspace Workspace, overlays map[string][]byte, lock [sha256.Size]byte, present bool) *FileSnapshot {
 	return &FileSnapshot{workspace: workspace, lock: lock, lockPresent: present, overlays: overlayFingerprint(overlays)}
+}
+
+// SameEditorConfiguration compares the configuration of two already-loaded
+// editor inputs. Callers must separately compare source bytes and import bindings.
+func (snapshot *FileSnapshot) SameEditorConfiguration(current *FileSnapshot) bool {
+	if snapshot == nil || current == nil || snapshot.lock != current.lock || snapshot.lockPresent != current.lockPresent {
+		return false
+	}
+	before, after := snapshot.workspace, current.workspace
+	return before.Root == after.Root && before.sdkVersion == after.sdkVersion &&
+		before.vectorCandidate == after.vectorCandidate && reflect.DeepEqual(before.Instances, after.Instances) &&
+		slices.EqualFunc(before.Resolution.InstanceClasses, after.Resolution.InstanceClasses, func(a, b packagegraph.InstanceClass) bool {
+			return slices.Equal(a.Members, b.Members)
+		}) &&
+		slices.EqualFunc(before.Packages, after.Packages, func(a, b Package) bool {
+			return a.Path == b.Path && a.Directory == b.Directory && a.SourceRoot == b.SourceRoot &&
+				a.SourceKind == b.SourceKind && a.SDKIdentity == b.SDKIdentity && a.RuntimeABI == b.RuntimeABI &&
+				(a.SourceKind != SourceKindSDK || a.Digest == b.Digest) && reflect.DeepEqual(a.Manifest, b.Manifest)
+		})
 }
 
 // MayUseLocalSource includes potential new overlays in the resolved local

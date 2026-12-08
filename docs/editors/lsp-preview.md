@@ -112,6 +112,14 @@ workspace rules. Source contents are overlaid in memory and receive fresh graph,
 digest and compilation identities. A file without a manifest receives
 single-file compiler analysis.
 
+When one edit stays inside a function body, the server can reuse the last clean
+analysis for the other files. It checks the edited module and its imports through
+the compiler when no other module imports the edited module, the workspace and SDK
+selection match, and all other source bytes and import bindings match. Changes
+to declarations, imports, the lock or SDK, and edits that need full diagnostics
+run the whole-project check. Generic and storage-authorized projects also use the
+whole-project check.
+
 An unsaved edit refreshes the edited project and other open projects whose
 resolved source directories can include that file. For an independent project
 with an established snapshot, diagnostics stay at their last published

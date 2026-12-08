@@ -51,7 +51,7 @@ type diagnosticRelatedInfo struct {
 	Message  string   `json:"message"`
 }
 type analysis struct {
-	result          semantic.Result
+	result          editorSemanticFacts
 	files           map[sourceKey]sourceView
 	imports         map[sourceKey]hir.PackageID
 	diagnostics     map[string][]lspDiagnostic
@@ -346,13 +346,17 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		if usesUnsynchronizedSource(a.files) {
 			return blockProject(), nil
 		}
-		result, err := prepared.CheckContext(ctx)
-		a.result = result.Semantic
-		if err == nil {
-			a.snapshot = workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)
-		}
-		if err != nil {
-			a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))
+		current := workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)
+		if facts, reused := a.checkEditedModule(ctx, prepared, current, d.View); reused {
+			a.result, a.snapshot = facts, current
+		} else {
+			result, err := prepared.CheckContext(ctx)
+			a.result = projectEditorFacts(result)
+			if err == nil {
+				a.snapshot = current
+			} else {
+				a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))
+			}
 		}
 		for filename, text := range overlays {
 			included := false
@@ -387,7 +391,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			return a, nil
 		}
 		result, err := compiler.CheckContext(ctx, []semantic.File{{Path: filepath.Base(d.Path), Module: parsed.AST}})
-		a.result = result.Semantic
+		a.result = projectEditorFacts(result)
 		if err == nil {
 			a.standalone, a.standaloneValid = sha256.Sum256(d.Text), true
 		}
@@ -395,7 +399,9 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			a.add(d.Path, d.Text, 0, 0, "editor-analysis-failed", internalDiagnostic(err))
 		}
 	}
-	a.result.Resolutions = append(a.result.Resolutions, a.result.SelectorResolutions...)
+	if len(a.result.SelectorResolutions) != 0 {
+		a.result.Resolutions = slices.Concat(a.result.Resolutions, a.result.SelectorResolutions)
+	}
 	for _, diag := range a.result.Diagnostics {
 		f, ok := a.file(diag.Primary)
 		if !ok || f.Path == "" {

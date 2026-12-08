@@ -40,31 +40,10 @@ func (s *server) memberCompletion(d *document, dot int, prefix string) []Complet
 			members.add(Completion{name, kind, detail})
 		}
 	}
-	for _, typed := range view.result.HIR.Modules {
-		local := typed.Package == key.Package && typed.Path == module.Path
-		for _, structure := range typed.Structs {
-			if structure.Type == owner {
-				for _, field := range structure.Fields {
-					add(field.Name, 5, "field")
-				}
-			}
-		}
-		if local {
-			for _, resource := range typed.Resources {
-				if resource.Type == owner {
-					for _, field := range resource.Fields {
-						add(field.Name, 5, "field")
-					}
-				}
-			}
-		}
-		for _, fn := range typed.Functions {
-			if fn.OwnerType == owner && fn.Receiver != "" && fn.Receiver != "invalid" && (local || fn.Public) {
-				_, name, qualified := strings.Cut(fn.Name, "::")
-				if qualified {
-					add(name, 2, "method")
-				}
-			}
+	for _, member := range view.result.members {
+		local := member.source.Package == key.Package && member.module == module.Path
+		if member.owner == owner && (local || !member.localOnly) {
+			add(member.name, member.kind, member.detail)
 		}
 	}
 	return members.sorted()
