@@ -53,7 +53,7 @@ The compiler failure namespace is fixed to these non-overlapping values:
 | Code | Compiler meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | a valid source file differs from canonical formatting in `fmt --check` |
+| 1 | valid source differs from canonical formatting in `fmt --check` or `fmt --check --workspace` |
 | 2 | invalid invocation, rejected selector, or explicitly unsupported command capability |
 | 3 | source diagnostics |
 | 4 | compiler invariant, internal processing, or output transport failure |

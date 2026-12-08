@@ -50,6 +50,11 @@ Invalid invocation or unreadable or oversized input returns `2`. Source
 diagnostics use the existing text format on stderr and return `3`.
 Internal or diagnostic output failure returns `4`.
 
+`fairyc fmt --check --workspace` uses the same codes and keeps stdout empty.
+It continues through source diagnostics and formatting differences, reporting in
+workspace-relative path order. If both occur, the exit code is `3`. An invalid
+workspace or unreadable input stops the scan with code `2`.
+
 `fairyc build [--release] [--locked [--cache]]` stabilizes codes `0`, `2`, `3`, `4`, `6`, and `7` for
 success, invalid invocation or unsupported admitted subset, source diagnostics, internal/output
 failure, toolchain/link/artifact failure, and package/manifest/lock failure. Success writes exactly

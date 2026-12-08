@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -99,4 +101,50 @@ func chargeSourceEntries(budget *limits, maximum, count int) error {
 	}
 	budget.entries += count
 	return nil
+}
+
+func packageSourcePaths(sourceBoundary *os.Root, packagePath, sourceRoot string, budget *limits) ([]string, map[string]string, error) {
+	var relativePaths []string
+	foldedPaths := make(map[string]string)
+	err := walkSourceTree(sourceBoundary.FS(), budget, MaxSourceEntries, func(relativeName string, entry fs.DirEntry, walkErr error) error {
+		path := filepath.Join(sourceRoot, filepath.FromSlash(relativeName))
+		if budget.ctx != nil {
+			if err := budget.ctx.Err(); err != nil {
+				return err
+			}
+		}
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			return &LoadError{Reason: ReasonSymlink, Path: portablePath(packagePath, sourceRoot, path), Detail: "source tree contains a symlink"}
+		}
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".fy" {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return &LoadError{Reason: ReasonSourceRoot, Path: portablePath(packagePath, sourceRoot, path), Detail: "source is not a regular file"}
+		}
+		relative, err := filepath.Rel(sourceRoot, path)
+		if err != nil {
+			return err
+		}
+		relative = filepath.ToSlash(relative)
+		folded := strings.ToLower(relative)
+		if previous, collision := foldedPaths[folded]; collision {
+			return &LoadError{Reason: ReasonSourceCaseCollision, Path: relative, Detail: fmt.Sprintf("collides with %q", previous)}
+		}
+		foldedPaths[folded] = relative
+		relativePaths = append(relativePaths, relative)
+		budget.files++
+		if budget.files > MaxSourceFiles {
+			return &LoadError{Reason: ReasonSourceLimit, Detail: fmt.Sprintf("workspace exceeds %d source files", MaxSourceFiles)}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, nil, normalizeLoadError(ReasonSourceRoot, packagePath, err)
+	}
+	return relativePaths, foldedPaths, nil
 }

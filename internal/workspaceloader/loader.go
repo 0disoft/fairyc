@@ -4,7 +4,6 @@ package workspaceloader
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -362,47 +361,9 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 		return Package{}, normalizeLoadError(ReasonSourceRoot, packagePath, err)
 	}
 	defer sourceBoundary.Close()
-	var relativePaths []string
-	foldedPaths := make(map[string]string)
-	err = walkSourceTree(sourceBoundary.FS(), budget, MaxSourceEntries, func(relativeName string, entry fs.DirEntry, walkErr error) error {
-		path := filepath.Join(sourceRoot, filepath.FromSlash(relativeName))
-		if budget.ctx != nil {
-			if err := budget.ctx.Err(); err != nil {
-				return err
-			}
-		}
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			return &LoadError{Reason: ReasonSymlink, Path: portablePath(packagePath, sourceRoot, path), Detail: "source tree contains a symlink"}
-		}
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".fy" {
-			return nil
-		}
-		info, err := entry.Info()
-		if err != nil || !info.Mode().IsRegular() {
-			return &LoadError{Reason: ReasonSourceRoot, Path: portablePath(packagePath, sourceRoot, path), Detail: "source is not a regular file"}
-		}
-		relative, err := filepath.Rel(sourceRoot, path)
-		if err != nil {
-			return err
-		}
-		relative = filepath.ToSlash(relative)
-		folded := strings.ToLower(relative)
-		if previous, collision := foldedPaths[folded]; collision {
-			return &LoadError{Reason: ReasonSourceCaseCollision, Path: relative, Detail: fmt.Sprintf("collides with %q", previous)}
-		}
-		foldedPaths[folded] = relative
-		relativePaths = append(relativePaths, relative)
-		budget.files++
-		if budget.files > MaxSourceFiles {
-			return &LoadError{Reason: ReasonSourceLimit, Detail: fmt.Sprintf("workspace exceeds %d source files", MaxSourceFiles)}
-		}
-		return nil
-	})
+	relativePaths, foldedPaths, err := packageSourcePaths(sourceBoundary, packagePath, sourceRoot, budget)
 	if err != nil {
-		return Package{}, normalizeLoadError(ReasonSourceRoot, packagePath, err)
+		return Package{}, err
 	}
 	for absolute := range overlays {
 		relative, err := filepath.Rel(sourceRoot, absolute)

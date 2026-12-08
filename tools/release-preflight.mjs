@@ -37,6 +37,7 @@ const required = new Set([
   'TestDeclarativeFlagsInvocationContract',
   'TestStableBuildRejectsProgramDelimiter',
   'TestStableFormatCheck',
+  'TestStableWorkspaceFormatCheck',
   'TestStableRunRejectsUnknownFlagBeforeDelimiter',
   'TestLinuxCLIHelp',
 ]);

@@ -21,6 +21,7 @@ var commands = [...]usageLine{
 	goOnly(`check --locked --cache`),
 	goOnly(`check --json [--locked [--cache]]`),
 	goOnly(`fmt --check <file.fy>`),
+	goOnly(`fmt --check --workspace`),
 	goOnly(`fetch --locked --offline`),
 	goOnly(`source-bundle export <build/bundle.zip>`),
 	goOnly(`source-bundle import <bundle.zip>`),

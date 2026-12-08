@@ -1220,6 +1220,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
 | `fairyc doctor` | Check the current host and discover its native toolchain | No |
 | `fairyc fmt --check <file.fy>` | Check one Fairy C file against the canonical formatter | No |
+| `fairyc fmt --check --workspace` | Check the local workspace sources against the canonical formatter | No |
 
 Catalog-unreachable or feature-instance-ambiguous workspace test aggregation, fuzzy/tag/glob test filtering, parallel scheduling, cross-target native tests, target triples beyond
   the declared emit profiles and build/run's selected local host path,
@@ -1235,6 +1236,15 @@ the current grammar without resolving the declared module against a source
 root. This allows checks of nested modules and files outside a package
 without loading `fairy.toml` or reading a lock. The command preserves the
 source and writes no files. See [output and exit codes](output-and-exit-codes.md#prototype-frontend-v0).
+
+### Stable workspace format check
+
+`fairyc fmt --check --workspace` reads the current `fairy.toml` and its explicit
+local members. It checks their declared source directories and optional
+`tests/` directories in workspace-relative path order, with each file reported
+once. Members pinned by `fairy.sources.json` are excluded, including before
+they are restored. The check uses the same detached formatter as single-file
+mode, reads no lock, resolves no dependency graph, and performs no writes.
 
 ## General requirements
 
