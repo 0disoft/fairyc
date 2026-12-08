@@ -94,3 +94,42 @@ To reproduce, pass the local executables built from the two revisions:
 ```text
 python -B tools/measure-locked-check.py --fairyc <candidate> --baseline <v0.7.0-compiler> --json
 ```
+
+## Shared semantic input in v0.17.0
+
+The stable check now uses one semantic package input for its file count and
+compiler analysis. The same input enters the opt-in persistent cache and any
+ordinary fallback, including generic workspaces.
+
+The process comparison below paired the change with `7f608e91` on Windows
+AMD64 and Ubuntu WSL2 AMD64. Each case used seven interleaved samples and
+required identical JSON. The small fixture has one dependency with four
+private functions. The larger fixture has eight dependencies and 521 MIR
+functions. Times are process medians in milliseconds, before → after.
+
+| Host / fixture | Input | Locked | Locked with cache |
+| --- | --- | ---: | ---: |
+| Windows / small | Unchanged | 127.55 → 150.39 | 205.01 → 238.26 |
+| Windows / small | Private edit | 93.52 → 101.44 | 196.52 → 214.81 |
+| Windows / small | Public edit | 92.10 → 96.56 | 263.86 → 216.61 |
+| Windows / larger | Unchanged | 134.54 → 149.46 | 243.05 → 258.17 |
+| Windows / larger | Private edit | 138.96 → 118.03 | 406.62 → 414.12 |
+| Windows / larger | Public edit | 236.67 → 189.29 | 725.37 → 693.32 |
+| WSL2 / small | Unchanged | 10.74 → 10.69 | 76.22 → 76.02 |
+| WSL2 / small | Private edit | 9.59 → 11.93 | 105.74 → 105.99 |
+| WSL2 / small | Public edit | 10.00 → 10.52 | 107.99 → 114.32 |
+| WSL2 / larger | Unchanged | 38.84 → 39.21 | 215.47 → 219.35 |
+| WSL2 / larger | Private edit | 30.25 → 32.36 | 294.22 → 324.30 |
+| WSL2 / larger | Public edit | 27.47 → 28.55 | 330.36 → 307.88 |
+
+The mixed wall-clock results do not establish a general speedup. Other local
+workloads ran during the paired measurements. A separate WSL2 CPU profile of
+80 warm, cached checks of the larger fixture sampled 20.16 seconds. The
+inclusive totals were 6.57 seconds in key generation, 7.89 seconds in
+persistent lookup and decoding, and 0.91 seconds in reassembly. MIR
+verification accounted for 0.14 seconds within reassembly. Persistent
+workspace caching remains opt-in.
+
+For a paired comparison, run the previous reproduction command with the two
+local binaries, using `--small` for the smaller fixture and omitting it for
+the larger one.

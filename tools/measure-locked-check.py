@@ -9,7 +9,9 @@ import tempfile
 import time
 
 
-def fixture(root):
+def fixture(root, small=False):
+    packages = 1 if small else 8
+    functions = 4 if small else 64
     workspace = [
         'schema = "fairyc.manifest/v1"',
         '[package]',
@@ -19,10 +21,10 @@ def fixture(root):
         'language = "fairyc-language/20"',
         'source = "src"',
         '[workspace]',
-        'members = [' + ', '.join(f'"packages/p{i}"' for i in range(8)) + ']',
+        'members = [' + ', '.join(f'"packages/p{i}"' for i in range(packages)) + ']',
     ]
     imports = []
-    for i in range(8):
+    for i in range(packages):
         name = f'p{i}'
         member = root / 'packages' / name
         workspace.extend([
@@ -35,14 +37,14 @@ def fixture(root):
             encoding='utf-8',
         )
         source = f'module {name};\n'
-        source += ''.join(f'fn i32 f{j}() {{ return {j}; }}\n' for j in range(64))
+        source += ''.join(f'fn i32 f{j}() {{ return {j}; }}\n' for j in range(functions))
         source += 'pub fn i32 value() { return f0(); }\n'
         (member / 'src' / f'{name}.fy').write_text(source, encoding='utf-8')
         imports.append(f'import {name} as {name};')
     (root / 'src').mkdir()
     (root / 'src/main.fy').write_text(
         'module main;\n' + '\n'.join(imports) + '\nfn i32 main() { return '
-        + ' + '.join(f'p{i}::value()' for i in range(8)) + '; }\n',
+        + ' + '.join(f'p{i}::value()' for i in range(packages)) + '; }\n',
         encoding='utf-8',
     )
     (root / 'fairy.toml').write_text('\n'.join(workspace) + '\n', encoding='utf-8')
@@ -57,7 +59,7 @@ def invoke(compiler, workspace, *flags):
     return elapsed, result.stdout
 
 
-def measure(compilers, root, samples, scenario, json_output):
+def measure(compilers, root, samples, scenario, json_output, small):
     modes = {
         'plain': ['--locked'],
         'cache': ['--locked', '--cache'],
@@ -68,7 +70,7 @@ def measure(compilers, root, samples, scenario, json_output):
     runs = []
     for label, compiler in compilers.items():
         workspace = root / label
-        fixture(workspace)
+        fixture(workspace, small)
         invoke(compiler, workspace)
         for flags in modes.values():
             invoke(compiler, workspace, *flags)
@@ -108,13 +110,14 @@ def main():
     parser.add_argument('--baseline', type=Path, help='interleave checks of a pre-change compiler')
     parser.add_argument('--samples', type=int, default=11)
     parser.add_argument('--json', action='store_true', help='compare versioned JSON output')
+    parser.add_argument('--small', action='store_true', help='use one dependency with four private functions')
     parser.add_argument('--fixture', type=Path, help='write only the workspace to a new directory for profiling')
     args = parser.parse_args()
     if args.samples < 1:
         parser.error('--samples must be positive')
     if args.fixture:
         args.fixture.mkdir()
-        fixture(args.fixture)
+        fixture(args.fixture, args.small)
         return
     compilers = {'candidate': args.fairyc.resolve(strict=True)}
     if args.baseline:
@@ -122,7 +125,7 @@ def main():
     result = {}
     for scenario in ('unchanged', 'private', 'public'):
         with tempfile.TemporaryDirectory(prefix='fairyc-check-bench-') as directory:
-            result[scenario] = measure(compilers, Path(directory), args.samples, scenario, args.json)
+            result[scenario] = measure(compilers, Path(directory), args.samples, scenario, args.json, args.small)
     print(json.dumps(result, indent=2))
 
 

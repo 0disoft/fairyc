@@ -76,18 +76,18 @@ func checkWorkspace(sourceRoot string, options workspaceCheckOptions, stdout, st
 }
 
 func checkLoadedWorkspace(workspace workspaceloader.Workspace, lockState string, options workspaceCheckOptions, stdout, stderr io.Writer) int {
-	input, err := workspace.SemanticInput()
+	prepared, err := workspacecompiler.Prepare(workspace)
 	if err != nil {
 		if options.json {
 			return writeCheckJSONPackageFailure(stdout, stderr, lockState, err)
 		}
 		return packageFailure(stderr, err)
 	}
-	check := workspacecompiler.Check
+	check := workspacecompiler.PreparedWorkspace.Check
 	if options.cache {
-		check = checkWorkspaceWithCache
+		check = checkPreparedWorkspaceWithCache
 	}
-	result, err := check(workspace)
+	result, err := check(prepared)
 	if err != nil {
 		if options.json {
 			switch pipelineFailureCode(err) {
@@ -100,7 +100,7 @@ func checkLoadedWorkspace(workspace workspaceloader.Workspace, lockState string,
 		return pipelineFailure(stderr, err)
 	}
 	if options.json {
-		return writeCheckJSONResult(stdout, stderr, workspace, lockState, len(input.Files), result)
+		return writeCheckJSONResult(stdout, stderr, workspace, lockState, prepared.SourceFileCount(), result)
 	}
 	if len(result.Semantic.Diagnostics) != 0 {
 		if err := writeWorkspaceDiagnostics(stderr, workspace, result.Semantic.Diagnostics); err != nil {
@@ -125,7 +125,7 @@ func checkLoadedWorkspace(workspace workspaceloader.Workspace, lockState string,
 	if options.stable {
 		successLabel = "check ok"
 	}
-	if _, err := fmt.Fprintf(stdout, "%s: %d instance(s), %d source file(s), %d MIR function(s), lock %s\n", successLabel, len(workspace.Graph.Nodes), len(input.Files), len(result.MIR.Functions), lockState); err != nil {
+	if _, err := fmt.Fprintf(stdout, "%s: %d instance(s), %d source file(s), %d MIR function(s), lock %s\n", successLabel, len(workspace.Graph.Nodes), prepared.SourceFileCount(), len(result.MIR.Functions), lockState); err != nil {
 		return outputError(stderr)
 	}
 	return ExitSuccess

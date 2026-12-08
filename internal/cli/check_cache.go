@@ -16,13 +16,22 @@ import (
 const checkCachePath = "build/fairyc-check-cache-v1"
 
 func checkWorkspaceWithCache(workspace workspaceloader.Workspace) (compiler.Result, error) {
-	if result, ok := checkWorkspaceFromCache(workspace); ok {
-		return result.Compiler, nil
+	prepared, err := workspacecompiler.Prepare(workspace)
+	if err != nil {
+		return compiler.Result{}, err
 	}
-	return workspacecompiler.Check(workspace)
+	return checkPreparedWorkspaceWithCache(prepared)
 }
 
-func checkWorkspaceFromCache(workspace workspaceloader.Workspace) (workspacecompiler.Result, bool) {
+func checkPreparedWorkspaceWithCache(prepared workspacecompiler.PreparedWorkspace) (compiler.Result, error) {
+	if result, ok := checkWorkspaceFromCache(prepared); ok {
+		return result.Compiler, nil
+	}
+	return prepared.Check()
+}
+
+func checkWorkspaceFromCache(prepared workspacecompiler.PreparedWorkspace) (workspacecompiler.Result, bool) {
+	workspace := prepared.Workspace()
 	id, err := cdriver.HostNativeTarget()
 	if err != nil || checkCacheOverlapsSources(workspace) {
 		return workspacecompiler.Result{}, false
@@ -45,7 +54,7 @@ func checkWorkspaceFromCache(workspace workspaceloader.Workspace) (workspacecomp
 	if err != nil {
 		return workspacecompiler.Result{}, false
 	}
-	result, checkErr := session.Check(workspace)
+	result, checkErr := session.CheckPrepared(prepared)
 	_ = session.Close() // Cache cleanup cannot invalidate a finished compilation.
 	return result, checkErr == nil
 }

@@ -80,7 +80,11 @@ func TestStableLockedBuildCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if checked, ok := checkWorkspaceFromCache(workspace); !ok || checked.Cache.Outcome != workspacecompiler.OutcomeAllHit || checked.Cache.Hits != 2 || checked.Cache.Lowered {
+	prepared, err := workspacecompiler.Prepare(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked, ok := checkWorkspaceFromCache(prepared); !ok || checked.Cache.Outcome != workspacecompiler.OutcomeAllHit || checked.Cache.Hits != 2 || checked.Cache.Lowered {
 		t.Fatalf("build did not populate the shared check cache: %+v", checked.Cache)
 	}
 	requirePublicCLIObservation(t, run("build", "--locked", "--cache"), wantBuild("development"))

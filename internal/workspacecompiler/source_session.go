@@ -8,12 +8,12 @@ import (
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/genericplan"
 	"github.com/0disoft/fairyc/internal/packageartifact"
+	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 type sourceCacheSession interface {
-	Check(workspaceloader.Workspace) (Result, error)
-	CheckContext(context.Context, workspaceloader.Workspace) (Result, error)
+	checkContext(context.Context, workspaceloader.Workspace, *semantic.PackageInput) (Result, error)
 	Stats() packageartifact.CacheStats
 	PersistentStats() (packageartifact.StableCacheStats, error)
 	Close() error
@@ -47,6 +47,14 @@ func (session *SourceSession) Check(workspace workspaceloader.Workspace) (Result
 }
 
 func (session *SourceSession) CheckContext(ctx context.Context, workspace workspaceloader.Workspace) (result Result, err error) {
+	return session.checkContext(ctx, workspace, nil)
+}
+
+func (session *SourceSession) CheckPrepared(prepared PreparedWorkspace) (Result, error) {
+	return session.checkContext(context.Background(), prepared.workspace, &prepared.input)
+}
+
+func (session *SourceSession) checkContext(ctx context.Context, workspace workspaceloader.Workspace, prepared *semantic.PackageInput) (result Result, err error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, &compiler.Error{Stage: compiler.StageSemantic, Cause: err}
 	}
@@ -58,10 +66,14 @@ func (session *SourceSession) CheckContext(ctx context.Context, workspace worksp
 	if session == nil || session.closed {
 		return Result{}, fmt.Errorf("source workspace session is closed")
 	}
-	input, err := workspace.SemanticInput()
-	if err != nil {
-		return Result{}, err
+	if prepared == nil {
+		input, err := workspace.SemanticInput()
+		if err != nil {
+			return Result{}, err
+		}
+		prepared = &input
 	}
+	input := *prepared
 	owners, authorityErr := workspace.SDKStorageOwners()
 	if authorityErr != nil {
 		return Result{}, authorityErr
@@ -98,10 +110,7 @@ func (session *SourceSession) CheckContext(ctx context.Context, workspace worksp
 		}
 		session.mode = mode
 	}
-	if ordinary, ok := session.active.(*Session); ok {
-		return ordinary.checkContext(ctx, workspace, &input)
-	}
-	return session.active.CheckContext(ctx, workspace)
+	return session.active.checkContext(ctx, workspace, prepared)
 }
 
 func (session *SourceSession) Stats() packageartifact.CacheStats {

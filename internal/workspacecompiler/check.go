@@ -2,6 +2,7 @@ package workspacecompiler
 
 import (
 	"context"
+
 	"github.com/0disoft/fairyc/internal/admission"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/genericplan"
@@ -9,6 +10,26 @@ import (
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
+
+// PreparedWorkspace binds the semantic input to the workspace that produced it.
+// A caller can share this snapshot across a cached check and its fallback.
+type PreparedWorkspace struct {
+	workspace workspaceloader.Workspace
+	input     semantic.PackageInput
+}
+
+func Prepare(workspace workspaceloader.Workspace) (PreparedWorkspace, error) {
+	input, err := workspace.SemanticInput()
+	return PreparedWorkspace{workspace: workspace, input: input}, err
+}
+
+func (prepared PreparedWorkspace) Workspace() workspaceloader.Workspace { return prepared.workspace }
+
+func (prepared PreparedWorkspace) SourceFileCount() int { return len(prepared.input.Files) }
+
+func (prepared PreparedWorkspace) Check() (compiler.Result, error) {
+	return checkContext(context.Background(), prepared.workspace, &prepared.input, false)
+}
 
 // Check compiles the current resolved workspace without reading or writing an
 // artifact cache. Source input and generic ownership come from the same loaded
@@ -19,7 +40,7 @@ func Check(workspace workspaceloader.Workspace) (compiler.Result, error) {
 }
 
 func CheckContext(ctx context.Context, workspace workspaceloader.Workspace) (result compiler.Result, err error) {
-	return checkContext(ctx, workspace, false)
+	return checkContext(ctx, workspace, nil, false)
 }
 
 // CheckGeneric retains original aggregate declarations for compiler-private
@@ -29,10 +50,10 @@ func CheckGeneric(workspace workspaceloader.Workspace) (compiler.Result, error) 
 }
 
 func CheckGenericContext(ctx context.Context, workspace workspaceloader.Workspace) (compiler.Result, error) {
-	return checkContext(ctx, workspace, true)
+	return checkContext(ctx, workspace, nil, true)
 }
 
-func checkContext(ctx context.Context, workspace workspaceloader.Workspace, generic bool) (result compiler.Result, err error) {
+func checkContext(ctx context.Context, workspace workspaceloader.Workspace, prepared *semantic.PackageInput, generic bool) (result compiler.Result, err error) {
 	if err := ctx.Err(); err != nil {
 		return compiler.Result{}, &compiler.Error{Stage: compiler.StageSemantic, Cause: err}
 	}
@@ -41,10 +62,14 @@ func checkContext(ctx context.Context, workspace workspaceloader.Workspace, gene
 			result, err = compiler.Result{}, &compiler.Error{Stage: compiler.StageSemantic, Cause: canceled}
 		}
 	}()
-	input, err := workspace.SemanticInput()
-	if err != nil {
-		return compiler.Result{}, err
+	if prepared == nil {
+		input, err := workspace.SemanticInput()
+		if err != nil {
+			return compiler.Result{}, err
+		}
+		prepared = &input
 	}
+	input := *prepared
 	owners, err := workspace.SDKStorageOwners()
 	if err != nil {
 		return compiler.Result{}, err

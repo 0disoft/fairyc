@@ -18,6 +18,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packageartifact"
 	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/packagegraph"
+	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -119,6 +120,10 @@ func (session *GenericSession) Check(workspace workspaceloader.Workspace) (Resul
 }
 
 func (session *GenericSession) CheckContext(ctx context.Context, workspace workspaceloader.Workspace) (result Result, err error) {
+	return session.checkContext(ctx, workspace, nil)
+}
+
+func (session *GenericSession) checkContext(ctx context.Context, workspace workspaceloader.Workspace, prepared *semantic.PackageInput) (result Result, err error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, &compiler.Error{Stage: compiler.StageSemantic, Cause: err}
 	}
@@ -130,9 +135,12 @@ func (session *GenericSession) CheckContext(ctx context.Context, workspace works
 	if session == nil || session.cache == nil && session.stableCache == nil || session.lower == nil {
 		return Result{}, fmt.Errorf("generic workspace session is not initialized")
 	}
-	input, err := workspace.SemanticInput()
-	if err != nil {
-		return Result{}, err
+	if prepared == nil {
+		input, err := workspace.SemanticInput()
+		if err != nil {
+			return Result{}, err
+		}
+		prepared = &input
 	}
 	metadata, err := workspace.SemanticPackages()
 	if err != nil {
@@ -146,7 +154,7 @@ func (session *GenericSession) CheckContext(ctx context.Context, workspace works
 	if err != nil {
 		return Result{}, err
 	}
-	analysis, err := compiler.AnalyzeWithPolicyContext(ctx, input, coordinates, session.limits, policy)
+	analysis, err := compiler.AnalyzeWithPolicyContext(ctx, *prepared, coordinates, session.limits, policy)
 	if err != nil {
 		return Result{}, err
 	}

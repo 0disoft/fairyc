@@ -45,7 +45,11 @@ func TestStableLockedCheckCache(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, ok := checkWorkspaceFromCache(workspace)
+		prepared, err := workspacecompiler.Prepare(workspace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, ok := checkWorkspaceFromCache(prepared)
 		if !ok || !result.Compiler.Verified {
 			t.Fatal("cannot verify workspace with its cache")
 		}
