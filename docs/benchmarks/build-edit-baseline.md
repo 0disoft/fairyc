@@ -88,3 +88,30 @@ a warm cache reuses MIR without lowering.
 Cache validation cost more than fresh lowering for this small workspace.
 Native phase times also varied between runs. Use a representative workload
 before deciding whether persistent reuse saves build time.
+
+## v0.17.0 Windows generated partitions
+
+The Windows/MSVC probe builds a locked `fairyc-language/20` application in
+release mode. Its eight arithmetic modules each call 16 helpers, and a C
+bridge calls a generated private binding. Each timed sample covers the entire
+build command, including the final link. The probe compares CLI output and
+runs every image outside the timed interval to check its exit code against
+an independent calculation.
+
+```text
+python tools/measure-windows-partitions.py --baseline <before.exe> --candidate <after.exe>
+```
+
+Across five alternating warm pairs on the same host, the median went from
+14.01 s to 4.83 s, a 65.5% reduction against the 20% admission threshold.
+The first build with no cached generated partitions took 12.84 s with the
+baseline and 41.87 s with the candidate. A separate three-pair rerun while
+other local tests were active measured 24.72 s to 10.85 s warm (56.1%)
+and 41.50 s to 52.27 s on the first build. The first candidate build includes
+preprocessing and populating the cache. These results describe this workload
+on one host.
+
+The cache applies to large generated partitions in Windows MSVC optimized
+applications with private Fairy bindings. The shared header, preprocessed
+input and toolchain identity enter the cache key. The build still compiles
+bridge sources and resources as needed, links the image, and validates it.

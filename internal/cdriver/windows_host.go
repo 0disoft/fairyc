@@ -49,6 +49,7 @@ type WindowsHostArtifact struct {
 	Profile         Profile
 	ConsumerMode    ConsumerMode
 	TrapControl     bool
+	PartitionBuild  *PartitionBuildStats
 }
 
 // WindowsMSVCArchiveArtifact preserves one exact input-order link result together with the

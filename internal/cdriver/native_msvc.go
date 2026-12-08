@@ -65,7 +65,8 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 	}
 	return NativeArtifact{Artifact: Artifact{
 		Bytes: artifact.Bytes, RuntimeCache: artifact.RuntimeCache, Profile: artifact.Profile, ConsumerMode: artifact.ConsumerMode,
-		Toolchain: Toolchain{Target: target.X8664WindowsMSVC, Name: "msvc", Version: artifact.Toolchain.Version, Path: artifact.Toolchain.Path},
+		Toolchain:      Toolchain{Target: target.X8664WindowsMSVC, Name: "msvc", Version: artifact.Toolchain.Version, Path: artifact.Toolchain.Path},
+		PartitionBuild: artifact.PartitionBuild,
 	}, TrapControl: options.TrapControl}, nil
 }
 

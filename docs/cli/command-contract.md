@@ -1002,6 +1002,10 @@ populate the cache and preserves the lock, output format, exit codes and artifac
 rules. C emission, header preprocessing, linking and image inspection continue to process the
 current build. The OS user cache is separate from workspace outputs and may be written with
 `--locked`. Failure of native object caching falls back to ordinary object compilation.
+On Windows, release applications with private Fairy bindings can also reuse large
+generated partition objects through a separate bounded user cache. Generated
+inputs are preprocessed for each build. Bridge sources and resources follow
+the regular build path, and each build links and inspects the resulting image.
 
 ## Stable workspace run v4
 

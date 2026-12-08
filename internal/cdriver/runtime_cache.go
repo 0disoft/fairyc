@@ -43,6 +43,7 @@ type runtimeObjectIdentity struct {
 	CompilerDigest  [32]byte
 	Target          string
 	Libc            string
+	SDKVersion      string `json:",omitempty"`
 	Mode            ConsumerMode
 	Profile         Profile
 	Flags           []string
