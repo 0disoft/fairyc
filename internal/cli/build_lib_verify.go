@@ -64,6 +64,8 @@ func cABIInterfaceAssertions(id target.ID, library cbackend.CABILibrary, exports
 	return assertions.String(), nil
 }
 
+const cABIBundleVerificationSchema = "fairyc.c-library-verification/v1"
+
 type cABIBundleVerification struct {
 	Schema    string            `json:"schema"`
 	Target    target.ID         `json:"target"`
@@ -76,7 +78,7 @@ type cABIBundleVerification struct {
 
 func cABIVerificationMember(id target.ID, library cbackend.CABILibrary, archiveName string, archive []byte, report cABILibraryMember) (cABILibraryMember, error) {
 	receipt := cABIBundleVerification{
-		Schema: "fairyc.c-library-verification/v1", Target: id, ABI: library.ABI, Symbols: library.ExportedSymbols,
+		Schema: cABIBundleVerificationSchema, Target: id, ABI: library.ABI, Symbols: library.ExportedSymbols,
 		Header:    describeNativeInput(nativeinput.NewFile(library.HeaderName(), []byte(library.Header))),
 		Archive:   describeNativeInput(nativeinput.NewFile(archiveName, archive)),
 		ABIReport: describeNativeInput(nativeinput.NewFile(report.name, report.data)),
@@ -85,9 +87,9 @@ func cABIVerificationMember(id target.ID, library cbackend.CABILibrary, archiveN
 	if err != nil {
 		return cABILibraryMember{}, err
 	}
-	name := "fairyc_verification.json"
-	if library.BundleName != "" {
-		name = "fairyc_" + library.BundleName + "_verification.json"
-	}
-	return cABILibraryMember{name, append(data, '\n')}, nil
+	return cABILibraryMember{cABIVerificationName(library.BundleName), append(data, '\n')}, nil
+}
+
+func cABIVerificationName(bundleName string) string {
+	return cABIBundleStem(bundleName) + "_verification.json"
 }

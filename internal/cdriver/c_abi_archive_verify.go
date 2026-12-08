@@ -10,11 +10,31 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/pecoff"
+	"github.com/0disoft/fairyc/internal/target"
 )
+
+const MaxCABILibraryArchiveBytes = maxArtifactBytes
+
+// VerifyCABILibraryArchive checks the format, object target and public symbol
+// evidence in a received archive. It is independent of the host toolchain.
+func VerifyCABILibraryArchive(id target.ID, archive []byte, expected []string) error {
+	switch id {
+	case target.X8664LinuxGNU:
+		return verifyLinuxCABIArchive(archive, nil, expected)
+	case target.X8664WindowsMSVC:
+		report, err := pecoff.InspectArchive(archive)
+		if err != nil {
+			return err
+		}
+		return verifyWindowsCABIArchive(archive, nil, report, expected)
+	default:
+		return fmt.Errorf("unsupported C library archive target %q", id)
+	}
+}
 
 // The driver writes a GNU-format index and one short-named ELF member. Keep
 // verification scoped to that format and bind the final member to the object
-// whose native target was checked before archiving.
+// checked before archiving when the producer provides it.
 func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 	if len(archive) > maxArtifactBytes || !bytes.HasPrefix(archive, []byte("!<arch>\n")) {
 		return fmt.Errorf("invalid Linux C library archive")
@@ -27,7 +47,10 @@ func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 	if err != nil {
 		return err
 	}
-	if end != len(archive) || !bytes.Equal(member, object) {
+	if end != len(archive) {
+		return fmt.Errorf("Linux C library archive requires exactly one object")
+	}
+	if object != nil && !bytes.Equal(member, object) {
 		return fmt.Errorf("Linux C library archive does not contain exactly the compiled object")
 	}
 	if len(index) < 4 {
@@ -39,7 +62,7 @@ func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 	}
 	offsets := index[4 : 4+4*int(count)]
 	names := index[4+len(offsets):]
-	var indexed []string
+	indexed := make([]string, 0, len(expected))
 	for len(offsets) != 0 {
 		if binary.BigEndian.Uint32(offsets[:4]) != uint32(objectOffset) {
 			return fmt.Errorf("Linux C library symbol points outside its object")
@@ -51,6 +74,9 @@ func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 		}
 		names = rest
 		if bytes.HasPrefix(name, []byte("fairy_")) {
+			if len(indexed) == len(expected) {
+				return fmt.Errorf("C library symbol index has too many public symbols")
+			}
 			indexed = append(indexed, string(name))
 		}
 	}
@@ -60,23 +86,102 @@ func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 	if err := matchCABIArchiveSymbols(indexed, expected); err != nil {
 		return err
 	}
-	file, err := elf.NewFile(bytes.NewReader(member))
-	if err != nil {
-		return fmt.Errorf("inspect Linux C library object: %w", err)
+	return verifyLinuxCABIObjectSymbols(member, expected)
+}
+
+// Follow only the ordinary ELF64 symbol and linked string tables emitted by
+// the native library build. No other sections need decoding or decompression.
+func verifyLinuxCABIObjectSymbols(object []byte, expected []string) error {
+	const headerBytes, sectionBytes, symbolBytes = 64, 64, 24
+	order := binary.LittleEndian
+	if len(object) < headerBytes || !bytes.HasPrefix(object, []byte(elf.ELFMAG)) ||
+		object[elf.EI_CLASS] != byte(elf.ELFCLASS64) || object[elf.EI_DATA] != byte(elf.ELFDATA2LSB) ||
+		object[elf.EI_VERSION] != byte(elf.EV_CURRENT) || order.Uint32(object[20:]) != uint32(elf.EV_CURRENT) ||
+		order.Uint16(object[16:]) != uint16(elf.ET_REL) || order.Uint16(object[18:]) != uint16(elf.EM_X86_64) ||
+		order.Uint16(object[52:]) != headerBytes || order.Uint16(object[58:]) != sectionBytes {
+		return fmt.Errorf("Linux C library requires a little-endian ELF64 x86-64 relocatable object")
 	}
-	defer file.Close()
-	symbols, err := file.Symbols()
-	if err != nil {
-		return fmt.Errorf("inspect Linux C library object symbols: %w", err)
+	sectionCount := uint64(order.Uint16(object[60:]))
+	sectionOffset := order.Uint64(object[40:])
+	sections, ok := cABIELFRange(object, sectionOffset, sectionCount*sectionBytes)
+	if !ok || sectionOffset < headerBytes || sectionCount == 0 {
+		return fmt.Errorf("invalid Linux C library ELF section table")
 	}
-	var defined []string
-	for _, symbol := range symbols {
-		if elf.ST_BIND(symbol.Info) == elf.STB_GLOBAL && elf.ST_TYPE(symbol.Info) == elf.STT_FUNC &&
-			symbol.Section != elf.SHN_UNDEF && strings.HasPrefix(symbol.Name, "fairy_") {
-			defined = append(defined, symbol.Name)
+	var symtab []byte
+	for i := sectionBytes; i < len(sections); i += sectionBytes {
+		section := sections[i : i+sectionBytes]
+		if order.Uint32(section[4:]) != uint32(elf.SHT_SYMTAB) {
+			continue
 		}
+		if symtab != nil {
+			return fmt.Errorf("Linux C library ELF has multiple symbol tables")
+		}
+		symtab = section
+	}
+	if symtab == nil || order.Uint64(symtab[56:]) != symbolBytes {
+		return fmt.Errorf("invalid Linux C library ELF symbol table")
+	}
+	link := uint64(order.Uint32(symtab[40:]))
+	if link == 0 || link >= sectionCount {
+		return fmt.Errorf("invalid Linux C library ELF symbol string table link")
+	}
+	stringsHeader := sections[link*sectionBytes : (link+1)*sectionBytes]
+	if order.Uint32(stringsHeader[4:]) != uint32(elf.SHT_STRTAB) {
+		return fmt.Errorf("invalid Linux C library ELF symbol string table")
+	}
+	symbols, err := cABIELFSectionData(object, symtab)
+	if err != nil || len(symbols) < symbolBytes || len(symbols)%symbolBytes != 0 {
+		return fmt.Errorf("invalid Linux C library ELF symbol table size or storage")
+	}
+	names, err := cABIELFSectionData(object, stringsHeader)
+	if err != nil || len(names) == 0 || names[0] != 0 || names[len(names)-1] != 0 {
+		return fmt.Errorf("invalid Linux C library ELF symbol string table data")
+	}
+	defined := make([]string, 0, len(expected))
+	nameBudget := MaxCABILibraryArchiveBytes
+	for offset := symbolBytes; offset < len(symbols); offset += symbolBytes {
+		symbol := symbols[offset : offset+symbolBytes]
+		section := order.Uint16(symbol[6:])
+		if elf.ST_BIND(symbol[4]) != elf.STB_GLOBAL || elf.ST_TYPE(symbol[4]) != elf.STT_FUNC || section == uint16(elf.SHN_UNDEF) {
+			continue
+		}
+		start := uint64(order.Uint32(symbol))
+		if start >= uint64(len(names)) {
+			return fmt.Errorf("invalid Linux C library ELF symbol name offset")
+		}
+		if !bytes.HasPrefix(names[start:], []byte("fairy_")) {
+			continue
+		}
+		if uint64(section) >= sectionCount || section >= uint16(elf.SHN_LORESERVE) {
+			return fmt.Errorf("invalid Linux C library ELF public symbol section")
+		}
+		end := bytes.IndexByte(names[start:start+uint64(min(nameBudget, len(names)-int(start)))], 0)
+		if end < 0 || len(defined) == len(expected) {
+			return fmt.Errorf("invalid Linux C library ELF public symbol name or count")
+		}
+		nameBudget -= end + 1
+		defined = append(defined, string(names[start:start+uint64(end)]))
 	}
 	return matchCABIArchiveSymbols(defined, expected)
+}
+
+func cABIELFSectionData(object, header []byte) ([]byte, error) {
+	order := binary.LittleEndian
+	if order.Uint64(header[8:])&uint64(elf.SHF_COMPRESSED) != 0 {
+		return nil, fmt.Errorf("compressed ELF symbol section")
+	}
+	data, ok := cABIELFRange(object, order.Uint64(header[24:]), order.Uint64(header[32:]))
+	if !ok {
+		return nil, fmt.Errorf("ELF section extends beyond the object")
+	}
+	return data, nil
+}
+
+func cABIELFRange(object []byte, start, size uint64) ([]byte, bool) {
+	if start > uint64(len(object)) || size > uint64(len(object))-start {
+		return nil, false
+	}
+	return object[start : start+size], true
 }
 
 func cABIArchiveMember(archive []byte, start int, want string) ([]byte, int, error) {
@@ -110,7 +215,7 @@ func verifyWindowsCABIArchive(archive, object []byte, report pecoff.ArchiveRepor
 	}
 	member := report.Members[0]
 	end := int(member.DataOffset) + int(member.Size)
-	if !bytes.Equal(archive[int(member.DataOffset):end], object) {
+	if object != nil && !bytes.Equal(archive[int(member.DataOffset):end], object) {
 		return fmt.Errorf("Windows C library archive member differs from the compiled object")
 	}
 	var indexed, defined []string
@@ -134,7 +239,7 @@ func verifyWindowsCABIArchive(archive, object []byte, report pecoff.ArchiveRepor
 func matchCABIArchiveSymbols(actual, expected []string) error {
 	slices.Sort(actual)
 	if !slices.Equal(actual, expected) {
-		return fmt.Errorf("C library public symbols %q do not match requested exports %q", actual, expected)
+		return fmt.Errorf("C library public symbols do not match requested exports")
 	}
 	return nil
 }

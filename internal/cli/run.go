@@ -136,6 +136,12 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		}
 		return runABILibraryDiff(args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "verify-library" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runVerifyLibrary(args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "run" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)

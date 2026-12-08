@@ -169,11 +169,18 @@ func cABIInterfaceMember(library cbackend.CABILibrary) (cABILibraryMember, error
 	if len(data) >= cabi.MaxLibraryInterfaceBytes {
 		return cABILibraryMember{}, fmt.Errorf("C library interface exceeds %d bytes", cabi.MaxLibraryInterfaceBytes)
 	}
-	name := "fairyc_abi.json"
-	if library.BundleName != "" {
-		name = "fairyc_" + library.BundleName + "_abi.json"
+	return cABILibraryMember{cABIInterfaceName(library.BundleName), append(data, '\n')}, nil
+}
+
+func cABIInterfaceName(bundleName string) string {
+	return cABIBundleStem(bundleName) + "_abi.json"
+}
+
+func cABIBundleStem(bundleName string) string {
+	if bundleName == "" {
+		return "fairyc"
 	}
-	return cABILibraryMember{name, append(data, '\n')}, nil
+	return "fairyc_" + bundleName
 }
 
 type cABILibraryMember struct {

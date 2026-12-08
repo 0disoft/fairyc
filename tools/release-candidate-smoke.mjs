@@ -112,6 +112,7 @@ const gates = [
   ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
   ['cmake-consumer', './internal/cli', 'TestCABIInstalledCMakeBundle'],
   ['cxx23-consumer', './internal/cli', 'TestCABIInstalledCXX23Bundle'],
+  ['library-verification', './internal/cli', 'TestCABIInstalledLibraryVerification'],
   ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],
   ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
   ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],

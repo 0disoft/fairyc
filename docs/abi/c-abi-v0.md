@@ -625,9 +625,18 @@ The [`fairyc.c-library-verification/v1` receipt](../../spec/cli/c-library-verifi
 records `target`, `abi`, and
 sorted `symbols`. Each of `header`, `archive`, and `abiReport` records the
 ZIP-relative `path` and lowercase `sha256` of the exact member bytes.
-Consumers can compare SHA-256 hashes after extraction. Distribute the ZIP
-through a trusted channel when the receipt is used for handoff. CMake
-metadata is optional and uses the same import target.
+Run `fairyc verify-library build/library.zip` before extraction. It checks
+the receipt, member hashes, ABI report and the AMD64 ELF or COFF archive's
+public `fairy_` definitions and index. Either platform can inspect bundles
+for both targets. With optional CMake files it checks the metadata against
+the interface and reads the CMake script as opaque data. The header has a
+32 MiB limit, the archive 64 MiB, and each receipt, report and optional CMake
+file 4 MiB.
+
+Pass `--expected-sha256 <hex>` using a SHA-256 delivered through a trusted
+channel to bind all ZIP bytes, including the optional CMake files. Receipt
+verification alone establishes internal consistency. Build-time C header
+and layout assertions are performed by the producer's native compiler.
 
 ## Startup, linking, and debugging
 

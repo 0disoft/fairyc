@@ -30,6 +30,7 @@ var commands = [...]usageLine{
 	variant(nativeSynopsis("build", true), nativeSynopsis("build", false)),
 	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cxx23] [--abi-report] [--verify-bundle]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),
+	goOnly(`verify-library <bundle.zip> [--expected-sha256 <hex>]`),
 	shared(`package [--locked] [--json]`),
 	shared(nativeSynopsis("run", true)),
 	variant(testNativeStart+" [--jobs <1|2>]"+testNativeEnd, testNativeStart+testNativeEnd),

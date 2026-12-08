@@ -10,9 +10,7 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-const (
-	cABICMakeMetadataName = "fairyc_library.json"
-)
+const cABICMakeSchema = "fairyc.cmake-library-bundle/v1"
 
 type cABICMakeMetadata struct {
 	Schema  string    `json:"schema"`
@@ -46,17 +44,13 @@ int fairyc_target_probe;
 		return nil, fmt.Errorf("unsupported CMake library target %q", id)
 	}
 	metadata, err := json.MarshalIndent(cABICMakeMetadata{
-		Schema: "fairyc.cmake-library-bundle/v1", Target: id, ABI: library.ABI,
+		Schema: cABICMakeSchema, Target: id, ABI: library.ABI,
 		Header: library.HeaderName(), Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
 	}, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	pkg, metadataName := "FairyC", cABICMakeMetadataName
-	if library.BundleName != "" {
-		pkg += "_" + library.BundleName
-		metadataName = "fairyc_" + library.BundleName + "_library.json"
-	}
+	pkg, metadataName := cABICMakeNames(library.BundleName)
 	version := strings.TrimPrefix(library.ABI, "fairyc.c-static-library-abi/")
 	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, library.HeaderName(), pkg,
 		strconv.FormatBool(cxx23), library.ExportedSymbols[0])
@@ -64,6 +58,14 @@ int fairyc_target_probe;
 		{pkg + "Config.cmake", []byte(config)},
 		{metadataName, append(metadata, '\n')},
 	}, nil
+}
+
+func cABICMakeNames(bundleName string) (string, string) {
+	pkg := "FairyC"
+	if bundleName != "" {
+		pkg += "_" + bundleName
+	}
+	return pkg, cABIBundleStem(bundleName) + "_library.json"
 }
 
 const cABICMakeConfig = `# Fairy C C static library ABI %s

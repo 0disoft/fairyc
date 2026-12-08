@@ -997,6 +997,23 @@ Success is `built library: <path> (<target>, lock <state>)`. Invalid invocation,
 source, transport, native build/publication and package failures use codes
 2, 3, 4, 6 and 7 respectively.
 
+## Stable C library bundle verification
+
+`fairyc verify-library <bundle.zip> [--expected-sha256 <hex>]` verifies a
+ZIP produced by `build-lib --verify-bundle`. It reads a regular local file
+of up to 128 MiB and needs no workspace, compiler, extraction or network.
+It checks the receipt and its member hashes, compares the ABI report, and
+inspects the object target and `fairy_` symbols in the static archive.
+For CMake bundles it also checks the optional member names and the JSON
+metadata against the interface. The CMake script is treated as data.
+See [verified C bundles](../abi/c-abi-v0.md#verified-c-bundle).
+
+The optional expected SHA-256 is 64 hexadecimal digits from a separate
+trusted source and binds the entire ZIP. On success the command prints the
+target, ABI, export count and ZIP SHA-256 and exits 0. An invalid or
+unreadable bundle exits 1 with a diagnostic and empty stdout, bad invocation
+exits 2, and a failed write of the result exits 4.
+
 ## Stable C library interface comparison
 
 `fairyc abi-diff <baseline.json> <candidate.json>` reads two extracted
@@ -1291,6 +1308,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` | Build or replace the current root package's one host executable | Yes |
 | `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cxx23] [--cmake [--bundle-name <name>]] [--abi-report] [--verify-bundle]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
 | `fairyc abi-diff <baseline.json> <candidate.json>` | Compare public C library interfaces for the same target | Yes |
+| `fairyc verify-library <bundle.zip> [--expected-sha256 <hex>]` | Verify a received C library bundle offline | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |

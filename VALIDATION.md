@@ -437,7 +437,8 @@ release stamps and LSP startup and shutdown. It runs the installation smoke,
 the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Manager, separately
 compiled scalar and record C consumers, the relocated CMake consumer in C11
 and C17, the C++23 CMake consumer, offline restoration, source bundle
-round-tripping, and signed update review. It also runs the source-level LSP
+round-tripping, offline C library bundle verification, and signed update review.
+It also runs the source-level LSP
 regression for SDK selection across unsaved edits and the full Packet Ledger
 corpus in both build profiles. Each Go regression has its own timeout and
 JSON event log, which is kept on failure. A successful run records each step
