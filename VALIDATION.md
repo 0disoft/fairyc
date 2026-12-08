@@ -382,6 +382,20 @@ The checks verify the shared MIR cache, executable output after private and
 public dependency edits, recovery when a cache record is damaged, and
 preservation of the previous executable on a stale lock.
 
+## Local locked build receipt check
+
+Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the standalone compiler
+and run this check on Windows and Linux:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^(TestStableBuildJSONInvocation|TestReleaseInstalledBuildJSON)$'
+```
+
+It compares the receipt with the published executable, the exact lock bytes
+and a retained SDK pin. It exercises both native input scopes and checks that
+failed verification, a stale lock or unsuccessful publication produces no
+receipt and preserves the previous destination and lock.
+
 ## Local editor project recheck
 
 Run `go test -mod=readonly -count=1 ./internal/languageserver ./internal/workspaceloader`

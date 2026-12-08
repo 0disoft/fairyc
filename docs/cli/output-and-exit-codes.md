@@ -55,13 +55,15 @@ It continues through source diagnostics and formatting differences, reporting in
 workspace-relative path order. If both occur, the exit code is `3`. An invalid
 workspace or unreadable input stops the scan with code `2`.
 
-`fairyc build [--release] [--locked [--cache]]` stabilizes codes `0`, `2`, `3`, `4`, `6`, and `7` for
+`fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` stabilizes codes `0`, `2`, `3`, `4`, `6`, and `7` for
 success, invalid invocation or unsupported admitted subset, source diagnostics, internal/output
-failure, toolchain/link/artifact failure, and package/manifest/lock failure. Success writes exactly
+failure, toolchain/link/artifact failure, and package/manifest/lock failure. Default success writes
 `built: <path> (<x86_64-windows-msvc|x86_64-linux-gnu>, <development|release>, lock
 <updated|unchanged|verified>)`. No success line is emitted before the inspected executable replaces
 the prior default artifact. An output-stream failure after replacement returns `4` but does not
-delete the successfully built artifact. No stable JSON mode exists.
+delete the successfully built artifact. `--locked --json` writes one
+[workspace build receipt](../../spec/cli/stable-workspace-build-receipt-v1.schema.json)
+after successful replacement. Build failures leave stdout empty and keep their text diagnostics.
 
 `fairyc run [--release] [--locked] [-- <program-args...>]` v4 emits no compiler success line. After
 successful compilation and image inspection it attaches caller stdin without pre-reading it and

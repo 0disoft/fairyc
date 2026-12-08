@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -36,6 +37,7 @@ type stableNativeOptions struct {
 	release      bool
 	cache        bool
 	verifyNative bool
+	json         bool
 }
 
 type compiledNativeWorkspace struct {
@@ -43,6 +45,7 @@ type compiledNativeWorkspace struct {
 	lockState       string
 	rootPackageName string
 	trapSources     map[string]trapSource
+	inputs          *workspaceBuildInputs
 }
 
 type loweredWorkspace struct {
@@ -52,6 +55,7 @@ type loweredWorkspace struct {
 	rootPackageName string
 	sdkStorage      bool
 	trapSources     map[string]trapSource
+	inputs          *workspaceBuildInputs
 }
 
 type workspaceCompilePolicy struct {
@@ -60,6 +64,7 @@ type workspaceCompilePolicy struct {
 	runTrapReceipt              bool
 	packageTrapSources          bool
 	overlapRuntimePreprocessing bool
+	captureBuildInputs          bool
 }
 
 func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Writer) (string, int) {
@@ -76,6 +81,7 @@ func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Wri
 	}
 	compiled, code := compileWorkspace(sourceRoot, native, workspaceCompilePolicy{
 		stableDiagnostics: true, reuseCheckedMIR: options.cache, overlapRuntimePreprocessing: true,
+		captureBuildInputs: options.json,
 	}, stderr)
 	if code != ExitSuccess {
 		return "", code
@@ -87,6 +93,12 @@ func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Wri
 	profileName := "development"
 	if options.release {
 		profileName = "release"
+	}
+	if options.json {
+		if err := writeWorkspaceBuildReceipt(stdout, output, profileName, compiled); err != nil {
+			return "", outputError(stderr)
+		}
+		return output, ExitSuccess
 	}
 	if _, err := fmt.Fprintf(stdout, "built: %s (%s, %s, lock %s)\n", output, native.targetID, profileName, compiled.lockState); err != nil {
 		return "", outputError(stderr)
@@ -190,6 +202,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.cache = true
 		case "--verify-native":
 			options.verifyNative = true
+		case "--json":
+			options.json = true
 		}
 		return nil
 	})
@@ -201,6 +215,9 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 	}
 	if options.verifyNative && !options.locked {
 		return stableNativeOptions{}, fmt.Errorf("command %q requires --locked with --verify-native", command)
+	}
+	if options.json && !options.locked {
+		return stableNativeOptions{}, fmt.Errorf("command %q requires --locked with --json", command)
 	}
 	return options, nil
 }
@@ -397,12 +414,21 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		options.linux = application
 	}
 	policy.packageTrapSources = policy.runTrapReceipt
+	if lowered.inputs != nil {
+		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
+	}
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
-	return plan, compiledNativeWorkspace{lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources}, code
+	return plan, compiledNativeWorkspace{
+		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
+	}, code
 }
 
 func lowerWorkspaceExecutable(sourceRoot string, locked bool, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {
-	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, locked)
+	var lockHash *[sha256.Size]byte
+	if policy.captureBuildInputs {
+		lockHash = new([sha256.Size]byte)
+	}
+	workspace, lockState, err := loadWorkspaceWithLockDigest(sourceRoot, locked, lockHash)
 	if err != nil {
 		if policy.stableDiagnostics {
 			if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
@@ -411,7 +437,11 @@ func lowerWorkspaceExecutable(sourceRoot string, locked bool, policy workspaceCo
 		}
 		return loweredWorkspace{}, packageFailure(stderr, err)
 	}
-	return lowerLoadedWorkspaceExecutable(workspace, lockState, policy, subset, stderr)
+	lowered, code := lowerLoadedWorkspaceExecutable(workspace, lockState, policy, subset, stderr)
+	if code == ExitSuccess && lockHash != nil {
+		lowered.inputs = verifiedWorkspaceBuildInputs(workspace, *lockHash)
+	}
+	return lowered, code
 }
 
 func lowerLoadedWorkspaceExecutable(workspace workspaceloader.Workspace, lockState string, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {

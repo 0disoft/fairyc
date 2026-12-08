@@ -16,10 +16,7 @@ import (
 	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
 
-type registryReviewNativeInput struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
-}
+type registryReviewNativeInput = nativeInputDigest
 
 type registryReviewNativeFile struct {
 	evidence registryReviewNativeInput
@@ -94,7 +91,7 @@ func addRegistryReviewNativeFile(files map[string]registryReviewNativeFile, inpu
 		return nil
 	}
 	files[key] = registryReviewNativeFile{
-		evidence: registryReviewNativeInput{Path: input.Name, SHA256: input.SHA256()},
+		evidence: describeNativeInput(input),
 		data:     input.Data,
 	}
 	return nil

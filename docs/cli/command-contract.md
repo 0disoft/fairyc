@@ -998,10 +998,10 @@ reports or arguments, and 4 when writing the result fails.
 
 ## Stable workspace build v1
 
-`fairyc build [--release] [--locked [--cache]]` is the stable native build for the current workspace.
-The Go CLI takes `--cache` only with `--locked`. The command
-accepts no positional source, output path, target, compiler, linker, profile value, cache path, JSON,
-configuration flags, network, or stdin input. The validated root package name selects
+`fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` is the stable native build for the current workspace.
+The Go CLI takes `--cache`, `--verify-native` and `--json` only with `--locked`.
+The command accepts no positional source, output path, target, compiler, linker, profile value,
+cache path, configuration flags, network, or stdin input. The validated root package name selects
 `build/<package-name>.exe` on Windows or `build/<package-name>` on Linux. Default mode uses the low-optimization development profile;
 `--release` selects the ordinary optimized profile without LTO.
 
@@ -1027,7 +1027,7 @@ the optional `fairy.linux.json` for declared project C sources and same-build
 Fairy bindings. The Go CLI resolves these inputs only in native workspace
 builds and runs.
 
-Success is exactly `built: <path> (<x86_64-windows-msvc|x86_64-linux-gnu>, <development|release>, lock
+Default success output is `built: <path> (<x86_64-windows-msvc|x86_64-linux-gnu>, <development|release>, lock
 <updated|unchanged|verified>)`. The command freezes codes 0, 2, 3, 4, 6, and 7. This command
 stability does not promote the target's independent `emittable`, `conformant`, or `supported`
 status. Native compilation uses the bounded private runtime-object cache
@@ -1052,6 +1052,22 @@ supported Windows resource scripts with staged assets. Generated object reuse
 is bypassed for this mode so each compile provides its dependency report.
 The existing output text and exit codes apply.
 [Local native input scope](../package/local-registry-preparation-v1.md#verify-project-local-headers-and-resources)
+
+`fairyc build --locked --json` prints one
+`fairyc.workspace-build-receipt/v1` JSON object after the executable has
+been published. The receipt identifies the relative artifact path, its
+SHA-256, target, profile, C toolchain and exact verified `fairy.lock`
+SHA-256. `sdk` describes the locked standard library when present and is
+`null` for projects that do not depend on it. The receipt sorts the
+active host's native input paths and records their SHA-256 values. The
+`declared` scope records configuration, C and RC inputs. Combining
+`--json` with `--verify-native` uses the `verified-local` scope and
+includes the input list, staged headers and resource assets.
+The hashes identify the selected inputs and the published artifact bytes.
+Build and publication failures print no receipt and keep their usual
+diagnostics and exit codes. The default text and `check --json` contract
+remain available.
+[Build receipt schema](../../spec/cli/stable-workspace-build-receipt-v1.schema.json)
 
 ## Stable workspace run v4
 
@@ -1260,7 +1276,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc new <package-name> --uid <package-uid>` | Create one exact no-overwrite starter project below the current directory | Fairy C source only |
 | `fairyc check [--locked]` | Check the current manifest-owned workspace through verified MIR | No |
 | `fairyc check --json [--locked [--cache]]` | Return a versioned workspace check report with byte spans | No |
-| `fairyc build [--release] [--locked [--cache]]` | Build or replace the current root package's one host executable | Yes |
+| `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` | Build or replace the current root package's one host executable | Yes |
 | `fairyc build-lib --output <build/library.zip> --export <module::function=C_symbol> [--release] [--locked] [--abi-records] [--abi-nested-records] [--abi-byte-arrays] [--cmake [--bundle-name <name>]] [--abi-report]` | Build a header and host archive ZIP from explicit root-package functions | Yes |
 | `fairyc abi-diff <baseline.json> <candidate.json>` | Compare public C library interfaces for the same target | Yes |
 | `fairyc fetch --locked --offline` | Restore locked workspace package sources from the local cache | Yes |
