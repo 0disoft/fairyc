@@ -62,8 +62,11 @@ export async function verifyArchive(directory, platform, archive, size) {
 
 // The packers already compare the archive round trip with the installed
 // checksum manifest. Match that manifest and the archive to what smoke tests.
-export async function verifyPackagedInstall(receiptPath, { platform, version, revision, checksumsSHA256 }) {
-  const receipt = readJSON(receiptPath);
+export async function verifyPackagedInstall(receiptPath, install) {
+  return verifyPackageReceipt(dirname(receiptPath), readJSON(receiptPath), install);
+}
+
+export async function verifyPackageReceipt(directory, receipt, { platform, version, revision, checksumsSHA256 }) {
   const target = targets[platform];
   const windows = platform === 'win32/x64';
   assert.equal(receipt.schema, target.receiptSchema, 'unexpected packaging receipt schema');
@@ -74,7 +77,7 @@ export async function verifyPackagedInstall(receiptPath, { platform, version, re
     checksumsSHA256, 'installed checksum manifest differs from packaging receipt');
   assert.ok(Number.isSafeInteger(receipt.archive_bytes) && receipt.archive_bytes > 0, 'invalid archive size');
   const archive = { name: target.name, sha256: receipt.archive_sha256 };
-  await verifyArchive(dirname(receiptPath), platform, archive, receipt.archive_bytes);
+  await verifyArchive(directory, platform, archive, receipt.archive_bytes);
   return archive;
 }
 

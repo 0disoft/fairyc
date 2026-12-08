@@ -174,6 +174,24 @@ node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory
 Pass `--package-receipt <receipt.json>` after the revision to check that the
 archive and sidecar next to the packaging receipt match the extracted install
 under test. Keep the resulting smoke receipts for Linux AMD64 and Windows AMD64.
+
+Combine the two packaging receipts and the two installed smoke receipts before
+dispatching the exact-candidate CI:
+
+```text
+node tools/release-candidate-record.mjs --create <linux-package-receipt> <linux-smoke-receipt> <windows-package-receipt> <windows-smoke-receipt> <candidate.json>
+node tools/release-candidate-record.mjs --verify <candidate.json> <archive-directory>
+```
+
+Keep the archives and sidecars next to their packaging receipts for `--create`.
+Keep each `compiler-identity.log` next to its installed smoke receipt. The
+`fairyc.release-candidate/v1` record binds both archives to one release tag,
+source commit, SDK identity and Go version. It records the installed file
+hashes, completed checks including CLI preflight, and input evidence hashes.
+Stage both archives and sidecars in one directory for `--verify`, which rechecks
+their names, sizes and hashes against the retained record. Use the record's
+commit for the separate [full Frontend check](#exact-candidate-dispatch).
+
 After publication and independent verification of the public bytes, update the
 current download metadata and both documentation sections together:
 

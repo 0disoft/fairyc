@@ -447,6 +447,10 @@ and its duration in the receipt. Logs and receipts are written to
 
 To bind the smoke receipt to its archive, append
 `--package-receipt <receipt.json>` using the host's packaging receipt.
+Use the [candidate record commands](docs/ops/release.md#operational-contract)
+to combine the two platforms and recheck the staged archives. Run
+`node --test tools/release-candidate-record.test.mjs` for candidate identity,
+missing evidence, archive mismatch, and command-line transfer checks.
 `node --test tools/release-downloads.test.mjs` covers download section drift,
 archive/sidecar mismatch, and mismatched smoke receipts.
 `node tools/release-downloads.mjs --verify-assets <download-directory>` checks

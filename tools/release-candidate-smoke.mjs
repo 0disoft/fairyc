@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, cpSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { installedGoGates, installedSmokeStepNames } from './release-candidate-record.mjs';
 import { verifyPackagedInstall } from './release-downloads.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from './windows-preview/lsp-probe.mjs';
@@ -104,21 +105,7 @@ assert.equal(run('lsp-release', lsp, ['--release-version']), version + '\n');
 const doctor = run('doctor', exe, ['doctor']);
 verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
 run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
-const gates = [
-  ['locked-workspace', './internal/cli', 'TestReleaseInstalledLockedWorkspace'],
-  ['check-cache', './internal/cli', 'TestReleaseInstalledCheckCache'],
-  ['check-json', './internal/cli', 'TestReleaseInstalledCheckJSON'],
-  ['native-example', './internal/cli', 'TestTaskManagerInstalledNativeSmoke'],
-  ['c-consumer', './internal/cli', 'TestCABIInstalledBundle'],
-  ['cmake-consumer', './internal/cli', 'TestCABIInstalledCMakeBundle'],
-  ['cxx23-consumer', './internal/cli', 'TestCABIInstalledCXX23Bundle'],
-  ['library-verification', './internal/cli', 'TestCABIInstalledLibraryVerification'],
-  ['locked-offline-fetch', './internal/cli', 'TestReleaseInstalledLockedOfflineFetch'],
-  ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
-  ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],
-  ['editor-sdk', './internal/languageserver', 'TestEditorUsesLockedSDKAcrossUnsavedEdits'],
-];
-for (const [name, packagePath, test] of gates) {
+for (const [name, packagePath, test] of installedGoGates) {
   goGate(name, packagePath, test);
 }
 const packet = join(root, 'packet-ledger');
@@ -132,6 +119,7 @@ const corpus = run('packet-ledger', windows ? 'python' : 'python3', ['-B', 'veri
 const results = corpus.split(/\r?\n/u).filter(line => /^(development|release): /u.test(line));
 assert.equal(results.length, 4, 'expected full corpus and fragmented input results for both profiles');
 for (const line of results) console.log(line);
+assert.deepEqual(steps.map(step => step.name), installedSmokeStepNames);
 const receipt = {
   schema: 'fairyc.release-candidate-smoke/v1',
   release_version: version,
