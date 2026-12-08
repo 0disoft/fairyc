@@ -192,7 +192,7 @@ func verifyCABILibraryMembers(members map[string]*zip.File, receiptFile *zip.Fil
 	library := cbackend.CABILibrary{BundleName: bundleName}
 	archiveName := library.ArchiveStem() + ".lib"
 	switch receipt.Target {
-	case target.X8664LinuxGNU:
+	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
 		archiveName = "lib" + library.ArchiveStem() + ".a"
 	case target.X8664WindowsMSVC:
 	default:

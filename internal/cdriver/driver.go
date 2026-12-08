@@ -4,6 +4,7 @@ package cdriver
 import (
 	"bytes"
 	"context"
+	"debug/elf"
 	"errors"
 	"fmt"
 	"io"
@@ -82,8 +83,11 @@ type CrossArtifact struct {
 	ConsumerMode    ConsumerMode
 }
 
-// Resolve requires the declared Linux/amd64 glibc host and one closed compiler identity.
+// Resolve selects the declared Linux glibc lane and validates the compiler identity.
 func Resolve(targetID target.ID, name string) (Toolchain, error) {
+	if targetID == target.AArch64LinuxGNU {
+		return resolveLinuxARM64Toolchain(name)
+	}
 	if name != "clang" && name != "gcc" {
 		return Toolchain{}, fmt.Errorf("unsupported C compiler %q; expected clang or gcc", name)
 	}
@@ -222,11 +226,15 @@ func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, 
 	if !found {
 		return Artifact{}, fmt.Errorf("C build has unsupported target %q", toolchain.Target)
 	}
-	if runtime.GOOS != spec.OperatingSystem || runtime.GOARCH != "amd64" {
+	arm64 := toolchain.Target == target.AArch64LinuxGNU
+	if runtime.GOOS != spec.OperatingSystem || runtime.GOARCH != "amd64" && !(arm64 && runtime.GOARCH == "arm64") {
 		return Artifact{}, fmt.Errorf("C build requires linux/amd64, got %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
 	if toolchain.Name != "clang" && toolchain.Name != "gcc" || toolchain.Path == "" {
 		return Artifact{}, fmt.Errorf("invalid resolved C toolchain")
+	}
+	if arm64 && (toolchain.Name != "gcc" || len(instrumentationFlags) != 0) {
+		return Artifact{}, fmt.Errorf("ARM64 preview builds require uninstrumented GCC")
 	}
 	if unitSource == "" || runtimeSource == "" {
 		return Artifact{}, fmt.Errorf("C unit and runtime source must be non-empty")
@@ -252,6 +260,11 @@ func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, 
 	contents, err := readArtifact(executablePath)
 	if err != nil {
 		return Artifact{}, err
+	}
+	if arm64 {
+		if err := inspectLinuxTargetELF(toolchain.Target, contents, elf.ET_EXEC, elf.ET_DYN); err != nil {
+			return Artifact{}, err
+		}
 	}
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode}, nil
 }

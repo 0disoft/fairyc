@@ -11,6 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 const (
@@ -108,6 +109,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	label := "C ABI " + version
 	if len(exports) == 0 || profile.Instrumentation != "" {
 		return CABILibrary{}, fmt.Errorf("%s requires explicit exports and a product profile", label)
+	}
+	if profile.Target == target.AArch64LinuxGNU && (options.NestedRecords || options.CXX23) {
+		return CABILibrary{}, fmt.Errorf("ARM64 C ABI preview supports C11 integers and flat integer records")
 	}
 	exports = slices.Clone(exports)
 	slices.SortFunc(exports, func(a, b CABIExport) int { return strings.Compare(a.Symbol, b.Symbol) })

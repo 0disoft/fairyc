@@ -19,8 +19,8 @@ const MaxCABILibraryArchiveBytes = maxArtifactBytes
 // evidence in a received archive. It is independent of the host toolchain.
 func VerifyCABILibraryArchive(id target.ID, archive []byte, expected []string) error {
 	switch id {
-	case target.X8664LinuxGNU:
-		return verifyLinuxCABIArchive(archive, nil, expected)
+	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
+		return verifyLinuxCABIArchive(id, archive, nil, expected)
 	case target.X8664WindowsMSVC:
 		report, err := pecoff.InspectArchive(archive)
 		if err != nil {
@@ -35,7 +35,7 @@ func VerifyCABILibraryArchive(id target.ID, archive []byte, expected []string) e
 // The driver writes a GNU-format index and one short-named ELF member. Keep
 // verification scoped to that format and bind the final member to the object
 // checked before archiving when the producer provides it.
-func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
+func verifyLinuxCABIArchive(id target.ID, archive, object []byte, expected []string) error {
 	if len(archive) > maxArtifactBytes || !bytes.HasPrefix(archive, []byte("!<arch>\n")) {
 		return fmt.Errorf("invalid Linux C library archive")
 	}
@@ -86,20 +86,20 @@ func verifyLinuxCABIArchive(archive, object []byte, expected []string) error {
 	if err := matchCABIArchiveSymbols(indexed, expected); err != nil {
 		return err
 	}
-	return verifyLinuxCABIObjectSymbols(member, expected)
+	return verifyLinuxCABIObjectSymbols(id, member, expected)
 }
 
 // Follow only the ordinary ELF64 symbol and linked string tables emitted by
 // the native library build. No other sections need decoding or decompression.
-func verifyLinuxCABIObjectSymbols(object []byte, expected []string) error {
+func verifyLinuxCABIObjectSymbols(id target.ID, object []byte, expected []string) error {
 	const headerBytes, sectionBytes, symbolBytes = 64, 64, 24
 	order := binary.LittleEndian
 	if len(object) < headerBytes || !bytes.HasPrefix(object, []byte(elf.ELFMAG)) ||
 		object[elf.EI_CLASS] != byte(elf.ELFCLASS64) || object[elf.EI_DATA] != byte(elf.ELFDATA2LSB) ||
 		object[elf.EI_VERSION] != byte(elf.EV_CURRENT) || order.Uint32(object[20:]) != uint32(elf.EV_CURRENT) ||
-		order.Uint16(object[16:]) != uint16(elf.ET_REL) || order.Uint16(object[18:]) != uint16(elf.EM_X86_64) ||
+		order.Uint16(object[16:]) != uint16(elf.ET_REL) || order.Uint16(object[18:]) != uint16(linuxELFMachine(id)) ||
 		order.Uint16(object[52:]) != headerBytes || order.Uint16(object[58:]) != sectionBytes {
-		return fmt.Errorf("Linux C library requires a little-endian ELF64 x86-64 relocatable object")
+		return fmt.Errorf("Linux C library requires a little-endian ELF64 relocatable object for %s", id)
 	}
 	sectionCount := uint64(order.Uint16(object[60:]))
 	sectionOffset := order.Uint64(object[40:])

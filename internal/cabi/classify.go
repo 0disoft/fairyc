@@ -119,6 +119,7 @@ type abiProfile uint8
 const (
 	profileSysVAMD64 abiProfile = iota + 1
 	profileMicrosoftX64
+	profileAAPCS64
 )
 
 var (
@@ -140,6 +141,8 @@ func New(spec target.Spec) (*Engine, error) {
 	case spec.ID == target.X8664WindowsMSVC && spec.CallingConvention == "microsoft-x64" &&
 		spec.AggregateLayout == "msvc-x64-llp64" && spec.ReturnClassifier == "microsoft-x64":
 		profile = profileMicrosoftX64
+	case spec.ID == target.AArch64LinuxGNU:
+		profile = profileAAPCS64
 	default:
 		return nil, Error{Code: ErrorUnsupportedTarget, Detail: fmt.Sprintf("target %q does not declare a supported Stage 0 C ABI profile", spec.ID)}
 	}
@@ -171,6 +174,8 @@ func (e *Engine) Classify(value layout.Type) (Classification, error) {
 		return e.classifySysVAMD64(value)
 	case profileMicrosoftX64:
 		return e.classifyMicrosoftX64(value)
+	case profileAAPCS64:
+		return e.classifyAAPCS64(value)
 	default:
 		return Classification{}, Error{Code: ErrorUnsupportedTarget, Detail: "C ABI classifier profile is invalid"}
 	}
@@ -341,6 +346,8 @@ func (e *Engine) Plan(signature Signature) (Plan, error) {
 		return e.planSysVAMD64(signature)
 	case profileMicrosoftX64:
 		return e.planMicrosoftX64(signature)
+	case profileAAPCS64:
+		return e.planAAPCS64(signature)
 	default:
 		return Plan{}, Error{Code: ErrorUnsupportedTarget, Detail: "C ABI classifier profile is invalid"}
 	}

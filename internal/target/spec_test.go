@@ -115,7 +115,7 @@ func TestLookupReturnsIsolatedCopies(t *testing.T) {
 
 func TestLookupRejectsUnknownTarget(t *testing.T) {
 	t.Parallel()
-	if _, found := Lookup("aarch64-linux-gnu"); found {
+	if _, found := Lookup("aarch64-linux-musl"); found {
 		t.Fatal("unknown target was reported as known")
 	}
 }

@@ -14,17 +14,22 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+	return runBuildLibrary(arguments, sourceRoot, stdout, stderr, false)
+}
+
+func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Writer, arm64 bool) int {
 	var options stableNativeOptions
 	var abi cbackend.CABILibraryOptions
 	var cmake, verifyBundle bool
 	var output string
 	var exports []cbackend.CABIExport
-	_, err := parseCommandFlags(arguments, flagSchema{
+	schema := flagSchema{
 		Command: "build-lib",
 		Flags: []flagDefinition{
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
@@ -35,8 +40,22 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			{Name: "--cxx23"},
 		},
 		Required: []string{"--output", "--export"},
-	}, func(flag, value string) error {
+	}
+	if arm64 {
+		schema.Experimental = true
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
+		schema.Required = append(schema.Required, "--target", "--cc")
+	}
+	_, err := parseCommandFlags(arguments, schema, func(flag, value string) error {
 		switch flag {
+		case "--target":
+			if target.ID(value) != target.AArch64LinuxGNU {
+				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu")
+			}
+		case "--cc":
+			if value != "gcc" {
+				return fmt.Errorf("ARM64 preview requires --cc gcc")
+			}
 		case "--output":
 			if _, err := validateBuildOutput(value); err != nil || path.Ext(value) != ".zip" {
 				return fmt.Errorf("build-lib output must be a portable .zip path under build/")
@@ -82,9 +101,22 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 	if abi.BundleName != "" && !cmake {
 		return invocationError(stderr, "build-lib --bundle-name requires --cmake")
 	}
-	native, err := stableNativeTargetOptions(options)
-	if err != nil {
-		return buildFailure(stderr, err)
+	var native workspaceTargetOptions
+	if arm64 {
+		if cmake || abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
+			return invocationError(stderr, "ARM64 preview library supports C11 integers and flat integer records")
+		}
+		profile := cdriver.LowProfile
+		if options.release {
+			profile = cdriver.OptimizedProfile
+		}
+		native = workspaceTargetOptions{targetID: target.AArch64LinuxGNU, compilerName: "gcc", profile: profile}
+		verifyBundle, abi.Report = true, true
+	} else {
+		native, err = stableNativeTargetOptions(options)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
 	}
 	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, options.locked)
 	if err != nil {

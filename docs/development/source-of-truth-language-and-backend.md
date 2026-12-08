@@ -199,6 +199,8 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `tools/dev/fairyc-native-fixtures/`
 - **Executable target description**
   - `internal/target/`
+- **Linux ARM64 development preview and release gate**
+  - `docs/abi/linux-arm64-preview.md`
 - **Experimental target JSON schema**
   - `spec/cli/experimental-target-spec-v0.schema.json`
 - **Target layout engine**

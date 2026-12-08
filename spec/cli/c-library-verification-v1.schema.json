@@ -6,7 +6,7 @@
   "required": ["schema", "target", "abi", "symbols", "header", "archive", "abiReport"],
   "properties": {
     "schema": {"const": "fairyc.c-library-verification/v1"},
-    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu"]},
+    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu", "aarch64-linux-gnu"]},
     "abi": {"enum": ["fairyc.c-static-library-abi/v1", "fairyc.c-static-library-abi/v2", "fairyc.c-static-library-abi/v3", "fairyc.c-static-library-abi/v4"]},
     "symbols": {
       "type": "array",

@@ -8,6 +8,7 @@
     {
       "properties": {
         "id": { "const": "x86_64-linux-gnu" },
+        "architecture": { "const": "x86_64" },
         "operatingSystem": { "const": "linux" },
         "environment": { "const": "gnu" },
         "dataModel": { "const": "lp64" },
@@ -19,13 +20,14 @@
         "unwindModel": { "const": "dwarf-cfi" },
         "debugContract": { "const": "generated-c-dwarf" },
         "evidence": {
-          "properties": { "emissionSubset": { "const": "scalar-and-flat-i32-resource-tagged-c11" } }
+          "properties": { "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11"] }, "emittable": { "const": false } }
         }
       }
     },
     {
       "properties": {
         "id": { "const": "x86_64-windows-msvc" },
+        "architecture": { "const": "x86_64" },
         "operatingSystem": { "const": "windows" },
         "environment": { "const": "msvc" },
         "dataModel": { "const": "llp64" },
@@ -37,7 +39,26 @@
         "unwindModel": { "const": "windows-x64-pdata-xdata" },
         "debugContract": { "const": "generated-c-codeview-pdb" },
         "evidence": {
-          "properties": { "emissionSubset": { "const": "scalar-and-llp64-c-scalar-c11" } }
+          "properties": { "emissionSubset": { "const": "scalar-and-llp64-c-scalar-c11" }, "emittable": { "const": false } }
+        }
+      }
+    },
+    {
+      "properties": {
+        "id": { "const": "aarch64-linux-gnu" },
+        "architecture": { "const": "aarch64" },
+        "operatingSystem": { "const": "linux" },
+        "environment": { "const": "gnu" },
+        "dataModel": { "const": "lp64" },
+        "callingConvention": { "const": "aapcs64" },
+        "aggregateLayout": { "const": "aapcs64-lp64" },
+        "returnClassifier": { "const": "aapcs64" },
+        "objectFormat": { "const": "elf64" },
+        "symbolModel": { "const": "elf" },
+        "unwindModel": { "const": "dwarf-cfi" },
+        "debugContract": { "const": "generated-c-dwarf" },
+        "evidence": {
+          "properties": { "emissionSubset": { "const": "integer-and-flat-integer-record-c11" }, "emittable": { "const": true } }
         }
       }
     }
@@ -67,8 +88,8 @@
   ],
   "properties": {
     "schemaVersion": { "const": "fairyc.target-spec/v0" },
-    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc"] },
-    "architecture": { "const": "x86_64" },
+    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "aarch64-linux-gnu"] },
+    "architecture": { "enum": ["x86_64", "aarch64"] },
     "operatingSystem": { "enum": ["linux", "windows"] },
     "environment": { "enum": ["gnu", "msvc"] },
     "endianness": { "const": "little" },
@@ -86,9 +107,9 @@
       "items": { "$ref": "#/$defs/scalar" }
     },
     "stack": { "$ref": "#/$defs/stack" },
-    "callingConvention": { "enum": ["sysv-amd64", "microsoft-x64"] },
-    "aggregateLayout": { "enum": ["sysv-amd64-lp64", "msvc-x64-llp64"] },
-    "returnClassifier": { "enum": ["sysv-amd64", "microsoft-x64"] },
+    "callingConvention": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64"] },
+    "aggregateLayout": { "enum": ["sysv-amd64-lp64", "msvc-x64-llp64", "aapcs64-lp64"] },
+    "returnClassifier": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64"] },
     "objectFormat": { "enum": ["elf64", "coff-x86-64"] },
     "symbolModel": { "enum": ["elf", "coff"] },
     "unwindModel": { "enum": ["dwarf-cfi", "windows-x64-pdata-xdata"] },
@@ -142,8 +163,8 @@
       "additionalProperties": false,
       "required": ["emissionSubset", "emittable", "conformant", "supported", "missing"],
       "properties": {
-        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11"] },
-        "emittable": { "const": false },
+        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11"] },
+        "emittable": { "type": "boolean" },
         "conformant": { "const": false },
         "supported": { "const": false },
         "missing": {

@@ -29,11 +29,15 @@ func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 }
 
 func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string, application *linuxbuild.Project) (artifact Artifact, err error) {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+	arm64 := toolchain.Target == target.AArch64LinuxGNU
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" && !(arm64 && runtime.GOARCH == "arm64") {
 		return Artifact{}, fmt.Errorf("partitioned C build requires linux/amd64")
 	}
-	if toolchain.Target != target.X8664LinuxGNU || toolchain.Path == "" || (toolchain.Name != "gcc" && toolchain.Name != "clang") || (profile != LowProfile && profile != OptimizedProfile) {
+	if toolchain.Target != target.X8664LinuxGNU && !arm64 || toolchain.Path == "" || (toolchain.Name != "gcc" && toolchain.Name != "clang") || (profile != LowProfile && profile != OptimizedProfile) {
 		return Artifact{}, fmt.Errorf("invalid partitioned Linux C toolchain or profile")
+	}
+	if arm64 && (toolchain.Name != "gcc" || application != nil) {
+		return Artifact{}, fmt.Errorf("ARM64 preview partitions require GCC and generated C inputs")
 	}
 	generatedCount := len(parts.Sources)
 	if application != nil {
@@ -86,7 +90,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	}
 	flags := compilerArguments(profile, nil)
 	var cache *linuxPartitionCache
-	if verified == nil {
+	if verified == nil && !arm64 {
 		cache = newLinuxPartitionCache(toolchain, profile, flags, directory, parts.Header, generatedCount)
 	}
 	var reused []packagecache.Record
@@ -131,6 +135,9 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		object, err := readArtifact(filepath.Join(directory, objects[index]))
 		if err != nil {
 			return err
+		}
+		if arm64 {
+			return inspectLinuxTargetELF(toolchain.Target, object, elf.ET_REL)
 		}
 		return validateLinuxRuntimeObject(object)
 	}
@@ -186,7 +193,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	if err != nil {
 		return Artifact{}, err
 	}
-	if err := inspectLinuxProjectELF(image, elf.ET_EXEC, elf.ET_DYN); err != nil {
+	if err := inspectLinuxTargetELF(toolchain.Target, image, elf.ET_EXEC, elf.ET_DYN); err != nil {
 		return Artifact{}, err
 	}
 	return Artifact{Bytes: image, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, RuntimeCache: RuntimeCacheBypass, PartitionBuild: &stats}, nil

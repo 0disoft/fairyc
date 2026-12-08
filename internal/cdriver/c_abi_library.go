@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/pecoff"
@@ -58,9 +59,13 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 	switch tc := toolchain.(type) {
 	case linuxNativeToolchain:
 		name := "lib" + library.ArchiveStem() + ".a"
-		ar, err := exec.LookPath("ar")
+		arName := "ar"
+		if id == target.AArch64LinuxGNU && runtime.GOARCH == "amd64" {
+			arName = "aarch64-linux-gnu-ar"
+		}
+		ar, err := exec.LookPath(arName)
 		if err != nil {
-			return "", nil, fmt.Errorf("resolve Linux static librarian ar: %w", err)
+			return "", nil, fmt.Errorf("resolve Linux static librarian %s: %w", arName, err)
 		}
 		if err := runLinuxProjectCommand(tc.toolchain.Path, directory, commandTimeout,
 			"-std=c11", "-Wall", "-Wextra", "-Werror", profile.optimizationFlag, "-c", "exports.c", "-o", "exports.o"); err != nil {
@@ -70,7 +75,7 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		if err != nil {
 			return "", nil, err
 		}
-		if err := inspectLinuxProjectELF(object, elf.ET_REL); err != nil {
+		if err := inspectLinuxTargetELF(id, object, elf.ET_REL); err != nil {
 			return "", nil, err
 		}
 		if err := runLinuxProjectCommand(ar, directory, commandTimeout, "rcsD", name, "exports.o"); err != nil {
@@ -84,7 +89,7 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 			return "", nil, fmt.Errorf("invalid Linux static library")
 		}
 		if assertions != "" {
-			if err := verifyLinuxCABIArchive(archive, object, library.ExportedSymbols); err != nil {
+			if err := verifyLinuxCABIArchive(id, archive, object, library.ExportedSymbols); err != nil {
 				return "", nil, err
 			}
 		}

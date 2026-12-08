@@ -353,6 +353,15 @@ offline without invoking a compiler. Success prints the target, executable
 path and digest. Verification failures use exit code 7 with empty stdout.
 [Review build receipt schema](../../spec/cli/stable-registry-review-build-v1.schema.json)
 
+## Experimental Linux ARM64 development preview
+
+The Go CLI exposes explicit C11 emission, workspace builds and verified static
+libraries for `aarch64-linux-gnu`. Linux ARM64 can execute the workspace
+directly. Linux AMD64 can cross-build with the prefixed GCC and GNU binutils.
+An ARM64 workspace build with `--locked --json` uses the workspace build
+receipt, and `verify-library` accepts ARM64 bundles for offline verification.
+[Commands, supported ABI subset and verification](../abi/linux-arm64-preview.md)
+
 ## Experimental explicit remote package preparation
 
 ADR 0498 admits `fairyc experimental fetch-packages [--offline]` in the Go Stage 0 CLI.

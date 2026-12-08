@@ -12,6 +12,8 @@ const (
 	SchemaV0 = "fairyc.target-spec/v0"
 	// X8664LinuxGNU identifies the first planned conformance target.
 	X8664LinuxGNU ID = "x86_64-linux-gnu"
+	// AArch64LinuxGNU identifies the opt-in little-endian ARM64 Linux lane.
+	AArch64LinuxGNU ID = "aarch64-linux-gnu"
 	// X8664WindowsMSVC identifies the provisional Microsoft x64 target contract.
 	X8664WindowsMSVC ID = "x86_64-windows-msvc"
 )
@@ -34,7 +36,7 @@ type Scalar struct {
 	Availability string `json:"availability,omitempty"`
 }
 
-// StackRules records the fixed SysV AMD64 stack facts needed by later lowering.
+// StackRules records the target stack facts needed by later lowering.
 type StackRules struct {
 	CallAlignmentBytes uint32 `json:"callAlignmentBytes"`
 	RedZoneBytes       uint32 `json:"redZoneBytes"`
@@ -146,6 +148,28 @@ var x8664LinuxGNUSpec = Spec{
 	},
 }
 
+var aarch64LinuxGNUSpec = func() Spec {
+	spec := cloneSpec(x8664LinuxGNUSpec)
+	spec.ID = AArch64LinuxGNU
+	spec.Architecture = "aarch64"
+	spec.Stack.RedZoneBytes = 0
+	spec.CallingConvention = "aapcs64"
+	spec.AggregateLayout = "aapcs64-lp64"
+	spec.ReturnClassifier = "aapcs64"
+	for i := range spec.CScalars {
+		if spec.CScalars[i].Name == "c.char" {
+			spec.CScalars[i].Signedness = "unsigned"
+		}
+	}
+	spec.ReprCFeatures = []string{"by-value-struct", "fixed-width-integer"}
+	spec.Evidence = Evidence{
+		EmissionSubset: "integer-and-flat-integer-record-c11",
+		Emittable:      true,
+		Missing:        []string{"complete-runtime", "complete-standard-library", "physical-arm64-validation"},
+	}
+	return spec
+}()
+
 var x8664WindowsMSVCSpec = Spec{
 	SchemaVersion:   SchemaV0,
 	ID:              X8664WindowsMSVC,
@@ -203,6 +227,8 @@ func Lookup(id ID) (Spec, bool) {
 	switch id {
 	case X8664LinuxGNU:
 		return cloneSpec(x8664LinuxGNUSpec), true
+	case AArch64LinuxGNU:
+		return cloneSpec(aarch64LinuxGNUSpec), true
 	case X8664WindowsMSVC:
 		return cloneSpec(x8664WindowsMSVCSpec), true
 	default:
@@ -210,7 +236,7 @@ func Lookup(id ID) (Spec, bool) {
 	}
 }
 
-// All returns every known target description in canonical ID order.
+// All returns the published target descriptions in canonical ID order.
 func All() []Spec {
 	linux, _ := Lookup(X8664LinuxGNU)
 	windows, _ := Lookup(X8664WindowsMSVC)
@@ -275,6 +301,7 @@ func Validate(spec Spec) error {
 }
 
 func validateKnownProfile(spec Spec) error {
+	architecture := "x86_64"
 	var expected struct {
 		operatingSystem   string
 		environment       string
@@ -289,7 +316,7 @@ func validateKnownProfile(spec Spec) error {
 		debugContract     string
 	}
 	switch spec.ID {
-	case X8664LinuxGNU:
+	case X8664LinuxGNU, AArch64LinuxGNU:
 		expected.operatingSystem = "linux"
 		expected.environment = "gnu"
 		expected.dataModel = "lp64"
@@ -301,6 +328,13 @@ func validateKnownProfile(spec Spec) error {
 		expected.symbolModel = "elf"
 		expected.unwindModel = "dwarf-cfi"
 		expected.debugContract = "generated-c-dwarf"
+		if spec.ID == AArch64LinuxGNU {
+			architecture = "aarch64"
+			expected.stack.RedZoneBytes = 0
+			expected.callingConvention = "aapcs64"
+			expected.aggregateLayout = "aapcs64-lp64"
+			expected.returnClassifier = "aapcs64"
+		}
 	case X8664WindowsMSVC:
 		expected.operatingSystem = "windows"
 		expected.environment = "msvc"
@@ -316,7 +350,7 @@ func validateKnownProfile(spec Spec) error {
 	default:
 		return fmt.Errorf("target %q is not a known profile", spec.ID)
 	}
-	if spec.Architecture != "x86_64" || spec.Endianness != "little" ||
+	if spec.Architecture != architecture || spec.Endianness != "little" ||
 		spec.OperatingSystem != expected.operatingSystem || spec.Environment != expected.environment ||
 		spec.DataModel != expected.dataModel || spec.Pointer != (Layout{SizeBytes: 8, AlignmentBytes: 8}) ||
 		spec.FunctionPointer != (Layout{SizeBytes: 8, AlignmentBytes: 8}) || spec.Stack != expected.stack ||

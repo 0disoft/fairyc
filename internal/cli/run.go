@@ -271,6 +271,8 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runWorkspaceCheckSession(args[1:], sourceRoot, stdin, stdout, stderr)
 	case "build-workspace":
 		return runWorkspaceBuild(args[1:], sourceRoot, stdout, stderr)
+	case "build-lib":
+		return runBuildLibrary(args[1:], sourceRoot, stdout, stderr, true)
 	case "run-workspace":
 		return runWorkspaceTarget(args[1:], sourceRoot, stdout, stderr)
 	case experimentalWorkspaceCCommand, experimentalWorkspaceCXXCommand:

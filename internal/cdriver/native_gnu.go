@@ -40,7 +40,7 @@ func (toolchain linuxNativeToolchain) Build(options NativeBuildOptions) (result 
 
 func (toolchain linuxNativeToolchain) Execute(artifact NativeArtifact, options NativeExecutionOptions) (result NativeOutcome, err error) {
 	defer func() { err = driverError(ErrorExecution, "Execute", err) }()
-	if err := validateNativeArtifact(artifact, target.X8664LinuxGNU); err != nil {
+	if err := validateNativeArtifact(artifact, toolchain.toolchain.Target); err != nil {
 		return NativeOutcome{}, err
 	}
 	if options.Timeout == 0 {

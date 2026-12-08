@@ -27,6 +27,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		fmt.Fprintf(output, "#if !(%s)\n#error \"fairyc workspace emission requires target %s\"\n#endif\n", platform, e.analysis.targetSpec.ID)
 	} else {
 		fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetSpec.ID, transportProfile)
+		if e.analysis.targetSpec.ID == target.AArch64LinuxGNU {
+			output.WriteString("#if !defined(__linux__) || !defined(__AARCH64EL__) || defined(__ILP32__)\n#error \"fairyc workspace emission requires target aarch64-linux-gnu\"\n#endif\n")
+		}
 	}
 	output.WriteString("#include <stdint.h>\n")
 	_, usesF32 := e.analysis.features["fairy-f32-transport"]

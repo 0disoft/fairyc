@@ -15,7 +15,7 @@ import (
 
 func TestParseExperimentalWorkspaceEmitOptions(t *testing.T) {
 	t.Parallel()
-	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
+	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC, target.AArch64LinuxGNU} {
 		options, err := parseExperimentalWorkspaceEmitOptions([]string{"--locked", "--target", string(id)})
 		if err != nil || options.targetID != id || !options.locked {
 			t.Fatalf("parseExperimentalWorkspaceEmitOptions(%q) = %+v, %v", id, options, err)
@@ -28,7 +28,7 @@ func TestParseExperimentalWorkspaceEmitOptions(t *testing.T) {
 		{contains: "requires --target"},
 		{arguments: []string{"c"}, contains: "does not accept argument"},
 		{arguments: []string{"--target"}, contains: "requires a value"},
-		{arguments: []string{"--target", "aarch64-linux-gnu"}, contains: "does not know target"},
+		{arguments: []string{"--target", "aarch64-linux-musl"}, contains: "does not know target"},
 		{arguments: []string{"--target", string(target.X8664LinuxGNU), "--target", string(target.X8664WindowsMSVC)}, contains: "more than once"},
 		{arguments: []string{"--locked", "--locked", "--target", string(target.X8664LinuxGNU)}, contains: "more than once"},
 		{arguments: []string{"--target", string(target.X8664LinuxGNU), "--release"}, contains: "does not accept"},

@@ -97,7 +97,7 @@ func (plan nativeBuildPlan) compile(stderr io.Writer) (nativeCompilation, int) {
 }
 
 func emitNativeBuildUnit(program mir.Program, entry string, profile cbackend.Profile, sdkStorage bool) (cbackend.BuildUnit, error) {
-	if profile.Target == target.X8664LinuxGNU {
+	if profile.Target == target.X8664LinuxGNU || profile.Target == target.AArch64LinuxGNU {
 		return cbackend.EmitBuild(program, entry, profile, sdkStorage)
 	}
 	emit := cbackend.Emit

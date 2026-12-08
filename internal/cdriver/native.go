@@ -39,6 +39,10 @@ var nativeAdapters = map[target.ID]nativeAdapter{
 		description: NativeTarget{ID: target.X8664LinuxGNU, Platform: "Linux", Compilers: []string{"gcc", "clang"}, ResultLabel: "status", RunInWorkspace: true, EmissionLabel: "Linux workspace", ForbiddenExecutableSuffix: ".exe"},
 		resolve:     resolveLinuxNative,
 	},
+	target.AArch64LinuxGNU: {
+		description: NativeTarget{ID: target.AArch64LinuxGNU, Platform: "ARM64 Linux", Compilers: []string{"gcc"}, ResultLabel: "status", RunInWorkspace: true, EmissionLabel: "Linux ARM64 workspace", ForbiddenExecutableSuffix: ".exe"},
+		resolve:     resolveLinuxARM64Native,
+	},
 }
 
 func LookupNativeTarget(id target.ID) (NativeTarget, bool) {
@@ -62,7 +66,7 @@ func HostNativeTarget() (target.ID, error) {
 }
 
 func hostNativeTarget(goos, goarch string) (target.ID, error) {
-	architecture := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[goarch]
+	architecture := map[string]string{"amd64": "x86_64"}[goarch]
 	for id := range nativeAdapters {
 		spec, found := target.Lookup(id)
 		if found && spec.OperatingSystem == goos && spec.Architecture == architecture {

@@ -89,8 +89,12 @@ func (report LibraryInterface) validate() error {
 	if report.Schema != LibraryInterfaceSchema {
 		return fmt.Errorf("unsupported C library interface schema %q", report.Schema)
 	}
-	if report.Target != target.X8664LinuxGNU && report.Target != target.X8664WindowsMSVC {
+	arm64 := report.Target == target.AArch64LinuxGNU
+	if report.Target != target.X8664LinuxGNU && report.Target != target.X8664WindowsMSVC && !arm64 {
 		return fmt.Errorf("unsupported C library interface target %q", report.Target)
+	}
+	if arm64 && report.ABI != StaticLibraryABI1 {
+		return fmt.Errorf("ARM64 C library requires ABI v1")
 	}
 	switch report.ABI {
 	case StaticLibraryABI1, StaticLibraryABI2, StaticLibraryABI3, StaticLibraryABI4:
@@ -102,6 +106,9 @@ func (report LibraryInterface) validate() error {
 	}
 	tags := make(map[string]bool, len(report.Records))
 	for _, record := range report.Records {
+		if arm64 && record.SizeBytes > 16 {
+			return fmt.Errorf("ARM64 C ABI requires flat integer records of at most 16 bytes")
+		}
 		if !libraryIdentifier.MatchString(record.Tag) || tags[record.Tag] || len(record.Fields) == 0 ||
 			record.SizeBytes == 0 || record.AlignmentBytes == 0 || record.AlignmentBytes > 8 ||
 			record.AlignmentBytes&(record.AlignmentBytes-1) != 0 || record.SizeBytes%record.AlignmentBytes != 0 {
@@ -117,6 +124,9 @@ func (report LibraryInterface) validate() error {
 				(index != 0 && record.Fields[index-1].OffsetBytes >= field.OffsetBytes) ||
 				!validLibraryType(field.Type, tags, report.ABI) {
 				return fmt.Errorf("invalid or duplicate C field %q in record %q", field.Name, record.Tag)
+			}
+			if arm64 && (field.Type.ArrayLength != 0 || strings.HasPrefix(field.Type.C, "struct ")) {
+				return fmt.Errorf("ARM64 C record %q field %q must be a fixed-width integer", record.Tag, field.Name)
 			}
 			fields[field.Name] = true
 		}

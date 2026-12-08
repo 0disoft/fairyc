@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
@@ -28,6 +29,7 @@ type workspaceTargetOptions struct {
 	profile      cdriver.Profile
 	output       string
 	locked       bool
+	json         bool
 	compilerName string
 	verifyNative bool
 }
@@ -227,12 +229,22 @@ func runWorkspaceBuild(arguments []string, sourceRoot string, stdout, stderr io.
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{}, stderr)
+	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{captureBuildInputs: options.json}, stderr)
 	if code != ExitSuccess {
 		return code
 	}
 	if err := writeBuildArtifact(sourceRoot, options.output, compiled.artifact.Bytes); err != nil {
 		return buildFailure(stderr, err)
+	}
+	if options.json {
+		profile := "development"
+		if options.profile == cdriver.OptimizedProfile {
+			profile = "release"
+		}
+		if err := writeWorkspaceBuildReceipt(stdout, options.output, profile, compiled); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
 	}
 	if _, err := fmt.Fprintf(stdout, "built workspace: %s (%s, %s %s, %s, lock %s)\n",
 		options.output, options.targetID, compiled.artifact.Toolchain.Name, compiled.artifact.Toolchain.Version,
@@ -246,6 +258,9 @@ func runWorkspaceTarget(arguments []string, sourceRoot string, stdout, stderr io
 	options, err := parseWorkspaceTargetOptions("run-workspace", arguments, false)
 	if err != nil {
 		return invocationError(stderr, err.Error())
+	}
+	if options.targetID == target.AArch64LinuxGNU && (runtime.GOOS != "linux" || runtime.GOARCH != "arm64") {
+		return buildFailure(stderr, fmt.Errorf("ARM64 preview execution requires linux/arm64"))
 	}
 	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{runTrapReceipt: true}, stderr)
 	if code != ExitSuccess {
@@ -278,7 +293,7 @@ func parseWorkspaceTargetOptions(command string, arguments []string, requireOutp
 	}
 	required := []string{"--target", "--profile"}
 	if requireOutput {
-		flags = append(flags, flagDefinition{Name: "--output", Kind: flagScalar})
+		flags = append(flags, flagDefinition{Name: "--output", Kind: flagScalar}, flagDefinition{Name: "--json"})
 		required = append(required, "--output")
 	}
 	if requireOutput || command == "run-workspace" {
@@ -288,6 +303,8 @@ func parseWorkspaceTargetOptions(command string, arguments []string, requireOutp
 		switch flag {
 		case "--locked":
 			options.locked = true
+		case "--json":
+			options.json = true
 		case "--target":
 			if _, found := cdriver.LookupNativeTarget(target.ID(value)); !found {
 				return fmt.Errorf("experimental %s currently requires --target %s", command, target.X8664WindowsMSVC)
@@ -326,6 +343,8 @@ func parseWorkspaceTargetOptions(command string, arguments []string, requireOutp
 	output := strings.ToLower(options.output)
 	if err := validateFlagRules(
 		flagRule{Invalid: selectCompiler && !seen["--cc"], Message: fmt.Sprintf("experimental %s with %s target requires %s", command, native.Platform, compilerFlags)},
+		flagRule{Invalid: options.targetID == target.AArch64LinuxGNU && options.compilerName != "gcc", Message: "ARM64 preview requires --cc gcc"},
+		flagRule{Invalid: options.json && (options.targetID != target.AArch64LinuxGNU || !options.locked), Message: "experimental build-workspace --json requires the ARM64 preview target and --locked"},
 		flagRule{Invalid: native.ForbiddenExecutableSuffix != "" && strings.HasSuffix(output, native.ForbiddenExecutableSuffix), Message: fmt.Sprintf("experimental build-workspace %s output must not end with %s", native.Platform, native.ForbiddenExecutableSuffix)},
 		flagRule{Invalid: !selectCompiler && seen["--cc"], Message: fmt.Sprintf("experimental %s %s target does not accept --cc", command, native.Platform)},
 		flagRule{Invalid: requireOutput && native.ExecutableSuffix != "" && !strings.HasSuffix(output, native.ExecutableSuffix), Message: fmt.Sprintf("experimental build-workspace %s output must end with %s", native.Platform, native.ExecutableSuffix)},
@@ -428,6 +447,10 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 			return workspaceTargetOptions{}, err
 		}
 		options.linux = application
+	case target.AArch64LinuxGNU:
+		if _, err := os.Lstat(filepath.Join(sourceRoot, linuxbuild.FileName)); err == nil || !os.IsNotExist(err) {
+			return workspaceTargetOptions{}, fmt.Errorf("ARM64 preview supports generated C inputs only and cannot use %s", linuxbuild.FileName)
+		}
 	}
 	return options, nil
 }

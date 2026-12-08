@@ -2,6 +2,7 @@ package cdriver
 
 import (
 	"context"
+	"debug/elf"
 	"errors"
 	"fmt"
 	"io"
@@ -50,12 +51,21 @@ func ExecuteLinuxTargetWithOptions(artifact Artifact, options LinuxExecutionOpti
 			return LinuxHostOutcome{}, fmt.Errorf("Linux execution rejects NUL arguments")
 		}
 	}
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+	arm64 := artifact.Toolchain.Target == target.AArch64LinuxGNU
+	if arm64 && (runtime.GOOS != "linux" || runtime.GOARCH != "arm64") {
+		return LinuxHostOutcome{}, fmt.Errorf("ARM64 preview execution requires linux/arm64")
+	}
+	if !arm64 && (runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {
 		return LinuxHostOutcome{}, fmt.Errorf("Linux target execution requires linux/amd64, got %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
-	if artifact.Toolchain.Target != target.X8664LinuxGNU || artifact.ConsumerMode != C11ConsumerMode ||
+	if artifact.Toolchain.Target != target.X8664LinuxGNU && !arm64 || artifact.ConsumerMode != C11ConsumerMode ||
 		len(artifact.Bytes) < 4 || len(artifact.Bytes) > maxArtifactBytes || string(artifact.Bytes[:4]) != "\x7fELF" {
 		return LinuxHostOutcome{}, fmt.Errorf("Linux target executable has invalid identity or image")
+	}
+	if arm64 {
+		if err := inspectLinuxTargetELF(artifact.Toolchain.Target, artifact.Bytes, elf.ET_EXEC, elf.ET_DYN); err != nil {
+			return LinuxHostOutcome{}, err
+		}
 	}
 	temporaryRoot, err := os.MkdirTemp("", "fairyc-linux-run-")
 	if err != nil {

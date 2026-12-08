@@ -144,13 +144,24 @@ func runLinuxProjectCommand(compiler, directory string, timeout time.Duration, a
 }
 
 func inspectLinuxProjectELF(data []byte, kinds ...elf.Type) error {
+	return inspectLinuxTargetELF(target.X8664LinuxGNU, data, kinds...)
+}
+
+func linuxELFMachine(id target.ID) elf.Machine {
+	if id == target.AArch64LinuxGNU {
+		return elf.EM_AARCH64
+	}
+	return elf.EM_X86_64
+}
+
+func inspectLinuxTargetELF(id target.ID, data []byte, kinds ...elf.Type) error {
 	file, err := elf.NewFile(bytes.NewReader(data))
 	if err != nil {
 		return fmt.Errorf("inspect Linux ELF: %w", err)
 	}
 	defer file.Close()
-	if file.Class != elf.ELFCLASS64 || file.Data != elf.ELFDATA2LSB || file.Machine != elf.EM_X86_64 {
-		return fmt.Errorf("Linux project requires little-endian ELF64 x86-64")
+	if file.Class != elf.ELFCLASS64 || file.Data != elf.ELFDATA2LSB || file.Machine != linuxELFMachine(id) {
+		return fmt.Errorf("Linux project requires little-endian ELF64 for %s", id)
 	}
 	for _, kind := range kinds {
 		if file.Type == kind {

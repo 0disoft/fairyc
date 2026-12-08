@@ -31,6 +31,10 @@ func Stage0Profile() Profile {
 	return Profile{Target: target.X8664LinuxGNU, Dialect: DialectC11}
 }
 
+func ARM64PreviewProfile() Profile {
+	return Profile{Target: target.AArch64LinuxGNU, Dialect: DialectC11}
+}
+
 // Stage0WindowsMSVCProfile returns the provisional Windows MSVC Stage 0 C
 // emission profile. It has no validation-only instrumentation.
 func Stage0WindowsMSVCProfile() Profile {
