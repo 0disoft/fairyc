@@ -1341,6 +1341,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc explain <diagnostic-code>` | Explain a stable diagnostic code | No |
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
 | `fairyc doctor` | Check the current host and discover its native toolchain | No |
+| `fairyc experimental doctor-target aarch64-linux-gnu` | Probe GCC and glibc for the opt-in Linux ARM64 build target | No |
 | `fairyc fmt --check <file.fy>` | Check one Fairy C file against the canonical formatter | No |
 | `fairyc fmt --check --workspace` | Check the local workspace sources against the canonical formatter | No |
 

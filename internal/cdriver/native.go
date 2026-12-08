@@ -66,12 +66,9 @@ func HostNativeTarget() (target.ID, error) {
 }
 
 func hostNativeTarget(goos, goarch string) (target.ID, error) {
-	architecture := map[string]string{"amd64": "x86_64"}[goarch]
-	for id := range nativeAdapters {
-		spec, found := target.Lookup(id)
-		if found && spec.OperatingSystem == goos && spec.Architecture == architecture {
-			return id, nil
-		}
+	support, found := target.DefaultNativeSupport(target.Host{OS: goos, Arch: goarch})
+	if found {
+		return support.ID, nil
 	}
 	return "", fmt.Errorf("native commands do not support host %s/%s", goos, goarch)
 }
@@ -122,9 +119,9 @@ type NativeToolchainInfo struct {
 	Libc       string
 }
 
-// InspectNativeToolchain uses the same default discovery as a native build.
-func InspectNativeToolchain(id target.ID) (NativeToolchainInfo, error) {
-	resolved, err := ResolveNativeToolchain(id, "")
+// InspectNativeToolchain uses native build discovery. An empty compiler selects the default.
+func InspectNativeToolchain(id target.ID, compiler string) (NativeToolchainInfo, error) {
+	resolved, err := ResolveNativeToolchain(id, compiler)
 	if err != nil {
 		return NativeToolchainInfo{}, err
 	}

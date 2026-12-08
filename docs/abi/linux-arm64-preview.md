@@ -14,8 +14,14 @@ headers before compiling and checks the ELF machine on the result.
 ```text
 fairyc check
 fairyc experimental target-spec aarch64-linux-gnu
+fairyc experimental doctor-target aarch64-linux-gnu
 fairyc experimental build-workspace --target aarch64-linux-gnu --cc gcc --profile low --output build/app --locked --json
 ```
+
+`doctor-target` probes the same GCC and target glibc headers used by the
+explicit build. On Linux AMD64 it probes the cross compiler. On Linux ARM64
+it probes native GCC. The stable `doctor` and `targets` commands retain their
+AMD64 behavior.
 
 The build accepts generated C11 and works offline with installed tools.
 `--json` emits the workspace build receipt with the selected target, compiler,

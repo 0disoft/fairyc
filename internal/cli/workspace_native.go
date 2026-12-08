@@ -259,7 +259,8 @@ func runWorkspaceTarget(arguments []string, sourceRoot string, stdout, stderr io
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	if options.targetID == target.AArch64LinuxGNU && (runtime.GOOS != "linux" || runtime.GOARCH != "arm64") {
+	support, _ := target.LookupNativeSupport(options.targetID)
+	if support.OptIn && support.Host != (target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}) {
 		return buildFailure(stderr, fmt.Errorf("ARM64 preview execution requires linux/arm64"))
 	}
 	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{runTrapReceipt: true}, stderr)

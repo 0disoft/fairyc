@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -60,5 +61,21 @@ func TestDoctorInvocation(t *testing.T) {
 	stdout.Reset()
 	if code := Run([]string{"doctor", "--json"}, sourceRoot, &stdout, &stderr); code != ExitInvalidInvocation || stdout.Len() != 0 || !strings.Contains(stderr.String(), `command "doctor" does not accept arguments`) {
 		t.Fatalf("invalid arguments exit=%d stdout=%q stderr=%q", code, &stdout, &stderr)
+	}
+}
+
+func TestOptInDoctorTargetInvocation(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "absent")
+	for _, args := range [][]string{nil, {"missing"}, {string(target.X8664LinuxGNU)}} {
+		code, stdout, stderr := runForTest(append([]string{"experimental", "doctor-target"}, args...), root)
+		if code != ExitInvalidInvocation || stdout != "" || !strings.Contains(stderr, "opt-in target") {
+			t.Fatalf("doctor-target %v: %d, %q, %q", args, code, stdout, stderr)
+		}
+	}
+	if runtime.GOOS != "linux" {
+		code, stdout, stderr := runForTest([]string{"experimental", "doctor-target", string(target.AArch64LinuxGNU)}, root)
+		if code != ExitBuildFailure || stdout != "" || !strings.Contains(stderr, "ARM64 preview builds require linux/arm64 or linux/amd64") {
+			t.Fatalf("doctor-target on %s: %d, %q, %q", runtime.GOOS, code, stdout, stderr)
+		}
 	}
 }

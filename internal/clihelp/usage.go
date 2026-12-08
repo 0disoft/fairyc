@@ -79,6 +79,7 @@ var commands = [...]usageLine{
 	shared(`experimental emit-workspace-c --target <target-id> [--locked]`),
 	goOnly(`experimental emit-workspace-cxx --target <target-id> [--locked]`),
 	shared(`experimental target-spec <target-id>`),
+	goOnly(`experimental doctor-target <opt-in-target-id>`),
 	shared(`experimental emit-c <entry.fy> [--source <file.fy>]...`),
 	goOnly(`experimental why-emitted <entry.fy> --symbol <name> [--source <file.fy>]...`),
 	goOnly(`experimental why-emitted --workspace --target <target-id> --symbol <name> [--locked]`),

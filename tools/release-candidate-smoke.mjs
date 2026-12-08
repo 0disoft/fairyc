@@ -17,9 +17,16 @@ assert.ok((process.argv.length === 8 || process.argv.length === 10 && receiptFla
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
-assert.equal(process.arch, 'x64', 'requires AMD64');
 const repo = realpathSync(join(import.meta.dirname, '..'));
 assert.equal(realpathSync(process.cwd()), repo, 'run from compiler repository');
+const policy = spawnSync('go', ['run', '-mod=readonly', './tools/dev/fairyc-release-target'], {
+  cwd: repo, encoding: 'utf8', timeout: 180_000, windowsHide: true,
+});
+if (policy.error) throw policy.error;
+assert.equal(policy.status, 0, policy.stderr);
+const releaseTarget = JSON.parse(policy.stdout);
+assert.equal(releaseTarget.host.os, windows ? 'windows' : 'linux');
+assert.equal(releaseTarget.host.arch, process.arch === 'x64' ? 'amd64' : process.arch);
 const install = realpathSync(installed);
 const extension = windows ? '.exe' : '';
 const compiler = 'fairyc' + extension;
@@ -103,6 +110,7 @@ assert.ok(identity.endsWith(`revision: ${revision}\nmodified: false\n`), 'candid
 assert.equal(run('compiler-release', exe, ['--release-version']), version + '\n');
 assert.equal(run('lsp-release', lsp, ['--release-version']), version + '\n');
 const doctor = run('doctor', exe, ['doctor']);
+assert.ok(doctor.split('\n').includes(`native target: ${releaseTarget.id}`), 'installed default target differs from release policy');
 verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
 run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
 for (const [name, packagePath, test] of installedGoGates) {

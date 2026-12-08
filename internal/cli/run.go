@@ -281,6 +281,8 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runInterpreter(args[1:], sourceRoot, stdout, stderr)
 	case "target-spec":
 		return runTargetSpec(args[1:], stdout, stderr)
+	case "doctor-target":
+		return runDoctorTarget(args[1:], stdout, stderr)
 	case "emit-c":
 		return runEmitC(args[1:], sourceRoot, stdout, stderr)
 	case "why-emitted":

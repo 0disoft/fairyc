@@ -224,23 +224,23 @@ var x8664WindowsMSVCSpec = Spec{
 
 // Lookup returns an isolated copy of one known target description.
 func Lookup(id ID) (Spec, bool) {
-	switch id {
-	case X8664LinuxGNU:
-		return cloneSpec(x8664LinuxGNUSpec), true
-	case AArch64LinuxGNU:
-		return cloneSpec(aarch64LinuxGNUSpec), true
-	case X8664WindowsMSVC:
-		return cloneSpec(x8664WindowsMSVCSpec), true
-	default:
-		return Spec{}, false
+	for _, profile := range profiles {
+		if profile.spec.ID == id {
+			return cloneSpec(*profile.spec), true
+		}
 	}
+	return Spec{}, false
 }
 
 // All returns the published target descriptions in canonical ID order.
 func All() []Spec {
-	linux, _ := Lookup(X8664LinuxGNU)
-	windows, _ := Lookup(X8664WindowsMSVC)
-	return []Spec{linux, windows}
+	var published []Spec
+	for _, profile := range profiles {
+		if !profile.optIn {
+			published = append(published, cloneSpec(*profile.spec))
+		}
+	}
+	return published
 }
 
 // Validate checks structural invariants that prevent malformed target data and false support claims.

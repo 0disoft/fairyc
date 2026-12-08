@@ -6,6 +6,29 @@ import (
 	"testing"
 )
 
+func TestNativeSupportPolicy(t *testing.T) {
+	t.Parallel()
+	linux := Host{OS: "linux", Arch: "amd64"}
+	windows := Host{OS: "windows", Arch: "amd64"}
+	arm := Host{OS: "linux", Arch: "arm64"}
+	for _, spec := range All() {
+		support, found := LookupNativeSupport(spec.ID)
+		if def, ok := DefaultNativeSupport(support.Host); !found || support.OptIn || !ok || def.ID != spec.ID || !support.CanBuildFrom(def.Host) {
+			t.Fatalf("published target policy disagrees for %s: %+v", spec.ID, support)
+		}
+	}
+	preview, ok := LookupNativeSupport(AArch64LinuxGNU)
+	if !ok || !preview.OptIn || preview.Host != arm || !preview.CanBuildFrom(arm) || !preview.CanBuildFrom(linux) || preview.CanBuildFrom(windows) {
+		t.Fatalf("incorrect ARM64 preview host policy: %+v", preview)
+	}
+	if _, ok := DefaultNativeSupport(arm); ok {
+		t.Fatal("ARM64 preview became the default")
+	}
+	if _, ok := LookupNativeSupport("unknown"); ok {
+		t.Fatal("unknown target has a native support profile")
+	}
+}
+
 func TestX8664LinuxGNUSpecIsValidAndHostIndependent(t *testing.T) {
 	t.Parallel()
 	spec, found := Lookup(X8664LinuxGNU)

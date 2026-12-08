@@ -19,11 +19,13 @@ func resolveLinuxARM64Native(name string) (NativeToolchain, error) {
 }
 
 func resolveLinuxARM64Toolchain(name string) (Toolchain, error) {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "arm64" && runtime.GOARCH != "amd64" {
+	support, _ := target.LookupNativeSupport(target.AArch64LinuxGNU)
+	host := target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}
+	if !support.CanBuildFrom(host) {
 		return Toolchain{}, fmt.Errorf("ARM64 preview builds require linux/arm64 or linux/amd64")
 	}
 	prefix := ""
-	if runtime.GOARCH == "amd64" {
+	if host != support.Host {
 		prefix = "aarch64-linux-gnu-"
 	}
 	return resolveLinuxARM64GCC(name, prefix, exec.LookPath, runBounded)

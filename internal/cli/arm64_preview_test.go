@@ -92,6 +92,10 @@ func TestLinuxARM64PreviewBuildAndConsumer(t *testing.T) {
 	run("check")
 	id := string(target.AArch64LinuxGNU)
 	lock := readSourceFixture(t, root, lockfile.FileName)
+	doctor := run("experimental", "doctor-target", id)
+	if !strings.Contains(doctor, "native target: "+id+"\ncompiler: gcc\n") || !strings.Contains(doctor, "libc: glibc ") {
+		t.Fatalf("unexpected ARM64 toolchain report: %s", doctor)
+	}
 	execute := func(executable string, status int) {
 		t.Helper()
 		if runtime.GOARCH == "amd64" {
