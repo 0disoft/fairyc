@@ -29,16 +29,10 @@ type Config struct {
 	PrivateFunctions []string `json:"privateFunctions,omitempty"`
 }
 
-type Input struct {
-	Name string
-	Data []byte
-}
-
 type Project struct {
 	Root string
 	Config
-	ConfigBytes       []byte
-	CInputs, RCInputs []Input
+	nativeinput.Snapshot
 }
 
 var library = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}\.lib$`)
@@ -152,26 +146,12 @@ func LoadRoot(root *os.Root, policy LoadOptions) (*Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
-	p := &Project{Root: root.Name(), Config: config, ConfigBytes: data}
-	total := 0
-	for _, group := range []struct {
-		names  []string
-		output *[]Input
-	}{{config.Sources, &p.CInputs}, {config.Resources, &p.RCInputs}} {
-		for _, name := range group.names {
-			data, err := nativeinput.Read(root, name, MaxInputBytes, policy)
-			if err != nil {
-				return nil, fmt.Errorf("Windows build input %s: %w", name, err)
-			}
-			total += len(data)
-			if total > 32<<20 {
-				return nil, fmt.Errorf("Windows build inputs exceed 32 MiB")
-			}
-			*group.output = append(*group.output, Input{Name: name, Data: data})
-		}
+	snapshot, err := nativeinput.LoadSnapshot(root, "Windows", nativeinput.NewFile(FileName, data), config.Sources, config.Resources, policy)
+	if err != nil {
+		return nil, err
 	}
 	if err := nativeinput.ContextError(policy.Context, nil); err != nil {
 		return nil, err
 	}
-	return p, nil
+	return &Project{Root: root.Name(), Config: config, Snapshot: snapshot}, nil
 }

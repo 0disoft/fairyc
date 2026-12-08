@@ -19,16 +19,10 @@ type Config struct {
 	PrivateFunctions []string `json:"privateFunctions,omitempty"`
 }
 
-type Input struct {
-	Name string
-	Data []byte
-}
-
 type Project struct {
 	Root string
 	Config
-	ConfigBytes []byte
-	CInputs     []Input
+	nativeinput.Snapshot
 }
 
 func Parse(data []byte) (Config, error) {
@@ -89,18 +83,9 @@ func LoadRoot(root *os.Root, policy nativeinput.LoadOptions) (*Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
-	p := &Project{Root: root.Name(), Config: config, ConfigBytes: data}
-	total := 0
-	for _, name := range config.Sources {
-		data, err := nativeinput.Read(root, name, nativeinput.MaxInputBytes, policy)
-		if err != nil {
-			return nil, fmt.Errorf("Linux build input %s: %w", name, err)
-		}
-		total += len(data)
-		if total > 32<<20 {
-			return nil, fmt.Errorf("Linux build inputs exceed 32 MiB")
-		}
-		p.CInputs = append(p.CInputs, Input{Name: name, Data: data})
+	snapshot, err := nativeinput.LoadSnapshot(root, "Linux", nativeinput.NewFile(FileName, data), config.Sources, nil, policy)
+	if err != nil {
+		return nil, err
 	}
-	return p, nil
+	return &Project{Root: root.Name(), Config: config, Snapshot: snapshot}, nil
 }

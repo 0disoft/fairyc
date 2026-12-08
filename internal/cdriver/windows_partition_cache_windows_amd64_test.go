@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/nativeinput"
 	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
 
@@ -25,7 +26,9 @@ func TestWindowsGeneratedPartitionCache(t *testing.T) {
 			Schema: windowsbuild.Schema, Subsystem: "console",
 			Sources: []string{"bridge.c"}, PrivateFunctions: []string{"main::private"},
 		},
-		CInputs: []windowsbuild.Input{{Name: "bridge.c", Data: []byte("int bridge(void) { return 2; }\n")}},
+		Snapshot: nativeinput.Snapshot{
+			CInputs: []nativeinput.File{nativeinput.NewFile("bridge.c", []byte("int bridge(void) { return 2; }\n"))},
+		},
 	}
 	const header = "#include \"numbers.h\"\nint bridge(void);\n"
 	units := []string{
@@ -98,7 +101,7 @@ func TestWindowsGeneratedPartitionCache(t *testing.T) {
 	write(dependency, "#define NUMBER 41\n")
 	build(app, OptimizedProfile, toolchain, 43, 0)
 	build(app, OptimizedProfile, toolchain, 43, 1)
-	app.CInputs[0].Data = []byte("int bridge(void) { return 3; }\n")
+	app.CInputs[0] = nativeinput.NewFile("bridge.c", []byte("int bridge(void) { return 3; }\n"))
 	build(app, OptimizedProfile, toolchain, 44, 1)
 	differentSDK := toolchain
 	differentSDK.SDKVersion += ".fixture"

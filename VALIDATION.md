@@ -338,7 +338,7 @@ Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
 and run on Windows and Linux:
 
 ```text
-go test -mod=readonly -count=1 ./internal/cli -run '^(TestRegistryUpdateReview|TestReleaseInstalledRegistryUpdateReview|TestRegistryReviewWorkspacePromotionIsExclusive|TestStableReviewBundleInvocation)$'
+go test -mod=readonly -count=1 ./internal/cli -run '^(TestRegistryUpdateReview|TestReleaseInstalledRegistryUpdateReview|TestRegistryReviewWorkspacePromotionIsExclusive|TestRegistryReviewUsesNativeBuildSnapshot|TestStableReviewBundleInvocation)$'
 ```
 
 The check compares both review commands with replay in a separate workspace
@@ -353,6 +353,9 @@ The native-input case runs the same cycle with both native configurations, a
 C bridge shared by Windows and Linux, and a Windows resource. It verifies
 v2 input digests and refusal to publish after edits to the configuration, C
 source or resource.
+The input snapshot check also compares the build loaders' declared bytes and
+digests with the sorted review inputs, including shared C files listed on both
+platforms and the original compile order.
 
 For cross-host validation, prepare an empty shared directory and set
 `FAIRYC_REVIEW_EXCHANGE_DIR` to its host-local path on Windows and Linux.

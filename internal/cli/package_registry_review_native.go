@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -38,44 +37,17 @@ func loadRegistryReviewNativeInputs(ctx context.Context, root *os.Root) ([]regis
 		return nil, err
 	}
 	files := make(map[string]registryReviewNativeFile)
-	add := func(name string, data []byte) error {
-		for _, component := range strings.Split(name, "/") {
-			if err := validatePortablePathComponent("native review input", component); err != nil {
-				return err
-			}
-		}
-		key := strings.ToLower(name)
-		if previous, found := files[key]; found {
-			if previous.evidence.Path != name || !bytes.Equal(previous.data, data) {
-				return fmt.Errorf("native review inputs disagree on portable path %q", name)
-			}
-			return nil
-		}
-		files[key] = registryReviewNativeFile{
-			evidence: registryReviewNativeInput{Path: name, SHA256: fmt.Sprintf("%x", sha256.Sum256(data))},
-			data:     data,
-		}
-		return nil
-	}
+	var snapshots []nativeinput.Snapshot
 	if linux != nil {
-		if err := add(linuxbuild.FileName, linux.ConfigBytes); err != nil {
-			return nil, err
-		}
-		for _, input := range linux.CInputs {
-			if err := add(input.Name, input.Data); err != nil {
-				return nil, err
-			}
-		}
+		snapshots = append(snapshots, linux.Snapshot)
 	}
 	if windows != nil {
-		if err := add(windowsbuild.FileName, windows.ConfigBytes); err != nil {
-			return nil, err
-		}
-		for _, group := range [][]windowsbuild.Input{windows.CInputs, windows.RCInputs} {
-			for _, input := range group {
-				if err := add(input.Name, input.Data); err != nil {
-					return nil, err
-				}
+		snapshots = append(snapshots, windows.Snapshot)
+	}
+	for _, snapshot := range snapshots {
+		for _, input := range snapshot.Files() {
+			if err := addRegistryReviewNativeFile(files, input); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -87,6 +59,26 @@ func loadRegistryReviewNativeInputs(ctx context.Context, root *os.Root) ([]regis
 		return strings.Compare(a.evidence.Path, b.evidence.Path)
 	})
 	return snapshot, nil
+}
+
+func addRegistryReviewNativeFile(files map[string]registryReviewNativeFile, input nativeinput.File) error {
+	for _, component := range strings.Split(input.Name, "/") {
+		if err := validatePortablePathComponent("native review input", component); err != nil {
+			return err
+		}
+	}
+	key := strings.ToLower(input.Name)
+	if previous, found := files[key]; found {
+		if previous.evidence.Path != input.Name || !bytes.Equal(previous.data, input.Data) {
+			return fmt.Errorf("native review inputs disagree on portable path %q", input.Name)
+		}
+		return nil
+	}
+	files[key] = registryReviewNativeFile{
+		evidence: registryReviewNativeInput{Path: input.Name, SHA256: input.SHA256()},
+		data:     input.Data,
+	}
+	return nil
 }
 
 func nativeReviewEvidence(snapshot []registryReviewNativeFile) []registryReviewNativeInput {

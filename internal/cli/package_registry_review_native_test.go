@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -12,12 +13,79 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/nativeinput"
 	"github.com/0disoft/fairyc/internal/packagesource"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
+	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
 
 const nativeReviewInputPath = "incoming/review.zip"
+
+func TestRegistryReviewUsesNativeBuildSnapshot(t *testing.T) {
+	directory := t.TempDir()
+	sources := map[string]string{
+		linuxbuild.FileName:   "{\"schema\":\"fairyc.linux-build/v1\",\"sources\":[\"native/z.c\",\"native/a.c\"]}\n",
+		windowsbuild.FileName: "{\"schema\":\"fairyc.windows-build/v1\",\"subsystem\":\"console\",\"sources\":[\"native/z.c\",\"native/a.c\"],\"resources\":[\"native/z.rc\",\"native/a.rc\"]}\n",
+		"native/z.c":          "int z(void) { return 7; }\n",
+		"native/a.c":          "int a(void) { return 5; }\n",
+		"native/z.rc":         "2 RCDATA {7}\n",
+		"native/a.rc":         "1 RCDATA {5}\n",
+	}
+	for name, data := range sources {
+		writeWorkspaceFile(t, directory, name, data)
+	}
+	linux, err := linuxbuild.Load(directory)
+	if err != nil || linux == nil {
+		t.Fatalf("load Linux build: %v", err)
+	}
+	windows, err := windowsbuild.Load(directory)
+	if err != nil || windows == nil {
+		t.Fatalf("load Windows build: %v", err)
+	}
+	buildFiles := make(map[string]nativeinput.File)
+	for _, test := range []struct {
+		snapshot nativeinput.Snapshot
+		paths    []string
+	}{
+		{linux.Snapshot, []string{linuxbuild.FileName, "native/z.c", "native/a.c"}},
+		{windows.Snapshot, []string{windowsbuild.FileName, "native/z.c", "native/a.c", "native/z.rc", "native/a.rc"}},
+	} {
+		files := test.snapshot.Files()
+		if len(files) != len(test.paths) {
+			t.Fatalf("got %d build inputs, want %v", len(files), test.paths)
+		}
+		for i, file := range files {
+			path := test.paths[i]
+			if file.Name != path || string(file.Data) != sources[path] ||
+				file.SHA256() != fmt.Sprintf("%x", sha256.Sum256([]byte(sources[path]))) {
+				t.Fatalf("build input %d did not retain %s and its identity: %+v", i, path, file)
+			}
+			buildFiles[path] = file
+		}
+	}
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	review, err := loadRegistryReviewNativeInputs(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{linuxbuild.FileName, windowsbuild.FileName, "native/a.c", "native/a.rc", "native/z.c", "native/z.rc"}
+	if len(review) != len(want) {
+		t.Fatalf("got %d review inputs, want %v", len(review), want)
+	}
+	for i, file := range review {
+		expected := buildFiles[want[i]]
+		if file.evidence != (registryReviewNativeInput{Path: expected.Name, SHA256: expected.SHA256()}) ||
+			!bytes.Equal(file.data, expected.Data) {
+			t.Fatalf("review input %d did not match build input %s: %+v", i, expected.Name, file)
+		}
+	}
+}
 
 func proveNativeRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, original string, before map[string][]byte, compiler string) {
 	t.Helper()

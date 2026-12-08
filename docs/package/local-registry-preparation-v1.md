@@ -194,6 +194,8 @@ from the original workspace. Separate test directories, local assets, build
 artifacts and repository metadata are outside the published workspace.
 With v2 evidence, the published candidate includes the exact verified
 copies of the native configurations and declared C and resource files.
+The review records the digests from the same declared input format used by
+native builds. Each build preserves the order in its own configuration.
 System headers, transitive local headers and resource assets still follow the
 native toolchain's input rules. The publication includes only the inputs
 declared in the two configurations. A v1 bundle can publish a pure Fairy
