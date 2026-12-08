@@ -2,20 +2,24 @@
 
 ## Published Linux and Windows AMD64 release
 
-[v0.9.0](https://github.com/0disoft/fairyc/releases/tag/v0.9.0) contains the unsigned
+<a id="published-linux-and-windows-amd64-preview"></a>
+<!-- published-release:start -->
+[v0.15.0](https://github.com/0disoft/fairyc/releases/tag/v0.15.0) contains the unsigned
 Go Stage 0 compiler and language server for Linux GNU AMD64 and Windows AMD64,
-built from `abbc8637afc9783a1f8d173459c81456c633048f`.
+built from `090f3ad60e7370c79f41b4618071201392c3287b`.
 
-- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
-  Archive SHA-256 `3bb94ec7675c3667a75032d2c01897e3c20a7e98c7436656f3e002e184815ebe`.
-- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.9.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
-  Archive SHA-256 `0438149c57c7e62a2b8bc30ef9118251c561c97571fe86b642e31fe0f058ec6f`.
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `7fdfabcf5842957cf3c1c984ec8a9ce8bf0ba60bf6cab2d35fef51cf2a5a9f3a`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `03615eb1b163982ac66d3f8c68e92ef6b8545992e74003e7d115e523dafce47d`.
 
 Follow the [installation smoke guide](#local-installation-smoke) and confirm
-`fairyc --release-version` and `fairyc-lsp --release-version` both report `v0.9.0`.
+`fairyc --release-version` and `fairyc-lsp --release-version` both report `v0.15.0`.
+<!-- published-release:end -->
+
 For an existing `fairyc-language/20` project, keep its `fairy.lock` and run
 `fairyc check --locked` and `fairyc build --locked` from its workspace.
-[Release notes](v0.9.0-release-notes.md) · [Exact-revision CI](https://github.com/0disoft/fairyc/actions/runs/47792621342)
+The linked GitHub release includes the release notes and exact-revision CI.
 
 ### Historical v0.2.0 AMD64 release
 
@@ -166,6 +170,21 @@ the packaging receipts and archives in place.
 ```text
 node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
 ```
+
+Pass `--package-receipt <receipt.json>` after the revision to check that the
+archive and sidecar next to the packaging receipt match the extracted install
+under test. Keep the resulting smoke receipts for Linux AMD64 and Windows AMD64.
+After publication and independent verification of the public bytes, update the
+current download metadata and both documentation sections together:
+
+```text
+node tools/release-downloads.mjs --from-smoke <linux-smoke-receipt> <windows-smoke-receipt>
+node tools/release-downloads.mjs --verify-assets <download-directory>
+```
+
+The release preflight checks both generated sections against
+`docs/ops/published-release.json` without a network request. Regenerate the
+sections from that file with `node tools/release-downloads.mjs --write`.
 
 Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
 It preserves version metadata and Go stack traces but omits native compiler debugging data.

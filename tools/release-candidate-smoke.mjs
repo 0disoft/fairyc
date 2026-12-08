@@ -4,13 +4,15 @@ import { createHash } from 'node:crypto';
 import { closeSync, cpSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyPackagedInstall } from './release-downloads.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from './windows-preview/lsp-probe.mjs';
 
-const [installedFlag, installed, versionFlag, version, revisionFlag, revision] = process.argv.slice(2);
-assert.ok(process.argv.length === 8 && installedFlag === '--installed' && versionFlag === '--release-version' &&
+const [installedFlag, installed, versionFlag, version, revisionFlag, revision, receiptFlag, packageReceipt] = process.argv.slice(2);
+assert.ok((process.argv.length === 8 || process.argv.length === 10 && receiptFlag === '--package-receipt') &&
+  installedFlag === '--installed' && versionFlag === '--release-version' &&
   revisionFlag === '--revision' && isAbsolute(installed) && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>');
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>]');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
@@ -28,7 +30,8 @@ assert.deepEqual(readdirSync(install).sort(), [...files, manifest].sort(), 'unex
 const hashes = new Map();
 assert.ok(lstatSync(join(install, manifest)).isFile(), 'expected a regular checksum manifest');
 assert.ok(lstatSync(join(install, manifest)).size <= 4096, 'oversized checksum manifest');
-for (const line of readFileSync(join(install, manifest), 'utf8').trimEnd().split(/\r?\n/u)) {
+const manifestBytes = readFileSync(join(install, manifest));
+for (const line of manifestBytes.toString('utf8').trimEnd().split(/\r?\n/u)) {
   const match = /^([0-9a-f]{64})  ([A-Za-z0-9_.-]+)$/u.exec(line);
   assert.ok(match && files.includes(match[2]) && !hashes.has(match[2]), 'invalid or duplicate installed checksum');
   const path = join(install, match[2]);
@@ -38,6 +41,11 @@ for (const line of readFileSync(join(install, manifest), 'utf8').trimEnd().split
   hashes.set(match[2], actual);
 }
 assert.equal(hashes.size, files.length, 'missing installed checksum');
+const platform = process.platform + '/' + process.arch;
+const archive = packageReceipt === undefined ? undefined : await verifyPackagedInstall(realpathSync(packageReceipt), {
+  platform, version, revision, checksumsSHA256: createHash('sha256').update(manifestBytes).digest('hex'),
+});
+if (archive) console.log('PASS packaged archive and sidecar');
 
 const cache = join(repo, '.cache');
 mkdirSync(cache, { recursive: true });
@@ -126,7 +134,8 @@ const receipt = {
   schema: 'fairyc.release-candidate-smoke/v1',
   release_version: version,
   revision,
-  platform: process.platform + '/' + process.arch,
+  platform,
+  ...(archive && { archive }),
   doctor: doctor.trimEnd(),
   files_sha256: Object.fromEntries(hashes),
   packet_ledger: results,

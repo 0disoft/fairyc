@@ -383,8 +383,9 @@ publication of pending document versions after cancellation.
 ## Local release candidate checks
 
 From the source checkout, run `node tools/release-preflight.mjs` on Windows
-and Linux before building release archives. It checks that the checked-in
-candidate CLI metadata matches the shared help inventory and requires the
+and Linux before building release archives. It checks the README and release
+download guide against the checked-in published release metadata. It also checks
+that the candidate CLI metadata matches the shared help inventory and requires the
 selected Go CLI help, exit-code, and argument rejection tests to pass. It
 requires Node.js and Go and runs without a native C toolchain.
 
@@ -409,6 +410,13 @@ corpus in both build profiles. Each Go regression has its own timeout and
 JSON event log, which is kept on failure. A successful run records each step
 and its duration in the receipt. Logs and receipts are written to
 `.cache/release-candidate-smoke-*/`.
+
+To bind the smoke receipt to its archive, append
+`--package-receipt <receipt.json>` using the host's packaging receipt.
+`node --test tools/release-downloads.test.mjs` covers download section drift,
+archive/sidecar mismatch, and mismatched smoke receipts.
+`node tools/release-downloads.mjs --verify-assets <download-directory>` checks
+the downloaded archives and sidecars against the published metadata.
 
 Run once on Windows with MSVC and once each with GCC and Clang in Ubuntu
 24.04. For the Clang pass, ensure `fairyc doctor` selects Clang and set

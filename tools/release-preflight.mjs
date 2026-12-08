@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { checkReleaseDownloads } from './release-downloads.mjs';
 
 assert.equal(process.argv.length, 2, 'usage: node tools/release-preflight.mjs');
+checkReleaseDownloads();
+console.log('PASS published release downloads');
 const repo = realpathSync(join(import.meta.dirname, '..'));
 const options = {
   cwd: repo,

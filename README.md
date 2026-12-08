@@ -43,10 +43,12 @@ See [the installed C consumer checks](VALIDATION.md#local-release-candidate-chec
 
 ### Get the compiler
 
-Download the [current release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+<!-- published-release:start -->
+Download the [v0.15.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
+<!-- published-release:end -->
 
 The prebuilt executables run without Go or Bun. For source builds, follow the
 [Windows compiler build guide](DEVELOPMENT.md#building-the-windows-compiler-binary).
