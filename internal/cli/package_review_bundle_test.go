@@ -22,11 +22,12 @@ func TestStableReviewBundleInvocation(t *testing.T) {
 		args []string
 		text string
 	}{
-		{nil, "requires export or replay"},
-		{[]string{"import"}, "requires export or replay"},
+		{nil, "review-bundle requires export, replay or verify-build"},
+		{[]string{"import"}, "review-bundle requires export, replay or verify-build"},
 		{[]string{"export", "trust.json"}, "review-bundle export requires"},
 		{[]string{"replay", "trust.json", "incoming.zip", "bad"}, "requires a lowercase SHA-256 digest"},
 		{[]string{"replay", "trust.json", "incoming.zip", strings.Repeat("0", 64), "--workspace", "build/../outside"}, "canonical relative path"},
+		{[]string{"verify-build", "incoming.zip", "bad", "--workspace", "build/review"}, "verify-build requires a review ZIP, a lowercase receipt SHA-256 and --workspace <directory>"},
 	}
 	for _, tc := range tests {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {

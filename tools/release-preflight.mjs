@@ -41,6 +41,7 @@ const required = new Set([
   'TestStableBuildRejectsProgramDelimiter',
   'TestStableFormatCheck',
   'TestStableWorkspaceFormatCheck',
+  'TestStableReviewBundleInvocation',
   'TestStableRunRejectsUnknownFlagBeforeDelimiter',
   'TestLinuxCLIHelp',
 ]);
