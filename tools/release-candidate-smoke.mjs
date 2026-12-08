@@ -4,29 +4,44 @@ import { createHash } from 'node:crypto';
 import { closeSync, cpSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { installedGoGates, installedSmokeStepNames } from './release-candidate-record.mjs';
 import { verifyPackagedInstall } from './release-downloads.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from './windows-preview/lsp-probe.mjs';
 
-const [installedFlag, installed, versionFlag, version, revisionFlag, revision, receiptFlag, packageReceipt] = process.argv.slice(2);
-assert.ok((process.argv.length === 8 || process.argv.length === 10 && receiptFlag === '--package-receipt') &&
-  installedFlag === '--installed' && versionFlag === '--release-version' &&
-  revisionFlag === '--revision' && isAbsolute(installed) && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>]');
+const { values } = parseArgs({ options: {
+  installed: { type: 'string', multiple: true },
+  'release-version': { type: 'string', multiple: true },
+  revision: { type: 'string', multiple: true },
+  'package-receipt': { type: 'string', multiple: true },
+  target: { type: 'string', multiple: true },
+} });
+assert.ok(Object.values(values).every(value => value.length === 1), 'expected one value per smoke option');
+const installed = values.installed?.[0];
+const version = values['release-version']?.[0];
+const revision = values.revision?.[0];
+const packageReceipt = values['package-receipt']?.[0];
+const targetID = values.target?.[0];
+assert.ok(installed && isAbsolute(installed) && version && /^[0-9a-f]{40}$/u.test(revision),
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] [--target <opt-in-target-id>]');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
 const repo = realpathSync(join(import.meta.dirname, '..'));
 assert.equal(realpathSync(process.cwd()), repo, 'run from compiler repository');
-const policy = spawnSync('go', ['run', '-mod=readonly', './tools/dev/fairyc-release-target'], {
+const policy = spawnSync('go', ['run', '-mod=readonly', './tools/dev/fairyc-release-target',
+  ...(targetID === undefined ? [] : [targetID])], {
   cwd: repo, encoding: 'utf8', timeout: 180_000, windowsHide: true,
 });
 if (policy.error) throw policy.error;
 assert.equal(policy.status, 0, policy.stderr);
 const releaseTarget = JSON.parse(policy.stdout);
 assert.equal(releaseTarget.host.os, windows ? 'windows' : 'linux');
-assert.equal(releaseTarget.host.arch, process.arch === 'x64' ? 'amd64' : process.arch);
+assert.equal(releaseTarget.host.arch, process.arch === 'x64' ? 'amd64' : process.arch,
+  'installed target smoke requires its native host');
+assert.equal(releaseTarget.optIn, targetID !== undefined, 'explicit smoke targets must be opt-in previews');
+if (releaseTarget.optIn) assert.ok(packageReceipt, 'preview smoke requires --package-receipt');
 const install = realpathSync(installed);
 const extension = windows ? '.exe' : '';
 const compiler = 'fairyc' + extension;
@@ -109,34 +124,40 @@ const identity = run('compiler-identity', exe, ['--version']);
 assert.ok(identity.endsWith(`revision: ${revision}\nmodified: false\n`), 'candidate source revision or cleanliness differs');
 assert.equal(run('compiler-release', exe, ['--release-version']), version + '\n');
 assert.equal(run('lsp-release', lsp, ['--release-version']), version + '\n');
-const doctor = run('doctor', exe, ['doctor']);
-assert.ok(doctor.split('\n').includes(`native target: ${releaseTarget.id}`), 'installed default target differs from release policy');
+const doctor = run('doctor', exe, releaseTarget.optIn ? ['experimental', 'doctor-target', releaseTarget.id] : ['doctor']);
+assert.ok(doctor.split('\n').includes(`native target: ${releaseTarget.id}`), 'installed target differs from release policy');
 verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
-run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
-for (const [name, packagePath, test] of installedGoGates) {
-  goGate(name, packagePath, test);
+let packetLedger;
+if (releaseTarget.optIn) {
+  goGate('arm64-app-and-c-consumer', './internal/cli', 'TestReleaseInstalledLinuxARM64Preview');
+} else {
+  run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
+  for (const [name, packagePath, test] of installedGoGates) {
+    goGate(name, packagePath, test);
+  }
+  const packet = join(root, 'packet-ledger');
+  mkdirSync(packet);
+  for (const name of ['fairy.toml', 'fairy.lock', 'src', 'verify.py']) {
+    cpSync(join(repo, 'examples', 'packet_ledger', name), join(packet, name), { recursive: true });
+  }
+  const corpus = run('packet-ledger', windows ? 'python' : 'python3', ['-B', 'verify.py', '--full', '--fairyc', exe], {
+    cwd: packet, timeout: 480_000,
+  });
+  packetLedger = corpus.split(/\r?\n/u).filter(line => /^(development|release): /u.test(line));
+  assert.equal(packetLedger.length, 4, 'expected full corpus and fragmented input results for both profiles');
+  for (const line of packetLedger) console.log(line);
+  assert.deepEqual(steps.map(step => step.name), installedSmokeStepNames);
 }
-const packet = join(root, 'packet-ledger');
-mkdirSync(packet);
-for (const name of ['fairy.toml', 'fairy.lock', 'src', 'verify.py']) {
-  cpSync(join(repo, 'examples', 'packet_ledger', name), join(packet, name), { recursive: true });
-}
-const corpus = run('packet-ledger', windows ? 'python' : 'python3', ['-B', 'verify.py', '--full', '--fairyc', exe], {
-  cwd: packet, timeout: 480_000,
-});
-const results = corpus.split(/\r?\n/u).filter(line => /^(development|release): /u.test(line));
-assert.equal(results.length, 4, 'expected full corpus and fragmented input results for both profiles');
-for (const line of results) console.log(line);
-assert.deepEqual(steps.map(step => step.name), installedSmokeStepNames);
 const receipt = {
-  schema: 'fairyc.release-candidate-smoke/v1',
+  schema: releaseTarget.optIn ? 'fairyc.release-arm64-preview-smoke/v1' : 'fairyc.release-candidate-smoke/v1',
   release_version: version,
   revision,
   platform,
+  ...(releaseTarget.optIn && { target: releaseTarget.id }),
   ...(archive && { archive }),
   doctor: doctor.trimEnd(),
   files_sha256: Object.fromEntries(hashes),
-  packet_ledger: results,
+  ...(packetLedger && { packet_ledger: packetLedger }),
   steps,
 };
 const receiptPath = join(root, 'receipt.json');

@@ -192,6 +192,9 @@ Stage both archives and sidecars in one directory for `--verify`, which rechecks
 their names, sizes and hashes against the retained record. Use the record's
 commit for the separate [full Frontend check](#exact-candidate-dispatch).
 
+The [Linux ARM64 preview](../abi/linux-arm64-preview.md#preview-archive-and-physical-installation-check)
+uses explicit packaging and a physical installation check with its own receipt.
+
 After publication and independent verification of the public bytes, update the
 current download metadata and both documentation sections together:
 

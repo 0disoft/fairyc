@@ -18,6 +18,10 @@ const targets = {
     receiptSchema: 'fairyc.local-starter-smoke/v2', receiptPlatform: 'win32/x64',
   },
 };
+const arm64Preview = {
+  name: 'fairyc-linux-arm64-preview-candidate.tar.gz', receiptPlatform: 'linux/arm64',
+  receiptSchema: 'fairyc.local-linux-arm64-preview-candidate/v1', target: 'aarch64-linux-gnu',
+};
 const digestPattern = /^[0-9a-f]{64}$/u;
 const revisionPattern = /^[0-9a-f]{40}$/u;
 const publishedSchema = 'fairyc.published-release/v1';
@@ -29,8 +33,13 @@ function readJSON(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+function archiveProfile(platform) {
+  return platform === 'linux/arm64' ? arm64Preview : targets[platform];
+}
+
 function validateArchive(platform, archive) {
-  assert.equal(archive?.name, targets[platform].name, 'unexpected archive name for ' + platform);
+  const profile = archiveProfile(platform);
+  assert.ok(profile && archive?.name === profile.name, 'unexpected archive name for ' + platform);
   assert.match(archive.sha256, digestPattern, 'invalid archive SHA-256 for ' + platform);
 }
 
@@ -67,10 +76,12 @@ export async function verifyPackagedInstall(receiptPath, install) {
 }
 
 export async function verifyPackageReceipt(directory, receipt, { platform, version, revision, checksumsSHA256 }) {
-  const target = targets[platform];
+  const target = archiveProfile(platform);
+  assert.ok(target, 'unknown packaging platform ' + platform);
   const windows = platform === 'win32/x64';
   assert.equal(receipt.schema, target.receiptSchema, 'unexpected packaging receipt schema');
   assert.equal(receipt.platform, target.receiptPlatform, 'packaging platform differs');
+  if (target.target) assert.equal(receipt.target, target.target, 'packaging target differs');
   assert.equal(receipt.release_version, version, 'packaging release version differs');
   assert.equal(windows ? receipt.vcs_revision : receipt.revision, revision, 'packaging revision differs');
   assert.equal(windows ? receipt.preview_checksums_sha256 : receipt.checksums_sha256,

@@ -11,6 +11,7 @@ const revision = 'a'.repeat(40);
 const checksumsSHA256 = 'c'.repeat(64);
 const linuxArchive = 'fairyc-linux-amd64-candidate.tar.gz';
 const windowsArchive = 'fairyc-windows-amd64-preview-candidate.zip';
+const arm64Archive = 'fairyc-linux-arm64-preview-candidate.tar.gz';
 
 test('download sections detect drift and keep the surrounding Markdown', () => {
   const parts = ['# Example', '<!-- published-release:start -->', 'old download', '<!-- published-release:end -->', 'historical notes'];
@@ -31,6 +32,7 @@ test('publication metadata requires archive-backed smoke receipts for the same r
   assert.throws(() => publishedFromSmoke(linux, { ...windows, revision: 'b'.repeat(40) }), /revisions differ/u);
   assert.throws(() => publishedFromSmoke(linux, { ...windows, release_version: 'v0.19.0' }), /versions differ/u);
   assert.throws(() => publishedFromSmoke(linux, { ...windows, archive: undefined }), /unexpected archive name/u);
+  assert.throws(() => publishedFromSmoke({ ...linux, platform: 'linux/arm64' }, windows), /installed smoke platform differs/u);
 });
 
 test('packaging evidence binds the tested installation, archive, and sidecar', async t => {
@@ -39,6 +41,8 @@ test('packaging evidence binds the tested installation, archive, and sidecar', a
       revision, checksums_sha256: checksumsSHA256 }],
     [windowsArchive, 'win32/x64', { schema: 'fairyc.local-starter-smoke/v2', platform: 'win32/x64',
       vcs_revision: revision, preview_checksums_sha256: checksumsSHA256 }],
+    [arm64Archive, 'linux/arm64', { schema: 'fairyc.local-linux-arm64-preview-candidate/v1', platform: 'linux/arm64',
+      target: 'aarch64-linux-gnu', revision, checksums_sha256: checksumsSHA256 }],
   ]) {
     await t.test(platform, async t => {
       const root = mkdtempSync(join(tmpdir(), 'fairyc-release-downloads-'));
@@ -50,8 +54,14 @@ test('packaging evidence binds the tested installation, archive, and sidecar', a
       const install = { platform, version, revision, checksumsSHA256 };
       writeFileSync(path, 'archive');
       writeFileSync(path + '.sha256', checksum);
-      writeFileSync(receipt, JSON.stringify({ ...identity, release_version: version, archive_sha256: sha256, archive_bytes: 7 }));
+      const data = { ...identity, release_version: version, archive_sha256: sha256, archive_bytes: 7 };
+      writeFileSync(receipt, JSON.stringify(data));
       assert.deepEqual(await verifyPackagedInstall(receipt, install), { name, sha256 });
+      if (platform === 'linux/arm64') {
+        writeFileSync(receipt, JSON.stringify({ ...data, target: 'x86_64-linux-gnu' }));
+        await assert.rejects(verifyPackagedInstall(receipt, install), /packaging target differs/u);
+        writeFileSync(receipt, JSON.stringify(data));
+      }
       await assert.rejects(verifyPackagedInstall(receipt, { ...install, checksumsSHA256: '0'.repeat(64) }),
         /installed checksum manifest differs/u);
       writeFileSync(path + '.sha256', checksum.replace(/^./u, sha256[0] === '0' ? '1' : '0'));

@@ -69,6 +69,22 @@ func TestARM64PreviewCommandContract(t *testing.T) {
 }
 
 func TestLinuxARM64PreviewBuildAndConsumer(t *testing.T) {
+	testLinuxARM64PreviewBuildAndConsumer(t, "")
+}
+
+func TestReleaseInstalledLinuxARM64Preview(t *testing.T) {
+	compiler := os.Getenv("FAIRYC_RELEASE_COMPILER")
+	if compiler == "" || runtime.GOOS != "linux" || runtime.GOARCH != "arm64" {
+		t.Skip("set FAIRYC_RELEASE_COMPILER to an extracted compiler on Linux ARM64")
+	}
+	if !filepath.IsAbs(compiler) {
+		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
+	}
+	testLinuxARM64PreviewBuildAndConsumer(t, compiler)
+}
+
+func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
+	t.Helper()
 	if runtime.GOOS != "linux" || runtime.GOARCH != "arm64" && runtime.GOARCH != "amd64" {
 		t.Skip("requires a Linux GCC toolchain")
 	}
@@ -83,6 +99,13 @@ func TestLinuxARM64PreviewBuildAndConsumer(t *testing.T) {
 	root := arm64PreviewWorkspace(t)
 	run := func(args ...string) string {
 		t.Helper()
+		if compiler != "" {
+			observed := observePublicCLI(t, root, compiler, args...)
+			if observed.status != ExitSuccess || observed.stderr != "" {
+				t.Fatalf("installed compiler %v: %+v", args, observed)
+			}
+			return observed.stdout
+		}
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" {
 			t.Fatalf("%v: exit %d, stdout %q, stderr %q", args, code, stdout, stderr)

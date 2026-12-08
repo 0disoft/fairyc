@@ -54,6 +54,7 @@ The report also embeds Feather 4.29.2 icons (MIT). Source and license:
 
 - Toolchain inspected: Go 1.27.1 (Windows AMD64, CGO disabled)
 - Toolchain inspected: Go 1.27.1 (Linux AMD64, CGO disabled)
+- Toolchain inspected: Go 1.27.1 (Linux ARM64, CGO disabled)
 - License text: [GO-LICENSE.txt](GO-LICENSE.txt), copied from the installed Go
   toolchain LICENSE; upstream: https://go.dev/LICENSE
 - Binary distributions include the full copyright, conditions and disclaimer.

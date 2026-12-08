@@ -46,10 +46,38 @@ to 16 bytes. For this subset the AAPCS64 rules use up to two general registers
 per record, or place the whole argument on the stack when it cannot fit.
 [Arm AAPCS64 argument and result rules](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst#68parameter-passing)
 
-The development test builds and executes an application in both profiles and
-links a separately compiled C consumer that exercises scalar calls, record
-returns and a record argument that spills to the stack. Run it on physical
-Linux ARM64 as the preview release gate.
+## Preview archive and physical installation check
+
+From a clean candidate checkout on Linux AMD64 or Linux ARM64, build the
+opt-in archive with the distribution Go toolchain:
+
+```sh
+node tools/linux-release/pack.mjs --target aarch64-linux-gnu --release-version <tag>
+```
+
+Keep `fairyc-linux-arm64-preview-candidate.tar.gz`, its `.sha256` sidecar,
+and the packaging `receipt.json` together. Cross-packaging verifies both Go
+binary identities and the archive round trip. Its receipt records
+`lsp_protocol: not-run` because the AMD64 packer cannot launch the ARM64 binaries.
+
+On a physical Linux ARM64 host with native GCC, GNU binutils, Go and Node.js,
+verify the archive sidecar and extract the archive to a fresh directory.
+From a checkout at the exact candidate commit, run:
+
+```sh
+node tools/release-candidate-smoke.mjs --target aarch64-linux-gnu --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --package-receipt <receipt.json>
+```
+
+The smoke records archive and installed-file hashes, the release version
+stamps, GCC/glibc discovery and language-server initialization. The installed
+compiler builds and runs a locked app in both profiles and verifies a static
+C ABI bundle. A separately compiled C consumer checks scalar calls, record
+returns, and a record argument that spills to the stack. Retain the successful
+`fairyc.release-arm64-preview-smoke/v1` receipt before publishing an ARM64
+preview archive. The AMD64 release candidate record covers the two AMD64
+installers.
+
+## Source and emulation check
 
 ```sh
 go test -count=1 ./internal/cli -run '^TestLinuxARM64PreviewBuildAndConsumer$' -v

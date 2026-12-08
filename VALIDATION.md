@@ -451,6 +451,8 @@ Use the [candidate record commands](docs/ops/release.md#operational-contract)
 to combine the two platforms and recheck the staged archives. Run
 `node --test tools/release-candidate-record.test.mjs` for candidate identity,
 missing evidence, archive mismatch, and command-line transfer checks.
+For the opt-in ARM64 package, follow the separate
+[physical Linux ARM64 installation check](docs/abi/linux-arm64-preview.md#preview-archive-and-physical-installation-check).
 `node --test tools/release-downloads.test.mjs` covers download section drift,
 archive/sidecar mismatch, and mismatched smoke receipts.
 `node tools/release-downloads.mjs --verify-assets <download-directory>` checks
