@@ -318,12 +318,15 @@ header with the default two-file ZIP.
 Set `FAIRYC_RELEASE_COMPILER` to the built compiler and run:
 
 ```text
-go test ./internal/cli -run '^TestCABI(InstalledInterfaceReport|InterfaceDiffWithoutWorkspace)$' -count=1
+go test ./internal/cli -run '^TestCABI(InstalledInterfaceReport|InterfaceDiffWithoutWorkspace|VerifiedBundle|VerificationRejectsInconsistentInputs)$' -count=1
 ```
 
 The test builds named bundles with and without reports, then compares
 reports for private implementation changes, signature changes, nested
 array length changes, and added or removed exports.
+The verification tests compare all three receipt hashes against the ZIP and
+reject a mismatched export list. Set `FAIRYC_RUN_C_ABI=1` to also exercise
+native rejection of inconsistent headers and archive symbols.
 
 ## Local build and edit baseline
 

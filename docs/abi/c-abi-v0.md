@@ -575,6 +575,25 @@ signature, changing a public record's definition, or changing the selected
 ABI version yields exit 1. The check compares C declarations and layouts.
 Behavioral compatibility still requires consumer tests.
 
+### Verified C bundle
+
+`fairyc build-lib --verify-bundle` includes the public ABI report and
+`fairyc_verification.json`. Named bundles use
+`fairyc_<name>_verification.json`. The compiler checks declarations, field
+types, size, alignment and offsets against the report with the selected
+native C compiler. It also checks that the compiled target object is in the
+final static archive and that its public function definitions and archive
+index agree with the requested `fairy_` exports. Verification finishes
+before the ZIP is published.
+
+The [`fairyc.c-library-verification/v1` receipt](../../spec/cli/c-library-verification-v1.schema.json)
+records `target`, `abi`, and
+sorted `symbols`. Each of `header`, `archive`, and `abiReport` records the
+ZIP-relative `path` and lowercase `sha256` of the exact member bytes.
+Consumers can compare SHA-256 hashes after extraction. Distribute the ZIP
+through a trusted channel when the receipt is used for handoff. CMake
+metadata is optional and uses the same import target.
+
 ## Startup, linking, and debugging
 
 The C compiler driver owns compilation, CRT startup objects, default libraries, and linking. The generated program uses a small C entry shim that calls Fairy source `fn i32 main()`. Stage 0 does not directly invoke `ld`, `lld`, or a native object writer.

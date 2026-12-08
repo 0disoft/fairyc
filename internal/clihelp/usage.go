@@ -28,7 +28,7 @@ var commands = [...]usageLine{
 	goOnly(`review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip> [--verify-native]`),
 	goOnly(`review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`),
 	variant(nativeSynopsis("build", true), nativeSynopsis("build", false)),
-	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-report]`),
+	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-report] [--verify-bundle]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),
 	shared(`package [--locked] [--json]`),
 	shared(nativeSynopsis("run", true)),

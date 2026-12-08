@@ -21,7 +21,7 @@ var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_]
 func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	var options stableNativeOptions
 	var abi cbackend.CABILibraryOptions
-	var cmake bool
+	var cmake, verifyBundle bool
 	var output string
 	var exports []cbackend.CABIExport
 	_, err := parseCommandFlags(arguments, flagSchema{
@@ -30,7 +30,7 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			{Name: "--output", Kind: flagScalar}, {Name: "--export", Kind: flagSlice},
 			{Name: "--locked"}, {Name: "--release"}, {Name: "--abi-records"}, {Name: "--cmake"},
 			{Name: "--abi-nested-records"}, {Name: "--abi-byte-arrays"}, {Name: "--bundle-name", Kind: flagScalar},
-			{Name: "--abi-report"},
+			{Name: "--abi-report"}, {Name: "--verify-bundle"},
 		},
 		Required: []string{"--output", "--export"},
 	}, func(flag, value string) error {
@@ -58,6 +58,8 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			abi.ByteArrays = true
 		case "--abi-report":
 			abi.Report = true
+		case "--verify-bundle":
+			verifyBundle, abi.Report = true, true
 		case "--cmake":
 			cmake = true
 		case "--bundle-name":
@@ -102,7 +104,21 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	name, archive, err := cdriver.BuildCABIArchive(native.targetID, native.compilerName, native.profile, library)
+	report, err := cABIInterfaceMember(library)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	var name string
+	var archive []byte
+	if verifyBundle {
+		assertions, verifyErr := cABIInterfaceAssertions(native.targetID, library, exports, report.data)
+		if verifyErr != nil {
+			return buildFailure(stderr, verifyErr)
+		}
+		name, archive, err = cdriver.BuildVerifiedCABIArchive(native.targetID, native.compilerName, native.profile, library, assertions)
+	} else {
+		name, archive, err = cdriver.BuildCABIArchive(native.targetID, native.compilerName, native.profile, library)
+	}
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -113,19 +129,15 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 			return buildFailure(stderr, err)
 		}
 	}
-	if library.Interface != nil {
-		data, err := json.MarshalIndent(library.Interface, "", "  ")
+	if report.name != "" {
+		extra = append(extra, report)
+	}
+	if verifyBundle {
+		evidence, err := cABIVerificationMember(native.targetID, library, name, archive, report)
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
-		if len(data) >= cabi.MaxLibraryInterfaceBytes {
-			return buildFailure(stderr, fmt.Errorf("C library interface exceeds %d bytes", cabi.MaxLibraryInterfaceBytes))
-		}
-		reportName := "fairyc_abi.json"
-		if library.BundleName != "" {
-			reportName = "fairyc_" + library.BundleName + "_abi.json"
-		}
-		extra = append(extra, cABILibraryMember{reportName, append(data, '\n')})
+		extra = append(extra, evidence)
 	}
 	bundle, err := zipCABILibrary(library, name, archive, extra...)
 	if err != nil {
@@ -138,6 +150,24 @@ func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer
 		return outputError(stderr)
 	}
 	return ExitSuccess
+}
+
+func cABIInterfaceMember(library cbackend.CABILibrary) (cABILibraryMember, error) {
+	if library.Interface == nil {
+		return cABILibraryMember{}, nil
+	}
+	data, err := json.MarshalIndent(library.Interface, "", "  ")
+	if err != nil {
+		return cABILibraryMember{}, err
+	}
+	if len(data) >= cabi.MaxLibraryInterfaceBytes {
+		return cABILibraryMember{}, fmt.Errorf("C library interface exceeds %d bytes", cabi.MaxLibraryInterfaceBytes)
+	}
+	name := "fairyc_abi.json"
+	if library.BundleName != "" {
+		name = "fairyc_" + library.BundleName + "_abi.json"
+	}
+	return cABILibraryMember{name, append(data, '\n')}, nil
 }
 
 type cABILibraryMember struct {

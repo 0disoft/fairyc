@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C library verification receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "abi", "symbols", "header", "archive", "abiReport"],
+  "properties": {
+    "schema": {"const": "fairyc.c-library-verification/v1"},
+    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu"]},
+    "abi": {"enum": ["fairyc.c-static-library-abi/v1", "fairyc.c-static-library-abi/v2", "fairyc.c-static-library-abi/v3"]},
+    "symbols": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^fairy_[A-Za-z0-9_]+$"}
+    },
+    "header": {"$ref": "#/$defs/file"},
+    "archive": {"$ref": "#/$defs/file"},
+    "abiReport": {"$ref": "#/$defs/file"}
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[a-z0-9_]+\\.(h|a|lib|json)$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    }
+  }
+}

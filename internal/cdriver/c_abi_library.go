@@ -16,6 +16,19 @@ import (
 // BuildCABIArchive creates the static library for one native C ABI translation
 // unit. The caller owns publication of the archive and matching header.
 func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary) (string, []byte, error) {
+	return buildCABIArchive(id, compiler, profile, library, "")
+}
+
+// BuildVerifiedCABIArchive compiles the report's assertions against the public
+// header before any implementation declarations, then verifies the final index.
+func BuildVerifiedCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary, assertions string) (string, []byte, error) {
+	if assertions == "" {
+		return "", nil, fmt.Errorf("verified C library requires interface assertions")
+	}
+	return buildCABIArchive(id, compiler, profile, library, assertions)
+}
+
+func buildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary, assertions string) (string, []byte, error) {
 	if profile != LowProfile && profile != OptimizedProfile {
 		return "", nil, fmt.Errorf("unsupported C library profile %q", profile.Name)
 	}
@@ -34,7 +47,11 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 	if err := os.WriteFile(filepath.Join(directory, library.HeaderName()), []byte(library.Header), 0o600); err != nil {
 		return "", nil, err
 	}
-	if err := os.WriteFile(filepath.Join(directory, "exports.c"), []byte(library.Source), 0o600); err != nil {
+	source := library.Source
+	if assertions != "" {
+		source = fmt.Sprintf("#include %q\n#include <stddef.h>\n%s\n%s", library.HeaderName(), assertions, source)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "exports.c"), []byte(source), 0o600); err != nil {
 		return "", nil, err
 	}
 
@@ -66,6 +83,11 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		if !bytes.HasPrefix(archive, []byte("!<arch>\n")) {
 			return "", nil, fmt.Errorf("invalid Linux static library")
 		}
+		if assertions != "" {
+			if err := verifyLinuxCABIArchive(archive, object, library.ExportedSymbols); err != nil {
+				return "", nil, err
+			}
+		}
 		return name, archive, nil
 
 	case windowsNativeToolchain:
@@ -90,8 +112,14 @@ func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		if err != nil {
 			return "", nil, err
 		}
-		if _, err := pecoff.InspectArchive(archive); err != nil {
+		report, err := pecoff.InspectArchive(archive)
+		if err != nil {
 			return "", nil, err
+		}
+		if assertions != "" {
+			if err := verifyWindowsCABIArchive(archive, object, report, library.ExportedSymbols); err != nil {
+				return "", nil, err
+			}
 		}
 		return name, archive, nil
 
