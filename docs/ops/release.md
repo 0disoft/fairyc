@@ -4,17 +4,17 @@
 
 <a id="published-linux-and-windows-amd64-preview"></a>
 <!-- published-release:start -->
-[v0.15.0](https://github.com/0disoft/fairyc/releases/tag/v0.15.0) contains the unsigned
+[v0.29.0](https://github.com/0disoft/fairyc/releases/tag/v0.29.0) contains the unsigned
 Go Stage 0 compiler and language server for Linux GNU AMD64 and Windows AMD64,
-built from `090f3ad60e7370c79f41b4618071201392c3287b`.
+built from `29feeed3f3894ab3b4695902813150f735308b3b`.
 
-- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
-  Archive SHA-256 `7fdfabcf5842957cf3c1c984ec8a9ce8bf0ba60bf6cab2d35fef51cf2a5a9f3a`.
-- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.15.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
-  Archive SHA-256 `03615eb1b163982ac66d3f8c68e92ef6b8545992e74003e7d115e523dafce47d`.
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.29.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.29.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `56a7381fdc06ad3f9ebcc56f40b5cdad13fe22cdc185b975d6d8b1ff346b9f50`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v0.29.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v0.29.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `f0c24c91e7063f858829be558a60612f94bb94ee0946ffce344578f7f69e7b80`.
 
 Follow the [installation smoke guide](#local-installation-smoke) and confirm
-`fairyc --release-version` and `fairyc-lsp --release-version` both report `v0.15.0`.
+`fairyc --release-version` and `fairyc-lsp --release-version` both report `v0.29.0`.
 <!-- published-release:end -->
 
 For an existing `fairyc-language/20` project, keep its `fairy.lock` and run
