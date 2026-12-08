@@ -25,7 +25,7 @@ var commands = [...]usageLine{
 	goOnly(`fetch --locked --offline`),
 	goOnly(`source-bundle export <build/bundle.zip>`),
 	goOnly(`source-bundle import <bundle.zip>`),
-	goOnly(`review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`),
+	goOnly(`review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip> [--verify-native]`),
 	goOnly(`review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory>]`),
 	variant(nativeSynopsis("build", true), nativeSynopsis("build", false)),
 	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-report]`),
@@ -158,18 +158,17 @@ func renderUsage(candidate bool) string {
 // NativeFlags lists the stable build or run switches in display order.
 func NativeFlags(command string) []string {
 	if command == "build" {
-		return []string{"--release", "--locked", "--cache"}
+		return []string{"--release", "--locked", "--cache", "--verify-native"}
 	}
 	return []string{"--release", "--locked"}
 }
 
 func NativeFlagDiagnostic(command string) string {
-	flags := NativeFlags(command)
-	options := strings.Join(flags, " and ")
-	if len(flags) == 3 {
-		options = strings.Join(flags[:2], ", ") + ", and " + flags[2]
+	if command == "build" {
+		// Keep the stable rejection diagnostic. Usage lists the new locked modes.
+		return "command \"build\" accepts only optional --release, --locked, and --cache"
 	}
-	return `command "` + command + `" accepts only optional ` + options
+	return "command \"run\" accepts only optional --release and --locked"
 }
 
 func nativeSynopsis(command string, goCLI bool) string {

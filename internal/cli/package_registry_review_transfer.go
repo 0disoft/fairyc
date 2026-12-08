@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	registryReviewBundleSchema       = "fairyc.registry-review-bundle/v1"
-	registryNativeReviewBundleSchema = "fairyc.registry-review-bundle/v2"
+	registryReviewBundleSchema         = "fairyc.registry-review-bundle/v1"
+	registryNativeReviewBundleSchema   = "fairyc.registry-review-bundle/v2"
+	registryVerifiedReviewBundleSchema = "fairyc.registry-review-bundle/v3"
 )
 
 type registryReviewEvidence struct {
@@ -42,6 +43,7 @@ type registryReviewTransfer struct {
 	replay          *registryReviewEvidence
 	stableReplay    bool
 	bundleSHA256    string
+	verifyNative    bool
 }
 
 func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
@@ -51,6 +53,10 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		command = "review-bundle " + strings.TrimPrefix(command, "registry-update-review-")
 	}
 	if export {
+		if stable && len(args) == 6 && args[5] == "--verify-native" {
+			transfer.verifyNative = true
+			args = args[:5]
+		}
 		if len(args) != 5 {
 			return invocationError(stderr, command+" requires trust, catalog, signature, requests and a ZIP output")
 		}
@@ -118,10 +124,12 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if err := json.Unmarshal(transfer.bundle.Report, &evidence); err != nil {
 			return packageFailure(stderr, err)
 		}
-		if evidence.Schema != registryReviewBundleSchema && evidence.Schema != registryNativeReviewBundleSchema {
+		if stable && evidence.Schema == registryVerifiedReviewBundleSchema {
+			transfer.verifyNative = true
+		} else if evidence.Schema != registryReviewBundleSchema && evidence.Schema != registryNativeReviewBundleSchema {
 			return packageFailure(stderr, fmt.Errorf("unsupported review bundle schema"))
 		}
-		if (evidence.Schema == registryNativeReviewBundleSchema) != (len(evidence.NativeInputs) > 0) {
+		if (evidence.Schema != registryReviewBundleSchema) != (len(evidence.NativeInputs) > 0) {
 			return packageFailure(stderr, fmt.Errorf("review bundle schema does not match its native input evidence"))
 		}
 		transfer.replay = &evidence
@@ -178,6 +186,9 @@ func (transfer registryReviewTransfer) finish(ctx context.Context, sourceRoot st
 	schema := registryReviewBundleSchema
 	if len(native) > 0 {
 		schema = registryNativeReviewBundleSchema
+	}
+	if transfer.verifyNative {
+		schema = registryVerifiedReviewBundleSchema
 	}
 	evidence, err := json.Marshal(registryReviewEvidence{
 		Schema: schema, SourcePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)), Review: review, NativeInputs: native,

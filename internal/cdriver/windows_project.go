@@ -105,6 +105,14 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	if err := os.WriteFile(filepath.Join(directory, "fy_project.h"), []byte(header), 0o600); err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("write project C header: %w", err)
 	}
+	var verified *verifiedNativeInputs
+	if application != nil && application.Verified != nil {
+		verified, err = stageVerifiedNativeInputs(directory, application.Root, "fy_project.h", application.Verified,
+			filepath.SplitList(environmentValue(toolchain.Environment, "INCLUDE")))
+		if err != nil {
+			return WindowsHostArtifact{}, err
+		}
+	}
 	sources := []windowsMSVCSource{{Name: "fy_literals.c", Contents: literals}}
 	for index, unit := range units {
 		sources = append(sources, windowsMSVCSource{Name: fmt.Sprintf("fy_unit_%d.c", index), Contents: unit})
@@ -127,7 +135,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	retainedBytes := 0
 	var cache *windowsPartitionCache
 	var stats *PartitionBuildStats
-	if !retainObjects && application != nil && len(application.PrivateFunctions) != 0 {
+	if !retainObjects && application != nil && verified == nil && len(application.PrivateFunctions) != 0 {
 		cache = newWindowsPartitionCache(toolchain, profile, directory, header, units, timeout)
 		if cache != nil {
 			defer cache.close()
@@ -145,8 +153,19 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		sourcePath, objectPath := filepath.Join(directory, sourceName), filepath.Join(directory, objectName)
 		args := append(append([]string{}, flags...), "/c", sourcePath, "/Fo:"+objectPath)
 		args = append(args, extra...)
-		if _, err := runWindowsHostCommandWithLimitAndTimeout(toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, args...); err != nil {
+		report := sourcePath + ".deps.json"
+		environment := toolchain.Environment
+		if verified != nil {
+			args = append(args, "/sourceDependencies", report)
+			environment = replaceWindowsEnvironment(replaceWindowsEnvironment(environment, "CL", ""), "_CL_", "")
+		}
+		if _, err := runWindowsHostCommandWithLimitAndTimeout(toolchain.Path, environment, directory, maxProcessOutput, timeout, args...); err != nil {
 			return nil, fmt.Errorf("compile project source %s: %s", sourceName, strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		}
+		if verified != nil {
+			if err := verified.checkMSVCReport(report, directory, sourcePath); err != nil {
+				return nil, fmt.Errorf("compile project source %s: %w", sourceName, err)
+			}
 		}
 		contents, err := readArtifact(objectPath)
 		if err != nil {
@@ -164,7 +183,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			return WindowsHostArtifact{}, err
 		}
 	} else {
-		for _, source := range sources {
+		for index, source := range sources {
 			sourcePath := filepath.Join(directory, source.Name)
 			if err := os.WriteFile(sourcePath, []byte(source.Contents), 0o600); err != nil {
 				return WindowsHostArtifact{}, fmt.Errorf("write project source %s: %w", source.Name, err)
@@ -174,8 +193,14 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			// single-unit target builders keep their separate /W4 /WX policy.
 			var extra []string
 			if application != nil {
-				extra = append(extra, "/I"+application.Root)
-				if strings.HasPrefix(source.Name, "fy_bridge_") {
+				bridge := index >= len(units)+2
+				if verified == nil {
+					extra = append(extra, "/I"+application.Root)
+				} else if bridge {
+					input := application.CInputs[index-len(units)-2]
+					extra = append(extra, "/I"+filepath.Join(verified.local, filepath.Dir(filepath.FromSlash(input.Name))), "/I"+verified.local)
+				}
+				if bridge {
 					extra = append(extra, "/W4", "/WX")
 				}
 			}
@@ -205,7 +230,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			objectNames = append(objectNames, objectName)
 		}
 	}
-	resources, err := compileWindowsApplicationResources(toolchain, directory, timeout, application)
+	resources, err := compileWindowsApplicationResources(toolchain, directory, timeout, application, verified)
 	if err != nil {
 		return WindowsHostArtifact{}, err
 	}

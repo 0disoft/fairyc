@@ -207,6 +207,44 @@ report matches. The experimental export and replay commands remain available.
 Experimental replay prints the full batch report with and without
 `--workspace`.
 
+### Verify project-local headers and resources
+
+Stable `review-bundle export … --verify-native` selects v3 input evidence.
+Export and replay work offline and require the host's native configuration
+and compiler. They compile the reviewed candidate on the current host before
+publishing it. Replay compares the recipients' local files to the declared
+digests and copies the matched bytes into the reviewed workspace. To repeat
+that verification when building the restored workspace, use
+`fairyc build --locked --verify-native`.
+
+Add an explicit input list at the workspace root as `fairy.native-inputs.json`.
+This example declares a C header, its nested dependency and a Windows resource
+asset.
+
+```json
+{
+  "schema": "fairyc.native-inputs/v1",
+  "headers": ["native/review.h", "native/nested/value.h"],
+  "resources": ["native/resource.bin"]
+}
+```
+
+Use canonical relative paths. Headers are `.h` files, and resource assets are
+`.bin`, `.ico`, `.bmp` or `.cur` files. At most 64 additional files and 32 MiB of
+additional bytes are admitted, with a 4 MiB bound per file. The existing
+`fairy.linux.json` and `fairy.windows.json` still declare C sources and Windows
+`.rc` scripts. The verified resource subset has one declaration per line,
+with a numeric ID followed by `RCDATA`, `ICON`, `BITMAP` or `CURSOR` and a quoted,
+workspace-relative filename. Inline numeric `RCDATA {…}` and blank lines are
+also accepted. For example, `1 RCDATA "native/resource.bin"` uses the asset above.
+
+C builds verify direct and transitive headers from the GNU/Clang or MSVC
+compiler dependency report. Project-local headers and assets are staged with
+their original relative paths. The compiler and its system headers and
+libraries are trusted host inputs. The verification covers reported C headers
+and the admitted RC forms. It does not sandbox arbitrary C or establish
+bit-for-bit reproducibility.
+
 ## Immutable local Git snapshots
 
 The repository must be its explicit worktree root and the commit a full lowercase

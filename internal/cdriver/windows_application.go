@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,7 +27,7 @@ func BuildWindowsApplicationParts(tc WindowsHostToolchain, profile Profile, head
 	return buildWindowsMSVCTargetParts(tc, profile, header, literals, units, support, timeout, 0, false, false, application)
 }
 
-func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, timeout time.Duration, app *windowsbuild.Project) ([]string, error) {
+func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, timeout time.Duration, app *windowsbuild.Project, verified *verifiedNativeInputs) ([]string, error) {
 	if app == nil || len(app.RCInputs) == 0 {
 		return nil, nil
 	}
@@ -38,6 +39,16 @@ func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, tim
 	if info, err := os.Stat(rc); err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("Windows SDK rc.exe missing")
 	}
+	root := app.Root
+	var flags []string
+	if verified != nil {
+		if err := app.Verified.ValidateResources(app.RCInputs); err != nil {
+			return nil, err
+		}
+		root = verified.local
+		flags = append(flags, "/x")
+	}
+	flags = append(flags, "/nologo", "/c65001", "/I", root)
 	var names []string
 	for i, input := range app.RCInputs {
 		name := fmt.Sprintf("fy_resource_%d", i)
@@ -46,7 +57,8 @@ func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, tim
 		if err := os.WriteFile(source, input.Data, 0600); err != nil {
 			return nil, err
 		}
-		if _, err := runWindowsHostCommandWithLimitAndTimeout(rc, tc.Environment, app.Root, maxProcessOutput, timeout, "/nologo", "/c65001", "/I", app.Root, "/fo", output, source); err != nil {
+		args := append(slices.Clone(flags), "/fo", output, source)
+		if _, err := runWindowsHostCommandWithLimitAndTimeout(rc, tc.Environment, root, maxProcessOutput, timeout, args...); err != nil {
 			return nil, fmt.Errorf("compile resource %s: %w", input.Name, err)
 		}
 		data, err := readArtifact(output)

@@ -33,6 +33,7 @@ type Project struct {
 	Root string
 	Config
 	nativeinput.Snapshot
+	Verified *nativeinput.Closure
 }
 
 var library = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}\.lib$`)

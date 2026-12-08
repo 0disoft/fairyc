@@ -331,6 +331,12 @@ reproduced lock documents and locked check result. A publication receipt
 includes the new relative workspace path. Exit codes are 0 for success, 2
 for invocation, 3 for source diagnostics, 4 for output failure and 7 for
 preparation, verification or publication failure.
+Append `--verify-native` to the stable export command to create a v3 bundle.
+Export and replay of v3 require a local native compiler and check the candidate's
+declared headers and resources through a native compile on the current host
+before publishing. A native compilation or dependency-report failure uses
+exit code 6. The v1 and v2 workflow and receipt formats remain available.
+[Verified local inputs](../package/local-registry-preparation-v1.md#verify-project-local-headers-and-resources)
 
 ## Experimental explicit remote package preparation
 
@@ -1038,6 +1044,14 @@ On Windows, release applications with private Fairy bindings can also reuse larg
 generated partition objects through a separate bounded user cache. Generated
 inputs are preprocessed for each build. Bridge sources and resources follow
 the regular build path, and each build links and inspects the resulting image.
+
+`build --locked --verify-native` checks the current host's native application
+with the additional files listed in `fairy.native-inputs.json`. It verifies
+GCC/Clang or MSVC dependency reports against staged headers and compiles
+supported Windows resource scripts with staged assets. Generated object reuse
+is bypassed for this mode so each compile provides its dependency report.
+The existing output text and exit codes apply.
+[Local native input scope](../package/local-registry-preparation-v1.md#verify-project-local-headers-and-resources)
 
 ## Stable workspace run v4
 

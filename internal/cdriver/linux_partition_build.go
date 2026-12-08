@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,19 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	if err := write("fy_bootstrap.h", parts.Header); err != nil {
 		return Artifact{}, err
 	}
+	var verified *verifiedNativeInputs
+	environment := os.Environ()
+	if application != nil && application.Verified != nil {
+		environment = verifiedGNUEnvironment()
+		system, err := verifiedGNUHeaderRoots(ctx, toolchain.Path, directory, environment)
+		if err != nil {
+			return Artifact{}, err
+		}
+		verified, err = stageVerifiedNativeInputs(directory, application.Root, "fy_bootstrap.h", application.Verified, system)
+		if err != nil {
+			return Artifact{}, err
+		}
+	}
 	sources := append(append([]string(nil), parts.Sources...), support)
 	objects := make([]string, len(sources))
 	for index, source := range sources {
@@ -71,7 +85,10 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		objects[index] = fmt.Sprintf("part_%d.o", index)
 	}
 	flags := compilerArguments(profile, nil)
-	cache := newLinuxPartitionCache(toolchain, profile, flags, directory, parts.Header, generatedCount)
+	var cache *linuxPartitionCache
+	if verified == nil {
+		cache = newLinuxPartitionCache(toolchain, profile, flags, directory, parts.Header, generatedCount)
+	}
 	var reused []packagecache.Record
 	if cache != nil {
 		defer cache.close()
@@ -91,12 +108,25 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		args := append([]string(nil), flags...)
 		if application != nil && index >= generatedCount && index < len(parts.Sources) {
 			sourceName = application.CInputs[index-generatedCount].Name
-			sourceDir := filepath.Join(application.Root, filepath.Dir(filepath.FromSlash(sourceName)))
-			args = append(args, "-iquote", sourceDir, "-I", ".", "-I", application.Root)
+			root := application.Root
+			if verified != nil {
+				root = verified.local
+			}
+			sourceDir := filepath.Join(root, filepath.Dir(filepath.FromSlash(sourceName)))
+			args = append(args, "-iquote", sourceDir, "-I", ".", "-I", root)
+		}
+		report := partName + ".d"
+		if verified != nil {
+			args = append(args, "-MD", "-MF", report, "-MT", "fairy")
 		}
 		args = append(args, "-c", partName, "-o", objects[index])
-		if err := runPartitionCommand(ctx, toolchain.Path, directory, args...); err != nil {
+		if err := runPartitionCommandEnv(ctx, toolchain.Path, directory, environment, args...); err != nil {
 			return fmt.Errorf("compile %s: %w", sourceName, err)
+		}
+		if verified != nil {
+			if err := verified.checkGNUReport(filepath.Join(directory, report), directory, partName); err != nil {
+				return fmt.Errorf("compile %s: %w", sourceName, err)
+			}
 		}
 		object, err := readArtifact(filepath.Join(directory, objects[index]))
 		if err != nil {
@@ -188,13 +218,17 @@ func validateCPartitions(parts CPartitions, support string) error {
 }
 
 func runPartitionCommand(ctx context.Context, compiler, directory string, args ...string) error {
+	return runPartitionCommandEnv(ctx, compiler, directory, os.Environ(), args...)
+}
+
+func runPartitionCommandEnv(ctx context.Context, compiler, directory string, environment []string, args ...string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	cmd := exec.CommandContext(ctx, compiler, args...)
 	configureToolCancellation(cmd)
 	cmd.Dir = directory
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C", "TMPDIR="+directory)
+	cmd.Env = append(slices.Clone(environment), "LC_ALL=C", "LANG=C", "TMPDIR="+directory)
 	cmd.WaitDelay = 2 * time.Second
 	output := &boundedBuffer{}
 	cmd.Stdout, cmd.Stderr = output, output

@@ -14,6 +14,7 @@ import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/nativeinput"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/windowsbuild"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -27,12 +28,14 @@ type workspaceTargetOptions struct {
 	output       string
 	locked       bool
 	compilerName string
+	verifyNative bool
 }
 
 type stableNativeOptions struct {
-	locked  bool
-	release bool
-	cache   bool
+	locked       bool
+	release      bool
+	cache        bool
+	verifyNative bool
 }
 
 type compiledNativeWorkspace struct {
@@ -100,7 +103,7 @@ func stableNativeTargetOptions(options stableNativeOptions) (workspaceTargetOpti
 	if options.release {
 		profile = cdriver.OptimizedProfile
 	}
-	return workspaceTargetOptions{targetID: id, profile: profile, locked: options.locked}, nil
+	return workspaceTargetOptions{targetID: id, profile: profile, locked: options.locked, verifyNative: options.verifyNative}, nil
 }
 
 func runStableRun(arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -185,6 +188,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.release = true
 		case "--cache":
 			options.cache = true
+		case "--verify-native":
+			options.verifyNative = true
 		}
 		return nil
 	})
@@ -193,6 +198,9 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 	}
 	if options.cache && !options.locked {
 		return stableNativeOptions{}, fmt.Errorf(`command %q requires --locked with --cache`, command)
+	}
+	if options.verifyNative && !options.locked {
+		return stableNativeOptions{}, fmt.Errorf("command %q requires --locked with --verify-native", command)
 	}
 	return options, nil
 }
@@ -332,9 +340,36 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if code != ExitSuccess {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
 	}
+	var verifiedRoot *os.Root
+	var closure *nativeinput.Closure
+	if options.verifyNative {
+		absolute, err := filepath.Abs(sourceRoot)
+		if err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+		}
+		verifiedRoot, err = os.OpenRoot(absolute)
+		if err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+		}
+		defer verifiedRoot.Close()
+		closure, err = nativeinput.LoadClosure(verifiedRoot, nativeinput.LoadOptions{})
+		if err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+		}
+	}
 	switch options.targetID {
 	case target.X8664WindowsMSVC:
-		application, err := windowsbuild.Load(sourceRoot)
+		var application *windowsbuild.Project
+		var err error
+		if verifiedRoot == nil {
+			application, err = windowsbuild.Load(sourceRoot)
+		} else if application, err = windowsbuild.LoadRoot(verifiedRoot, nativeinput.LoadOptions{}); err == nil {
+			if application == nil {
+				err = fmt.Errorf("verified native build requires %s", windowsbuild.FileName)
+			} else if err = closure.ValidateResources(application.RCInputs); err == nil {
+				application.Verified = closure
+			}
+		}
 		if err != nil {
 			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
 		}
@@ -345,7 +380,17 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 			policy.overlapRuntimePreprocessing = os.IsNotExist(err)
 		}
 	case target.X8664LinuxGNU:
-		application, err := linuxbuild.Load(sourceRoot)
+		var application *linuxbuild.Project
+		var err error
+		if verifiedRoot == nil {
+			application, err = linuxbuild.Load(sourceRoot)
+		} else if application, err = linuxbuild.LoadRoot(verifiedRoot, nativeinput.LoadOptions{}); err == nil {
+			if application == nil {
+				err = fmt.Errorf("verified native build requires %s", linuxbuild.FileName)
+			} else {
+				application.Verified = closure
+			}
+		}
 		if err != nil {
 			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
 		}

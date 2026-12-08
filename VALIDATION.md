@@ -364,6 +364,12 @@ fixture. Then run `TestReleaseInstalledCrossHostReview` on each host to
 replay the other host's export from an empty cache and build and execute the
 published candidate.
 
+The installed review test also exercises v3 with nested C headers, a binary
+RC asset, an undeclared header and changed recipient inputs. With the same
+cross-host exchange setup, run `TestReleaseInstalledCrossHostVerifiedReview`
+on both hosts to verify, restore, compile and execute the other host's v3
+review without populating the baseline cache.
+
 ## Local locked build cache check
 
 Run with native build tools on both Windows and Linux:

@@ -70,7 +70,7 @@ func TestRegistryReviewUsesNativeBuildSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	review, err := loadRegistryReviewNativeInputs(context.Background(), root)
+	review, err := loadRegistryReviewNativeInputs(context.Background(), root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,9 +189,99 @@ int32_t bridge(void) { return fy_private_fn_%x(); }
 		t.Fatalf("replay populated the recipient cache: %v", err)
 	}
 	proveReviewedNativeBuild(t, runAt, candidate, evidence.Review.Lock.AfterSHA256, compiler)
+	if compiler != "" {
+		proveVerifiedNativeReviewTransfer(t, runAt, sender, recipient, native, compiler)
+	}
 }
 
-func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, candidate, lockSHA, compiler string) {
+func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, sender, recipient string, native map[string]string, compiler string) {
+	t.Helper()
+	const header = "native/review.h"
+	const nested = "native/nested/value.h"
+	const asset = "native/resource.bin"
+	closure := fmt.Sprintf("{%q:%q,%q:[%q,%q],%q:[%q]}\n", "schema", nativeinput.ClosureSchema, "headers", header, nested, "resources", asset)
+	files := map[string]string{
+		nativeinput.ClosureFileName: closure,
+		header:                      "#include \"nested/value.h\"\n",
+		nested:                      "#define FAIRY_REVIEW_VALUE 0\n",
+		asset:                       "\x00\xff\x34",
+		"native/version.rc":         "1 RCDATA \"native/resource.bin\"\n",
+		"native/bridge.c":           strings.Replace(native["native/bridge.c"], "int32_t bridge", "#include \"review.h\"\nint32_t bridge", 1),
+	}
+	files["native/bridge.c"] = strings.Replace(files["native/bridge.c"], "(); }", "() + FAIRY_REVIEW_VALUE; }", 1)
+	for _, root := range []string{sender, recipient} {
+		for name, data := range files {
+			writeWorkspaceFile(t, root, name, data)
+		}
+	}
+	const output = "build/verified-native.zip"
+	export := []string{"review-bundle", "export", "trust.json", "catalog.json", "signature.json", "requests.json", output, "--verify-native"}
+	writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, strings.Replace(closure, fmt.Sprintf("%q", asset), "", 1))
+	if got := runAt(sender, export...); got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "undeclared asset") {
+		t.Fatalf("verified export accepted an undeclared asset: %+v", got)
+	}
+	writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, strings.Replace(closure, ","+fmt.Sprintf("%q", nested), "", 1))
+	if got := runAt(sender, export...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "value.h") {
+		t.Fatalf("verified export accepted an undeclared nested header: %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(sender, filepath.FromSlash(output))); !os.IsNotExist(err) {
+		t.Fatalf("failed native verification published a bundle: %v", err)
+	}
+	writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, closure)
+	bridge := "native/bridge.c"
+	absoluteHeader := filepath.ToSlash(filepath.Join(sender, filepath.FromSlash(nested)))
+	writeWorkspaceFile(t, sender, bridge, strings.Replace(files[bridge], "#include \"review.h\"", fmt.Sprintf("#include %q", absoluteHeader), 1))
+	if got := runAt(sender, export...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "undeclared native header") {
+		t.Fatalf("verified export accepted a header outside the staged input tree: %+v", got)
+	}
+	writeWorkspaceFile(t, sender, bridge, files[bridge])
+	observation := runAt(sender, export...)
+	var receipt registryReviewExportReceipt
+	if observation.status != ExitSuccess || observation.stderr != "" || json.Unmarshal([]byte(observation.stdout), &receipt) != nil {
+		t.Fatalf("verified export: %+v", observation)
+	}
+	archive := readSourceFixture(t, sender, output)
+	bundle, err := packagesource.ParseReviewBundle(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var evidence registryReviewEvidence
+	if err := json.Unmarshal(bundle.Report, &evidence); err != nil || evidence.Schema != registryVerifiedReviewBundleSchema {
+		t.Fatalf("incorrect native verification evidence: %s, %v", evidence.Schema, err)
+	}
+	for name, data := range files {
+		identity := registryReviewNativeInput{Path: name, SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(data)))}
+		if !slices.Contains(evidence.NativeInputs, identity) {
+			t.Fatalf("missing evidence for %s", name)
+		}
+	}
+	writeWorkspaceFile(t, recipient, nativeReviewInputPath, string(archive))
+	const reviewed = "build/verified"
+	replay := []string{"review-bundle", "replay", "trust.json", nativeReviewInputPath, receipt.SHA256, "--workspace", reviewed}
+	for _, name := range []string{nested, asset} {
+		writeWorkspaceFile(t, recipient, name, files[name]+"!")
+		if got := runAt(recipient, replay...); got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "native inputs differ") {
+			t.Fatalf("verified replay accepted a changed %s: %+v", name, got)
+		}
+		if _, err := os.Stat(filepath.Join(recipient, filepath.FromSlash(reviewed))); !os.IsNotExist(err) {
+			t.Fatalf("failed review published a workspace: %v", err)
+		}
+		writeWorkspaceFile(t, recipient, name, files[name])
+	}
+	if exchange := os.Getenv("FAIRYC_REVIEW_EXCHANGE_DIR"); exchange != "" {
+		copyCrossHostReview(t, exchange, "verified-"+runtime.GOOS, recipient, observation.stdout, true)
+	}
+	requireStableReviewReplay(t, runAt(recipient, replay...), receipt, evidence, reviewed)
+	candidate := filepath.Join(recipient, filepath.FromSlash(reviewed))
+	for name, data := range files {
+		if string(readSourceFixture(t, candidate, name)) != data {
+			t.Fatalf("verified replay changed %s", name)
+		}
+	}
+	proveReviewedNativeBuild(t, runAt, candidate, evidence.Review.Lock.AfterSHA256, compiler, "--verify-native")
+}
+
+func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, candidate, lockSHA, compiler string, flags ...string) {
 	t.Helper()
 	if err := os.Rename(filepath.Join(candidate, "vendor"), filepath.Join(candidate, "saved-vendor")); err != nil {
 		t.Fatal(err)
@@ -200,7 +290,7 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 		stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
 	})
 	if compiler != "" {
-		if got := runAt(candidate, "build", "--locked"); got.status != ExitSuccess || got.stderr != "" {
+		if got := runAt(candidate, append([]string{"build", "--locked"}, flags...)...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build native reviewed candidate: %+v", got)
 		}
 		manifest, err := projectmanifest.Parse(readSourceFixture(t, candidate, projectmanifest.FileName))

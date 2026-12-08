@@ -26,7 +26,7 @@ type registryReviewNativeFile struct {
 	data     []byte
 }
 
-func loadRegistryReviewNativeInputs(ctx context.Context, root *os.Root) ([]registryReviewNativeFile, error) {
+func loadRegistryReviewNativeInputs(ctx context.Context, root *os.Root, verified bool) ([]registryReviewNativeFile, error) {
 	policy := nativeinput.LoadOptions{Context: ctx}
 	linux, err := linuxbuild.LoadRoot(root, policy)
 	if err != nil {
@@ -46,6 +46,25 @@ func loadRegistryReviewNativeInputs(ctx context.Context, root *os.Root) ([]regis
 	}
 	for _, snapshot := range snapshots {
 		for _, input := range snapshot.Files() {
+			if err := addRegistryReviewNativeFile(files, input); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if verified {
+		closure, err := nativeinput.LoadClosure(root, policy)
+		if err != nil {
+			return nil, err
+		}
+		if windows != nil {
+			if err := closure.ValidateResources(windows.RCInputs); err != nil {
+				return nil, err
+			}
+		}
+		if err := addRegistryReviewNativeFile(files, closure.Manifest); err != nil {
+			return nil, err
+		}
+		for _, input := range closure.Files {
 			if err := addRegistryReviewNativeFile(files, input); err != nil {
 				return nil, err
 			}

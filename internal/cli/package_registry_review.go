@@ -119,9 +119,9 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		return fail(err)
 	}
 	var native []registryReviewNativeFile
-	bindNative := transfer != nil && (transfer.replay == nil || transfer.replay.Schema == registryNativeReviewBundleSchema)
+	bindNative := transfer != nil && (transfer.replay == nil || transfer.replay.Schema != registryReviewBundleSchema)
 	if bindNative {
-		native, err = loadRegistryReviewNativeInputs(ctx, original)
+		native, err = loadRegistryReviewNativeInputs(ctx, original, transfer.verifyNative)
 		if err != nil {
 			return fail(err)
 		}
@@ -200,6 +200,15 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if code := checkLoadedWorkspace(candidate, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
 		return code
 	}
+	if transfer != nil && transfer.verifyNative {
+		options, err := stableNativeTargetOptions(stableNativeOptions{locked: true, verifyNative: true})
+		if err != nil {
+			return fail(err)
+		}
+		if _, code := compileWorkspace(stage.Name(), options, workspaceCompilePolicy{stableDiagnostics: true}, stderr); code != ExitSuccess {
+			return code
+		}
+	}
 	match, err := workspaceloader.NewLockedFileSnapshot(workspace, lockHash).Matches(ctx, nil)
 	if err != nil {
 		return fail(err)
@@ -216,7 +225,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	}
 	nativeEvidence := nativeReviewEvidence(native)
 	if bindNative {
-		current, err := loadRegistryReviewNativeInputs(ctx, original)
+		current, err := loadRegistryReviewNativeInputs(ctx, original, transfer.verifyNative)
 		if err != nil {
 			return fail(err)
 		}

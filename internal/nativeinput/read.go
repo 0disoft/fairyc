@@ -59,6 +59,14 @@ func ContextError(ctx context.Context, err error) error {
 }
 
 func Read(root *os.Root, name string, limit int, policy LoadOptions) (data []byte, err error) {
+	data, err = readBytes(root, name, limit, policy)
+	if err == nil && (!utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0) {
+		return nil, fmt.Errorf("invalid or changed UTF-8 build input %s", name)
+	}
+	return data, err
+}
+
+func readBytes(root *os.Root, name string, limit int, policy LoadOptions) (data []byte, err error) {
 	ctx := policy.Context
 	if err := ContextError(ctx, nil); err != nil {
 		return nil, err
@@ -114,7 +122,7 @@ func Read(root *os.Root, name string, limit int, policy LoadOptions) (data []byt
 	if err = ContextError(ctx, err); err != nil {
 		return nil, fmt.Errorf("read build input %s: %w", name, err)
 	}
-	if len(data) != int(s.Size()) || len(data) > limit || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+	if len(data) != int(s.Size()) || len(data) > limit {
 		return nil, fmt.Errorf("invalid or changed UTF-8 build input %s", name)
 	}
 	after, err := f.Stat()

@@ -23,6 +23,7 @@ type Project struct {
 	Root string
 	Config
 	nativeinput.Snapshot
+	Verified *nativeinput.Closure
 }
 
 func Parse(data []byte) (Config, error) {

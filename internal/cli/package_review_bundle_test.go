@@ -66,18 +66,45 @@ func proveStableNativeReviewTransfer(t *testing.T, runAt func(string, ...string)
 	requireStableReviewReplay(t, runAt(recipient, "review-bundle", "replay", "trust.json", nativeReviewInputPath, receipt.SHA256), receipt, evidence, "")
 	exchange := os.Getenv("FAIRYC_REVIEW_EXCHANGE_DIR")
 	if compiler != "" && exchange != "" {
-		target := filepath.Join(exchange, runtime.GOOS)
-		if err := os.Mkdir(target, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.CopyFS(target, os.DirFS(recipient)); err != nil {
-			t.Fatal(err)
-		}
-		writeWorkspaceFile(t, target, crossHostReviewReceiptPath, stable.stdout)
+		copyCrossHostReview(t, exchange, runtime.GOOS, recipient, stable.stdout, false)
 	}
 }
 
+func copyCrossHostReview(t *testing.T, exchange, host, recipient, receipt string, omitBuild bool) {
+	t.Helper()
+	target := filepath.Join(exchange, host)
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(recipient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if omitBuild && entry.Name() == "build" {
+			continue
+		}
+		if entry.IsDir() {
+			if err := os.CopyFS(filepath.Join(target, entry.Name()), os.DirFS(filepath.Join(recipient, entry.Name()))); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			writeWorkspaceFile(t, target, entry.Name(), string(readSourceFixture(t, recipient, entry.Name())))
+		}
+	}
+	writeWorkspaceFile(t, target, crossHostReviewReceiptPath, receipt)
+}
+
 func TestReleaseInstalledCrossHostReview(t *testing.T) {
+	testReleaseInstalledCrossHostReview(t, "")
+}
+
+func TestReleaseInstalledCrossHostVerifiedReview(t *testing.T) {
+	testReleaseInstalledCrossHostReview(t, "verified-")
+}
+
+func testReleaseInstalledCrossHostReview(t *testing.T, prefix string) {
+	t.Helper()
 	compiler, exchange := os.Getenv("FAIRYC_RELEASE_COMPILER"), os.Getenv("FAIRYC_REVIEW_EXCHANGE_DIR")
 	if compiler == "" || exchange == "" {
 		t.Skip("set FAIRYC_RELEASE_COMPILER and FAIRYC_REVIEW_EXCHANGE_DIR after exporting with both hosts")
@@ -89,7 +116,7 @@ func TestReleaseInstalledCrossHostReview(t *testing.T) {
 		t.Skip("review exchange requires Windows and Linux")
 	}
 	recipient := t.TempDir()
-	if err := os.CopyFS(recipient, os.DirFS(filepath.Join(exchange, peer))); err != nil {
+	if err := os.CopyFS(recipient, os.DirFS(filepath.Join(exchange, prefix+peer))); err != nil {
 		t.Fatal(err)
 	}
 	var receipt registryReviewExportReceipt
@@ -119,7 +146,14 @@ func TestReleaseInstalledCrossHostReview(t *testing.T) {
 	const output = "build/cross-host"
 	result := runAt(recipient, "review-bundle", "replay", "trust.json", nativeReviewInputPath, receipt.SHA256, "--workspace", output)
 	requireStableReviewReplay(t, result, receipt, evidence, output)
-	proveReviewedNativeBuild(t, runAt, filepath.Join(recipient, filepath.FromSlash(output)), evidence.Review.Lock.AfterSHA256, compiler)
+	var flags []string
+	if prefix != "" {
+		if evidence.Schema != registryVerifiedReviewBundleSchema {
+			t.Fatalf("unexpected verified review schema: %s", evidence.Schema)
+		}
+		flags = append(flags, "--verify-native")
+	}
+	proveReviewedNativeBuild(t, runAt, filepath.Join(recipient, filepath.FromSlash(output)), evidence.Review.Lock.AfterSHA256, compiler, flags...)
 	if !bytes.Equal(readSourceFixture(t, recipient, lockfile.FileName), baseline) {
 		t.Fatal("cross-host replay changed the baseline lock")
 	}
