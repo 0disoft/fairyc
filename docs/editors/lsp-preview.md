@@ -28,6 +28,9 @@ terminates the session.
   or its project analysis. Recovery requires full text at a higher version,
   or a close and reopen.
 - Compiler syntax, type, ownership and unsupported-feature diagnostics.
+  Source diagnostic codes, byte spans and human-readable wording come from
+  the same compiler reports used by the CLI. The server maps these spans to
+  UTF-16 positions in the current document version.
   For `E2105` owner moves, the main location marks the move. Clients that
   advertise `textDocument.publishDiagnostics.relatedInformation` also receive
   navigable owner declarations, borrow origins and known last uses from the

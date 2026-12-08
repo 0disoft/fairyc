@@ -67,7 +67,7 @@ func TestCallTypeDiagnosticsMessage(t *testing.T) {
 		{"", "", ""},
 	} {
 		d := semantic.Diagnostic{Code: "E1006", ExpectedType: hir.ParseType(test.expected), ActualType: hir.ParseType(test.actual)}
-		if got, want := semanticDiagnosticMessage(d), semanticDiagnosticSummary("E1006")+test.suffix; got != want {
+		if got, want := d.SourceReport().Message, "incompatible expected and actual types"+test.suffix; got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	}

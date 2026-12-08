@@ -48,7 +48,7 @@ func TestDiagnosticOutputPositionsPreserveFormatting(t *testing.T) {
 	report := buildParseReport("main.fy", &syntax.Tree{Source: contents, Diagnostics: values}, false)
 	for i, value := range values {
 		line, column := bytePosition(contents, value.Span.StartByte)
-		fmt.Fprintf(&want, "main.fy:%d:%d: %s: %s [bytes %d..%d, repair=%s]\n", line, column, value.Code, diagnosticSummary(value), value.Span.StartByte, value.Span.EndByte, value.Repair)
+		fmt.Fprintf(&want, "main.fy:%d:%d: %s: %s [bytes %d..%d, repair=%s]\n", line, column, value.Code, value.SourceReport().Message, value.Span.StartByte, value.Span.EndByte, value.Repair)
 		entry := report.Diagnostics[i]
 		if entry.Line != line || entry.ByteColumn != column || entry.Code != value.Code || entry.Repair != string(value.Repair) || entry.Expected != value.Token {
 			t.Fatalf("JSON report diagnostic changed: %+v", entry)

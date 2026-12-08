@@ -288,7 +288,8 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 			return fmt.Errorf("resolve workspace diagnostic source")
 		}
 		line, column := primary.index.position(value.Primary.StartByte)
-		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayPath(primary.display), line, column, value.Code, semanticDiagnosticMessage(value), value.Primary.StartByte, value.Primary.EndByte); err != nil {
+		report := value.SourceReport()
+		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayPath(primary.display), line, column, report.Code, report.Message, report.Span.StartByte, report.Span.EndByte); err != nil {
 			return err
 		}
 		for _, related := range value.Related {

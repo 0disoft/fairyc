@@ -292,7 +292,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 				}
 				a.repair = singleSyntaxRepair(filename, load.RelativeSourcePath, load.Diagnostics)
 				for _, diag := range load.Diagnostics {
-					a.add(filename, load.Source, diag.Span.StartByte, diag.Span.EndByte, diag.Code, diag.Code)
+					a.addSourceReport(filename, load.Source, diag.SourceReport())
 				}
 			}
 			// Every open file receives an explicit unavailable diagnostic; no stale clean results.
@@ -384,7 +384,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			return a, nil
 		}
 		for _, diag := range parsed.Tree.Diagnostics {
-			a.add(d.Path, d.Text, diag.Span.StartByte, diag.Span.EndByte, diag.Code, diag.Code)
+			a.addSourceReport(d.Path, d.Text, diag.SourceReport())
 		}
 		a.repair = singleSyntaxRepair(d.Path, filepath.Base(d.Path), parsed.Tree.Diagnostics)
 		a.files[sourceKey{0, filepath.Base(d.Path)}] = sourceView{Path: d.Path, Text: d.Text, Module: parsed.AST}
@@ -412,19 +412,15 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		if !ok || f.Path == "" {
 			continue
 		}
-		message := diag.Code
-		if diag.ExpectedType != hir.ParseType("") || diag.ActualType != hir.ParseType("") {
-			message += ": expected " + diag.ExpectedType.String() + ", got " + diag.ActualType.String()
-		}
 		var related []diagnosticRelatedInfo
 		if options.diagnosticRelatedInfo && diag.Code == "E2105" {
 			related = a.borrowMoveRelatedInfo(diag)
 		}
-		a.add(f.Path, f.Text, diag.Primary.StartByte, diag.Primary.EndByte, diag.Code, message, related...)
+		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
 	}
 	for _, u := range a.result.Unsupported {
 		if f, ok := a.file(u.Span); ok && f.Path != "" {
-			a.add(f.Path, f.Text, u.Span.StartByte, u.Span.EndByte, diagnostic.UnsupportedSourceCode, u.Feature)
+			a.addSourceReport(f.Path, f.Text, u.SourceReport())
 		}
 	}
 	for _, diags := range a.diagnostics {
@@ -465,6 +461,10 @@ func (a *analysis) borrowMoveRelatedInfo(diag semantic.Diagnostic) []diagnosticR
 		}
 	}
 	return locations
+}
+
+func (a *analysis) addSourceReport(filename string, text []byte, report diagnostic.SourceReport, related ...diagnosticRelatedInfo) {
+	a.add(filename, text, report.Span.StartByte, report.Span.EndByte, report.Code, report.Message, related...)
 }
 
 func (a *analysis) add(filename string, text []byte, start, end int, code, message string, related ...diagnosticRelatedInfo) {

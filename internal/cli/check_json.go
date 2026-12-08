@@ -66,8 +66,9 @@ func writeCheckJSONSyntax(stdout, stderr io.Writer, sourceRoot, lockState string
 	}
 	diagnostics := make([]checkJSONDiagnostic, 0, len(failure.Diagnostics))
 	for _, value := range failure.Diagnostics {
-		location := checkJSONSourceLocation(root, failure.AbsoluteSourcePath, value.Span, len(failure.Source))
-		diagnostics = append(diagnostics, checkJSONDiagnostic{Code: value.Code, Location: location})
+		report := value.SourceReport()
+		location := checkJSONSourceLocation(root, failure.AbsoluteSourcePath, report.Span, len(failure.Source))
+		diagnostics = append(diagnostics, checkJSONDiagnostic{Code: report.Code, Location: location})
 	}
 	return writeCheckJSON(stdout, stderr, lockState, nil, diagnostics, ExitSourceDiagnostics)
 }
@@ -82,16 +83,18 @@ func writeCheckJSONPackageFailure(stdout, stderr io.Writer, lockState string, er
 }
 
 func writeCheckJSONResult(stdout, stderr io.Writer, workspace workspaceloader.Workspace, lockState string, sourceFiles int, result compiler.Result) int {
-	locate := func(span hir.Span) *checkJSONLocation {
+	locate := func(span hir.Span, bytes diagnostic.Span) *checkJSONLocation {
 		path, size := workspace.DiagnosticLocalSource(span)
-		return checkJSONSourceLocation(workspace.Root, path, diagnostic.Span{StartByte: span.StartByte, EndByte: span.EndByte}, size)
+		return checkJSONSourceLocation(workspace.Root, path, bytes, size)
 	}
 	if values := result.Semantic.Diagnostics; len(values) != 0 {
 		diagnostics := make([]checkJSONDiagnostic, 0, len(values))
 		for _, value := range values {
-			item := checkJSONDiagnostic{Code: value.Code, Location: locate(value.Primary)}
+			report := value.SourceReport()
+			item := checkJSONDiagnostic{Code: report.Code, Location: locate(value.Primary, report.Span)}
 			for _, related := range value.Related {
-				item.Related = append(item.Related, checkJSONRelated{Role: related.Role, Location: locate(related.Span)})
+				span := diagnostic.Span{StartByte: related.Span.StartByte, EndByte: related.Span.EndByte}
+				item.Related = append(item.Related, checkJSONRelated{Role: related.Role, Location: locate(related.Span, span)})
 			}
 			diagnostics = append(diagnostics, item)
 		}
@@ -100,7 +103,8 @@ func writeCheckJSONResult(stdout, stderr io.Writer, workspace workspaceloader.Wo
 	if values := result.Semantic.Unsupported; len(values) != 0 {
 		diagnostics := make([]checkJSONDiagnostic, 0, len(values))
 		for _, value := range values {
-			diagnostics = append(diagnostics, checkJSONDiagnostic{Code: diagnostic.UnsupportedSourceCode, Location: locate(value.Span)})
+			report := value.SourceReport()
+			diagnostics = append(diagnostics, checkJSONDiagnostic{Code: report.Code, Location: locate(value.Span, report.Span)})
 		}
 		return writeCheckJSON(stdout, stderr, lockState, nil, diagnostics, ExitSourceDiagnostics)
 	}
