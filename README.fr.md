@@ -57,7 +57,7 @@ fn i32 main() {
 
 ### Installation
 
-Téléchargez la [version v0.29.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
+Téléchargez la [version v0.31.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
 
 Les binaires précompilés `fairyc` et `fairyc-lsp` ne nécessitent ni Go ni Bun à l'exécution :
 

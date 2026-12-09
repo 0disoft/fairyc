@@ -58,7 +58,7 @@ fn i32 main() {
 ### Install
 
 <!-- published-release:start -->
-Download the [v0.29.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v0.31.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
