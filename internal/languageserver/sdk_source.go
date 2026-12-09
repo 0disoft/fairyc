@@ -23,13 +23,6 @@ func readSDKSource(uri string) (string, bool) {
 	if !ok || len(digest) != 2*sha256.Size {
 		return "", false
 	}
-	text, err := sdkstdlib.ReadSource(relative)
-	if err == nil && sdkSourceURI(relative, text) == uri {
-		return string(text), true
-	}
-	text, err = sdkstdlib.ReadRetainedSource(relative)
-	if err == nil && sdkSourceURI(relative, text) == uri {
-		return string(text), true
-	}
-	return "", false
+	text, ok := sdkstdlib.ReadSourceByDigest(relative, digest)
+	return string(text), ok
 }

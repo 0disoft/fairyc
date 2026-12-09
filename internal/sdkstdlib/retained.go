@@ -1,6 +1,7 @@
 package sdkstdlib
 
 import (
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -8,20 +9,58 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed retained/stage0.87
-var retainedSources embed.FS
+//go:embed sources/std/*.fy sources/optional/std/vec.fy retained/stage0.87
+var bundles embed.FS
 
-const retainedSourceDirectory = "retained/stage0.87"
+const defaultSourceDirectory = "sources"
 
-// ReadRetainedSource returns the exact embedded bytes for source navigation.
-func ReadRetainedSource(relative string) ([]byte, error) {
+type sdkBundle struct {
+	version   string
+	directory string
+}
+
+var bundledSDKs = [...]sdkBundle{
+	{Version, defaultSourceDirectory},
+	{"0.0.0-stage0.87", "retained/stage0.87"},
+}
+
+func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 	if !validSourcePath(relative) {
 		return nil, fs.ErrNotExist
 	}
 	if relative == "std/vec.fy" {
-		return retainedSources.ReadFile(retainedSourceDirectory + "/optional/" + relative)
+		return bundles.ReadFile(bundle.directory + "/optional/" + relative)
 	}
-	return retainedSources.ReadFile(retainedSourceDirectory + "/" + relative)
+	return bundles.ReadFile(bundle.directory + "/" + relative)
+}
+
+func findBundle(version string) (sdkBundle, error) {
+	for _, bundle := range bundledSDKs {
+		if bundle.version == version {
+			return bundle, nil
+		}
+	}
+	return sdkBundle{}, fmt.Errorf("SDK version %q is not bundled with this compiler", version)
+}
+
+// ReadSource returns the exact source bytes from a bundled SDK version.
+func ReadSource(version, relative string) ([]byte, error) {
+	bundle, err := findBundle(version)
+	if err != nil {
+		return nil, err
+	}
+	return bundle.readSource(relative)
+}
+
+// ReadSourceByDigest resolves a source navigation URI against all bundled SDKs.
+func ReadSourceByDigest(relative, digest string) ([]byte, bool) {
+	for _, bundle := range bundledSDKs {
+		text, err := bundle.readSource(relative)
+		if err == nil && fmt.Sprintf("%x", sha256.Sum256(text)) == digest {
+			return text, true
+		}
+	}
+	return nil, false
 }
 
 // Pin identifies the exact source bundle after lockfile validation has checked
@@ -34,23 +73,17 @@ type Pin struct {
 // LoadVersion loads one bundled source revision for the current language and
 // runtime ABI. The caller specifies whether the source graph requires std::vec.
 func LoadVersion(version string, vector bool) (Definition, error) {
-	switch version {
-	case Version:
-		if vector {
-			return LoadVector()
-		}
-		return Load()
-	case "0.0.0-stage0.87":
-		definition, err := loadSources(retainedSources, retainedSourceDirectory)
-		if err != nil || !vector {
-			return definition, err
-		}
-		vectorSource, err := ReadRetainedSource("std/vec.fy")
-		if err != nil {
-			return Definition{}, err
-		}
-		return withVector(definition, vectorSource)
-	default:
-		return Definition{}, fmt.Errorf("SDK version %q is not bundled with this compiler", version)
+	bundle, err := findBundle(version)
+	if err != nil {
+		return Definition{}, err
 	}
+	definition, err := loadSources(bundles, bundle.directory)
+	if err != nil || !vector {
+		return definition, err
+	}
+	vectorSource, err := bundle.readSource("std/vec.fy")
+	if err != nil {
+		return Definition{}, err
+	}
+	return withVector(definition, vectorSource)
 }

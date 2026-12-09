@@ -51,11 +51,11 @@ fn i32 decode() { var u8[1] out = [0]; discard bytes::decode_lower_hex(b"00", re
 		return data
 	}
 	oldLock, newLock := makeLock(oldVersion), makeLock(sdkstdlib.Version)
-	oldSource, err := sdkstdlib.ReadRetainedSource("std/bytes.fy")
+	oldSource, err := sdkstdlib.ReadSource(oldVersion, "std/bytes.fy")
 	if err != nil {
 		t.Fatal(err)
 	}
-	newSource, err := sdkstdlib.ReadSource("std/bytes.fy")
+	newSource, err := sdkstdlib.ReadSource(sdkstdlib.Version, "std/bytes.fy")
 	if err != nil {
 		t.Fatal(err)
 	}

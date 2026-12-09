@@ -2,10 +2,8 @@
 package sdkstdlib
 
 import (
-	"embed"
 	"fmt"
 	"io/fs"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -27,9 +25,6 @@ const (
 	PackagePath      = "@sdk/stdlib"
 )
 
-//go:embed sources/std/*.fy
-var sourceFS embed.FS
-
 type Source struct {
 	Path   string
 	Bytes  []byte
@@ -43,28 +38,17 @@ type Definition struct {
 	SourceIdentity string
 }
 
-// ReadSource serves source text directly from the embedded SDK catalog.
-func ReadSource(relative string) ([]byte, error) {
-	if !validSourcePath(relative) {
-		return nil, fs.ErrNotExist
-	}
-	if relative == "std/vec.fy" {
-		return slices.Clone(vectorSource), nil
-	}
-	return sourceFS.ReadFile("sources/" + relative)
-}
-
 func validSourcePath(relative string) bool {
 	leaf, ok := strings.CutPrefix(relative, "std/")
 	return ok && fs.ValidPath(relative) && !strings.Contains(leaf, "/") && strings.HasSuffix(leaf, ".fy")
 }
 
 func Load() (Definition, error) {
-	return loadSources(sourceFS, "sources")
+	return LoadVersion(Version, false)
 }
 
 var bundledSourceIdentity = sync.OnceValues(func() (string, error) {
-	files, err := readSourceFiles(sourceFS, "sources")
+	files, err := readSourceFiles(bundles, defaultSourceDirectory)
 	if err != nil {
 		return "", err
 	}

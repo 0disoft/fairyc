@@ -45,7 +45,7 @@ fn bool same() { return bytes::equal(b"x", b"x"); }
 			continue
 		}
 		loc := locations[0]
-		exact, err := sdkstdlib.ReadSource("std/bytes.fy")
+		exact, err := sdkstdlib.ReadSource(sdkstdlib.Version, "std/bytes.fy")
 		if err != nil || loc.URI != sdkSourceURI("std/bytes.fy", exact) {
 			t.Fatalf("incorrect SDK URI %+v (%v)", loc, err)
 		}
