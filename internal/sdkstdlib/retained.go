@@ -9,7 +9,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed sources/std/*.fy sources/optional/std/vec.fy retained/stage0.87
+//go:embed sources/std/*.fy sources/optional/std/vec.fy retained/stage0.87 retained/stage0.88
 var bundles embed.FS
 
 const defaultSourceDirectory = "sources"
@@ -21,6 +21,7 @@ type sdkBundle struct {
 
 var bundledSDKs = [...]sdkBundle{
 	{Version, defaultSourceDirectory},
+	{"0.0.0-stage0.88", "retained/stage0.88"},
 	{"0.0.0-stage0.87", "retained/stage0.87"},
 }
 

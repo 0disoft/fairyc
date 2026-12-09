@@ -186,6 +186,25 @@ fn u8 lower_hex_digit(u8 byte) {
     return 16;
 }
 
+fn usize first_invalid_lower_hex_digit(ref u8[] source) {
+    var usize at = 0;
+    while (at < source.len) {
+        if (lower_hex_digit(source[at]) == 16) { return at; }
+        at += 1;
+    }
+    return source.len;
+}
+
+fn void write_valid_lower_hex(ref u8[] source, ref mut u8[] output) {
+    let usize count = source.len / 2;
+    var usize written = 0;
+    while (written < count) {
+        let usize pair = written * 2;
+        output[written] = lower_hex_digit(source[pair]) * 16 + lower_hex_digit(source[pair + 1]);
+        written += 1;
+    }
+}
+
 /// Decodes ASCII [0-9a-f] pairs into output and returns the number of bytes written.
 /// Checks length, capacity, then digits in order. Errors leave all of output unchanged.
 /// InvalidDigit offsets start at zero. Successful calls preserve the unused output suffix.
@@ -193,19 +212,39 @@ pub fn Result<usize, HexDecodeError> decode_lower_hex(ref u8[] source, ref mut u
     if (source.len % 2 != 0) { return .err(.OddLength); }
     let usize count = source.len / 2;
     if (count > output.len) { return .err(.OutputTooSmall); }
-    var usize at = 0;
-    while (at < source.len) {
-        if (lower_hex_digit(source[at]) == 16) {
-            return .err(.InvalidDigit { .offset = at });
-        }
-        at += 1;
-    }
-    var usize written = 0;
-    while (written < count) {
-        let usize pair = written * 2;
-        output[written] = lower_hex_digit(source[pair]) * 16 + lower_hex_digit(source[pair + 1]);
-        written += 1;
-    }
+    let usize invalid = first_invalid_lower_hex_digit(source);
+    if (invalid != source.len) { return .err(.InvalidDigit { .offset = invalid }); }
+    write_valid_lower_hex(source, output);
+    return .ok(count);
+}
+
+/// Reports the first failed precondition or the stable Buffer allocation status.
+pub enum HexAppendError {
+    OddLength;
+    LimitExceeded;
+    InvalidDigit { usize offset; };
+    Allocation { u32 status; };
+}
+
+/// Appends decoded ASCII [0-9a-f] pairs and returns the number of bytes appended.
+/// The limit includes the existing initialized prefix. Every error preserves the Buffer.
+pub fn Result<usize, HexAppendError> append_lower_hex(
+    ref mut Buffer buffer, ref u8[] source, usize maximum_length
+) {
+    if (source.len % 2 != 0) { return .err(.OddLength); }
+    let usize count = source.len / 2;
+    let usize start = len(buffer);
+    if (start > maximum_length || count > maximum_length - start) { return .err(.LimitExceeded); }
+    let usize invalid = first_invalid_lower_hex_digit(source);
+    if (invalid != source.len) { return .err(.InvalidDigit { .offset = invalid }); }
+    if (count == 0) { return .ok(0); }
+    let usize end = start + count;
+    switch (resize_zeroed(buffer, end)) {
+        case .ok(_): {}
+        case .err(error): { return .err(.Allocation { .status = error_status(error) }); }
+    };
+    let ref mut u8[] output = view_mut(buffer);
+    write_valid_lower_hex(source, output[start..end]);
     return .ok(count);
 }
 

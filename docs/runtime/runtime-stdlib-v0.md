@@ -1195,6 +1195,15 @@ suffix of the output view. Empty input succeeds with zero bytes written.
 The decoder uses linear work and constant auxiliary storage, with no heap
 allocation.
 
+SDK `0.0.0-stage0.89` adds
+`std::bytes::append_lower_hex(ref mut Buffer, ref u8[] source, usize maximum_length)`.
+The limit covers the resulting initialized length, including the existing
+prefix. The helper checks odd length, the limit, and the first invalid lowercase
+hex digit before growing the buffer. It reports the digit's zero-based source
+offset or the buffer's allocation status. Any error preserves the prefix,
+length and capacity. Success returns the number of bytes appended. In-limit
+empty input returns zero without growing the buffer.
+
 ## Explicit exclusions
 
 Hidden allocation, infallible heap allocation, generic allocator vtables, public raw realloc, nested

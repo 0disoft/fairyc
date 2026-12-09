@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.0.0-stage0.88" {
+	if Version != "0.0.0-stage0.89" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -278,5 +278,23 @@ func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 		if !stderrScalarFunctions[name] {
 			t.Errorf("std::io::%s is not public", name)
 		}
+	}
+}
+
+func TestRetainedStage088BundleDigests(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		vector bool
+		digest string
+	}{
+		{"core", false, "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb"},
+		{"vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			bundle, err := LoadVersion("0.0.0-stage0.88", test.vector)
+			if err != nil || bundle.Digest.String() != test.digest {
+				t.Fatalf("retained bundle digest = %s, %v; want %s", bundle.Digest, err, test.digest)
+			}
+		})
 	}
 }

@@ -50,8 +50,9 @@ selects the named bundled SDK before package resolution, verifies its source
 digest, and compares the complete resolved graph with the same lock document.
 An unavailable version or different source digest fails without a fallback.
 
-The Go compiler bundles `0.0.0-stage0.88` as its default and retains
-`0.0.0-stage0.87` for `fairyc-language/20` and `fairyc-runtime/0`.
+The Go compiler bundles `0.0.0-stage0.89` as its default and retains
+`0.0.0-stage0.87` and `0.0.0-stage0.88` for `fairyc-language/20` and
+`fairyc-runtime/0`.
 Each version supports the core bundle and the bundle with `std::vec`.
 Production imports determine which bundle must match the lock digest.
 Test-only imports may add the optional module from the same SDK version
