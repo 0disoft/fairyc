@@ -1204,6 +1204,20 @@ offset or the buffer's allocation status. Any error preserves the prefix,
 length and capacity. Success returns the number of bytes appended. In-limit
 empty input returns zero without growing the buffer.
 
+## Bounded file-to-buffer reads
+
+SDK `0.0.0-stage0.89` adds
+`std::fs::read_to_end_limited(ref mut File, ref mut bytes::Buffer, usize maximum)`.
+The limit counts new bytes from the current file position, excluding the initialized
+prefix already in the Buffer. Reads append at most 65,536 bytes at a time. On
+reaching the limit, a one-byte stack read distinguishes exact EOF from excess data,
+including when the limit is zero. An excess byte advances the cursor without being
+appended. Success returns the number of bytes appended. `LimitExceeded` and
+`ReadFailed` report the appended count and preserve that prefix. `ReadFailed`
+also reports the existing File or allocation status through `ReadAppendError`.
+The normal Buffer capacity growth policy still applies. The helper uses the
+existing filesystem effect, file symbols and runtime ABI.
+
 ## Explicit exclusions
 
 Hidden allocation, infallible heap allocation, generic allocator vtables, public raw realloc, nested

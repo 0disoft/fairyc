@@ -181,6 +181,13 @@ mismatched source digests. Native cases build and run the
 development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
 
+SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
+precedence in both native profiles. `TestSDKFileBufferExecution` additionally
+covers bounded reads from the current cursor, zero and exact limits, a
+multi-window read, and the excess-byte and file-error paths. The older SDK
+fixtures remain unchanged and `TestRetainedStage088BundleDigests` checks
+the retained core and vector bundle hashes.
+
 ### Ubuntu 24.04 native toolchain baseline
 
 Provision the [reference native toolchains](docs/abi/linux-toolchain-v0.md#provisioning)

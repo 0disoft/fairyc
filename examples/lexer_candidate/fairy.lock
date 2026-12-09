@@ -3,40 +3,40 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/20",
-  "root": "fypi1-sha256-469f9ee84490d705bc5fb3586e8f0331ceb6b578e64db51a5fd5fa863df7cadf",
+  "root": "fypi1-sha256-7046768b1297a2abe99c8cef66c0ec96b787432663d13f68e95384cf1977018c",
   "packages": [
     {
-      "id": "fypi1-sha256-21f12192258f9777457e8972aef9361d991d9a826185dc0d4209fb58d6bd0834",
+      "id": "fypi1-sha256-42b5cf61a885ba4c6fb2556272d1f33288c558a9ab6cdd9ae76d4e39da901869",
       "role": "standard-library",
       "packageUid": "fairyc.std",
       "sourceKind": "sdk",
       "localPath": "",
       "sdkIdentity": "fairyc-sdk-stdlib/0",
       "runtimeAbi": "fairyc-runtime/0",
-      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-ea4e20830ef40a235713e736b4011beabb7afc13ada1ab8b512b838f07492e9f",
-      "sourceDigest": "fysrc1-sha256-ea4e20830ef40a235713e736b4011beabb7afc13ada1ab8b512b838f07492e9f",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52",
+      "sourceDigest": "fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52",
       "version": "0.0.0-stage0.89",
       "features": []
     },
     {
-      "id": "fypi1-sha256-469f9ee84490d705bc5fb3586e8f0331ceb6b578e64db51a5fd5fa863df7cadf",
+      "id": "fypi1-sha256-7046768b1297a2abe99c8cef66c0ec96b787432663d13f68e95384cf1977018c",
       "role": "root",
       "packageUid": "example.lexer-candidate",
       "sourceKind": "local",
       "localPath": ".",
       "sdkIdentity": "",
       "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-316f01c3ff1ac37f8ccb9f356f8da4989920acfeaa5f5dde54c82e7f81c81ccf",
-      "sourceDigest": "fysrc1-sha256-316f01c3ff1ac37f8ccb9f356f8da4989920acfeaa5f5dde54c82e7f81c81ccf",
+      "sourceIdentity": "fysrc1-sha256-563835610705efc41d80236cb178f9b925dcfeb320203bd30ba2a7a256e2ec4e",
+      "sourceDigest": "fysrc1-sha256-563835610705efc41d80236cb178f9b925dcfeb320203bd30ba2a7a256e2ec4e",
       "version": "0.71.0",
       "features": []
     }
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-469f9ee84490d705bc5fb3586e8f0331ceb6b578e64db51a5fd5fa863df7cadf",
+      "owner": "fypi1-sha256-7046768b1297a2abe99c8cef66c0ec96b787432663d13f68e95384cf1977018c",
       "binding": "stdlib",
-      "target": "fypi1-sha256-21f12192258f9777457e8972aef9361d991d9a826185dc0d4209fb58d6bd0834"
+      "target": "fypi1-sha256-42b5cf61a885ba4c6fb2556272d1f33288c558a9ab6cdd9ae76d4e39da901869"
     }
   ]
 }

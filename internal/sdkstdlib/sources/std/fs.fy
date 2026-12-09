@@ -683,6 +683,44 @@ pub fn Result<usize, ReadAppendError> read_to_end(
     return .ok(total);
 }
 
+/// Describes why a bounded read stopped and how many bytes it appended.
+pub enum ReadToEndLimitedError {
+    LimitExceeded { usize appended; };
+    ReadFailed { ReadAppendError cause; usize appended; };
+}
+
+/// Appends up to maximum new bytes from the current file position.
+/// At the limit, a one-byte read distinguishes EOF from excess input. An excess byte
+/// is consumed from the file but is not appended. Errors retain every completed append.
+@effects(filesystem)
+pub fn Result<usize, ReadToEndLimitedError> read_to_end_limited(
+    ref mut File file, ref mut bytes::Buffer buffer, usize maximum
+) {
+    var usize total = 0;
+    while (total < maximum) {
+        let usize remaining = maximum - total;
+        let usize window = if (remaining < 65536) { remaining } else { 65536 };
+        let usize count = switch (read_append(file, buffer, window)) {
+            case .ok(n): { n }
+            case .err(cause): { return .err(.ReadFailed { .cause = cause, .appended = total }); }
+        };
+        if (count == 0) { return .ok(total); }
+        total += count;
+    }
+    var u8[1] probe = [0];
+    return switch (read(file, ref mut probe)) {
+        case .ok(count): {
+            if (count == 0) { .ok(total) } else { .err(.LimitExceeded { .appended = total }) }
+        }
+        case .err(error): {
+            let ReadAppendError cause = ReadAppendError {
+                .file_status = error.status, .os_code = error.os_code, .allocation_status = 0,
+            };
+            .err(.ReadFailed { .cause = cause, .appended = total })
+        }
+    };
+}
+
 /// Returns the current absolute byte position.
 @effects(filesystem)
 pub fn Result<usize, FileError> position(ref mut File file) {
