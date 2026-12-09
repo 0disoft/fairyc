@@ -1,0 +1,129 @@
+# Fairy C
+
+[English](README.md) | [한국어](README.ko.md) | [Español](README.es.md) | [中文](README.zh.md) | [Français](README.fr.md) | **हिन्दी**
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/fairyc-logo-horizontal-dark-v2.png">
+    <img src="assets/brand/fairyc-logo-horizontal-v1.png" alt="Fairy C — फ़िरोज़ी C पदक पकड़े हुए एक बिल्ली परी" width="540">
+  </picture>
+</p>
+
+Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूटेबल्स और लाइब्रेरीज़ के लिए एक प्रयोगात्मक नेटिव सिस्टम्स प्रोग्रामिंग भाषा है, जहाँ गार्बेज कलेक्टर या भारी रनटाइम के बिना पूर्वानुमेय मेमोरी ओनरशिप और C कॉल लागत का नियंत्रण आवश्यक होता है। वर्तमान `fairyc` कंपाइलर Go में लिखा गया Stage 0 प्रोटोटाइप है जो सत्यापित प्रोग्रामों को C11 में बदलता है और आपके सिस्टम C टूलचेन से नेटिव बाइनरी बनाता है।
+
+[दस्तावेज़](docs-site/src/content/docs/en/index.md) ·
+[भाषा संदर्भ](docs/development/source-of-truth-language-and-backend.md) ·
+[CLI अनुबंध](docs/cli/stable-cli-contract-v0.md) ·
+[रिलीज़](https://github.com/0disoft/fairyc/releases)
+
+## एक नज़र में
+
+- **स्पष्ट संसाधन स्वामित्व (Resource Ownership)**: `resource` प्रकारों में `cleanup { ... }` ब्लॉक होते हैं जो मान के स्कोप से बाहर निकलने पर स्वतः चलते हैं, जिससे मैनुअल `free()` जोड़ों पर निर्भर नहीं रहना पड़ता।
+- **कंपाइल-टाइम बॉरो जाँच**: बिना म्यूटेशन टकराव या डैंगलिंग रेफ़रेंस के रीड-ओनली (`ref T`) या एक्सक्लूसिव म्यूटेबल (`ref mut T`) एक्सेस उधार दें।
+- **जाँचा हुआ अंकगणित और स्पष्ट त्रुटियाँ**: इंटीजर ओवरफ़्लो, शून्य से विभाजन और सीमा से बाहर एक्सेस चुपचाप रैप होने के बजाय ट्रैप करते हैं, तथा `Result<T, E>` के लिए स्पष्ट हैंडलिंग या `?` प्रोपैगेशन आवश्यक है।
+- **स्पष्ट क्षमता टैग**: फ़ंक्शन अपने सिग्नेचर में `@effects(console)` या `@effects(filesystem)` जैसे साइड इफ़ेक्ट घोषित करते हैं।
+- **सीमित C ABI सीमा**: `unsafe extern C fn` से मौजूदा C API को कॉल करें, या `fairyc build-lib` के ज़रिए Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
+
+```c
+module main;
+
+import std::bytes as bytes;
+import std::io as io;
+
+@effects(console)
+fn Result<i32, bytes::BufferError> greet() {
+    var bytes::Buffer buf = bytes::with_capacity(64)?;
+    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
+    let ref u8[] view = bytes::view(ref buf);
+    return switch (io::write_bytes(view)) {
+        case .ok(_): { .ok(0) }
+        case .err(_): { .ok(1) }
+    };
+}
+
+@effects(console)
+fn i32 main() {
+    return switch (greet()) {
+        case .ok(code): { code }
+        case .err(_): { 1 }
+    };
+}
+```
+
+*(नोट: `buf` एक `bytes::Buffer` संसाधन है और `greet()` से रिटर्न होते ही स्वतः साफ हो जाता है।)*
+
+<a id="human-quickstart"></a>
+## त्वरित शुरुआत
+
+### इंस्टॉलेशन
+
+Linux GNU AMD64 या Windows AMD64 के लिए [v0.29.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
+
+प्रीबिल्ट `fairyc` और `fairyc-lsp` बाइनरी को रनटाइम पर Go या Bun की आवश्यकता नहीं होती:
+
+- **Windows (amd64)**: नेटिव कंपाइलेशन और टेस्टिंग के लिए [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* वर्कलोड) इंस्टॉल करें। WSL2 की आवश्यकता नहीं है।
+- **Linux (GNU amd64)**: नेटिव बिल्ड के लिए GCC (अनुशंसित) या Clang इंस्टॉल करें ([Task Manager CLI उदाहरण](examples/task_manager_cli/README.md) देखें)।
+- **सोर्स से बिल्ड**: [Windows कंपाइलर बिल्ड गाइड](DEVELOPMENT.md#building-the-windows-compiler-binary) या [योगदान गाइड](CONTRIBUTING.md) देखें।
+
+होस्ट C टूलचेन की खोज जाँचने के लिए `fairyc doctor` चलाएँ, या [इंस्टॉलेशन स्मोक गाइड](docs/ops/release.md#local-installation-smoke) का पालन करें। सोर्स जाँच (`fairyc check`) बिना C टूलचेन इंस्टॉल किए भी चलती है।
+
+### बनाएँ, जाँचें, टेस्ट करें और चलाएँ
+
+`fairyc new` मौजूदा डायरेक्टरी को ओवरराइट किए बिना एक स्टार्टर पैकेज (`fairy.toml`, `src/main.fy`, `tests/main.fy`, `README.md`, `.gitignore`) बनाता है:
+
+```text
+fairyc new hello-fairy --uid example.hello-fairy
+cd hello-fairy
+fairyc check
+fairyc test
+fairyc run
+```
+
+`fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
+
+## CLI कमांड्स
+
+| कमांड | उद्देश्य |
+| --- | --- |
+| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | नया कंसोल या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
+| `fairyc check [--locked]` | सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट जाँच चलाएँ तथा `fairy.lock` अपडेट करें |
+| `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें |
+| `fairyc run [--release] [--locked] [-- <args...>]` | अस्थायी नेटिव बाइनरी बिल्ड कर चलाएँ और stdin तथा एग्ज़िट कोड फॉरवर्ड करें |
+| `fairyc test [--native] [--release] [--locked]` | सिमैंटिक इंटरप्रेटर में या अलग नेटिव बाइनरी के रूप में टेस्ट चलाएँ |
+| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C कॉलर के लिए स्टैटिक लाइब्रेरी आर्काइव और जनरेटेड हेडर बनाएँ |
+| `fairyc package [--locked] [--json]` | Windows डेस्कटॉप ऐप्स के लिए अनसाइंड पोर्टेबल ZIP बिल्ड और सत्यापित करें |
+| `fairyc explain <code>` | डायग्नोस्टिक कोड का विवरण और सुधार मार्गदर्शन दिखाएँ |
+| `fairyc doctor` / `fairyc targets` | होस्ट C टूलचेन सेटअप और टारगेट सपोर्ट की जाँच करें |
+
+*`fairyc experimental ...` सबकमांड्स अस्थिर कंपाइलर-डेवलपमेंट टूल हैं। शॉर्ट एलियास `fyc` भविष्य के लिए आरक्षित है (`fc` उपयोग नहीं किया जाता)।*
+
+## C इंटरऑपरेबिलिटी और Windows डेस्कटॉप ऐप्स
+
+- **C इंटरऑपरेबिलिटी**: `unsafe extern C fn` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
+- **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `fairyc build --release` और `fairyc package --locked --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC, Windows SDK और Python 3.11+ आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
+
+## बिल्ड फ़ुटप्रिंट
+
+[केवल Fairy `2026-11-03` स्नैपशॉट](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 मॉड्यूल, Windows/amd64 `dev`, कंपाइलर और C टूलचेन को छोड़कर) में, लगातार 20 सोर्स संपादनों के बाद बचे हुए बिल्ड आउटपुट और कैश का कुल आकार **140.5 KiB** (`143,837` बाइट्स) था। क्रॉस-लैंग्वेज तुलना और मापन सीमाओं के लिए [बेंचमार्क पद्धति](docs/benchmarks/README.md) और [फ़ाइल-सर्च CLI बेंचमार्क](docs/benchmarks/file-search/README.md) देखें।
+
+## स्थिति और दस्तावेज़
+
+यह रिपॉज़िटरी सेल्फ़-होस्टेड या प्रोडक्शन कंपाइलर के बजाय Stage 0 Go प्रोटोटाइप कंपाइलर और भाषा अनुबंध होस्ट करती है।
+
+| विषय | दस्तावेज़ |
+| --- | --- |
+| आर्किटेक्चर और भाषा नियम | [ARCHITECTURE.md](ARCHITECTURE.md) · [भाषा और बैकएंड](docs/development/source-of-truth-language-and-backend.md) |
+| दस्तावेज़ और सोर्स-ऑफ़-ट्रुथ इंडेक्स | [docs/README.md](docs/README.md) · [सोर्स ऑफ़ ट्रुथ](docs/development/source-of-truth.md) |
+| CLI अनुबंध और सत्यापन | [स्थिर CLI अनुबंध](docs/cli/stable-cli-contract-v0.md) · [VALIDATION.md](VALIDATION.md) |
+| चरण प्रगति और प्रोटोटाइप उदाहरण | [चरण स्थिति](docs/development/phase-status.md) · [इम्प्लीमेंटेशन स्थिति](docs/development/implementation-status.md) · [प्रोटोटाइप उपयोग](docs/development/prototype-usage.md) |
+| योगदान | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+## बग रिपोर्टिंग और सुरक्षा
+
+बग रिपोर्ट और फ़ीडबैक [GitHub Issues](https://github.com/0disoft/fairyc/issues) में दर्ज करें, जिसमें आपका `fairyc --release-version` (या कमिट हैश), OS और C टूलचेन संस्करण, न्यूनतम पुनरुत्पादनीय स्निपेट, अपेक्षित बनाम वास्तविक व्यवहार और कंपाइलर डायग्नोस्टिक्स शामिल हों।
+
+सार्वजनिक इश्यूज़ में क्रेडेंशियल, गोपनीय सोर्स कोड या सुरक्षा कमज़ोरी का विवरण न डालें; सुरक्षा मुद्दों की रिपोर्ट सीधे मेंटेनर को करें।
+
+## लाइसेंस
+
+प्रोजेक्ट के स्वामित्व वाले घटकों के लिए [Apache-2.0](LICENSE)। दायरे और तृतीय-पक्ष सूचनाओं के लिए [LICENSING.md](LICENSING.md) और [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) देखें।
