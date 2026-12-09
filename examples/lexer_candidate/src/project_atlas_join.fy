@@ -28,10 +28,18 @@ pub fn usize edge_count(ref Graph g){return v::len<Edge>(ref g.edges);}
 pub fn usize max_packages(ref Graph g){return g.max_packages;}
 pub fn usize max_calls(ref Graph g){return g.max_calls;}
 pub fn Edge edge(ref Graph g,usize i){return *v::at<Edge>(ref g.edges,i);}
-fn usize find_package(ref Packages g,ref u8[] value,ref mut usize meter){let n=v::len<current::Ready>(ref g.values);var usize i=0;while(i<n){if(!work::charge(meter,value.len+name(g,i).len+1)){return n;}if(bytes::equal(name(g,i),value)){return i;}i+=1;}return n;}
+fn Result<usize,u32> find_package(ref Packages g,ref u8[] value,ref mut usize meter){
+ let n=v::len<current::Ready>(ref g.values);var usize i=0;
+ while(i<n){
+  let candidate=name(g,i);
+  if(!work::charge(meter,value.len+candidate.len+1)){return .err(3);}
+  if(bytes::equal(candidate,value)){return .ok(i);}
+  i+=1;
+ }
+ return .ok(n);
+}
 fn bool key_equal(ref json::Tree a,usize x,ref json::Tree b,usize y,ref mut usize meter){let names=b"package_instance|module|kind|name";var usize start=0;while(start<names.len){var usize end=start;while(end<names.len && names[end]!=124){end+=1;}let field=names[start..end];let left=wire::string(a,x,field);let right=wire::string(b,y,field);if(!work::charge(meter,left.len+right.len+1) || !bytes::equal(left,right)){return false;}start=end+1;}return true;}
-fn Result<Symbol,u32> lookup(ref Packages g,usize p,ref json::Tree source,usize key,ref mut usize meter){let partition=part(g,p);let token=validate::symbol_for_key(partition,source,key,meter)?;return if(token<json::count(validate::tree(partition))){.ok(Symbol{.package=p,.token})}else{.err(9)};}
-pub fn Result<Symbol,u32> resolve(ref Graph g,ref u8[] package_instance,ref u8[] symbol,ref mut usize meter){let p=find_package(ref g.packages,package_instance,meter);if(p==package_count(g)){return .err(9);}let partition=partition(g,p);let t=validate::tree(partition);var usize i=0;while(i<validate::symbol_count(partition)){let s=validate::symbol(partition,i);if(!work::charge(meter,symbol.len+256)){return .err(3);}if(bytes::equal(wire::string(t,s,b"visible"),symbol) || bytes::equal(wire::string(t,s,b"full"),symbol)){return .ok(Symbol{.package=p,.token=s});}i+=1;}return .err(9);}
+pub fn Result<Symbol,u32> resolve(ref Graph g,ref u8[] package_instance,ref u8[] symbol,ref mut usize meter){let p=find_package(ref g.packages,package_instance,meter)?;if(p==package_count(g)){return .err(9);}let partition=partition(g,p);let t=validate::tree(partition);var usize i=0;while(i<validate::symbol_count(partition)){let s=validate::symbol(partition,i);if(!work::charge(meter,symbol.len+256)){return .err(3);}if(bytes::equal(wire::string(t,s,b"visible"),symbol) || bytes::equal(wire::string(t,s,b"full"),symbol)){return .ok(Symbol{.package=p,.token=s});}i+=1;}return .err(9);}
 pub fn ref u8[] source_specialization(ref Graph g,Edge edge){let p=partition(g,edge.source.package);return wire::string(validate::tree(p),edge.source_implementation,b"id");}
 pub fn ref u8[] specialization(ref Graph g,usize package,usize token){
  let p=partition(g,package);
@@ -67,11 +75,16 @@ fn Result<bool,u32> append_calls(ref Packages g,usize p,usize token,usize body,u
  let row=part(g,p);let t=validate::tree(row);let calls=model::rows(t,wire::field(t,body,b"calls"),65536,meter)?;var usize c=0;
  while(c<v::len<usize>(ref calls)){let call=*v::at<usize>(ref calls,c);
   if(bytes::equal(wire::string(t,call,b"target_kind"),b"resolved")){
-   if(v::len<Edge>(edges)>=maximum){return .err(9);}let key=wire::field(t,call,b"target");let q=find_package(g,wire::string(t,key,b"package_instance"),meter);if(q==v::len<current::Ready>(ref g.values)){return .err(9);}
-   let target=lookup(g,q,t,key,meter)?;let target_part=part(g,q);let target_tree=validate::tree(target_part);let target_key=wire::field(target_tree,target.token,b"declaration");let decl=validate::declaration(target_part,target_key,meter);
+   if(v::len<Edge>(edges)>=maximum){return .err(9);}let key=wire::field(t,call,b"target");let q=find_package(g,wire::string(t,key,b"package_instance"),meter)?;if(q==v::len<current::Ready>(ref g.values)){return .err(9);}
+   let target_part=part(g,q);let target_tree=validate::tree(target_part);
+   let matched=validate::match_declaration(target_part,t,key,meter)?;
+   if(matched.symbol>=json::count(target_tree)){return .err(9);}
+   let target=Symbol{.package=q,.token=matched.symbol};
+   let decl=matched.declaration;let target_key=wire::field(target_tree,decl,b"key");
    if(p!=q && !wire::boolean(target_tree,decl,b"public")){return .err(9);}
    let id=wire::string(t,call,b"specialization");var usize target_implementation=0;
-   if(id.len>0){target_implementation=implementation(target_part,id,meter)?;if(model::keys(target_tree,wire::field(target_tree,target_implementation,b"declaration"),target_key,meter)!=0){return .err(9);}}
+   if(id.len>0){target_implementation=implementation(target_part,id,meter)?;let order=model::keys(target_tree,wire::field(target_tree,target_implementation,b"declaration"),target_key,meter);
+    if(order==2){return .err(3);}if(order!=0){return .err(9);}}
    else if(wire::count(target_tree,wire::field(target_tree,decl,b"type_parameters"))>0){return .err(9);}
    let edge=Edge{.source=Symbol{.package=p,.token},.target,.source_implementation,.target_implementation,.call,.resource_body};if(!v::push<Edge>(edges,edge).is_ok){return .err(2);}
   }c+=1;
@@ -86,7 +99,7 @@ pub fn Result<Graph,u32> join(v::Vec<current::Ready> packages,usize max_packages
  var bool partial=false;var usize ordered=0;
  while(ordered<n){p=*v::at<usize>(ref order,ordered);let row=part(ref g,p);let t=validate::tree(row);let h=validate::header(row);if(validate::version(row)!=validate::version(part(ref g,0))){return .err(9);}
  let refs=model::rows(t,wire::field(t,h,b"package_references"),33,meter)?;var usize r=0;
- while(r<v::len<usize>(ref refs)){let row=*v::at<usize>(ref refs,r);let q=find_package(ref g,wire::string(t,row,b"instance"),meter);if(q==n){return .err(9);}let target=part(ref g,q);let target_tree=validate::tree(target);let target_header=validate::header(target);if(!work::charge(meter,wire::string(t,row,b"uid").len+wire::string(target_tree,target_header,b"package_uid").len+256)){return .err(3);}if(!bytes::equal(wire::string(t,row,b"uid"),wire::string(target_tree,target_header,b"package_uid")) || !bytes::equal(wire::string(t,row,b"coordinate"),wire::string(target_tree,target_header,b"package_coordinate"))){return .err(9);}r+=1;}
+ while(r<v::len<usize>(ref refs)){let row=*v::at<usize>(ref refs,r);let q=find_package(ref g,wire::string(t,row,b"instance"),meter)?;if(q==n){return .err(9);}let target=part(ref g,q);let target_tree=validate::tree(target);let target_header=validate::header(target);if(!work::charge(meter,wire::string(t,row,b"uid").len+wire::string(target_tree,target_header,b"package_uid").len+256)){return .err(3);}if(!bytes::equal(wire::string(t,row,b"uid"),wire::string(target_tree,target_header,b"package_uid")) || !bytes::equal(wire::string(t,row,b"coordinate"),wire::string(target_tree,target_header,b"package_coordinate"))){return .err(9);}r+=1;}
  if(!bytes::equal(wire::string(t,h,b"generation_status"),b"exact") || wire::count(t,wire::field(t,h,b"omissions"))!=0){partial=true;}
  r=0;while(r<validate::completeness_count(row)){let c=validate::completeness(row,r);if(!work::charge(meter,1)){return .err(3);}if((bytes::equal(wire::string(t,c,b"relation"),b"calls") || validate::version(row)==3 && (bytes::equal(wire::string(t,c,b"relation"),b"generic-specializations") || bytes::equal(wire::string(t,c,b"relation"),b"generic-template-bodies"))) && (!bytes::equal(wire::string(t,c,b"status"),b"exact") || wire::integer(t,c,b"unknown")!=0 || wire::integer(t,c,b"external")!=0)){partial=true;}r+=1;}
  let groups=index_specializations(row,meter)?;var usize s=0;while(s<validate::symbol_count(row)){let token=validate::symbol(row,s);let key=wire::field(t,token,b"declaration");

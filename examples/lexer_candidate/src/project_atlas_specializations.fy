@@ -73,10 +73,10 @@ pub fn bool records(ref json::Tree t,usize h,ref v::Vec<usize> declarations,ref 
   if(wire::string(t,h,b"generic_interface_hash").len==0 || !bytes::equal(wire::string(t,bodies,b"status"),b"unavailable") || wire::integer(t,bodies,b"unknown")<templates || !bytes::equal(wire::string(t,concrete,b"status"),b"exact") || wire::integer(t,concrete,b"resolved")<v::len<usize>(records)){return false;}
  }return true;
 }
-pub fn bool calls(ref json::Tree t,usize h,usize body,ref v::Vec<usize> declarations,ref v::Vec<usize> records,ref mut usize meter){
+pub fn bool calls(ref json::Tree t,usize h,usize body,ref v::Vec<usize> records,ref mut usize meter){
  let calls=switch(model::rows(t,wire::field(t,body,b"calls"),65536,meter)){case .ok(p):{p}case .err(_):{return false;}};var usize i=0;
  while(i<v::len<usize>(ref calls)){let call=*v::at<usize>(ref calls,i);let id=wire::string(t,call,b"specialization");let target=wire::field(t,call,b"target");let local=model::eq(t,h,target,b"package_instance");
   if(id.len>0){if(!wire::hex(id,b"g0_",64,false) || !bytes::equal(wire::string(t,call,b"target_kind"),b"resolved")){return false;}if(local){let r=model::find(t,records,b"id",id,meter);if(r==json::count(t) || model::keys(t,wire::field(t,r,b"declaration"),target,meter)!=0){return false;}}}
-  else if(local){let decl=model::find_key(t,declarations,b"key",target,meter);if(decl<json::count(t) && wire::count(t,wire::field(t,decl,b"type_parameters"))>0){return false;}}i+=1;
+  i+=1;
  }return true;
 }

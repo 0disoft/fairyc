@@ -21,7 +21,17 @@ pub fn usize symbol_declaration(ref Partition p,usize n){return *v::at<usize>(re
 pub fn usize symbol_function(ref Partition p,usize n){let at=*v::at<usize>(ref p.symbol_declarations,n);let token=*v::at<usize>(ref p.declaration_functions,at);return if(token==0){json::count(tree(p))}else{token};}
 pub fn usize declaration(ref Partition p,usize key,ref mut usize meter){return model::find_key(tree(p),ref p.declarations,b"key",key,meter);}
 pub fn Result<usize,u32> declaration_index(ref Partition p,usize key,ref mut usize meter){return model::lookup_key(tree(p),ref p.declarations,b"key",tree(p),key,meter);}
-pub fn Result<usize,u32> symbol_for_key(ref Partition p,ref json::Tree source,usize key,ref mut usize meter){let at=model::lookup_key(tree(p),ref p.declarations,b"key",source,key,meter)?;return .ok(if(at<v::len<usize>(ref p.declarations)){*v::at<usize>(ref p.declaration_symbols,at)}else{json::count(tree(p))});}
+pub struct DeclarationMatch{usize symbol;usize declaration;}
+pub fn Result<DeclarationMatch,u32> match_declaration(ref Partition p,ref json::Tree source,usize key,ref mut usize meter){
+ let at=model::lookup_key(tree(p),ref p.declarations,b"key",source,key,meter)?;
+ if(at==v::len<usize>(ref p.declarations)){
+  let missing=json::count(tree(p));return .ok(DeclarationMatch{.symbol=missing,.declaration=missing});
+ }
+ return .ok(DeclarationMatch{.symbol=*v::at<usize>(ref p.declaration_symbols,at),.declaration=*v::at<usize>(ref p.declarations,at)});
+}
+pub fn Result<usize,u32> symbol_for_key(ref Partition p,ref json::Tree source,usize key,ref mut usize meter){
+ let found=match_declaration(p,source,key,meter)?;return .ok(found.symbol);
+}
 pub fn Result<usize,u32> function_for_key(ref Partition p,usize key,ref mut usize meter){let at=model::lookup_key(tree(p),ref p.functions,b"function",tree(p),key,meter)?;return .ok(if(at<v::len<usize>(ref p.functions)){*v::at<usize>(ref p.functions,at)}else{json::count(tree(p))});}
 // Both tables have already passed exact key ordering and body validation.
 // Merge once to prove required coverage and retain the same checked association.
@@ -77,7 +87,7 @@ fn bool declaration_valid(ref json::Tree t,usize at,ref u8[] instance,ref v::Vec
  if(!generics && wire::field(t,at,b"type_parameters")<json::count(t)){return false;}
  let usize arity=if(generics){switch(binders::validate(t,at,meter)){case .ok(p):{p}case .err(_):{return false;}}}else{0};
  let key=wire::field(t,at,b"key");if(arity>0 && !aggregates && !equal(t,key,b"kind",b"function")){return false;}
- if(!equal(t,key,b"package_instance",instance) || !model::kind(wire::string(t,key,b"kind")) || !model::qualified(wire::string(t,key,b"name")) || model::find(t,modules,b"path",wire::string(t,key,b"module"),meter)==json::count(t) || !equal(t,at,b"provenance",b"compiler-declared") || !model::span(t,wire::field(t,at,b"span"),instance,files,meter) || !model::bound_type(t,wire::field(t,at,b"type"),0,arity,aggregates,meter)){return false;}
+ if(!equal(t,key,b"package_instance",instance) || !model::kind(wire::string(t,key,b"kind")) || !model::qualified(wire::string(t,key,b"name")) || model::find_ordered(t,modules,b"path",wire::string(t,key,b"module"),meter)==json::count(t) || !equal(t,at,b"provenance",b"compiler-declared") || !model::span(t,wire::field(t,at,b"span"),instance,files,meter) || !model::bound_type(t,wire::field(t,at,b"type"),0,arity,aggregates,meter)){return false;}
  let owner=wire::field(t,at,b"owner");if(json::token(t,owner).kind!=11 && !model::bound_type(t,owner,0,0,aggregates,meter)){return false;}
  let usize field_arity=if(aggregates){arity}else{0};
  if(!model::sorted(t,wire::field(t,at,b"effects"),meter) || !model::sorted(t,wire::field(t,at,b"drop_effects"),meter) || !fields_valid(t,wire::field(t,at,b"fields"),instance,files,field_arity,aggregates,meter)){return false;}
@@ -86,15 +96,20 @@ fn bool declaration_valid(ref json::Tree t,usize at,ref u8[] instance,ref v::Vec
 }
 fn bool spans_valid(ref json::Tree t,usize at,ref u8[] instance,ref v::Vec<usize> files,ref mut usize meter){let rows=switch(model::rows(t,at,4096,meter)){case .ok(p):{p}case .err(_):{return false;}};var usize i=0;while(i<v::len<usize>(ref rows)){let r=*v::at<usize>(ref rows,i);if(!model::span(t,r,instance,files,meter) || i>0 && model::spans(t,*v::at<usize>(ref rows,i-1),r,meter)>=0){return false;}i+=1;}return true;}
 fn bool function_valid(ref json::Tree t,usize h,usize at,ref u8[] instance,ref v::Vec<usize> files,ref v::Vec<usize> declarations,bool generics,bool specialized,bool resource_body,ref mut usize meter){
- let key=wire::field(t,at,b"function");if(!equal(t,key,b"package_instance",instance) || !equal(t,key,b"kind",if(resource_body){b"resource"}else{b"function"}) || model::find_key(t,declarations,b"key",key,meter)==json::count(t) || !equal(t,at,b"provenance",b"compiler-observed") || !model::sorted(t,wire::field(t,at,b"trap_categories"),meter)){return false;}
- let decl=model::find_key(t,declarations,b"key",key,meter);if(!specialized && wire::field(t,decl,b"type_parameters")<json::count(t)){return false;}
+ let key=wire::field(t,at,b"function");if(!equal(t,key,b"package_instance",instance) || !equal(t,key,b"kind",if(resource_body){b"resource"}else{b"function"}) || !equal(t,at,b"provenance",b"compiler-observed") || !model::sorted(t,wire::field(t,at,b"trap_categories"),meter)){return false;}
+ let decl=model::find_key(t,declarations,b"key",key,meter);if(decl==json::count(t) || !specialized && wire::field(t,decl,b"type_parameters")<json::count(t)){return false;}
  let refs=switch(model::rows(t,wire::field(t,h,b"package_references"),33,meter)){case .ok(p):{p}case .err(_):{return false;}};
  let calls=switch(model::rows(t,wire::field(t,at,b"calls"),65536,meter)){case .ok(p):{p}case .err(_):{return false;}};var usize i=0;
  while(i<v::len<usize>(ref calls)){let call=*v::at<usize>(ref calls,i);if(!generics && wire::field(t,call,b"specialization")<json::count(t)){return false;}let target=wire::field(t,call,b"target");let span=wire::field(t,call,b"span");if(!model::span(t,span,instance,files,meter) || !wire::hex(wire::string(t,target,b"package_instance"),b"fypi1-sha256-",64,false) || !model::qualified(wire::string(t,target,b"module")) || !model::qualified(wire::string(t,target,b"name")) || !model::kind(wire::string(t,target,b"kind")) || model::find(t,ref refs,b"instance",wire::string(t,target,b"package_instance"),meter)==json::count(t)){return false;}
  if(i>0){let previous=*v::at<usize>(ref calls,i-1);let order=model::spans(t,wire::field(t,previous,b"span"),span,meter);let keys=model::keys(t,wire::field(t,previous,b"target"),target,meter);if(order>0 || order==0 && (keys>0 || keys==0 && !model::before(wire::string(t,previous,b"specialization"),wire::string(t,call,b"specialization")))){return false;}}
- if(equal(t,call,b"target_kind",b"resolved")){if(!equal(t,call,b"certainty",b"exact") || wire::string(t,call,b"abi").len!=0 || wire::string(t,call,b"link_name").len!=0 || !equal(t,target,b"kind",b"function")){return false;}if(equal(t,target,b"package_instance",instance) && model::find_key(t,declarations,b"key",target,meter)==json::count(t)){return false;}}
- else if(equal(t,call,b"target_kind",b"external")){if(!equal(t,call,b"certainty",b"opaque") || !model::text(wire::string(t,call,b"abi")) || !model::text(wire::string(t,call,b"link_name")) || !equal(t,target,b"package_instance",instance) || !equal(t,target,b"kind",b"foreign-function") || model::find_key(t,declarations,b"key",target,meter)==json::count(t)){return false;}}
- else{return false;}i+=1;
+ if(equal(t,call,b"target_kind",b"resolved")){if(!equal(t,call,b"certainty",b"exact") || wire::string(t,call,b"abi").len!=0 || wire::string(t,call,b"link_name").len!=0 || !equal(t,target,b"kind",b"function")){return false;}}
+ else if(equal(t,call,b"target_kind",b"external")){if(!equal(t,call,b"certainty",b"opaque") || !model::text(wire::string(t,call,b"abi")) || !model::text(wire::string(t,call,b"link_name")) || !equal(t,target,b"package_instance",instance) || !equal(t,target,b"kind",b"foreign-function")){return false;}}
+ else{return false;}
+ if(equal(t,target,b"package_instance",instance)){
+  let target_decl=model::find_key(t,declarations,b"key",target,meter);
+  if(target_decl==json::count(t) || generics && wire::string(t,call,b"specialization").len==0 && wire::count(t,wire::field(t,target_decl,b"type_parameters"))>0){return false;}
+ }
+ i+=1;
  }
  if(!spans_valid(t,wire::field(t,at,b"unsafe_sites"),instance,files,meter)){return false;}
  if(!spans_valid(t,wire::field(t,at,b"move_sites"),instance,files,meter)){return false;}
@@ -131,7 +146,7 @@ fn Result<Partition,u32> partition(wire::Document document,bool generics,ref mut
  var usize token=0;while(token<json::count(t)){if(json::value(t,token).len>4096){return .err(3);}token+=1;}
  let instance=wire::string(t,h,b"package_instance");var usize i=0;
  while(i<v::len<usize>(ref files)){let r=*v::at<usize>(ref files,i);if(!equal(t,r,b"package_instance",instance) || !wire::hex(wire::string(t,r,b"digest"),b"fyfile1-sha256-",64,true) || !wire::hex(wire::string(t,r,b"line_map"),b"fylm1-sha256-",64,true) || !equal(t,r,b"kind",b"source") && !equal(t,r,b"kind",b"test") || i>0 && !model::before(wire::string(t,*v::at<usize>(ref files,i-1),b"path"),wire::string(t,r,b"path"))){return .err(7);}i+=1;}
- i=0;while(i<v::len<usize>(ref modules)){let r=*v::at<usize>(ref modules,i);if(!equal(t,r,b"package_instance",instance) || !model::module_path(wire::string(t,r,b"source"),wire::string(t,r,b"path")) || model::find(t,ref files,b"path",wire::string(t,r,b"source"),meter)==json::count(t) || i>0 && !model::before(wire::string(t,*v::at<usize>(ref modules,i-1),b"path"),wire::string(t,r,b"path"))){return .err(7);}var usize j=0;while(j<i){if(!work::charge(meter,wire::string(t,r,b"source").len+wire::string(t,*v::at<usize>(ref modules,j),b"source").len+1) || model::eq(t,r,*v::at<usize>(ref modules,j),b"source")){return .err(7);}j+=1;}i+=1;}
+ i=0;while(i<v::len<usize>(ref modules)){let r=*v::at<usize>(ref modules,i);if(!equal(t,r,b"package_instance",instance) || !model::module_path(wire::string(t,r,b"source"),wire::string(t,r,b"path")) || model::find_ordered(t,ref files,b"path",wire::string(t,r,b"source"),meter)==json::count(t) || i>0 && !model::before(wire::string(t,*v::at<usize>(ref modules,i-1),b"path"),wire::string(t,r,b"path"))){return .err(7);}var usize j=0;while(j<i){if(!work::charge(meter,wire::string(t,r,b"source").len+wire::string(t,*v::at<usize>(ref modules,j),b"source").len+1) || model::eq(t,r,*v::at<usize>(ref modules,j),b"source")){return .err(7);}j+=1;}i+=1;}
  i=0;while(i<v::len<usize>(ref declarations)){let r=*v::at<usize>(ref declarations,i);if(!declaration_valid(t,r,instance,ref files,ref modules,generics,generics && wire::version(ref document)==3,meter) || i>0 && model::keys(t,wire::field(t,*v::at<usize>(ref declarations,i-1),b"key"),wire::field(t,r,b"key"),meter)>=0){return .err(7);}i+=1;}
  var symbol_declarations=v::empty<usize>();var seen=v::empty<usize>();i=0;while(i<v::len<usize>(ref declarations)){if(!work::charge(meter,1)){return .err(3);}if(!v::push<usize>(ref mut seen,0).is_ok){return .err(2);}i+=1;}
  i=0;while(i<v::len<usize>(ref ids)){let r=*v::at<usize>(ref ids,i);let position=model::key_position(t,ref declarations,b"key",wire::field(t,r,b"declaration"),meter);if(position==v::len<usize>(ref declarations)){return .err(7);}let decl=*v::at<usize>(ref declarations,position);
@@ -142,14 +157,14 @@ fn Result<Partition,u32> partition(wire::Document document,bool generics,ref mut
   if(!work::charge(meter,1)){return .err(3);}if(!v::push<usize>(ref mut symbol_declarations,position).is_ok){return .err(2);}{let slot=v::at_mut<usize>(ref mut seen,position);*slot=r;}i+=1;
  }
  var usize total=0;i=0;while(i<v::len<usize>(ref functions)){let r=*v::at<usize>(ref functions,i);if(!function_valid(t,h,r,instance,ref files,ref declarations,generics,false,false,meter) || i>0 && model::keys(t,wire::field(t,*v::at<usize>(ref functions,i-1),b"function"),wire::field(t,r,b"function"),meter)>=0){return .err(7);}
- total+=relation_count(t,r);if(generics && !generic::calls(t,h,r,ref declarations,ref specs,meter)){return .err(7);}
+ total+=relation_count(t,r);if(generics && !generic::calls(t,h,r,ref specs,meter)){return .err(7);}
  i+=1;}
  let declaration_functions=required_functions(t,ref declarations,ref functions,meter)?;
  if(generics){
   if(!generic::records(t,h,ref declarations,ref specs,ref complete,meter)){return .err(7);}i=0;
   while(i<v::len<usize>(ref specs)){let spec=*v::at<usize>(ref specs,i);let names=b"function|cleanup";var usize start=0;
    while(start<names.len){var usize end=start;while(end<names.len && names[end]!=124){end+=1;}let body=wire::field(t,spec,names[start..end]);
-    if(body<json::count(t)){if(!function_valid(t,h,body,instance,ref files,ref declarations,true,true,start>0,meter) || !generic::calls(t,h,body,ref declarations,ref specs,meter)){return .err(7);}total+=relation_count(t,body);}start=end+1;
+    if(body<json::count(t)){if(!function_valid(t,h,body,instance,ref files,ref declarations,true,true,start>0,meter) || !generic::calls(t,h,body,ref specs,meter)){return .err(7);}total+=relation_count(t,body);}start=end+1;
    }i+=1;
   }
  }
