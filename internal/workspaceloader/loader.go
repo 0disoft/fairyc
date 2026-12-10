@@ -411,32 +411,15 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 		if err != nil {
 			return Package{}, &LoadError{Reason: ReasonSourceRoot, Path: portablePath(packagePath, sourceRoot, absolute), Cause: err, Detail: err.Error()}
 		}
-		budget.bytes += int64(len(contents))
-		if budget.bytes > MaxSourceBytes {
-			return Package{}, &LoadError{Reason: ReasonSourceLimit, Detail: fmt.Sprintf("workspace exceeds %d source bytes", MaxSourceBytes)}
-		}
-		analysis, err := budget.syntax.analyze(absolute, relative, contents)
-		if err != nil {
-			return Package{}, &LoadError{Reason: ReasonSourceSyntax, Path: portablePath(packagePath, sourceRoot, absolute), Cause: err, Detail: err.Error()}
-		}
-		if analysis.AST == nil || len(analysis.Tree.Diagnostics) != 0 {
-			return Package{}, &LoadError{
-				Reason: ReasonSourceSyntax, Path: portablePath(packagePath, sourceRoot, absolute),
-				Detail: fmt.Sprintf("parser diagnostics: %+v", analysis.Tree.Diagnostics),
-				Source: slices.Clone(contents), Diagnostics: slices.Clone(analysis.Tree.Diagnostics),
-				AbsoluteSourcePath: absolute, RelativeSourcePath: relative,
+		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: relative, Bytes: contents}, absolute, modulePaths)
+		if loadErr != nil {
+			if loadErr.Reason == ReasonSourceSyntax {
+				loadErr.Path = portablePath(packagePath, sourceRoot, absolute)
 			}
+			return Package{}, loadErr
 		}
-		if previous, duplicate := modulePaths[analysis.AST.Path]; duplicate {
-			return Package{}, &LoadError{Reason: ReasonDuplicateModule, Path: analysis.AST.Path, Detail: fmt.Sprintf("declared by %q and %q", previous, relative)}
-		}
-		modulePaths[analysis.AST.Path] = relative
-		imports := make([]string, len(analysis.AST.Imports))
-		for index, imported := range analysis.AST.Imports {
-			imports[index] = imported.Path
-		}
-		modules = append(modules, packagegraph.Module{Path: analysis.AST.Path, Imports: imports})
-		sources = append(sources, SourceFile{Path: relative, Bytes: slices.Clone(contents), Module: analysis.AST})
+		sources = append(sources, file)
+		modules = append(modules, module)
 		digestFiles = append(digestFiles, packagecontent.File{Path: relative, Bytes: contents})
 	}
 	slices.SortFunc(modules, func(left, right packagegraph.Module) int { return strings.Compare(left.Path, right.Path) })

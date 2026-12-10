@@ -12,7 +12,6 @@ import (
 
 	"github.com/0disoft/fairyc/internal/directoryscan"
 	"github.com/0disoft/fairyc/internal/durablefile"
-	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagegraph"
 	"github.com/0disoft/fairyc/internal/source"
@@ -249,31 +248,12 @@ func loadTestSources(testRoot string, budget *limits) ([]SourceFile, []packagegr
 		if err != nil {
 			return nil, nil, &LoadError{Reason: ReasonTestSourceRoot, Path: virtualPath, Cause: err, Detail: err.Error()}
 		}
-		budget.bytes += int64(len(contents))
-		if budget.bytes > MaxSourceBytes {
-			return nil, nil, &LoadError{Reason: ReasonSourceLimit, Detail: fmt.Sprintf("workspace exceeds %d source bytes", MaxSourceBytes)}
+		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: virtualPath, Bytes: contents, Test: true}, "", modulePaths)
+		if loadErr != nil {
+			return nil, nil, loadErr
 		}
-		analysis, err := frontend.AnalyzeSyntax(source.NewFile(virtualPath, contents), source.DefaultLimits())
-		if err != nil {
-			return nil, nil, &LoadError{Reason: ReasonSourceSyntax, Path: virtualPath, Cause: err, Detail: err.Error()}
-		}
-		if analysis.AST == nil || len(analysis.Tree.Diagnostics) != 0 {
-			return nil, nil, &LoadError{
-				Reason: ReasonSourceSyntax, Path: virtualPath,
-				Detail: fmt.Sprintf("parser diagnostics: %+v", analysis.Tree.Diagnostics),
-				Source: slices.Clone(contents), Diagnostics: slices.Clone(analysis.Tree.Diagnostics),
-			}
-		}
-		if previous, duplicate := modulePaths[analysis.AST.Path]; duplicate {
-			return nil, nil, &LoadError{Reason: ReasonDuplicateModule, Path: analysis.AST.Path, Detail: fmt.Sprintf("declared by %q and %q", previous, virtualPath)}
-		}
-		modulePaths[analysis.AST.Path] = virtualPath
-		imports := make([]string, len(analysis.AST.Imports))
-		for index, imported := range analysis.AST.Imports {
-			imports[index] = imported.Path
-		}
-		sources = append(sources, SourceFile{Path: virtualPath, Bytes: slices.Clone(contents), Module: analysis.AST, Test: true})
-		modules = append(modules, packagegraph.Module{Path: analysis.AST.Path, Imports: imports})
+		sources = append(sources, file)
+		modules = append(modules, module)
 	}
 	return sources, modules, nil
 }
