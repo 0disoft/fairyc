@@ -19,10 +19,17 @@ static int task_save_temp(HANDLE h) {
 static void task_save_checkpoint(void) {
  fputc('R',stdout); fflush(stdout); for (;;) Sleep(1000);
 }
+static HANDLE task_save_create(LPCWSTR name,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES security,DWORD disposition,DWORD attributes,HANDLE template_file) {
+ size_t length=wcslen(name);
+ if(disposition==CREATE_NEW&&length>=4&&!wcscmp(name+length-4,L".tmp")&&task_save_mode("create-full")) {
+  SetLastError(ERROR_DISK_FULL);return INVALID_HANDLE_VALUE;
+ }
+ return CreateFileW(name,access,share,security,disposition,attributes,template_file);
+}
 static BOOL task_save_write(HANDLE h,LPCVOID b,DWORD n,LPDWORD done,LPOVERLAPPED o) {
  if (task_save_temp(h)) {
   if(task_save_mode("first-write-full")){*done=0;SetLastError(ERROR_DISK_FULL);return FALSE;}
-  if(task_save_mode("partial-full")||task_save_mode("during-write")) {
+  if(task_save_mode("partial-full")||task_save_mode("partial-full-close")||task_save_mode("during-write")) {
    if(task_save_calls++==0)return WriteFile(h,b,n<2?n:2,done,o);
    if(task_save_mode("during-write"))task_save_checkpoint();
    *done=0;SetLastError(ERROR_DISK_FULL);return FALSE;
@@ -37,7 +44,7 @@ static BOOL task_save_sync(HANDLE h) {
  return result;
 }
 static BOOL task_save_close(HANDLE h) {
- int fail=task_save_temp(h)&&task_save_mode("close-failure");
+ int fail=task_save_temp(h)&&(task_save_mode("close-failure")||task_save_mode("partial-full-close"));
  BOOL result=CloseHandle(h);
  if(fail){SetLastError(ERROR_WRITE_FAULT);return FALSE;}
  return result;

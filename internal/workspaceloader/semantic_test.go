@@ -90,7 +90,7 @@ func TestBundledStandardLibraryReachesVerifiedCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(input.Files) != 8 || len(input.Imports) != 3 {
+	if len(input.Files) != 8 || len(input.Imports) != 4 {
 		t.Fatalf("semantic input has %d files and %d imports", len(input.Files), len(input.Imports))
 	}
 	result, err := compiler.CheckPackages(input)
@@ -219,7 +219,7 @@ fn i32 main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(input.Files) != 8 || len(input.Imports) != 3 {
+	if len(input.Files) != 8 || len(input.Imports) != 4 {
 		t.Fatalf("semantic input has %d files and %d imports", len(input.Files), len(input.Imports))
 	}
 	result, err := compiler.CheckPackages(input)

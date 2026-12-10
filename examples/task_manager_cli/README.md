@@ -1,7 +1,7 @@
 # Task manager with list filters and prepared-file replacement
 
 Windows AMD64 and Linux GNU amd64 example, Fairy C language/20 and
-SDK stage0.79 or later. All product
+SDK 0.9.0 or later. All product
 logic uses Fairy C and public SDK APIs. Package version 0.2.0 adds status filters
 and title sorting to `list`. `std::bytes::equal` matches commands/header/options;
 `std::bytes::compare` orders titles. The TSV format and prepared-file publication
@@ -46,8 +46,8 @@ existing cooperative lock/sidecar checks and leaves store bytes unchanged.
 
 Saving acquires the cooperative exclusive `<store>.lock`, verifies that no pre-existing
 `.tmp` or `.bak` files exist, reads and validates the entire live TSV, and stages the updated content.
-It creates a sibling `.tmp` file exclusively, performs `write_all`, `sync`, and a consuming `close`,
-and then executes an atomic `replace_file(tmp, live)`.
+It calls `std::fs::save_file_utf8` to exclusively create a sibling `.tmp`
+file, write and sync the data, close the file, and replace the live store.
 Success is returned only after publication and lock cleanup. The staging slot is protected by the exclusive lock;
 collisions result in an immediate error rather than overwriting existing data.
 This atomic replacement avoids intermediate states or windows where the store file is absent.
@@ -55,7 +55,7 @@ This atomic replacement avoids intermediate states or windows where the store fi
 | Surviving state | Next run behavior |
 | --- | --- |
 | Valid live only | Validates header, version, size, IDs, titles, and formatting, then proceeds normally |
-| Live and `.tmp` | Aborts; retains both files. An existing `.tmp` indicates an incomplete write |
+| Live and `.tmp` | Aborts and retains both files. The staging file may contain partial or complete data |
 | Any `.lock` | Aborts operations (including `list`) until stale lock owners have exited |
 | Any legacy `.bak` | Aborts; preserves `.bak` for manual inspection |
 | Malformed live | Aborts mutations; never treats a corrupt file as an empty store |

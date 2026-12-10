@@ -237,6 +237,16 @@ on failed decoding. The lock fixture tests JSON with and without the vector
 module, changed editor imports, and the scope of test-only imports. The
 compatibility suite also builds and runs both retained SDK `0.7.0` bundles.
 
+SDK `0.9.0` adds prepared saves to `TestSDKUTF8FilePublication`. It checks
+first publication, replacement with empty content, invalid views, an
+existing staging file, and staging preservation when replacement fails.
+`TestTaskManagerPreparedSaveFaults` on Windows and
+`TestTaskManagerLinuxPreparedSaveFaults` on Linux run the SDK-backed example
+through injected create, write, sync, close and replacement failures. The
+combined write and close failure checks both native errors and the partial
+staging bytes. The locked compatibility tests replay all four SDK `0.8.0`
+bundles. Power-loss durability requires separate evidence.
+
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a

@@ -87,7 +87,7 @@ func TestLoadInjectsExactCompilerBundledStandardLibrary(t *testing.T) {
 	if edge.Owner != "pkg:root[]" || edge.Binding != "stdlib" || edge.Target != "sdk:stdlib[]" {
 		t.Fatalf("standard library edge = %+v", edge)
 	}
-	wantImports := []string{"std::alloc", "std::num", "std::bytes", "std::num", "std::bytes"}
+	wantImports := []string{"std::alloc", "std::num", "std::bytes", "std::text", "std::num", "std::bytes"}
 	if len(workspace.Resolution.Lookups) != len(wantImports) {
 		t.Fatalf("standard library lookups = %+v", workspace.Resolution.Lookups)
 	}

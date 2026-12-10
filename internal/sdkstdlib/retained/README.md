@@ -13,6 +13,7 @@
 - `0.5.0` contains the core and optional vector sources from `e1f044b2`.
 - `0.6.0` contains the core and optional vector sources from `aff58cce`.
 - `0.7.0` contains the core and optional vector sources from `f1dbc1ba`.
+- `0.8.0` contains the core and optional vector and JSON sources from `e70bd75d`.
 
 These snapshots use `fairyc-language/20` and `fairyc-runtime/0`. Keep their files
 byte-for-byte so the compiler can resolve existing SDK and lock identities.

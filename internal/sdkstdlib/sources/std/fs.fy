@@ -1,6 +1,7 @@
 module std::fs;
 
 import std::bytes as bytes;
+import std::text as text;
 
 @repr(C)
 struct raw_file_result {
@@ -70,6 +71,22 @@ pub struct FileError {
     u32 status;
     u32 os_code;
     usize completed;
+}
+
+pub enum FileSaveStage {
+    Paths;
+    Create;
+    Write;
+    Sync;
+    Close;
+    Replace;
+}
+
+/// The first failed stage, its original error, and a later close failure if both failed.
+pub struct FileSaveError {
+    FileSaveStage stage;
+    FileError cause;
+    Option<FileError> close_error;
 }
 
 /// Portable classification of a FileError, with Other for unclassified OS errors.
@@ -624,6 +641,70 @@ pub fn Result<i32, FileError> replace_file_utf8(ref str replacement, ref str rep
         .ok(0)
     } else {
         .err(file_error(result))
+    };
+}
+
+/// Writes and syncs an exclusive staging file, then closes it before publication.
+/// The caller must provide distinct paths in the same directory and coordinate its writers.
+/// After creation, a failed save preserves the staging file for recovery.
+@effects(filesystem)
+pub fn Result<i32, FileSaveError> save_file_utf8(ref str destination, ref str staging, ref u8[] data) {
+    let ref u8[] destination_bytes = text::as_bytes(destination);
+    let ref u8[] staging_bytes = text::as_bytes(staging);
+    if (!save_path_valid(destination_bytes) || !save_path_valid(staging_bytes) ||
+        bytes::equal(destination_bytes, staging_bytes)) {
+        return .err(save_error(.Paths, FileError { .status = 2, .os_code = 0, .completed = 0 }));
+    }
+    var File file = switch (create_new_utf8(staging)) {
+        case .ok(file): { file }
+        case .err(error): { return .err(save_error(.Create, error)); }
+    };
+    let Result<i32, FileSaveError> prepared = prepare_save(ref mut file, data);
+    let Option<FileError> close_error = switch (close(file)) {
+        case .ok(_): { .none }
+        case .err(error): { .some(error) }
+    };
+    switch (prepared) {
+        case .ok(_): {}
+        case .err(error): {
+            return .err(FileSaveError {
+                .stage = error.stage, .cause = error.cause, .close_error = close_error,
+            });
+        }
+    };
+    switch (close_error) {
+        case .none: {}
+        case .some(error): { return .err(save_error(.Close, error)); }
+    };
+    return switch (replace_file_utf8(staging, destination)) {
+        case .ok(_): { .ok(0) }
+        case .err(error): { .err(save_error(.Replace, error)) }
+    };
+}
+
+fn bool save_path_valid(ref u8[] path) {
+    if (path.len == 0 || path.len > 4095) { return false; }
+    var usize index = 0;
+    while (index < path.len) {
+        if (path[index] == 0) { return false; }
+        index += 1;
+    }
+    return true;
+}
+
+fn FileSaveError save_error(FileSaveStage stage, FileError cause) {
+    return FileSaveError { .stage = stage, .cause = cause, .close_error = .none };
+}
+
+@effects(filesystem)
+fn Result<i32, FileSaveError> prepare_save(ref mut File file, ref u8[] data) {
+    switch (write_all(file, data)) {
+        case .ok(_): {}
+        case .err(error): { return .err(save_error(.Write, error)); }
+    };
+    return switch (sync(file)) {
+        case .ok(_): { .ok(0) }
+        case .err(error): { .err(save_error(.Sync, error)) }
     };
 }
 

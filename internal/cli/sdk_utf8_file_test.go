@@ -56,6 +56,30 @@ fn bool prepare(ref str path) {
 }
 
 @effects(filesystem)
+fn bool reject_save(ref str destination, ref str staging, u32 stage, u32 status) {
+    return switch (fs::save_file_utf8(destination, staging, b"staged")) {
+        case .ok(_) : { false }
+        case .err(error) : {
+            let u32 actual_stage = switch (error.stage) {
+                case .Paths : { 1 }
+                case .Create : { 2 }
+                case .Write : { 3 }
+                case .Sync : { 4 }
+                case .Close : { 5 }
+                case .Replace : { 6 }
+            };
+            let bool no_close_error = switch (error.close_error) {
+                case .none : { true }
+                case .some(_) : { false }
+            };
+            actual_stage == stage && no_close_error &&
+                fs::error_status(error.cause) == status && fs::error_completed(error.cause) == 0 &&
+                (fs::error_os_code(error.cause) != 0) == (status == 1)
+        }
+    };
+}
+
+@effects(filesystem)
 fn i32 main() {
     if (!reject_create("충돌.txt", 1)) { return 1; }
     if (!reject_create("", 2) || !reject_create("잘못.txt\0suffix", 2)) { return 2; }
@@ -66,6 +90,14 @@ fn i32 main() {
         !reject_replace("보존.tmp", "LONG_PATH", 2)) { return 4; }
     if (!prepare("교체.tmp") || !publish("교체.tmp", "기존.txt")) { return 5; }
     if (!prepare("첫 저장.tmp") || !publish("첫 저장.tmp", "새 파일.txt")) { return 6; }
+    if (!reject_save("같은 이름.txt", "같은 이름.txt", 1, 2) ||
+        !reject_save("잘못.txt\0suffix", "입력 거부.tmp", 1, 2) ||
+        !reject_save("LONG_PATH", "입력 거부.tmp", 1, 2) ||
+        !reject_save("", "입력 거부.tmp", 1, 2)) { return 7; }
+    if (!reject_save("충돌.txt", "보존.tmp", 2, 1)) { return 8; }
+    if (!reject_save("폴더", "저장 실패.tmp", 6, 1)) { return 9; }
+    if (!fs::save_file_utf8("새 데이터.txt", "새 데이터.tmp", b"\x00\xff").is_ok ||
+        !fs::save_file_utf8("비울 파일.txt", "빈 데이터.tmp", b"").is_ok) { return 10; }
     return 0;
 }
 `
@@ -78,7 +110,7 @@ func TestSDKUTF8FilePublication(t *testing.T) {
 	native, _ := cdriver.LookupNativeTarget(host)
 	workspace := t.TempDir()
 	writeEmitWorkspace(t, workspace, true)
-	source := strings.Replace(sdkUTF8FilePublicationSource, "LONG_PATH", strings.Repeat("a", 4096), 1)
+	source := strings.ReplaceAll(sdkUTF8FilePublicationSource, "LONG_PATH", strings.Repeat("a", 4096))
 	writeWorkspaceFile(t, workspace, "src/main.fy", source)
 	if code, stdout, stderr := runForTest([]string{"check"}, workspace); code != ExitSuccess || stderr != "" {
 		t.Fatalf("check: exit %d, stdout %q, stderr %q", code, stdout, stderr)
@@ -98,23 +130,27 @@ func TestSDKUTF8FilePublication(t *testing.T) {
 			writeWorkspaceFile(t, root, "충돌.txt", "collision\n")
 			writeWorkspaceFile(t, root, "보존.tmp", "preserve\n")
 			writeWorkspaceFile(t, root, "기존.txt", "old\n")
+			writeWorkspaceFile(t, root, "비울 파일.txt", "old\n")
 			if err := os.Mkdir(filepath.Join(root, "폴더"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			executable := filepath.Join(workspace, filepath.FromSlash(artifact))
 			requirePublicCLIObservation(t, observePublicCLI(t, root, executable), publicCLIObservation{})
 			for name, want := range map[string]string{
-				"충돌.txt":   "collision\n",
-				"보존.tmp":   "preserve\n",
-				"기존.txt":   "prepared\n",
-				"새 파일.txt": "prepared\n",
+				"충돌.txt":    "collision\n",
+				"보존.tmp":    "preserve\n",
+				"기존.txt":    "prepared\n",
+				"비울 파일.txt": "",
+				"새 파일.txt":  "prepared\n",
+				"새 데이터.txt": "\x00\xff",
+				"저장 실패.tmp": "staged",
 			} {
 				data, err := os.ReadFile(filepath.Join(root, name))
 				if err != nil || string(data) != want {
 					t.Errorf("%s: got %q (%v), want %q", name, data, err, want)
 				}
 			}
-			for _, name := range []string{"교체.tmp", "첫 저장.tmp", "잘못.txt"} {
+			for _, name := range []string{"교체.tmp", "첫 저장.tmp", "잘못.txt", "같은 이름.txt", "입력 거부.tmp", "새 데이터.tmp", "빈 데이터.tmp"} {
 				if _, err := os.Lstat(filepath.Join(root, name)); !os.IsNotExist(err) {
 					t.Errorf("%s should be absent: %v", name, err)
 				}

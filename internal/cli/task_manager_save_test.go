@@ -71,7 +71,7 @@ func TestTaskManagerPreparedSaveFaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hooked := strings.NewReplacer("WriteFile(", "task_save_write(", "FlushFileBuffers(", "task_save_sync(", "CloseHandle(", "task_save_close(", "MoveFileExW(", "task_save_move(").Replace(support)
+	hooked := strings.NewReplacer("CreateFileW(", "task_save_create(", "WriteFile(", "task_save_write(", "FlushFileBuffers(", "task_save_sync(", "CloseHandle(", "task_save_close(", "MoveFileExW(", "task_save_move(").Replace(support)
 	if hooked == support {
 		t.Fatal("no production Win32 seam replaced")
 	}
@@ -109,7 +109,7 @@ func TestTaskManagerPreparedSaveFaults(t *testing.T) {
 				t.Fatal(err)
 			}
 			images = append(images, map[string]any{"profile": profile.Name, "sha256": taskSaveDigest(artifact.Bytes), "bytes": len(artifact.Bytes), "path": image, "testOnly": true})
-			for _, mode := range []string{"ok", "first-write-full", "partial-full", "sync-failure", "close-failure", "replace-full", "during-write", "after-sync", "before", "after"} {
+			for _, mode := range []string{"ok", "create-full", "first-write-full", "partial-full", "partial-full-close", "sync-failure", "close-failure", "replace-full", "during-write", "after-sync", "before", "after"} {
 				t.Run(mode, func(t *testing.T) {
 					dir := t.TempDir()
 					store := filepath.Join(dir, "한글 작업.tsv")
@@ -128,11 +128,11 @@ func TestTaskManagerPreparedSaveFaults(t *testing.T) {
 					if mode == "first-write-full" {
 						wantTemp = ""
 					}
-					if mode == "partial-full" || mode == "during-write" {
+					if mode == "partial-full" || mode == "partial-full-close" || mode == "during-write" {
 						wantTemp = changed[:2]
 					}
 					practicalFileEquals(t, store, wantLive)
-					tempExists := mode != "ok" && mode != "after"
+					tempExists := mode != "ok" && mode != "after" && mode != "create-full"
 					if tempExists {
 						practicalFileEquals(t, store+".tmp", wantTemp)
 					} else {
@@ -161,6 +161,12 @@ func TestTaskManagerPreparedSaveFaults(t *testing.T) {
 							operation, osCode = "close failed", 29
 						}
 						wantError := fmt.Sprintf("%s.tmp: error: %s (status=1 os_code=%d)\n%s: error: save not installed; temporary file preserved\n", store, operation, osCode, store)
+						if mode == "create-full" {
+							wantError = fmt.Sprintf("%s.tmp: error: create temporary store failed (status=1 os_code=112)\n", store)
+						}
+						if mode == "partial-full-close" {
+							wantError = fmt.Sprintf("%s.tmp: error: write failed; temporary file preserved (status=1 os_code=112)\n%s.tmp: error: close failed (status=1 os_code=29)\n%s: error: save not installed; temporary file preserved\n", store, store, store)
+						}
 						if mode == "replace-full" {
 							wantError = fmt.Sprintf("%s: error: replace failed; live store unchanged; temporary file preserved (status=1 os_code=112)\n", store)
 						}
@@ -175,8 +181,12 @@ func TestTaskManagerPreparedSaveFaults(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if mode == "ok" {
-							if result != 0 || out != "1\topen\told\n2\topen\tnew\n" || diag != "" {
+						if mode == "ok" || mode == "create-full" {
+							want := "1\topen\told\n"
+							if mode == "ok" {
+								want += "2\topen\tnew\n"
+							}
+							if result != 0 || out != want || diag != "" {
 								t.Fatalf("restart: %d %q %q", result, out, diag)
 							}
 						} else {

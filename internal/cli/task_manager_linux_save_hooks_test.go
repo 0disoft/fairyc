@@ -24,6 +24,7 @@ static void task_save_checkpoint(void) {
  fputc('R',stdout); fflush(stdout); for (;;) pause();
 }
 static int task_save_open(const char *path,int flags,mode_t mode) {
+ if ((flags & O_EXCL) && task_save_is_temp(path) && task_save_mode("create-full")) { errno=ENOSPC; return -1; }
  int fd = open(path,flags,mode);
  if (fd >= 0 && task_save_is_temp(path)) task_save_descriptor = fd;
  return fd;
@@ -31,7 +32,7 @@ static int task_save_open(const char *path,int flags,mode_t mode) {
 static ssize_t task_save_write(int fd,const void *data,size_t length) {
  if (fd == task_save_descriptor) {
   if (task_save_mode("first-write-full")) { errno=ENOSPC; return -1; }
-  if (task_save_mode("partial-full") || task_save_mode("during-write")) {
+  if (task_save_mode("partial-full") || task_save_mode("partial-full-close") || task_save_mode("during-write")) {
    if (task_save_calls++ == 0) return write(fd,data,length<2?length:2);
    if (task_save_mode("during-write")) task_save_checkpoint();
    errno=ENOSPC; return -1;
@@ -46,7 +47,7 @@ static int task_save_sync(int fd) {
  return result;
 }
 static int task_save_close(int fd) {
- int fail=fd==task_save_descriptor && task_save_mode("close-failure");
+ int fail=fd==task_save_descriptor && (task_save_mode("close-failure") || task_save_mode("partial-full-close"));
  int result=close(fd);
  if (fd==task_save_descriptor) task_save_descriptor=-1;
  if (fail) { errno=EIO; return -1; }

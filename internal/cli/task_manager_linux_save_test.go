@@ -73,7 +73,7 @@ func TestTaskManagerLinuxPreparedSaveFaults(t *testing.T) {
 					t.Fatal(err)
 				}
 				images = append(images, map[string]any{"cc": cc, "profile": profile.Name, "sha256": taskSaveDigest(artifact.Bytes), "compiler": tc.Version, "testOnly": true})
-				for _, mode := range []string{"ok", "first-write-full", "partial-full", "sync-failure", "close-failure", "replace-full", "during-write", "after-sync", "before", "after"} {
+				for _, mode := range []string{"ok", "create-full", "first-write-full", "partial-full", "partial-full-close", "sync-failure", "close-failure", "replace-full", "during-write", "after-sync", "before", "after"} {
 					t.Run(mode, func(t *testing.T) {
 						dir := t.TempDir()
 						store := filepath.Join(dir, "한글 작업.tsv")
@@ -92,10 +92,10 @@ func TestTaskManagerLinuxPreparedSaveFaults(t *testing.T) {
 						if mode == "first-write-full" {
 							temp = ""
 						}
-						if mode == "partial-full" || mode == "during-write" {
+						if mode == "partial-full" || mode == "partial-full-close" || mode == "during-write" {
 							temp = changed[:2]
 						}
-						temporary := mode != "ok" && mode != "after"
+						temporary := mode != "ok" && mode != "after" && mode != "create-full"
 						practicalFileEquals(t, store, live)
 						if temporary {
 							practicalFileEquals(t, store+".tmp", temp)
@@ -119,6 +119,10 @@ func TestTaskManagerLinuxPreparedSaveFaults(t *testing.T) {
 							wantCode, wantOut = exit, "R"
 						case "replace-full":
 							wantError = fmt.Sprintf("%s: error: replace failed; live store unchanged; temporary file preserved (status=1 os_code=28)\n", store)
+						case "create-full":
+							wantError = fmt.Sprintf("%s.tmp: error: create temporary store failed (status=1 os_code=28)\n", store)
+						case "partial-full-close":
+							wantError = fmt.Sprintf("%s.tmp: error: write failed; temporary file preserved (status=1 os_code=28)\n%s.tmp: error: close failed (status=1 os_code=5)\n%s: error: save not installed; temporary file preserved\n", store, store, store)
 						default:
 							operation, number := "write failed; temporary file preserved", 28
 							if mode == "sync-failure" {
@@ -137,8 +141,12 @@ func TestTaskManagerLinuxPreparedSaveFaults(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if mode == "ok" {
-							if restartedCode != 0 || restartedOut != "1\topen\told\n2\topen\tnew\n" || restartedError != "" {
+						if mode == "ok" || mode == "create-full" {
+							want := "1\topen\told\n"
+							if mode == "ok" {
+								want += "2\topen\tnew\n"
+							}
+							if restartedCode != 0 || restartedOut != want || restartedError != "" {
 								t.Fatal("successful restart changed state")
 							}
 						} else {

@@ -83,25 +83,28 @@ pub fn Result<bytes::Buffer, i32> read(ref str path, fs::File input) {
 // Publish only after a complete write, sync and checked consuming close.
 @effects(filesystem, console)
 pub fn i32 save(ref str path, ref str temporary, ref u8[] data) {
-    var fs::File file = switch (fs::create_new_utf8(temporary)) {
-        case .ok(v) : { v }
-        case .err(error) : { return output::file_error(temporary, "create temporary store failed", fs::error_status(error), fs::error_os_code(error)); }
+    let fs::FileSaveError failure = switch (fs::save_file_utf8(path, temporary, data)) {
+        case .ok(_) : { return 0; }
+        case .err(error) : { error }
     };
-    let bool written = switch (fs::write_all(ref mut file, data)) {
-        case .ok(n) : { n == data.len }
-        case .err(error) : { let i32 code = output::file_error(temporary, "write failed; temporary file preserved", fs::error_status(error), fs::error_os_code(error)); false }
+    let fs::FileError cause = failure.cause;
+    return switch (failure.stage) {
+        case .Paths : { output::file_error(path, "invalid save paths", fs::error_status(cause), fs::error_os_code(cause)) }
+        case .Create : { output::file_error(temporary, "create temporary store failed", fs::error_status(cause), fs::error_os_code(cause)) }
+        case .Write : { save_preparation_error(path, temporary, "write failed; temporary file preserved", failure) }
+        case .Sync : { save_preparation_error(path, temporary, "sync failed; temporary file preserved", failure) }
+        case .Close : { save_preparation_error(path, temporary, "close failed", failure) }
+        case .Replace : { output::file_error(path, "replace failed; live store unchanged; temporary file preserved", fs::error_status(cause), fs::error_os_code(cause)) }
     };
-    var bool synced = false;
-    if (written) {
-        synced = switch (fs::sync(ref mut file)) {
-            case .ok(_) : { true }
-            case .err(error) : { let i32 code = output::file_error(temporary, "sync failed; temporary file preserved", fs::error_status(error), fs::error_os_code(error)); false }
-        };
-    }
-    let i32 closed = close(temporary, file);
-    if (!written || !synced || closed != 0) { return output::error(path, "save not installed; temporary file preserved"); }
-    return switch (fs::replace_file_utf8(temporary, path)) {
-        case .ok(_) : { 0 }
-        case .err(error) : { output::file_error(path, "replace failed; live store unchanged; temporary file preserved", fs::error_status(error), fs::error_os_code(error)) }
+}
+
+@effects(console)
+fn i32 save_preparation_error(ref str path, ref str temporary, ref str operation, fs::FileSaveError failure) {
+    let fs::FileError cause = failure.cause;
+    discard output::file_error(temporary, operation, fs::error_status(cause), fs::error_os_code(cause));
+    switch (failure.close_error) {
+        case .some(error) : { discard output::file_error(temporary, "close failed", fs::error_status(error), fs::error_os_code(error)); }
+        case .none : {}
     };
+    return output::error(path, "save not installed; temporary file preserved");
 }

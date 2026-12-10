@@ -50,8 +50,8 @@ selects the named bundled SDK before package resolution, verifies its source
 digest, and compares the complete resolved graph with the same lock document.
 An unavailable version or different source digest fails without a fallback.
 
-The Go compiler bundles SDK `0.8.0` as its default and retains SDKs `0.1.0`
-through `0.7.0` plus
+The Go compiler bundles SDK `0.9.0` as its default and retains SDKs `0.1.0`
+through `0.8.0` plus
 `0.0.0-stage0.87`, `0.0.0-stage0.88`, `0.0.0-stage0.89` and `0.0.0-stage0.90` for
 `fairyc-language/20` and `fairyc-runtime/0`.
 The SDK version advances independently of the compiler release version.
@@ -69,6 +69,9 @@ have new package instance identities because the SDK version changed.
 SDK `0.8.0` adds optional `std::json`. It preserves the `0.7.0` source
 digests for core and core plus `std::vec`. Core plus `std::json` and core
 plus both optional modules each have a distinct source digest.
+SDK `0.9.0` adds `std::fs::save_file_utf8` in the core. This changes the
+source digest for each import combination. All four SDK `0.8.0` combinations
+remain bundled with their original digests.
 Locked workspaces keep their pinned SDK bytes.
 Production imports determine which bundle must match the lock digest.
 Test-only imports may add optional modules available in the same SDK version

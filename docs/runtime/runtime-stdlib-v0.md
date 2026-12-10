@@ -1306,6 +1306,34 @@ It uses stack storage for the terminated path and keeps the existing
 open files and symbolic links. Empty, over-limit and NUL-containing input
 returns `InvalidArgument` before removal.
 
+### Saving through a staging file
+
+SDK `0.9.0` adds `std::fs::save_file_utf8(destination, staging, data)`.
+It exclusively creates the supplied staging file, writes the whole byte
+slice (including empty input), syncs, and checks the consuming close before
+replacing the destination. Success returns `.ok(0)` and consumes the
+staging name. A destination may be absent or an existing replaceable file.
+
+The caller supplies distinct resolved names in the same directory and
+coordinates access to both. The helper rejects identical path bytes, empty
+or oversized views, and embedded NUL before touching either name. Filesystem
+alias resolution and locking belong to the caller. Permission and file
+metadata behavior follow exclusive creation and replacement on the target.
+
+`FileSaveError.stage` identifies `.Paths`, `.Create`, `.Write`, `.Sync`,
+`.Close`, or `.Replace`. Its `cause` preserves the status, OS error code,
+and progress from the first failure. For example, a short write followed
+by an I/O error keeps its completed byte count. Close is attempted once after
+successful creation even if write or sync fails. If that close also fails,
+`close_error` carries the additional error. When close itself is the first
+failure, its error is the primary `cause`.
+
+Before publication, the helper leaves the destination untouched. A create
+collision preserves the staging file already present. Later failures leave
+any staging contents for caller-directed recovery, subject to the underlying
+filesystem's replacement semantics. File sync is part of the operation.
+The helper does not sync directory entries or guarantee power-loss durability.
+
 ### Portable file errors
 
 `std::fs::error_kind(FileError)` reports a `FileErrorKind` without changing the

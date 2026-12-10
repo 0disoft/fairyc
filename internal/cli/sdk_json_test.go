@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -18,6 +19,39 @@ var sdkJSONCursorFixture string
 
 func TestSDKJSONCursorNative(t *testing.T) {
 	runSDKNativeFixture(t, sdkJSONCursorFixture)
+}
+
+func TestSDKJSONRetainedLocks(t *testing.T) {
+	const fixture = "testdata/compatibility/sdk-0.8.0-json"
+	for _, variant := range []struct {
+		name   string
+		vector bool
+	}{
+		{"json", false},
+		{"json-vector", true},
+	} {
+		t.Run(variant.name, func(t *testing.T) {
+			lock, err := os.ReadFile("testdata/compatibility/sdk-0.8.0-" + variant.name + ".lock")
+			if err != nil {
+				t.Fatal(err)
+			}
+			root := copyLockedFileSearch(t, os.DirFS(fixture), lock)
+			if variant.vector {
+				writeTestSource(t, root, "src/vector.fy", "module vector; import std::vec as vec;\n")
+			}
+			if code, output, err := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess || !strings.HasSuffix(output, "lock verified\n") || err != "" {
+				t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, output, err)
+			}
+			if _, err := cdriver.HostNativeTarget(); err != nil {
+				t.Skip(err)
+			}
+			for _, args := range [][]string{{"run", "--locked"}, {"run", "--locked", "--release"}} {
+				if code, output, err := runForTest(args, root); code != ExitSuccess || output != "" || err != "" {
+					t.Fatalf("%v: exit=%d stdout=%q stderr=%q", args, code, output, err)
+				}
+			}
+		})
+	}
 }
 
 func TestSDKJSONOptionalLocks(t *testing.T) {

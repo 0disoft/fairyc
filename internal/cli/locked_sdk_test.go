@@ -35,6 +35,7 @@ func TestLockedSDKSurvivesTestOnlyVectorImport(t *testing.T) {
 		{"stage0.90", "0.0.0-stage0.90"},
 		{"sdk-0.6.0", "0.6.0"},
 		{"sdk-0.7.0", "0.7.0"},
+		{"sdk-0.8.0", "0.8.0"},
 	} {
 		t.Run(test.fixture, func(t *testing.T) {
 			testLockedSDKTestOnlyVectorImport(t, test.fixture, test.version)
@@ -65,7 +66,7 @@ func testLockedSDKTestOnlyVectorImport(t *testing.T, fixture, version string) {
 }
 
 func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
-	vectorLock, err := os.ReadFile("testdata/compatibility/sdk-0.7.0-vector.lock")
+	vectorLock, err := os.ReadFile("testdata/compatibility/sdk-0.8.0-vector.lock")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 		files fs.FS
 		lock  []byte
 	}{
-		{"core", preview6FileSearch(), fileSearchLock(t, "sdk-0.7.0")},
+		{"core", preview6FileSearch(), fileSearchLock(t, "sdk-0.8.0")},
 		{"vector", os.DirFS("testdata/compatibility/stage0.90-vector"), vectorLock},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
@@ -113,11 +114,11 @@ func testUnlockedSDKRefresh(t *testing.T, root string, oldLock []byte) {
 		return lockfile.PackageRecord{}
 	}
 	oldSDK, newSDK := findSDK(oldDocument), findSDK(newDocument)
-	if oldSDK.Version != "0.7.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID {
+	if oldSDK.Version != "0.8.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID {
 		t.Fatalf("SDK migration must select the new version and instance ID: old=%+v new=%+v", oldSDK, newSDK)
 	}
-	if newSDK.SourceDigest != oldSDK.SourceDigest || newSDK.SourceIdentity != oldSDK.SourceIdentity {
-		t.Fatalf("SDK migration changed unchanged bundle bytes: old=%+v new=%+v", oldSDK, newSDK)
+	if newSDK.SourceDigest == oldSDK.SourceDigest || newSDK.SourceIdentity == oldSDK.SourceIdentity {
+		t.Fatalf("SDK migration must select the updated bundle bytes: old=%+v new=%+v", oldSDK, newSDK)
 	}
 	code, stdout, stderr = runForTest([]string{"check", "--locked"}, root)
 	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {
