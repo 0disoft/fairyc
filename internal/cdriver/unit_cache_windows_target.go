@@ -1,22 +1,22 @@
 package cdriver
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/0disoft/fairyc/internal/pecoff"
 )
 
 func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, source string,
-	runtimeObject []byte, directory string, identity runtimeObjectIdentity, open runtimeStoreOpener,
+	runtimeObject []byte, directory string, identity runtimeObjectIdentity, open runtimeStoreOpener, control NativeBuildControl,
 ) (WindowsHostArtifact, error) {
+	ctx := control.context()
+	timeout := buildTimeout(control.CompileTimeout, commandTimeout)
 	runtimeInput := WindowsHostObject{Name: "runtime.obj", Bytes: runtimeObject}
 	uncached := func() (WindowsHostArtifact, error) {
 		artifact, err := buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode,
 			[]windowsMSVCSource{{Name: "unit.c", Contents: source}},
-			WindowsMSVCBuildOptions{PrebuiltObjects: []WindowsHostObject{runtimeInput}})
+			WindowsMSVCBuildOptions{PrebuiltObjects: []WindowsHostObject{runtimeInput}, control: &control})
 		artifact.UnitCache = RuntimeCacheBypass
 		return artifact, err
 	}
@@ -33,9 +33,12 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 		return uncached()
 	}
 	flags := identity.Flags
-	snapshot, err := preprocessRuntime(toolchain.Path, toolchain.Environment, directory,
+	snapshot, err := preprocessWindowsBuild(ctx, toolchain.Path, toolchain.Environment, directory, timeout,
 		append(append([]string{}, flags...), "/EP", "unit.c"))
 	if err != nil {
+		if buildInterrupted(err) {
+			return WindowsHostArtifact{}, buildStep("preprocess", "unit.c", directory, err)
+		}
 		return uncached()
 	}
 	identity.Source = sourceDigest(source)
@@ -48,8 +51,8 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 			return nil, err
 		}
 		args := append(append([]string{}, flags...), "/c", "unit.c", "/Fo:unit.obj")
-		if _, err := runWindowsHostCommand(toolchain.Path, toolchain.Environment, directory, args...); err != nil {
-			return nil, fmt.Errorf("compile generated unit: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		if err := runWindowsProjectCompileCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, args...); err != nil {
+			return nil, buildStep("compile", "unit.c", directory, err)
 		}
 		return readArtifact(filepath.Join(directory, "unit.obj"))
 	}, func(object []byte) error {
@@ -58,7 +61,7 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 	}, func(object []byte) error {
 		var err error
 		artifact, err = buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode, nil,
-			WindowsMSVCBuildOptions{PrebuiltObjects: []WindowsHostObject{
+			WindowsMSVCBuildOptions{control: &control, PrebuiltObjects: []WindowsHostObject{
 				{Name: "unit.obj", Bytes: object}, runtimeInput,
 			}})
 		return err

@@ -24,17 +24,27 @@ func resolveLinuxNative(name string) (result NativeToolchain, err error) {
 
 func (toolchain linuxNativeToolchain) Build(options NativeBuildOptions) (result NativeArtifact, err error) {
 	defer func() { err = driverError(ErrorBuild, "Build", err) }()
+	if err := options.Control.validate(); err != nil {
+		return NativeArtifact{}, err
+	}
+	if options.Profile != LowProfile && options.Profile != OptimizedProfile {
+		return NativeArtifact{}, fmt.Errorf("unsupported C profile")
+	}
 	if options.Partitions != nil {
 		if options.UnitSource != "" {
 			return NativeArtifact{}, fmt.Errorf("ambiguous single-unit and partitioned C inputs")
 		}
-		artifact, err := buildLinuxPartitions(toolchain.toolchain, options.Profile, *options.Partitions, options.RuntimeSource, options.Linux)
+		artifact, err := buildLinuxPartitionsControlled(toolchain.toolchain, options.Profile, *options.Partitions, options.RuntimeSource, options.Linux, options.Control)
 		return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
 	}
 	if options.Linux != nil {
 		return NativeArtifact{}, fmt.Errorf("Linux application requires a generated C header and partitions")
 	}
-	artifact, err := BuildCached(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource)
+	if options.Control.explicitLimits() {
+		artifact, err := buildWithControl(toolchain.toolchain, options.Profile, nil, options.UnitSource, options.RuntimeSource, options.Control)
+		return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
+	}
+	artifact, err := buildLinuxRuntimeCachedControlled(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource, openRuntimeObjectStore, options.Control)
 	return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
 }
 

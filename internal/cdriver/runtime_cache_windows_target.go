@@ -2,11 +2,9 @@ package cdriver
 
 import (
 	"crypto/sha256"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	"github.com/0disoft/fairyc/internal/pecoff"
 )
@@ -22,13 +20,19 @@ func buildWindowsRuntimeCached(toolchain WindowsHostToolchain, profile Profile, 
 }
 
 func buildWindowsObjectsCached(toolchain WindowsHostToolchain, profile Profile, unitSource, runtimeSource string, open, openUnit runtimeStoreOpener, overlapRuntime bool) (WindowsHostArtifact, error) {
+	return buildWindowsObjectsControlled(toolchain, profile, unitSource, runtimeSource, open, openUnit, overlapRuntime, NativeBuildControl{})
+}
+
+func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profile, unitSource, runtimeSource string, open, openUnit runtimeStoreOpener, overlapRuntime bool, control NativeBuildControl) (WindowsHostArtifact, error) {
+	ctx := control.context()
+	timeout := buildTimeout(control.CompileTimeout, commandTimeout)
 	// Development compilation is already cheap. Its measured time/space tradeoff
 	// does not justify retaining generated objects or another preprocessor pass.
 	if profile != OptimizedProfile {
 		openUnit = nil
 	}
 	uncached := func() (WindowsHostArtifact, error) {
-		artifact, err := BuildWindowsMSVCTarget(toolchain, profile, unitSource, runtimeSource)
+		artifact, err := buildWindowsTargetControlled(toolchain, profile, unitSource, runtimeSource, &control)
 		artifact.RuntimeCache = RuntimeCacheBypass
 		artifact.UnitCache = RuntimeCacheBypass
 		return artifact, err
@@ -59,15 +63,19 @@ func buildWindowsObjectsCached(toolchain WindowsHostToolchain, profile Profile, 
 	}
 	flags := msvcCompileArguments(profile, msvcC11Standard)
 	var compiledUnit <-chan []byte
-	if overlapRuntime && profile == LowProfile && runtime.GOMAXPROCS(0) > 1 {
-		compiledUnit = startWindowsDevelopmentUnit(toolchain, directory, unitSource, flags)
+	if overlapRuntime && !control.explicitLimits() && profile == LowProfile && runtime.GOMAXPROCS(0) > 1 {
+		compiledUnit = startWindowsDevelopmentUnit(toolchain, directory, unitSource, flags, control)
 	}
-	preprocessed, err := preprocessRuntime(toolchain.Path, toolchain.Environment, directory, append(append([]string{}, flags...), "/EP", "runtime.c"))
+	preprocessed, err := preprocessWindowsBuild(ctx, toolchain.Path, toolchain.Environment, directory, timeout,
+		append(append([]string{}, flags...), "/EP", "runtime.c"))
 	var unitObject []byte
 	if compiledUnit != nil {
 		unitObject = <-compiledUnit
 	}
 	if err != nil {
+		if buildInterrupted(err) {
+			return WindowsHostArtifact{}, buildStep("preprocess", "runtime.c", directory, err)
+		}
 		return uncached()
 	}
 	identity := runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
@@ -88,8 +96,8 @@ func buildWindowsObjectsCached(toolchain WindowsHostToolchain, profile Profile, 
 			return nil, err
 		}
 		args := append(append([]string{}, flags...), "/c", "runtime.c", "/Fo:runtime.obj")
-		if _, err := runWindowsHostCommand(toolchain.Path, toolchain.Environment, directory, args...); err != nil {
-			return nil, fmt.Errorf("compile runtime: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		if err := runWindowsProjectCompileCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, args...); err != nil {
+			return nil, buildStep("compile", "runtime.c", directory, err)
 		}
 		return readArtifact(filepath.Join(directory, "runtime.obj"))
 	}, func(object []byte) error {
@@ -100,15 +108,19 @@ func buildWindowsObjectsCached(toolchain WindowsHostToolchain, profile Profile, 
 			var err error
 			artifact, err = buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode, nil, WindowsMSVCBuildOptions{
 				PrebuiltObjects: []WindowsHostObject{{Name: "unit.obj", Bytes: unitObject}, {Name: "runtime.obj", Bytes: object}},
+				control:         &control,
 			})
 			if err == nil {
 				artifact.UnitCache = RuntimeCacheBypass
 				return nil
 			}
+			if buildInterrupted(err) {
+				return err
+			}
 		}
 		// Reuse the serial path to preserve CL diagnostics and fallback behavior.
 		var err error
-		artifact, err = buildWindowsUnitCached(toolchain, profile, unitSource, object, directory, identity, openUnit)
+		artifact, err = buildWindowsUnitCached(toolchain, profile, unitSource, object, directory, identity, openUnit, control)
 		return err
 	})
 	if snapshotWriteFailed {
@@ -120,7 +132,7 @@ func buildWindowsObjectsCached(toolchain WindowsHostToolchain, profile Profile, 
 
 // This speculative object has the lifetime of the current build. The caller
 // joins its compiler before starting a fallback or removing the temp directory.
-func startWindowsDevelopmentUnit(toolchain WindowsHostToolchain, directory, source string, flags []string) <-chan []byte {
+func startWindowsDevelopmentUnit(toolchain WindowsHostToolchain, directory, source string, flags []string, control NativeBuildControl) <-chan []byte {
 	directory = filepath.Join(directory, "unit")
 	if err := os.Mkdir(directory, 0o700); err != nil {
 		return nil
@@ -133,7 +145,7 @@ func startWindowsDevelopmentUnit(toolchain WindowsHostToolchain, directory, sour
 	go func() {
 		args := append(append([]string{}, flags...), "/c", sourcePath, "/Fo:unit.obj")
 		var object []byte
-		if _, err := runWindowsHostCommand(toolchain.Path, toolchain.Environment, directory, args...); err == nil {
+		if err := runWindowsProjectCompileCommand(control.context(), toolchain.Path, toolchain.Environment, directory, maxProcessOutput, commandTimeout, args...); err == nil {
 			object, _ = readArtifact(filepath.Join(directory, "unit.obj"))
 		}
 		result <- object

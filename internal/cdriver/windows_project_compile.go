@@ -107,11 +107,16 @@ func compileWindowsCompilerHostProject(ctx context.Context, toolchain WindowsHos
 	return names, nil
 }
 
-// Compiler-host-only context adapter. Keep each tool tree in an owned Windows
+// Keep each build tool tree in an owned Windows
 // job so a worker finishes only after the tool and its descendants exit.
 func runWindowsProjectCompileCommand(parent context.Context, name string, environment []string, directory string, limit int, timeout time.Duration, arguments ...string) error {
+	_, err := runWindowsBuildCommand(parent, name, environment, directory, limit, timeout, arguments...)
+	return err
+}
+
+func runWindowsBuildCommand(parent context.Context, name string, environment []string, directory string, limit int, timeout time.Duration, arguments ...string) (string, error) {
 	if timeout <= 0 || timeout > 10*time.Minute {
-		return fmt.Errorf("MSVC command timeout must be in (0,10m]")
+		return "", fmt.Errorf("MSVC command timeout must be in (0,10m]")
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
@@ -122,7 +127,20 @@ func runWindowsProjectCompileCommand(parent context.Context, name string, enviro
 	output := boundedBuffer{limit: limit}
 	command.Stdout, command.Stderr = &output, &output
 	_, _, err := runOwnedWindowsProcess(command, "")
-	return windowsProjectCommandResult(ctx.Err(), err, output, timeout)
+	return output.String(), windowsProjectCommandResult(ctx.Err(), err, output, timeout)
+}
+
+func preprocessWindowsBuild(parent context.Context, name string, environment []string, directory string, timeout time.Duration, arguments []string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	stdout, _, err := capturePreprocessingWithRunner(ctx, name, environment, directory, arguments, func(cmd *exec.Cmd) error {
+		_, _, err := runOwnedWindowsProcess(cmd, "")
+		return err
+	})
+	if errors.Is(err, context.DeadlineExceeded) {
+		err = fmt.Errorf("MSVC preprocessing exceeded %s: %w", timeout, err)
+	}
+	return stdout, err
 }
 
 type windowsJobCleanupError struct {

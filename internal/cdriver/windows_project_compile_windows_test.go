@@ -189,3 +189,42 @@ func TestWindowsProjectCompileFailureAndCancelReapOwnedChildren(t *testing.T) {
 		})
 	}
 }
+
+func TestWindowsBuildDeadlineReapsOwnedToolTree(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	env := replaceWindowsEnvironment(os.Environ(), "FAIRYC_PROJECT_COMPILE_HELPER", "parent")
+	env = replaceWindowsEnvironment(env, "FAIRYC_PROJECT_COMPILE_SCRATCH", root)
+	done := make(chan error, 1)
+	go func() {
+		done <- runWindowsProjectCompileCommand(ctx, os.Args[0], env, root, 1024, 3*time.Second,
+			"-test.run=^TestWindowsProjectCompileProcessHelper$")
+	}()
+	err := <-done
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "exceeded 3s") {
+		t.Fatalf("expected a tool deadline, got %v", err)
+	}
+	for _, mode := range []string{"parent", "child"} {
+		data, err := os.ReadFile(filepath.Join(root, mode+".pid"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pid, err := strconv.ParseUint(string(data), 10, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		handle, err := syscall.OpenProcess(0x100000, false, uint32(pid))
+		if errors.Is(err, syscall.Errno(87)) { // The exited PID no longer exists.
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, waitErr := syscall.WaitForSingleObject(handle, 0)
+		syscall.CloseHandle(handle)
+		if waitErr != nil || state != 0 {
+			t.Fatalf("%s tool process still active: state=%d %v", mode, state, waitErr)
+		}
+	}
+}

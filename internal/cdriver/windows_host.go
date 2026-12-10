@@ -469,11 +469,27 @@ func buildWindowsMSVCWithOptions(toolchain WindowsHostToolchain, profile Profile
 	if options.EmbeddedCodeView {
 		arguments = append(arguments, "/Z7")
 	}
+	split := options.control != nil && options.control.explicitLimits() && len(sources) != 0
+	if split {
+		control := *options.control
+		generatedPaths := make([]string, len(sourcePaths))
+		for index, source := range sourcePaths {
+			object := filepath.Join(temporaryRoot, objectNames[index])
+			flags := append(slices.Clone(arguments), "/c", source, "/Fo:"+object)
+			err := runWindowsProjectCompileCommand(control.context(), toolchain.Path, toolchain.Environment,
+				temporaryRoot, maxProcessOutput, buildTimeout(control.CompileTimeout, commandTimeout), flags...)
+			if err != nil {
+				return WindowsHostArtifact{}, buildStep("compile", sources[index].Name, temporaryRoot, err)
+			}
+			generatedPaths[index] = object
+		}
+		prebuiltPaths = append(generatedPaths, prebuiltPaths...)
+	}
 	arguments = append(arguments, sourcePaths...)
 	arguments = append(arguments, "/Fe:"+executablePath, "/link")
 	arguments = append(arguments, prebuiltPaths...)
 	commandPath := toolchain.Path
-	if len(sources) == 0 {
+	if len(sources) == 0 || split {
 		// Cached objects still link against the current libraries. Invoke LINK
 		// directly: CL requires a source input and would reinterpret /TC objects.
 		commandPath = filepath.Join(filepath.Dir(toolchain.Path), "link.exe")
@@ -506,7 +522,22 @@ func buildWindowsMSVCWithOptions(toolchain WindowsHostToolchain, profile Profile
 	if options.CaptureLibraryLog {
 		outputLimit = 8 * 1024 * 1024
 	}
-	output, err := runWindowsHostCommandWithLimit(commandPath, toolchain.Environment, temporaryRoot, outputLimit, arguments...)
+	var output string
+	if options.control == nil {
+		output, err = runWindowsHostCommandWithLimit(commandPath, toolchain.Environment, temporaryRoot, outputLimit, arguments...)
+	} else {
+		control := *options.control
+		step, unit := "link", "executable"
+		budget := buildTimeout(control.LinkTimeout, commandTimeout)
+		if len(sources) != 0 && !split {
+			step, unit = "compile/link", strings.Join(objectNames[:len(sources)], ", ")
+			budget = commandTimeout
+		}
+		output, err = runWindowsBuildCommand(control.context(), commandPath, toolchain.Environment, temporaryRoot, outputLimit, budget, arguments...)
+		if err != nil {
+			return WindowsHostArtifact{}, buildStep(step, unit, temporaryRoot, err)
+		}
+	}
 	if err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("%s", strings.ReplaceAll(err.Error(), temporaryRoot, "<temporary>"))
 	}

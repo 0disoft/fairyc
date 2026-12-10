@@ -222,6 +222,10 @@ func sanitizerInstrumentationFlags() []string {
 }
 
 func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, unitSource, runtimeSource string) (Artifact, error) {
+	return buildWithControl(toolchain, profile, instrumentationFlags, unitSource, runtimeSource, NativeBuildControl{})
+}
+
+func buildWithControl(toolchain Toolchain, profile Profile, instrumentationFlags []string, unitSource, runtimeSource string, control NativeBuildControl) (Artifact, error) {
 	spec, found := target.Lookup(toolchain.Target)
 	if !found {
 		return Artifact{}, fmt.Errorf("C build has unsupported target %q", toolchain.Target)
@@ -253,9 +257,15 @@ func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, 
 	if err := os.WriteFile(runtimePath, []byte(runtimeSource), 0o600); err != nil {
 		return Artifact{}, fmt.Errorf("write C runtime: %w", err)
 	}
-	arguments := buildArguments(profile, instrumentationFlags, unitPath, runtimePath, executablePath)
-	if _, err := runBounded(toolchain.Path, arguments...); err != nil {
-		return Artifact{}, fmt.Errorf("%s", strings.ReplaceAll(err.Error(), temporaryRoot, "<temporary>"))
+	if control.explicitLimits() {
+		if err := compileAndLinkLinuxUnits(toolchain.Path, temporaryRoot, profile, control); err != nil {
+			return Artifact{}, err
+		}
+	} else {
+		arguments := buildArguments(profile, instrumentationFlags, unitPath, runtimePath, executablePath)
+		if _, err := runBoundedContext(control.context(), commandTimeout, toolchain.Path, arguments...); err != nil {
+			return Artifact{}, buildStep("compile/link", "unit.c, runtime.c", temporaryRoot, err)
+		}
 	}
 	contents, err := readArtifact(executablePath)
 	if err != nil {
@@ -266,7 +276,25 @@ func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, 
 			return Artifact{}, err
 		}
 	}
+	if err := control.context().Err(); err != nil {
+		return Artifact{}, buildStep("link", "executable", temporaryRoot, err)
+	}
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode}, nil
+}
+
+func compileAndLinkLinuxUnits(compiler, directory string, profile Profile, control NativeBuildControl) error {
+	compileCtx, finishCompile := context.WithTimeout(control.context(), buildTimeout(control.CompileTimeout, commandTimeout))
+	defer finishCompile()
+	for _, unit := range []string{"unit", "runtime"} {
+		args := objectArguments(profile, unit+".c", unit+".o")
+		if err := runPartitionCommand(compileCtx, compiler, directory, args...); err != nil {
+			return buildStep("compile", unit+".c", directory, err)
+		}
+	}
+	linkCtx, finishLink := context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
+	defer finishLink()
+	return buildStep("link", "executable", directory,
+		runPartitionCommand(linkCtx, compiler, directory, "unit.o", "runtime.o", "-o", "program"))
 }
 
 func buildArguments(profile Profile, instrumentationFlags []string, unitPath, runtimePath, executablePath string) []string {
@@ -317,7 +345,11 @@ func readArtifactContents(reader io.Reader, sizeHint int64) ([]byte, error) {
 }
 
 func runBounded(name string, arguments ...string) (string, error) {
-	contextValue, cancel := context.WithTimeout(context.Background(), commandTimeout)
+	return runBoundedContext(context.Background(), commandTimeout, name, arguments...)
+}
+
+func runBoundedContext(parent context.Context, timeout time.Duration, name string, arguments ...string) (string, error) {
+	contextValue, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	command := exec.CommandContext(contextValue, name, arguments...)
 	configureToolCancellation(command)
@@ -330,7 +362,10 @@ func runBounded(name string, arguments ...string) (string, error) {
 	command.Stderr = &output
 	err := command.Run()
 	if errors.Is(contextValue.Err(), context.DeadlineExceeded) {
-		return output.String(), fmt.Errorf("C toolchain command exceeded %s", commandTimeout)
+		return output.String(), fmt.Errorf("C toolchain command exceeded %s: %w", timeout, contextValue.Err())
+	}
+	if err := contextValue.Err(); err != nil {
+		return output.String(), err
 	}
 	if output.truncated {
 		return output.String(), fmt.Errorf("C toolchain command exceeded %d output bytes", maxProcessOutput)

@@ -81,6 +81,7 @@ type NativeToolchain interface {
 }
 
 type NativeBuildOptions struct {
+	Control                     NativeBuildControl
 	Windows                     *windowsbuild.Project
 	Linux                       *linuxbuild.Project
 	Profile                     Profile

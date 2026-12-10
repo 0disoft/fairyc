@@ -31,6 +31,9 @@ func resolveWindowsNative(name string) (result NativeToolchain, err error) {
 
 func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (result NativeArtifact, err error) {
 	defer func() { err = driverError(ErrorBuild, "Build", err) }()
+	if err := options.Control.validate(); err != nil {
+		return NativeArtifact{}, err
+	}
 	var artifact WindowsHostArtifact
 	if options.Partitions != nil {
 		if options.Windows == nil || options.UnitSource != "" {
@@ -46,13 +49,14 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 			}
 			units[i] = projectInclude + body
 		}
-		artifact, err = BuildWindowsApplicationParts(toolchain.toolchain, options.Profile,
-			options.Partitions.Header, projectInclude, units, options.RuntimeSource, commandTimeout, options.Windows)
+		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile,
+			options.Partitions.Header, projectInclude, units, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
 	} else if options.Windows != nil {
-		artifact, err = BuildWindowsApplicationParts(toolchain.toolchain, options.Profile, "/* application */\n", "typedef int fy_application_literals_unit;\n", []string{options.UnitSource}, options.RuntimeSource, commandTimeout, options.Windows)
+		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile, "/* application */\n", "typedef int fy_application_literals_unit;\n",
+			[]string{options.UnitSource}, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
 	} else {
-		artifact, err = buildWindowsObjectsCached(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource,
-			openRuntimeObjectStore, openUnitObjectStore, options.OverlapRuntimePreprocessing)
+		artifact, err = buildWindowsObjectsControlled(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource,
+			openRuntimeObjectStore, openUnitObjectStore, options.OverlapRuntimePreprocessing, options.Control)
 	}
 	if err != nil {
 		return NativeArtifact{}, err
@@ -62,6 +66,9 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 	}
 	if _, err := pecoff.InspectAMD64UnwindSubsystem(artifact.Bytes, applicationSubsystem(options.Windows)); err != nil {
 		return NativeArtifact{}, fmt.Errorf("inspect Windows target unwind data: %w", err)
+	}
+	if err := options.Control.context().Err(); err != nil {
+		return NativeArtifact{}, buildStep("link", "executable", "", err)
 	}
 	return NativeArtifact{Artifact: Artifact{
 		Bytes: artifact.Bytes, RuntimeCache: artifact.RuntimeCache, Profile: artifact.Profile, ConsumerMode: artifact.ConsumerMode,

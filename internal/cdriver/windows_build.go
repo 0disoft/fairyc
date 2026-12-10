@@ -16,6 +16,7 @@ type WindowsMSVCBuildOptions struct {
 	EmbeddedCodeView         bool
 	PreserveOptimizedLinking bool
 	PrebuiltObjects          []WindowsHostObject
+	control                  *NativeBuildControl
 }
 
 // BuildWindowsHost compiles generated C for a target-neutral Windows host smoke.
@@ -55,13 +56,17 @@ func debugMapBuildOptions() WindowsMSVCBuildOptions {
 
 // BuildWindowsMSVCTarget compiles a unit emitted for the declared target profile.
 func BuildWindowsMSVCTarget(toolchain WindowsHostToolchain, profile Profile, unitSource, runtimeSource string) (WindowsHostArtifact, error) {
+	return buildWindowsTargetControlled(toolchain, profile, unitSource, runtimeSource, nil)
+}
+
+func buildWindowsTargetControlled(toolchain WindowsHostToolchain, profile Profile, unitSource, runtimeSource string, control *NativeBuildControl) (WindowsHostArtifact, error) {
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		return WindowsHostArtifact{}, fmt.Errorf("MSVC target build requires windows/amd64, got %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
 	if unitSource == "" || runtimeSource == "" {
 		return WindowsHostArtifact{}, fmt.Errorf("target C unit and runtime source must be non-empty")
 	}
-	return buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode, []windowsMSVCSource{{Name: "unit.c", Contents: unitSource}, {Name: "runtime.c", Contents: runtimeSource}}, WindowsMSVCBuildOptions{})
+	return buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode, []windowsMSVCSource{{Name: "unit.c", Contents: unitSource}, {Name: "runtime.c", Contents: runtimeSource}}, WindowsMSVCBuildOptions{control: control})
 }
 
 // BuildWindowsMSVCProbe compiles one closed target-evidence probe.

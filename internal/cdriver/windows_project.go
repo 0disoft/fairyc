@@ -42,7 +42,7 @@ func ValidateWindowsProjectStackReserve(reserve uint64) error {
 // BuildWindowsMSVCTargetPartsWithStackReserve is for explicitly sized private
 // compiler images; ordinary project builds use the zero-reservation wrapper.
 func BuildWindowsMSVCTargetPartsWithStackReserve(toolchain WindowsHostToolchain, profile Profile, header, literals string, units []string, runtimeSource string, timeout time.Duration, reserve uint64) (WindowsHostArtifact, error) {
-	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, true, false, nil)
+	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, true, false, nil, NativeBuildControl{})
 }
 
 // BuildWindowsMSVCTargetPartsImageWithStackReserve builds the same private
@@ -51,7 +51,7 @@ func BuildWindowsMSVCTargetPartsWithStackReserve(toolchain WindowsHostToolchain,
 // consume only Bytes keep one object resident at a time instead of the whole
 // object set; the returned artifact has no Objects.
 func BuildWindowsMSVCTargetPartsImageWithStackReserve(toolchain WindowsHostToolchain, profile Profile, header, literals string, units []string, runtimeSource string, timeout time.Duration, reserve uint64) (WindowsHostArtifact, error) {
-	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, false, false, nil)
+	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, false, false, nil, NativeBuildControl{})
 }
 
 // BuildWindowsMSVCCompilerHostPartsWithStackReserve consumes verified private
@@ -62,7 +62,7 @@ func BuildWindowsMSVCTargetPartsImageWithStackReserve(toolchain WindowsHostToolc
 // Compiler-host partitions use at most two concurrent CL commands; the runtime
 // remains serial and ordinary target project builds retain serial compilation.
 func BuildWindowsMSVCCompilerHostPartsWithStackReserve(toolchain WindowsHostToolchain, profile Profile, header, literals string, units []string, runtimeSource string, timeout time.Duration, reserve uint64) (WindowsHostArtifact, error) {
-	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, false, true, nil)
+	return buildWindowsMSVCTargetParts(toolchain, profile, header, literals, units, runtimeSource, timeout, reserve, false, true, nil, NativeBuildControl{})
 }
 
 // maxProjectRetainedObjectBytes bounds the aggregate COFF bytes kept in
@@ -78,13 +78,19 @@ func retainProjectObject(objects []WindowsHostObject, retained int, object Windo
 	return append(objects, object), retained + len(object.Bytes), nil
 }
 
-func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile, header, literals string, units []string, runtimeSource string, timeout time.Duration, reserve uint64, retainObjects, compilerHost bool, application *windowsbuild.Project) (WindowsHostArtifact, error) {
+func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile, header, literals string, units []string, runtimeSource string, timeout time.Duration, reserve uint64, retainObjects, compilerHost bool, application *windowsbuild.Project, control NativeBuildControl) (WindowsHostArtifact, error) {
 	if err := ValidateWindowsProjectStackReserve(reserve); err != nil {
 		return WindowsHostArtifact{}, err
 	}
 	if timeout <= 0 || timeout > 10*time.Minute {
 		return WindowsHostArtifact{}, fmt.Errorf("MSVC project compile timeout must be in (0,10m]")
 	}
+	if err := control.validate(); err != nil {
+		return WindowsHostArtifact{}, err
+	}
+	ctx := control.context()
+	compileTimeout := buildTimeout(control.CompileTimeout, timeout)
+	linkTimeout := buildTimeout(control.LinkTimeout, timeout)
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		return WindowsHostArtifact{}, fmt.Errorf("MSVC project build requires windows/amd64")
 	}
@@ -136,7 +142,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	var cache *windowsPartitionCache
 	var stats *PartitionBuildStats
 	if !retainObjects && application != nil && verified == nil && len(application.PrivateFunctions) != 0 {
-		cache = newWindowsPartitionCache(toolchain, profile, directory, header, units, timeout)
+		cache = newWindowsPartitionCache(toolchain, profile, directory, header, units, compileTimeout)
 		if cache != nil {
 			defer cache.close()
 			stats = &PartitionBuildStats{Workers: 1, GeneratedObjectCompiles: len(units)}
@@ -149,6 +155,12 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	}
 	var cached []cachedUnit
 	flags := []string{"/nologo", "/std:c11", "/TC", "/MT", "/Brepro", optimization}
+	displayNames := make(map[string]string)
+	if application != nil {
+		for i, input := range application.CInputs {
+			displayNames[fmt.Sprintf("fy_bridge_%d.c", i)] = input.Name
+		}
+	}
 	compile := func(sourceName, objectName string, extra []string) ([]byte, error) {
 		sourcePath, objectPath := filepath.Join(directory, sourceName), filepath.Join(directory, objectName)
 		args := append(append([]string{}, flags...), "/c", sourcePath, "/Fo:"+objectPath)
@@ -159,8 +171,12 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			args = append(args, "/sourceDependencies", report)
 			environment = replaceWindowsEnvironment(replaceWindowsEnvironment(environment, "CL", ""), "_CL_", "")
 		}
-		if _, err := runWindowsHostCommandWithLimitAndTimeout(toolchain.Path, environment, directory, maxProcessOutput, timeout, args...); err != nil {
-			return nil, fmt.Errorf("compile project source %s: %s", sourceName, strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		displayName := sourceName
+		if original := displayNames[sourceName]; original != "" {
+			displayName = original
+		}
+		if err := runWindowsProjectCompileCommand(ctx, toolchain.Path, environment, directory, maxProcessOutput, compileTimeout, args...); err != nil {
+			return nil, buildStep("compile project source", displayName, directory, err)
 		}
 		if verified != nil {
 			if err := verified.checkMSVCReport(report, directory, sourcePath); err != nil {
@@ -177,13 +193,16 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		return contents, nil
 	}
 	if compilerHost {
-		objectNames, err = compileWindowsCompilerHostProject(context.Background(), toolchain, directory, sources, optimization, timeout,
+		objectNames, err = compileWindowsCompilerHostProject(ctx, toolchain, directory, sources, optimization, compileTimeout,
 			windowsProjectCompileWorkers(min(runtime.GOMAXPROCS(0), runtime.NumCPU())))
 		if err != nil {
 			return WindowsHostArtifact{}, err
 		}
 	} else {
 		for index, source := range sources {
+			if err := ctx.Err(); err != nil {
+				return WindowsHostArtifact{}, buildStep("compile project source", source.Name, directory, err)
+			}
 			sourcePath := filepath.Join(directory, source.Name)
 			if err := os.WriteFile(sourcePath, []byte(source.Contents), 0o600); err != nil {
 				return WindowsHostArtifact{}, fmt.Errorf("write project source %s: %w", source.Name, err)
@@ -205,7 +224,11 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 				}
 			}
 			if cache != nil {
-				if record, ok := cache.materialize(source, objectName, append(append([]string{}, flags...), extra...)); ok {
+				record, ok, err := cache.materialize(ctx, source, objectName, append(append([]string{}, flags...), extra...))
+				if err != nil {
+					return WindowsHostArtifact{}, err
+				}
+				if ok {
 					cached = append(cached, cachedUnit{source.Name, objectName, extra, record})
 					if record.reused {
 						stats.GeneratedObjectHits++
@@ -230,14 +253,14 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			objectNames = append(objectNames, objectName)
 		}
 	}
-	resources, err := compileWindowsApplicationResources(toolchain, directory, timeout, application, verified)
+	resources, err := compileWindowsApplicationResources(ctx, toolchain, directory, compileTimeout, application, verified)
 	if err != nil {
 		return WindowsHostArtifact{}, err
 	}
 	objectNames = append(objectNames, resources...)
 	executable := filepath.Join(directory, "program.exe")
-	linkErr := linkWindowsApplication(toolchain, directory, objectNames, timeout, reserve, application)
-	if linkErr != nil && len(cached) > 0 {
+	linkErr := linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application)
+	if linkErr != nil && !buildInterrupted(linkErr) && len(cached) > 0 {
 		// Retry exactly once with original C. Leave concurrent cache
 		// generations untouched and remove rejected ones only after recovery.
 		for _, unit := range cached {
@@ -246,7 +269,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			}
 			stats.GeneratedObjectCompiles++
 		}
-		linkErr = linkWindowsApplication(toolchain, directory, objectNames, timeout, reserve, application)
+		linkErr = linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application)
 		if linkErr == nil {
 			for _, unit := range cached {
 				cache.discard(unit.record)
@@ -263,13 +286,16 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	if _, err := pecoff.InspectExecutableSubsystem(contents, applicationSubsystem(application)); err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("inspect project image: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return WindowsHostArtifact{}, buildStep("link", "project C", directory, err)
+	}
 	return WindowsHostArtifact{Bytes: contents, Objects: objects, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, PartitionBuild: stats}, nil
 }
 
 func linkWindowsMSVCProject(toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64) error {
-	return linkWindowsApplication(toolchain, directory, objectNames, timeout, reserve, nil)
+	return linkWindowsApplication(context.Background(), toolchain, directory, objectNames, timeout, reserve, nil)
 }
-func linkWindowsApplication(toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64, application *windowsbuild.Project) error {
+func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64, application *windowsbuild.Project) error {
 	// Names are fixed ASCII basenames generated by the project builder. Relative
 	// response-file entries avoid quoting and CreateProcess command-line growth.
 	if err := os.WriteFile(filepath.Join(directory, "fy_objects.rsp"), []byte(strings.Join(objectNames, "\n")+"\n"), 0o600); err != nil {
@@ -289,10 +315,8 @@ func linkWindowsApplication(toolchain WindowsHostToolchain, directory string, ob
 	if reserve != 0 {
 		arguments = append(arguments, fmt.Sprintf("/STACK:%d", reserve))
 	}
-	if _, err := runWindowsHostCommandWithLimitAndTimeout(toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...); err != nil {
-		return fmt.Errorf("link project C: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
-	}
-	return nil
+	return buildStep("link", "project C", directory,
+		runWindowsProjectCompileCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...))
 }
 
 func inspectProjectObject(contents []byte) error {

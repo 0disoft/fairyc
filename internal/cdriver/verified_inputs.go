@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/0disoft/fairyc/internal/nativeinput"
 )
@@ -186,13 +187,21 @@ func verifiedGNUEnvironment() []string {
 func verifiedGNUHeaderRoots(ctx context.Context, compiler, directory string, environment []string) ([]string, error) {
 	cmd := exec.CommandContext(ctx, compiler, "-E", "-x", "c", "-", "-v")
 	configureToolCancellation(cmd)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = directory
 	cmd.Env = append(slices.Clone(environment), "LC_ALL=C", "LANG=C")
 	cmd.Stdin = strings.NewReader("")
 	var stderr boundedBuffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil || stderr.truncated {
-		return nil, fmt.Errorf("cannot identify compiler system include paths: %v", err)
+	runErr := cmd.Run()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if runErr != nil {
+		return nil, fmt.Errorf("cannot identify compiler system include paths: %w", runErr)
+	}
+	if stderr.truncated {
+		return nil, fmt.Errorf("compiler system include paths exceeded %d output bytes", maxProcessOutput)
 	}
 	_, tail, ok := strings.Cut(stderr.String(), "#include <...> search starts here:\n")
 	list, _, closed := strings.Cut(tail, "End of search list.")

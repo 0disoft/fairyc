@@ -1,6 +1,7 @@
 package cdriver
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,10 +25,10 @@ func BuildWindowsApplicationParts(tc WindowsHostToolchain, profile Profile, head
 	if application == nil {
 		return WindowsHostArtifact{}, fmt.Errorf("Windows application settings required")
 	}
-	return buildWindowsMSVCTargetParts(tc, profile, header, literals, units, support, timeout, 0, false, false, application)
+	return buildWindowsMSVCTargetParts(tc, profile, header, literals, units, support, timeout, 0, false, false, application, NativeBuildControl{})
 }
 
-func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, timeout time.Duration, app *windowsbuild.Project, verified *verifiedNativeInputs) ([]string, error) {
+func compileWindowsApplicationResources(ctx context.Context, tc WindowsHostToolchain, dir string, timeout time.Duration, app *windowsbuild.Project, verified *verifiedNativeInputs) ([]string, error) {
 	if app == nil || len(app.RCInputs) == 0 {
 		return nil, nil
 	}
@@ -58,8 +59,8 @@ func compileWindowsApplicationResources(tc WindowsHostToolchain, dir string, tim
 			return nil, err
 		}
 		args := append(slices.Clone(flags), "/fo", output, source)
-		if _, err := runWindowsHostCommandWithLimitAndTimeout(rc, tc.Environment, root, maxProcessOutput, timeout, args...); err != nil {
-			return nil, fmt.Errorf("compile resource %s: %w", input.Name, err)
+		if err := runWindowsProjectCompileCommand(ctx, rc, tc.Environment, root, maxProcessOutput, timeout, args...); err != nil {
+			return nil, buildStep("compile resource", input.Name, dir, err)
 		}
 		data, err := readArtifact(output)
 		if err != nil || len(data) == 0 {

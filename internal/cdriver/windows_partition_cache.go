@@ -90,18 +90,19 @@ func (cache *windowsPartitionCache) close() {
 
 // materialize attempts only generated bodies. Its fallback compiles the original
 // source and reports the regular MSVC diagnostics.
-func (cache *windowsPartitionCache) materialize(source windowsMSVCSource, objectName string, flags []string) (windowsPartitionObject, bool) {
+func (cache *windowsPartitionCache) materialize(ctx context.Context, source windowsMSVCSource, objectName string, flags []string) (windowsPartitionObject, bool, error) {
 	if len(source.Contents) < minCachedWindowsUnitBytes || !strings.HasPrefix(source.Name, "fy_unit_") {
-		return windowsPartitionObject{}, false
+		return windowsPartitionObject{}, false, nil
 	}
 	identity := cache.identity
 	identity.Flags = flags
-	ctx, cancel := context.WithTimeout(context.Background(), cache.timeout)
-	defer cancel()
-	snapshot, err := preprocessRuntimeContext(ctx, identity.CompilerPath, cache.env, cache.directory,
+	snapshot, err := preprocessWindowsBuild(ctx, identity.CompilerPath, cache.env, cache.directory, cache.timeout,
 		append(append([]string{}, flags...), "/EP", source.Name))
 	if err != nil {
-		return windowsPartitionObject{}, false
+		if buildInterrupted(err) {
+			return windowsPartitionObject{}, false, buildStep("preprocess", source.Name, cache.directory, err)
+		}
+		return windowsPartitionObject{}, false, nil
 	}
 	var inputs [64]byte
 	copy(inputs[:32], cache.headerHash[:])
@@ -115,7 +116,7 @@ func (cache *windowsPartitionCache) materialize(source windowsMSVCSource, object
 		if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
 			record.Artifacts[0].Kind == packagecache.ArtifactObject && inspectProjectObject(record.Artifacts[0].Data) == nil &&
 			os.WriteFile(objectPath, record.Artifacts[0].Data, 0o600) == nil {
-			return windowsPartitionObject{key: key, digest: sha256.Sum256(record.Artifacts[0].Data), reused: true}, true
+			return windowsPartitionObject{key: key, digest: sha256.Sum256(record.Artifacts[0].Data), reused: true}, true, nil
 		}
 		cache.store.DeleteIfMatch(record)
 	}
@@ -124,20 +125,23 @@ func (cache *windowsPartitionCache) materialize(source windowsMSVCSource, object
 	// change before MSVC starts generating the object.
 	snapshotName := strings.TrimSuffix(source.Name, ".c") + ".i"
 	if err := os.WriteFile(filepath.Join(cache.directory, snapshotName), []byte(snapshot), 0o600); err != nil {
-		return windowsPartitionObject{}, false
+		return windowsPartitionObject{}, false, nil
 	}
 	defer os.Remove(filepath.Join(cache.directory, snapshotName))
-	if _, err := runWindowsHostCommandWithLimitAndTimeout(identity.CompilerPath, cache.env, cache.directory, maxProcessOutput,
+	if err := runWindowsProjectCompileCommand(ctx, identity.CompilerPath, cache.env, cache.directory, maxProcessOutput,
 		cache.timeout, append(append([]string{}, flags...), "/c", snapshotName, "/Fo:"+objectPath)...); err != nil {
-		return windowsPartitionObject{}, false
+		if buildInterrupted(err) {
+			return windowsPartitionObject{}, false, buildStep("compile", source.Name, cache.directory, err)
+		}
+		return windowsPartitionObject{}, false, nil
 	}
 	contents, err := readArtifact(objectPath)
 	if err != nil || inspectProjectObject(contents) != nil {
-		return windowsPartitionObject{}, false
+		return windowsPartitionObject{}, false, nil
 	}
 	_ = cache.batch.Put(packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
 		Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: contents}}})
-	return windowsPartitionObject{key: key, digest: sha256.Sum256(contents)}, true
+	return windowsPartitionObject{key: key, digest: sha256.Sum256(contents)}, true, nil
 }
 
 func (cache *windowsPartitionCache) discard(object windowsPartitionObject) {

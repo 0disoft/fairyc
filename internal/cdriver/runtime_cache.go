@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -122,8 +121,12 @@ func useRuntimeObject(store *packagecache.DiskStore, key packagecache.Key,
 		if record, found := store.Get(key); found {
 			if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
 				record.Artifacts[0].Kind == packagecache.ArtifactObject && validate(record.Artifacts[0].Data) == nil {
-				if err := link(record.Artifacts[0].Data); err == nil {
+				err := link(record.Artifacts[0].Data)
+				if err == nil {
 					return RuntimeCacheHit, nil
+				}
+				if buildInterrupted(err) {
+					return RuntimeCacheHit, err
 				}
 				status = RuntimeCacheRecovered
 			}
@@ -161,6 +164,10 @@ func preprocessRuntimeContext(ctx context.Context, path string, environment []st
 }
 
 func capturePreprocessing(ctx context.Context, path string, environment []string, directory string, arguments []string) (string, string, error) {
+	return capturePreprocessingWithRunner(ctx, path, environment, directory, arguments, (*exec.Cmd).Run)
+}
+
+func capturePreprocessingWithRunner(ctx context.Context, path string, environment []string, directory string, arguments []string, run func(*exec.Cmd) error) (string, string, error) {
 	command := exec.CommandContext(ctx, path, arguments...)
 	configureToolCancellation(command)
 	command.WaitDelay = 2 * time.Second
@@ -168,9 +175,12 @@ func capturePreprocessing(ctx context.Context, path string, environment []string
 	command.Env = environment
 	output := newBoundedProcessOutput(maxRuntimePreprocessedBytes)
 	command.Stdout, command.Stderr = output.stdoutWriter(), output.stderrWriter()
-	err := command.Run()
+	err := run(command)
 	stdout, stderr, truncated := output.values()
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) || truncated || err != nil || stdout == "" {
+	if ctx.Err() != nil {
+		return "", "", ctx.Err()
+	}
+	if truncated || err != nil || stdout == "" {
 		return "", "", fmt.Errorf("runtime preprocessing failed: %v: %s", err, stderr)
 	}
 	return stdout, stderr, nil

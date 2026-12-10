@@ -3,6 +3,7 @@ package cdriver
 import (
 	"context"
 	"debug/elf"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -29,6 +30,10 @@ func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 }
 
 func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string, application *linuxbuild.Project) (artifact Artifact, err error) {
+	return buildLinuxPartitionsControlled(toolchain, profile, parts, support, application, NativeBuildControl{})
+}
+
+func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts CPartitions, support string, application *linuxbuild.Project, control NativeBuildControl) (artifact Artifact, err error) {
 	arm64 := toolchain.Target == target.AArch64LinuxGNU
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" && !(arm64 && runtime.GOARCH == "arm64") {
 		return Artifact{}, fmt.Errorf("partitioned C build requires linux/amd64")
@@ -55,8 +60,9 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		return Artifact{}, err
 	}
 	defer os.RemoveAll(directory)
-	// Includes runtime compilation, all bodies and literals, and final linking.
-	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+	// Implicit limits keep the shared deadline for the entire partition build.
+	// An explicit limit gives linking its own phase clock.
+	ctx, cancel := context.WithTimeout(control.context(), buildTimeout(control.CompileTimeout, commandTimeout))
 	defer cancel()
 	write := func(name, contents string) error {
 		return os.WriteFile(filepath.Join(directory, name), []byte(contents), 0600)
@@ -70,7 +76,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		environment = verifiedGNUEnvironment()
 		system, err := verifiedGNUHeaderRoots(ctx, toolchain.Path, directory, environment)
 		if err != nil {
-			return Artifact{}, err
+			return Artifact{}, buildStep("preprocess", "system headers", directory, err)
 		}
 		verified, err = stageVerifiedNativeInputs(directory, application.Root, "fy_bootstrap.h", application.Verified, system)
 		if err != nil {
@@ -81,7 +87,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	objects := make([]string, len(sources))
 	for index, source := range sources {
 		if err := ctx.Err(); err != nil {
-			return Artifact{}, err
+			return Artifact{}, buildStep("stage compile input", fmt.Sprintf("part_%d.c", index), directory, err)
 		}
 		if err := write(fmt.Sprintf("part_%d.c", index), source); err != nil {
 			return Artifact{}, err
@@ -121,13 +127,16 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 			sourceDir := filepath.Join(root, filepath.Dir(filepath.FromSlash(sourceName)))
 			args = append(args, "-iquote", sourceDir, "-I", ".", "-I", root)
 		}
+		if index == len(parts.Sources) {
+			sourceName += " (runtime)"
+		}
 		report := partName + ".d"
 		if verified != nil {
 			args = append(args, "-MD", "-MF", report, "-MT", "fairy")
 		}
 		args = append(args, "-c", partName, "-o", objects[index])
 		if err := runPartitionCommandEnv(ctx, toolchain.Path, directory, environment, args...); err != nil {
-			return fmt.Errorf("compile %s: %w", sourceName, err)
+			return buildStep("compile", sourceName, directory, err)
 		}
 		if verified != nil {
 			if err := verified.checkGNUReport(filepath.Join(directory, report), directory, partName); err != nil {
@@ -155,6 +164,10 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		return compile(ctx, index)
 	})
 	if err != nil {
+		var step *BuildStepError
+		if !errors.As(err, &step) {
+			err = buildStep("compile", "partitions", directory, err)
+		}
 		return Artifact{}, err
 	}
 	var reusedIndexes []int
@@ -174,8 +187,14 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	// These are already strict-compiled objects. C-only flags at link time can
 	// trigger Clang's unused-command-line-argument diagnostic.
 	args := []string{"@objects.rsp", "-o", "program"}
-	linkErr := runPartitionCommand(ctx, toolchain.Path, directory, args...)
-	if linkErr != nil && ctx.Err() == nil && len(reusedIndexes) != 0 {
+	linkCtx := ctx
+	if control.explicitLimits() {
+		var finishLink context.CancelFunc
+		linkCtx, finishLink = context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
+		defer finishLink()
+	}
+	linkErr := runPartitionCommand(linkCtx, toolchain.Path, directory, args...)
+	if linkErr != nil && !buildInterrupted(linkErr) && ctx.Err() == nil && len(reusedIndexes) != 0 {
 		// A bounded cache recovery uses the ordinary source build, preserving
 		// its diagnostics even when an otherwise valid ELF object cannot link.
 		err = compileParallel(ctx, stats.Workers, len(reusedIndexes), func(ctx context.Context, index int) error {
@@ -185,7 +204,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 			return Artifact{}, err
 		}
 		stats.GeneratedObjectCompiles += len(reusedIndexes)
-		linkErr = runPartitionCommand(ctx, toolchain.Path, directory, args...)
+		linkErr = runPartitionCommand(linkCtx, toolchain.Path, directory, args...)
 		if linkErr == nil {
 			for _, index := range reusedIndexes {
 				cache.store.DeleteIfMatch(reused[index])
@@ -193,7 +212,7 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 		}
 	}
 	if linkErr != nil {
-		return Artifact{}, fmt.Errorf("link partitions: %w", linkErr)
+		return Artifact{}, buildStep("link", "partitions", directory, linkErr)
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))
 	if err != nil {
@@ -201,6 +220,9 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	}
 	if err := inspectLinuxTargetELF(toolchain.Target, image, elf.ET_EXEC, elf.ET_DYN); err != nil {
 		return Artifact{}, err
+	}
+	if err := control.context().Err(); err != nil {
+		return Artifact{}, buildStep("link", "partitions", directory, err)
 	}
 	return Artifact{Bytes: image, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, RuntimeCache: RuntimeCacheBypass, PartitionBuild: &stats}, nil
 }
@@ -250,7 +272,7 @@ func runPartitionCommandEnv(ctx context.Context, compiler, directory string, env
 		_ = cmd.Cancel()
 	}
 	if ctx.Err() != nil {
-		return fmt.Errorf("C toolchain shared %s deadline/cancellation: %w", commandTimeout, ctx.Err())
+		return ctx.Err()
 	}
 	if output.truncated {
 		return fmt.Errorf("C toolchain command exceeded %d output bytes", maxProcessOutput)

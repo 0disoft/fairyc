@@ -2,13 +2,13 @@ package cdriver
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"debug/elf"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 )
 
 // BuildCached reuses only the runtime object; validation/instrumentation APIs
@@ -18,13 +18,21 @@ func BuildCached(toolchain Toolchain, profile Profile, unitSource, runtimeSource
 }
 
 func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, runtimeSource string, open runtimeStoreOpener) (Artifact, error) {
+	return buildLinuxRuntimeCachedControlled(toolchain, profile, unitSource, runtimeSource, open, NativeBuildControl{})
+}
+
+func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, unitSource, runtimeSource string, open runtimeStoreOpener, control NativeBuildControl) (Artifact, error) {
+	if profile != LowProfile && profile != OptimizedProfile {
+		return Artifact{}, fmt.Errorf("unsupported C profile")
+	}
+	ctx := control.context()
 	uncached := func() (Artifact, error) {
-		artifact, err := Build(toolchain, profile, unitSource, runtimeSource)
+		artifact, err := buildWithControl(toolchain, profile, nil, unitSource, runtimeSource, control)
 		artifact.RuntimeCache = RuntimeCacheBypass
 		return artifact, err
 	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" ||
-		(profile != LowProfile && profile != OptimizedProfile) || toolchain.Target != "x86_64-linux-gnu" ||
+		toolchain.Target != "x86_64-linux-gnu" ||
 		(toolchain.Name != "gcc" && toolchain.Name != "clang") || unitSource == "" || runtimeSource == "" {
 		return uncached()
 	}
@@ -45,8 +53,13 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 	environment := append(os.Environ(), "LC_ALL=C", "LANG=C")
 	// Retain line/system-header markers so strict C warnings still distinguish
 	// libc headers from project-owned input when compiling the snapshot.
-	preprocessed, err := preprocessRuntime(toolchain.Path, environment, directory, append(append([]string{}, flags...), "-E", "runtime.c"))
+	preprocessCtx, finishPreprocess := context.WithTimeout(ctx, commandTimeout)
+	preprocessed, err := preprocessRuntimeContext(preprocessCtx, toolchain.Path, environment, directory, append(append([]string{}, flags...), "-E", "runtime.c"))
+	finishPreprocess()
 	if err != nil {
+		if buildInterrupted(err) {
+			return Artifact{}, buildStep("preprocess", "runtime.c", directory, err)
+		}
 		return uncached()
 	}
 	snapshotFlags := linuxRuntimeSnapshotFlags(toolchain.Name, flags)
@@ -72,8 +85,8 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 			return nil, err
 		}
 		args := append(append([]string{}, snapshotFlags...), "-c", sourcePath, "-o", objectPath)
-		if _, err := runBounded(toolchain.Path, args...); err != nil {
-			return nil, fmt.Errorf("compile runtime: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		if _, err := runBoundedContext(ctx, commandTimeout, toolchain.Path, args...); err != nil {
+			return nil, buildStep("compile", "runtime.c", directory, err)
 		}
 		return readArtifact(objectPath)
 	}, validateLinuxRuntimeObject, func(object []byte) error {
@@ -81,8 +94,8 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 			return err
 		}
 		args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
-		if _, err := runBounded(toolchain.Path, args...); err != nil {
-			return fmt.Errorf("link runtime: %s", strings.ReplaceAll(err.Error(), directory, "<temporary>"))
+		if _, err := runBoundedContext(ctx, commandTimeout, toolchain.Path, args...); err != nil {
+			return buildStep("compile/link", "unit.c", directory, err)
 		}
 		var err error
 		contents, err = readArtifact(executablePath)
@@ -90,6 +103,9 @@ func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, r
 	})
 	if snapshotWriteFailed {
 		return uncached()
+	}
+	if err == nil && ctx.Err() != nil {
+		return Artifact{}, buildStep("link", "executable", directory, ctx.Err())
 	}
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, RuntimeCache: status}, err
 }

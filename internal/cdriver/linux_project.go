@@ -96,7 +96,7 @@ func BuildLinuxTargetParts(directory, compiler string, profile Profile, header, 
 			args = append(args, "-DFY_CANDIDATE_NO_MAIN")
 		}
 		if err := runLinuxProjectCommand(toolchain.Path, directory, timeout, args...); err != nil {
-			return Artifact{}, fmt.Errorf("compile %s: %w", name, err)
+			return Artifact{}, buildStep("compile", name, directory, err)
 		}
 		data, err := readArtifact(filepath.Join(directory, object))
 		if err != nil {
@@ -112,7 +112,7 @@ func BuildLinuxTargetParts(directory, compiler string, profile Profile, header, 
 		return Artifact{}, err
 	}
 	if err := runLinuxProjectCommand(toolchain.Path, directory, timeout, "@fy_objects.rsp", "-o", "fy_program"); err != nil {
-		return Artifact{}, fmt.Errorf("link Linux project: %w", err)
+		return Artifact{}, buildStep("link", "Linux project", directory, err)
 	}
 	image, err := readArtifact(filepath.Join(directory, "fy_program"))
 	if err != nil {
@@ -134,7 +134,11 @@ func runLinuxProjectCommand(compiler, directory string, timeout time.Duration, a
 	output := &boundedBuffer{}
 	cmd.Stdout = output
 	cmd.Stderr = output
-	if err := cmd.Run(); err != nil {
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return fmt.Errorf("C toolchain deadline %s: %w", timeout, ctx.Err())
+	}
+	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(output.String()))
 	}
 	if output.truncated {

@@ -1,6 +1,7 @@
 package cdriver
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"os"
@@ -148,5 +149,28 @@ func TestRuntimeObjectCacheRejectsPayloadAndStoreFailures(t *testing.T) {
 	}
 	if status, err := useRuntimeObject(nil, key, compile, validate, link); status != RuntimeCacheBypass || err != nil {
 		t.Fatalf("bypass %q %v", status, err)
+	}
+}
+
+func TestRuntimeObjectCacheRetainsHitAfterInterruptedLink(t *testing.T) {
+	store := runtimeTestStore(t, t.TempDir())
+	key := packagecache.Key(sha256.Sum256([]byte("runtime")))
+	record := packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
+		Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: []byte("valid object")}}}
+	if err := store.Put(record); err != nil {
+		t.Fatal(err)
+	}
+	compile := func() ([]byte, error) { t.Fatal("interrupted link retried compilation"); return nil, nil }
+	validate := func([]byte) error { return nil }
+	for _, cause := range []error{context.DeadlineExceeded, context.Canceled} {
+		status, err := useRuntimeObject(store, key, compile, validate, func([]byte) error {
+			return buildStep("link", "executable", "", cause)
+		})
+		if status != RuntimeCacheHit || !errors.Is(err, cause) {
+			t.Fatalf("link interruption lost cause: %s, %v", status, err)
+		}
+		if _, found := store.Get(key); !found {
+			t.Fatal("interrupted link invalidated a valid cached object")
+		}
 	}
 }
