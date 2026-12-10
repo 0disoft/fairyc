@@ -235,6 +235,8 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runAtlasDiff(args[1:], sourceRoot, stdout, stderr)
 	case "atlas-impact":
 		return runAtlasImpact(args[1:], sourceRoot, stdout, stderr)
+	case "atlas-effects":
+		return runAtlasEffects(args[1:], sourceRoot, stdout, stderr)
 	case "test-plan":
 		return runTestPlan(args[1:], sourceRoot, stdout, stderr)
 	case "fetch-packages":
