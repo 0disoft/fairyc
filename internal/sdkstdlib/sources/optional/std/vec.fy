@@ -170,6 +170,15 @@ pub fn Result<usize, T> push<T>(ref mut Vec<T> value, T element) {
     } else { .err(element) };
 }
 
+/// Moves one element into existing capacity and returns the new length.
+/// A full vector is unchanged and the original element is returned.
+pub fn Result<usize, T> push_within_capacity<T>(ref mut Vec<T> value, T element) {
+    if (value.length == capacity<T>(value)) {
+        return .err(element);
+    }
+    return push<T>(value, element);
+}
+
 /// Removes the last element and transfers ownership to the caller.
 pub fn Option<T> pop<T>(ref mut Vec<T> value) {
     return if (value.length == 0) { .none } else {

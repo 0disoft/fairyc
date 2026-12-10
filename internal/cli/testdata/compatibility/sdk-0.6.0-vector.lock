@@ -1,0 +1,42 @@
+{
+  "schema": "fairyc.lock/v1",
+  "packageInstanceAlgorithm": "fairyc.package-instance/v1",
+  "sourceDigestAlgorithm": "fairyc.package-source/v1",
+  "language": "fairyc-language/20",
+  "root": "fypi1-sha256-68bae00bc16c89855b80e91c46341d8e1b1f56dcac85fc22eec240775935e459",
+  "packages": [
+    {
+      "id": "fypi1-sha256-1815cc48c0e171e5dc518421f38cbb1674a9de3f8a1d6708fc0224331dd6f836",
+      "role": "standard-library",
+      "packageUid": "fairyc.std",
+      "sourceKind": "sdk",
+      "localPath": "",
+      "sdkIdentity": "fairyc-sdk-stdlib/0",
+      "runtimeAbi": "fairyc-runtime/0",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-266d0b219b68c1e1c4591e7b0f71d924cfd1315a5967b198625b4afe3640031a",
+      "sourceDigest": "fysrc1-sha256-266d0b219b68c1e1c4591e7b0f71d924cfd1315a5967b198625b4afe3640031a",
+      "version": "0.6.0",
+      "features": []
+    },
+    {
+      "id": "fypi1-sha256-68bae00bc16c89855b80e91c46341d8e1b1f56dcac85fc22eec240775935e459",
+      "role": "root",
+      "packageUid": "example.std-vec-quickstart.app",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-824c08ce86d6804200aa078fca0be9497215e7e088b10bf0f75603dfaa605c9d",
+      "sourceDigest": "fysrc1-sha256-824c08ce86d6804200aa078fca0be9497215e7e088b10bf0f75603dfaa605c9d",
+      "version": "1.0.0",
+      "features": []
+    }
+  ],
+  "dependencies": [
+    {
+      "owner": "fypi1-sha256-68bae00bc16c89855b80e91c46341d8e1b1f56dcac85fc22eec240775935e459",
+      "binding": "stdlib",
+      "target": "fypi1-sha256-1815cc48c0e171e5dc518421f38cbb1674a9de3f8a1d6708fc0224331dd6f836"
+    }
+  ]
+}

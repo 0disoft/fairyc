@@ -1069,6 +1069,14 @@ and destroys the initialized prefix in reverse order,
 returns its old length and keeps capacity. Cleanup destroys remaining elements
 and frees the allocation. Neither operation destroys uninitialized spare capacity.
 
+SDK `0.7.0` adds `push_within_capacity<T>(ref mut Vec<T>, T) -> Result<usize, T>`.
+Call `reserve<T>` before a loop that needs allocation-free insertion. Each
+successful call uses one spare slot and returns the new initialized length.
+A full vector, including an empty vector with zero capacity, returns the
+original element in `.err` and preserves capacity, length, and existing
+elements. Both outcomes make zero heap allocation calls. Success moves the
+element into the same ownership and reverse cleanup order as `push<T>`.
+
 `at<T>(ref Vec<T>, usize)` returns an immutable owner-bound `ref T` and
 `at_mut<T>(ref mut Vec<T>, usize)` returns an exclusive owner-bound `ref mut T`; an invalid
 index traps with `assertion-failed`. Mutation and movement are rejected while an

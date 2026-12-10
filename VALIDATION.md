@@ -222,6 +222,14 @@ unwritable parent directory on unprivileged Linux. The test also checks legacy
 CStr removal, premature EOF progress and a directory entry's required buffer size.
 The locked compatibility tests replay the SDK `0.5.0` core and vector locks.
 
+SDK `0.7.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKVecPushWithinCapacity'`.
+The native profiles cover zero, spare and full capacity, slot reuse after pop,
+the original value on failure, and reverse-order resource cleanup.
+An allocator probe observes zero heap calls from bounded insertions and a heap
+call from ordinary growth. The tests also exercise the stable CLI and reject
+insertion during a live element loan. The compatibility suite replays both
+SDK `0.6.0` bundles and checks that only the vector digest changes upon upgrade.
+
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a

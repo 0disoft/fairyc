@@ -15,7 +15,7 @@ that prints `lines=4 matches=2` for `sample.txt`.
 `74f765e0890d5e2286bddcbc02b57915b04ed02b`. That revision has the same
 manifest, sources, tests and sample as the frozen preview.6 workspace.
 `TestRetainedSDKLockedWorkspaceCompatibility` uses that workspace with the
-stage0.87, stage0.89, stage0.90 and SDK 0.1.0 through 0.5.0 locks to verify bundle
+stage0.87, stage0.89, stage0.90 and SDK 0.1.0 through 0.6.0 locks to verify bundle
 selection.
 
 `stage0.89-file-search.lock` was generated for the frozen preview.6 workspace
@@ -34,6 +34,8 @@ frozen file-search and vector workspaces by the compiler at `695d47ef`.
 same workspaces by the compiler at `a85fba3c`.
 `sdk-0.5.0-file-search.lock` and `sdk-0.5.0-vector.lock` were generated for those
 workspaces by the compiler at `e1f044b2`.
+`sdk-0.6.0-file-search.lock` and `sdk-0.6.0-vector.lock` were generated for those
+workspaces by the compiler at `aff58cce`.
 `TestRetainedSDKLockedVectorWorkspaceCompatibility` checks the retained vector
 locks using the same frozen vector sources and expected output.
 `TestReleaseInstalledLockedWorkspace` checks, tests, builds, and runs the

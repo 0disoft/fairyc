@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.6.0" {
+	if Version != "0.7.0" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -300,6 +300,8 @@ func TestRetainedSDKBundleDigests(t *testing.T) {
 		{"0.4.0", "vector", true, "fysrc1-sha256-3d8b363c53c33f9b0fe2460e117ecfa2fecf6aeecf54ff0dc43027736027afba"},
 		{"0.5.0", "core", false, "fysrc1-sha256-e3244643dd67c2210e7639a7152f7151e31aadcf084580a3cb0be83ec3be0f64"},
 		{"0.5.0", "vector", true, "fysrc1-sha256-d7d63611a98a90d63d11aaaaff55957ec3c5f6e953172402b13b647c8a2a288a"},
+		{"0.6.0", "core", false, "fysrc1-sha256-a98b9ec18e6806dcda1ed0d367eee18afd345b103678be0f29fdf810a2c1054c"},
+		{"0.6.0", "vector", true, "fysrc1-sha256-266d0b219b68c1e1c4591e7b0f71d924cfd1315a5967b198625b4afe3640031a"},
 	} {
 		t.Run(test.version+"/"+test.name, func(t *testing.T) {
 			bundle, err := LoadVersion(test.version, test.vector)
