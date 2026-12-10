@@ -119,6 +119,9 @@ func TestTaskManagerPortableEmission(t *testing.T) {
 	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
 		t.Run(string(id), func(t *testing.T) {
 			unit, support := taskManagerUnit(t, id)
+			if !strings.Contains(unit.Source, "fy_std_file_replace_utf8_v0") {
+				t.Fatal("UTF-8 file replacement binding missing")
+			}
 			if id == target.X8664LinuxGNU {
 				if strings.Contains(support, "#include <windows.h>") || !strings.Contains(unit.Source, "int main(int argc, char **argv)") || !strings.Contains(support, "fy_std_file_replace_v0") {
 					t.Fatal("Linux source/linkage boundary drift")

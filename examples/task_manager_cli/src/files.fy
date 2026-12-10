@@ -83,9 +83,7 @@ pub fn Result<bytes::Buffer, i32> read(ref str path, fs::File input) {
 // Publish only after a complete write, sync and checked consuming close.
 @effects(filesystem, console)
 pub fn i32 save(ref str path, ref str temporary, ref u8[] data) {
-    let text::CString main_name = switch (cpath(path)) { case .ok(v) : { v } case .err(code) : { return code; } };
-    let text::CString temp_name = switch (cpath(temporary)) { case .ok(v) : { v } case .err(code) : { return code; } };
-    var fs::File file = switch (fs::create_new(text::cstring_as_cstr(ref temp_name))) {
+    var fs::File file = switch (fs::create_new_utf8(temporary)) {
         case .ok(v) : { v }
         case .err(error) : { return output::file_error(temporary, "create temporary store failed", fs::error_status(error), fs::error_os_code(error)); }
     };
@@ -102,7 +100,7 @@ pub fn i32 save(ref str path, ref str temporary, ref u8[] data) {
     }
     let i32 closed = close(temporary, file);
     if (!written || !synced || closed != 0) { return output::error(path, "save not installed; temporary file preserved"); }
-    return switch (fs::replace_file(text::cstring_as_cstr(ref temp_name), text::cstring_as_cstr(ref main_name))) {
+    return switch (fs::replace_file_utf8(temporary, path)) {
         case .ok(_) : { 0 }
         case .err(error) : { output::file_error(path, "replace failed; live store unchanged; temporary file preserved", fs::error_status(error), fs::error_os_code(error)) }
     };
