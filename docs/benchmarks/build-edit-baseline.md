@@ -46,6 +46,68 @@ Keep the footprint receipt and both test report logs together for each host.
 Compare matched workloads on the same host and toolchain. The measurements
 have no timing pass threshold and are outside the hosted CI measurements.
 
+## Native object reuse comparison
+
+Run the same comparison on Windows and WSL with local copies of the baseline
+and candidate compilers:
+
+```text
+python tools/measure-native-rebuild.py --baseline <before> --candidate <after>
+```
+
+The script measures release builds of the locked file-search example and a
+fixed arithmetic program with 12 modules and 216 helpers. Each compiler starts
+from an isolated cache. For each sample it builds cold, rebuilds the unchanged
+sources, edits a function body, then changes a public signature and updates
+its caller. Lock refresh and execution are outside the timers. Each executable
+must return the expected status and stdout. The JSON contains command
+medians, raw samples and the candidate's `build --timings` records.
+
+For the application-size control, export Brownie C commit `5ed5d651` into a
+scratch directory with `fairy.toml`, `fairy.lock`, both native configuration
+files, `src` and `native`. Use a Linux filesystem for the WSL copy. The probe
+changes the release report's version provider and checks returned metadata.
+Pass `--baseline` to compare both compilers and check identical stdout.
+
+```text
+python tools/measure-native-rebuild.py --candidate <after> --brownie-snapshot <scratch-export> --samples 1
+```
+
+### v0.43.0 local results
+
+The baseline was `5dcd1741`. The table gives command medians in seconds
+from three paired samples on Windows/MSVC and WSL/GCC 15.2. All 96 executables
+matched the expected status and stdout. Other local builds were active during
+the measurement.
+
+| Host and workload | Cold, before → after | Unchanged, before → after | Body edit, before → after | Public API edit, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Windows file search | 5.24 → 4.42 | 6.77 → 3.05 | 4.95 → 6.73 | 4.62 → 4.03 |
+| Windows arithmetic modules | 5.89 → 7.93 | 1.94 → 3.62 | 3.41 → 6.59 | 4.10 → 6.83 |
+| WSL file search | 2.26 → 2.74 | 0.82 → 0.63 | 0.79 → 0.87 | 0.88 → 1.43 |
+| WSL arithmetic modules | 8.70 → 7.26 | 1.73 → 2.04 | 11.91 → 6.71 | 12.25 → 7.10 |
+
+The WSL file-search run recorded two object hits and a fresh link for the
+unchanged build. Both edits missed the whole-unit cache. The WSL arithmetic
+workload already used partition caching on the baseline. The candidate hit
+three partitions on an unchanged build, two after the body edit and zero after
+the public edit. Windows kept its existing object-cache policy. The Windows
+and large WSL time variations include other host work.
+
+The Brownie C export ran once per host with the candidate and explicit
+600-second compile and 120-second link limits. The release-report output
+matched the expected version in each case, and the cold and unchanged
+executables printed identical reports on their respective hosts.
+
+| Host | Cold | Unchanged | Body edit | Public API edit |
+| --- | ---: | ---: | ---: | ---: |
+| Windows/MSVC | 256.60 s | 75.16 s | 324.35 s | 237.51 s |
+| WSL/GCC | 110.93 s | 27.12 s | 99.89 s | 94.83 s |
+
+The unchanged build used the existing partition cache for all 99 eligible
+Windows objects and all 26 WSL objects. Changing the version provider's body
+or its public signature missed all of those keys in this workload.
+
 ## Initial v0.10.0 observations
 
 The local probes ran with Go 1.27.4, MSVC 14.52 and Windows SDK 10.0.26100.0
