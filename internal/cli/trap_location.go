@@ -79,5 +79,5 @@ func formatNativeTrap(outcome cdriver.NativeOutcome, sources map[string]trapSour
 			column++
 		}
 	}
-	return text + fmt.Sprintf("  at %s:%d:%d\n", safeDisplayPath(source.display), line, column)
+	return text + fmt.Sprintf("  at %s:%d:%d\n", safeDisplayText(source.display), line, column)
 }

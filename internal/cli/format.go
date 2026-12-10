@@ -7,9 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
-	"unicode"
 
 	"github.com/0disoft/fairyc/internal/formatter"
 	"github.com/0disoft/fairyc/internal/packagesource"
@@ -55,23 +52,15 @@ func runWorkspaceFormatCheck(root string, stderr io.Writer) int {
 		return ExitInternalFailure
 	}
 	if err != nil {
-		return inputError(stderr, fmt.Errorf("format workspace: %s", formatDisplayPath(err.Error())))
+		return inputError(stderr, fmt.Errorf("format workspace: %w", err))
 	}
 	return status
 }
 
-func formatDisplayPath(path string) string {
-	if strings.IndexFunc(path, unicode.IsControl) >= 0 {
-		return strconv.Quote(path)
-	}
-	return path
-}
-
 func checkSourceFormat(path string, contents []byte, limits source.Limits, stderr io.Writer) int {
-	displayPath := formatDisplayPath(path)
 	formatted, err := formatter.FormatDetached(path, contents, limits)
 	if errors.Is(err, formatter.ErrMalformedSource) {
-		if err := writeDiagnostics(stderr, displayPath, contents, formatted.Diagnostics); err != nil {
+		if err := writeDiagnostics(stderr, path, contents, formatted.Diagnostics); err != nil {
 			return ExitInternalFailure
 		}
 		return ExitSourceDiagnostics
@@ -82,7 +71,7 @@ func checkSourceFormat(path string, contents []byte, limits source.Limits, stder
 	if bytes.Equal(formatted.Bytes, contents) {
 		return ExitSuccess
 	}
-	if _, err := fmt.Fprintf(stderr, "fairyc: %s: formatting differs\n", displayPath); err != nil {
+	if _, err := fmt.Fprintf(stderr, "fairyc: %s: formatting differs\n", safeDisplayText(path)); err != nil {
 		return ExitInternalFailure
 	}
 	return ExitFormattingDifference

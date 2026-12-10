@@ -473,7 +473,7 @@ func lowerProgramSourcesInternal(arguments []string, sourceRoot string, stderr i
 			return loweredProgram{}, inputError(stderr, err)
 		}
 		if _, duplicate := seen[loaded.file.RelativePath]; duplicate {
-			return loweredProgram{}, invocationError(stderr, fmt.Sprintf("program source %q is listed more than once", safeDisplayPath(loaded.file.RelativePath)))
+			return loweredProgram{}, invocationError(stderr, fmt.Sprintf("program source %q is listed more than once", loaded.file.RelativePath))
 		}
 		seen[loaded.file.RelativePath] = struct{}{}
 		aggregateBytes += len(loaded.file.Bytes)
@@ -579,7 +579,7 @@ func runCheckSemantics(arguments []string, sourceRoot string, stdout, stderr io.
 			return inputError(stderr, err)
 		}
 		if _, duplicate := seen[loaded.file.RelativePath]; duplicate {
-			return invocationError(stderr, fmt.Sprintf("semantic input %q is listed more than once", safeDisplayPath(loaded.file.RelativePath)))
+			return invocationError(stderr, fmt.Sprintf("semantic input %q is listed more than once", loaded.file.RelativePath))
 		}
 		seen[loaded.file.RelativePath] = struct{}{}
 		aggregateBytes += len(loaded.file.Bytes)
@@ -632,7 +632,7 @@ func runCheckSemantics(arguments []string, sourceRoot string, stdout, stderr io.
 		functions += len(module.Functions)
 	}
 	if len(loadedFiles) == 1 {
-		if _, err := fmt.Fprintf(stdout, "semantics ok: %s (typed HIR: %d function(s))\n", safeDisplayPath(loadedFiles[0].file.RelativePath), functions); err != nil {
+		if _, err := fmt.Fprintf(stdout, "semantics ok: %s (typed HIR: %d function(s))\n", safeDisplayText(loadedFiles[0].file.RelativePath), functions); err != nil {
 			return outputError(stderr)
 		}
 		return ExitSuccess
@@ -694,7 +694,7 @@ func runCheckSyntax(argument, sourceRoot string, stdout, stderr io.Writer) int {
 		}
 		return ExitSourceDiagnostics
 	}
-	if _, err := fmt.Fprintf(stdout, "syntax ok: %s\n", safeDisplayPath(loaded.file.RelativePath)); err != nil {
+	if _, err := fmt.Fprintf(stdout, "syntax ok: %s\n", safeDisplayText(loaded.file.RelativePath)); err != nil {
 		return outputError(stderr)
 	}
 	return ExitSuccess
@@ -712,7 +712,7 @@ func writeHelp(stdout, stderr io.Writer) int {
 }
 
 func invocationError(stderr io.Writer, message string) int {
-	if _, err := fmt.Fprintf(stderr, "fairyc: %s\n\n%s", message, usage); err != nil {
+	if _, err := fmt.Fprintf(stderr, "fairyc: %s\n\n%s", safeDisplayText(message), usage); err != nil {
 		return ExitInternalFailure
 	}
 	return ExitInvalidInvocation
@@ -723,7 +723,7 @@ func inputError(stderr io.Writer, err error) int {
 	if err != nil {
 		message = strings.TrimSpace(err.Error())
 	}
-	if _, writeErr := fmt.Fprintf(stderr, "fairyc: %s\n", message); writeErr != nil {
+	if _, writeErr := fmt.Fprintf(stderr, "fairyc: %s\n", safeDisplayText(message)); writeErr != nil {
 		return ExitInternalFailure
 	}
 	return ExitInvalidInvocation

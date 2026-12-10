@@ -294,7 +294,7 @@ func writeStableTestReport(outcomes []workspaceTestOutcome, lockState string, op
 	for _, outcome := range outcomes {
 		location := ""
 		if options.locations {
-			location = fmt.Sprintf(" at %s:%d:%d", safeDisplayPath(outcome.source.Path), outcome.source.Line, outcome.source.ByteColumn)
+			location = fmt.Sprintf(" at %s:%d:%d", safeDisplayText(outcome.source.Path), outcome.source.Line, outcome.source.ByteColumn)
 		}
 		if outcome.trapCategory == "" {
 			passed++
@@ -391,7 +391,7 @@ func writeStableTestList(tests []workspaceTest, lockState string, options stable
 	var report strings.Builder
 	for _, test := range tests {
 		if options.locations {
-			fmt.Fprintf(&report, "test %s at %s:%d:%d\n", test.display, safeDisplayPath(test.source.Path), test.source.Line, test.source.ByteColumn)
+			fmt.Fprintf(&report, "test %s at %s:%d:%d\n", test.display, safeDisplayText(test.source.Path), test.source.Line, test.source.ByteColumn)
 		} else {
 			fmt.Fprintf(&report, "test %s\n", test.display)
 		}

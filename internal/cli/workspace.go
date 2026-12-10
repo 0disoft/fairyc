@@ -289,7 +289,7 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 		}
 		line, column := primary.index.position(value.Primary.StartByte)
 		report := value.SourceReport()
-		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayPath(primary.display), line, column, report.Code, report.Message, report.Span.StartByte, report.Span.EndByte); err != nil {
+		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayText(primary.display), line, column, report.Code, report.Message, report.Span.StartByte, report.Span.EndByte); err != nil {
 			return err
 		}
 		for _, related := range value.Related {
@@ -298,7 +298,7 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 				return fmt.Errorf("resolve related workspace diagnostic source")
 			}
 			relatedLine, relatedColumn := relatedSource.index.position(related.Span.StartByte)
-			if _, err := fmt.Fprintf(writer, "  %s: %s:%d:%d [bytes %d..%d]\n", related.Role, safeDisplayPath(relatedSource.display), relatedLine, relatedColumn, related.Span.StartByte, related.Span.EndByte); err != nil {
+			if _, err := fmt.Fprintf(writer, "  %s: %s:%d:%d [bytes %d..%d]\n", related.Role, safeDisplayText(relatedSource.display), relatedLine, relatedColumn, related.Span.StartByte, related.Span.EndByte); err != nil {
 				return err
 			}
 		}
@@ -309,7 +309,7 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 func packageFailure(stderr io.Writer, err error) int {
 	detail := "package workspace failure"
 	if err != nil {
-		detail += ": " + err.Error()
+		detail += ": " + safeDisplayText(err.Error())
 	}
 	if _, writeErr := fmt.Fprintf(stderr, "fairyc: %s\n", detail); writeErr != nil {
 		return ExitInternalFailure

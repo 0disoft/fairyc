@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
@@ -56,6 +57,44 @@ func TestDiagnosticOutputPositionsPreserveFormatting(t *testing.T) {
 	}
 	if got.String() != want.String() {
 		t.Fatal("frontend diagnostic formatting changed")
+	}
+}
+
+func TestHumanDiagnosticsEscapeControlCharacters(t *testing.T) {
+	root := t.TempDir()
+	const name = "source\u0085name.fy"
+	const escaped = `"source\u0085name.fy"`
+	writeWorkspaceFile(t, root, name, "module main;\nfn i32 main() { return 0 }\n")
+	for _, args := range [][]string{
+		{"experimental", "check-syntax", name},
+		{"fmt", "--check", name},
+	} {
+		code, out, diag := runForTest(args, root)
+		if code != ExitSourceDiagnostics || out != "" || !strings.HasPrefix(diag, escaped+":") || strings.Contains(diag, "\u0085") {
+			t.Errorf("%v = (%d, %q, %q), want escaped diagnostic path", args, code, out, diag)
+		}
+	}
+	code, out, diag := runForTest([]string{"abi-diff", "missing\u0085file.json", "candidate.json"}, root)
+	if code != ExitInvalidInvocation || out != "" || !strings.Contains(diag, `missing\u0085file.json`) || strings.Contains(diag, "\u0085") {
+		t.Errorf("ABI report open failure = (%d, %q, %q), want escaped diagnostic path", code, out, diag)
+	}
+
+	var stderr bytes.Buffer
+	err := &workspaceloader.LoadError{Path: name, Reason: workspaceloader.ReasonSourceRoot, Detail: "cannot open source"}
+	code = packageFailure(&stderr, err)
+	want := `fairyc: package workspace failure: "workspace source\u0085name.fy invalid-source-root: cannot open source"` + "\n"
+	if code != ExitPackageFailure || stderr.String() != want {
+		t.Errorf("workspace failure = (%d, %q), want (%d, %q)", code, stderr.String(), ExitPackageFailure, want)
+	}
+	for _, test := range []struct{ input, want string }{
+		{"src/작업.fy", "src/작업.fy"},
+		{"main\t.fy", `"main\t.fy"`},
+		{"main\xff.fy", `"main\xff.fy"`},
+		{"main\u200f.fy", `"main\u200f.fy"`},
+	} {
+		if got := safeDisplayText(test.input); got != test.want {
+			t.Errorf("display of %q = %q, want %q", test.input, got, test.want)
+		}
 	}
 }
 

@@ -5,6 +5,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/semantic"
@@ -18,7 +20,7 @@ func writeDiagnostics(writer io.Writer, relativePath string, sourceBytes []byte,
 		if _, err := fmt.Fprintf(
 			writer,
 			"%s:%d:%d: %s: %s [bytes %d..%d, repair=%s]\n",
-			safeDisplayPath(relativePath),
+			safeDisplayText(relativePath),
 			line,
 			column,
 			report.Code,
@@ -49,7 +51,7 @@ func writeSemanticDiagnostics(writer io.Writer, sources map[string][]byte, value
 		if _, err := fmt.Fprintf(
 			writer,
 			"%s:%d:%d: %s: %s [bytes %d..%d]\n",
-			safeDisplayPath(value.Primary.Source),
+			safeDisplayText(value.Primary.Source),
 			line,
 			column,
 			report.Code,
@@ -65,7 +67,7 @@ func writeSemanticDiagnostics(writer io.Writer, sources map[string][]byte, value
 				writer,
 				"  %s: %s:%d:%d [bytes %d..%d]\n",
 				related.Role,
-				safeDisplayPath(related.Span.Source),
+				safeDisplayText(related.Span.Source),
 				relatedLine,
 				relatedColumn,
 				related.Span.StartByte,
@@ -93,7 +95,7 @@ func writeUnsupportedSemanticsWithLabel(writer io.Writer, values []semantic.Unsu
 			"fairyc: %s does not support %s at %s [bytes %d..%d]\n",
 			label,
 			value.Feature,
-			safeDisplayPath(value.Span.Source),
+			safeDisplayText(value.Span.Source),
 			value.Span.StartByte,
 			value.Span.EndByte,
 		); err != nil {
@@ -103,9 +105,11 @@ func writeUnsupportedSemanticsWithLabel(writer io.Writer, values []semantic.Unsu
 	return nil
 }
 
-func safeDisplayPath(relativePath string) string {
-	if strings.ContainsAny(relativePath, "\r\n\t") {
-		return strconv.Quote(relativePath)
+func safeDisplayText(text string) string {
+	if !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	}) {
+		return strconv.Quote(text)
 	}
-	return relativePath
+	return text
 }
