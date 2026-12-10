@@ -136,6 +136,26 @@ func ImportSourceBundle(ctx context.Context, root *os.Root, filename string) (co
 	if err != nil {
 		return 0, err
 	}
+	return inputs.importArchive(ctx, root, data)
+}
+
+// ImportSourceBundleBytes applies the same locked cache admission to a source
+// bundle carried inside a review ZIP, without staging the nested ZIP as a file.
+func ImportSourceBundleBytes(ctx context.Context, root *os.Root, data []byte) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if len(data) > MaxSourceBundleBytes {
+		return 0, fmt.Errorf("source bundle ZIP byte bound")
+	}
+	inputs, err := readLockedSourceBundle(root)
+	if err != nil {
+		return 0, err
+	}
+	return inputs.importArchive(ctx, root, data)
+}
+
+func (inputs lockedSourceBundle) importArchive(ctx context.Context, root *os.Root, data []byte) (count int, err error) {
 	entries, err := inputs.open(data)
 	if err != nil {
 		return 0, err
