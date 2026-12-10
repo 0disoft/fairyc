@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -134,12 +135,19 @@ func proveReviewedBuildHandoff(t *testing.T, runAt func(string, ...string) publi
 	verify := func(trusted string) publicCLIObservation {
 		return runAt(recipient, "review-bundle", "verify-handoff", incoming, trusted)
 	}
+	assertRecipient := func(archive []byte) {
+		t.Helper()
+		items, err := os.ReadDir(recipient)
+		if err != nil || len(items) != 1 || items[0].Name() != incoming {
+			t.Fatalf("verification changed the recipient directory: %v, %v", items, err)
+		}
+		if !bytes.Equal(readSourceFixture(t, recipient, incoming), archive) {
+			t.Fatal("verification changed the incoming archive")
+		}
+	}
 	writeWorkspaceFile(t, recipient, incoming, string(encoded))
 	requirePublicCLIObservation(t, verify(digest), verified)
-	items, err := os.ReadDir(recipient)
-	if err != nil || len(items) != 1 || items[0].Name() != incoming {
-		t.Fatalf("verification changed the recipient directory: %v, %v", items, err)
-	}
+	assertRecipient(encoded)
 	if receipt.BundleSchema != registryVerifiedReviewBundleSchema {
 		return
 	}
@@ -160,6 +168,25 @@ func proveReviewedBuildHandoff(t *testing.T, runAt func(string, ...string) publi
 		}
 	}
 	reject(strings.Repeat("0", 64), "build receipt SHA-256")
+	for _, omission := range []struct{ name, want string }{
+		{registryReviewBuildPath, "handoff is missing its build receipt"},
+		{receipt.Build.Artifact.Path, fmt.Sprintf("missing required handoff input %q", receipt.Build.Artifact.Path)},
+	} {
+		incomplete := handoff
+		incomplete.Workspace = maps.Clone(handoff.Workspace)
+		delete(incomplete.Workspace, omission.name)
+		archive, err := packagesource.MarshalReviewBuildHandoff(t.Context(), incomplete)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeWorkspaceFile(t, recipient, incoming, string(archive))
+		reject(digest, omission.want)
+		assertRecipient(archive)
+	}
+	writeWorkspaceFile(t, recipient, incoming, string(encoded))
+	requirePublicCLIObservation(t, verify(digest), verified)
+	assertRecipient(encoded)
+
 	for _, change := range []struct{ name, want string }{
 		{packagesource.FileName, "candidate source plan SHA-256"},
 		{lockfile.FileName, "candidate lock SHA-256"},
