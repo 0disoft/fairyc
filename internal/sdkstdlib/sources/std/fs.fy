@@ -72,6 +72,21 @@ pub struct FileError {
     usize completed;
 }
 
+/// Portable classification of a FileError, with Other for unclassified OS errors.
+pub enum FileErrorKind {
+    NotFound;
+    AlreadyExists;
+    PermissionDenied;
+    InvalidArgument;
+    Closed;
+    NoProgress;
+    InvalidEncoding;
+    PathTooLong;
+    BufferTooSmall;
+    UnexpectedEof;
+    Other;
+}
+
 /// Reports the independent file and allocation statuses from an owned-buffer read.
 pub struct ReadAppendError {
     u32 file_status;
@@ -138,6 +153,13 @@ unsafe extern C fn raw_file_result file_open_utf8_raw(ptr u8 path, usize length,
 @effects(filesystem)
 @link_name("fy_std_file_remove_v0")
 unsafe extern C fn raw_file_result file_remove_raw(ptr u8 path) ;
+
+@effects(filesystem)
+@link_name("fy_std_file_remove_utf8_v0")
+unsafe extern C fn raw_file_result file_remove_utf8_raw(ptr u8 path, usize length) ;
+
+@link_name("fy_std_file_classify_os_error_v0")
+unsafe extern C fn u32 classify_os_error_raw(u32 os_code) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_directory_create_v0")
@@ -476,6 +498,19 @@ pub fn Result<File, FileError> open_update(ref CStr path) {
 pub fn Result<i32, FileError> remove_file(ref CStr path) {
     let raw_file_result result = unsafe {
         file_remove_raw(path as ptr u8)
+    };
+    return if (result.status == 0) {
+        .ok(0)
+    } else {
+        .err(file_error(result))
+    };
+}
+
+/// Removes one existing file at a bounded UTF-8 path without allocating a CString.
+@effects(filesystem)
+pub fn Result<i32, FileError> remove_file_utf8(ref str path) {
+    let raw_file_result result = unsafe {
+        file_remove_utf8_raw(path as ptr u8, path.len)
     };
     return if (result.status == 0) {
         .ok(0)
@@ -1156,6 +1191,29 @@ pub fn Result<i32, FileError> close(File input) {
 /// Returns the stable file status carried by error.
 pub fn u32 error_status(FileError error) {
     return error.status;
+}
+
+/// Classifies an error without modifying its status, native code or progress.
+pub fn FileErrorKind error_kind(FileError error) {
+    if (error.status == 1) {
+        let u32 kind = unsafe { classify_os_error_raw(error.os_code) };
+        if (kind == 1) { return .NotFound; }
+        if (kind == 2) { return .AlreadyExists; }
+        if (kind == 3) { return .PermissionDenied; }
+        if (kind == 4) { return .PathTooLong; }
+    }
+    if (error.status == 2) { return .InvalidArgument; }
+    if (error.status == 3) { return .Closed; }
+    if (error.status == 4 && error.os_code == 0) { return .NoProgress; }
+    if (error.status == 5) { return .InvalidEncoding; }
+    if (error.status == 6) {
+        if (error.os_code == 0) { return .PathTooLong; }
+        let u32 kind = unsafe { classify_os_error_raw(error.os_code) };
+        if (kind == 4) { return .PathTooLong; }
+        if (kind == 5) { return .BufferTooSmall; }
+    }
+    if (error.status == 7) { return .UnexpectedEof; }
+    return .Other;
 }
 
 /// Returns the target operating-system status carried by error.

@@ -10,6 +10,7 @@
   three versions have identical core and optional source bytes.
 - `0.3.0` contains the core and optional vector sources from `695d47ef`.
 - `0.4.0` contains the core and optional vector sources from `a85fba3c`.
+- `0.5.0` contains the core and optional vector sources from `e1f044b2`.
 
 These snapshots use `fairyc-language/20` and `fairyc-runtime/0`. Keep their files
 byte-for-byte so the compiler can resolve existing SDK and lock identities.

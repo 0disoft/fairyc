@@ -1275,7 +1275,7 @@ Bytes beyond the reported output prefix remain unchanged. A maximum of zero
 accepts only empty records. The helper uses the existing filesystem effect
 and runtime ABI.
 
-## UTF-8 file creation and replacement
+## UTF-8 file creation, replacement and removal
 
 SDK `0.0.0-stage0.90` adds `std::fs::create_new_utf8(ref str path)` and
 `std::fs::replace_file_utf8(ref str replacement, ref str replaced)`. Both use
@@ -1290,6 +1290,29 @@ Each view must contain 1 to 4,095 UTF-8 bytes without a NUL. The runtime
 reports invalid argument with OS code zero for a rejected view and uses stack
 storage to terminate each accepted path. Windows also applies the bounds of
 its existing native path adapter.
+
+SDK `0.6.0` adds `std::fs::remove_file_utf8(ref str path)`. It applies the same
+view checks and removes one existing file path with the filesystem effect.
+It uses stack storage for the terminated path and keeps the existing
+`remove_file(ref CStr)` deletion semantics, including native handling of
+open files and symbolic links. Empty, over-limit and NUL-containing input
+returns `InvalidArgument` before removal.
+
+### Portable file errors
+
+`std::fs::error_kind(FileError)` reports a `FileErrorKind` without changing the
+original error. Use `error_status`, `error_os_code` and `error_completed` for
+target diagnostics and operation progress. Classification performs no file I/O.
+
+| Kind | Representative meanings |
+| --- | --- |
+| `NotFound` | Linux `ENOENT`, Windows `ERROR_FILE_NOT_FOUND` or `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | Linux `EEXIST`, Windows `ERROR_FILE_EXISTS` or `ERROR_ALREADY_EXISTS` |
+| `PermissionDenied` | Linux `EACCES` or `EPERM`, Windows `ERROR_ACCESS_DENIED` or `ERROR_PRIVILEGE_NOT_HELD` |
+| `PathTooLong` | A path-length status, Linux `ENAMETOOLONG` or Windows `ERROR_FILENAME_EXCED_RANGE` |
+| `BufferTooSmall` | A directory name needs a larger output buffer. `error_completed` gives the required size. |
+| `InvalidArgument`, `Closed`, `NoProgress`, `InvalidEncoding`, `UnexpectedEof` | The corresponding runtime statuses. `UnexpectedEof` preserves the number of bytes read. |
+| `Other` | An error outside the portable mapping. The original status and native code remain available. |
 
 ## Explicit exclusions
 

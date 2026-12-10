@@ -45,6 +45,29 @@ struct fy_std_windows_file_result_v0 fy_std_file_read_exact_v0(void *file, uint8
 struct fy_std_windows_file_result_v0 fy_std_file_remove_v0(const uint8_t *path) {
     return fy_std_windows_file_remove_v0(path);
 }
+struct fy_std_windows_file_result_v0 fy_std_file_remove_utf8_v0(const uint8_t *path, size_t length) {
+    uint8_t terminated[FY_STD_WINDOWS_PATH_CAPACITY_V0];
+    if (!fy_std_file_terminate_path_v0(path, length, terminated)) {
+        return fy_std_windows_file_result_v0(FY_STD_WINDOWS_FILE_INVALID_ARGUMENT_V0, ERROR_SUCCESS, 0);
+    }
+    return fy_std_windows_file_remove_v0(terminated);
+}
+
+/* Values 1 through 5 are shared with the Linux adapter and std::fs. */
+uint32_t fy_std_file_classify_os_error_v0(uint32_t os_code) {
+    switch (os_code) {
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND: return UINT32_C(1);
+        case ERROR_FILE_EXISTS:
+        case ERROR_ALREADY_EXISTS: return UINT32_C(2);
+        case ERROR_ACCESS_DENIED:
+        case ERROR_PRIVILEGE_NOT_HELD: return UINT32_C(3);
+        case ERROR_FILENAME_EXCED_RANGE: return UINT32_C(4);
+        case ERROR_INSUFFICIENT_BUFFER: return UINT32_C(5);
+        default: return UINT32_C(0);
+    }
+}
+
 struct fy_std_windows_file_result_v0 fy_std_file_replace_v0(const uint8_t *replacement, const uint8_t *replaced) {
     return fy_std_windows_file_replace_v0(replacement, replaced);
 }

@@ -24,6 +24,22 @@ func TestPortableFilesystemPathSymbols(t *testing.T) {
 	}
 }
 
+func TestPortableFileRemovalAndErrorSymbols(t *testing.T) {
+	for _, symbol := range []string{"fy_std_file_remove_utf8_v0", "fy_std_file_classify_os_error_v0"} {
+		linux, err := ComponentsForSymbols([]string{symbol})
+		if err != nil || !slices.Equal(linux, []Component{ComponentLinuxFile}) {
+			t.Fatalf("Linux file closure %s: %v %v", symbol, linux, err)
+		}
+		windows, err := WindowsMSVCComponentsForSymbols([]string{symbol})
+		if err != nil || !slices.Equal(windows, []Component{ComponentWindowsFile}) {
+			t.Fatalf("Windows file closure %s: %v %v", symbol, windows, err)
+		}
+		if !AdmittedForTarget(symbol, target.X8664LinuxGNU) || !AdmittedForTarget(symbol, target.X8664WindowsMSVC) {
+			t.Fatal("portable file symbol rejected", symbol)
+		}
+	}
+}
+
 func TestPortableFilesystemMetadataSymbols(t *testing.T) {
 	for _, name := range []string{"kind", "read_only", "set_readonly", "link_count", "alloc_size", "path_kind", "id", "set_len"} {
 		symbol := "fy_std_windows_file_" + name + "_v0"

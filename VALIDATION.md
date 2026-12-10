@@ -214,6 +214,14 @@ two-byte records, the native read probe counts 201 calls with a one-byte scratch
 slice and 14 with a 16-byte slice, including EOF. The locked compatibility tests
 also replay the SDK `0.4.0` core and vector locks.
 
+SDK `0.6.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKFileRemoveUTF8'`.
+The native profiles remove UTF-8 paths including a path longer than 260 characters,
+reject empty, NUL-containing and oversized paths, and verify missing, existing and
+permission-denied errors. The permission case uses a read-only Windows file or an
+unwritable parent directory on unprivileged Linux. The test also checks legacy
+CStr removal, premature EOF progress and a directory entry's required buffer size.
+The locked compatibility tests replay the SDK `0.5.0` core and vector locks.
+
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a

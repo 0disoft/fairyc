@@ -405,6 +405,27 @@ struct fy_std_file_result_v0 fy_std_file_remove_v0(const uint8_t *path) {
     return fy_std_file_result_v0(FY_STD_FILE_OK_V0, 0, 0);
 }
 
+struct fy_std_file_result_v0 fy_std_file_remove_utf8_v0(const uint8_t *path, size_t length) {
+    uint8_t terminated[FY_STD_FILE_PATH_CAPACITY_V0];
+    if (!fy_std_file_terminate_path_v0(path, length, terminated)) {
+        return fy_std_file_result_v0(FY_STD_FILE_INVALID_ARGUMENT_V0, 0, 0);
+    }
+    return fy_std_file_remove_v0(terminated);
+}
+
+/* Values 1 through 5 are shared with the Windows adapter and std::fs. */
+uint32_t fy_std_file_classify_os_error_v0(uint32_t os_code) {
+    switch (os_code) {
+        case ENOENT: return UINT32_C(1);
+        case EEXIST: return UINT32_C(2);
+        case EACCES:
+        case EPERM: return UINT32_C(3);
+        case ENAMETOOLONG: return UINT32_C(4);
+        case ERANGE: return UINT32_C(5);
+        default: return UINT32_C(0);
+    }
+}
+
 struct fy_std_file_result_v0 fy_std_file_replace_v0(const uint8_t *replacement, const uint8_t *replaced) {
     size_t length;
     if (!fy_std_file_path_storage_length_v0(replacement, &length) || !fy_std_file_path_storage_length_v0(replaced, &length)) {

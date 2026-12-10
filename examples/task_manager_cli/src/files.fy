@@ -5,11 +5,19 @@ import std::text as text;
 import format as format;
 import output as output;
 
-@effects(console)
-pub fn Result<text::CString, i32> cpath(ref str path) {
-    return switch (text::cstring_from_text(path)) {
-        case .ok(value) : { .ok(value) }
-        case .err(_) : { .err(output::error(path, "cannot allocate file path")) }
+pub fn bool is_missing(fs::FileError error) {
+    return switch (fs::error_kind(error)) {
+        case .NotFound : { true }
+        case .AlreadyExists : { false }
+        case .PermissionDenied : { false }
+        case .InvalidArgument : { false }
+        case .Closed : { false }
+        case .NoProgress : { false }
+        case .InvalidEncoding : { false }
+        case .PathTooLong : { false }
+        case .BufferTooSmall : { false }
+        case .UnexpectedEof : { false }
+        case .Other : { false }
     };
 }
 @effects(console)
@@ -30,14 +38,6 @@ pub fn i32 close(ref str path, fs::File file) {
     };
 }
 @effects(filesystem, console)
-pub fn i32 remove(ref str path) {
-    let text::CString name = switch (cpath(path)) { case .ok(v) : { v } case .err(code) : { return code; } };
-    return switch (fs::remove_file(text::cstring_as_cstr(ref name))) {
-        case .ok(_) : { 0 }
-        case .err(error) : { output::file_error(path, "remove sidecar failed; inspect recovery files", fs::error_status(error), fs::error_os_code(error)) }
-    };
-}
-@effects(filesystem, console)
 pub fn i32 absent(ref str path) {
     return switch (fs::open_read_utf8(path)) {
         case .ok(file) : {
@@ -45,7 +45,7 @@ pub fn i32 absent(ref str path) {
             output::error(path, "recovery sidecar exists; inspect .tmp/.bak before retry")
         }
         case .err(error) : {
-            if (fs::error_os_code(error) == 2) { 0 } else { output::file_error(path, "cannot inspect recovery sidecar", fs::error_status(error), fs::error_os_code(error)) }
+            if (is_missing(error)) { 0 } else { output::file_error(path, "cannot inspect recovery sidecar", fs::error_status(error), fs::error_os_code(error)) }
         }
     };
 }

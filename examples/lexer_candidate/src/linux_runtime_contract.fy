@@ -23,6 +23,7 @@ pub fn u32 component(ref u8[] name){
     if(bytes::equal(name,b"fy_std_cstring_drop_v0")){return 14;}
     if(bytes::equal(name,b"fy_std_cstring_from_text_storage_v0")){return 14;}
     if(bytes::equal(name,b"fy_std_cstring_from_text_v0")){return 14;}
+    if(bytes::equal(name,b"fy_std_file_classify_os_error_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_close_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_drop_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_open_utf8_v0")){return 2;}
@@ -31,6 +32,7 @@ pub fn u32 component(ref u8[] name){
     if(bytes::equal(name,b"fy_std_file_read_append_v0")){return 10;}
     if(bytes::equal(name,b"fy_std_file_read_exact_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_read_v0")){return 2;}
+    if(bytes::equal(name,b"fy_std_file_remove_utf8_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_remove_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_replace_utf8_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_replace_v0")){return 2;}

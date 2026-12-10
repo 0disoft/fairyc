@@ -37,6 +37,7 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 		{"sdk-0.2.0", fileSearchLock(t, "sdk-0.2.0")},
 		{"sdk-0.3.0", fileSearchLock(t, "sdk-0.3.0")},
 		{"sdk-0.4.0", fileSearchLock(t, "sdk-0.4.0")},
+		{"sdk-0.5.0", fileSearchLock(t, "sdk-0.5.0")},
 	} {
 		t.Run(sdk.name, func(t *testing.T) {
 			root := copyLockedFileSearch(t, fixture, sdk.lock)

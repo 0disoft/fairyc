@@ -34,10 +34,10 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if err := decoder.Decode(&report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "0.5.0" ||
+	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "0.6.0" ||
 		report.LanguageRevision != "fairyc-language/20" || report.RuntimeABI != "fairyc-runtime/0" ||
-		report.CoreDigest != "fysrc1-sha256-e3244643dd67c2210e7639a7152f7151e31aadcf084580a3cb0be83ec3be0f64" ||
-		report.WithVectorDigest != "fysrc1-sha256-d7d63611a98a90d63d11aaaaff55957ec3c5f6e953172402b13b647c8a2a288a" {
+		report.CoreDigest != "fysrc1-sha256-a98b9ec18e6806dcda1ed0d367eee18afd345b103678be0f29fdf810a2c1054c" ||
+		report.WithVectorDigest != "fysrc1-sha256-266d0b219b68c1e1c4591e7b0f71d924cfd1315a5967b198625b4afe3640031a" {
 		t.Fatalf("SDK report identity differs: %.450s", stdout)
 	}
 	wantTargets := []sdkInfoTarget{
@@ -93,6 +93,8 @@ func TestSDKInfoJSONContract(t *testing.T) {
 		t.Fatalf("missing export %s::%s with signature %q and effect %q", module, name, signature, effect)
 	}
 	requireExport("std::fs", "read_dir_utf8", "pub fn Result<ReadDir, FileError> read_dir_utf8(ref str path)", "filesystem")
+	requireExport("std::fs", "remove_file_utf8", "pub fn Result<i32, FileError> remove_file_utf8(ref str path)", "filesystem")
+	requireExport("std::fs", "error_kind", "pub fn FileErrorKind error_kind(FileError error)", "")
 	requireExport("std::fs", "record_reader", "pub fn RecordReader record_reader(u8 delimiter, usize maximum)", "")
 	requireExport("std::fs", "read_record", "pub fn Result<RecordRead, ReadRecordError> read_record( ref mut RecordReader reader, ref mut File file, ref mut u8[] scratch, ref mut u8[] output )", "filesystem")
 	requireExport("std::num", "parse_i64_decimal", "pub fn Result<i64, ParseI64Error> parse_i64_decimal(ref u8[] raw)", "")
