@@ -37,6 +37,21 @@ func TestVerifyDistinctArithmeticChecks(t *testing.T) {
 	}
 }
 
+func TestLargeDominatorTreeVerifiesCheckedEdges(t *testing.T) {
+	function := distinctArithmeticChecks(minDominatorTreeBlocks / 3)
+	if _, sets := trapCheckGraph(&function); sets.tree == nil {
+		t.Fatal("large checked function did not use the dominator tree")
+	}
+	if failures := verifyTrapCheckEdges(&function); len(failures) != 0 {
+		t.Fatalf("valid checked arithmetic rejected: %+v", failures)
+	}
+	lastCheck := &function.Blocks[len(function.Blocks)-4]
+	lastCheck.Operations = nil
+	if failures := verifyTrapCheckEdges(&function); len(failures) != 1 || failures[0].Code != "V1501" {
+		t.Fatalf("missing checked edge was not rejected: %+v", failures)
+	}
+}
+
 func TestIndexedChecksUseLastMatchingMarker(t *testing.T) {
 	for _, test := range []struct {
 		name   string

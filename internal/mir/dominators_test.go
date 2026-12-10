@@ -70,6 +70,61 @@ func TestBlockDominatorsUnknownPredecessorOrder(t *testing.T) {
 	}
 }
 
+func TestDominatorTreeMatchesFixedPointOnDAGs(t *testing.T) {
+	random := rand.New(rand.NewSource(23))
+	for sample := range 12 {
+		const count = 97
+		function := Function{Entry: 5, Blocks: make([]Block, count)}
+		predecessors := make(map[BlockID][]BlockID, count)
+		indices := make(map[BlockID]int, count)
+		for index := range count {
+			id := BlockID(index*3 + 5)
+			function.Blocks[index].ID = id
+			indices[id] = index
+			if index > 0 {
+				for range 1 + random.Intn(3) {
+					parent := BlockID(random.Intn(index)*3 + 5)
+					predecessors[id] = append(predecessors[id], parent)
+				}
+			}
+		}
+		// Incoming edges to the entry do not affect its dominance row.
+		predecessors[function.Entry] = []BlockID{function.Blocks[count-1].ID}
+		random.Shuffle(count, func(i, j int) {
+			function.Blocks[i], function.Blocks[j] = function.Blocks[j], function.Blocks[i]
+		})
+		order := dominatorBlockOrder(&function, indices, predecessors)
+		tree := buildDominatorTree(function.Entry, order, indices, predecessors)
+		if tree == nil {
+			t.Fatalf("sample %d did not produce a dominator tree", sample)
+		}
+		want := referenceBlockDominators(&function, predecessors)
+		for target, row := range indices {
+			for candidate, column := range indices {
+				if _, dominates := want[target][candidate]; tree.contains(row, column) != dominates {
+					t.Fatalf("sample %d, target %d, candidate %d: want %t", sample, target, candidate, dominates)
+				}
+			}
+		}
+	}
+}
+
+func TestLargeDominatorGraphFallsBackForCyclesAndDisconnectedBlocks(t *testing.T) {
+	function := dominatorChain(minDominatorTreeBlocks, false)
+	last := &function.Blocks[len(function.Blocks)-1]
+	last.Terminator.Successors = []BlockID{1}
+	_, sets := trapCheckGraph(&function)
+	if sets.tree != nil || !sets.contains(last.ID, 1) || sets.contains(1, last.ID) {
+		t.Fatal("cyclic graph did not preserve the fixed-point result")
+	}
+	function.Blocks[len(function.Blocks)-2].Terminator.Successors = nil
+	last.Terminator.Successors = nil
+	_, sets = trapCheckGraph(&function)
+	if sets.tree != nil || !sets.contains(last.ID, last.ID) || sets.contains(last.ID, function.Entry) {
+		t.Fatal("disconnected graph did not preserve the fixed-point result")
+	}
+}
+
 func assertDominatorsMatchReference(t *testing.T, function *Function, unknownPredecessor bool) {
 	t.Helper()
 	predecessors := make(map[BlockID][]BlockID)

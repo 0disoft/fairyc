@@ -1,9 +1,10 @@
 package mir
 
-// This verifier uses a dense fixed point, including unreachable components.
-// Bound its quadratic table before allocation; never accept unchecked MIR when
-// the analysis exceeds its budget.
+// Keep the same block admission limit for both dominance representations.
 const maxDominatorBytes = 64 << 20
+
+// Small functions can use the dense table without paying to build a tree.
+const minDominatorTreeBlocks = 1024
 
 func dominatorTableSize(count int) (words, cells int, ok bool) {
 	if count < 0 {
@@ -19,18 +20,24 @@ func dominatorTableSize(count int) (words, cells int, ok bool) {
 	return words, count * words, true
 }
 
-// blockDominatorSets stores one bit per candidate instead of a hash entry.
 // Dense indices keep storage independent of the numeric block IDs.
 type blockDominatorSets struct {
 	indices map[BlockID]int
 	words   int
 	bits    []uint64
+	tree    *dominatorTree
 }
 
 func (sets *blockDominatorSets) contains(target, candidate BlockID) bool {
 	row, targetFound := sets.indices[target]
 	column, candidateFound := sets.indices[candidate]
-	return targetFound && candidateFound && sets.bits[row*sets.words+column/64]&(uint64(1)<<uint(column%64)) != 0
+	if !targetFound || !candidateFound {
+		return false
+	}
+	if sets.tree != nil {
+		return sets.tree.contains(row, column)
+	}
+	return sets.bits[row*sets.words+column/64]&(uint64(1)<<uint(column%64)) != 0
 }
 
 // blockDominators returns nil if the dense table exceeds the verifier budget.
@@ -46,6 +53,12 @@ func blockDominators(function *Function, predecessors map[BlockID][]BlockID) *bl
 	if !ok {
 		return nil
 	}
+	order := dominatorBlockOrder(function, indices, predecessors)
+	if count >= minDominatorTreeBlocks {
+		if tree := buildDominatorTree(function.Entry, order, indices, predecessors); tree != nil {
+			return &blockDominatorSets{indices: indices, tree: tree}
+		}
+	}
 	sets := &blockDominatorSets{indices: indices, words: words, bits: make([]uint64, cells)}
 	for row := range count {
 		for word := range words {
@@ -59,7 +72,6 @@ func blockDominators(function *Function, predecessors map[BlockID][]BlockID) *bl
 		clear(sets.bits[entry*words : (entry+1)*words])
 		sets.bits[entry*words+entry/64] = uint64(1) << uint(entry%64)
 	}
-	order := dominatorBlockOrder(function, indices, predecessors)
 	// Preserve the original fixed point, including unreachable components.
 	// Reuse one scratch row so each predecessor ID is resolved once per update,
 	// rather than once per word. Never overwrite a row before reading self edges.
