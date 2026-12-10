@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkReleaseDownloads } from './release-downloads.mjs';
+import { checkReleaseDownloads, verifyPublishedAssets } from './release-downloads.mjs';
 
-assert.equal(process.argv.length, 2, 'usage: node tools/release-preflight.mjs');
+const args = process.argv.slice(2);
+assert.ok(args.length === 0 || (args.length === 2 && args[0] === '--verify-assets' && args[1] !== ''),
+  'usage: node tools/release-preflight.mjs [--verify-assets <download-directory>]');
 checkReleaseDownloads();
 console.log('PASS published release downloads');
+if (args.length === 2) await verifyPublishedAssets(args[1]);
 const repo = realpathSync(join(import.meta.dirname, '..'));
 const options = {
   cwd: repo,

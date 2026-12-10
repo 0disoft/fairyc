@@ -166,6 +166,14 @@ export function checkReleaseDownloads() {
   synchronizeDownloads(validatePublished(readJSON(publishedPath)), false);
 }
 
+export async function verifyPublishedAssets(directory) {
+  const release = validatePublished(readJSON(publishedPath));
+  for (const [platform, archive] of Object.entries(release.archives)) {
+    await verifyArchive(directory, platform, archive);
+    console.log('PASS ' + archive.name + ' ' + archive.sha256);
+  }
+}
+
 function synchronizeDownloads(release, write) {
   const files = [['README.md', readmeSection(release)], ['docs/ops/release.md', releaseSection(release)]];
   const changes = files.map(([name, section]) => {
@@ -196,11 +204,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     synchronizeDownloads(release, true);
     writeFileSync(publishedPath, JSON.stringify(release, null, 2) + '\n');
   } else if (args.length === 2 && args[0] === '--verify-assets') {
-    const release = validatePublished(readJSON(publishedPath));
-    for (const [platform, archive] of Object.entries(release.archives)) {
-      await verifyArchive(args[1], platform, archive);
-      console.log('PASS ' + archive.name + ' ' + archive.sha256);
-    }
+    await verifyPublishedAssets(args[1]);
   } else {
     assert.equal(args.length, 0, 'usage: node tools/release-downloads.mjs [--write | --from-smoke <linux-receipt> <windows-receipt> | --verify-assets <directory>]');
     checkReleaseDownloads();

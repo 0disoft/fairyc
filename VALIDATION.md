@@ -591,11 +591,16 @@ go test -mod=readonly ./internal/cdriver -run '^$' -bench '^BenchmarkLinuxGenera
 ## Local release candidate checks
 
 From the source checkout, run `node tools/release-preflight.mjs` on Windows
-and Linux before building release archives. It checks the README and release
+and Linux before building release archives. It checks all six READMEs and the release
 download guide against the checked-in published release metadata. It also checks
 that the candidate CLI metadata matches the shared help inventory and requires the
 selected Go CLI help, exit-code, and argument rejection tests to pass. It
 requires Node.js and Go and runs without a native C toolchain.
+
+To include the current published files in the local preflight, save both AMD64
+archives and both `.sha256` files together and pass
+`--verify-assets <download-directory>`. This uses local files and the same
+checks as `node tools/release-downloads.mjs --verify-assets <download-directory>`.
 
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
 same clean commit. Verify both SHA-256 sidecars and the seven file hashes in

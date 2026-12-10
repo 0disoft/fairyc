@@ -220,6 +220,13 @@ The release preflight checks all download sections against
 `node tools/release-downloads.mjs --write`. The translated sections keep their
 wording and receive the current release tag and download guide link.
 
+For a combined local check, download both current AMD64 archives and their
+SHA-256 sidecars into one directory, then run
+`node tools/release-preflight.mjs --verify-assets <download-directory>`. It
+checks the documentation, verifies both archive hashes against the published
+metadata and sidecars, and runs the CLI preflight. After verification, use the
+[local installation smoke](#local-installation-smoke) on each platform.
+
 Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
 It preserves version metadata and Go stack traces but omits native compiler debugging data.
 Ordinary development builds keep that data. The receipt records build flags and executable/ZIP
