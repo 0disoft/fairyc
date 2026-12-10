@@ -157,12 +157,16 @@ func verifyCABILibraryZIP(data []byte) (cABIBundleVerification, error) {
 // The producer emits a small single-disk directory. Bound the region the ZIP
 // parser can allocate directory entries from before passing it the full file.
 func checkLibraryZIPDirectory(data []byte) error {
-	const endRecordBytes, maxZIPCommentBytes = 22, 65535
+	const endRecordBytes, zipEndSearchBytes = 22, 65 * 1024
 	order := binary.LittleEndian
-	for end := len(data) - endRecordBytes; end >= max(0, len(data)-endRecordBytes-maxZIPCommentBytes); end-- {
+	// Check the same final end signature archive/zip will consider.
+	for end := len(data) - endRecordBytes; end >= max(0, len(data)-zipEndSearchBytes); end-- {
 		record := data[end:]
-		if order.Uint32(record) != 0x06054b50 || int(order.Uint16(record[20:])) != len(record)-endRecordBytes {
+		if order.Uint32(record) != 0x06054b50 {
 			continue
+		}
+		if int(order.Uint16(record[20:])) != len(record)-endRecordBytes {
+			return fmt.Errorf("invalid verified library ZIP end record")
 		}
 		count := order.Uint16(record[10:])
 		if count != 4 && count != 6 {
@@ -172,9 +176,29 @@ func checkLibraryZIPDirectory(data []byte) error {
 		if order.Uint32(record[4:]) != 0 || order.Uint16(record[8:]) != count || size > 64<<10 || start+size != uint64(end) {
 			return fmt.Errorf("invalid verified library ZIP directory")
 		}
-		return nil
+		return checkLibraryZIPDirectoryEntries(data[start:end], int(count))
 	}
 	return fmt.Errorf("missing verified library ZIP directory")
+}
+
+func checkLibraryZIPDirectoryEntries(directory []byte, count int) error {
+	const directoryHeaderBytes = 46
+	order := binary.LittleEndian
+	for range count {
+		if len(directory) < directoryHeaderBytes || order.Uint32(directory) != 0x02014b50 {
+			return fmt.Errorf("invalid verified library ZIP directory entry")
+		}
+		size := directoryHeaderBytes + int(order.Uint16(directory[28:])) +
+			int(order.Uint16(directory[30:])) + int(order.Uint16(directory[32:]))
+		if size > len(directory) {
+			return fmt.Errorf("invalid verified library ZIP directory entry size")
+		}
+		directory = directory[size:]
+	}
+	if len(directory) != 0 {
+		return fmt.Errorf("verified library ZIP directory entry count does not match")
+	}
+	return nil
 }
 
 func verifyCABILibraryMembers(members map[string]*zip.File, receiptFile *zip.File, bundleName string) (cABIBundleVerification, error) {

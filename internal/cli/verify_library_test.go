@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -53,6 +54,31 @@ func TestVerifyLibraryRejectsInvalidZIPMembers(t *testing.T) {
 				t.Fatalf("want %q, got %v", tc.want, err)
 			}
 		})
+	}
+}
+
+func TestVerifyLibraryDirectoryFraming(t *testing.T) {
+	for _, count := range []int{4, 6} {
+		members := make([]cABILibraryMember, count)
+		for index := range members {
+			members[index].name = fmt.Sprintf("member%d.txt", index)
+		}
+		data := writeVerificationTestZIP(t, members)
+		if err := checkLibraryZIPDirectory(data); err != nil {
+			t.Fatalf("regular %d-member directory: %v", count, err)
+		}
+		end := len(data) - 22
+		start := int(binary.LittleEndian.Uint32(data[end+16:]))
+		directory := data[start:end]
+		if err := checkLibraryZIPDirectoryEntries(directory, count-1); err == nil {
+			t.Fatal("accepted data after the expected directory entries")
+		}
+		if err := checkLibraryZIPDirectoryEntries(directory, count+1); err == nil {
+			t.Fatal("accepted missing directory entry")
+		}
+		if err := checkLibraryZIPDirectoryEntries(directory[:len(directory)-1], count); err == nil {
+			t.Fatal("accepted truncated directory entry")
+		}
 	}
 }
 
