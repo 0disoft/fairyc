@@ -432,6 +432,27 @@ Run `go test -mod=readonly ./internal/languageserver -run '^$' -bench '^Benchmar
 to compare multi-file edit latency and allocations with the same syntax cache in
 both modes.
 
+## Linux generated partition cache
+
+Run `go test -mod=readonly -count=1 ./internal/cdriver ./internal/packagecache`
+on Windows and Linux. The native Linux cases need the [GCC and Clang
+toolchain](docs/abi/linux-toolchain-v0.md). On Linux AMD64,
+the partition cache uses its v2 keys. For at least four generated partitions,
+the system GCC driver with built-in specs can reuse objects after one observation
+of the shared header and macro state. A miss compiles the captured partition
+snapshot. The shortcut key admits the object only when the captured prefix
+matches the observation. Runtime C, application C, Clang and custom include
+environments use their full preprocessing or compilation paths.
+Tests compare linked results with and without the cache, including an external
+header change and a prefix change between the shared probe and compilation.
+
+On a standard GCC installation, this benchmark compares cold and warm builds
+with 2 and 24 partitions using the same C inputs in both modes.
+
+```text
+go test -mod=readonly ./internal/cdriver -run '^$' -bench '^BenchmarkLinuxGeneratedPartitionPreprocessing$' -benchtime=5x -count=3
+```
+
 ## Local release candidate checks
 
 From the source checkout, run `node tools/release-preflight.mjs` on Windows

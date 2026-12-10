@@ -156,6 +156,11 @@ func preprocessRuntime(path string, environment []string, directory string, argu
 }
 
 func preprocessRuntimeContext(ctx context.Context, path string, environment []string, directory string, arguments []string) (string, error) {
+	stdout, _, err := capturePreprocessing(ctx, path, environment, directory, arguments)
+	return stdout, err
+}
+
+func capturePreprocessing(ctx context.Context, path string, environment []string, directory string, arguments []string) (string, string, error) {
 	command := exec.CommandContext(ctx, path, arguments...)
 	configureToolCancellation(command)
 	command.WaitDelay = 2 * time.Second
@@ -166,7 +171,7 @@ func preprocessRuntimeContext(ctx context.Context, path string, environment []st
 	err := command.Run()
 	stdout, stderr, truncated := output.values()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || truncated || err != nil || stdout == "" {
-		return "", fmt.Errorf("runtime preprocessing failed: %v: %s", err, stderr)
+		return "", "", fmt.Errorf("runtime preprocessing failed: %v: %s", err, stderr)
 	}
-	return stdout, nil
+	return stdout, stderr, nil
 }

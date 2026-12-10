@@ -19,6 +19,7 @@ type PartitionBuildStats struct {
 	GoHeapReleasedAfterBytes uint64
 	MemoryPreparation        time.Duration
 	GeneratedObjectHits      int
+	GeneratedSnapshotHits    int // Linux hits that avoided per-partition preprocessing.
 	GeneratedObjectCompiles  int
 }
 

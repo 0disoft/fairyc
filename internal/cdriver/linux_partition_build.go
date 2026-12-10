@@ -91,12 +91,14 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	flags := compilerArguments(profile, nil)
 	var cache *linuxPartitionCache
 	if verified == nil && !arm64 {
-		cache = newLinuxPartitionCache(toolchain, profile, flags, directory, parts.Header, generatedCount)
+		cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, generatedCount, application == nil)
 	}
 	var reused []packagecache.Record
+	var snapshotHits []bool
 	if cache != nil {
 		defer cache.close()
 		reused = make([]packagecache.Record, generatedCount)
+		snapshotHits = make([]bool, generatedCount)
 	}
 	stats.GOMAXPROCS = runtime.GOMAXPROCS(0)
 	stats.AvailableMemoryBytes = availableCompileMemory()
@@ -143,9 +145,10 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	}
 	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
 		if cache != nil && index < generatedCount {
-			available, record := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index])
+			available, record, snapshotHit := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index])
 			if available {
 				reused[index] = record
+				snapshotHits[index] = snapshotHit
 				return nil
 			}
 		}
@@ -158,6 +161,9 @@ func buildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartition
 	for index, record := range reused {
 		if len(record.Artifacts) != 0 {
 			reusedIndexes = append(reusedIndexes, index)
+			if snapshotHits[index] {
+				stats.GeneratedSnapshotHits++
+			}
 		}
 	}
 	stats.GeneratedObjectHits = len(reusedIndexes)
