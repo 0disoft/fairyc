@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -139,6 +140,34 @@ func TestIncrementalDocumentChangesUseUpdatedUTF16Coordinates(t *testing.T) {
 	}
 	if string(original) != "한😀x\r\nold\rnext\n" {
 		t.Fatal("changed the input snapshot")
+	}
+}
+
+func BenchmarkApplyDocumentChangesLargeFile(b *testing.B) {
+	const line = "// 한😀 value\r\n"
+	const lines = 1 << 16
+	original := []byte(strings.Repeat(line, lines))
+	for _, edits := range []int{1, 8} {
+		b.Run(fmt.Sprintf("%d-edits", edits), func(b *testing.B) {
+			changes := make([]map[string]any, 0, edits)
+			for row := lines - edits; row < lines; row++ {
+				changes = append(changes, map[string]any{
+					"range": Range{Start: Position{row, 7}, End: Position{row, 8}},
+					"text":  "V",
+				})
+			}
+			raw, err := json.Marshal(changes)
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				got, err := applyDocumentChanges(original, raw, len(original), false)
+				if err != nil || len(got) != len(original) || !bytes.HasSuffix(got, []byte("// 한😀 Value\r\n")) {
+					b.Fatalf("unexpected edited text size %d: %v", len(got), err)
+				}
+			}
+		})
 	}
 }
 

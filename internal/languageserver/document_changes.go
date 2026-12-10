@@ -62,7 +62,7 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 	return text, nil
 }
 
-func rangeOffsets(text []byte, raw json.RawMessage) (start, end int, ok bool) {
+func rangeOffsets(text []byte, raw json.RawMessage) (int, int, bool) {
 	type editPosition struct {
 		Line      *int `json:"line"`
 		Character *int `json:"character"`
@@ -75,8 +75,24 @@ func rangeOffsets(text []byte, raw json.RawMessage) (start, end int, ok bool) {
 		r.End.Line == nil || r.End.Character == nil {
 		return 0, 0, false
 	}
-	index := newPositionIndex(text)
-	start, startOK := index.positionByte(Position{*r.Start.Line, *r.Start.Character})
-	end, endOK := index.positionByte(Position{*r.End.Line, *r.End.Character})
-	return start, end, startOK && endOK && start <= end
+	from := Position{*r.Start.Line, *r.Start.Character}
+	to := Position{*r.End.Line, *r.End.Character}
+	if to.Line < from.Line || to.Line == from.Line && to.Character < from.Character {
+		return 0, 0, false
+	}
+	start, ok := positionByte(text, from)
+	if !ok {
+		return 0, 0, false
+	}
+	// These two positions are used once. Walk from the start of the range
+	// instead of building sparse checkpoints over the document prefix.
+	to.Line -= from.Line
+	if to.Line == 0 {
+		to.Character -= from.Character
+	}
+	width, ok := positionByte(text[start:], to)
+	if !ok {
+		return 0, 0, false
+	}
+	return start, start + width, true
 }
