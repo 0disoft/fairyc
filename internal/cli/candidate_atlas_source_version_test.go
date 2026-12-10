@@ -160,7 +160,7 @@ fn i32 main(){let u8 n=1;let ptr u8 p=unsafe{ref n as ptr u8};let ref u8[] data=
 		f := &fixtures[i]
 		for v, schema := range []string{atlasmap.LogicalSchema, atlasmap.LogicalSchemaV2, atlasmap.LogicalSchemaV3} {
 			var diagnostic bytes.Buffer
-			prepared, code := prepareAtlasWorkspaceSchema(f.root, false, &diagnostic, schema)
+			prepared, code := prepareCandidateSDKAtlas(f.root, &diagnostic, schema)
 			if (code == 0) != (v+1 >= f.minimum) {
 				t.Fatalf("%s/v%d independent source admission: %d %s", f.name, v+1, code, &diagnostic)
 			}

@@ -31,7 +31,7 @@ func TestCandidateOrdinarySourceIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sdk, err := filepath.Abs(filepath.Join("..", "sdkstdlib", "sources", "optional", "std", "vec.fy"))
+	sdk, err := filepath.Abs(candidateSDKVectorPath())
 	if err != nil {
 		t.Fatal(err)
 	}

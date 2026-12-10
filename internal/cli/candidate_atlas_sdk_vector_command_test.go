@@ -39,7 +39,7 @@ func verifyCandidateAtlasSDKVectorCommand(t *testing.T, image string) {
 			prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 				t.Helper()
 				var diagnostic bytes.Buffer
-				p, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+				p, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 				if code != 0 {
 					t.Fatalf("vector impact oracle: %d %s", code, &diagnostic)
 				}

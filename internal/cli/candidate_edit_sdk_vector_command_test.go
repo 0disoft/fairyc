@@ -20,7 +20,7 @@ func TestAtlasSDKVectorEditOracle(t *testing.T) {
 	source := "module main;import std::vec as v;fn i32 leaf()" + editSDKVectorBody + "fn i32 main(){return leaf();}"
 	root := writeWorkspaceSessionFixture(t, source)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		candidateAtlasAggregateOracleFailure(t, root)
 		t.Fatalf("edited SDK vector oracle: %d %s", code, &diagnostic)

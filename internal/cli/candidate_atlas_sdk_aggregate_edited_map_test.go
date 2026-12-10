@@ -37,7 +37,7 @@ func TestCandidateAtlasSDKAggregateEditedMap(t *testing.T) {
 	}
 	writeWorkspaceFile(t, root, "src/main.fy", edited)
 	var diagnostic bytes.Buffer
-	current, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	current, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess || diagnostic.Len() != 0 {
 		t.Fatalf("fresh edited whole-map Go oracle: %d %s", code, &diagnostic)
 	}

@@ -17,7 +17,7 @@ const editSDKUserAggregateBody = `{let flag=Flag<bool>{.value=true};let cell=Vec
 func TestAtlasSDKUserAggregateEditOracle(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasSDKUserAggregateCommandSource)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("mixed edit source oracle: %d %s", code, &diagnostic)
 	}
@@ -45,7 +45,7 @@ func TestAtlasSDKUserAggregateEditOracle(t *testing.T) {
 	overlay := atlasSDKUserAggregateCommandSource[:result.BodyStartByte] + editSDKUserAggregateBody + atlasSDKUserAggregateCommandSource[result.BodyEndByte:]
 	newRoot := writeWorkspaceSessionFixture(t, overlay)
 	diagnostic.Reset()
-	current, code := prepareAtlasWorkspaceSchema(newRoot, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	current, code := prepareCandidateSDKAtlas(newRoot, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("mixed edit overlay oracle: %d %s", code, &diagnostic)
 	}

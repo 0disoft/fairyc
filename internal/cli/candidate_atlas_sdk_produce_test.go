@@ -31,7 +31,7 @@ return switch(n::parse_i64_decimal(b::view(ref buffer))){case .ok(v):{if(v==42){
 	} {
 		root := writeWorkspaceSessionFixture(t, source.text)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("SDK %s oracle: %d %s", source.name, code, &diagnostic)
 		}
@@ -71,7 +71,7 @@ return switch(n::parse_i64_decimal(b::view(ref buffer))){case .ok(v):{if(v==42){
 		t.Setenv("PATH", "")
 		ordinary := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(ordinary, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(ordinary, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("facts budget oracle: %d %s", code, &diagnostic)
 		}

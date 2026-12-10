@@ -74,7 +74,7 @@ func closureInterfaceSources(t *testing.T) []closureInterfaceCase {
 		one("legacy-resource-enum-repr", "module main;resource R{i32 value;cleanup{}}enum E{Value{i32 value;};}@repr(C) struct Packet{u32 value;}fn i32 keep(i32 value){return value;}", true, true, ""),
 		{"legacy-imported-wrapper", []string{prefix, "module main;import provider as p;fn Option<p::Plain> keep(Option<p::Plain> value){return value;}", "module provider;pub struct Plain{i32 value;}"}, true, true, 0, ""},
 	}
-	vec, err := os.ReadFile(filepath.Join("..", "sdkstdlib", "sources", "optional", "std", "vec.fy"))
+	vec, err := os.ReadFile(candidateSDKVectorPath())
 	if err != nil {
 		t.Fatal(err)
 	}

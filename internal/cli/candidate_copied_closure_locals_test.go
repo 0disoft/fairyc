@@ -240,7 +240,7 @@ func TestCandidateCopiedClosureLocalsPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sdk, err := os.ReadFile(filepath.Join("..", "sdkstdlib", "sources", "optional", "std", "vec.fy"))
+	sdk, err := os.ReadFile(candidateSDKVectorPath())
 	if err != nil {
 		t.Fatal(err)
 	}

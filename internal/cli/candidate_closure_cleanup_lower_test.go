@@ -111,7 +111,7 @@ func candidateClosureCleanupLowerWorkspace(t *testing.T) (string, []closureClean
 	for _, tc := range cases {
 		provider := ""
 		if tc.name == "reject-vec-wrapper" {
-			data, err := os.ReadFile(filepath.Join("..", "sdkstdlib", "sources", "optional", "std", "vec.fy"))
+			data, err := os.ReadFile(candidateSDKVectorPath())
 			if err != nil {
 				t.Fatal(err)
 			}

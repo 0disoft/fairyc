@@ -66,7 +66,7 @@ func verifyCandidateAtlasSDKCommandSource(t *testing.T, image, source, module, n
 	prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		p, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		p, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("SDK command oracle: %d %s", code, &diagnostic)
 		}

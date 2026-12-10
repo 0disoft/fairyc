@@ -47,7 +47,7 @@ func TestCandidateAtlasSDKAggregateCleanupCommands(t *testing.T) {
 			root, before := atlasSDKAggregateCleanupOracle(t)
 			writeWorkspaceFile(t, root, "src/main.fy", atlasSDKAggregateCleanupEditedSource())
 			var diagnostic bytes.Buffer
-			current, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+			current, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 			if code != 0 {
 				t.Fatalf("current SDK resume oracle: %d %s", code, &diagnostic)
 			}

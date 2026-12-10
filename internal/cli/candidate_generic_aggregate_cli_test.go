@@ -192,11 +192,10 @@ func TestCandidateAggregateCommandOrdinarySDK(t *testing.T) {
 	main := `module main;import project_check_cli as check;@effects(filesystem,environment,clock,console)fn i32 main(){return check::arguments();}`
 	candidateAtlasProbeSize(t, "project_check_cli", main, 512<<10, func(t *testing.T, image string) {
 		root := writeWorkspaceSessionFixture(t, `module main;import std::vec as v;fn i32 main(){var values=v::empty<i32>();assert(v::push<i32>(ref mut values,42).is_ok);return *v::at<i32>(ref values,0);}`)
-		code, want, diagnostic := runForTest([]string{"check"}, root)
-		if code != 0 || diagnostic != "" {
-			t.Fatalf("Go SDK control: %d %s", code, diagnostic)
+		if err := writeCandidateSDKLock(root); err != nil {
+			t.Fatal(err)
 		}
-		code, want, diagnostic = runForTest([]string{"check", "--locked"}, root)
+		code, want, diagnostic := runForTest([]string{"check", "--locked"}, root)
 		if code != 0 || diagnostic != "" {
 			t.Fatalf("Go locked SDK control: %d %s", code, diagnostic)
 		}

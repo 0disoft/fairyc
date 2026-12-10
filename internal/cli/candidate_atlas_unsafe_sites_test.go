@@ -112,7 +112,7 @@ func TestCandidateAtlasUnsafeSites(t *testing.T) {
 	} {
 		root := writeWorkspaceSessionFixture(t, item.source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("unsafe oracle %s: %d %s", item.name, code, &diagnostic)
 		}

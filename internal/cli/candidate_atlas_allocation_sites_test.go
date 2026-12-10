@@ -88,7 +88,7 @@ func TestCandidateAtlasAllocationSites(t *testing.T) {
 	// The native probe loads in locked mode. Only the corpus is prepared by
 	// the Go oracle, so create the two control lockfiles here.
 	for _, control := range []string{emptyRoot, controlRoot} {
-		if _, _, err := loadWorkspaceWithLock(control, false); err != nil {
+		if err := writeCandidateSDKLock(control); err != nil {
 			t.Fatalf("prepare allocation control lockfile: %v", err)
 		}
 	}
@@ -102,7 +102,7 @@ func TestCandidateAtlasAllocationSites(t *testing.T) {
 		modules[module] = false
 	}
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("allocation corpus oracle: %d %s", code, &diagnostic)
 	}

@@ -52,7 +52,7 @@ func verifyCandidateEditSDKCommandFixture(t *testing.T, image string, fixture ca
 	prepare := func(root string) preparedAtlasWorkspace {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		p, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		p, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("SDK edit source oracle: %d %s", code, &diagnostic)
 		}

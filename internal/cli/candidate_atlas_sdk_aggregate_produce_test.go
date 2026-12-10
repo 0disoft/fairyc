@@ -44,7 +44,7 @@ func TestCandidateAtlasSDKUserAggregateProduction(t *testing.T) {
 	for _, source := range candidateAtlasSDKUserAggregateFixtures() {
 		root := writeWorkspaceSessionFixture(t, source.source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			candidateAtlasSDKUserAggregateOracleFailure(t, root)
 			t.Fatalf("SDK aggregate oracle: %d %s", code, &diagnostic)

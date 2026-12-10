@@ -67,7 +67,7 @@ func verifyCandidateMCPWorkspaceFixture(t *testing.T, image, root, source, membe
 	prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("MCP SDK oracle: %d %s", code, &diagnostic)
 		}
@@ -226,9 +226,6 @@ func verifyCandidateMCPWorkspaceFixture(t *testing.T, image, root, source, membe
 		t.Fatal("stale MCP SDK request repaired or otherwise changed workspace")
 	}
 
-	if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-		t.Fatalf("relock SDK root source: %v", err)
-	}
 	currentPrepared, current := prepare()
 	currentSDK, currentSymbol := selectSDK(currentPrepared)
 	recovered := remoteTree(t, root)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/atlasmap"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/nativesupport"
 	"github.com/0disoft/fairyc/internal/target"
@@ -53,7 +54,7 @@ func TestCandidateRegionBytesExecution(t *testing.T) {
 		}
 		root := writeWorkspaceSessionFixture(t, source)
 		var diagnostics bytes.Buffer
-		if _, code := prepareAtlasWorkspace(root, false, &diagnostics); code != ExitSuccess {
+		if _, code := prepareCandidateSDKAtlas(root, &diagnostics, atlasmap.LogicalSchema); code != ExitSuccess {
 			t.Fatalf("Go source %s: %d %s", f.name, code, &diagnostics)
 		}
 		roots = append(roots, root)

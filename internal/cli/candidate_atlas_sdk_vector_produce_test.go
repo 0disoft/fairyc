@@ -78,7 +78,7 @@ func TestCandidateAtlasSDKVectorProduction(t *testing.T) {
 	} {
 		root := writeWorkspaceSessionFixture(t, source.text)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("SDK vector oracle %s: %d %s", source.name, code, &diagnostic)
 		}
