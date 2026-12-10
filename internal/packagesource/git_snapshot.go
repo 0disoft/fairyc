@@ -62,9 +62,16 @@ func gitObjectCommand(ctx context.Context, repository string, input []byte, limi
 	command.Stdout = out
 	command.Stderr = stderr
 	if err := errors.Join(command.Run(), ctx.Err(), context.Cause(ctx)); err != nil {
-		return nil, fmt.Errorf("local Git object command failed: %w", err)
+		return nil, gitObjectFailure(err, stderr.Bytes())
 	}
 	return out.Bytes(), nil
+}
+
+func gitObjectFailure(err error, stderr []byte) error {
+	if detail := bytes.TrimSpace(stderr); len(detail) != 0 {
+		return fmt.Errorf("local Git object command failed: %w: %q", err, detail)
+	}
+	return fmt.Errorf("local Git object command failed: %w", err)
 }
 
 // PrepareGitSnapshot reads committed object bytes, never a checkout or archive

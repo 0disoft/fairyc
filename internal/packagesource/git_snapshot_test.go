@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -114,6 +115,35 @@ func TestLocalGitSnapshotRejectsLinksAndSubmodules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGitObjectFailuresRetainStderr(t *testing.T) {
+	dir, commit := snapshotFixture(t)
+	args := []string{"rev-parse", "--verify", "--end-of-options", commit + "^{blob}"}
+	_, err := configuredGitObjectCommand(t.Context(), dir, nil, args...).Output()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || len(bytes.TrimSpace(exit.Stderr)) == 0 {
+		t.Fatalf("expected a Git failure with a diagnostic: %v", err)
+	}
+	want := strconv.Quote(strings.TrimSpace(string(exit.Stderr)))
+	consume := func(reader io.Reader) error {
+		_, err := io.Copy(io.Discard, reader)
+		return err
+	}
+	t.Run("buffered", func(t *testing.T) {
+		_, err := gitObjectCommand(t.Context(), dir, nil, 4096, args...)
+		var original *exec.ExitError
+		if !errors.As(err, &original) || !strings.Contains(err.Error(), want) {
+			t.Fatalf("buffered Git failure = %v, diagnostic = %s", err, want)
+		}
+	})
+	t.Run("streaming", func(t *testing.T) {
+		err := streamGitObjectCommand(t.Context(), dir, nil, consume, args...)
+		var original *exec.ExitError
+		if !errors.As(err, &original) || !strings.Contains(err.Error(), want) {
+			t.Fatalf("streamed Git failure = %v, diagnostic = %s", err, want)
+		}
+	})
 }
 
 func TestGitObjectWriterBoundCannotBypassThroughReaderFrom(t *testing.T) {

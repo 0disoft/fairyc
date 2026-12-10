@@ -84,9 +84,10 @@ func consumeGitProcess(command *exec.Cmd, cancel context.CancelFunc, consume fun
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	command.Stderr = &boundedGitBuffer{limit: 4096}
+	stderr := &boundedGitBuffer{limit: 4096}
+	command.Stderr = stderr
 	if err := policy.Start(command); err != nil {
-		return fmt.Errorf("local Git object command failed: %w", err)
+		return gitObjectFailure(err, nil)
 	}
 	watchDone := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
@@ -108,7 +109,7 @@ func consumeGitProcess(command *exec.Cmd, cancel context.CancelFunc, consume fun
 	}
 	_ = closeOutput()
 	if err := policy.Wait(command); err != nil {
-		return errors.Join(readErr, fmt.Errorf("local Git object command failed: %w", err))
+		return errors.Join(readErr, gitObjectFailure(err, stderr.Bytes()))
 	}
 	return readErr
 }
