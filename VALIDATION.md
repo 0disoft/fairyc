@@ -411,9 +411,22 @@ test links a relocated named ABI v4 bundle in a C++-only project and a mixed
 C17/C++23 project. It calls scalar and record exports and checks that a
 mismatched C++ target is rejected during configuration.
 
+## Local Linux AMD64 shared library check
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestCABISharedLibrary'
+```
+
+The Linux integration test uses a C11 compiler to link the shared library
+and to build a second caller using `dlopen`. Both consumers run after the
+bundle moves. The test checks exact exports, a flat record round trip,
+loader receipt mismatches and offline verification. Other hosts cover
+invocation and can verify an existing Linux AMD64 ZIP.
+See the [shared library preview guide](docs/abi/linux-amd64-shared-preview.md).
+
 ## Local ARM64 CMake consumer check
 
-Use the [ARM64 native or cross toolchain](docs/abi/linux-arm64-preview.md#source-and-emulation-check)
+Use the [ARM64 native or cross toolchain](docs/abi/linux-arm64-preview.md#source-cross-build-check)
 and CMake 3.25 or newer. The fast emission contract runs on Windows and Linux.
 The consumer tests run on Linux ARM64 or through QEMU on Linux AMD64.
 

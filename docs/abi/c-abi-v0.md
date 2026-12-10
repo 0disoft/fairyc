@@ -458,6 +458,9 @@ Fairy source TLS, C TLS symbol import or export, C++ ABI, and foreign unwinding 
 
 ## C static library ABI v1
 
+The Linux AMD64 [shared library preview](linux-amd64-shared-preview.md)
+reuses the v1 C signatures with an explicit shared bundle option.
+
 On x86-64 Linux GNU and x86-64 Windows MSVC, an explicit export maps a root-package
 Fairy function to a unique ASCII C symbol starting with `fairy_`. Exported arguments
 and results use `i8/i16/i32/i64` or `u8/u16/u32/u64`, spelled as the corresponding

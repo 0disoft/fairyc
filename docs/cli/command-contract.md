@@ -1099,13 +1099,31 @@ Success is `built library: <path> (<target>, lock <state>)`. Invalid invocation,
 source, transport, native build/publication and package failures use codes
 2, 3, 4, 6 and 7 respectively.
 
+## Linux AMD64 C shared library preview
+
+`fairyc build-lib --shared --output build/shared.zip --export module::function=fairy_symbol`
+builds a C11 shared library from the root package on Linux AMD64. The preview
+supports the ABI v1 scalar boundary and flat integer records with
+`--abi-records`. Use `--locked` to verify the workspace lock and `--release`
+for optimization. The ZIP includes a header, ELF `.so`, ABI report and shared
+verification receipt. `--bundle-name <name>` qualifies the header, library,
+SONAME and public record tags. See the
+[shared library guide](../abi/linux-amd64-shared-preview.md).
+
+The preview validates its ELF image and the exported symbols before
+publishing one complete ZIP at a new path. Bad options and unsupported hosts
+exit 2. Native compile, link, verification and publication failures exit 6.
+Success is `built shared library: <path> (x86_64-linux-gnu, lock <state>)`.
+The static path remains the default and retains its options and output.
+
 ## Stable C library bundle verification
 
 `fairyc verify-library <bundle.zip> [--expected-sha256 <hex>]` verifies a
-ZIP produced by `build-lib --verify-bundle`. It reads a regular local file
+ZIP produced by `build-lib --verify-bundle` or `build-lib --shared`. It reads a regular local file
 of up to 128 MiB and needs no workspace, compiler, extraction or network.
 It checks the receipt and its member hashes, compares the ABI report, and
-inspects the object target and `fairy_` symbols in the static archive.
+inspects the object target and `fairy_` symbols in the static archive or
+the loader metadata and dynamic exports in the shared library.
 For CMake bundles it also checks the optional member names and the JSON
 metadata against the interface. The CMake script is treated as data.
 See [verified C bundles](../abi/c-abi-v0.md#verified-c-bundle).
