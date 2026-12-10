@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.0.0-stage0.90" {
+	if Version != "0.1.0" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -292,6 +292,8 @@ func TestRetainedSDKBundleDigests(t *testing.T) {
 		{"stage0.88", "vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
 		{"stage0.89", "core", false, "fysrc1-sha256-d48a993e6343050416ad172108afff68086b1c67d84258e5bb83007e8bfe2199"},
 		{"stage0.89", "vector", true, "fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52"},
+		{"stage0.90", "core", false, "fysrc1-sha256-c3bf55fdac1e9a0f6fee394d38fceb15e650b7ac207254ca07a361ac69a136c6"},
+		{"stage0.90", "vector", true, "fysrc1-sha256-4634d0f420a99071ad3e1655264061ac159f654090e02857341abfda278f5b6a"},
 	} {
 		t.Run(test.version+"/"+test.name, func(t *testing.T) {
 			bundle, err := LoadVersion("0.0.0-"+test.version, test.vector)
@@ -299,5 +301,21 @@ func TestRetainedSDKBundleDigests(t *testing.T) {
 				t.Fatalf("retained bundle digest = %s, %v; want %s", bundle.Digest, err, test.digest)
 			}
 		})
+	}
+}
+
+func TestSDK010ReusesStage090SourceDigests(t *testing.T) {
+	for _, vector := range []bool{false, true} {
+		legacy, err := LoadVersion("0.0.0-stage0.90", vector)
+		if err != nil {
+			t.Fatal(err)
+		}
+		current, err := LoadVersion("0.1.0", vector)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.Digest != legacy.Digest || current.SourceIdentity != legacy.SourceIdentity {
+			t.Errorf("SDK 0.1.0 changed the stage0.90 source bytes: vector=%t, got %s, want %s", vector, current.Digest, legacy.Digest)
+		}
 	}
 }

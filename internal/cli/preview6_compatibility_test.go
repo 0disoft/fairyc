@@ -22,7 +22,18 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 }
 
 func TestRetainedSDKLockedWorkspaceCompatibility(t *testing.T) {
-	testLockedFileSearchCompatibility(t, preview6FileSearch(), retainedFileSearchLock(t))
+	for _, stage := range []string{"stage0.87", "stage0.89", "stage0.90"} {
+		t.Run(stage, func(t *testing.T) {
+			testLockedFileSearchCompatibility(t, preview6FileSearch(), fileSearchLock(t, stage))
+		})
+	}
+}
+
+func TestStage090LockedVectorWorkspaceCompatibility(t *testing.T) {
+	fixture := os.DirFS("testdata/compatibility/stage0.90-vector")
+	testLockedWorkspaceCompatibility(t, fixture, nil, lockedWorkspaceExpectations{
+		name: "std-vec-quickstart", tests: 1, nativeTest: true, stdout: "42",
+	})
 }
 
 func preview6FileSearch() fs.FS {
@@ -31,14 +42,37 @@ func preview6FileSearch() fs.FS {
 
 func testLockedFileSearchCompatibility(t *testing.T, fixture fs.FS, pinnedLock []byte) {
 	t.Helper()
+	testLockedWorkspaceCompatibility(t, fixture, pinnedLock, lockedWorkspaceExpectations{
+		name: "file-search", tests: 3, stdout: "lines=4 matches=2\n", args: []string{"sample.txt"},
+	})
+}
+
+type lockedWorkspaceExpectations struct {
+	name       string
+	tests      int
+	nativeTest bool
+	stdout     string
+	args       []string
+}
+
+func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []byte, expected lockedWorkspaceExpectations) {
+	t.Helper()
 	t.Run("check", func(t *testing.T) {
 		root := copyLockedFileSearch(t, fixture, pinnedLock)
 		code, stdout, stderr := runForTest([]string{"check", "--locked"}, root)
 		if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {
 			t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
-		code, stdout, stderr = runForTest([]string{"test", "--locked"}, root)
-		if code != ExitSuccess || !strings.HasSuffix(stdout, "test result: ok. 3 passed; 0 failed; lock verified\n") || stderr != "" {
+		testArgs := []string{"test", "--locked"}
+		if expected.nativeTest {
+			if _, err := cdriver.HostNativeTarget(); err != nil {
+				t.Skip(err)
+			}
+			testArgs = append(testArgs, "--native")
+		}
+		code, stdout, stderr = runForTest(testArgs, root)
+		want := fmt.Sprintf("test result: ok. %d passed; 0 failed; lock verified\n", expected.tests)
+		if code != ExitSuccess || !strings.HasSuffix(stdout, want) || stderr != "" {
 			t.Fatalf("locked test: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
 		requireFileSearchSourcesUnchanged(t, root, fixture)
@@ -50,7 +84,7 @@ func testLockedFileSearchCompatibility(t *testing.T, fixture fs.FS, pinnedLock [
 			t.Skip(err)
 		}
 		native, _ := cdriver.LookupNativeTarget(id)
-		output := path.Join("build", "file-search"+native.ExecutableSuffix)
+		output := path.Join("build", expected.name+native.ExecutableSuffix)
 		for _, profile := range []string{"development", "release"} {
 			t.Run(profile, func(t *testing.T) {
 				root := copyLockedFileSearch(t, fixture, pinnedLock)
@@ -66,11 +100,11 @@ func testLockedFileSearchCompatibility(t *testing.T, fixture fs.FS, pinnedLock [
 
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
-				command := exec.CommandContext(ctx, filepath.Join(root, filepath.FromSlash(output)), "sample.txt")
+				command := exec.CommandContext(ctx, filepath.Join(root, filepath.FromSlash(output)), expected.args...)
 				command.Dir = root
 				var programOutput, programError bytes.Buffer
 				command.Stdout, command.Stderr = &programOutput, &programError
-				if err := command.Run(); err != nil || programOutput.String() != "lines=4 matches=2\n" || programError.Len() != 0 {
+				if err := command.Run(); err != nil || programOutput.String() != expected.stdout || programError.Len() != 0 {
 					t.Fatalf("built executable: err=%v stdout=%q stderr=%q", err, &programOutput, &programError)
 				}
 				requireFileSearchSourcesUnchanged(t, root, fixture)

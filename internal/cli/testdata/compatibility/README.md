@@ -15,9 +15,14 @@ that prints `lines=4 matches=2` for `sample.txt`.
 `74f765e0890d5e2286bddcbc02b57915b04ed02b`. That revision has the same
 manifest, sources, tests and sample as the frozen preview.6 workspace.
 `TestRetainedSDKLockedWorkspaceCompatibility` uses that workspace with the
-stage0.87 lock to verify selection of a different bundled SDK.
+stage0.87, stage0.89 and stage0.90 locks to verify bundled SDK selection.
 
 `stage0.89-file-search.lock` was generated for the frozen preview.6 workspace
 by the Go compiler at `2992750dcf938d55ce6ebaf996ec9871d96a5f5b`.
+`stage0.90-file-search.lock` was generated for the same workspace by the
+compiler at `abde5783`. `stage0.90-vector` freezes the manifest, sources, tests
+and lock for `examples/std_vec_quickstart` at that revision. Its native program
+prints `42` in both build profiles and verifies the historical vector bundle.
 `TestReleaseInstalledLockedWorkspace` checks, tests, builds, and runs the
-workspace with each historical SDK lock and verifies that the lock is preserved.
+file-search workspace with each historical SDK lock and verifies that the lock
+is preserved.

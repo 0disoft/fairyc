@@ -25,17 +25,14 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 	native, _ := cdriver.LookupNativeTarget(host)
 	artifact := "build/file-search" + native.ExecutableSuffix
 	fixture := preview6FileSearch()
-	stage089Lock, err := os.ReadFile(filepath.Join("testdata", "compatibility", "stage0.89-file-search.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, sdk := range []struct {
 		name string
 		lock []byte
 	}{
 		{"stage0.87", retainedFileSearchLock(t)},
 		{"stage0.88", nil},
-		{"stage0.89", stage089Lock},
+		{"stage0.89", fileSearchLock(t, "stage0.89")},
+		{"stage0.90", fileSearchLock(t, "stage0.90")},
 	} {
 		t.Run(sdk.name, func(t *testing.T) {
 			root := copyLockedFileSearch(t, fixture, sdk.lock)

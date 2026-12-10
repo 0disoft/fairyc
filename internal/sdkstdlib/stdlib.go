@@ -19,7 +19,6 @@ const (
 	SDKIdentity      = "fairyc-sdk-stdlib/0"
 	PackageUID       = "fairyc.std"
 	PackageName      = "fairyc-std"
-	Version          = "0.0.0-stage0.90"
 	LanguageRevision = "fairyc-language/20"
 	RuntimeABI       = "fairyc-runtime/0"
 	PackagePath      = "@sdk/stdlib"
@@ -48,7 +47,11 @@ func Load() (Definition, error) {
 }
 
 var bundledSourceIdentity = sync.OnceValues(func() (string, error) {
-	files, err := readSourceFiles(bundles, defaultSourceDirectory)
+	bundle, err := findBundle(Version)
+	if err != nil {
+		return "", err
+	}
+	files, err := bundle.sourceFiles(false)
 	if err != nil {
 		return "", err
 	}
@@ -86,17 +89,16 @@ func readSourceFiles(files fs.FS, directory string) ([]packagecontent.File, erro
 	return digestFiles, nil
 }
 
-func loadSources(files fs.FS, directory string) (Definition, error) {
-	digestFiles, err := readSourceFiles(files, directory)
-	if err != nil {
-		return Definition{}, err
-	}
-	sources := make([]Source, 0, len(digestFiles))
-	modules := make([]packagegraph.Module, 0, len(digestFiles))
-	for _, file := range digestFiles {
+func loadSources(files []packagecontent.File) (Definition, error) {
+	sources := make([]Source, 0, len(files))
+	modules := make([]packagegraph.Module, 0, len(files))
+	for _, file := range files {
 		analysis, analyzeErr := frontend.AnalyzeSyntax(source.NewFile(file.Path, file.Bytes), source.DefaultLimits())
 		if analyzeErr != nil || analysis.AST == nil || len(analysis.Tree.Diagnostics) != 0 {
 			return Definition{}, fmt.Errorf("embedded standard library source %q is invalid", file.Path)
+		}
+		if file.Path == vectorSourcePath && analysis.AST.Path != "std::vec" {
+			return Definition{}, fmt.Errorf("embedded vector module is invalid")
 		}
 		imports := make([]string, len(analysis.AST.Imports))
 		for index, imported := range analysis.AST.Imports {
@@ -106,7 +108,7 @@ func loadSources(files fs.FS, directory string) (Definition, error) {
 		modules = append(modules, packagegraph.Module{Path: analysis.AST.Path, Imports: imports})
 	}
 	sort.Slice(modules, func(left, right int) bool { return modules[left].Path < modules[right].Path })
-	digest, err := packagecontent.Compute(digestFiles)
+	digest, err := packagecontent.Compute(files)
 	if err != nil {
 		return Definition{}, err
 	}

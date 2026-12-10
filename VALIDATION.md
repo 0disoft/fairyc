@@ -170,7 +170,7 @@ run native or Atlas smokes, and neither workflow selects this mode automatically
 
 ## Local locked-workspace compatibility regression
 
-Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshesRetainedSDK)$'`.
+Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'`.
 The tests start from the [frozen workspace](internal/cli/testdata/compatibility/README.md)
 with its original `fairyc-language/20` manifest and replay the preview.6 and
 stage0.87 locks on the same sources. Locked check,
@@ -180,6 +180,12 @@ cover the optional vector import in a test and reject missing SDK versions and
 mismatched source digests. Native cases build and run the
 development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
+
+SDK `0.1.0` adds locked native coverage for the stage0.89 and stage0.90 core
+bundles and the stage0.90 vector bundle. The unlocked migration test checks
+that identical stage0.90 source bytes keep their digest when the SDK version
+and package instance ID change. Run `go test -mod=readonly -count=1 ./internal/sdkstdlib ./internal/languageserver`
+for bundle digest and SDK source navigation coverage.
 
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
@@ -220,7 +226,7 @@ for compiler in gcc clang; do
     doctor=$(PATH="$toolchain" "$scratch/fairyc" doctor)
     printf '%s\n' "$doctor" | grep -Fx "compiler: $compiler"
     PATH="$toolchain" "$go_exe" test -mod=readonly -count=1 -v ./internal/cli \
-        -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshesRetainedSDK)$'
+        -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'
 done
 ```
 

@@ -9,10 +9,13 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed sources/std/*.fy sources/optional/std/vec.fy retained/stage0.87 retained/stage0.88 retained/stage0.89
+//go:embed sources/std/*.fy sources/optional/std/vec.fy retained
 var bundles embed.FS
 
-const defaultSourceDirectory = "sources"
+// Version is the default bundled standard-library SDK version.
+const Version = "0.1.0"
+
+const vectorSourcePath = "std/vec.fy"
 
 type sdkBundle struct {
 	version   string
@@ -20,7 +23,8 @@ type sdkBundle struct {
 }
 
 var bundledSDKs = [...]sdkBundle{
-	{Version, defaultSourceDirectory},
+	{Version, "sources"},
+	{"0.0.0-stage0.90", "retained/stage0.90"},
 	{"0.0.0-stage0.89", "retained/stage0.89"},
 	{"0.0.0-stage0.88", "retained/stage0.88"},
 	{"0.0.0-stage0.87", "retained/stage0.87"},
@@ -30,10 +34,22 @@ func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 	if !validSourcePath(relative) {
 		return nil, fs.ErrNotExist
 	}
-	if relative == "std/vec.fy" {
+	if relative == vectorSourcePath {
 		return bundles.ReadFile(bundle.directory + "/optional/" + relative)
 	}
 	return bundles.ReadFile(bundle.directory + "/" + relative)
+}
+
+func (bundle sdkBundle) sourceFiles(vector bool) ([]packagecontent.File, error) {
+	files, err := readSourceFiles(bundles, bundle.directory)
+	if err != nil || !vector {
+		return files, err
+	}
+	contents, err := bundle.readSource(vectorSourcePath)
+	if err != nil {
+		return nil, err
+	}
+	return append(files, packagecontent.File{Path: vectorSourcePath, Bytes: contents}), nil
 }
 
 func findBundle(version string) (sdkBundle, error) {
@@ -79,13 +95,9 @@ func LoadVersion(version string, vector bool) (Definition, error) {
 	if err != nil {
 		return Definition{}, err
 	}
-	definition, err := loadSources(bundles, bundle.directory)
-	if err != nil || !vector {
-		return definition, err
-	}
-	vectorSource, err := bundle.readSource("std/vec.fy")
+	files, err := bundle.sourceFiles(vector)
 	if err != nil {
 		return Definition{}, err
 	}
-	return withVector(definition, vectorSource)
+	return loadSources(files)
 }
