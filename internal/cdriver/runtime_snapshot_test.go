@@ -1,6 +1,8 @@
 package cdriver
 
 import (
+	"errors"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -55,19 +57,28 @@ func TestLinuxRuntimeSnapshotDiagnostics(t *testing.T) {
 			if err != nil {
 				t.Skipf("native compiler unavailable: %v", err)
 			}
+			extensionDiagnostic := "-Wpedantic"
+			if name == "clang" {
+				extensionDiagnostic = "-Wgnu-statement-expression"
+			}
 			for _, profile := range []Profile{LowProfile, OptimizedProfile} {
 				t.Run(profile.Name, func(t *testing.T) {
-					for _, test := range []struct{ name, unit, support, phase string }{
-						{"runtime-warning", "int answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nstatic int unused(void) { return 1; }\nint answer(void) { return 7; }\n", "compile runtime:"},
-						{"runtime-extension", "int answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nint answer(void) { return ({ 7; }); }\n", "compile runtime:"},
-						{"unit-warning", "static int unused(void) { return 1; }\nint answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nint answer(void) { return 7; }\n", "link runtime:"},
+					for _, test := range []struct{ name, unit, support, step, input, diagnostic string }{
+						{"runtime-warning", "int answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nstatic int unused(void) { return 1; }\nint answer(void) { return 7; }\n", "compile", "runtime.c", "unused-function"},
+						{"runtime-extension", "int answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nint answer(void) { return ({ 7; }); }\n", "compile", "runtime.c", extensionDiagnostic},
+						{"unit-warning", "static int unused(void) { return 1; }\nint answer(void); int main(void) { return answer(); }\n", "#include <stdio.h>\nint answer(void) { return 7; }\n", "compile/link", "unit.c", "unused-function"},
 					} {
 						t.Run(test.name, func(t *testing.T) {
 							root := t.TempDir()
 							open := func() (*packagecache.DiskStore, error) { return packagecache.NewDiskStore(root, runtimeObjectLimits()) }
 							artifact, err := buildLinuxRuntimeCached(toolchain, profile, test.unit, test.support, open)
-							if err == nil || !strings.Contains(err.Error(), test.phase) || len(artifact.Bytes) != 0 {
-								t.Fatalf("strict diagnostic lost: artifact=%d bytes, error=%v", len(artifact.Bytes), err)
+							var step *BuildStepError
+							if !errors.As(err, &step) || step.Step != test.step || step.Unit != test.input || len(artifact.Bytes) != 0 {
+								t.Fatalf("expected %s %s to fail without an artifact, got %d bytes and %v", test.step, test.input, len(artifact.Bytes), err)
+							}
+							var exit *exec.ExitError
+							if !errors.As(step, &exit) || exit.ExitCode() <= 0 || !strings.Contains(step.Err.Error(), test.diagnostic) {
+								t.Fatalf("expected compiler diagnostic %q, got %v", test.diagnostic, step.Err)
 							}
 							// A failed compile/link must not publish a reusable object.
 							records, readErr := filepath.Glob(filepath.Join(root, "v1", "*", "*.json"))
