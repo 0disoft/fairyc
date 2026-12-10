@@ -103,10 +103,6 @@ func TestWindowsFairyParserSDKCorpus(t *testing.T) {
 			if err != nil || oracle.Tree == nil || len(oracle.Tree.Diagnostics) != 0 {
 				t.Fatalf("SDK oracle %s: %v", file.name, err)
 			}
-			top, _ := oracle.Tree.Node(oracle.Tree.Root)
-			if len(top.Children) > 128 {
-				t.Fatal("SDK prefix probe budget exceeded")
-			}
 			observe := func(input []byte) []int {
 				t.Helper()
 				out, err := cdriver.ExecuteWindowsMSVCTargetWithInput(compiled.artifact, bytes.NewReader(append([]byte(file.name+"\n"), input...)))
@@ -149,6 +145,10 @@ func TestWindowsFairyParserSDKCorpus(t *testing.T) {
 			}
 			first := full
 			if full[0] == 4 {
+				top, ok := oracle.Tree.Node(oracle.Tree.Root)
+				if !ok || len(top.Children) > 128 {
+					t.Fatal("SDK prefix probe unavailable or over budget")
+				}
 				for _, id := range top.Children {
 					node, _ := oracle.Tree.Node(id)
 					first = observe(data[:node.Span.EndByte])
