@@ -29,6 +29,8 @@ export const legacySmokeSchema = 'fairyc.release-candidate-smoke/v1';
 export const smokeSchema = 'fairyc.release-candidate-smoke/v2';
 const start = '<!-- published-release:start -->';
 const end = '<!-- published-release:end -->';
+const downloadGuide = 'docs/ops/release.md#published-linux-and-windows-amd64-release';
+const translatedReadmes = ['README.es.md', 'README.fr.md', 'README.hi.md', 'README.ko.md', 'README.zh.md'];
 
 function readJSON(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -110,7 +112,7 @@ export function publishedFromSmoke(linux, windows) {
 
 function readmeSection(release) {
   return [
-    'Download the [' + release.version + ' release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)',
+    `Download the [${release.version} release and SHA-256 sidecars](${downloadGuide})`,
     'for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,',
     'keep the license files with the executables, and run `fairyc --release-version`',
     'to confirm the installed version.',
@@ -142,9 +144,22 @@ export function synchronizeDownloadSection(text, section, name, write) {
   assert.ok(before >= 0 && after >= before + start.length &&
     normalized.indexOf(start) === normalized.lastIndexOf(start) &&
     normalized.indexOf(end) === normalized.lastIndexOf(end), 'expected one published release section in ' + name);
-  const expected = normalized.slice(0, before) + start + '\n' + section + normalized.slice(after);
+  const bodyStart = before + start.length + 1;
+  const body = typeof section === 'function' ? section(normalized.slice(bodyStart, after)) : section;
+  const expected = normalized.slice(0, bodyStart) + body + normalized.slice(after);
   if (!write) assert.ok(normalized === expected, name + ' has stale release downloads; run node tools/release-downloads.mjs --write');
   return text.includes('\r\n') ? expected.replaceAll('\n', '\r\n') : expected;
+}
+
+export function synchronizeTranslatedDownloadSection(text, version, name, write) {
+  return synchronizeDownloadSection(text, section => {
+    const links = [...section.matchAll(/\[([^\]\n]+)\]\([^\n)]+\)/gu)];
+    assert.equal(links.length, 1, name + ' must have one translated release download link');
+    const [link, label] = links[0];
+    const tag = /\bv\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?\b/gu;
+    assert.equal([...label.matchAll(tag)].length, 1, name + ' must have one release tag in the link text');
+    return section.replace(link, () => `[${label.replace(tag, version)}](${downloadGuide})`);
+  }, name, write);
 }
 
 export function checkReleaseDownloads() {
@@ -159,6 +174,12 @@ function synchronizeDownloads(release, write) {
     const updated = synchronizeDownloadSection(original, section, name, write);
     return { path, original, updated };
   });
+  for (const name of translatedReadmes) {
+    const path = join(repo, name);
+    const original = readFileSync(path, 'utf8');
+    const updated = synchronizeTranslatedDownloadSection(original, release.version, name, write);
+    changes.push({ path, original, updated });
+  }
   if (write) {
     for (const { path, original, updated } of changes) {
       if (original !== updated) writeFileSync(path, updated);

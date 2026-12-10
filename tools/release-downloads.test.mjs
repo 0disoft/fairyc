@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { publishedFromSmoke, synchronizeDownloadSection, verifyPackagedInstall } from './release-downloads.mjs';
+import { publishedFromSmoke, synchronizeDownloadSection, synchronizeTranslatedDownloadSection, verifyPackagedInstall } from './release-downloads.mjs';
 
 const version = 'v0.20.0';
 const revision = 'a'.repeat(40);
@@ -21,6 +21,23 @@ test('download sections detect drift and keep the surrounding Markdown', () => {
   assert.equal(updated, original.replace('old download', 'new download'));
   assert.equal(synchronizeDownloadSection(updated, 'new download', 'README.md', false), updated);
   assert.throws(() => synchronizeDownloadSection(original + original, 'new download', 'README.md', true), /expected one/u);
+});
+
+test('translated downloads update the release label and link without changing localized text', () => {
+  const guide = 'docs/ops/release.md#published-linux-and-windows-amd64-release';
+  const name = 'README.ko.md';
+  const original = [
+    '# 설치', '<!-- published-release:start -->',
+    'v0.3.0에서 업그레이드할 때 [v0.19.0-preview.2 릴리스와 $& 체크섬](old.html)을 확인하세요.',
+    '<!-- published-release:end -->', '이전 릴리스 v0.19.0-preview.2', '',
+  ].join('\r\n');
+  const expected = original.replace('v0.19.0-preview.2 릴리스', 'v0.20.0 릴리스').replace('old.html', guide);
+  assert.throws(() => synchronizeTranslatedDownloadSection(original, version, name, false), /README\.ko\.md has stale/u);
+  assert.equal(synchronizeTranslatedDownloadSection(original, version, name, true), expected);
+  assert.equal(synchronizeTranslatedDownloadSection(expected, version, name, false), expected);
+  assert.equal(synchronizeTranslatedDownloadSection(expected, version, name, true), expected);
+  assert.throws(() => synchronizeTranslatedDownloadSection(expected.replace('[v0.20.0', '['), version, name, true), /one release tag/u);
+  assert.throws(() => synchronizeTranslatedDownloadSection(expected.replace('을 확인하세요.', '와 [다른 링크](somewhere)를 확인하세요.'), version, name, true), /one translated release download link/u);
 });
 
 test('publication metadata requires archive-backed smoke receipts for the same revision', () => {

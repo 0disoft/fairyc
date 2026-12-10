@@ -57,7 +57,9 @@ fn i32 main() {
 
 ### 安装
 
-请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v0.31.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+<!-- published-release:start -->
+请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v0.39.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+<!-- published-release:end -->
 
 预编译的 `fairyc` 与 `fairyc-lsp` 二进制文件在运行时无需 Go 或 Bun：
 

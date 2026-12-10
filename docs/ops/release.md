@@ -208,16 +208,17 @@ The [Linux ARM64 preview](../abi/linux-arm64-preview.md#preview-archive-and-phys
 uses explicit packaging and a physical installation check with its own receipt.
 
 After publication and independent verification of the public bytes, update the
-current download metadata and both documentation sections together:
+current download metadata, the six READMEs, and this guide together:
 
 ```text
 node tools/release-downloads.mjs --from-smoke <linux-smoke-receipt> <windows-smoke-receipt>
 node tools/release-downloads.mjs --verify-assets <download-directory>
 ```
 
-The release preflight checks both generated sections against
-`docs/ops/published-release.json` without a network request. Regenerate the
-sections from that file with `node tools/release-downloads.mjs --write`.
+The release preflight checks all download sections against
+`docs/ops/published-release.json` without a network request. Update them with
+`node tools/release-downloads.mjs --write`. The translated sections keep their
+wording and receive the current release tag and download guide link.
 
 Both packers use `-trimpath` and the `-s -w` linker flags for the Go executables.
 It preserves version metadata and Go stack traces but omits native compiler debugging data.
