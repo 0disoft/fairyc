@@ -80,7 +80,8 @@ func TestCopiedClosureOrderedArguments(t *testing.T) {
 	if err != nil || !r.Verified {
 		t.Fatalf("argument closure: %v %+v", err, r.Semantic)
 	}
-	runExpandedLanguageNative(t, r, "main::main", `static int32_t position=0;int32_t ordered(int32_t index){return ++position==index?index:-1000;}int32_t finished(void){return position;}`)
+	runExpandedLanguageNative(t, r, "main::main", `static int32_t position=0;int32_t ordered(int32_t index){return ++position==index?index:-1000;}int32_t finished(void){return position;}
+`)
 }
 func TestCopiedClosureBudgets(t *testing.T) {
 	for _, text := range []string{
