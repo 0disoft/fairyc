@@ -3,6 +3,7 @@ package languageserver
 import (
 	"bytes"
 	"context"
+	"sort"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
@@ -52,19 +53,26 @@ func (s *server) memberCompletion(d *document, dot int, prefix string) []Complet
 // The receiver ends immediately before the dot. Prefer the outermost typed
 // expression at that boundary and reject different types at its exact span.
 func receiverTypeAt(view *analysis, key sourceKey, end int) hir.Type {
+	// Semantic analysis orders facts by source and start byte; incremental
+	// checks replace a file's facts in place in that order.
+	facts := view.result.Types
+	first := sort.Search(len(facts), func(i int) bool {
+		return compareSourceKey(spanSourceKey(facts[i].Expression), key) >= 0
+	})
+	facts = facts[first:]
+	limit := sort.Search(len(facts), func(i int) bool {
+		span := facts[i].Expression
+		return spanSourceKey(span) != key || span.StartByte >= end
+	})
 	best := end
 	owner := hir.TypeInvalid
 	ambiguous := false
-	for _, fact := range view.result.Types {
+	for _, fact := range facts[:limit] {
 		span := fact.Expression
-		if span.EndByte != end || span.StartByte > best || span.StartByte >= end || fact.CanonicalType == hir.TypeInvalid {
-			continue
+		if span.StartByte > best {
+			break
 		}
-		pkg, relative := hir.SourcePathParts(span.Source)
-		if span.Package != 0 {
-			pkg, relative = span.Package, span.Source
-		}
-		if pkg != key.Package || relative != key.Path {
+		if span.EndByte != end || fact.CanonicalType == hir.TypeInvalid {
 			continue
 		}
 		if span.StartByte < best {

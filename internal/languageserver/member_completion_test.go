@@ -7,7 +7,37 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/semantic"
 )
+
+func TestMemberReceiverUsesOnlyExactSourceAndOutermostSpan(t *testing.T) {
+	fact := func(pkg hir.PackageID, path string, start, end int, typ hir.Type) semantic.TypeFact {
+		return semantic.TypeFact{Expression: hir.Span{Package: pkg, Source: path, StartByte: start, EndByte: end}, CanonicalType: typ}
+	}
+	view := &analysis{result: editorSemanticFacts{Types: []semantic.TypeFact{
+		fact(1, "main.fy", 0, 8, hir.TypeI32),
+		fact(2, "earlier.fy", 0, 8, hir.TypeI32),
+		fact(2, "main.fy", 0, 8, hir.TypeInvalid),
+		fact(2, "main.fy", 1, 5, hir.TypeI32),
+		fact(2, "main.fy", 2, 8, hir.TypeBool),
+		fact(2, "main.fy", 3, 8, hir.TypeI32),
+		fact(2, "next.fy", 0, 8, hir.TypeI32),
+		fact(3, "main.fy", 0, 8, hir.TypeI32),
+	}}}
+	key := sourceKey{2, "main.fy"}
+	if got := receiverTypeAt(view, key, 8); got != hir.TypeBool {
+		t.Fatalf("outermost receiver = %s, want bool", got)
+	}
+	if got := receiverTypeAt(view, sourceKey{2, "missing.fy"}, 8); got != hir.TypeInvalid {
+		t.Fatalf("missing source borrowed another file's receiver: %s", got)
+	}
+	view.result.Types = slices.Insert(view.result.Types, 5, fact(2, "main.fy", 2, 8, hir.TypeI32))
+	if got := receiverTypeAt(view, key, 8); got != hir.TypeInvalid {
+		t.Fatalf("conflicting facts at the same receiver span returned %s", got)
+	}
+}
 
 func TestMemberCompletionChecksIncompleteOverlayAndVisibility(t *testing.T) {
 	root, path := editorFixture(t)
