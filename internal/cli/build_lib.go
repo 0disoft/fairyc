@@ -208,11 +208,13 @@ func cABIInterfaceName(bundleName string) string {
 	return cABIBundleStem(bundleName) + "_abi.json"
 }
 
+const cABIBundleBase = "fairyc"
+
 func cABIBundleStem(bundleName string) string {
 	if bundleName == "" {
-		return "fairyc"
+		return cABIBundleBase
 	}
-	return "fairyc_" + bundleName
+	return cABIBundleBase + "_" + bundleName
 }
 
 type cABILibraryMember struct {

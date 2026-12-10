@@ -14,6 +14,18 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
+// CABIArchiveName is the bundle member name for a target's static archive.
+func CABIArchiveName(id target.ID, stem string) (string, bool) {
+	switch id {
+	case target.X8664WindowsMSVC:
+		return stem + ".lib", true
+	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
+		return "lib" + stem + ".a", true
+	default:
+		return "", false
+	}
+}
+
 // BuildCABIArchive creates the static library for one native C ABI translation
 // unit. The caller owns publication of the archive and matching header.
 func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary) (string, []byte, error) {
@@ -56,9 +68,12 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return "", nil, err
 	}
 
+	name, supported := CABIArchiveName(id, library.ArchiveStem())
+	if !supported {
+		return "", nil, fmt.Errorf("unsupported C library target %q", id)
+	}
 	switch tc := toolchain.(type) {
 	case linuxNativeToolchain:
-		name := "lib" + library.ArchiveStem() + ".a"
 		arName := "ar"
 		if id == target.AArch64LinuxGNU && runtime.GOARCH == "amd64" {
 			arName = "aarch64-linux-gnu-ar"
@@ -96,7 +111,6 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return name, archive, nil
 
 	case windowsNativeToolchain:
-		name := library.ArchiveStem() + ".lib"
 		msvc := tc.toolchain
 		args := append(msvcCompileArguments(profile, msvcC11Standard), "/c", "exports.c", "/Fo:exports.obj")
 		if _, err := runWindowsHostCommand(msvc.Path, msvc.Environment, directory, args...); err != nil {

@@ -19,7 +19,6 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/durablefile"
-	"github.com/0disoft/fairyc/internal/target"
 )
 
 const (
@@ -136,8 +135,8 @@ func verifyCABILibraryZIP(data []byte) (cABIBundleVerification, error) {
 			receiptFile = file
 			continue
 		}
-		if stem, matched := strings.CutSuffix(file.Name, "_verification.json"); matched {
-			name, named := strings.CutPrefix(stem, "fairyc_")
+		if stem, matched := strings.CutSuffix(file.Name, cABIVerificationSuffix); matched {
+			name, named := strings.CutPrefix(stem, cABIBundleBase+"_")
 			if !named || !cbackend.ValidCABIBundleName(name) || receiptFile != nil {
 				return cABIBundleVerification{}, fmt.Errorf("invalid or multiple bundle verification receipts")
 			}
@@ -214,12 +213,8 @@ func verifyCABILibraryMembers(members map[string]*zip.File, receiptFile *zip.Fil
 		return receipt, fmt.Errorf("unsupported C library verification receipt schema")
 	}
 	library := cbackend.CABILibrary{BundleName: bundleName}
-	archiveName := library.ArchiveStem() + ".lib"
-	switch receipt.Target {
-	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
-		archiveName = "lib" + library.ArchiveStem() + ".a"
-	case target.X8664WindowsMSVC:
-	default:
+	archiveName, supported := cdriver.CABIArchiveName(receipt.Target, library.ArchiveStem())
+	if !supported {
 		return receipt, fmt.Errorf("unsupported C library verification target %q", receipt.Target)
 	}
 	if receipt.Header.Path != library.HeaderName() || receipt.Archive.Path != archiveName || receipt.ABIReport.Path != cABIInterfaceName(bundleName) {

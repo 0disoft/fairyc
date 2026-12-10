@@ -64,7 +64,10 @@ func cABIInterfaceAssertions(id target.ID, library cbackend.CABILibrary, exports
 	return assertions.String(), nil
 }
 
-const cABIBundleVerificationSchema = "fairyc.c-library-verification/v1"
+const (
+	cABIBundleVerificationSchema = "fairyc.c-library-verification/v1"
+	cABIVerificationSuffix       = "_verification.json"
+)
 
 type cABIBundleVerification struct {
 	Schema    string            `json:"schema"`
@@ -91,5 +94,5 @@ func cABIVerificationMember(id target.ID, library cbackend.CABILibrary, archiveN
 }
 
 func cABIVerificationName(bundleName string) string {
-	return cABIBundleStem(bundleName) + "_verification.json"
+	return cABIBundleStem(bundleName) + cABIVerificationSuffix
 }
