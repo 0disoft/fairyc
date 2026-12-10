@@ -1,3 +1,4 @@
+# Normalize detected text to LF on every platform.
 * text=auto eol=lf
 
 *.md text eol=lf
@@ -15,6 +16,7 @@ go.mod text eol=lf
 *.mmd text eol=lf
 *.dbml text eol=lf
 
+# Preserve asset bytes and disable text diffs for binary files.
 *.png binary
 *.ico binary
 *.jpg binary

@@ -5,7 +5,9 @@ compiler and MSVC/Windows SDK are required to build. Create it with
 `fairyc new NAME --uid UID --template win32` to use built-in resource generation
 and packaging. The optional verifier and the standalone Python generator's
 workflow require Python 3.11+. The distributed EXE needs no Python or UI
-framework. This directory can be moved outside the compiler repository.
+framework. The generated project contains its own source and build tools and
+can live outside the compiler repository. Run the commands below from the
+generated project directory.
 
 ```powershell
 fairyc check

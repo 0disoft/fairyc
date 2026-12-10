@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "language": "fairyc-language/20",
-  "bundleSha256": "172e2bd3b895625a91e6812b1012a7c5d8d8322e7f3bfccf80f4762956319e63",
+  "bundleSha256": "adc6e9ecc5ae2f806aabf6e5092f2359556364ff72dbe270763de3564ecb1e27",
   "inputs": {
     "examples/win32_hash/native/app.ico": "054792b6ded7801fa1a07391f73c4bf7cfc7b7e65f43b83e8d9b1cffd40ef694",
     "examples/win32_minimal/native/ime.c": "856e17989bbdf3e9c6dfabe6248668e1208121ecde3e38836c4db6ae481953c0",
@@ -19,7 +19,7 @@
     "modules/win32_jobs/tests/publication.fy": "24673b47d8095acce43b29268fb6b52f83d34842b53695637170115ae3acb739",
     "modules/win32_ui/native/ui_core.c": "56ba5b9e71ff14de7b5b4eb1f69f483fee6af41aa56753dfcb9146ba1af8cfaa",
     "modules/win32_ui/native/ui_core.h": "ddd800c417a071028406413c3350888fc0da0bea2b8d67ab3b21da80043fa737",
-    "modules/win32_ui/README.md": "3be86c2f2e209aa6a82d3d92b2655943df16d2d60e82d9b139af9d3727d8aafb",
+    "modules/win32_ui/README.md": "3543278db6931975e0e58ac5947979a853fe4dfe099c35790ff2fa13f8c82c21",
     "modules/win32_ui/src/native_ui.fy": "711504496dc92fc45c432a9cd19de605436c5f2eb61b363c2a9d9716d48e7df0",
     "modules/win32_ui/src/window_metrics.fy": "d52dea68b92fd803aaf0f0e4adc0795fe7e39108a46b3659d50b608d5c1e8cfb",
     "modules/win32_ui/tests/window_metrics.fy": "16112be8ed7b49b163a15cf13a32299e9374dbb5bdf4b48c1dbc2b2dcc2b421a",
@@ -30,7 +30,7 @@
     "templates/win32_desktop/native/window.c": "fee8b5dbb70f77e47d3968aaa62aa0435cd823f9fbe49081bfbe8abf3c7c6eed",
     "templates/win32_desktop/package_release.py": "556327171d584e1fdb74125d7ba02859830a06ccde3ca018b255203785833ace",
     "templates/win32_desktop/prepare_resources.py": "cd8ac4d52cdc1c74e3c8636be2b803d23914651ecb7f5adb42e6e1a671418256",
-    "templates/win32_desktop/README.md": "bb9d39bb98fab4a8ab01f59da4823e6a2b036d35223788a88119c74f67ca12e3",
+    "templates/win32_desktop/README.md": "2d31d25c7bcc4588319f8215a92840b970fa05d1d63e29aa7b676637c7c6bbaf",
     "templates/win32_desktop/src/application.fy": "854c17089997eeea1290447ee7100bdd12cdc12ea62b7fa0a11b4713014d7a02",
     "templates/win32_desktop/src/domain.fy": "cb5a9c7e27fc37f5ccdc25edcee27d32def70d4a793b63cf733b01192322538f",
     "templates/win32_desktop/src/file_job.fy": "292a7ee86b2ddd815c32765e165c17dc5fbb53d3d3126c3db1e7e21028eb5f22",

@@ -29,8 +29,10 @@ the app's existing per-monitor v2 process context; theme colors remain app polic
 
 This is a vendored source bundle, not a public GUI SDK or template updater.
 `python -B tools/sync_win32_ui.py` refreshes Hash copies; `--check` detects drift.
-Both generators install the same source files and tests. Refresh the embedded
-ZIP with `python -B tools/bundle_win32_starter.py` after canonical changes.
+The standalone generator copies `src/`, `native/` and `tests/` into new apps.
+`fairyc new --template win32` uses an embedded snapshot of those same files.
+After editing this bundle, run `python -B tools/bundle_win32_starter.py` from
+the repository root to refresh the embedded ZIP and its input checksums.
 
 `tools/verify_win32_ui.py` compiles production common C with MSVC /W4 /WX and
 checks Unicode conversion, copied DPI suggestions and invalid-argument guards
