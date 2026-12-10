@@ -15,6 +15,10 @@ func variant(goCLI, candidate string) usageLine { return usageLine{goCLI, candid
 const testNativeStart = `test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>]`
 const testNativeEnd = ` [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]`
 
+const CompileTimeoutFlag = "--compile-timeout-seconds"
+const LinkTimeoutFlag = "--link-timeout-seconds"
+const nativeDeadlineSynopsis = " [" + CompileTimeoutFlag + " <1..600>] [" + LinkTimeoutFlag + " <1..600>]"
+
 var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	shared(`check [--locked]`),
@@ -34,8 +38,8 @@ var commands = [...]usageLine{
 	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--cmake [--bundle-name <name>]] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cxx23] [--abi-report] [--verify-bundle]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),
 	goOnly(`verify-library <bundle.zip> [--expected-sha256 <hex>]`),
-	shared(`package [--locked] [--json]`),
-	shared(nativeSynopsis("run", true)),
+	variant(`package [--locked] [--json]`+nativeDeadlineSynopsis, `package [--locked] [--json]`),
+	variant(nativeSynopsis("run", true), nativeSynopsis("run", false)),
 	variant(testNativeStart+" [--jobs <1|2>]"+testNativeEnd, testNativeStart+testNativeEnd),
 	shared(`test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]`),
 	shared(`explain <diagnostic-code>`),
@@ -188,6 +192,9 @@ func nativeSynopsis(command string, goCLI bool) string {
 		flags = flags[:2]
 	}
 	line := command + " [" + strings.Join(flags, "] [") + "]"
+	if goCLI {
+		line += nativeDeadlineSynopsis
+	}
 	if command == "run" {
 		line += " [-- <program-args...>]"
 	}

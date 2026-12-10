@@ -1,0 +1,120 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/0disoft/fairyc/internal/clihelp"
+)
+
+func TestNativeDeadlineTerminatesToolTreeAndKeepsOutput(t *testing.T) {
+	gcc, err := exec.LookPath("gcc")
+	if err != nil {
+		t.Skip("requires GCC to drive the native test")
+	}
+	root, tools := t.TempDir(), t.TempDir()
+	writeNativeWorkspace(t, root, true)
+	if code, _, diag := runForTest([]string{"build"}, root); code != ExitSuccess {
+		t.Fatalf("baseline build: %d %s", code, diag)
+	}
+	previous := readNativeTestArtifact(t, root, "build/app")
+	const wrapper = `#!/bin/sh
+phase=probe
+for arg in "$@"; do
+    case "$arg" in
+        -c) phase=compile; break ;;
+        -o) phase=link ;;
+    esac
+done
+if [ "$phase" = "$FAIRYC_TEST_NATIVE_STAGE" ]; then
+    sleep 30 &
+    child=$!
+    printf '%s\n' "$child" >"$FAIRYC_TEST_NATIVE_CHILD"
+    wait "$child"
+fi
+exec "$FAIRYC_TEST_NATIVE_GCC" "$@"
+`
+	if err := os.WriteFile(filepath.Join(tools, "gcc"), []byte(wrapper), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAIRYC_TEST_NATIVE_GCC", gcc)
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Run("compile deadline", func(t *testing.T) {
+		proveLinuxNativeInterrupted(t, root, previous, "compile", "1", "10", false)
+	})
+	t.Run("link deadline", func(t *testing.T) {
+		proveLinuxNativeInterrupted(t, root, previous, "link", "10", "1", false)
+	})
+	t.Run("caller cancellation", func(t *testing.T) {
+		proveLinuxNativeInterrupted(t, root, previous, "compile", "10", "10", true)
+	})
+}
+
+func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, stage, compileLimit, linkLimit string, cancelCaller bool) {
+	t.Helper()
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	t.Setenv("FAIRYC_TEST_NATIVE_STAGE", stage)
+	t.Setenv("FAIRYC_TEST_NATIVE_CHILD", pidFile)
+	args := []string{"build", "--locked", "--json", clihelp.CompileTimeoutFlag, compileLimit, clihelp.LinkTimeoutFlag, linkLimit}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	var out, diag strings.Builder
+	done := make(chan int, 1)
+	go func() { done <- RunWithContext(ctx, args, root, strings.NewReader(""), &out, &diag) }()
+	var pid int
+	for pid == 0 && ctx.Err() == nil {
+		data, _ := os.ReadFile(pidFile)
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+		if pid == 0 {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	want := "context deadline exceeded"
+	if cancelCaller {
+		cancel()
+		want = "context canceled"
+	}
+	code := <-done
+	if pid <= 0 {
+		t.Fatalf("compiler child did not start: %d %s", code, diag.String())
+	}
+	process := fmt.Sprintf("/proc/%d/stat", pid)
+	stopBy := time.Now().Add(2 * time.Second)
+	for {
+		stat, err := os.ReadFile(process)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		// WSL/container reapers can leave a terminated descendant as a zombie.
+		close := strings.LastIndexByte(string(stat), ')')
+		if close >= 0 && len(stat) > close+2 && stat[close+2] == 'Z' {
+			break
+		}
+		if time.Now().After(stopBy) {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Fatalf("native tool child %d remained active after build returned", pid)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	unit := "unit.c"
+	if stage == "link" {
+		unit = "executable"
+	}
+	if code != ExitBuildFailure || out.Len() != 0 || !strings.Contains(diag.String(), stage+" "+unit) ||
+		!strings.Contains(diag.String(), want) || !bytes.Equal(readNativeTestArtifact(t, root, "build/app"), previous) {
+		t.Fatalf("controlled %s: code %d, stdout %q, stderr %q", stage, code, out.String(), diag.String())
+	}
+}

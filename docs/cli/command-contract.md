@@ -251,6 +251,7 @@ separately; creation still performs no native I/O job or GUI execution.
 ## Stable Win32 local packaging v1
 
 ADR 0554 admits `fairyc package [--locked] [--json]` in the Go Stage 0 CLI.
+The optional compile and link timeout flags apply to its release build.
 It requires Windows amd64 and the current root's `app.toml` and Windows-subsystem
 `fairy.windows.json`. Duplicate,
 unknown or positional flags are rejected before filesystem access. There is no
@@ -1130,6 +1131,10 @@ reports or arguments, and 4 when writing the result fails.
 
 `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` is the stable native build for the current workspace.
 The Go CLI takes `--cache`, `--verify-native` and `--json` only with `--locked`.
+The Go CLI also accepts `--compile-timeout-seconds <1..600>` and
+`--link-timeout-seconds <1..600>` on `build`, `run` and `package`.
+Each accepts one canonical decimal argument. On `run`, place build flags before
+the `--` program argument separator.
 The command accepts no positional source, output path, target, compiler, linker, profile value,
 cache path, configuration flags, network, or stdin input. The validated root package name selects
 `build/<package-name>.exe` on Windows or `build/<package-name>` on Linux. Default mode uses the low-optimization development profile;
@@ -1140,6 +1145,20 @@ The command applies the stable check lock policy, requires root `main::main` wit
 MSVC, PE, and unwind pipeline on Windows. Linux GNU amd64 with glibc uses the existing Linux C11 transport and GCC (preferred) or Clang from PATH. The complete new image is linked and inspected before a synced
 staging file replaces the previous default artifact. Failures before successful replacement retain
 the previous artifact and remove staging state.
+
+[ADR 0564](../adr/0564-native-build-deadlines.md) defines the native time limits.
+When both flags are omitted, Linux partitions share a 60-second build deadline
+and the other host tool invocations retain their 60-second deadlines. When
+either flag is supplied, Linux uses separate compile and link phase budgets
+and Windows uses per-tool budgets. An unspecified phase uses 60 seconds.
+Resource compilation uses the compile limit. The limits exclude frontend
+checking, toolchain discovery and program execution.
+
+Ctrl+C during native compilation or linking cancels active tools and waits for cleanup. An
+interrupted native build reports exit 6 without a success payload. Diagnostics
+identify the phase and the generated or declared unit when applicable. A
+combined driver invocation reports `compile/link`. An artifact already
+published before cancellation is retained and reported as such.
 
 On Windows, the optional workspace-root `fairy.windows.json` adds the prototype
 native application inputs defined by [ADR 0552](../adr/0552-minimal-windows-gui-build.md):

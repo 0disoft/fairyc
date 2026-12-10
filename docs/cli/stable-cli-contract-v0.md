@@ -122,6 +122,11 @@ The experimental Linux `run-workspace` path uses the same explicit toolchain and
 
 ## Compatibility rule
 
+[ADR 0564](../adr/0564-native-build-deadlines.md) adds optional compile and link
+timeouts to the Go CLI's stable build, run and package commands. It preserves
+the existing success formats, exit categories and default deadlines. The
+execution timeout of the launched program remains separate.
+
 Language /14 admits explicit scalar generic functions in stable workspace check/build/run/test
 through one coordinate-bound compiler entry point. ADR 0385 owns the accepted types and remaining
 generic restrictions. This changes source admission, not flags, output schemas, or exit taxonomy.

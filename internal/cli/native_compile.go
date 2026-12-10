@@ -35,6 +35,10 @@ func compileNativeProgram(program mir.Program, entry string, options workspaceTa
 }
 
 func prepareNativeProgram(program mir.Program, entry string, options workspaceTargetOptions, policy workspaceCompilePolicy, sdkStorage bool, stderr io.Writer) (nativeBuildPlan, int) {
+	ctx := options.control.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	native, found := cdriver.LookupNativeTarget(options.targetID)
 	if !found {
 		return nativeBuildPlan{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
@@ -53,11 +57,14 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 	var build cbackend.BuildUnit
 	var err error
 	if partitionBytes != 0 {
-		build, err = cbackend.EmitPrivateApplicationBuild(context.Background(), program, entry, profile, sdkStorage, partitionBytes, privateFunctions)
+		build, err = cbackend.EmitPrivateApplicationBuild(ctx, program, entry, profile, sdkStorage, partitionBytes, privateFunctions)
 	} else {
-		build, err = emitNativeBuildUnit(program, entry, profile, sdkStorage)
+		build, err = emitNativeBuildUnitContext(ctx, program, entry, profile, sdkStorage)
 	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return nativeBuildPlan{}, buildFailure(stderr, fmt.Errorf("emit C: %w", ctx.Err()))
+		}
 		var capability cbackend.CapabilityError
 		if errors.As(err, &capability) {
 			return nativeBuildPlan{}, workspaceSubsetCapabilityError(policy, stderr, native.EmissionLabel+" C-emission", capability)
@@ -66,6 +73,9 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 			return nativeBuildPlan{}, buildFailure(stderr, err)
 		}
 		return nativeBuildPlan{}, internalError(stderr)
+	}
+	if err := ctx.Err(); err != nil {
+		return nativeBuildPlan{}, buildFailure(stderr, fmt.Errorf("emit C: %w", err))
 	}
 	unit := build.Unit
 	if unit.Target != string(options.targetID) || unit.Dialect != cbackend.DialectC11 || unit.Instrumentation != "" {
@@ -80,6 +90,7 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		return nativeBuildPlan{}, buildFailure(stderr, err)
 	}
 	buildOptions := nativeBuildOptions(build, options.profile, support, policy.runTrapReceipt)
+	buildOptions.Control = options.control
 	buildOptions.Windows = options.windows
 	buildOptions.Linux = options.linux
 	buildOptions.OverlapRuntimePreprocessing = policy.overlapRuntimePreprocessing
@@ -97,14 +108,18 @@ func (plan nativeBuildPlan) compile(stderr io.Writer) (nativeCompilation, int) {
 }
 
 func emitNativeBuildUnit(program mir.Program, entry string, profile cbackend.Profile, sdkStorage bool) (cbackend.BuildUnit, error) {
+	return emitNativeBuildUnitContext(context.Background(), program, entry, profile, sdkStorage)
+}
+
+func emitNativeBuildUnitContext(ctx context.Context, program mir.Program, entry string, profile cbackend.Profile, sdkStorage bool) (cbackend.BuildUnit, error) {
 	if profile.Target == target.X8664LinuxGNU || profile.Target == target.AArch64LinuxGNU {
-		return cbackend.EmitBuild(program, entry, profile, sdkStorage)
+		return cbackend.EmitBuildContext(ctx, program, entry, profile, sdkStorage, cbackend.DefaultPartitionBytes)
 	}
-	emit := cbackend.Emit
+	emit := cbackend.EmitContext
 	if sdkStorage {
-		emit = cbackend.EmitStorageTransfers
+		emit = cbackend.EmitStorageTransfersContext
 	}
-	unit, err := emit(program, entry, profile)
+	unit, err := emit(ctx, program, entry, profile)
 	return cbackend.BuildUnit{Unit: unit}, err
 }
 

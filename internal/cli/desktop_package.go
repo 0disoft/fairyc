@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,9 +13,19 @@ import (
 
 func desktopDeclared(root string) (bool, error) { return desktopapp.Declared(root) }
 func prepareDesktopBuild(root string) error     { return desktopapp.PrepareBuild(root) }
+func prepareDesktopBuildContext(ctx context.Context, root string) error {
+	return desktopapp.PrepareBuildContext(ctx, root)
+}
 
-func runStablePackage(arguments []string, root string, stdout, stderr io.Writer) int {
-	seen, err := parseCommandFlags(arguments, flagSchema{Command: "package", Flags: []flagDefinition{{Name: "--locked", Kind: flagSwitch}, {Name: "--json", Kind: flagSwitch}}}, func(string, string) error { return nil })
+func runStablePackage(ctx context.Context, arguments []string, root string, stdout, stderr io.Writer) int {
+	options := stableNativeOptions{release: true}
+	flags := []flagDefinition{{Name: "--locked", Kind: flagSwitch}, {Name: "--json", Kind: flagSwitch}}
+	seen, err := parseCommandFlags(arguments, flagSchema{Command: "package", Flags: append(flags, nativeDeadlineFlags...)}, func(flag, value string) error {
+		if flag != "--locked" && flag != "--json" {
+			return applyNativeDeadline("package", &options.control, flag, value)
+		}
+		return nil
+	})
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
@@ -36,11 +47,8 @@ func runStablePackage(arguments []string, root string, stdout, stderr io.Writer)
 		}
 		return desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
 	}
-	buildArgs := []string{"--release"}
-	if seen["--locked"] {
-		buildArgs = append(buildArgs, "--locked")
-	}
-	executable, code := runStableBuild(buildArgs, root, io.Discard, stderr)
+	options.locked = seen["--locked"]
+	executable, code := buildStableNative(ctx, options, root, io.Discard, stderr)
 	if code != ExitSuccess {
 		return code
 	}

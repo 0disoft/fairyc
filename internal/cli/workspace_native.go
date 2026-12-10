@@ -1,15 +1,19 @@
 package cli
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/clihelp"
@@ -23,6 +27,7 @@ import (
 )
 
 type workspaceTargetOptions struct {
+	control      cdriver.NativeBuildControl
 	windows      *windowsbuild.Project
 	linux        *linuxbuild.Project
 	targetID     target.ID
@@ -35,6 +40,7 @@ type workspaceTargetOptions struct {
 }
 
 type stableNativeOptions struct {
+	control      cdriver.NativeBuildControl
 	locked       bool
 	release      bool
 	cache        bool
@@ -69,16 +75,26 @@ type workspaceCompilePolicy struct {
 	captureBuildInputs          bool
 }
 
-func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Writer) (string, int) {
+func runStableBuild(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer) (string, int) {
 	options, err := parseStableNativeOptions("build", arguments)
 	if err != nil {
 		return "", invocationError(stderr, err.Error())
 	}
+	return buildStableNative(ctx, options, sourceRoot, stdout, stderr)
+}
+
+func buildStableNative(ctx context.Context, options stableNativeOptions, sourceRoot string, stdout, stderr io.Writer) (string, int) {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+	options.control.Context = ctx
 	native, err := stableNativeTargetOptions(options)
 	if err != nil {
 		return "", buildFailure(stderr, err)
 	}
-	if err := prepareDesktopBuild(sourceRoot); err != nil {
+	if err := ctx.Err(); err != nil {
+		return "", buildFailure(stderr, err)
+	}
+	if err := prepareDesktopBuildContext(ctx, sourceRoot); err != nil {
 		return "", desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
 	}
 	compiled, code := compileWorkspace(sourceRoot, native, workspaceCompilePolicy{
@@ -88,8 +104,11 @@ func runStableBuild(arguments []string, sourceRoot string, stdout, stderr io.Wri
 	if code != ExitSuccess {
 		return "", code
 	}
+	if err := ctx.Err(); err != nil {
+		return "", buildFailure(stderr, err)
+	}
 	output := path.Join("build", compiled.rootPackageName+compiled.target.ExecutableSuffix)
-	if err := replaceBuildArtifact(sourceRoot, output, compiled.artifact.Bytes); err != nil {
+	if err := publishBuildArtifactWithOptions(sourceRoot, output, compiled.artifact.Bytes, true, buildPublicationOptions{Context: ctx}); err != nil {
 		return "", buildFailure(stderr, err)
 	}
 	profileName := "development"
@@ -117,10 +136,10 @@ func stableNativeTargetOptions(options stableNativeOptions) (workspaceTargetOpti
 	if options.release {
 		profile = cdriver.OptimizedProfile
 	}
-	return workspaceTargetOptions{targetID: id, profile: profile, locked: options.locked, verifyNative: options.verifyNative}, nil
+	return workspaceTargetOptions{targetID: id, profile: profile, locked: options.locked, verifyNative: options.verifyNative, control: options.control}, nil
 }
 
-func runStableRun(arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+func runStableRun(ctx context.Context, arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	compilerArguments, programArguments, err := splitStableRunArguments(arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
@@ -129,6 +148,9 @@ func runStableRun(arguments []string, sourceRoot string, stdin io.Reader, stdout
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+	options.control.Context = ctx
 	native, err := stableNativeTargetOptions(options)
 	if err != nil {
 		return buildFailure(stderr, err)
@@ -137,6 +159,11 @@ func runStableRun(arguments []string, sourceRoot string, stdin io.Reader, stdout
 	if code != ExitSuccess {
 		return code
 	}
+	if err := ctx.Err(); err != nil {
+		return buildFailure(stderr, err)
+	}
+	// Program execution keeps its existing process and interrupt contract.
+	stop()
 	execution := cdriver.NativeExecutionOptions{Input: stdin, Arguments: programArguments}
 	if compiled.target.RunInWorkspace {
 		execution.WorkingDirectory = sourceRoot
@@ -190,7 +217,7 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 		flags = append(flags, flagDefinition{Name: name, Kind: flagSwitch})
 	}
 	_, err := parseCommandFlags(arguments, flagSchema{Command: command,
-		Flags: flags,
+		Flags: append(flags, nativeDeadlineFlags...),
 		Unknown: func(string) error {
 			return errors.New(clihelp.NativeFlagDiagnostic(command))
 		},
@@ -206,6 +233,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.verifyNative = true
 		case "--json":
 			options.json = true
+		case clihelp.CompileTimeoutFlag, clihelp.LinkTimeoutFlag:
+			return applyNativeDeadline(command, &options.control, flag, value)
 		}
 		return nil
 	})
@@ -222,6 +251,25 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 		return stableNativeOptions{}, fmt.Errorf("command %q requires --locked with --json", command)
 	}
 	return options, nil
+}
+
+var nativeDeadlineFlags = []flagDefinition{
+	{Name: clihelp.CompileTimeoutFlag, Kind: flagScalar},
+	{Name: clihelp.LinkTimeoutFlag, Kind: flagScalar},
+}
+
+func applyNativeDeadline(command string, control *cdriver.NativeBuildControl, flag, value string) error {
+	seconds, err := strconv.Atoi(value)
+	maximum := int(cdriver.MaxNativeBuildTimeout / time.Second)
+	if err != nil || seconds < 1 || seconds > maximum || strconv.Itoa(seconds) != value {
+		return fmt.Errorf("command %q requires %s as a canonical decimal from 1 through %d", command, flag, maximum)
+	}
+	if flag == clihelp.CompileTimeoutFlag {
+		control.CompileTimeout = time.Duration(seconds) * time.Second
+	} else {
+		control.LinkTimeout = time.Duration(seconds) * time.Second
+	}
+	return nil
 }
 
 func runWorkspaceBuild(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
@@ -369,6 +417,11 @@ func compileWorkspace(sourceRoot string, options workspaceTargetOptions, policy 
 // keeping loweredWorkspace around to read lock/trap metadata after Build would
 // also keep its MIR backing allocations live during worker admission.
 func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptions, policy workspaceCompilePolicy, stderr io.Writer) (nativeBuildPlan, compiledNativeWorkspace, int) {
+	if options.control.Context != nil {
+		if err := options.control.Context.Err(); err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+		}
+	}
 	native, found := cdriver.LookupNativeTarget(options.targetID)
 	if !found {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
@@ -398,6 +451,7 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 }
 
 func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions) (workspaceTargetOptions, error) {
+	loadOptions := nativeinput.LoadOptions{Context: options.control.Context}
 	var verifiedRoot *os.Root
 	var closure *nativeinput.Closure
 	if options.verifyNative {
@@ -410,7 +464,7 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 			return workspaceTargetOptions{}, err
 		}
 		defer verifiedRoot.Close()
-		closure, err = nativeinput.LoadClosure(verifiedRoot, nativeinput.LoadOptions{})
+		closure, err = nativeinput.LoadClosure(verifiedRoot, loadOptions)
 		if err != nil {
 			return workspaceTargetOptions{}, err
 		}
@@ -420,8 +474,8 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 		var application *windowsbuild.Project
 		var err error
 		if verifiedRoot == nil {
-			application, err = windowsbuild.Load(sourceRoot)
-		} else if application, err = windowsbuild.LoadRoot(verifiedRoot, nativeinput.LoadOptions{}); err == nil {
+			application, err = windowsbuild.LoadWithOptions(sourceRoot, loadOptions)
+		} else if application, err = windowsbuild.LoadRoot(verifiedRoot, loadOptions); err == nil {
 			if application == nil {
 				err = fmt.Errorf("verified native build requires %s", windowsbuild.FileName)
 			} else if err = closure.ValidateResources(application.RCInputs); err == nil {
@@ -437,7 +491,7 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 		var err error
 		if verifiedRoot == nil {
 			application, err = linuxbuild.Load(sourceRoot)
-		} else if application, err = linuxbuild.LoadRoot(verifiedRoot, nativeinput.LoadOptions{}); err == nil {
+		} else if application, err = linuxbuild.LoadRoot(verifiedRoot, loadOptions); err == nil {
 			if application == nil {
 				err = fmt.Errorf("verified native build requires %s", linuxbuild.FileName)
 			} else {

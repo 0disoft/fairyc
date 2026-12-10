@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -42,6 +43,11 @@ func Run(args []string, sourceRoot string, stdout, stderr io.Writer) int {
 // RunWithInput executes one bounded command without reading global process arguments or exiting
 // the process. Only commands whose contract explicitly owns stdin consume it.
 func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return RunWithContext(context.Background(), args, sourceRoot, stdin, stdout, stderr)
+}
+
+// RunWithContext supplies caller cancellation to stable native builds.
+func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if stdin == nil || stdout == nil || stderr == nil {
 		return ExitInternalFailure
 	}
@@ -124,7 +130,7 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		_, code := runStableBuild(args[1:], sourceRoot, stdout, stderr)
+		_, code := runStableBuild(ctx, args[1:], sourceRoot, stdout, stderr)
 		return code
 	}
 	if args[0] == "build-lib" {
@@ -149,13 +155,13 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runStableRun(args[1:], sourceRoot, stdin, stdout, stderr)
+		return runStableRun(ctx, args[1:], sourceRoot, stdin, stdout, stderr)
 	}
 	if args[0] == "package" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runStablePackage(args[1:], sourceRoot, stdout, stderr)
+		return runStablePackage(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "test" {
 		if len(args) == 2 && isHelp(args[1]) {

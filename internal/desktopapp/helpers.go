@@ -118,6 +118,11 @@ func RunHelper(python Python, root, script string, arguments ...string) ([]byte,
 }
 
 func PrepareBuild(root string) error {
+	return PrepareBuildContext(context.Background(), root)
+}
+
+// PrepareBuildContext applies caller cancellation to the legacy helper.
+func PrepareBuildContext(ctx context.Context, root string) error {
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		return nil
 	}
@@ -141,7 +146,7 @@ func PrepareBuild(root string) error {
 	if err != nil {
 		return err
 	}
-	_, err = RunHelper(python, root, "prepare_resources.py")
+	_, err = RunHelperWithOptions(python, root, "prepare_resources.py", nil, HelperRunOptions{Context: ctx})
 	return err
 }
 
