@@ -31,6 +31,7 @@ import (
 	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
+	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 type bytesEqualCase struct {
@@ -328,9 +329,21 @@ func TestBytesEqualSDKExportIdentity(t *testing.T) {
 
 func testByteViewSDKExportIdentity(t *testing.T, operation, resultType, startMarker, endMarker, oldVersion, call string) {
 	t.Helper()
-	// Model an older source bundle by removing only the added function. Do not
-	// rewrite historical fixtures or depend on a locally installed old compiler.
+	// Use a retained bundle before std::fs began calling bytes::equal. Removing
+	// only the tested export then models an older bundle with no broken callers.
 	workspace := checkedIntegerConversionWorkspace(t, "module main; import std::bytes as bytes; fn i32 main() { return 0; }")
+	const retainedVersion = "0.0.0-stage0.90"
+	baseline, err := sdkstdlib.LoadVersion(retainedVersion, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readPin := func() (*sdkstdlib.Pin, error) {
+		return &sdkstdlib.Pin{Version: retainedVersion, Digest: baseline.Digest}, nil
+	}
+	workspace, err = workspaceloader.LoadWithSDKPin(workspace.Root, readPin)
+	if err != nil {
+		t.Fatal(err)
+	}
 	checked, err := workspacecompiler.Check(workspace)
 	if err != nil || !checked.Verified {
 		t.Fatalf("check: %v %+v", err, checked)
@@ -454,7 +467,10 @@ func testByteViewSDKExportIdentity(t *testing.T, operation, resultType, startMar
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := checkedIntegerConversionWorkspace(t, "module main; import std::bytes as bytes; fn i32 main() { return 0; }")
+	current, err := workspaceloader.LoadWithSDKPin(workspace.Root, readPin)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, input := range []struct{ old bool }{{false}, {true}} {
 		w := current
 		if input.old {
