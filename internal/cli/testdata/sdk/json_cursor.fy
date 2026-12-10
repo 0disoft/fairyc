@@ -204,6 +204,37 @@ fn void decode_rejected(ref u8[] source, u8 kind, usize offset) {
     assert(bytes::equal(ref output, b"ZZ"));
 }
 
+fn void verify_decode_subview(ref u8[] quoted) {
+    var u8[7] owner = [90; 7];
+
+    switch (json::decode_string(quoted, ref mut owner[1..5])) {
+        case .err(error): { assert(error_kind(error.kind) == 9 && error.offset == 14); }
+        case .ok(_): { assert(false); }
+    };
+    assert(bytes::equal(ref owner, b"ZZZZZZZ"));
+
+    switch (json::decode_string(quoted, ref mut owner[1..6])) {
+        case .ok(written): { assert(written == 5); }
+        case .err(_): { assert(false); }
+    };
+    assert(bytes::equal(ref owner, b"ZA\xf0\x9d\x84\x9eZ"));
+}
+
+fn void decode_token_into_subview() {
+    let ref u8[] source = b"[\"A\\uD834\\uDD1E\"]";
+    var json::Cursor cursor = begin(source, limits(source.len, 3, 1));
+    expect_token(ref mut cursor, source, 3, 0, 1);
+    switch (step(ref mut cursor, source)) {
+        case .some(token): {
+            assert(token_kind(token.kind) == 5);
+            verify_decode_subview(source[token.start..token.end]);
+        }
+        case .none: { assert(false); }
+    };
+    expect_token(ref mut cursor, source, 4, 16, 17);
+    expect_end(ref mut cursor, source);
+}
+
 fn i32 main() {
     valid_tokens();
     syntax_errors();
@@ -217,5 +248,6 @@ fn i32 main() {
     decode_rejected(b"\"A\\u12", 2, 6);
     decode_rejected(b"\"A\xff\"", 4, 2);
     decode_rejected(b"\"A\" ", 1, 3);
+    decode_token_into_subview();
     return 0;
 }
