@@ -555,6 +555,8 @@ Linux with glibc and GCC or Clang. For Windows, use the x64 generator target
 and the static MSVC C runtime (`/MT`), including when the consumer has debug
 information. CMake is a consumer dependency. Building the ZIP uses the
 ordinary Fairy C native toolchain.
+The [Linux ARM64 preview](linux-arm64-preview.md#static-libraries-for-cmake-and-c23)
+provides the same CMake import for the opt-in C ABI v1 subset.
 
 Use `--cmake --bundle-name telemetry` to link several Fairy C libraries
 into one C program. Names contain 1–32 lowercase ASCII letters or digits
@@ -583,6 +585,7 @@ checks that the bundled header and archive compile and link, and requests
 and archive. Use x64 MSVC with `/MT` on Windows or x86-64 glibc with GCC or
 Clang on Linux, with a compiler that supports C++23. Without CMake, include
 the header and link the archive directly using the same native target and CRT.
+The Linux ARM64 preview also accepts `--cxx23` for its C ABI v1 subset.
 
 The bundle contains a native archive compiled as C11 and retains its C ABI
 version. `--verify-bundle` continues to validate that C interface and archive.
@@ -626,9 +629,9 @@ records `target`, `abi`, and
 sorted `symbols`. Each of `header`, `archive`, and `abiReport` records the
 ZIP-relative `path` and lowercase `sha256` of the exact member bytes.
 Run `fairyc verify-library build/library.zip` before extraction. It checks
-the receipt, member hashes, ABI report and the AMD64 ELF or COFF archive's
-public `fairy_` definitions and index. Either platform can inspect bundles
-for both targets. With optional CMake files it checks the metadata against
+the receipt, member hashes, ABI report and public `fairy_` definitions and
+index in AMD64 COFF and AMD64 or ARM64 ELF archives. These checks work across
+host platforms. With optional CMake files it checks the metadata against
 the interface and reads the CMake script as opaque data. The header has a
 32 MiB limit, the archive 64 MiB, and each receipt, report and optional CMake
 file 4 MiB.

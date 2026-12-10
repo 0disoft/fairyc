@@ -130,6 +130,7 @@ verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pa
 let packetLedger;
 if (releaseTarget.optIn) {
   goGate('arm64-app-and-c-consumer', './internal/cli', 'TestReleaseInstalledLinuxARM64Preview');
+  goGate('arm64-cmake-consumers', './internal/cli', 'TestReleaseInstalledLinuxARM64PreviewCMakeConsumers');
 } else {
   run('installed-starter', process.execPath, ['tools/starter-smoke.mjs', '--installed', exe], { timeout: 240_000 });
   for (const [name, packagePath, test] of installedGoGates) {

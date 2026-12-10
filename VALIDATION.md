@@ -327,6 +327,22 @@ test links a relocated named ABI v4 bundle in a C++-only project and a mixed
 C17/C++23 project. It calls scalar and record exports and checks that a
 mismatched C++ target is rejected during configuration.
 
+## Local ARM64 CMake consumer check
+
+Use the [ARM64 native or cross toolchain](docs/abi/linux-arm64-preview.md#source-and-emulation-check)
+and CMake 3.25 or newer. The fast emission contract runs on Windows and Linux.
+The consumer tests run on Linux ARM64 or through QEMU on Linux AMD64.
+
+```text
+go test -mod=readonly -count=1 ./internal/cli -run '^TestARM64Preview(CXX23LibraryEmission|CommandContract)$'
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestLinuxARM64Preview(BuildAndConsumer|CMakeConsumers)$'
+```
+
+Both C11 and C++23 callers compile and link separately against a relocated
+bundle. The check verifies the ZIP, scalar and record calls, a record passed
+on the stack, and rejection of a mismatched compiler during CMake configure.
+The installed ARM64 release smoke runs the consumer checks on the native host.
+
 ## Local C library interface comparison
 
 Set `FAIRYC_RELEASE_COMPILER` to the built compiler and run:

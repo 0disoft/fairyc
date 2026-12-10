@@ -385,6 +385,9 @@ libraries for `aarch64-linux-gnu`. Linux ARM64 can execute the workspace
 directly. Linux AMD64 can cross-build with the prefixed GCC and GNU binutils.
 An ARM64 workspace build with `--locked --json` uses the workspace build
 receipt, and `verify-library` accepts ARM64 bundles for offline verification.
+`experimental build-lib --target aarch64-linux-gnu --cc gcc` accepts opt-in
+`--cmake [--bundle-name <name>]` and `--cxx23` for fixed-width integers and
+flat integer records under the ARM64 C ABI v1.
 [Commands, supported ABI subset and verification](../abi/linux-arm64-preview.md)
 
 ## Experimental explicit remote package preparation
