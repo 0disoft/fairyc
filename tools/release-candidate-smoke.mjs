@@ -6,7 +6,8 @@ import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { installedGoGates, installedSmokeStepNames } from './release-candidate-record.mjs';
-import { verifyPackagedInstall } from './release-downloads.mjs';
+import { smokeSchema, verifyPackagedInstall } from './release-downloads.mjs';
+import { verifyUpgradeBaseline } from './release-upgrade-baseline.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from './windows-preview/lsp-probe.mjs';
 
@@ -15,6 +16,7 @@ const { values } = parseArgs({ options: {
   'release-version': { type: 'string', multiple: true },
   revision: { type: 'string', multiple: true },
   'package-receipt': { type: 'string', multiple: true },
+  'upgrade-baseline': { type: 'string', multiple: true },
   target: { type: 'string', multiple: true },
 } });
 assert.ok(Object.values(values).every(value => value.length === 1), 'expected one value per smoke option');
@@ -22,9 +24,10 @@ const installed = values.installed?.[0];
 const version = values['release-version']?.[0];
 const revision = values.revision?.[0];
 const packageReceipt = values['package-receipt']?.[0];
+const upgradeBaseline = values['upgrade-baseline']?.[0];
 const targetID = values.target?.[0];
 assert.ok(installed && isAbsolute(installed) && version && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] [--target <opt-in-target-id>]');
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.31.0-directory> | --target <opt-in-target-id>)');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
@@ -42,6 +45,9 @@ assert.equal(releaseTarget.host.arch, process.arch === 'x64' ? 'amd64' : process
   'installed target smoke requires its native host');
 assert.equal(releaseTarget.optIn, targetID !== undefined, 'explicit smoke targets must be opt-in previews');
 if (releaseTarget.optIn) assert.ok(packageReceipt, 'preview smoke requires --package-receipt');
+const platform = process.platform + '/' + process.arch;
+const baseline = releaseTarget.optIn ? undefined : await verifyUpgradeBaseline(upgradeBaseline, platform);
+assert.ok(!releaseTarget.optIn || upgradeBaseline === undefined, 'AMD64 upgrade baseline does not apply to the preview target');
 const install = realpathSync(installed);
 const extension = windows ? '.exe' : '';
 const compiler = 'fairyc' + extension;
@@ -64,7 +70,7 @@ for (const line of manifestBytes.toString('utf8').trimEnd().split(/\r?\n/u)) {
   hashes.set(match[2], actual);
 }
 assert.equal(hashes.size, files.length, 'missing installed checksum');
-const platform = process.platform + '/' + process.arch;
+if (baseline) assert.notEqual(hashes.get(compiler), baseline.evidence.compiler_sha256, 'baseline and candidate compilers are identical');
 const archive = packageReceipt === undefined ? undefined : await verifyPackagedInstall(realpathSync(packageReceipt), {
   platform, version, revision, checksumsSHA256: createHash('sha256').update(manifestBytes).digest('hex'),
 });
@@ -78,6 +84,10 @@ const steps = [];
 const exe = join(install, compiler);
 const lsp = join(install, server);
 const env = { ...process.env, FAIRYC_RELEASE_COMPILER: exe, FAIRYC_CMAKE: cmake, CGO_ENABLED: '0' };
+if (baseline) {
+  env.FAIRYC_UPGRADE_BASELINE_COMPILER = baseline.compiler;
+  env.FAIRYC_CABI_BASELINE_COMPILER = baseline.compiler;
+}
 function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000 } = {}) {
   const start = Date.now();
   const result = spawnSync(binary, args, {
@@ -150,11 +160,12 @@ if (releaseTarget.optIn) {
   assert.deepEqual(steps.map(step => step.name), installedSmokeStepNames);
 }
 const receipt = {
-  schema: releaseTarget.optIn ? 'fairyc.release-arm64-preview-smoke/v1' : 'fairyc.release-candidate-smoke/v1',
+  schema: releaseTarget.optIn ? 'fairyc.release-arm64-preview-smoke/v1' : smokeSchema,
   release_version: version,
   revision,
   platform,
   ...(releaseTarget.optIn && { target: releaseTarget.id }),
+  ...(baseline && { upgrade_baseline: baseline.evidence }),
   ...(archive && { archive }),
   doctor: doctor.trimEnd(),
   files_sha256: Object.fromEntries(hashes),

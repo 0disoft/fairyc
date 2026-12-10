@@ -25,7 +25,8 @@ const arm64Preview = {
 const digestPattern = /^[0-9a-f]{64}$/u;
 const revisionPattern = /^[0-9a-f]{40}$/u;
 const publishedSchema = 'fairyc.published-release/v1';
-const smokeSchema = 'fairyc.release-candidate-smoke/v1';
+export const legacySmokeSchema = 'fairyc.release-candidate-smoke/v1';
+export const smokeSchema = 'fairyc.release-candidate-smoke/v2';
 const start = '<!-- published-release:start -->';
 const end = '<!-- published-release:end -->';
 
@@ -93,8 +94,9 @@ export async function verifyPackageReceipt(directory, receipt, { platform, versi
 }
 
 export function publishedFromSmoke(linux, windows) {
+  assert.ok(linux.schema === smokeSchema || linux.schema === legacySmokeSchema, 'unexpected installed smoke receipt schema');
   for (const [platform, receipt] of [['linux/x64', linux], ['win32/x64', windows]]) {
-    assert.equal(receipt.schema, smokeSchema, 'unexpected installed smoke receipt schema');
+    assert.equal(receipt.schema, linux.schema, 'installed smoke schema versions differ');
     assert.equal(receipt.platform, platform, 'installed smoke platform differs');
     validateArchive(platform, receipt.archive);
   }

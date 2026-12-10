@@ -7,9 +7,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createCandidateRecord, installedSmokeStepNames, verifyCandidateArchives } from './release-candidate-record.mjs';
+import { legacySmokeSchema, smokeSchema } from './release-downloads.mjs';
+import { upgradeBaselineEvidence, verifyUpgradeBaseline } from './release-upgrade-baseline.mjs';
 
 const revision = 'a'.repeat(40);
-const version = 'v0.30.0';
+const version = 'v0.39.0';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 function fixture(t) {
@@ -44,8 +46,9 @@ function fixture(t) {
       ? { schema: 'fairyc.local-starter-smoke/v2', platform, vcs_revision: revision, preview_checksums_sha256: checksums }
       : { schema: 'fairyc.local-linux-release-candidate/v1', platform: 'linux/amd64', revision, checksums_sha256: checksums };
     Object.assign(packaging, { release_version: version, go_version: 'go1.27.1', archive_sha256: digest, archive_bytes: bytes.length });
-    const smoke = { schema: 'fairyc.release-candidate-smoke/v1', release_version: version, revision, platform,
+    const smoke = { schema: smokeSchema, release_version: version, revision, platform,
       archive: { name: archiveName, sha256: digest }, files_sha256: hashes,
+      upgrade_baseline: upgradeBaselineEvidence(platform),
       steps: installedSmokeStepNames.map(name => ({ name })) };
     const identity = ['Fairy C Stage 0', 'compiler: (devel)', 'sdk: fairyc-sdk-stdlib/0 0.0.0-stage0.88',
       'language: fairyc-language/20', 'runtime: fairyc-runtime/0', 'revision: ' + revision, 'modified: false', '']
@@ -67,7 +70,7 @@ function fixture(t) {
 test('combines installed and packaged evidence into a transferable candidate record', async t => {
   const { args, transfer, linux, windows } = fixture(t);
   const record = await createCandidateRecord(...args);
-  assert.equal(record.schema, 'fairyc.release-candidate/v1');
+  assert.equal(record.schema, 'fairyc.release-candidate/v2');
   assert.equal(record.revision, revision);
   assert.equal(record.version, version);
   assert.equal(record.go_version, 'go1.27.1');
@@ -77,10 +80,15 @@ test('combines installed and packaged evidence into a transferable candidate rec
     const platform = record.platforms[smoke.platform];
     assert.deepEqual(platform.archive, { ...smoke.archive, bytes: packaging.archive_bytes });
     assert.deepEqual(platform.installed.steps, installedSmokeStepNames);
+    assert.deepEqual(platform.installed.upgrade_baseline, upgradeBaselineEvidence(smoke.platform));
     assert.deepEqual(platform.evidence_sha256, { packaging: sha256(readFileSync(packagePath)),
       smoke: sha256(readFileSync(smokePath)), compiler_identity: sha256(identity) });
   }
   await verifyCandidateArchives(record, transfer);
+  const baseline = record.platforms['win32/x64'].installed.upgrade_baseline;
+  baseline.compiler_sha256 = '0'.repeat(64);
+  await assert.rejects(verifyCandidateArchives(record, transfer), /upgrade baseline differs/u);
+  Object.assign(baseline, upgradeBaselineEvidence('win32/x64'));
   const movedArchive = join(transfer, linux.smoke.archive.name);
   writeFileSync(movedArchive, Buffer.alloc(record.platforms['linux/x64'].archive.bytes));
   await assert.rejects(verifyCandidateArchives(record, transfer), /archive SHA-256 differs/u);
@@ -92,6 +100,15 @@ test('rejects mixed candidates, missing checks and mismatched installation evide
   windows.writeReceipts();
   await assert.rejects(createCandidateRecord(...args), /revisions differ/u);
   windows.smoke.revision = revision;
+  const upgrade = windows.smoke.steps.findIndex(step => step.name === 'installed-upgrade');
+  const [step] = windows.smoke.steps.splice(upgrade, 1);
+  windows.writeReceipts();
+  await assert.rejects(createCandidateRecord(...args), /incomplete installed smoke steps/u);
+  windows.smoke.steps.splice(upgrade, 0, step);
+  delete windows.smoke.upgrade_baseline;
+  windows.writeReceipts();
+  await assert.rejects(createCandidateRecord(...args), /upgrade baseline differs/u);
+  windows.smoke.upgrade_baseline = upgradeBaselineEvidence('win32/x64');
   windows.smoke.steps.pop();
   windows.writeReceipts();
   await assert.rejects(createCandidateRecord(...args), /incomplete installed smoke steps/u);
@@ -112,6 +129,31 @@ test('rejects mixed candidates, missing checks and mismatched installation evide
   linux.smoke.archive.sha256 = '0'.repeat(64);
   linux.writeReceipts();
   await assert.rejects(createCandidateRecord(...args), /packaged and installed archive differ/u);
+});
+
+test('reads historical receipts without treating them as upgrade evidence', async t => {
+  const { args, linux, windows, transfer } = fixture(t);
+  for (const fixture of [linux, windows]) {
+    fixture.smoke.schema = legacySmokeSchema;
+    fixture.smoke.release_version = fixture.packaging.release_version = 'v0.30.0';
+    fixture.smoke.steps = fixture.smoke.steps.filter(step => step.name !== 'installed-upgrade');
+    delete fixture.smoke.upgrade_baseline;
+    fixture.writeReceipts();
+  }
+  const record = await createCandidateRecord(...args);
+  assert.equal(record.schema, 'fairyc.release-candidate/v1');
+  assert.equal(record.platforms['win32/x64'].installed.upgrade_baseline, undefined);
+  await verifyCandidateArchives(record, transfer);
+  windows.smoke.schema = smokeSchema;
+  windows.writeReceipts();
+  await assert.rejects(createCandidateRecord(...args), /schema versions differ/u);
+});
+
+test('checks the prior compiler bytes before executing the upgrade gate', async t => {
+  const { root } = fixture(t);
+  writeFileSync(join(root, 'fairyc'), 'unverified binary');
+  await assert.rejects(verifyUpgradeBaseline(root, 'linux/x64'), /does not match the published v0.31.0 SHA-256/u);
+  await assert.rejects(verifyUpgradeBaseline('relative-path', 'linux/x64'), /requires an absolute/u);
 });
 
 test('candidate CLI validates the transfer and preserves an existing output file', t => {

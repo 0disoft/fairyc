@@ -538,7 +538,7 @@ local check with Node.js, Go, Python, CMake 3.25 or newer and a working native
 CMake generator. Set `FAIRYC_CMAKE` if CMake is outside PATH:
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.31.0-directory>
 ```
 
 The command runs the CLI preflight and verifies the extracted file hashes, compiler revision, both
@@ -547,6 +547,19 @@ the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Mana
 compiled scalar and record C consumers, the relocated CMake consumer in C11
 and C17, the C++23 CMake consumer, offline restoration, source bundle
 round-tripping, offline C library bundle verification, and signed update review.
+The AMD64 upgrade gate uses the published v0.31.0 compiler for the same host.
+It verifies the preserved SDK lock through check, test, build and run, compares
+the old and new C ABI, links the old header with the new archive, and replays a
+review ZIP and verifies a build receipt produced by v0.31.0. The library
+verification gate also consumes C bundles created by v0.31.0. To reproduce the
+two upgrade-specific gates against extracted compilers, set both
+`FAIRYC_UPGRADE_BASELINE_COMPILER` and `FAIRYC_CABI_BASELINE_COMPILER` to the
+absolute baseline executable path and `FAIRYC_RELEASE_COMPILER` to the
+absolute candidate executable path:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^(TestReleaseInstalledUpgrade|TestCABIInstalledLibraryVerification)$'
+```
 It also runs the source-level LSP
 regression for SDK selection across unsaved edits and the full Packet Ledger
 corpus in both build profiles. Each Go regression has its own timeout and

@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publishedFromSmoke, verifyArchive, verifyPackageReceipt } from './release-downloads.mjs';
+import { publishedFromSmoke, smokeSchema, verifyArchive, verifyPackageReceipt } from './release-downloads.mjs';
+import { upgradeBaselineEvidence } from './release-upgrade-baseline.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 
-const schema = 'fairyc.release-candidate/v1';
+const legacySchema = 'fairyc.release-candidate/v1';
+const schema = 'fairyc.release-candidate/v2';
 const platforms = ['linux/x64', 'win32/x64'];
 const digestPattern = /^[0-9a-f]{64}$/u;
 
@@ -23,6 +25,7 @@ export const installedGoGates = [
   ['source-bundle', './internal/cli', 'TestReleaseInstalledSourceBundle'],
   ['signed-update-review', './internal/cli', 'TestReleaseInstalledRegistryUpdateReview'],
   ['editor-sdk', './internal/languageserver', 'TestEditorUsesLockedSDKAcrossUnsavedEdits'],
+  ['installed-upgrade', './internal/cli', 'TestReleaseInstalledUpgrade'],
 ];
 
 export const installedSmokeStepNames = [
@@ -30,6 +33,8 @@ export const installedSmokeStepNames = [
   'lsp-release', 'doctor', 'lsp-protocol', 'installed-starter',
   ...installedGoGates.map(([name]) => name), 'packet-ledger',
 ];
+
+const legacyInstalledSmokeSteps = installedSmokeStepNames.filter(name => name !== 'installed-upgrade');
 
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
@@ -63,8 +68,15 @@ function installedManifestDigest(platform, files) {
 
 async function platformRecord(platform, packagingPath, smokePath, smokeEvidence) {
   const smoke = smokeEvidence.data;
-  assert.deepEqual(smoke.steps?.map(step => step.name), installedSmokeStepNames,
+  const withUpgrade = smoke.schema === smokeSchema;
+  const steps = withUpgrade ? installedSmokeStepNames : legacyInstalledSmokeSteps;
+  assert.deepEqual(smoke.steps?.map(step => step.name), steps,
     'incomplete installed smoke steps for ' + platform);
+  if (withUpgrade) {
+    assert.deepEqual(smoke.upgrade_baseline, upgradeBaselineEvidence(platform), 'upgrade baseline differs for ' + platform);
+    assert.notEqual(smoke.upgrade_baseline.compiler_sha256, smoke.files_sha256?.[platform === 'win32/x64' ? 'fairyc.exe' : 'fairyc'],
+      'baseline and candidate compilers are identical for ' + platform);
+  }
 
   const checksumsSHA256 = installedManifestDigest(platform, smoke.files_sha256);
   const packaging = readEvidence(packagingPath);
@@ -80,7 +92,8 @@ async function platformRecord(platform, packagingPath, smokePath, smokeEvidence)
     goVersion: packaging.data.go_version,
     record: {
       archive: { ...archive, bytes: packaging.data.archive_bytes },
-      installed: { checksums_sha256: checksumsSHA256, files_sha256: smoke.files_sha256, steps: installedSmokeStepNames },
+      installed: { checksums_sha256: checksumsSHA256, files_sha256: smoke.files_sha256, steps,
+        ...(withUpgrade && { upgrade_baseline: smoke.upgrade_baseline }) },
       evidence_sha256: { packaging: packaging.sha256, smoke: smokeEvidence.sha256, compiler_identity: sha256(identityLog) },
     },
   };
@@ -94,17 +107,21 @@ export async function createCandidateRecord(linuxPackage, linuxSmokePath, window
   const windows = await platformRecord('win32/x64', windowsPackage, windowsSmokePath, windowsSmoke);
   assert.deepEqual(windows.sdk, linux.sdk, 'installed SDK identities differ');
   assert.equal(windows.goVersion, linux.goVersion, 'packaging Go versions differ');
-  return { schema, version, revision, sdk: linux.sdk, go_version: linux.goVersion,
+  return { schema: linuxSmoke.data.schema === smokeSchema ? schema : legacySchema, version, revision, sdk: linux.sdk, go_version: linux.goVersion,
     platforms: { 'linux/x64': linux.record, 'win32/x64': windows.record } };
 }
 
 export async function verifyCandidateArchives(record, directory) {
-  assert.equal(record.schema, schema);
+  assert.ok(record.schema === schema || record.schema === legacySchema, 'unexpected candidate record schema');
   distributionLinkerFlags(record.version);
   assert.match(record.revision, /^[0-9a-f]{40}$/u, 'expected full source revision');
   assert.deepEqual(Object.keys(record.platforms ?? {}).sort(), platforms);
   for (const platform of platforms) {
-    const { archive } = record.platforms[platform];
+    const { archive, installed } = record.platforms[platform];
+    if (record.schema === schema) {
+      assert.deepEqual(installed?.steps, installedSmokeStepNames, 'incomplete installed smoke steps for ' + platform);
+      assert.deepEqual(installed?.upgrade_baseline, upgradeBaselineEvidence(platform), 'upgrade baseline differs for ' + platform);
+    }
     assert.ok(Number.isSafeInteger(archive?.bytes) && archive.bytes > 0, 'invalid archive size for ' + platform);
     await verifyArchive(directory, platform, archive, archive.bytes);
   }

@@ -163,17 +163,27 @@ Run `node tools/release-preflight.mjs` before packaging to check the shared
 CLI help and argument contract locally. The installed-candidate check also
 runs this preflight.
 
-For a stamped candidate, the local validation command takes the fresh
-extraction directory, expected release tag and full source commit. It leaves
-the packaging receipts and archives in place.
+For a stamped AMD64 candidate, the local validation command takes the fresh
+extraction directory, expected release tag, full source commit and an extracted
+`v0.31.0` baseline for the same host. Use the published
+[Linux tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.31.0/fairyc-linux-amd64-candidate.tar.gz)
+or [Windows ZIP](https://github.com/0disoft/fairyc/releases/download/v0.31.0/fairyc-windows-amd64-preview-candidate.zip)
+and verify its accompanying SHA-256 sidecar before extraction. The smoke runner
+checks the baseline compiler against the pinned published executable hash before
+using it. Keep the baseline, packaging receipts and archives in place.
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.31.0-directory>
 ```
 
 Pass `--package-receipt <receipt.json>` after the revision to check that the
 archive and sidecar next to the packaging receipt match the extracted install
 under test. Keep the resulting smoke receipts for Linux AMD64 and Windows AMD64.
+The upgrade gate compares check JSON and the historical locked workspace,
+links the original C header and consumer against the candidate library,
+verifies the prior compiler's library bundle, and replays its offline review ZIP
+and verifies the original build receipt. The gate exercises temporary
+workspaces and keeps the existing locks, signed review inputs and archive bytes.
 
 Combine the two packaging receipts and the two installed smoke receipts before
 dispatching the exact-candidate CI:
@@ -185,9 +195,11 @@ node tools/release-candidate-record.mjs --verify <candidate.json> <archive-direc
 
 Keep the archives and sidecars next to their packaging receipts for `--create`.
 Keep each `compiler-identity.log` next to its installed smoke receipt. The
-`fairyc.release-candidate/v1` record binds both archives to one release tag,
+`fairyc.release-candidate/v2` record binds both archives to one release tag,
 source commit, SDK identity and Go version. It records the installed file
-hashes, completed checks including CLI preflight, and input evidence hashes.
+hashes, completed checks, input evidence hashes and each platform's pinned
+upgrade baseline. Historical v1 records remain readable with their original
+set of checks.
 Stage both archives and sidecars in one directory for `--verify`, which rechecks
 their names, sizes and hashes against the retained record. Use the record's
 commit for the separate [full Frontend check](#exact-candidate-dispatch).
