@@ -20,6 +20,12 @@ pub struct TextError {
     u32 allocation_status;
 }
 
+/// Locates the first invalid or incomplete UTF-8 sequence in the supplied view.
+pub struct UTF8Error {
+    usize valid_prefix_len;
+    bool truncated;
+}
+
 /// Owns valid UTF-8 bytes and releases them automatically at scope exit.
 pub resource String {
     ptr mut void data;
@@ -53,6 +59,9 @@ unsafe extern C fn raw_text_result string_copy_storage_raw(ptr raw_text_view inp
 
 @link_name("fy_std_text_utf8_valid_v0")
 unsafe extern C fn u32 utf8_valid_raw(ptr u8 data, usize length) ;
+
+@link_name("fy_std_text_scan_utf8_v0")
+unsafe extern C fn u32 scan_utf8_raw(ptr u8 data, usize length, ptr mut usize valid_prefix_len) ;
 
 @link_name("fy_std_string_append_storage_v0")
 unsafe extern C fn raw_text_result string_append_storage_raw(ptr mut void value, ptr raw_text_view suffix) ;
@@ -135,6 +144,26 @@ pub fn Result<ref str, TextError> validate_utf8(ref u8[] value) {
     } else {
         .err(invalid_utf8_error())
 };
+}
+
+/// Validates bytes in one pass and returns a borrowed view without allocation.
+/// On failure, the prefix length is measured in bytes from the start of this view.
+/// The truncated flag means the final sequence could be completed by more bytes.
+pub fn Result<ref str, UTF8Error> validate_utf8_detailed(ref u8[] value) {
+    var usize valid_prefix_len = 0;
+    let u32 status = unsafe {
+        scan_utf8_raw(value as ptr u8, value.len, ref mut valid_prefix_len as ptr mut usize)
+    };
+    return if (status == 0) {
+        .ok(unsafe {
+            str::from_raw_parts(value, value as ptr u8, value.len)
+        })
+    } else {
+        .err(UTF8Error {
+            .valid_prefix_len = valid_prefix_len,
+            .truncated = status == 5,
+        })
+    };
 }
 
 /// Borrows valid UTF-8 text as the same immutable bytes without allocation or copying.

@@ -85,7 +85,7 @@ pub fn u32 classify(ref u8[] name){
        bytes::equal(name,b"fy_std_region_begin_v0") ||
        bytes::equal(name,b"fy_std_region_copy_bytes_v0") ||
        bytes::equal(name,b"fy_std_region_reset_v0")){return 11;}
-    if(bytes::equal(name,b"fy_std_text_utf8_valid_v0")){return 12;}
+    if(bytes::equal(name,b"fy_std_text_scan_utf8_v0") || bytes::equal(name,b"fy_std_text_utf8_valid_v0")){return 12;}
     if(bytes::equal(name,b"fy_std_cstr_validate_v0") ||
        bytes::equal(name,b"fy_std_cstring_as_view_v0") ||
        bytes::equal(name,b"fy_std_cstring_drop_storage_v0") ||

@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.3.0" {
+	if Version != "0.4.0" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -288,15 +288,17 @@ func TestRetainedSDKBundleDigests(t *testing.T) {
 		vector  bool
 		digest  string
 	}{
-		{"stage0.88", "core", false, "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb"},
-		{"stage0.88", "vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
-		{"stage0.89", "core", false, "fysrc1-sha256-d48a993e6343050416ad172108afff68086b1c67d84258e5bb83007e8bfe2199"},
-		{"stage0.89", "vector", true, "fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52"},
-		{"stage0.90", "core", false, "fysrc1-sha256-c3bf55fdac1e9a0f6fee394d38fceb15e650b7ac207254ca07a361ac69a136c6"},
-		{"stage0.90", "vector", true, "fysrc1-sha256-4634d0f420a99071ad3e1655264061ac159f654090e02857341abfda278f5b6a"},
+		{"0.0.0-stage0.88", "core", false, "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb"},
+		{"0.0.0-stage0.88", "vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
+		{"0.0.0-stage0.89", "core", false, "fysrc1-sha256-d48a993e6343050416ad172108afff68086b1c67d84258e5bb83007e8bfe2199"},
+		{"0.0.0-stage0.89", "vector", true, "fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52"},
+		{"0.0.0-stage0.90", "core", false, "fysrc1-sha256-c3bf55fdac1e9a0f6fee394d38fceb15e650b7ac207254ca07a361ac69a136c6"},
+		{"0.0.0-stage0.90", "vector", true, "fysrc1-sha256-4634d0f420a99071ad3e1655264061ac159f654090e02857341abfda278f5b6a"},
+		{"0.3.0", "core", false, "fysrc1-sha256-4172ab8fec88216e1fa8244535a8ba932f4613321a73d0c2e8e5d1886318c7c0"},
+		{"0.3.0", "vector", true, "fysrc1-sha256-4215daee3c40f72f9fb0f359685a61fa11e1c1876ee5e423e0d19204b223fd97"},
 	} {
 		t.Run(test.version+"/"+test.name, func(t *testing.T) {
-			bundle, err := LoadVersion("0.0.0-"+test.version, test.vector)
+			bundle, err := LoadVersion(test.version, test.vector)
 			if err != nil || bundle.Digest.String() != test.digest {
 				t.Fatalf("retained bundle digest = %s, %v; want %s", bundle.Digest, err, test.digest)
 			}

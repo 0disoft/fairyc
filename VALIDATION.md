@@ -170,7 +170,7 @@ run native or Atlas smokes, and neither workflow selects this mode automatically
 
 ## Local locked-workspace compatibility regression
 
-Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'`.
+Run `go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLocked.*Compatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'`.
 The tests start from the [frozen workspace](internal/cli/testdata/compatibility/README.md)
 with its original `fairyc-language/20` manifest and replay the preview.6 and
 stage0.87 locks on the same sources. Locked check,
@@ -197,6 +197,14 @@ subviews, absence of foreign calls in the formatter, append counts, and
 stdout/stderr bytes in both native build profiles. The locked compatibility
 test builds and runs the frozen SDK `0.2.0` lock. The unlocked migration test
 checks that it resolves to a new SDK version, source digest, and instance ID.
+
+SDK `0.4.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKUTF8Detailed'`.
+In both native build profiles it compares the detailed and legacy UTF-8 APIs
+with Go's `unicode/utf8`, using valid, malformed and truncated input views.
+It also checks that the detailed result keeps a loan on the byte owner.
+The raw C text-view probe checks the detailed scanner's status and prefix,
+including empty input and invalid pointer arguments. The locked compatibility
+tests build and run the SDK `0.3.0` core and vector fixtures.
 
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
@@ -237,7 +245,7 @@ for compiler in gcc clang; do
     doctor=$(PATH="$toolchain" "$scratch/fairyc" doctor)
     printf '%s\n' "$doctor" | grep -Fx "compiler: $compiler"
     PATH="$toolchain" "$go_exe" test -mod=readonly -count=1 -v ./internal/cli \
-        -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLockedWorkspaceCompatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'
+        -run '^Test(Preview6LockedWorkspaceCompatibility|RetainedSDKLocked.*Compatibility|Stage090LockedVectorWorkspaceCompatibility|LockedSDK.*|UnlockedWorkspaceRefreshes.*SDK.*)$'
 done
 ```
 

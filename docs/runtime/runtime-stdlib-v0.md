@@ -315,14 +315,24 @@ ordinary allocator and contains no probe controls.
 
 `str` is an unsized, immutable, valid-UTF-8 language type used as `ref str`. UTF-8 validation of `ref u8[]` returns a borrow with the input's origin and performs no copy or allocation. Byte slices never convert implicitly to text.
 
+SDK `0.4.0` adds `std::text::validate_utf8_detailed(ref u8[] value)`. On success it
+returns a borrowed `ref str`. On failure its `UTF8Error.valid_prefix_len` gives the
+byte length of the preceding complete UTF-8 code points, relative to the supplied
+slice. `UTF8Error.truncated` is true if the remaining bytes are a valid prefix of
+one code point that could be completed by appending bytes. For example, `e0 a0`
+at the end of the slice is incomplete, while `e0 80` already violates UTF-8.
+The detailed API and `validate_utf8` share one allocation-free scanner.
+`validate_utf8` retains its `TextError` contract and the existing C ABI entry
+points retain their signatures and status codes.
+
 The provisional text-view C slice performs a complete allocation-free UTF-8 scan. It rejects stray
 continuations, overlong forms, surrogate encodings, values above U+10FFFF, truncated sequences, and
 obsolete leaders. ASCII NUL remains valid text. Slicing accepts only ordered in-range byte offsets
 that land on code-point boundaries and leaves output unchanged on failure. Empty storage identity
 is normalized but not observable; compiler borrow origins remain outside the C record.
 
-The four-way native probe for these validation and slicing cases cannot run on this Windows host,
-but ADR 0214 records its first hosted Linux execution. Its canonical validator additionally exposes the internal ABI-major symbols
+ADR 0214 records the first hosted Linux execution of the four-way native probe for these
+validation and slicing cases. The canonical validator exposes the internal ABI-major symbols
 `fy_std_text_utf8_valid_v0` and `fy_std_text_validate_utf8_v0`. One Fairy source fixture calls the
 empty-input predicate through raw FFI; another constructs the exact flat `@repr(C)` view record,
 passes its verified direct-local raw address, and observes the C helper replace sentinel length 99

@@ -9,7 +9,8 @@ enum fy_std_text_status_v0 {
     FY_STD_TEXT_INVALID_UTF8_V0 = 1,
     FY_STD_TEXT_INVALID_BOUNDARY_V0 = 2,
     FY_STD_TEXT_INVALID_ARGUMENT_V0 = 3,
-    FY_STD_TEXT_INTERIOR_NUL_V0 = 4
+    FY_STD_TEXT_INTERIOR_NUL_V0 = 4,
+    FY_STD_TEXT_TRUNCATED_UTF8_V0 = 5
 };
 
 struct fy_std_text_view_v0 {
@@ -22,6 +23,7 @@ uint32_t fy_std_text_validate_utf8_v0(
     size_t length,
     struct fy_std_text_view_v0 *output
 );
+uint32_t fy_std_text_scan_utf8_v0(const uint8_t *data, size_t length, size_t *valid_prefix_len);
 uint32_t fy_std_text_slice_v0(
     const struct fy_std_text_view_v0 *input,
     size_t start,
@@ -86,6 +88,21 @@ int main(void) {
     if (fy_std_text_validate_utf8_v0(NULL, 1, &view) != FY_STD_TEXT_INVALID_ARGUMENT_V0 ||
         fy_std_text_validate_utf8_v0(valid, sizeof valid, NULL) != FY_STD_TEXT_INVALID_ARGUMENT_V0) {
         return 8;
+    }
+    size_t prefix = 99;
+    if (fy_std_text_scan_utf8_v0(NULL, 1, &prefix) != FY_STD_TEXT_INVALID_ARGUMENT_V0 || prefix != 99 ||
+        fy_std_text_scan_utf8_v0(valid, sizeof valid, NULL) != FY_STD_TEXT_INVALID_ARGUMENT_V0 ||
+        fy_std_text_scan_utf8_v0(NULL, 0, &prefix) != FY_STD_TEXT_OK_V0 || prefix != 0 ||
+        fy_std_text_scan_utf8_v0(valid, sizeof valid, &prefix) != FY_STD_TEXT_OK_V0 || prefix != sizeof valid) {
+        return 9;
+    }
+    static const uint8_t bad_second[] = {'A', 0xe0, 0x80};
+    static const uint8_t bad_third[] = {'A', 0xf0, 0x9f, 'X'};
+    static const uint8_t short_sequence[] = {'A', 0xf0, 0x9f, 0x98};
+    if (fy_std_text_scan_utf8_v0(bad_second, sizeof bad_second, &prefix) != FY_STD_TEXT_INVALID_UTF8_V0 || prefix != 1 ||
+        fy_std_text_scan_utf8_v0(bad_third, sizeof bad_third, &prefix) != FY_STD_TEXT_INVALID_UTF8_V0 || prefix != 1 ||
+        fy_std_text_scan_utf8_v0(short_sequence, sizeof short_sequence, &prefix) != FY_STD_TEXT_TRUNCATED_UTF8_V0 || prefix != 1) {
+        return 10;
     }
     return 0;
 }

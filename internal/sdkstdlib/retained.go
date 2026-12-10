@@ -13,7 +13,7 @@ import (
 var bundles embed.FS
 
 // Version is the default bundled standard-library SDK version.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 const vectorSourcePath = "std/vec.fy"
 
@@ -24,6 +24,7 @@ type sdkBundle struct {
 
 var bundledSDKs = [...]sdkBundle{
 	{Version, "sources"},
+	{"0.3.0", "retained/0.3.0"},
 	{"0.2.0", "retained/stage0.90"},
 	{"0.1.0", "retained/stage0.90"},
 	{"0.0.0-stage0.90", "retained/stage0.90"},

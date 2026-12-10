@@ -72,6 +72,7 @@ pub fn u32 component(ref u8[] name){
     if(bytes::equal(name,b"fy_std_string_into_buffer_storage_v0")){return 14;}
     if(bytes::equal(name,b"fy_std_system_heap_allocate_v0")){return 7;}
     if(bytes::equal(name,b"fy_std_system_heap_deallocate_v0")){return 7;}
+    if(bytes::equal(name,b"fy_std_text_scan_utf8_v0")){return 12;}
     if(bytes::equal(name,b"fy_std_text_utf8_valid_v0")){return 12;}
     if(bytes::equal(name,b"fy_std_text_validate_utf8_v0")){return 12;}
     if(bytes::equal(name,b"fy_std_windows_dir_remove_all_v0")){return 6;}

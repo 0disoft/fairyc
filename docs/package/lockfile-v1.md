@@ -50,7 +50,7 @@ selects the named bundled SDK before package resolution, verifies its source
 digest, and compares the complete resolved graph with the same lock document.
 An unavailable version or different source digest fails without a fallback.
 
-The Go compiler bundles SDK `0.3.0` as its default and retains SDK `0.1.0`, `0.2.0`, and
+The Go compiler bundles SDK `0.4.0` as its default and retains SDK `0.1.0`, `0.2.0`, `0.3.0`, and
 `0.0.0-stage0.87`, `0.0.0-stage0.88`, `0.0.0-stage0.89` and `0.0.0-stage0.90` for
 `fairyc-language/20` and `fairyc-runtime/0`.
 The SDK version advances independently of the compiler release version.
@@ -59,7 +59,8 @@ SDK `0.1.0` and `0.0.0-stage0.90`. They have equal source digests for the same
 bundle, and distinct package instance identities because the SDK version also
 participates in that identity.
 SDK `0.3.0` adds the fixed-buffer `std::num::format_i64_decimal` formatter and
-changes both source digests. Locked workspaces keep the preceding SDK bytes.
+changes both source digests. SDK `0.4.0` adds `std::text::validate_utf8_detailed`
+and changes both digests again. Locked workspaces keep their pinned SDK bytes.
 Each version supports the core bundle and the bundle with `std::vec`.
 Production imports determine which bundle must match the lock digest.
 Test-only imports may add the optional module from the same SDK version
