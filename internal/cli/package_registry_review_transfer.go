@@ -45,6 +45,7 @@ type registryReviewTransfer struct {
 	bundleSHA256    string
 	verifyNative    bool
 	build           bool
+	single          bool
 }
 
 func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
@@ -54,8 +55,14 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		command = "review-bundle " + strings.TrimPrefix(command, "registry-update-review-")
 	}
 	if export {
-		if stable && len(args) == 6 && args[5] == "--verify-native" {
-			transfer.verifyNative = true
+		if stable && len(args) > 5 {
+			flags, err := parseCommandFlags(args[5:], flagSchema{Command: command,
+				Flags: []flagDefinition{{Name: "--verify-native", Kind: flagSwitch}, {Name: "--single", Kind: flagSwitch}},
+			}, func(string, string) error { return nil })
+			if err != nil {
+				return invocationError(stderr, err.Error())
+			}
+			transfer.verifyNative, transfer.single = flags["--verify-native"], flags["--single"]
 			args = args[:5]
 		}
 		if len(args) != 5 {
@@ -137,6 +144,7 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if (evidence.Schema != registryReviewBundleSchema) != (len(evidence.NativeInputs) > 0) {
 			return packageFailure(stderr, fmt.Errorf("review bundle schema does not match its native input evidence"))
 		}
+		transfer.single = stable && evidence.Review.Schema == registrySingleTransferReviewSchema
 		transfer.replay = &evidence
 	}
 	bundle := transfer.bundle

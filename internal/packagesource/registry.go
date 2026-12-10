@@ -150,9 +150,8 @@ func VerifyRegistryCatalog(trustData, catalogData, signatureData []byte, now tim
 	if err = json.Unmarshal(catalogData, &catalog); err != nil {
 		return VerifiedCatalog{}, err
 	}
-	expires, err := time.Parse(time.RFC3339, catalog.Expires)
-	if err != nil || !strings.HasSuffix(catalog.Expires, "Z") || expires.Format(time.RFC3339) != catalog.Expires || !expires.After(now) {
-		return VerifiedCatalog{}, fmt.Errorf("expired or noncanonical registry expiry")
+	if err := validateRegistryExpiry(catalog.Expires, now); err != nil {
+		return VerifiedCatalog{}, err
 	}
 	if catalog.Schema != RegistryCatalogSchema || catalog.Sequence < trust.MinimumSequence || len(catalog.Packages) == 0 || len(catalog.Packages) > MaxCatalogReleases {
 		return VerifiedCatalog{}, fmt.Errorf("registry schema, rollback floor or release bound")
@@ -172,13 +171,25 @@ func VerifyRegistryCatalog(trustData, catalogData, signatureData []byte, now tim
 			return VerifiedCatalog{}, fmt.Errorf("duplicate registry release")
 		}
 		seen[key] = true
-		if _, err = parseStableVersion(r.Version); err != nil {
-			return VerifiedCatalog{}, err
-		}
-		pin := Pin{Path: "vendor/catalog", PackageUID: r.PackageUID, Version: r.Version, URL: r.URL, SHA256: r.SHA256}
-		if err = Validate(Plan{Schema: Schema, Packages: []Pin{pin}}); err != nil {
+		if err = validateRegistryRelease(r); err != nil {
 			return VerifiedCatalog{}, err
 		}
 	}
 	return VerifiedCatalog{catalog: catalog, digest: hash(catalogData)}, nil
+}
+
+func validateRegistryExpiry(value string, now time.Time) error {
+	expires, err := time.Parse(time.RFC3339, value)
+	if err != nil || !strings.HasSuffix(value, "Z") || expires.Format(time.RFC3339) != value || !expires.After(now) {
+		return fmt.Errorf("expired or noncanonical registry expiry")
+	}
+	return nil
+}
+
+func validateRegistryRelease(release RegistryRelease) error {
+	if _, err := parseStableVersion(release.Version); err != nil {
+		return err
+	}
+	pin := Pin{Path: "vendor/catalog", PackageUID: release.PackageUID, Version: release.Version, URL: release.URL, SHA256: release.SHA256}
+	return Validate(Plan{Schema: Schema, Packages: []Pin{pin}})
 }

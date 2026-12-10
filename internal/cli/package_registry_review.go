@@ -51,6 +51,8 @@ type registryBatchUpdateReview struct {
 	Check    string                       `json:"check"`
 }
 
+const registrySingleTransferReviewSchema = "fairyc.registry-update-single-review/v1"
+
 type registryReviewLockDiff struct {
 	AddedPackages       []string                    `json:"addedPackages"`
 	RemovedPackages     []string                    `json:"removedPackages"`
@@ -93,7 +95,8 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if !found {
 		return fail(fmt.Errorf("workspace has no root package"))
 	}
-	changes, err := reviewDependencyChanges(rootPackage.Manifest, proposal, requests, batch)
+	singleTransfer := transfer != nil && transfer.single
+	changes, err := reviewDependencyChanges(rootPackage.Manifest, proposal, requests, batch && !singleTransfer)
 	if err != nil {
 		return fail(err)
 	}
@@ -247,8 +250,12 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	var review any
 	var buildReceipt []byte
 	if batch {
+		schema := "fairyc.registry-update-batch-review/v1"
+		if singleTransfer {
+			schema = registrySingleTransferReviewSchema
+		}
 		report := registryBatchUpdateReview{
-			Schema: "fairyc.registry-update-batch-review/v1", Proposal: proposal,
+			Schema: schema, Proposal: proposal,
 			Manifest: manifestChanges, Lock: lock, LockDiff: reviewLockDiff(currentLock, candidateLock), Check: checkSummary,
 		}
 		review = report
