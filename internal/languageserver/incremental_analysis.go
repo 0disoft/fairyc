@@ -13,14 +13,13 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-func (a *analysis) checkEditedModule(ctx context.Context, prepared workspacecompiler.PreparedWorkspace, current *workspaceloader.FileSnapshot, previous *analysis) (editorSemanticFacts, bool) {
+func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecompiler.PreparedWorkspace, current *workspaceloader.FileSnapshot, previous *analysis) (editorSemanticFacts, bool) {
 	if previous == nil || !previous.clean || !previous.result.verified || previous.result.RequiresGenericProvenance || previous.root != a.root ||
 		!previous.snapshot.SameEditorConfiguration(current) ||
 		len(previous.files) != len(a.files) || !maps.Equal(previous.imports, a.imports) {
 		return editorSemanticFacts{}, false
 	}
-	var edited sourceKey
-	changed := false
+	var edited []workspacecompiler.EditorSource
 	for key, file := range a.files {
 		if ctx.Err() != nil {
 			return editorSemanticFacts{}, false
@@ -32,22 +31,30 @@ func (a *analysis) checkEditedModule(ctx context.Context, prepared workspacecomp
 		if bytes.Equal(old.Text, file.Text) {
 			continue
 		}
-		if changed || file.Path == "" || !singleFunctionBodyEdit(old, file) {
+		if file.Path == "" || !functionBodiesOnlyEdit(old, file) {
 			return editorSemanticFacts{}, false
 		}
-		changed, edited = true, key
+		edited = append(edited, workspacecompiler.EditorSource{Package: key.Package, Path: key.Path})
 	}
-	if !changed {
+	if len(edited) == 0 {
 		return editorSemanticFacts{}, false
 	}
-	result, usable, err := prepared.CheckEditorModuleContext(ctx, edited.Package, edited.Path)
-	if err != nil || !usable || ctx.Err() != nil {
+	result, affected, err := prepared.CheckEditorModulesContext(ctx, edited)
+	if err != nil || len(affected) == 0 || ctx.Err() != nil {
 		return editorSemanticFacts{}, false
 	}
+	replaced := make(map[sourceKey]bool, len(affected))
+	ordered := make([]sourceKey, 0, len(affected))
+	for _, source := range affected {
+		key := sourceKey{source.Package, source.Path}
+		replaced[key] = true
+		ordered = append(ordered, key)
+	}
+	slices.SortFunc(ordered, compareSourceKey)
 	// Semantic preparation also updates some AST nodes used by navigation.
-	// Preserve the already checked trees from the unchanged source views.
+	// Preserve the checked trees for sources whose semantic facts are reused.
 	for key, file := range a.files {
-		if key != edited {
+		if !replaced[key] {
 			file.Module = previous.files[key].Module
 			a.files[key] = file
 		}
@@ -59,38 +66,42 @@ func (a *analysis) checkEditedModule(ctx context.Context, prepared workspacecomp
 	paths := old.Resolutions[:len(old.Resolutions)-len(old.SelectorResolutions)]
 	return editorSemanticFacts{
 		verified:            true,
-		Resolutions:         replaceEditorFileFacts(paths, fresh.Resolutions, edited, resolutionSource),
-		SelectorResolutions: replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, edited, resolutionSource),
-		Types: replaceEditorFileFacts(old.Types, fresh.Types, edited, func(fact semantic.TypeFact) sourceKey {
+		Resolutions:         replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
+		SelectorResolutions: replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
+		Types: replaceEditorFileFacts(old.Types, fresh.Types, ordered, func(fact semantic.TypeFact) sourceKey {
 			return spanSourceKey(fact.Expression)
 		}),
-		members: replaceEditorFileFacts(old.members, fresh.members, edited, func(member editorMember) sourceKey {
+		members: replaceEditorFileFacts(old.members, fresh.members, ordered, func(member editorMember) sourceKey {
 			return member.source
 		}),
 	}, true
 }
 
-func singleFunctionBodyEdit(old, current sourceView) bool {
+// Compare every region outside ordinary function bodies byte for byte. Edits
+// can move later declarations without changing their names, types, or effects.
+func functionBodiesOnlyEdit(old, current sourceView) bool {
 	if old.Module == nil || current.Module == nil ||
 		len(old.Module.Functions) != len(current.Module.Functions) {
 		return false
 	}
-	start := 0
-	for start < min(len(old.Text), len(current.Text)) && old.Text[start] == current.Text[start] {
-		start++
-	}
+	oldEnd, newEnd := 0, 0
 	for i, fn := range old.Module.Functions {
 		next := current.Module.Functions[i]
-		if fn.Body == nil || next.Body == nil {
+		if (fn.Body == nil) != (next.Body == nil) || len(fn.TypeParameters) != 0 || len(next.TypeParameters) != 0 {
+			return false
+		}
+		if fn.Body == nil {
 			continue
 		}
 		before, after := fn.Body.Span, next.Body.Span
-		if before.StartByte == after.StartByte && before.StartByte <= start &&
-			start < before.EndByte && start < after.EndByte {
-			return bytes.Equal(old.Text[before.EndByte:], current.Text[after.EndByte:])
+		if before.StartByte < oldEnd || before.StartByte >= before.EndByte || before.EndByte > len(old.Text) ||
+			after.StartByte < newEnd || after.StartByte >= after.EndByte || after.EndByte > len(current.Text) ||
+			!bytes.Equal(old.Text[oldEnd:before.StartByte], current.Text[newEnd:after.StartByte]) {
+			return false
 		}
+		oldEnd, newEnd = before.EndByte, after.EndByte
 	}
-	return false
+	return oldEnd != 0 && bytes.Equal(old.Text[oldEnd:], current.Text[newEnd:])
 }
 
 func resolutionSource(resolution semantic.Resolution) sourceKey { return spanSourceKey(resolution.Use) }
@@ -100,23 +111,40 @@ func spanSourceKey(span hir.Span) sourceKey {
 	return sourceKey{pkg, path}
 }
 
-func replaceEditorFileFacts[T any](previous, fresh []T, edited sourceKey, keyOf func(T) sourceKey) []T {
-	compare := func(value T) int {
-		key := keyOf(value)
-		if order := cmp.Compare(key.Package, edited.Package); order != 0 {
-			return order
-		}
-		return cmp.Compare(key.Path, edited.Path)
+func compareSourceKey(left, right sourceKey) int {
+	if order := cmp.Compare(left.Package, right.Package); order != 0 {
+		return order
 	}
-	segment := func(values []T) (start, end int) {
-		start, _ = slices.BinarySearchFunc(values, edited, func(value T, _ sourceKey) int {
-			return compare(value)
-		})
-		for end = start; end < len(values) && compare(values[end]) == 0; end++ {
+	return cmp.Compare(left.Path, right.Path)
+}
+
+func replaceEditorFileFacts[T any](previous, fresh []T, affected []sourceKey, keyOf func(T) sourceKey) []T {
+	compare := func(value T, source sourceKey) int { return compareSourceKey(keyOf(value), source) }
+	segment := func(values []T, source sourceKey) (start, end int) {
+		start, _ = slices.BinarySearchFunc(values, source, compare)
+		for end = start; end < len(values) && compare(values[end], source) == 0; end++ {
 		}
 		return start, end
 	}
-	start, end := segment(previous)
-	newStart, newEnd := segment(fresh)
-	return slices.Concat(previous[:start], fresh[newStart:newEnd], previous[end:])
+	var merged []T
+	for _, source := range affected {
+		start, end := segment(previous, source)
+		newStart, newEnd := segment(fresh, source)
+		if start != end || newStart != newEnd {
+			if merged == nil {
+				merged = make([]T, 0, len(previous)-(end-start)+(newEnd-newStart))
+			}
+			merged = append(merged, previous[:start]...)
+			merged = append(merged, fresh[newStart:newEnd]...)
+			previous, fresh = previous[end:], fresh[newEnd:]
+		}
+	}
+	if merged == nil {
+		return previous
+	}
+	merged = append(merged, previous...)
+	if len(merged) == 0 {
+		return nil
+	}
+	return merged
 }

@@ -56,7 +56,7 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, reused := full.checkEditedModule(ctx, prepared, full.snapshot, previous); reused != tc.reuse {
+			if _, reused := full.checkEditedModules(ctx, prepared, full.snapshot, previous); reused != tc.reuse {
 				t.Fatalf("module reuse = %t, want %t; old/new diagnostics = %v, %v", reused, tc.reuse, previous.diagnostics, full.diagnostics)
 			}
 			doc.View = previous
@@ -71,6 +71,128 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 			}
 			if tc.diagnostic != "" && (len(got.diagnostics[path]) == 0 || got.diagnostics[path][0].Code != tc.diagnostic) {
 				t.Fatalf("edit diagnostics = %v, want %s", got.diagnostics[path], tc.diagnostic)
+			}
+		})
+	}
+}
+
+func TestWorkspaceMultipleBodyEditsMatchFullEditorCheck(t *testing.T) {
+	const base = "module b; import support as support; fn i32 local() { return 1; } pub fn i32 value() { return support::value() + local(); }"
+	const helper = "module helper; fn i32 local() { return 2; }"
+	const generic = "module helper; pub fn T identity<T>(T value) { return value; }"
+	for _, tc := range []struct {
+		name, initialHelper, nextBase, nextHelper, diagnostic string
+		reuse, unsynchronized                                 bool
+	}{
+		{
+			name: "both bodies and two packages", initialHelper: helper,
+			nextBase:   strings.NewReplacer("return 1;", "let i32 x = 10; return x;", " + local()", " + local() + 42").Replace(base),
+			nextHelper: strings.Replace(helper, "return 2;", "return 507;", 1), reuse: true,
+		},
+		{
+			name: "public type changed", initialHelper: helper,
+			nextBase:   strings.Replace(base, "pub fn i32 value() { return support::value() + local(); }", "pub fn bool value() { return true; }", 1),
+			nextHelper: strings.Replace(helper, "return 2;", "return 3;", 1), diagnostic: "E1009",
+		},
+		{
+			name: "public effect changed", initialHelper: helper,
+			nextBase:   strings.Replace(base, "pub fn", "@effects(console) pub fn", 1),
+			nextHelper: strings.Replace(helper, "return 2;", "return 3;", 1), diagnostic: "E7102",
+		},
+		{
+			name: "generic body changed", initialHelper: generic,
+			nextBase:   strings.Replace(base, "return 1;", "return 4;", 1),
+			nextHelper: strings.Replace(generic, "return value;", "let T copy = value; return copy;", 1),
+		},
+		{
+			name: "semantic errors in both files", initialHelper: helper,
+			nextBase:   strings.Replace(base, "return 1;", "let i32 x = missing; return absent;", 1),
+			nextHelper: strings.Replace(helper, "return 2;", "return unknown;", 1), diagnostic: "E0101",
+		},
+		{
+			name: "one overlay needs resynchronization", initialHelper: helper, unsynchronized: true,
+			nextBase:   strings.Replace(base, "return 1;", "return 4;", 1),
+			nextHelper: strings.Replace(helper, "return 2;", "return 3;", 1), diagnostic: "editor-document-unsynchronized",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, app, library := siblingWorkspaceFixture(t)
+			main := &document{Path: filepath.Join(root, "src", "main.fy"), Version: 1, Text: []byte("module main; import a as a; fn i32 main() { return a::value(); }")}
+			provider := &document{Path: filepath.Join(library, "src", "b.fy"), Version: 1, Text: []byte(base)}
+			helper := &document{Path: filepath.Join(app, "src", "helper.fy"), Version: 1, Text: []byte(tc.initialHelper)}
+			support := filepath.Join(library, "src", "support.fy")
+			peer := filepath.Join(library, "src", "peer.fy")
+			writeProjectRootFile(t, provider.Path, base)
+			writeProjectRootFile(t, helper.Path, tc.initialHelper)
+			writeProjectRootFile(t, support, "module support; pub fn i32 value() { return 41; }")
+			writeProjectRootFile(t, peer, "module peer; import support as support; fn i32 local() { return support::value(); }")
+			docs := make(map[string]*document)
+			for _, doc := range []*document{main, provider, helper} {
+				doc.URI = fileURI(doc.Path)
+				docs[doc.URI] = doc
+			}
+			ctx := context.Background()
+			options := analysisOptions{sourceLimit: 8 << 20, diagnosticRelatedInfo: true}
+			check := func() *analysis {
+				t.Helper()
+				view, err := analyzeDocument(ctx, main, root, docs, options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return view
+			}
+			previous := check()
+			if !previous.clean {
+				t.Fatalf("initial diagnostics = %v", previous.diagnostics)
+			}
+			provider.Text, helper.Text = []byte(tc.nextBase), []byte(tc.nextHelper)
+			provider.Version++
+			helper.Version++
+			helper.needsFullText = tc.unsynchronized
+			main.LastClean = previous // Preserve the same syntax cache for the full check.
+			full := check()
+			main.View = previous
+			got := check()
+			if got.clean != full.clean || got.unsynchronized != full.unsynchronized ||
+				!reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) ||
+				!reflect.DeepEqual(got.diagnostics, full.diagnostics) {
+				t.Fatalf("incremental and full checks differ (clean %t/%t, facts equal %t, diagnostics %v/%v)",
+					got.clean, full.clean, reflect.DeepEqual(got.result, full.result), got.diagnostics, full.diagnostics)
+			}
+			if got.clean != (tc.diagnostic == "") || got.unsynchronized != tc.unsynchronized {
+				t.Fatalf("clean = %t, unsynchronized = %t, diagnostics = %v", got.clean, got.unsynchronized, got.diagnostics)
+			}
+			if tc.diagnostic != "" {
+				matching := 0
+				for _, diagnostics := range got.diagnostics {
+					for _, diagnostic := range diagnostics {
+						if diagnostic.Code == tc.diagnostic {
+							matching++
+						}
+					}
+				}
+				if matching == 0 || (tc.diagnostic == "E0101" && matching < 3) {
+					t.Fatalf("diagnostics = %v, want %s", got.diagnostics, tc.diagnostic)
+				}
+			}
+			for key, file := range got.files {
+				// The app and root importer need fresh facts. The support module
+				// and its unrelated importer can both retain their checked ASTs.
+				wantReused := tc.reuse && (file.Path == support || file.Path == peer)
+				if reused := file.Module == previous.files[key].Module; reused != wantReused {
+					t.Errorf("reused AST for %s = %t, want %t", file.Path, reused, wantReused)
+				}
+			}
+			if tc.reuse {
+				appText := []byte("module a; import b as b; pub fn i32 value() { return b::value(); }")
+				consumer := &document{Path: filepath.Join(app, "src", "a.fy"), Text: appText, View: got}
+				server := &server{}
+				definitions := server.definition(consumer, strings.Index(string(appText), "b::value()")+3)
+				declarationName := strings.Index(tc.nextBase, "pub fn i32 value()") + len("pub fn i32 ")
+				declarationStart := bytePosition(provider.Text, declarationName)
+				if len(definitions) != 1 || definitions[0].URI != provider.URI || definitions[0].Range.Start != declarationStart {
+					t.Fatalf("imported definition = %v, want %s at %v", definitions, provider.URI, declarationStart)
+				}
 			}
 		})
 	}

@@ -347,7 +347,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			return blockProject(), nil
 		}
 		current := workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)
-		if facts, reused := a.checkEditedModule(ctx, prepared, current, d.View); reused {
+		if facts, reused := a.checkEditedModules(ctx, prepared, current, d.View); reused {
 			a.result, a.snapshot = facts, current
 		} else {
 			result, err := prepared.CheckContext(ctx)
