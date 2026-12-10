@@ -43,7 +43,11 @@ func runSourceFetch(sourceRoot string, offline, locked bool, stdout, stderr io.W
 		result, err = fetcher.Fetch(ctx, sourceRoot, offline)
 	}
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %s\n", safeDisplayText(err.Error())); writeErr != nil {
+		message := safeDisplayText(err.Error())
+		if result.Installed > 0 {
+			message += fmt.Sprintf("; %d package(s) installed before failure and retained", result.Installed)
+		}
+		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %s\n", message); writeErr != nil {
 			return ExitInternalFailure
 		}
 		return ExitPackageFailure

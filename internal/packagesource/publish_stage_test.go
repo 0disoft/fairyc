@@ -234,6 +234,32 @@ func TestPublishStageCommitBoundary(t *testing.T) {
 	}
 }
 
+func TestFetchedPackageCountsInstallationOnCancellation(t *testing.T) {
+	root := sourceStageTestRoot(t)
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	cause := errors.New("cancel after installation")
+	pin := testPin()
+	verified := bundle{files: map[string][]byte{"data": []byte("verified")}}
+	var result Result
+	err := publishFetchedPackage(ctx, root, pin, verified, &result, sourcePublishOptions{
+		Rename: func(root *os.Root, from, to string) error {
+			if err := root.Rename(from, to); err != nil {
+				return err
+			}
+			cancel(cause)
+			return nil
+		},
+	})
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, cause) || result != (Result{Packages: 1, Installed: 1}) {
+		t.Fatalf("committed fetch = %+v, %v", result, err)
+	}
+	var retried Result
+	if err := publishFetchedPackage(context.Background(), root, pin, verified, &retried); err != nil || retried != (Result{Packages: 1, Reused: 1}) {
+		t.Fatalf("retry did not reuse the installed package: %+v, %v", retried, err)
+	}
+}
+
 func TestPublishRejectsStageReplacementBeforeRename(t *testing.T) {
 	root := sourceStageTestRoot(t)
 	var stage string

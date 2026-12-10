@@ -109,6 +109,37 @@ func TestRemotePackageCLIOfflineLockAndFailures(t *testing.T) {
 	}
 }
 
+func TestRemotePackageCLIFailureReportsPriorInstallations(t *testing.T) {
+	root := remoteCLIWorkspace(t)
+	manifest := string(readSourceFixture(t, root, "fairy.toml"))
+	writeWorkspaceFile(t, root, "fairy.toml", strings.Replace(manifest, `members=["vendor/math"]`, `members=["vendor/math","vendor/stats"]`, 1))
+	plan, err := packagesource.Parse(readSourceFixture(t, root, packagesource.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Packages = append(plan.Packages, packagesource.Pin{
+		Path: "vendor/stats", PackageUID: "example.stats", Version: "1.0.0",
+		URL: "https://packages.example/stats.zip", SHA256: strings.Repeat("0", 64),
+	})
+	data, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeWorkspaceFile(t, root, packagesource.FileName, string(data))
+
+	args := []string{"experimental", "fetch-packages", "--offline"}
+	for _, installed := range []bool{true, false} {
+		code, stdout, stderr := runForTest(args, root)
+		if code != ExitPackageFailure || stdout != "" || !strings.Contains(stderr, "offline source cache miss: vendor/stats") ||
+			strings.Contains(stderr, "1 package(s) installed before failure and retained") != installed {
+			t.Fatalf("fetch after install=%v: %d stdout=%q stderr=%q", installed, code, stdout, stderr)
+		}
+		if source := readSourceFixture(t, root, "vendor/math/src/math.fy"); !bytes.Contains(source, []byte("return 42;")) {
+			t.Fatalf("installed source changed: %q", source)
+		}
+	}
+}
+
 func TestRemotePackageCLINative(t *testing.T) {
 	if runtime.GOARCH != "amd64" || (runtime.GOOS != "windows" && runtime.GOOS != "linux") {
 		t.Skip("existing Windows/Linux amd64 native hosts only")

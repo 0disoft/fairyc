@@ -134,16 +134,18 @@ func restoreLockedSources(ctx context.Context, root *os.Root, plan Plan, manifes
 	return result, ctx.Err()
 }
 
-func publishFetchedPackage(ctx context.Context, root *os.Root, pin Pin, b bundle, result *Result) error {
-	installed, err := publish(ctx, root, pin, b)
+func publishFetchedPackage(ctx context.Context, root *os.Root, pin Pin, b bundle, result *Result, options ...sourcePublishOptions) error {
+	installed, err := publish(ctx, root, pin, b, options...)
+	// A rename may have committed before cancellation was observed.
+	if installed {
+		result.Installed++
+		result.Packages++
+	} else if err == nil {
+		result.Reused++
+		result.Packages++
+	}
 	if err != nil {
 		return fmt.Errorf("publish %s: %w", pin.Path, err)
 	}
-	if installed {
-		result.Installed++
-	} else {
-		result.Reused++
-	}
-	result.Packages++
 	return nil
 }
