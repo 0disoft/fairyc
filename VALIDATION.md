@@ -259,6 +259,29 @@ first publication, replacement, invalid views, native errors and preservation
 after failure. Run it with `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKUTF8FilePublication$'`
 on Windows with MSVC and Linux with GCC or Clang. It exercises both build profiles.
 
+## Local SDK 1.0 candidate check
+
+Run on Windows AMD64 with MSVC and Linux AMD64 with GCC or Clang:
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^Test(SDKContractCandidate|SDKCandidate|Preview6LockedWorkspaceCompatibility|RetainedSDKLocked.*Compatibility|Stage090LockedVectorWorkspaceCompatibility|SDKJSONRetainedLocks)'
+```
+
+For all four SDK shapes, the check compares the public inventory and exact
+source fingerprints, verifies and migrates a `0.9.0` lock, executes the
+candidate in both native profiles, and reproduces the original lock bytes
+when switching back. The older locked fixtures go through the current CLI
+without re-pinning. The [independent package release check](#local-independent-package-release-check)
+also builds the replayed consumer after switching its SDK pin.
+
+For Brownie C, use an isolated committed snapshot and the locally built Go
+Fairy C compiler. Run `check --locked` and `build --locked` with the original
+lock. Then run `experimental sdk-pin 1.0.0-rc.1`, `check --locked` and
+`build --locked` in the snapshot. Use Brownie C's `tools/check-cli-contract.py`
+on Windows and `tools/verify-linux-cli.py --configured-isolation` on Linux
+with the resulting executable. The source digest in the SDK pin must match
+the baseline.
+
 ### Ubuntu 24.04 native toolchain baseline
 
 Provision the [reference native toolchains](docs/abi/linux-toolchain-v0.md#provisioning)

@@ -72,6 +72,8 @@ plus both optional modules each have a distinct source digest.
 SDK `0.9.0` adds `std::fs::save_file_utf8` in the core. This changes the
 source digest for each import combination. All four SDK `0.8.0` combinations
 remain bundled with their original digests.
+SDK `1.0.0-rc.1` is an [opt-in candidate](../runtime/sdk-1.0-candidate.md).
+It uses the exact four `0.9.0` source digests with a distinct version identity.
 Locked workspaces keep their pinned SDK bytes.
 Production imports determine which bundle must match the lock digest.
 Test-only imports may add optional modules available in the same SDK version
