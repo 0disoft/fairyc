@@ -1218,6 +1218,22 @@ also reports the existing File or allocation status through `ReadAppendError`.
 The normal Buffer capacity growth policy still applies. The helper uses the
 existing filesystem effect, file symbols and runtime ABI.
 
+## UTF-8 file creation and replacement
+
+SDK `0.0.0-stage0.90` adds `std::fs::create_new_utf8(ref str path)` and
+`std::fs::replace_file_utf8(ref str replacement, ref str replaced)`. Both use
+the filesystem effect and keep the CStr operations' file status and native
+error codes. Exclusive creation fails when the path already exists and
+preserves its contents. Replacement publishes a prepared file on the same
+filesystem, including when the destination is absent. Follow the existing
+`replace_file` rules for open handles and platform restrictions. Write,
+sync when needed, and successfully close the prepared file before publishing it.
+
+Each view must contain 1 to 4,095 UTF-8 bytes without a NUL. The runtime
+reports invalid argument with OS code zero for a rejected view and uses stack
+storage to terminate each accepted path. Windows also applies the bounds of
+its existing native path adapter.
+
 ## Explicit exclusions
 
 Hidden allocation, infallible heap allocation, generic allocator vtables, public raw realloc, nested

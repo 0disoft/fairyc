@@ -76,7 +76,7 @@ fn bool same() { return bytes::equal(b"x", b"x"); }
 }
 
 func TestSDKSourceResolvesEachBundledRevision(t *testing.T) {
-	for _, version := range []string{"0.0.0-stage0.87", "0.0.0-stage0.88", sdkstdlib.Version} {
+	for _, version := range []string{"0.0.0-stage0.87", "0.0.0-stage0.88", "0.0.0-stage0.89", sdkstdlib.Version} {
 		t.Run(version, func(t *testing.T) {
 			for _, path := range []string{"std/bytes.fy", "std/vec.fy"} {
 				text, err := sdkstdlib.ReadSource(version, path)

@@ -16,3 +16,8 @@ that prints `lines=4 matches=2` for `sample.txt`.
 manifest, sources, tests and sample as the frozen preview.6 workspace.
 `TestRetainedSDKLockedWorkspaceCompatibility` uses that workspace with the
 stage0.87 lock to verify selection of a different bundled SDK.
+
+`stage0.89-file-search.lock` was generated for the frozen preview.6 workspace
+by the Go compiler at `2992750dcf938d55ce6ebaf996ec9871d96a5f5b`.
+`TestReleaseInstalledLockedWorkspace` checks, tests, builds, and runs the
+workspace with each historical SDK lock and verifies that the lock is preserved.

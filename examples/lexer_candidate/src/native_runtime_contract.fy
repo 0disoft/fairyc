@@ -23,6 +23,7 @@ pub fn u32 classify(ref u8[] name){
        bytes::equal(name,b"fy_std_file_read_v0") ||
        bytes::equal(name,b"fy_std_file_remove_v0") ||
        bytes::equal(name,b"fy_std_file_replace_v0") ||
+       bytes::equal(name,b"fy_std_file_replace_utf8_v0") ||
        bytes::equal(name,b"fy_std_file_seek_current_v0") ||
        bytes::equal(name,b"fy_std_file_seek_end_v0") ||
        bytes::equal(name,b"fy_std_file_seek_start_v0") ||

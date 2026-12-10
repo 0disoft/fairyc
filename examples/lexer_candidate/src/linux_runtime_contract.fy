@@ -32,6 +32,7 @@ pub fn u32 component(ref u8[] name){
     if(bytes::equal(name,b"fy_std_file_read_exact_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_read_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_remove_v0")){return 2;}
+    if(bytes::equal(name,b"fy_std_file_replace_utf8_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_replace_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_seek_current_v0")){return 2;}
     if(bytes::equal(name,b"fy_std_file_seek_end_v0")){return 2;}

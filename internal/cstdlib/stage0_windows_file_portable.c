@@ -8,27 +8,26 @@ struct fy_std_windows_file_result_v0 fy_std_file_open_v0(
     return fy_std_windows_file_open_v0(path, options, output_storage);
 }
 
+static int fy_std_file_terminate_path_v0(const uint8_t *path, size_t length, uint8_t *terminated) {
+    if (path == NULL || length == 0 || length >= (size_t)FY_STD_WINDOWS_PATH_CAPACITY_V0 ||
+        memchr(path, 0, length) != NULL) {
+        return 0;
+    }
+    memcpy(terminated, path, length);
+    terminated[length] = UINT8_C(0);
+    return 1;
+}
+
 struct fy_std_windows_file_result_v0 fy_std_file_open_utf8_v0(
     const uint8_t *path,
     size_t length,
     const struct fy_std_windows_open_options_v0 *options,
     void *output_storage
 ) {
-    if (path == NULL || length == 0 || length >= (size_t)FY_STD_WINDOWS_PATH_CAPACITY_V0) {
-        return fy_std_windows_file_result_v0(
-            FY_STD_WINDOWS_FILE_INVALID_ARGUMENT_V0, ERROR_SUCCESS, 0
-        );
-    }
-    for (size_t index = 0; index < length; ++index) {
-        if (path[index] == UINT8_C(0)) {
-            return fy_std_windows_file_result_v0(
-                FY_STD_WINDOWS_FILE_INVALID_ARGUMENT_V0, ERROR_SUCCESS, 0
-            );
-        }
-    }
     uint8_t terminated[FY_STD_WINDOWS_PATH_CAPACITY_V0];
-    memcpy(terminated, path, length);
-    terminated[length] = UINT8_C(0);
+    if (!fy_std_file_terminate_path_v0(path, length, terminated)) {
+        return fy_std_windows_file_result_v0(FY_STD_WINDOWS_FILE_INVALID_ARGUMENT_V0, ERROR_SUCCESS, 0);
+    }
     return fy_std_windows_file_open_v0(terminated, options, output_storage);
 }
 
@@ -48,6 +47,18 @@ struct fy_std_windows_file_result_v0 fy_std_file_remove_v0(const uint8_t *path) 
 }
 struct fy_std_windows_file_result_v0 fy_std_file_replace_v0(const uint8_t *replacement, const uint8_t *replaced) {
     return fy_std_windows_file_replace_v0(replacement, replaced);
+}
+struct fy_std_windows_file_result_v0 fy_std_file_replace_utf8_v0(
+    const uint8_t *replacement, size_t replacement_length,
+    const uint8_t *replaced, size_t replaced_length
+) {
+    uint8_t source[FY_STD_WINDOWS_PATH_CAPACITY_V0];
+    uint8_t destination[FY_STD_WINDOWS_PATH_CAPACITY_V0];
+    if (!fy_std_file_terminate_path_v0(replacement, replacement_length, source) ||
+        !fy_std_file_terminate_path_v0(replaced, replaced_length, destination)) {
+        return fy_std_windows_file_result_v0(FY_STD_WINDOWS_FILE_INVALID_ARGUMENT_V0, ERROR_SUCCESS, 0);
+    }
+    return fy_std_file_replace_v0(source, destination);
 }
 
 struct fy_std_windows_file_position_result_v0 fy_std_file_position_v0(void *file_storage) {

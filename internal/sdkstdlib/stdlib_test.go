@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.0.0-stage0.89" {
+	if Version != "0.0.0-stage0.90" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -281,17 +281,20 @@ func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	}
 }
 
-func TestRetainedStage088BundleDigests(t *testing.T) {
+func TestRetainedSDKBundleDigests(t *testing.T) {
 	for _, test := range []struct {
-		name   string
-		vector bool
-		digest string
+		version string
+		name    string
+		vector  bool
+		digest  string
 	}{
-		{"core", false, "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb"},
-		{"vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
+		{"stage0.88", "core", false, "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb"},
+		{"stage0.88", "vector", true, "fysrc1-sha256-ee0156e041827bbb4ef33ffb7a64096a432b2c61772d7376ef943bbf963e7121"},
+		{"stage0.89", "core", false, "fysrc1-sha256-d48a993e6343050416ad172108afff68086b1c67d84258e5bb83007e8bfe2199"},
+		{"stage0.89", "vector", true, "fysrc1-sha256-f836d252883081cd0c2ba832ee6113214895724c2d3df905cce3c37af028bb52"},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			bundle, err := LoadVersion("0.0.0-stage0.88", test.vector)
+		t.Run(test.version+"/"+test.name, func(t *testing.T) {
+			bundle, err := LoadVersion("0.0.0-"+test.version, test.vector)
 			if err != nil || bundle.Digest.String() != test.digest {
 				t.Fatalf("retained bundle digest = %s, %v; want %s", bundle.Digest, err, test.digest)
 			}

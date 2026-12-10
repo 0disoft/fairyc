@@ -3,8 +3,9 @@
 - `stage0.87` contains the core and optional vector sources from
   `internal/sdkstdlib/sources` at `74f765e0890d5e2286bddcbc02b57915b04ed02b`.
 - `stage0.88` contains the same source set from `3f57a78ade0e1bdc9a9c1bc24852023a4d919f6c`.
+- `stage0.89` contains the same source set from `2992750dcf938d55ce6ebaf996ec9871d96a5f5b`.
 
-Both snapshots use `fairyc-language/20` and `fairyc-runtime/0`. Keep their files
+These snapshots use `fairyc-language/20` and `fairyc-runtime/0`. Keep their files
 byte-for-byte so the compiler can resolve existing SDK and lock identities.
 
 Before replacing a default SDK that existing locks depend on, retain its exact

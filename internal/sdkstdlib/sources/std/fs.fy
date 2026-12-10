@@ -168,6 +168,10 @@ unsafe extern C fn raw_file_result file_rename_raw(ptr u8 source, ptr u8 destina
 unsafe extern C fn raw_file_result file_replace_raw(ptr u8 replacement, ptr u8 replaced) ;
 
 @effects(filesystem)
+@link_name("fy_std_file_replace_utf8_v0")
+unsafe extern C fn raw_file_result file_replace_utf8_raw(ptr u8 replacement, usize replacement_length, ptr u8 replaced, usize replaced_length) ;
+
+@effects(filesystem)
 @link_name("fy_std_windows_file_hard_link_v0")
 unsafe extern C fn raw_file_result file_hard_link_raw(ptr u8 source, ptr u8 destination) ;
 
@@ -401,6 +405,19 @@ pub fn Result<File, FileError> create_new(ref CStr path) {
     });
 }
 
+/// Creates a new writable file from UTF-8 text and preserves an existing file on collision.
+@effects(filesystem)
+pub fn Result<File, FileError> create_new_utf8(ref str path) {
+    return open_with_utf8(path, raw_open_options {
+        .read = 0,
+        .write = 1,
+        .create = 1,
+        .truncate = 0,
+        .exclusive = 1,
+        .append = 0,
+    });
+}
+
 /// Opens a file for reading and writing, creating it when missing without truncating it.
 @effects(filesystem)
 pub fn Result<File, FileError> open_or_create(ref CStr path) {
@@ -554,6 +571,19 @@ pub fn Result<i32, FileError> rename_file(ref CStr source, ref CStr destination)
 pub fn Result<i32, FileError> replace_file(ref CStr replacement, ref CStr replaced) {
     let raw_file_result result = unsafe {
         file_replace_raw(replacement as ptr u8, replaced as ptr u8)
+    };
+    return if (result.status == 0) {
+        .ok(0)
+    } else {
+        .err(file_error(result))
+    };
+}
+
+/// Publishes a prepared file through UTF-8 paths with the same contract as replace_file.
+@effects(filesystem)
+pub fn Result<i32, FileError> replace_file_utf8(ref str replacement, ref str replaced) {
+    let raw_file_result result = unsafe {
+        file_replace_utf8_raw(replacement as ptr u8, replacement.len, replaced as ptr u8, replaced.len)
     };
     return if (result.status == 0) {
         .ok(0)

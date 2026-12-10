@@ -185,8 +185,13 @@ SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a
 multi-window read, and the excess-byte and file-error paths. The older SDK
-fixtures remain unchanged and `TestRetainedStage088BundleDigests` checks
+fixtures remain unchanged and `TestRetainedSDKBundleDigests` checks
 the retained core and vector bundle hashes.
+
+SDK stage0.90 adds `TestSDKUTF8FilePublication` for exclusive creation,
+first publication, replacement, invalid views, native errors and preservation
+after failure. Run it with `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKUTF8FilePublication$'`
+on Windows with MSVC and Linux with GCC or Clang. It exercises both build profiles.
 
 ### Ubuntu 24.04 native toolchain baseline
 
@@ -253,7 +258,7 @@ then run from the repository root:
 go test -mod=readonly -count=1 -v ./internal/cli -run '^TestReleaseInstalledLockedWorkspace$'
 ```
 
-Both historical SDK locks must pass `check --locked` and `test --locked` on the
+The stage0.87, stage0.88 and stage0.89 locks must pass `check --locked` and `test --locked` on the
 frozen `fairyc-language/20` sources. The test builds and runs the resulting
 native executable in development and release, checks both `fairyc run` paths,
 and verifies that the workspace inputs and lock bytes are unchanged. The test
