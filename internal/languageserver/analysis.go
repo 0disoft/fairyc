@@ -57,6 +57,7 @@ type analysis struct {
 	diagnostics     map[string][]lspDiagnostic
 	positions       map[string]*positionIndex
 	definitions     map[string][]definitionSpan
+	resolutionRuns  map[string][][]semantic.Resolution
 	completion      completionSourceIndex
 	clean           bool
 	root            string

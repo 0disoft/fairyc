@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/semantic"
 )
 
 type tokenKind int
@@ -43,6 +45,37 @@ type tokenClass struct {
 	kind      tokenKind
 	modifiers int
 	ambiguous bool
+}
+
+// Reuse contiguous runs of the immutable resolution slice. A physical file can
+// appear in multiple packages and in both the path and selector facts.
+func (a *analysis) fileResolutionRuns(path string, check func() error) ([][]semantic.Resolution, error) {
+	if a.resolutionRuns != nil {
+		return a.resolutionRuns[path], nil
+	}
+	byPath := make(map[string][][]semantic.Resolution, len(a.files))
+	resolutions := a.result.Resolutions
+	for start := 0; start < len(resolutions); {
+		use := resolutions[start].Use
+		end := start
+		for ; end < len(resolutions); end++ {
+			if end%256 == 0 {
+				if err := check(); err != nil {
+					return nil, err
+				}
+			}
+			next := resolutions[end].Use
+			if next.Package != use.Package || next.Source != use.Source {
+				break
+			}
+		}
+		if file, ok := a.file(use); ok && file.Path != "" {
+			byPath[file.Path] = append(byPath[file.Path], resolutions[start:end])
+		}
+		start = end
+	}
+	a.resolutionRuns = byPath
+	return byPath[path], nil
 }
 
 func (s *server) semanticTokens(d *document) (semanticTokens, error) {
@@ -92,34 +125,36 @@ func (s *server) semanticTokens(d *document) (semanticTokens, error) {
 			return result, errSemanticTokenLimit
 		}
 	}
-	for i, resolution := range view.result.Resolutions {
-		if i%256 == 0 {
-			if err := check(); err != nil {
-				return result, err
+	runs, err := view.fileResolutionRuns(d.Path, check)
+	if err != nil {
+		return result, err
+	}
+	for _, run := range runs {
+		for i, resolution := range run {
+			if i%256 == 0 {
+				if err := check(); err != nil {
+					return result, err
+				}
 			}
-		}
-		file, ok := view.file(resolution.Use)
-		if !ok || file.Path != d.Path {
-			continue
-		}
-		kind, ok := resolvedTokenKind(resolution.Target.Kind)
-		if !ok {
-			continue
-		}
-		name := resolution.Target.Name
-		if last := strings.LastIndex(name, "::"); last >= 0 {
-			name = name[last+2:]
-		}
-		end := resolution.Use.EndByte
-		start := end - len(name)
-		if start < resolution.Use.StartByte || start < 0 || end > len(d.Text) || start >= end || string(d.Text[start:end]) != name {
-			continue
-		}
-		if start != resolution.Use.StartByte && (start < 2 || string(d.Text[start-2:start]) != "::") {
-			continue
-		}
-		if !add(tokenSpan{start, end}, kind, 0) {
-			return result, errSemanticTokenLimit
+			kind, ok := resolvedTokenKind(resolution.Target.Kind)
+			if !ok {
+				continue
+			}
+			name := resolution.Target.Name
+			if last := strings.LastIndex(name, "::"); last >= 0 {
+				name = name[last+2:]
+			}
+			end := resolution.Use.EndByte
+			start := end - len(name)
+			if start < resolution.Use.StartByte || start < 0 || end > len(d.Text) || start >= end || string(d.Text[start:end]) != name {
+				continue
+			}
+			if start != resolution.Use.StartByte && (start < 2 || string(d.Text[start-2:start]) != "::") {
+				continue
+			}
+			if !add(tokenSpan{start, end}, kind, 0) {
+				return result, errSemanticTokenLimit
+			}
 		}
 	}
 	spans := slices.Collect(maps.Keys(candidates))
