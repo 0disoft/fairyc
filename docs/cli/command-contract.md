@@ -10,6 +10,14 @@ This document owns planned `fairyc` command semantics. It does not claim that a 
 machine-report, and hosted-runtime rules for the currently implemented stable surface. The sections
 below retain each command's exact behavior and historical admission evidence.
 
+## Experimental Atlas effect review
+
+`fairyc experimental atlas-effects --package-uid <uid> [--symbol <symbol-id[#specialization]>]`
+checks a locked workspace and writes one `fairyc.atlas-effect-review/v1` JSON report. The
+[effect review contract](../atlas/effect-review-v1.md) defines package and entry scopes,
+foreign boundaries, omitted call coverage, and report limits. This command selects its own
+schema independently of `fairyc check --json`.
+
 ## Experimental Atlas impact, read-only MCP and structural body edit
 
 ADR 0499 admits separately gated `atlas-impact`, `atlas-mcp --allow-impact`, and

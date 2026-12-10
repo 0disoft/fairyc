@@ -411,6 +411,17 @@ test links a relocated named ABI v4 bundle in a C++-only project and a mixed
 C17/C++23 project. It calls scalar and record exports and checks that a
 mismatched C++ target is rejected during configuration.
 
+## Local Atlas effect review check
+
+```text
+go test -mod=readonly -count=1 ./internal/cli -run '^Test(AtlasEffects|StableCheckJSON)'
+```
+
+The tests compare a locked baseline with a dependency that adds an effect.
+They also check that opaque foreign calls and indirect closure calls produce
+partial reports, that concrete generic queries stay within the selected
+implementation, and that the existing check JSON contract still passes.
+
 ## Local Linux AMD64 shared library check
 
 ```text

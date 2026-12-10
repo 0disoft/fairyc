@@ -14,6 +14,7 @@ It is intentionally a scaffold and should be filled with project-specific decisi
 - [0562: Linux native application C inputs](0562-linux-native-application-c-inputs.md): declared C sources and same-build Fairy bindings for Linux applications.
 - [0563: Built-in Win32 packaging](0563-built-in-win32-packaging.md) selects compiler-owned resource preparation and ZIP packaging for new Win32 starters.
 - [0566 – Linux AMD64 shared C library preview](0566-linux-amd64-shared-library-preview.md) defines the PIC build, dynamic exports and offline verification.
+- [0567 – Atlas effect review](0567-atlas-effect-review.md) defines the locked package and entry effect reports.
 - [0565 – Native rebuild observation and whole-unit reuse](0565-native-rebuild-observation.md) records tool timing and Linux release cache eligibility.
 - [0564 – Native build deadlines](0564-native-build-deadlines.md) defines opt-in tool budgets and describes cancellation and failure reporting.
 
