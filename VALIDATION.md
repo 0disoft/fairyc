@@ -230,6 +230,13 @@ call from ordinary growth. The tests also exercise the stable CLI and reject
 insertion during a live element loan. The compatibility suite replays both
 SDK `0.6.0` bundles and checks that only the vector digest changes upon upgrade.
 
+SDK `0.8.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKJSON'`.
+The native fixtures exercise token ranges, full document grammar, all three
+limits, UTF-8 and escape error locations, and preservation of caller output
+on failed decoding. The lock fixture tests JSON with and without the vector
+module, changed editor imports, and the scope of test-only imports. The
+compatibility suite also builds and runs both retained SDK `0.7.0` bundles.
+
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a

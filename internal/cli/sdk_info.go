@@ -69,6 +69,10 @@ func runSDK(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return internalError(stderr)
 	}
+	allModules, err := sdkstdlib.LoadWithModules(sdkstdlib.Version, sdkstdlib.AllOptionalModules)
+	if err != nil {
+		return internalError(stderr)
+	}
 	corePaths := make(map[string]bool, len(core.Sources))
 	for _, source := range core.Sources {
 		corePaths[source.Path] = true
@@ -85,7 +89,7 @@ func runSDK(args []string, stdout, stderr io.Writer) int {
 		}
 		report.Targets = append(report.Targets, sdkInfoTarget{ID: profile.ID, OptIn: profile.OptIn, NativeExecution: execution})
 	}
-	for _, source := range withVector.Sources {
+	for _, source := range allModules.Sources {
 		module := sdkInfoModule{
 			Name: source.Module.Path, SourcePath: source.Path, Optional: !corePaths[source.Path],
 			Exports: sdkPublicExports(source),

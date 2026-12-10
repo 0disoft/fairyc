@@ -34,6 +34,7 @@ func TestLockedSDKSurvivesTestOnlyVectorImport(t *testing.T) {
 		{"stage0.87", "0.0.0-stage0.87"},
 		{"stage0.90", "0.0.0-stage0.90"},
 		{"sdk-0.6.0", "0.6.0"},
+		{"sdk-0.7.0", "0.7.0"},
 	} {
 		t.Run(test.fixture, func(t *testing.T) {
 			testLockedSDKTestOnlyVectorImport(t, test.fixture, test.version)
@@ -64,18 +65,17 @@ func testLockedSDKTestOnlyVectorImport(t *testing.T, fixture, version string) {
 }
 
 func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
-	vectorLock, err := os.ReadFile("testdata/compatibility/sdk-0.6.0-vector.lock")
+	vectorLock, err := os.ReadFile("testdata/compatibility/sdk-0.7.0-vector.lock")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, fixture := range []struct {
-		name          string
-		files         fs.FS
-		lock          []byte
-		sourceChanges bool
+		name  string
+		files fs.FS
+		lock  []byte
 	}{
-		{"core", preview6FileSearch(), fileSearchLock(t, "sdk-0.6.0"), false},
-		{"vector", os.DirFS("testdata/compatibility/stage0.90-vector"), vectorLock, true},
+		{"core", preview6FileSearch(), fileSearchLock(t, "sdk-0.7.0")},
+		{"vector", os.DirFS("testdata/compatibility/stage0.90-vector"), vectorLock},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -83,12 +83,12 @@ func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeTestSource(t, root, lockfile.FileName, string(fixture.lock))
-			testUnlockedSDKRefresh(t, root, fixture.lock, fixture.sourceChanges)
+			testUnlockedSDKRefresh(t, root, fixture.lock)
 		})
 	}
 }
 
-func testUnlockedSDKRefresh(t *testing.T, root string, oldLock []byte, sourceChanges bool) {
+func testUnlockedSDKRefresh(t *testing.T, root string, oldLock []byte) {
 	t.Helper()
 	oldDocument, err := lockfile.Parse(oldLock)
 	if err != nil {
@@ -113,12 +113,11 @@ func testUnlockedSDKRefresh(t *testing.T, root string, oldLock []byte, sourceCha
 		return lockfile.PackageRecord{}
 	}
 	oldSDK, newSDK := findSDK(oldDocument), findSDK(newDocument)
-	if oldSDK.Version != "0.6.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID {
+	if oldSDK.Version != "0.7.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID {
 		t.Fatalf("SDK migration must select the new version and instance ID: old=%+v new=%+v", oldSDK, newSDK)
 	}
-	if (newSDK.SourceDigest != oldSDK.SourceDigest) != sourceChanges ||
-		(newSDK.SourceIdentity != oldSDK.SourceIdentity) != sourceChanges {
-		t.Fatalf("SDK source change = want %t: old=%+v new=%+v", sourceChanges, oldSDK, newSDK)
+	if newSDK.SourceDigest != oldSDK.SourceDigest || newSDK.SourceIdentity != oldSDK.SourceIdentity {
+		t.Fatalf("SDK migration changed unchanged bundle bytes: old=%+v new=%+v", oldSDK, newSDK)
 	}
 	code, stdout, stderr = runForTest([]string{"check", "--locked"}, root)
 	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {

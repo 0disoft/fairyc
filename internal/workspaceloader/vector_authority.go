@@ -33,20 +33,20 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 	if workspace.vectorCandidate {
 		load, identity = referenceVectorCandidateSDK, sdkstdlib.VectorCandidateIdentity
 	} else {
-		present := false
+		var modules sdkstdlib.OptionalModules
 		for _, pkg := range workspace.Packages {
 			if pkg.Path != sdkstdlib.PackagePath {
 				continue
 			}
 			for _, module := range pkg.Modules {
-				present = present || module.Path == "std::vec"
+				modules |= sdkstdlib.OptionalModuleForImport(module.Path)
 			}
 		}
-		if !present {
+		if modules&sdkstdlib.VectorModule == 0 {
 			return nil, nil
 		}
-		if version != sdkstdlib.Version {
-			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadVersion(version, true) }
+		if version != sdkstdlib.Version || modules != sdkstdlib.VectorModule {
+			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadWithModules(version, modules) }
 		}
 	}
 	definition, err := load()

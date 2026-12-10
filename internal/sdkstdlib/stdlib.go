@@ -51,7 +51,7 @@ var bundledSourceIdentity = sync.OnceValues(func() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	files, err := bundle.sourceFiles(false)
+	files, err := bundle.sourceFiles(0)
 	if err != nil {
 		return "", err
 	}

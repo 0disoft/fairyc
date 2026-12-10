@@ -1360,6 +1360,45 @@ unchanged.
 
 These references constrain the initial hosted implementation. Fairy wrappers intentionally normalize implementation-defined allocator and file-descriptor behavior.
 
+## Bounded JSON cursor (SDK 0.8.0)
+
+`import std::json as json;` selects the optional JSON module. Use
+`json::start(source, Limits{.max_bytes = ..., .max_tokens = ..., .max_depth = ...})`
+before calling `json::next(ref mut cursor, source)` with the same unchanged bytes.
+The caller owns the input and the cursor keeps no borrow of it. A different
+length produces `.SourceLength`. Same-length replacement or mutation violates
+the cursor's input contract.
+
+The cursor validates one complete JSON value when drained to `.ok(.none)`.
+It emits object and array openings and closings, quoted strings (including
+object keys), numbers, and the three literals. Each counts toward the token
+limit. Colons, commas, whitespace, and EOF do not count. Token offsets are
+zero-based half-open byte ranges in the input. Number tokens preserve the
+original spelling and leave conversion and numeric range to consumers. Duplicate
+keys are emitted in source order. Consumers own any schema, duplicate-key, and
+required-field rules.
+
+The byte budget is enforced before scanning UTF-8. The first open container
+has depth one. `depth_capacity()` is 64 on the supported x64 targets, and a
+depth budget of zero permits scalar values only. Limits are inclusive.
+`.ByteLimit` reports the first byte beyond the budget, `.TokenLimit` the
+start of the refused token, and `.DepthLimit` the refused opening delimiter
+(or zero for an unsupported limit passed to `start`). Syntax errors point to
+the unexpected byte, end-of-input errors to the input length, and UTF-8 errors
+to the start of the invalid or incomplete sequence. A failed `next` does
+not advance the cursor. Repeated successful EOF reads return `.ok(.none)`.
+
+`json::decode_string(source[token.start..token.end], ref mut output)` accepts
+one complete quoted token and returns the number of UTF-8 bytes written.
+Offsets from this call are relative to the quoted slice. Decoding has no
+terminator and preserves the entire output on failure, including insufficient
+capacity, which reports the closing quote's offset. Unicode escapes must
+represent Unicode scalar values. A high surrogate requires a following low
+surrogate, and a lone low surrogate is rejected. The cursor also rejects a
+leading byte-order mark. See [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html).
+The cursor uses fixed-size state without recursion or heap allocation. String
+decoding validates and sizes the input before writing to caller storage.
+
 ## Integer vector views (SDK stage0.83)
 
 ADR 0438 adds `std::vec::view_i32`/`view_mut_i32`, `view_u32`/`view_mut_u32`

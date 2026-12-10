@@ -34,7 +34,7 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if err := decoder.Decode(&report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "0.7.0" ||
+	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "0.8.0" ||
 		report.LanguageRevision != "fairyc-language/20" || report.RuntimeABI != "fairyc-runtime/0" ||
 		report.CoreDigest != "fysrc1-sha256-a98b9ec18e6806dcda1ed0d367eee18afd345b103678be0f29fdf810a2c1054c" ||
 		report.WithVectorDigest != "fysrc1-sha256-09ba4b2c944ba8c933a7fbde710737bfc270ab2f5d699cef9f9752482c1de6cc" {
@@ -48,13 +48,13 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if !slices.Equal(report.Targets, wantTargets) {
 		t.Fatalf("SDK target evidence: %+v", report.Targets)
 	}
-	wantModules := []string{"std::alloc", "std::bytes", "std::fs", "std::io", "std::num", "std::process", "std::text", "std::vec"}
+	wantModules := []string{"std::alloc", "std::bytes", "std::fs", "std::io", "std::json", "std::num", "std::process", "std::text", "std::vec"}
 	if len(report.Modules) != len(wantModules) {
 		t.Fatalf("SDK module count = %d", len(report.Modules))
 	}
 	for i, module := range report.Modules {
 		want := wantModules[i]
-		if module.Name != want || module.SourcePath != "std/"+strings.TrimPrefix(want, "std::")+".fy" || module.Optional != (want == "std::vec") {
+		if module.Name != want || module.SourcePath != "std/"+strings.TrimPrefix(want, "std::")+".fy" || module.Optional != (want == "std::vec" || want == "std::json") {
 			t.Fatalf("module %d: %s %s optional=%t", i, module.Name, module.SourcePath, module.Optional)
 		}
 		if len(module.Exports) == 0 || len(module.Targets) != len(wantTargets) {

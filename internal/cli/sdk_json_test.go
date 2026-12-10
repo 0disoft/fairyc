@@ -1,0 +1,105 @@
+package cli
+
+import (
+	"bytes"
+	_ "embed"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
+	"github.com/0disoft/fairyc/internal/workspaceloader"
+)
+
+//go:embed testdata/sdk/json_cursor.fy
+var sdkJSONCursorFixture string
+
+func TestSDKJSONCursorNative(t *testing.T) {
+	runSDKNativeFixture(t, sdkJSONCursorFixture)
+}
+
+func TestSDKJSONOptionalLocks(t *testing.T) {
+	for _, test := range []struct {
+		label, imports string
+		modules        sdkstdlib.OptionalModules
+	}{
+		{"json", "import std::json as json;", sdkstdlib.JSONModule},
+		{"json-and-vector", "import std::json as json; import std::vec as vec;", sdkstdlib.AllOptionalModules},
+	} {
+		t.Run(test.label, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.CopyFS(root, preview6FileSearch()); err != nil {
+				t.Fatal(err)
+			}
+			source := "module main; " + test.imports + " fn i32 main() {return 0;}"
+			writeTestSource(t, root, "src/main.fy", source)
+			if code, _, err := runForTest([]string{"check"}, root); code != ExitSuccess {
+				t.Fatal(err)
+			}
+			document, locked, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			definition, err := sdkstdlib.LoadWithModules(sdkstdlib.Version, test.modules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pin, err := document.SDKPin()
+			if err != nil || pin == nil || pin.Version != sdkstdlib.Version || pin.Digest != definition.Digest {
+				t.Fatalf("SDK pin = %+v, %v, want %v", pin, err, definition.Digest)
+			}
+			if code, _, err := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess {
+				t.Fatal(err)
+			}
+			// A real editor overlay can replace the import shape without writing the on-disk pin.
+			const vectorSource = "module main; import std::vec as vec; fn i32 main() {return 0;}"
+			overlay := map[string][]byte{filepath.Join(root, "src", "main.fy"): []byte(vectorSource)}
+			workspace, _, err := workspaceloader.LoadEditorSyntaxWithSDKPin(t.Context(), root, overlay, nil, func() (*sdkstdlib.Pin, error) { return pin, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if owners, err := workspace.SDKStorageOwners(); err != nil || len(owners) != 1 {
+				t.Fatalf("editor vector authority = %v, %v", owners, err)
+			}
+			writeTestSource(t, root, "src/main.fy", vectorSource)
+			if code, _, err := runForTest([]string{"check", "--locked"}, root); code == ExitSuccess || !strings.Contains(err, "SDK") {
+				t.Fatalf("changed imports accepted by locked check: exit=%d stderr=%q", code, err)
+			}
+			if current, err := os.ReadFile(filepath.Join(root, lockfile.FileName)); err != nil || !bytes.Equal(current, locked) {
+				t.Fatalf("locked operations changed the lock: %v", err)
+			}
+		})
+	}
+
+	root := t.TempDir()
+	if err := os.CopyFS(root, preview6FileSearch()); err != nil {
+		t.Fatal(err)
+	}
+	writeTestSource(t, root, lockfile.FileName, string(fileSearchLock(t, "sdk-0.7.0")))
+	writeTestSource(t, root, "tests/json.fy", "module tests::json; import std::json as json;")
+	workspace, _, err := loadWorkspaceWithLock(root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workspaceloader.WithRootTests(workspace); err == nil || !strings.Contains(err.Error(), "does not bundle std::json") {
+		t.Fatalf("retained SDK offered the new optional module: %v", err)
+	}
+	if code, _, err := runForTest([]string{"check"}, root); code != ExitSuccess {
+		t.Fatal(err)
+	}
+	workspace, _, err = loadWorkspaceWithLock(root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlay, err := workspaceloader.WithRootTests(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	core, _ := workspace.Package(sdkstdlib.PackagePath)
+	extended, _ := overlay.Package(sdkstdlib.PackagePath)
+	if core.Digest == extended.Digest || core.Manifest.Package.Version != extended.Manifest.Package.Version {
+		t.Fatal("test overlay must add JSON without changing the chosen SDK version")
+	}
+}

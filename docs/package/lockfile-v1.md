@@ -50,7 +50,8 @@ selects the named bundled SDK before package resolution, verifies its source
 digest, and compares the complete resolved graph with the same lock document.
 An unavailable version or different source digest fails without a fallback.
 
-The Go compiler bundles SDK `0.7.0` as its default and retains SDK `0.1.0`, `0.2.0`, `0.3.0`, `0.4.0`, `0.5.0`, `0.6.0`, and
+The Go compiler bundles SDK `0.8.0` as its default and retains SDKs `0.1.0`
+through `0.7.0` plus
 `0.0.0-stage0.87`, `0.0.0-stage0.88`, `0.0.0-stage0.89` and `0.0.0-stage0.90` for
 `fairyc-language/20` and `fairyc-runtime/0`.
 The SDK version advances independently of the compiler release version.
@@ -65,10 +66,12 @@ reader. SDK `0.6.0` adds UTF-8 file removal and portable error classification.
 SDK `0.7.0` adds allocation-free insertion to `std::vec`. Its core digest is
 identical to SDK `0.6.0`. Its vector bundle has a new digest, and both bundles
 have new package instance identities because the SDK version changed.
+SDK `0.8.0` adds optional `std::json`. It preserves the `0.7.0` source
+digests for core and core plus `std::vec`. Core plus `std::json` and core
+plus both optional modules each have a distinct source digest.
 Locked workspaces keep their pinned SDK bytes.
-Each version supports the core bundle and the bundle with `std::vec`.
 Production imports determine which bundle must match the lock digest.
-Test-only imports may add the optional module from the same SDK version
+Test-only imports may add optional modules available in the same SDK version
 without changing the production lock. SDK selection uses only compiler-bundled
 sources. Commands without `--locked` continue to use the default SDK.
 

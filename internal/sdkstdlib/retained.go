@@ -9,13 +9,41 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed sources/std/*.fy sources/optional/std/vec.fy retained
+//go:embed sources/std/*.fy sources/optional/std/*.fy retained
 var bundles embed.FS
 
 // Version is the default bundled standard-library SDK version.
-const Version = "0.7.0"
+const Version = "0.8.0"
 
 const vectorSourcePath = "std/vec.fy"
+const jsonSourcePath = "std/json.fy"
+
+// OptionalModules selects precisely the optional sources required by imports.
+type OptionalModules uint8
+
+const (
+	VectorModule OptionalModules = 1 << iota
+	JSONModule
+	AllOptionalModules = VectorModule | JSONModule
+)
+
+var optionalSources = [...]struct {
+	importPath string
+	sourcePath string
+	module     OptionalModules
+}{
+	{"std::vec", vectorSourcePath, VectorModule},
+	{"std::json", jsonSourcePath, JSONModule},
+}
+
+func OptionalModuleForImport(path string) OptionalModules {
+	for _, source := range optionalSources {
+		if path == source.importPath {
+			return source.module
+		}
+	}
+	return 0
+}
 
 type sdkBundle struct {
 	version   string
@@ -24,6 +52,7 @@ type sdkBundle struct {
 
 var bundledSDKs = [...]sdkBundle{
 	{Version, "sources"},
+	{"0.7.0", "retained/0.7.0"},
 	{"0.6.0", "retained/0.6.0"},
 	{"0.5.0", "retained/0.5.0"},
 	{"0.4.0", "retained/0.4.0"},
@@ -40,22 +69,30 @@ func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 	if !validSourcePath(relative) {
 		return nil, fs.ErrNotExist
 	}
-	if relative == vectorSourcePath {
-		return bundles.ReadFile(bundle.directory + "/optional/" + relative)
+	for _, source := range optionalSources {
+		if relative == source.sourcePath {
+			return bundles.ReadFile(bundle.directory + "/optional/" + relative)
+		}
 	}
 	return bundles.ReadFile(bundle.directory + "/" + relative)
 }
 
-func (bundle sdkBundle) sourceFiles(vector bool) ([]packagecontent.File, error) {
+func (bundle sdkBundle) sourceFiles(modules OptionalModules) ([]packagecontent.File, error) {
 	files, err := readSourceFiles(bundles, bundle.directory)
-	if err != nil || !vector {
-		return files, err
-	}
-	contents, err := bundle.readSource(vectorSourcePath)
 	if err != nil {
 		return nil, err
 	}
-	return append(files, packagecontent.File{Path: vectorSourcePath, Bytes: contents}), nil
+	for _, source := range optionalSources {
+		if modules&source.module == 0 {
+			continue
+		}
+		contents, err := bundle.readSource(source.sourcePath)
+		if err != nil {
+			return nil, fmt.Errorf("SDK %q does not bundle %s: %w", bundle.version, source.importPath, err)
+		}
+		files = append(files, packagecontent.File{Path: source.sourcePath, Bytes: contents})
+	}
+	return files, nil
 }
 
 func findBundle(version string) (sdkBundle, error) {
@@ -97,13 +134,41 @@ type Pin struct {
 // LoadVersion loads one bundled source revision for the current language and
 // runtime ABI. The caller specifies whether the source graph requires std::vec.
 func LoadVersion(version string, vector bool) (Definition, error) {
+	var modules OptionalModules
+	if vector {
+		modules = VectorModule
+	}
+	return LoadWithModules(version, modules)
+}
+
+// LoadWithModules parses the exact source bundle for the requested import shape.
+func LoadWithModules(version string, modules OptionalModules) (Definition, error) {
 	bundle, err := findBundle(version)
 	if err != nil {
 		return Definition{}, err
 	}
-	files, err := bundle.sourceFiles(vector)
+	files, err := bundle.sourceFiles(modules)
 	if err != nil {
 		return Definition{}, err
 	}
 	return loadSources(files)
+}
+
+// MatchesBundledDigest authenticates a pin even when editor imports have changed.
+func MatchesBundledDigest(pin Pin) bool {
+	bundle, err := findBundle(pin.Version)
+	if err != nil {
+		return false
+	}
+	for modules := OptionalModules(0); modules <= AllOptionalModules; modules++ {
+		files, err := bundle.sourceFiles(modules)
+		if err != nil {
+			continue
+		}
+		digest, err := packagecontent.Compute(files)
+		if err == nil && digest == pin.Digest {
+			return true
+		}
+	}
+	return false
 }

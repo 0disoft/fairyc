@@ -92,7 +92,7 @@ func withPackageTests(workspace Workspace, packagePaths []string) (Workspace, er
 	if err := validateDependencyDeclarations(packages, pathIndexes); err != nil {
 		return Workspace{}, err
 	}
-	// Test-only imports may add the optional vector module but must keep the
+	// Test-only imports may add optional SDK modules but must keep the
 	// SDK version selected for the production workspace.
 	workspace.Packages = packages
 	return resolveWorkspacePackages(workspace, pathIndexes, workspace.SDKVersion(), nil, false)

@@ -449,12 +449,12 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 
 func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin, editor bool) ([]Package, packagegraph.Graph, []Instance, error) {
 	owners := make([]string, 0)
-	needsVector := false
+	var optionalModules sdkstdlib.OptionalModules
 	for _, node := range graph.Nodes {
 		needsStandardLibrary := false
 		for _, module := range node.Modules {
 			for _, imported := range module.Imports {
-				needsVector = needsVector || imported == "std::vec"
+				optionalModules |= sdkstdlib.OptionalModuleForImport(imported)
 				if imported == "std" || strings.HasPrefix(imported, "std::") {
 					needsStandardLibrary = true
 				}
@@ -474,20 +474,15 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		definition, err = sdkstdlib.LoadVectorCandidate()
 		sdkIdentity = sdkstdlib.VectorCandidateIdentity
 	} else {
-		definition, err = sdkstdlib.LoadVersion(version, needsVector)
+		definition, err = sdkstdlib.LoadWithModules(version, optionalModules)
 	}
 	if err != nil {
 		return nil, packagegraph.Graph{}, nil, &LoadError{Reason: ReasonStandardLibrary, Cause: err, Detail: err.Error()}
 	}
 	if pin != nil && definition.Digest != pin.Digest {
-		// An editor can add or remove std::vec before refreshing the lock.
+		// An editor can add or remove optional imports before refreshing the lock.
 		// Authenticate the locked bundle while using the current import shape.
-		matches := false
-		if editor {
-			alternate, loadErr := sdkstdlib.LoadVersion(version, !needsVector)
-			matches = loadErr == nil && alternate.Digest == pin.Digest
-		}
-		if !matches {
+		if !editor || !sdkstdlib.MatchesBundledDigest(*pin) {
 			return nil, packagegraph.Graph{}, nil, &LoadError{
 				Reason: ReasonStandardLibrary,
 				Detail: fmt.Sprintf("lockfile is stale for the current workspace: SDK %q source digest does not match the bundled source for its imports", version),
