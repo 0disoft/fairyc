@@ -12,6 +12,8 @@ import (
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
+const candidateSDKVersion = "0.0.0-stage0.90"
+
 func quoted(input []byte) string {
 	var out strings.Builder
 	out.WriteString("b\"")
@@ -39,7 +41,7 @@ func quoted(input []byte) string {
 	return out.String()
 }
 func generate() (map[string][]byte, error) {
-	definition, err := sdkstdlib.LoadVector()
+	definition, err := sdkstdlib.LoadVersion(candidateSDKVersion, true)
 	if err != nil {
 		return nil, err
 	}

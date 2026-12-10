@@ -13,9 +13,17 @@ import (
 // Generated literals alone cannot authenticate a changed SDK. Checking also
 // requires the separately reviewed candidate authority to pin those exact bytes.
 func checkAuthority(dir string) error {
-	definition, err := sdkstdlib.LoadVector()
+	definition, err := sdkstdlib.LoadVersion(candidateSDKVersion, true)
 	if err != nil {
 		return err
+	}
+	bundle, err := os.ReadFile(filepath.Join(dir, "project_sdk_bundle.fy"))
+	if err != nil {
+		return err
+	}
+	version := fmt.Sprintf(`pub fn ref u8[] version(){return b%q;}`, candidateSDKVersion)
+	if !strings.Contains(string(bundle), version) {
+		return fmt.Errorf("candidate SDK bundle does not declare %s", candidateSDKVersion)
 	}
 	authority, err := os.ReadFile(filepath.Join(dir, "sdk_authority.fy"))
 	if err != nil {
