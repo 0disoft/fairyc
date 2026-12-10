@@ -257,7 +257,7 @@ func createBuildStagingFile(root *os.Root, parent string) (string, *os.File, err
 func buildFailure(stderr io.Writer, err error) int {
 	message := "build failed"
 	if err != nil {
-		message += ": " + strings.TrimSpace(err.Error())
+		message += ": " + safeDisplayText(strings.TrimSpace(err.Error()))
 	}
 	if _, writeErr := fmt.Fprintf(stderr, "fairyc: %s\n", message); writeErr != nil {
 		return ExitInternalFailure

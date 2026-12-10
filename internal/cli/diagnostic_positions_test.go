@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -94,6 +95,32 @@ func TestHumanDiagnosticsEscapeControlCharacters(t *testing.T) {
 	} {
 		if got := safeDisplayText(test.input); got != test.want {
 			t.Errorf("display of %q = %q, want %q", test.input, got, test.want)
+		}
+	}
+}
+
+func TestCommandFailureDiagnosticsEscapeControlCharacters(t *testing.T) {
+	const control = '\u0085'
+	const escaped = `\u0085`
+	var stderr bytes.Buffer
+	if code := buildFailure(&stderr, errors.New("compiler failed for source\u0085name.fy")); code != ExitBuildFailure ||
+		stderr.String() != `fairyc: build failed: "compiler failed for source\u0085name.fy"`+"\n" {
+		t.Fatalf("build failure = (%d, %q), want escaped diagnostic", code, stderr.String())
+	}
+
+	root := t.TempDir()
+	missingRoot := filepath.Join(root, "workspace\u0085name")
+	for _, test := range []struct {
+		args []string
+		root string
+		code int
+	}{
+		{[]string{"fetch", "--locked", "--offline"}, missingRoot, ExitPackageFailure},
+		{[]string{"verify-library", "bundle\u0085name.zip"}, root, ExitLibraryVerificationFailure},
+	} {
+		code, stdout, diagnostic := runForTest(test.args, test.root)
+		if code != test.code || stdout != "" || strings.ContainsRune(diagnostic, control) || !strings.Contains(diagnostic, escaped) || strings.Count(diagnostic, "\n") != 1 {
+			t.Errorf("%v = (%d, %q, %q), want escaped diagnostic", test.args, code, stdout, diagnostic)
 		}
 	}
 }

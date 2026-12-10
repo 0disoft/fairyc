@@ -57,7 +57,7 @@ func runVerifyLibrary(args []string, sourceRoot string, stdout, stderr io.Writer
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "verify-library %q: %s\n", args[0], err)
+		fmt.Fprintf(stderr, "verify-library %q: %s\n", args[0], safeDisplayText(err.Error()))
 		return ExitLibraryVerificationFailure
 	}
 	if _, err := fmt.Fprintf(stdout, "verified library: %s (%s, %d export(s))\nZIP SHA-256: %s\n",

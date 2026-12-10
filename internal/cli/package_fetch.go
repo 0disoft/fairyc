@@ -43,7 +43,7 @@ func runSourceFetch(sourceRoot string, offline, locked bool, stdout, stderr io.W
 		result, err = fetcher.Fetch(ctx, sourceRoot, offline)
 	}
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %v\n", err); writeErr != nil {
+		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %s\n", safeDisplayText(err.Error())); writeErr != nil {
 			return ExitInternalFailure
 		}
 		return ExitPackageFailure
