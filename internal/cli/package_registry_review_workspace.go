@@ -30,7 +30,7 @@ func reviewPathsOverlap(a, b string) bool {
 	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
-func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader.Workspace, output string, native []registryReviewNativeFile) (*registryReviewWorkspacePublication, error) {
+func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader.Workspace, output string, native []registryReviewNativeFile) (_ *registryReviewWorkspacePublication, err error) {
 	if _, err := cdriver.HostNativeTarget(); err != nil {
 		return nil, err
 	}
@@ -54,8 +54,12 @@ func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader
 		return nil, err
 	}
 	publication := &registryReviewWorkspacePublication{parent: parent, output: output}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, publication.close())
+		}
+	}()
 	if _, err := parent.Lstat(path.Base(output)); !errors.Is(err, os.ErrNotExist) {
-		publication.close()
 		if err == nil {
 			return nil, fmt.Errorf("reviewed workspace output %q already exists", output)
 		}
@@ -63,7 +67,6 @@ func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader
 	}
 	publication.stageName = ".fairyc-review-" + strings.ToLower(rand.Text())
 	if err := parent.Mkdir(publication.stageName, 0o700); err != nil {
-		publication.close()
 		return nil, err
 	}
 	publication.stageInfo, err = parent.Lstat(publication.stageName)
@@ -71,27 +74,40 @@ func prepareRegistryReviewWorkspace(original *os.Root, workspace workspaceloader
 		publication.stage, err = parent.OpenRoot(publication.stageName)
 	}
 	if err != nil {
-		publication.close()
-		return nil, err
+		return nil, fmt.Errorf("open review workspace stage %q: %w", path.Join(path.Dir(output), publication.stageName), err)
 	}
 	opened, err := publication.stage.Stat(".")
-	if err != nil || !publication.stageInfo.IsDir() || !os.SameFile(publication.stageInfo, opened) {
-		publication.close()
+	if err != nil {
+		return nil, fmt.Errorf("inspect opened review workspace stage: %w", err)
+	}
+	if !publication.stageInfo.IsDir() || !os.SameFile(publication.stageInfo, opened) {
 		return nil, fmt.Errorf("review workspace stage changed while opening it")
 	}
 	return publication, nil
 }
 
-func (publication *registryReviewWorkspacePublication) close() {
+func (publication *registryReviewWorkspacePublication) close() error {
+	defer publication.parent.Close()
 	if publication.stage != nil {
 		_ = publication.stage.Close()
 	}
-	if !publication.published && publication.stageInfo != nil {
-		if info, err := publication.parent.Lstat(publication.stageName); err == nil && os.SameFile(info, publication.stageInfo) {
-			_ = publication.parent.RemoveAll(publication.stageName)
-		}
+	if publication.published || publication.stageInfo == nil {
+		return nil
 	}
-	_ = publication.parent.Close()
+	info, err := publication.parent.Lstat(publication.stageName)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err == nil && !os.SameFile(info, publication.stageInfo) {
+		err = fmt.Errorf("staging directory changed while preparing the review")
+	}
+	if err == nil {
+		err = publication.parent.RemoveAll(publication.stageName)
+	}
+	if err != nil {
+		return fmt.Errorf("clean up unpublished review workspace %q: %w", path.Join(path.Dir(publication.output), publication.stageName), err)
+	}
+	return nil
 }
 
 func (publication *registryReviewWorkspacePublication) publish(ctx context.Context) error {

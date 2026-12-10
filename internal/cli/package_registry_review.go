@@ -58,7 +58,7 @@ type registryReviewLockDiff struct {
 	RemovedDependencies []lockfile.DependencyRecord `json:"removedDependencies"`
 }
 
-func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, stdout, stderr io.Writer) int {
+func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, stdout, stderr io.Writer) (exitCode int) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fail := func(err error) int {
@@ -140,7 +140,13 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		if err != nil {
 			return fail(err)
 		}
-		defer publication.close()
+		defer func() {
+			if err := publication.close(); err != nil {
+				if code := packageFailure(stderr, err); exitCode == ExitSuccess || code == ExitInternalFailure {
+					exitCode = code
+				}
+			}
+		}()
 		stage = publication.stage
 	} else {
 		temporary, err := os.MkdirTemp("", "fairyc-update-review-")
