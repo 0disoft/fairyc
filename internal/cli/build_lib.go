@@ -23,8 +23,10 @@ import (
 
 var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
 
-func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, arm64 bool) int {
+func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, preview bool) int {
 	var options stableNativeOptions
+	var previewTarget target.ID
+	var previewCompiler string
 	var abi cbackend.CABILibraryOptions
 	var cmake, verifyBundle, shared bool
 	var output string
@@ -41,7 +43,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		},
 		Required: []string{"--output", "--export"},
 	}
-	if arm64 {
+	if preview {
 		schema.Experimental = true
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
@@ -51,13 +53,12 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	_, err := parseCommandFlags(arguments, schema, func(flag, value string) error {
 		switch flag {
 		case "--target":
-			if target.ID(value) != target.AArch64LinuxGNU {
-				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu")
+			previewTarget = target.ID(value)
+			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin {
+				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin")
 			}
 		case "--cc":
-			if value != "gcc" {
-				return fmt.Errorf("ARM64 preview requires --cc gcc")
-			}
+			previewCompiler = value
 		case "--output":
 			if _, err := validateBuildOutput(value); err != nil || path.Ext(value) != ".zip" {
 				return fmt.Errorf("build-lib output must be a portable .zip path under build/")
@@ -102,6 +103,18 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
+	if preview {
+		native, _ := cdriver.LookupNativeTarget(previewTarget)
+		if previewCompiler != native.Compilers[0] {
+			if previewTarget == target.AArch64LinuxGNU {
+				return invocationError(stderr, "ARM64 preview requires --cc gcc")
+			}
+			return invocationError(stderr, "Apple Silicon preview requires --cc clang")
+		}
+		if previewTarget == target.AArch64AppleDarwin && (cmake || abi.CXX23) {
+			return invocationError(stderr, "Apple Silicon preview supports a C11 static bundle without CMake")
+		}
+	}
 	if abi.BundleName != "" && !cmake && !shared {
 		return invocationError(stderr, "build-lib --bundle-name requires --cmake")
 	}
@@ -121,7 +134,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		abi.Report = true
 	}
 	var native workspaceTargetOptions
-	if arm64 {
+	if preview {
 		if abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
 			return invocationError(stderr, "ARM64 preview library supports C11 integers and flat integer records")
 		}
@@ -129,7 +142,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		if options.release {
 			profile = cdriver.OptimizedProfile
 		}
-		native = workspaceTargetOptions{targetID: target.AArch64LinuxGNU, compilerName: "gcc", profile: profile}
+		native = workspaceTargetOptions{targetID: previewTarget, compilerName: previewCompiler, profile: profile}
 		verifyBundle, abi.Report = true, true
 	} else {
 		native, err = stableNativeTargetOptions(options)

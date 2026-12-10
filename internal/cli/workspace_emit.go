@@ -84,6 +84,8 @@ func workspaceEmissionProfile(id target.ID) (cbackend.Profile, bool) {
 	switch id {
 	case target.X8664LinuxGNU:
 		return cbackend.Stage0Profile(), true
+	case target.AArch64AppleDarwin:
+		return cbackend.AppleSiliconPreviewProfile(), true
 	case target.AArch64LinuxGNU:
 		return cbackend.ARM64PreviewProfile(), true
 	case target.X8664WindowsMSVC:
@@ -123,7 +125,7 @@ func parseWorkspaceEmitOptions(command string, arguments []string) (experimental
 			options.locked = true
 		case "--target":
 			candidate := target.ID(value)
-			if command == experimentalWorkspaceCXXCommand && candidate == target.AArch64LinuxGNU {
+			if command == experimentalWorkspaceCXXCommand && (candidate == target.AArch64LinuxGNU || candidate == target.AArch64AppleDarwin) {
 				return fmt.Errorf("ARM64 preview supports C11 emission")
 			}
 			if _, ok := workspaceEmissionProfile(candidate); !ok {

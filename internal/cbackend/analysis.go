@@ -90,6 +90,9 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	if err != nil {
 		return nil, err
 	}
+	if profile.Target == target.AArch64AppleDarwin && len(reachableForeign) != 0 {
+		return nil, CapabilityError{Feature: "foreign calls are unavailable in the Apple Silicon preview"}
+	}
 	functions = filterFunctions(functions, reachable)
 	structTypes, structByType, enumTypes, enumByType, resourceTypes, resourceByType =
 		filterReachableAggregateTypes(functions, program.ForeignFunctions, reachableForeign,

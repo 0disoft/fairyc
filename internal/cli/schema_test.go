@@ -578,7 +578,7 @@ func TestTargetSpecSchemaProfilesMatchKnownTargets(t *testing.T) {
 	for _, profile := range schema.OneOf {
 		profileIDs = append(profileIDs, profile.Properties["id"].Const)
 	}
-	wantIDs := []string{string(target.X8664LinuxGNU), string(target.X8664WindowsMSVC), string(target.AArch64LinuxGNU)}
+	wantIDs := []string{string(target.X8664LinuxGNU), string(target.X8664WindowsMSVC), string(target.AArch64LinuxGNU), string(target.AArch64AppleDarwin)}
 	if !slices.Equal(profileIDs, wantIDs) {
 		t.Fatalf("target schema profiles = %v, want %v", profileIDs, wantIDs)
 	}

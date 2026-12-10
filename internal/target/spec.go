@@ -14,6 +14,8 @@ const (
 	X8664LinuxGNU ID = "x86_64-linux-gnu"
 	// AArch64LinuxGNU identifies the opt-in little-endian ARM64 Linux lane.
 	AArch64LinuxGNU ID = "aarch64-linux-gnu"
+	// AArch64AppleDarwin identifies the opt-in Apple Silicon lane.
+	AArch64AppleDarwin ID = "aarch64-apple-darwin"
 	// X8664WindowsMSVC identifies the provisional Microsoft x64 target contract.
 	X8664WindowsMSVC ID = "x86_64-windows-msvc"
 )
@@ -166,6 +168,22 @@ var aarch64LinuxGNUSpec = func() Spec {
 		EmissionSubset: "integer-and-flat-integer-record-c11",
 		Emittable:      true,
 		Missing:        []string{"complete-runtime", "complete-standard-library", "physical-arm64-validation"},
+	}
+	return spec
+}()
+
+var aarch64AppleDarwinSpec = func() Spec {
+	spec := cloneSpec(x8664LinuxGNUSpec)
+	spec.ID = AArch64AppleDarwin
+	spec.Architecture = "aarch64"
+	spec.OperatingSystem, spec.Environment = "darwin", "apple"
+	spec.CallingConvention, spec.AggregateLayout, spec.ReturnClassifier = "apple-arm64", "apple-arm64-lp64", "apple-arm64"
+	spec.ObjectFormat, spec.SymbolModel, spec.UnwindModel = "macho64", "macho", "darwin-compact-unwind-dwarf"
+	spec.ReprCFeatures = []string{"by-value-struct", "fixed-width-integer"}
+	spec.Evidence = Evidence{
+		EmissionSubset: "generated-c11-and-flat-integer-record-abi",
+		Emittable:      true,
+		Missing:        []string{"complete-runtime", "complete-standard-library", "physical-apple-silicon-validation"},
 	}
 	return spec
 }()
@@ -335,6 +353,13 @@ func validateKnownProfile(spec Spec) error {
 			expected.aggregateLayout = "aapcs64-lp64"
 			expected.returnClassifier = "aapcs64"
 		}
+	case AArch64AppleDarwin:
+		architecture = "aarch64"
+		expected.operatingSystem, expected.environment, expected.dataModel = "darwin", "apple", "lp64"
+		expected.stack = StackRules{CallAlignmentBytes: 16, RedZoneBytes: 128}
+		expected.callingConvention, expected.aggregateLayout, expected.returnClassifier = "apple-arm64", "apple-arm64-lp64", "apple-arm64"
+		expected.objectFormat, expected.symbolModel, expected.unwindModel = "macho64", "macho", "darwin-compact-unwind-dwarf"
+		expected.debugContract = "generated-c-dwarf"
 	case X8664WindowsMSVC:
 		expected.operatingSystem = "windows"
 		expected.environment = "msvc"

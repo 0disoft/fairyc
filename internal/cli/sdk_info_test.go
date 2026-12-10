@@ -41,6 +41,7 @@ func TestSDKInfoJSONContract(t *testing.T) {
 		t.Fatalf("SDK report identity differs: %.450s", stdout)
 	}
 	wantTargets := []sdkInfoTarget{
+		{target.AArch64AppleDarwin, true, "not-recorded"},
 		{target.AArch64LinuxGNU, true, "not-recorded"},
 		{target.X8664LinuxGNU, false, "representative"},
 		{target.X8664WindowsMSVC, false, "representative"},
@@ -64,10 +65,10 @@ func TestSDKInfoJSONContract(t *testing.T) {
 			if row.ID != wantTargets[j].ID || row.AdmittedForeignNames > row.DeclaredForeignNames {
 				t.Fatalf("invalid admission for %s: %+v", module.Name, row)
 			}
-			if (row.ID == target.AArch64LinuxGNU || module.Name == "std::num") && row.AdmittedForeignNames != 0 {
+			if (wantTargets[j].OptIn || module.Name == "std::num") && row.AdmittedForeignNames != 0 {
 				t.Fatalf("foreign names incorrectly admitted for %s: %+v", module.Name, row)
 			}
-			if (module.Name == "std::fs" || module.Name == "std::vec") && row.ID != target.AArch64LinuxGNU && row.AdmittedForeignNames == 0 {
+			if (module.Name == "std::fs" || module.Name == "std::vec") && !wantTargets[j].OptIn && row.AdmittedForeignNames == 0 {
 				t.Fatalf("missing native runtime admissions for %s: %+v", module.Name, row)
 			}
 		}

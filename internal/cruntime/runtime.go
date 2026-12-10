@@ -24,7 +24,7 @@ type trapReceiptMode uint8
 const (
 	trapReceiptNone trapReceiptMode = iota
 	trapReceiptWindows
-	trapReceiptLinux
+	trapReceiptPOSIX
 )
 
 //go:embed stage0_scalar.c
@@ -51,7 +51,12 @@ func WindowsRunSource(trapExitBase uint8) (string, error) {
 // LinuxRunSource writes a bounded trap receipt to the runner-owned fd 3.
 // Ordinary program exits never write to this private channel.
 func LinuxRunSource(trapExitBase uint8) (string, error) {
-	return renderScalarSource(trapExitBase, trapReceiptLinux)
+	return POSIXRunSource(trapExitBase)
+}
+
+// POSIXRunSource writes the native trap receipt over inherited file descriptor 3.
+func POSIXRunSource(trapExitBase uint8) (string, error) {
+	return renderScalarSource(trapExitBase, trapReceiptPOSIX)
 }
 
 func renderScalarSource(trapExitBase uint8, receiptMode trapReceiptMode) (string, error) {
@@ -77,7 +82,7 @@ func renderScalarSource(trapExitBase uint8, receiptMode trapReceiptMode) (string
 	case trapReceiptWindows:
 		include = "#include <windows.h>\n"
 		write = stage0WindowsTrapReceipt
-	case trapReceiptLinux:
+	case trapReceiptPOSIX:
 		include = "#include <errno.h>\n#include <unistd.h>\n"
 		write = "    size_t fy_trap_offset = 0;\n" +
 			"    while (fy_trap_offset < fy_trap_receipt_length) {\n" +

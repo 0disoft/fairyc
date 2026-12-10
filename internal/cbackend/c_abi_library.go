@@ -110,6 +110,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	if len(exports) == 0 || profile.Instrumentation != "" {
 		return CABILibrary{}, fmt.Errorf("%s requires explicit exports and a product profile", label)
 	}
+	if profile.Target == target.AArch64AppleDarwin && (options.CXX23 || options.NestedRecords) {
+		return CABILibrary{}, fmt.Errorf("Apple Silicon C ABI preview supports C11 integers and flat integer records")
+	}
 	if profile.Target == target.AArch64LinuxGNU && options.NestedRecords {
 		return CABILibrary{}, fmt.Errorf("ARM64 C ABI preview supports C11 integers and flat integer records")
 	}
@@ -320,9 +323,13 @@ func (options CABILibraryOptions) arrayField(typ hir.Type) bool {
 }
 
 func (e *emitter) cABIRecordDefinitions(records map[int]bool, label string, report *cabi.LibraryInterface, cxx23 bool) (string, error) {
-	classifier, err := cabi.New(e.analysis.targetSpec)
-	if err != nil {
-		return "", err
+	var classifier *cabi.Engine
+	if e.analysis.targetSpec.ID != target.AArch64AppleDarwin {
+		var err error
+		classifier, err = cabi.New(e.analysis.targetSpec)
+		if err != nil {
+			return "", err
+		}
 	}
 	var header strings.Builder
 	for index, structure := range e.analysis.structTypes {
@@ -335,8 +342,13 @@ func (e *emitter) cABIRecordDefinitions(records map[int]bool, label string, repo
 				return "", err
 			}
 		}
-		if _, err := classifier.Classify(structure.layoutType); err != nil {
-			return "", fmt.Errorf("%s could not classify %s: %w", label, name, err)
+		if classifier != nil {
+			if _, err := classifier.Classify(structure.layoutType); err != nil {
+				return "", fmt.Errorf("%s could not classify %s: %w", label, name, err)
+			}
+		} else if structure.layout.SizeBytes > 16 {
+			// Apple Clang owns call lowering. Only expose the closed flat record ABI.
+			return "", fmt.Errorf("%s requires Apple Silicon records of at most 16 bytes", label)
 		}
 		var declaration strings.Builder
 		if err := e.emitStructDeclaration(&declaration, index); err != nil {

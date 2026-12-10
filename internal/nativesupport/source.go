@@ -28,9 +28,17 @@ type provider struct {
 }
 
 var providers = map[target.ID]provider{
-	target.X8664WindowsMSVC: {cstdlib.WindowsMSVCSourceForSymbols, cstdlib.WindowsMSVCVectorStorageSource, cruntime.WindowsRunSource},
-	target.X8664LinuxGNU:    {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
-	target.AArch64LinuxGNU:  {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
+	target.X8664WindowsMSVC:   {cstdlib.WindowsMSVCSourceForSymbols, cstdlib.WindowsMSVCVectorStorageSource, cruntime.WindowsRunSource},
+	target.X8664LinuxGNU:      {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
+	target.AArch64LinuxGNU:    {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
+	target.AArch64AppleDarwin: {appleSiliconSupport, nil, cruntime.POSIXRunSource},
+}
+
+func appleSiliconSupport(symbols []string) (string, error) {
+	if len(symbols) != 0 {
+		return "", fmt.Errorf("foreign calls are unavailable in the Apple Silicon preview")
+	}
+	return "", nil
 }
 
 const windowsRuntimeHeaderOptions = `#ifndef NOGDI
@@ -67,7 +75,7 @@ func Source(id target.ID, symbols []string, options Options) (string, error) {
 			return "", err
 		}
 	}
-	if options.SDKStorage {
+	if options.SDKStorage && selected.storage != nil {
 		var err error
 		standard, vector, err = splitVectorRuntimeSymbols(standard)
 		if err != nil {

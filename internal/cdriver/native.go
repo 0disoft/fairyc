@@ -31,6 +31,10 @@ type nativeAdapter struct {
 }
 
 var nativeAdapters = map[target.ID]nativeAdapter{
+	target.AArch64AppleDarwin: {
+		description: NativeTarget{ID: target.AArch64AppleDarwin, Platform: "Apple Silicon", Compilers: []string{"clang"}, ResultLabel: "status", RunInWorkspace: true, EmissionLabel: "Apple Silicon workspace", ForbiddenExecutableSuffix: ".exe"},
+		resolve:     resolveAppleSilicon,
+	},
 	target.X8664WindowsMSVC: {
 		description: NativeTarget{ID: target.X8664WindowsMSVC, Platform: "Windows", ExecutableSuffix: ".exe", ResultLabel: "result", EmissionLabel: "Windows target"},
 		resolve:     resolveWindowsNative,
@@ -137,6 +141,8 @@ func InspectNativeToolchain(id target.ID, compiler string) (NativeToolchainInfo,
 			Target: id, Compiler: toolchain.toolchain.Name, Version: toolchain.toolchain.Version,
 			Libc: toolchain.toolchain.Libc,
 		}, nil
+	case appleSiliconToolchain:
+		return NativeToolchainInfo{Target: id, Compiler: toolchain.toolchain.Name, Version: toolchain.toolchain.Version}, nil
 	default:
 		return NativeToolchainInfo{}, fmt.Errorf("unknown native toolchain for %q", id)
 	}

@@ -2,7 +2,6 @@ package cdriver
 
 import (
 	"bytes"
-	"context"
 	"debug/elf"
 	"fmt"
 	"os"
@@ -64,11 +63,11 @@ func BuildVerifiedCABISharedLibrary(profile Profile, library cbackend.CABILibrar
 		return nil, loader, err
 	}
 	name := CABISharedLibraryName(library.ArchiveStem())
-	if err := runSharedLibraryStep(control, "compile", compiler, directory, "exports.c",
+	if err := runNativeBuildStep(control, "compile", compiler, directory, "exports.c",
 		"-std=c11", "-Wall", "-Wextra", "-Werror", profile.optimizationFlag, "-fPIC", "-c", "exports.c", "-o", "exports.o"); err != nil {
 		return nil, loader, err
 	}
-	if err := runSharedLibraryStep(control, "link", compiler, directory, name,
+	if err := runNativeBuildStep(control, "link", compiler, directory, name,
 		"-shared", "-Wl,-z,defs,-z,text,--version-script=exports.map,-soname,"+name, "exports.o", "-o", name); err != nil {
 		return nil, loader, err
 	}
@@ -78,16 +77,6 @@ func BuildVerifiedCABISharedLibrary(profile Profile, library cbackend.CABILibrar
 	}
 	loader, err = VerifyCABISharedLibrary(image, name, library.ExportedSymbols)
 	return image, loader, err
-}
-
-func runSharedLibraryStep(control NativeBuildControl, stage, compiler, directory, input string, args ...string) error {
-	limit := control.CompileTimeout
-	if stage == "link" {
-		limit = control.LinkTimeout
-	}
-	ctx, cancel := context.WithTimeout(control.context(), buildTimeout(limit, commandTimeout))
-	defer cancel()
-	return buildStep(stage, input, directory, runNativePartitionCommand(ctx, stage, compiler, directory, nil, args...))
 }
 
 var sharedCExport = regexp.MustCompile(`^fairy_[A-Za-z0-9_]+$`)

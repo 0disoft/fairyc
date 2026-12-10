@@ -6,7 +6,7 @@
   "required": ["schema", "target", "profile", "artifact", "toolchain", "lockSha256", "sdk", "nativeInputs"],
   "properties": {
     "schema": {"const": "fairyc.workspace-build-receipt/v1"},
-    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu", "aarch64-linux-gnu"]},
+    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-apple-darwin"]},
     "profile": {"enum": ["development", "release"]},
     "artifact": {"$ref": "#/$defs/file"},
     "lockSha256": {"$ref": "#/$defs/sha256"},

@@ -91,7 +91,7 @@ func emissionTarget(profile Profile) (target.Spec, error) {
 	// Source naming does not change the accepted target/dialect/instrumentation set.
 	profile.PackageTrapSources = false
 	if profile != Stage0Profile() && profile != Stage0WindowsMSVCProfile() && profile != Stage0DropTraceProfile() &&
-		profile != Stage0WindowsMSVCDropTraceProfile() && profile != ARM64PreviewProfile() {
+		profile != Stage0WindowsMSVCDropTraceProfile() && profile != ARM64PreviewProfile() && profile != AppleSiliconPreviewProfile() {
 		return target.Spec{}, fmt.Errorf("unsupported C emission profile target=%q dialect=%q instrumentation=%q", profile.Target, profile.Dialect, profile.Instrumentation)
 	}
 	spec, found := target.Lookup(profile.Target)

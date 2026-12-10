@@ -333,7 +333,7 @@ func runWorkspaceTarget(arguments []string, sourceRoot string, stdout, stderr io
 	}
 	support, _ := target.LookupNativeSupport(options.targetID)
 	if support.OptIn && support.Host != (target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}) {
-		return buildFailure(stderr, fmt.Errorf("ARM64 preview execution requires linux/arm64"))
+		return buildFailure(stderr, fmt.Errorf("ARM64 preview execution requires %s/%s", support.Host.OS, support.Host.Arch))
 	}
 	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{runTrapReceipt: true}, stderr)
 	if code != ExitSuccess {
@@ -417,7 +417,8 @@ func parseWorkspaceTargetOptions(command string, arguments []string, requireOutp
 	if err := validateFlagRules(
 		flagRule{Invalid: selectCompiler && !seen["--cc"], Message: fmt.Sprintf("experimental %s with %s target requires %s", command, native.Platform, compilerFlags)},
 		flagRule{Invalid: options.targetID == target.AArch64LinuxGNU && options.compilerName != "gcc", Message: "ARM64 preview requires --cc gcc"},
-		flagRule{Invalid: options.json && (options.targetID != target.AArch64LinuxGNU || !options.locked), Message: "experimental build-workspace --json requires the ARM64 preview target and --locked"},
+		flagRule{Invalid: options.targetID == target.AArch64AppleDarwin && options.compilerName != "clang", Message: "Apple Silicon preview requires --cc clang"},
+		flagRule{Invalid: options.json && (!options.locked || (options.targetID != target.AArch64LinuxGNU && options.targetID != target.AArch64AppleDarwin)), Message: "experimental build-workspace --json requires the ARM64 preview target and --locked"},
 		flagRule{Invalid: native.ForbiddenExecutableSuffix != "" && strings.HasSuffix(output, native.ForbiddenExecutableSuffix), Message: fmt.Sprintf("experimental build-workspace %s output must not end with %s", native.Platform, native.ForbiddenExecutableSuffix)},
 		flagRule{Invalid: !selectCompiler && seen["--cc"], Message: fmt.Sprintf("experimental %s %s target does not accept --cc", command, native.Platform)},
 		flagRule{Invalid: requireOutput && native.ExecutableSuffix != "" && !strings.HasSuffix(output, native.ExecutableSuffix), Message: fmt.Sprintf("experimental build-workspace %s output must end with %s", native.Platform, native.ExecutableSuffix)},
@@ -526,6 +527,12 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 			return workspaceTargetOptions{}, err
 		}
 		options.linux = application
+	case target.AArch64AppleDarwin:
+		for _, config := range []string{linuxbuild.FileName, windowsbuild.FileName} {
+			if _, err := os.Lstat(filepath.Join(sourceRoot, config)); !os.IsNotExist(err) {
+				return workspaceTargetOptions{}, fmt.Errorf("Apple Silicon preview supports generated C inputs only and cannot use %s", config)
+			}
+		}
 	case target.AArch64LinuxGNU:
 		if _, err := os.Lstat(filepath.Join(sourceRoot, linuxbuild.FileName)); err == nil || !os.IsNotExist(err) {
 			return workspaceTargetOptions{}, fmt.Errorf("ARM64 preview supports generated C inputs only and cannot use %s", linuxbuild.FileName)

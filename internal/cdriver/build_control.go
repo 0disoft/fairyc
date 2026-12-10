@@ -76,3 +76,13 @@ func buildStep(step, unit, directory string, err error) error {
 func buildInterrupted(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
 }
+
+func runNativeBuildStep(control NativeBuildControl, stage, compiler, directory, input string, args ...string) error {
+	limit := control.CompileTimeout
+	if stage == "link" {
+		limit = control.LinkTimeout
+	}
+	ctx, cancel := context.WithTimeout(control.context(), buildTimeout(limit, commandTimeout))
+	defer cancel()
+	return buildStep(stage, input, directory, runNativePartitionCommand(ctx, stage, compiler, directory, nil, args...))
+}

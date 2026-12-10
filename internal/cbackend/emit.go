@@ -34,7 +34,7 @@ func emitContext(ctx context.Context, program mir.Program, entry string, profile
 // EmitCXX23 emits a private C++23 application unit from the admitted MIR subset.
 // The profile supplies the existing executable target and data layout.
 func EmitCXX23(program mir.Program, entry string, profile Profile, storageTransfers bool) (Unit, error) {
-	if profile.Target == target.AArch64LinuxGNU {
+	if profile.Target == target.AArch64LinuxGNU || profile.Target == target.AArch64AppleDarwin {
 		return Unit{}, fmt.Errorf("ARM64 preview supports C11 emission")
 	}
 	if profile.Instrumentation != "" {

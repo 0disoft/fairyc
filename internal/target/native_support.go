@@ -24,6 +24,7 @@ type targetProfile struct {
 
 // Keep this inventory in canonical target ID order.
 var profiles = [...]targetProfile{
+	{spec: &aarch64AppleDarwinSpec, goArch: "arm64", optIn: true},
 	{spec: &aarch64LinuxGNUSpec, goArch: "arm64", optIn: true, cross: Host{OS: "linux", Arch: "amd64"}},
 	{spec: &x8664LinuxGNUSpec, goArch: "amd64"},
 	{spec: &x8664WindowsMSVCSpec, goArch: "amd64"},

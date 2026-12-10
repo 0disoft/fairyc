@@ -1,14 +1,9 @@
 package cdriver
 
 import (
-	"context"
 	"debug/elf"
-	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -67,73 +62,14 @@ func ExecuteLinuxTargetWithOptions(artifact Artifact, options LinuxExecutionOpti
 			return LinuxHostOutcome{}, err
 		}
 	}
-	temporaryRoot, err := os.MkdirTemp("", "fairyc-linux-run-")
+	outcome, err := executePOSIXNative(artifact.Bytes, options.Input, options.Arguments, options.WorkingDirectory, options.Timeout, "Linux", waitOwnedLinuxProcess)
 	if err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("create Linux execution temp root: %w", err)
+		return LinuxHostOutcome{}, err
 	}
-	defer os.RemoveAll(temporaryRoot)
-	executablePath := filepath.Join(temporaryRoot, "program")
-	if err := os.WriteFile(executablePath, artifact.Bytes, 0o700); err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("materialize Linux executable: %w", err)
-	}
-	receiptRead, receiptWrite, err := os.Pipe()
-	if err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("create Linux trap channel: %w", err)
-	}
-	defer receiptRead.Close()
-	defer receiptWrite.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), options.Timeout)
-	defer cancel()
-	command := exec.CommandContext(ctx, executablePath, options.Arguments...)
-	configureToolCancellation(command)
-	command.Dir = temporaryRoot
-	if options.WorkingDirectory != "" {
-		command.Dir = options.WorkingDirectory
-	}
-	command.Stdin = options.Input
-	command.WaitDelay = time.Second
-	command.ExtraFiles = []*os.File{receiptWrite}
-	output := newBoundedProcessOutput(maxProcessOutput)
-	command.Stdout = output.stdoutWriter()
-	command.Stderr = output.stderrWriter()
-	if err := command.Start(); err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("start Linux executable: %w", err)
-	}
-	if err := receiptWrite.Close(); err != nil {
-		cancelErr := command.Cancel()
-		waitErr := command.Wait()
-		return LinuxHostOutcome{}, errors.Join(fmt.Errorf("close parent trap channel: %w", err), cancelErr, waitErr)
-	}
-	runErr, cleanupErr := waitOwnedLinuxProcess(command)
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return LinuxHostOutcome{}, fmt.Errorf("Linux executable exceeded %s: %w", options.Timeout, errors.Join(ctx.Err(), cleanupErr))
-	}
-	if cleanupErr != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("clean up owned Linux process group: %w", cleanupErr)
-	}
-	stdout, stderr, truncated := output.values()
-	if truncated {
-		return LinuxHostOutcome{}, fmt.Errorf("Linux executable exceeded %d output bytes", maxProcessOutput)
-	}
-	exitCode := 0
-	if runErr != nil {
-		var exitError *exec.ExitError
-		if !errors.As(runErr, &exitError) || exitError.ExitCode() < 0 {
-			return LinuxHostOutcome{}, fmt.Errorf("execute Linux artifact: %w", runErr)
-		}
-		exitCode = exitError.ExitCode()
-	}
-	if err := receiptRead.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("bound Linux trap channel: %w", err)
-	}
-	receipt, err := io.ReadAll(io.LimitReader(receiptRead, maxTrapControlBytes+1))
-	if err != nil {
-		return LinuxHostOutcome{}, fmt.Errorf("read Linux trap channel: %w", err)
-	}
-	category, location, err := decodeTrapControl(int32(exitCode), string(receipt))
+	category, location, err := decodeTrapControl(outcome.ExitCode, outcome.TrapControl)
 	if err != nil {
 		return LinuxHostOutcome{}, fmt.Errorf("Linux executable produced invalid trap control data: %w", err)
 	}
-	return LinuxHostOutcome{ExitCode: int32(exitCode), Stdout: stdout, Stderr: stderr,
-		TrapCategory: category, TrapLocation: location, TrapControl: string(receipt)}, nil
+	return LinuxHostOutcome{ExitCode: outcome.ExitCode, Stdout: outcome.Stdout, Stderr: outcome.Stderr,
+		TrapCategory: category, TrapLocation: location, TrapControl: outcome.TrapControl}, nil
 }

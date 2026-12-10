@@ -19,7 +19,7 @@ func CABIArchiveName(id target.ID, stem string) (string, bool) {
 	switch id {
 	case target.X8664WindowsMSVC:
 		return stem + ".lib", true
-	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
+	case target.X8664LinuxGNU, target.AArch64LinuxGNU, target.AArch64AppleDarwin:
 		return "lib" + stem + ".a", true
 	default:
 		return "", false
@@ -63,6 +63,12 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return "", nil, fmt.Errorf("unsupported C library target %q", id)
 	}
 	switch tc := toolchain.(type) {
+	case appleSiliconToolchain:
+		archive, err := tc.archive(profile, library, directory, name)
+		if err != nil {
+			return "", nil, err
+		}
+		return name, archive, nil
 	case linuxNativeToolchain:
 		arName := "ar"
 		if id == target.AArch64LinuxGNU && runtime.GOARCH == "amd64" {

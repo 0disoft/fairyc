@@ -21,6 +21,8 @@ func VerifyCABILibraryArchive(id target.ID, archive []byte, expected []string) e
 	switch id {
 	case target.X8664LinuxGNU, target.AArch64LinuxGNU:
 		return verifyLinuxCABIArchive(id, archive, nil, expected)
+	case target.AArch64AppleDarwin:
+		return verifyAppleSiliconArchive(archive, nil, expected)
 	case target.X8664WindowsMSVC:
 		report, err := pecoff.InspectArchive(archive)
 		if err != nil {

@@ -89,7 +89,7 @@ func (report LibraryInterface) validate() error {
 	if report.Schema != LibraryInterfaceSchema {
 		return fmt.Errorf("unsupported C library interface schema %q", report.Schema)
 	}
-	arm64 := report.Target == target.AArch64LinuxGNU
+	arm64 := report.Target == target.AArch64LinuxGNU || report.Target == target.AArch64AppleDarwin
 	if report.Target != target.X8664LinuxGNU && report.Target != target.X8664WindowsMSVC && !arm64 {
 		return fmt.Errorf("unsupported C library interface target %q", report.Target)
 	}
