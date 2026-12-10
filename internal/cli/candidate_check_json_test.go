@@ -100,6 +100,13 @@ func proveCandidateCheckJSONParity(t *testing.T, executable string) {
 		compare(t, candidate, reference, ExitSourceDiagnostics, "--locked", "--json")
 	})
 
+	t.Run("bare return in non-void function", func(t *testing.T) {
+		candidate, reference := pair(t, "module main;\r\nfn i32 main() { /* 😀 */ return; }\r\n")
+		compare(t, candidate, reference, ExitSourceDiagnostics, "--json")
+		compareLocks(t, candidate, reference)
+		compare(t, candidate, reference, ExitSourceDiagnostics, "--locked", "--json")
+	})
+
 	t.Run("invocation and uncovered diagnostics", func(t *testing.T) {
 		root := writeWorkspaceSessionFixture(t, "module main;\nfn i32 main() { return missing; }\n")
 		for _, options := range [][]string{{"--json", "--json"}, {"--json", "--locked", "--locked"}, {"--json", "src/main.fy"}, {"--json", "--cache"}} {

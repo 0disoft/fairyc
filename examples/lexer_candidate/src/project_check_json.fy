@@ -89,16 +89,21 @@ fn bool semantic_failure(ref check::Error e, ref mut bytes::Buffer out) {
     }
     let parsed = input::source(sources, problem.module_index);
     var usize index = 1;
-    var bool return_value = false;
+    var bool return_mismatch = false;
     while (index <= syntax::statement_count(parsed)) {
         let statement = syntax::statement_at(parsed, index);
-        if (statement.kind == 3 && statement.expression != 0) {
-            let value = syntax::expression_at(parsed, statement.expression);
-            if (value.start == problem.start && value.end == problem.end) { return_value = true; break; }
+        if (statement.kind == 3) {
+            if (statement.expression != 0) {
+                let value = syntax::expression_at(parsed, statement.expression);
+                return_mismatch = value.start == problem.start && value.end == problem.end;
+            } else {
+                return_mismatch = problem.code == 1009 && statement.start == problem.start && statement.end == problem.end;
+            }
+            if (return_mismatch) { break; }
         }
         index += 1;
     }
-    if (!return_value) { return false; }
+    if (!return_mismatch) { return false; }
     index = 1;
     while (index < syntax::declaration_count(parsed)) {
         let declaration = syntax::declaration_at(parsed, index);
