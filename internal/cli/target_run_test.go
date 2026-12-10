@@ -12,7 +12,7 @@ import (
 
 func TestParseTargetRunOptionsRequiresClosedWindowsProfile(t *testing.T) {
 	t.Parallel()
-	options, err := parseTargetRunOptions([]string{
+	options, err := parseExplicitTargetOptions("run-target", []string{
 		"main.fy", "--source", "helper.fy", "--profile", "optimized", "--target", string(target.X8664WindowsMSVC),
 	})
 	if err != nil {
@@ -35,8 +35,8 @@ func TestParseTargetRunOptionsRequiresClosedWindowsProfile(t *testing.T) {
 		{[]string{"main.fy", "--target", string(target.X8664WindowsMSVC), "--target", string(target.X8664WindowsMSVC), "--profile", "low"}, "more than once"},
 		{[]string{"main.fy", "--source", "--profile", "low"}, "requires a value for --source"},
 	} {
-		if _, err := parseTargetRunOptions(test.arguments); err == nil || !strings.Contains(err.Error(), test.contains) {
-			t.Errorf("parseTargetRunOptions(%q) error = %v; want containing %q", test.arguments, err, test.contains)
+		if _, err := parseExplicitTargetOptions("run-target", test.arguments); err == nil || !strings.Contains(err.Error(), test.contains) {
+			t.Errorf("run-target %q error = %v; want containing %q", test.arguments, err, test.contains)
 		}
 	}
 	overLimit := []string{"main.fy"}
@@ -44,7 +44,7 @@ func TestParseTargetRunOptionsRequiresClosedWindowsProfile(t *testing.T) {
 		overLimit = append(overLimit, "--source", fmt.Sprintf("module-%d.fy", index))
 	}
 	overLimit = append(overLimit, "--target", string(target.X8664WindowsMSVC), "--profile", "low")
-	if _, err := parseTargetRunOptions(overLimit); err == nil || !strings.Contains(err.Error(), "accepts at most 64 source files") {
+	if _, err := parseExplicitTargetOptions("run-target", overLimit); err == nil || !strings.Contains(err.Error(), "accepts at most 64 source files") {
 		t.Fatalf("over-limit source error = %v", err)
 	}
 }

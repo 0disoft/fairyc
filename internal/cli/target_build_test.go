@@ -12,7 +12,7 @@ import (
 
 func TestParseTargetBuildOptionsRequiresClosedWindowsProfile(t *testing.T) {
 	t.Parallel()
-	options, err := parseTargetBuildOptions([]string{
+	options, err := parseExplicitTargetOptions("build-target", []string{
 		"main.fy", "--source", "helper.fy", "--output", "build/fairy.exe", "--profile", "optimized", "--target", string(target.X8664WindowsMSVC),
 	})
 	if err != nil {
@@ -37,8 +37,8 @@ func TestParseTargetBuildOptionsRequiresClosedWindowsProfile(t *testing.T) {
 		{[]string{"main.fy", "--target", string(target.X8664WindowsMSVC), "--profile", "low", "--output", "build/main.exe", "--force", "yes"}, "does not accept"},
 		{[]string{"main.fy", "--source", "--profile", "low"}, "requires a value for --source"},
 	} {
-		if _, err := parseTargetBuildOptions(test.arguments); err == nil || !strings.Contains(err.Error(), test.contains) {
-			t.Errorf("parseTargetBuildOptions(%q) error = %v; want containing %q", test.arguments, err, test.contains)
+		if _, err := parseExplicitTargetOptions("build-target", test.arguments); err == nil || !strings.Contains(err.Error(), test.contains) {
+			t.Errorf("build-target %q error = %v; want containing %q", test.arguments, err, test.contains)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
@@ -14,16 +13,8 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-type targetBuildOptions struct {
-	source            string
-	additionalSources []string
-	targetID          target.ID
-	profile           cdriver.Profile
-	output            string
-}
-
 func runTargetBuild(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	options, err := parseTargetBuildOptions(arguments)
+	options, err := parseExplicitTargetOptions("build-target", arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
@@ -112,59 +103,6 @@ func compileWindowsProgramPolicy(program mir.Program, entryName string, targetID
 		return cdriver.WindowsHostArtifact{}, buildFailure(stderr, fmt.Errorf("inspect Windows target unwind data: %w", err))
 	}
 	return artifact, ExitSuccess
-}
-
-func parseTargetBuildOptions(arguments []string) (targetBuildOptions, error) {
-	if len(arguments) == 0 {
-		return targetBuildOptions{}, fmt.Errorf("experimental command \"build-target\" expects one entry source file and explicit --target, --profile, and --output values")
-	}
-	options := targetBuildOptions{source: arguments[0]}
-	if options.source == "" || strings.HasPrefix(options.source, "-") {
-		return targetBuildOptions{}, fmt.Errorf("experimental command \"build-target\" expects the source file before its flags")
-	}
-	_, err := parseCommandFlags(arguments[1:], flagSchema{Command: "build-target", Experimental: true,
-		Flags: []flagDefinition{
-			{Name: "--source", Kind: flagSlice},
-			{Name: "--target", Kind: flagScalar},
-			{Name: "--profile", Kind: flagScalar},
-			{Name: "--output", Kind: flagScalar},
-		}, Required: []string{"--target", "--profile", "--output"}}, func(flag, value string) error {
-		switch flag {
-		case "--source":
-			if err := appendProgramSource("build-target", &options.additionalSources, value); err != nil {
-				return err
-			}
-		case "--target":
-			if target.ID(value) != target.X8664WindowsMSVC {
-				return fmt.Errorf("experimental build-target currently requires --target %s", target.X8664WindowsMSVC)
-			}
-			options.targetID = target.X8664WindowsMSVC
-		case "--profile":
-			switch value {
-			case cdriver.LowProfile.Name:
-				options.profile = cdriver.LowProfile
-			case cdriver.OptimizedProfile.Name:
-				options.profile = cdriver.OptimizedProfile
-			default:
-				return fmt.Errorf("experimental command \"build-target\" requires --profile low or --profile optimized")
-			}
-		case "--output":
-			normalized, err := validateBuildOutput(value)
-			if err != nil {
-				return err
-			}
-			if !strings.HasSuffix(strings.ToLower(normalized), ".exe") {
-				return fmt.Errorf("experimental build-target Windows output must end with .exe")
-			}
-			options.output = normalized
-		}
-		return nil
-	})
-	if err != nil {
-		return targetBuildOptions{}, err
-	}
-
-	return options, nil
 }
 
 func validateWindowsTargetUnit(unit cbackend.Unit) error {

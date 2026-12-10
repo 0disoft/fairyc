@@ -7,7 +7,7 @@ import (
 )
 
 func execTarget(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	options, err := parseTargetExecutionOptions("exec-target", arguments)
+	options, err := parseExplicitTargetOptions("exec-target", arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
