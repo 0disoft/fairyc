@@ -61,7 +61,14 @@ func publishBuildArtifactWithOptions(sourceRoot, relativePath string, contents [
 		return err
 	}
 	ctx := policy.Context
-	defer func() { err = errors.Join(err, ctx.Err(), context.Cause(ctx)) }()
+	published := false
+	defer func() {
+		cancellation := errors.Join(ctx.Err(), context.Cause(ctx))
+		if cancellation != nil && published {
+			cancellation = fmt.Errorf("output %q was published before cancellation: %w", relativePath, cancellation)
+		}
+		err = errors.Join(err, cancellation)
+	}()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -128,6 +135,7 @@ func publishBuildArtifactWithOptions(sourceRoot, relativePath string, contents [
 		}
 		return fmt.Errorf("promote build output %q: %w", relativePath, err)
 	}
+	published = true
 	if replace {
 		stagingExists = false
 		return nil

@@ -198,6 +198,9 @@ func TestBuildPublicationCancellationBeforeAndAfterCommit(t *testing.T) {
 				if !errors.Is(err, context.Canceled) || !errors.Is(err, cause) {
 					t.Fatalf("cancellation cause lost: %v", err)
 				}
+				if strings.Contains(err.Error(), `output "build/app.exe" was published`) != afterCommit {
+					t.Fatalf("cancellation reported the wrong publication state: %v", err)
+				}
 				if staged == nil {
 					t.Fatal("staging file was never created")
 				}
