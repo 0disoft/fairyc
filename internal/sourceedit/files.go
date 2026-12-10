@@ -163,7 +163,14 @@ func (p *Plan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 	if err := root.Mkdir(editLock, 0700); err != nil {
 		return fmt.Errorf("exclusive edit lock unavailable: %w", err)
 	}
-	defer func() { err = errors.Join(err, root.Remove(editLock)) }()
+	defer func() {
+		if cleanupErr := root.Remove(editLock); cleanupErr != nil {
+			if p.Report.Applied {
+				cleanupErr = fmt.Errorf("edit published before cleanup failed: %w", cleanupErr)
+			}
+			err = errors.Join(err, cleanupErr)
+		}
+	}()
 	w, err := workspaceloader.LoadContext(ctx, p.root)
 	if err != nil {
 		return err

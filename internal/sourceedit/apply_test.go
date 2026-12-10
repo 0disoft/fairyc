@@ -154,6 +154,23 @@ func TestApplyCommitAndCancellationBoundaries(t *testing.T) {
 	}
 }
 
+func TestApplyReportsPublishedEditWhenLockCleanupFails(t *testing.T) {
+	plan := editApplyFixture(t)
+	const blocker = editLock + "/hold"
+	err := plan.ApplyWithOptions(ApplyOptions{Rename: func(root *os.Root, from, to string) error {
+		if err := root.WriteFile(blocker, []byte("hold"), 0o600); err != nil {
+			return err
+		}
+		return root.Rename(from, to)
+	}})
+	var pathErr *os.PathError
+	if !plan.Report.Applied || !errors.As(err, &pathErr) || !strings.Contains(err.Error(), "edit published before cleanup failed") {
+		t.Fatalf("cleanup failure = %v, applied = %v", err, plan.Report.Applied)
+	}
+	assertEditFile(t, plan.root, plan.path, plan.after)
+	assertEditFile(t, plan.root, blocker, []byte("hold"))
+}
+
 func TestEditStageWriteFailures(t *testing.T) {
 	for _, phase := range []string{"write", "chmod", "sync", "close", "cancel write", "short write"} {
 		t.Run(phase, func(t *testing.T) {
