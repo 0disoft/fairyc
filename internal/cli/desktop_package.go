@@ -2,27 +2,16 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"path/filepath"
 	"runtime"
 
 	"github.com/0disoft/fairyc/internal/desktopapp"
 )
 
-type desktopPackageReport = desktopapp.Report
-type desktopPython = desktopapp.Python
-
-func desktopDeclared(root string) (bool, error)         { return desktopapp.Declared(root) }
-func desktopHelper(root, script string) (string, error) { return desktopapp.Helper(root, script) }
-func findDesktopPython() (desktopPython, error)         { return desktopapp.FindPython() }
-func runDesktopHelper(python desktopPython, root, script string, args ...string) ([]byte, error) {
-	return desktopapp.RunHelper(python, root, script, args...)
-}
-func prepareDesktopBuild(root string) error { return desktopapp.PrepareBuild(root) }
-func parseDesktopPackageReport(data []byte, root string) (desktopPackageReport, error) {
-	return desktopapp.ParseReport(data, root)
-}
+func desktopDeclared(root string) (bool, error) { return desktopapp.Declared(root) }
+func prepareDesktopBuild(root string) error     { return desktopapp.PrepareBuild(root) }
 
 func runStablePackage(arguments []string, root string, stdout, stderr io.Writer) int {
 	seen, err := parseCommandFlags(arguments, flagSchema{Command: "package", Flags: []flagDefinition{{Name: "--locked", Kind: flagSwitch}, {Name: "--json", Kind: flagSwitch}}}, func(string, string) error { return nil })
@@ -39,11 +28,12 @@ func runStablePackage(arguments []string, root string, stdout, stderr io.Writer)
 	if !declared {
 		return invocationError(stderr, "package requires a Win32 desktop project with app.toml and fairy.windows.json")
 	}
-	if _, err = desktopHelper(root, "package_release.py"); err != nil {
-		return desktopPackageFailure(stderr, "package_release.py is missing or outside the project", ExitPackageFailure)
-	}
-	python, err := findDesktopPython()
+	packager, err := desktopapp.SelectPackager(root)
 	if err != nil {
+		var config *desktopapp.PackagingConfigError
+		if errors.As(err, &config) {
+			return desktopPackageFailure(stderr, err.Error(), ExitPackageFailure)
+		}
 		return desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
 	}
 	buildArgs := []string{"--release"}
@@ -54,15 +44,7 @@ func runStablePackage(arguments []string, root string, stdout, stderr io.Writer)
 	if code != ExitSuccess {
 		return code
 	}
-	absolute, err := filepath.Abs(root)
-	if err != nil {
-		return internalError(stderr)
-	}
-	data, err := runDesktopHelper(python, root, "package_release.py", "--exe", filepath.Join(absolute, filepath.FromSlash(executable)), "--output", filepath.Join(absolute, "dist"))
-	if err != nil {
-		return desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
-	}
-	report, err := parseDesktopPackageReport(data, root)
+	report, err := packager.Package(executable)
 	if err != nil {
 		return desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
 	}

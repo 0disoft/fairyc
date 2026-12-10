@@ -155,7 +155,7 @@ func ParseReportWithOptions(data []byte, root string, options ...ReportReadOptio
 	if size > maxReportArchiveBytes || size != result.ZipBytes || !bytes.Equal(hash.Sum(actual[:0]), digest) {
 		return Report{}, errors.New("packaged archive checksum mismatch")
 	}
-	return Report{Schema: "fairyc.package-report/v1", Archive: "dist/" + relative, SHA256: result.ZipSHA256, ExeBytes: result.ExeBytes, ZipBytes: result.ZipBytes}, nil
+	return Report{Schema: packageReportSchema, Archive: "dist/" + relative, SHA256: result.ZipSHA256, ExeBytes: result.ExeBytes, ZipBytes: result.ZipBytes}, nil
 }
 
 func packagingArchiveName(root, archive string) (string, bool) {

@@ -125,6 +125,18 @@ func PrepareBuild(root string) error {
 	if err != nil || !declared {
 		return err
 	}
+	workspace, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer workspace.Close()
+	builtin, err := builtinTools(workspace)
+	if err != nil {
+		return err
+	}
+	if builtin {
+		return prepareBuiltinResources(workspace)
+	}
 	python, err := FindPython()
 	if err != nil {
 		return err

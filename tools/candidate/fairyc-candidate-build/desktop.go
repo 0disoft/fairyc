@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,8 +14,8 @@ import (
 	"github.com/0disoft/fairyc/internal/projectscaffold"
 )
 
-// This sidecar only extracts assets and runs project-owned resource/archive
-// tools. Fairy source analysis and release C generation stay in the candidate.
+// This sidecar extracts assets and handles resource/archive preparation.
+// Fairy source analysis and release C generation stay in the candidate.
 func desktopError(stderr io.Writer, message string, code int) int {
 	if _, err := fmt.Fprintf(stderr, "fairyc: %s\n", message); err != nil {
 		return 4
@@ -22,22 +23,23 @@ func desktopError(stderr io.Writer, message string, code int) int {
 	return code
 }
 
-func desktopReady(root string, stderr io.Writer) (desktopapp.Python, int) {
+func desktopReady(root string, stderr io.Writer) (desktopapp.Packager, int) {
 	declared, err := desktopapp.Declared(root)
 	if err != nil {
-		return desktopapp.Python{}, desktopError(stderr, "invalid app.toml/fairy.windows.json", 7)
+		return desktopapp.Packager{}, desktopError(stderr, "invalid app.toml/fairy.windows.json", 7)
 	}
 	if !declared {
-		return desktopapp.Python{}, desktopError(stderr, "package requires a Win32 desktop project with app.toml and fairy.windows.json", 2)
+		return desktopapp.Packager{}, desktopError(stderr, "package requires a Win32 desktop project with app.toml and fairy.windows.json", 2)
 	}
-	if _, err := desktopapp.Helper(root, "package_release.py"); err != nil {
-		return desktopapp.Python{}, desktopError(stderr, "package_release.py is missing or outside the project", 7)
-	}
-	python, err := desktopapp.FindPython()
+	packager, err := desktopapp.SelectPackager(root)
 	if err != nil {
-		return python, desktopError(stderr, err.Error(), 6)
+		var config *desktopapp.PackagingConfigError
+		if errors.As(err, &config) {
+			return packager, desktopError(stderr, err.Error(), 7)
+		}
+		return packager, desktopError(stderr, err.Error(), 6)
 	}
-	return python, 0
+	return packager, 0
 }
 
 func runDesktop(args []string, root string, stdout, stderr io.Writer) int {
@@ -76,17 +78,17 @@ func runDesktop(args []string, root string, stdout, stderr io.Writer) int {
 		if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 			return desktopError(stderr, "package currently supports Windows amd64 desktop projects only", 2)
 		}
-		python, code := desktopReady(root, stderr)
+		packager, code := desktopReady(root, stderr)
 		if code != 0 || args[0] == "validate" {
 			return code
 		}
-		return desktopPackage(root, python, asJSON, stdout, stderr)
+		return desktopPackage(root, packager, asJSON, stdout, stderr)
 	default:
 		return desktopError(stderr, "unknown desktop operation", 2)
 	}
 }
 
-func desktopPackage(root string, python desktopapp.Python, asJSON bool, stdout, stderr io.Writer) int {
+func desktopPackage(root string, packager desktopapp.Packager, asJSON bool, stdout, stderr io.Writer) int {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return 4
@@ -99,11 +101,7 @@ func desktopPackage(root string, python desktopapp.Python, asJSON bool, stdout, 
 	if err != nil {
 		return desktopError(stderr, "invalid package manifest", 7)
 	}
-	data, err = desktopapp.RunHelper(python, root, "package_release.py", "--exe", filepath.Join(root, "build", manifest.Package.Name+".exe"), "--output", filepath.Join(root, "dist"))
-	if err != nil {
-		return desktopError(stderr, err.Error(), 6)
-	}
-	report, err := desktopapp.ParseReport(data, root)
+	report, err := packager.Package(filepath.Join("build", manifest.Package.Name+".exe"))
 	if err != nil {
 		return desktopError(stderr, err.Error(), 6)
 	}

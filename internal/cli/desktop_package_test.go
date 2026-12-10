@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/desktopapp"
 )
 
 func TestStablePackageRejectsArgumentsBeforeFilesystem(t *testing.T) {
@@ -41,14 +43,14 @@ func TestDesktopPackageReportChecksArtifactAndContainment(t *testing.T) {
 		}
 		return data
 	}
-	report, err := parseDesktopPackageReport(encode(), root)
+	report, err := desktopapp.ParseReport(encode(), root)
 	if err != nil || report.Archive != "dist/app.zip" || report.Schema != "fairyc.package-report/v1" {
 		t.Fatal(report, err)
 	}
 	for key, value := range map[string]any{"archive": filepath.Join(root, "escape.zip"), "ok": false, "published": true, "signed": true, "guiLaunched": true, "inputInjected": true, "zipSha256": strings.Repeat("0", 64), "zipBytes": 1} {
 		original, exists := receipt[key]
 		receipt[key] = value
-		if _, err := parseDesktopPackageReport(encode(), root); err == nil {
+		if _, err := desktopapp.ParseReport(encode(), root); err == nil {
 			t.Fatalf("accepted invalid %s", key)
 		}
 		if exists {
@@ -60,7 +62,7 @@ func TestDesktopPackageReportChecksArtifactAndContainment(t *testing.T) {
 }
 func TestDesktopPythonMissingHasActionableDiagnostic(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if _, err := findDesktopPython(); err == nil || !strings.Contains(err.Error(), "Python 3.11+") {
+	if _, err := desktopapp.FindPython(); err == nil || !strings.Contains(err.Error(), "Python 3.11+") {
 		t.Fatalf("missing Python: %v", err)
 	}
 }
