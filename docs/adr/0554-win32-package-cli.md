@@ -5,6 +5,10 @@
 - Extends: ADR 0552 and ADR 0553
 - Command owners: `docs/cli/command-contract.md`, `stable-cli-contract-v0.md`
 
+[ADR 0563](0563-built-in-win32-packaging.md) adds the built-in workflow for
+projects with the desktop tooling marker. This decision describes the
+markerless workflow.
+
 ## Decision
 
 Admit `fairyc package [--locked] [--json]` for Windows amd64 desktop projects.

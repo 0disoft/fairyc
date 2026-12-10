@@ -28,8 +28,9 @@ fairyc build --locked --release
 fairyc package --locked --json
 ```
 
-Only creation is independent of Python/MSVC/Windows SDK. Native app build needs
-Windows x64/MSVC/SDK; Python 3.11+ is used for the resource/packaging scripts.
+Creation works without native build tools. On Windows x64 with MSVC/SDK, the
+compiler-generated project builds and packages through `fairyc.desktop.json`
+without Python. The optional Python scripts require Python 3.11+.
 Edit `app.toml` after creation for custom branding. The default console starter
 is unchanged; `--template console` selects it explicitly. Existing destinations
 are refused. The generated project's files are embedded in `fairyc`, so the
@@ -53,8 +54,8 @@ shared Python package, a snapshot of the existing minimal-example IME transport,
 an editable app configuration, the default multi-resolution icon and license.
 It also bundles `modules/win32_jobs`: copied-buffer async reader/writer transport,
 Fairy job/progress/cancel policy and a pure policy test. The GUI file-read example
-and `--scan FILE [--cancel-after BYTES]` CLI share that controller; packaging runs
-26 app CLI cases including 9 read and 12 save cases. See the generated README for lifecycle,
+and `--scan FILE [--cancel-after BYTES]` CLI share that controller. The standalone
+verifier runs 26 CLI cases including 9 read and 12 save cases. See the generated README for lifecycle,
 retirement bounds and writer commit responsibilities. No Fairy callback runs on
 a foreign worker thread; product chunk processing stays on the Fairy caller.
 It refuses existing destinations and publishes only after settings/resources
@@ -70,6 +71,7 @@ overwrite/invalid-setting rejection without interacting with the desktop:
 ```powershell
 python -B tools/verify_win32_starter.py --compiler C:\tools\fairyc.exe
 python -B tools/verify_win32_cli.py --compiler C:\tools\fairyc.exe
+python -B tools/verify_win32_package_cli.py --compiler C:\tools\fairyc.exe
 ```
 
 No GUI, Narrator, clipboard, mouse, keyboard or monitor automation is run. New
@@ -77,14 +79,14 @@ native UI wiring needs a separate manual check; CLI receipts do not certify it.
 The CLI verifier copies only the compiler to an external temporary directory,
 creates with empty PATH, verifies invalid/existing-target rejection and console
 compatibility, then checks/builds/packages the generated app with normal build
-tools. It runs only the app's CLI and resource inspection.
+tools. The package CLI verifier also tests packaging with no Python or helpers
+available to the compiler, then independently verifies the extracted app.
 Canonical Hash worker snapshots are checked/refreshed using
 `python -B tools/sync_win32_jobs.py --check` / `python -B tools/sync_win32_jobs.py`.
 
-With ADR 0554-capable Go Stage 0 CLI, `fairyc build` prepares desktop resources
-and `fairyc package [--locked] [--json]` builds release and validates the local
-unsigned portable ZIP. Python helpers remain available for older compilers.
-The CLI still requires Python 3.11+ and MSVC/SDK; generated EXEs do not.
+Projects without the marker retain their project-owned Python helpers with
+`fairyc build` and `fairyc package [--locked] [--json]`. That includes projects
+created by the standalone Python generator and older compiler templates.
 
 Shared `modules/win32_ui` sources are copied into generated apps alongside jobs.
 `native_ui.fy` offers reusable control primitives; `window_metrics.fy` supplies

@@ -102,7 +102,7 @@ Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondanc
 ## Interopérabilité C et applications de bureau Windows
 
 - **Interopérabilité C** : importez des fonctions C externes et des callbacks synchrones bornés à l'appel sans capture via `unsafe extern C fn` (voir l'[exemple d'interopérabilité par callback C](examples/c_interop_callback/README.md)), ou exportez des ABI scalaires et de structures pour appelants C avec [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) sur Windows amd64 et Linux GNU amd64 (voir les [vérifications de consommateur C installé](VALIDATION.md#local-release-candidate-checks)).
-- **Applications de bureau Windows** : générez un modèle Win32 autonome avec `fairyc new my-tool --uid example.my-tool --template win32`, puis compilez et vérifiez un ZIP portable avec `fairyc build --release` et `fairyc package --locked --json` (Windows x64 avec MSVC, Windows SDK et Python 3.11+ requis). Voir l'[outillage de bureau Win32](tools/win32_app/README.md), l'[exemple GUI Win32 minimal](examples/win32_minimal/README.md) et les [modules de tâches asynchrones Win32](modules/win32_jobs/README.md).
+- **Applications de bureau Windows** : générez un modèle Win32 autonome avec `fairyc new my-tool --uid example.my-tool --template win32`, puis compilez et vérifiez un ZIP portable avec `fairyc build --release` et `fairyc package --locked --json` (Windows x64 avec MSVC et le SDK Windows). Voir l'[outillage de bureau Win32](tools/win32_app/README.md), l'[exemple GUI Win32 minimal](examples/win32_minimal/README.md) et les [modules de tâches asynchrones Win32](modules/win32_jobs/README.md).
 
 ## Empreinte de compilation
 

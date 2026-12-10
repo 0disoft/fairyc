@@ -102,7 +102,7 @@ fairyc run
 ## C 상호 운용성과 Windows 데스크톱 앱
 
 - **C 상호 운용성**: `unsafe extern C fn`을 사용해 외부 C 함수와 동기식 호출 범위 내 비캡처 콜백을 가져오거나([C 콜백 상호 운용 예제](examples/c_interop_callback/README.md)), Windows amd64 및 Linux GNU amd64에서 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build)으로 스칼라·레코드 ABI를 C 호출자용 정적 라이브러리로 내보낼 수 있습니다([설치된 C 소비자 검사](VALIDATION.md#local-release-candidate-checks) 참고).
-- **Windows 데스크톱 앱**: `fairyc new my-tool --uid example.my-tool --template win32`로 독립형 Win32 시작 템플릿을 생성한 뒤, `fairyc build --release`와 `fairyc package --locked --json`으로 포터블 ZIP을 빌드·검증할 수 있습니다(Windows x64, MSVC, Windows SDK, Python 3.11+ 필요). 자세한 내용은 [Win32 데스크톱 도구](tools/win32_app/README.md), [최소 Win32 GUI 예제](examples/win32_minimal/README.md), [Win32 비동기 작업 모듈](modules/win32_jobs/README.md)을 참고하세요.
+- **Windows 데스크톱 앱**: `fairyc new my-tool --uid example.my-tool --template win32`로 독립형 Win32 시작 템플릿을 생성한 뒤, `fairyc build --release`와 `fairyc package --locked --json`으로 포터블 ZIP을 빌드·검증할 수 있습니다(Windows x64, MSVC, Windows SDK 필요). 자세한 내용은 [Win32 데스크톱 도구](tools/win32_app/README.md), [최소 Win32 GUI 예제](examples/win32_minimal/README.md), [Win32 비동기 작업 모듈](modules/win32_jobs/README.md)을 참고하세요.
 
 ## 빌드 용량
 

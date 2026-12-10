@@ -229,7 +229,7 @@ the project. No absolute parent path or raw operating-system error is part of st
 `--template win32` applies the same identity/containment/no-overwrite/rollback,
 output and exit-code rules. Its embedded snapshot adds a hash-free native
 input/button/result app, pure navigation test, IME guard, Windows build config,
-prepared title/icon/version resources, `app.toml`, standalone Python resource/
+prepared title/icon/version resources, `app.toml`, `fairy.desktop.json`, standalone Python resource/
 packaging/CLI-verification helpers, ignore rules and license. Generation does
 not invoke Python, inspect MSVC/SDK, fetch files or create a GUI. A repository
 checkout is unnecessary. Its initial product/EXE/ZIP names use the validated
@@ -237,7 +237,7 @@ package name, assembly identity uses the UID, and company is blank. Name is
 bounded to 127 ASCII bytes and UID to 255 for resource compatibility. Edit
 `app.toml` after creation for branding; `fairy.toml` owns version/language.
 Creation is host-independent; native app builds require Windows x64 with
-MSVC/Windows SDK, and provided packaging scripts need Python 3.11+. New
+MSVC/Windows SDK. The compiler-generated starter uses built-in packaging. New
 projects own their snapshot; creation never updates an existing app. Canonical
 source files and the deterministic embed refresh command are documented in
 ADR 0553; unit checks reject stale embedded inputs/defaults.
@@ -251,17 +251,19 @@ separately; creation still performs no native I/O job or GUI execution.
 ## Stable Win32 local packaging v1
 
 ADR 0554 admits `fairyc package [--locked] [--json]` in the Go Stage 0 CLI.
-It requires Windows amd64, the exact current root's `app.toml`, Windows-subsystem
-`fairy.windows.json` and its regular contained `package_release.py`. Duplicate,
+It requires Windows amd64 and the current root's `app.toml` and Windows-subsystem
+`fairy.windows.json`. Duplicate,
 unknown or positional flags are rejected before filesystem access. There is no
 output override, signing/upload/version bump, prompt, network or stdin.
 
 A configured desktop `fairyc build` prepares resources from app/manifest settings
-with its contained `prepare_resources.py` before native compilation. Console and
-unconfigured Win32 builds retain the existing path. Python 3.11+ and x64 MSVC/SDK
-are build dependencies; neither is installed automatically. Project-owned Python
-helpers are executable build code. Generated/default helpers use only CLI/resource
-checks; custom helpers are not hostile-code isolated.
+before native compilation. [ADR 0563](../adr/0563-built-in-win32-packaging.md)
+defines the optional root `fairy.desktop.json` marker. The object
+`{"schema":"fairyc.desktop-tools/v1"}` selects built-in tools for build and package.
+Markerless projects use the contained `prepare_resources.py` and
+`package_release.py` with Python 3.11+. Both workflows require x64 MSVC/SDK.
+Console and unconfigured Win32 builds retain their existing path. Project-owned
+helpers are executable build code. Generated helpers run resource and CLI checks.
 
 Each helper retains a three-minute execution deadline and a 65,536-byte cap
 per output stream (the exact cap is accepted; one extra byte fails). Output-pipe
@@ -276,10 +278,17 @@ and cancellation causes for `errors.Is`, without including captured output.
 The pipe bound does not sandbox or guarantee termination of detached descendants
 that outlive an already-exited helper.
 
-Package always builds release, refreshes/verifies the lock according to --locked,
-and calls the existing helper with the built EXE and root/dist. The compiler
-bounds helper streams/time, validates its receipt and verifies the retained
-archive's SHA-256/size/containment before reporting success. Plain stdout is
+Package always builds release and refreshes or verifies the lock according to
+`--locked`. The built-in packager verifies the release PE and its resources
+without starting the app. It builds a ZIP containing the EXE, rendered guide,
+license and member SHA-256 list. It reads back each compressed member to check
+its size, CRC and contents before writing the ZIP and a SHA-256 sidecar to
+`dist/`. ZIP payload is bounded to 32 MiB and the archive to 33 MiB. The
+bundled starter CLI verifier is an optional separate Python command.
+
+The markerless path calls the existing helper with the built EXE and root/dist
+and verifies the retained archive's SHA-256, size and containment from the helper
+receipt before reporting success. Plain stdout is
 `packaged: dist/<archive>.zip (unsigned, release, local only)` plus newline.
 
 Receipt verification retains the project root and opens an ordinary, unlinked
@@ -300,7 +309,7 @@ existing signature and behavior.
 exeBytes, zipBytes, signed=false, published=false. No absolute paths/helper chatter.
 Statuses are 0 success, 2 invocation/unsupported project or host, 3 source,
 4 internal/output, 6 tooling/resource/package validation, 7 workspace/manifest/
-lock or missing packaging helper. Failure emits no success report. A completed
+lock, invalid desktop marker or missing legacy packaging helper. Failure emits no success report. A completed
 build may remain if later packaging fails; ZIP and checksum sidecar replacements
 are not a crash-atomic pair. Output failure cannot undo published local files.
 

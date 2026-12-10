@@ -103,6 +103,9 @@ func TestWin32CreateUsesEmbeddedStandaloneFiles(t *testing.T) {
 	if manifest.Package.Name != spec.Name || manifest.Package.UID != spec.UID || manifest.Package.Version != DefaultVersion {
 		t.Fatal("incorrect generated manifest")
 	}
+	if got := strings.TrimSpace(readScaffoldFile(t, root, "fairy.desktop.json")); got != `{"schema":"fairyc.desktop-tools/v1"}` {
+		t.Fatalf("incorrect desktop tooling marker: %s", got)
+	}
 	for _, name := range []string{"app.toml", "native/app.rc", "README.md"} {
 		text := readScaffoldFile(t, root, name)
 		if strings.Contains(text, "@@") || !strings.Contains(text, spec.Name) {

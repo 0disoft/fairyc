@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "language": "fairyc-language/20",
-  "bundleSha256": "ec27ce21d8a5f13c76ef67f5ba5a45bd501b26606c28a6cd7b8bf2178c07cf3e",
+  "bundleSha256": "172e2bd3b895625a91e6812b1012a7c5d8d8322e7f3bfccf80f4762956319e63",
   "inputs": {
     "examples/win32_hash/native/app.ico": "054792b6ded7801fa1a07391f73c4bf7cfc7b7e65f43b83e8d9b1cffd40ef694",
     "examples/win32_minimal/native/ime.c": "856e17989bbdf3e9c6dfabe6248668e1208121ecde3e38836c4db6ae481953c0",
@@ -30,7 +30,7 @@
     "templates/win32_desktop/native/window.c": "fee8b5dbb70f77e47d3968aaa62aa0435cd823f9fbe49081bfbe8abf3c7c6eed",
     "templates/win32_desktop/package_release.py": "556327171d584e1fdb74125d7ba02859830a06ccde3ca018b255203785833ace",
     "templates/win32_desktop/prepare_resources.py": "cd8ac4d52cdc1c74e3c8636be2b803d23914651ecb7f5adb42e6e1a671418256",
-    "templates/win32_desktop/README.md": "7fc889199482015f739b15bd7f7b65eba09484ca3022b9f214b23a686e343072",
+    "templates/win32_desktop/README.md": "bb9d39bb98fab4a8ab01f59da4823e6a2b036d35223788a88119c74f67ca12e3",
     "templates/win32_desktop/src/application.fy": "854c17089997eeea1290447ee7100bdd12cdc12ea62b7fa0a11b4713014d7a02",
     "templates/win32_desktop/src/domain.fy": "cb5a9c7e27fc37f5ccdc25edcee27d32def70d4a793b63cf733b01192322538f",
     "templates/win32_desktop/src/file_job.fy": "292a7ee86b2ddd815c32765e165c17dc5fbb53d3d3126c3db1e7e21028eb5f22",
@@ -42,14 +42,14 @@
     "templates/win32_desktop/tests/domain.fy": "8d0f22c3354376176209071e0b9fd24de926f86c0ec3717930058fd62373fea1",
     "templates/win32_desktop/verify_cli.py": "b139ffd7fa7db3d9e975fa829a856f49b7c5afc196f2702d4032a412c3963685",
     "templates/win32_desktop/verify_save.py": "f8b3149dfd6e9048b26f92578951b86b00d910e22d518fcacff1d119d657017b",
-    "tools/bundle_win32_starter.py": "64b6a4dadc96471af76b51c8cb3ad029d0d6dd6672eaa28e851152aefa85b29a",
+    "tools/bundle_win32_starter.py": "7dcaf1abe8db01cddb9b9d8549ba11ed1c159052be27ef4254251b946da55499",
     "tools/new_win32_app.py": "751f73428558f4ea2e29d892f55f95ace91f79548625fe2e63184d04e67883aa",
     "tools/sync_win32_jobs.py": "2e29b1f4096dc81ce1516465f0c90c9080027a51cdb4711d2ae0ea46ac33df9d",
     "tools/sync_win32_ui.py": "e93011c4a7d4038b7af954a9c13eeb2e5a76c86b099ff04ac3d60407afe34de7",
     "tools/win32_app/__init__.py": "79aca38925e9004c0d430d597f8e2ad2b0aae453a75e1d39edee3a3411715708",
     "tools/win32_app/pe.py": "0e33c5d0bc9cc9b68148f5e4f6648f09f3acac6df9122c8268f5b7a131f48009",
     "tools/win32_app/portable.py": "3cf019852a01faff7f9a6befe7597723beccf8561e811ffc1fab1cb23c41fbe7",
-    "tools/win32_app/README.md": "dff110384d3ea0ed6c33fd6572acbe6cf48d4d7b3a48b60559461183be004b88",
+    "tools/win32_app/README.md": "ba4360b34ddfa5f310a6c9ce6781913dff6d50b9dccefa2da8553e73c5e379a3",
     "tools/win32_app/resources.py": "58323f195d26aca13d629f77fbd24ec96c1e9b12995f470e3cda27348d23e9d5",
     "tools/win32_app/settings.py": "067a46b3f5620b9e3ef4eec43e531ffca1f3eef7ea837e3f0907602a22e3e776"
   }

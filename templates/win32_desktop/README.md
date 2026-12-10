@@ -1,11 +1,11 @@
 # @PRODUCT@
 
 Fairy C + native Win32 desktop starter. Windows 10 1703+ x64, the Fairy C
-compiler and MSVC/Windows SDK are required to build. Python 3.11+ is used for
-resource generation and packaging; the distributed EXE needs no Python or UI
+compiler and MSVC/Windows SDK are required to build. Create it with
+`fairyc new NAME --uid UID --template win32` to use built-in resource generation
+and packaging. The optional verifier and the standalone Python generator's
+workflow require Python 3.11+. The distributed EXE needs no Python or UI
 framework. This directory can be moved outside the compiler repository.
-The Go Stage 0 CLI creates it with `fairyc new NAME --uid UID --template win32`;
-that creation step uses embedded assets and needs no Python or repository.
 
 ```powershell
 fairyc check
@@ -13,6 +13,7 @@ fairyc test --locked --file tests/domain.fy
 fairyc test --locked --file tests/jobs.fy
 fairyc build --locked --release
 fairyc package --locked --json
+# Optional headless app verification:
 python -B verify_cli.py
 # Launch manually when ready:
 .\build\@PACKAGE@.exe
@@ -66,8 +67,8 @@ use a worker rather than blocking `transform`; the hash example's asynchronous
 reader/writer is a separate, more advanced reference.
 
 Edit `app.toml` for title, company (blank allowed), description, EXE/ZIP names and
-ICO path. Version lives in `fairy.toml`. After identity/icon edits run
-`python -B prepare_resources.py` and rebuild, or use the packaging command.
+ICO path. Version lives in `fairy.toml`. Rebuild to apply identity and icon
+changes, or run `fairyc package` to rebuild and produce a ZIP.
 Replace `native/app.ico` with your own multi-resolution icon (16/32/48/256px).
 The default icon and IME transport originate from Fairy C's examples.
 
@@ -75,9 +76,10 @@ The bundled `win32_app/` package is build tooling, shared in the repository with
 Fairy Hash; generated copies are standalone snapshots. Regenerating a starter
 does not update an existing project. `LICENSE` covers the supplied source;
 review licensing and replace the example product text before publishing.
-The portable ZIP includes only the EXE, guide, license and checksums. Packaging
-checks the actual extracted CLI and PE resources, keeps version unchanged and
-does not sign, publish, upload or automate desktop input.
+The portable ZIP includes the EXE, guide, license and checksums. Built-in
+packaging verifies PE resources and archive contents. Use `verify_cli.py` for
+functional checks of the built or extracted EXE. Packaging keeps the version
+unchanged and does not sign, upload or automate desktop input.
 
 The Save button (Alt+S) saves the displayed UTF-8 result using the shared
 `publication.fy` policy and keeps pumping while writing/cleaning. Results from
@@ -96,10 +98,10 @@ comes from its asynchronous read. Save waits for owned temporary cleanup even
 on cancellation/Close; after authorization it waits for publication to finish.
 GUI dialog/focus behavior remains untested by the CLI checks.
 
-With ADR 0554-capable Go Stage 0 CLI, `fairyc build` prepares desktop resources
-and `fairyc package [--locked] [--json]` builds release and validates the local
-unsigned portable ZIP. Python helpers remain available for older compilers.
-The CLI still requires Python 3.11+ and MSVC/SDK; generated EXEs do not.
+The `fairy.desktop.json` marker selects built-in tooling without Python.
+Projects created by the standalone Python generator omit it and use
+`prepare_resources.py` and `package_release.py` with Python 3.11+. The latter
+also runs the bundled CLI checks on the EXE extracted from the ZIP it creates.
 
 Shared `modules/win32_ui` sources are copied into generated apps alongside jobs.
 `native_ui.fy` offers reusable control primitives; `window_metrics.fy` supplies

@@ -26,6 +26,7 @@ def bundle():
     inputs.extend(p for p in (ROOT/'modules/win32_ui').rglob('*') if p.is_file())
     with tempfile.TemporaryDirectory(prefix='fairy-starter-bundle-') as directory:
         project=Path(directory)/'project'; create(project,NAME,UID,TITLE)
+        (project/'fairy.desktop.json').write_text('{"schema":"fairyc.desktop-tools/v1"}\n',encoding='utf-8',newline='\n')
         OUTPUT.mkdir(parents=True,exist_ok=True)
         archive=OUTPUT/'win32.zip'
         with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as package:

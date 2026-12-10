@@ -65,7 +65,7 @@ func win32Files() ([]scaffoldFile, []string, error) {
 			return data
 		}})
 	}
-	for _, required := range []string{"fairy.toml", "app.toml", "native/app.rc", "native/app.ico", "src/main.fy", "win32_app/portable.py"} {
+	for _, required := range []string{"fairy.toml", "fairy.desktop.json", "app.toml", "native/app.rc", "native/app.ico", "src/main.fy", "win32_app/portable.py"} {
 		if !seen[required] {
 			return nil, nil, fmt.Errorf("missing template file %q", required)
 		}
