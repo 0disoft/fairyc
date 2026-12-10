@@ -1,6 +1,7 @@
 # Private Linux candidate workspace check v1
 
-The Linux dispatcher connects `check`, `check --locked`, and `check --help` to the
+The Linux dispatcher connects `check`, `check --locked`, `check --json`,
+and `check --help` to the
 existing `project_check_cli` path. It performs the same manifest/dependency/source,
 SDK authentication, lock policy, visibility, semantic/IR processing and report rendering
 as the original candidate. It does not spawn the Go compiler or another frontend.
@@ -9,6 +10,12 @@ The opt-in [Linux workspace cache](candidate-linux-cache-v1.md) accepts
 `--cache-root <existing directory>` and `--cache-status` through the shared parser.
 [Workspace build](candidate-linux-build-v1.md) uses a separate bootstrap companion;
 public C emission remains separate work.
+
+The [JSON preview](../cli/command-contract.md#stable-workspace-check-v1)
+uses the same retained source bytes and lock state as text mode. The shared
+`project_check_source.fy` collects frontend diagnostics in source order.
+`project_check_json.fy` renders only the supported cases and writes a complete
+report after encoding it in memory.
 
 ## Platform selection
 

@@ -3,18 +3,18 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/20",
-  "root": "fypi1-sha256-58bf81706e46b52c6da787df30da6f584f4285a593cef5805bb21e9b214c7f50",
+  "root": "fypi1-sha256-0b7a5a6859fa02b8c102187d5af30338e0523e2d8aaa78db60abc8697817a992",
   "packages": [
     {
-      "id": "fypi1-sha256-58bf81706e46b52c6da787df30da6f584f4285a593cef5805bb21e9b214c7f50",
+      "id": "fypi1-sha256-0b7a5a6859fa02b8c102187d5af30338e0523e2d8aaa78db60abc8697817a992",
       "role": "root",
       "packageUid": "example.lexer-candidate",
       "sourceKind": "local",
       "localPath": ".",
       "sdkIdentity": "",
       "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-420c15feb7af1f9d948f4a37e7cb202004f77f68634d5ffafc1ed07a2f5f0131",
-      "sourceDigest": "fysrc1-sha256-420c15feb7af1f9d948f4a37e7cb202004f77f68634d5ffafc1ed07a2f5f0131",
+      "sourceIdentity": "fysrc1-sha256-1a644019f9594b0347d54b67af0988b5114c118159f4f37aaa8387ec6363cd2b",
+      "sourceDigest": "fysrc1-sha256-1a644019f9594b0347d54b67af0988b5114c118159f4f37aaa8387ec6363cd2b",
       "version": "0.71.0",
       "features": []
     },
@@ -34,7 +34,7 @@
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-58bf81706e46b52c6da787df30da6f584f4285a593cef5805bb21e9b214c7f50",
+      "owner": "fypi1-sha256-0b7a5a6859fa02b8c102187d5af30338e0523e2d8aaa78db60abc8697817a992",
       "binding": "stdlib",
       "target": "fypi1-sha256-be6279f49d969ca8a01f1c158cf3a932402ac315cb0abd49e2070628acd762a2"
     }

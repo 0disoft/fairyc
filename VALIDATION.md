@@ -248,6 +248,19 @@ and release, propagate its nonzero program status, and preserve the source
 files and lock. The comparison requires local native build tools. Ordinary
 test runs skip it when both executable paths are unset.
 
+### Compare candidate workspace check JSON with Go
+
+On Windows AMD64 with MSVC, set `FAIRYC_RUN_PARITY_INTEGRATION=1` and run
+`go test -mod=readonly -count=1 -v ./internal/cli -run '^TestCandidateCheckJSONParityWindows$'`.
+The test builds the authored Windows dispatcher for local execution.
+
+On Linux AMD64, follow the [candidate bootstrap procedure](docs/architecture/candidate-linux-cli-v1.md#preparing-and-building),
+set `FAIRYC_CHECK_JSON_CANDIDATE` to the absolute path of its CLI, and run
+`go test -mod=readonly -count=1 -v ./internal/cli -run '^TestCandidateCheckJSONParity$'`.
+Both tests compare the supported report bytes, exit status, stderr and lock
+contents with Go. They also check invocation failures and the candidate's
+handling of diagnostics outside the JSON preview.
+
 ### Check existing locks with an installed release
 
 Verify and extract the [published archives](docs/ops/release.md#published-linux-and-windows-amd64-preview).

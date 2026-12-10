@@ -9,7 +9,8 @@ Windows entry and no-argument binary stdin protocol remain available.
 - `--help`, `-h`, `help`, `--version`, and `targets` take no extra arguments.
 - `--tokens-file`, `--declarations-file`, `--check-names-file`, `--bindings-file`,
   `--check-types-file`, `--hir-file`, and `--mir-file` take exactly one source path.
-- `check`, `check --locked`, and `check --help` use the shared workspace checker.
+- `check`, `check --locked`, `check --json [--locked]`, and `check --help`
+  use the shared workspace checker.
   `--cache-root <existing directory>` and `--cache-status` select the
   [Linux workspace cache](candidate-linux-cache-v1.md).
 - `build [--release] [--locked]` and build help use the [Linux bootstrap backend](candidate-linux-build-v1.md), with optional `--cache-root <existing directory>` and `--cache-status`.

@@ -999,6 +999,14 @@ Reports omit human diagnostic text and source excerpts. Usage and internal failu
 text diagnostic on stderr. JSON mode preserves lock and cache behavior, and cache hits and
 fallback use the same report.
 
+The authored Windows and Linux candidate dispatchers also accept
+`check --json [--locked]` for local comparison with the Go CLI. This preview covers
+success, workspace and lock failures, a single missing-semicolon diagnostic, and
+return-type mismatches with their declared result type span. It uses the same
+report fields, byte offsets, and exit codes in those cases. The candidate reports
+an uncovered diagnostic on stderr with exit 4 and an empty stdout. Use the Go CLI
+for full diagnostic sets, retained SDK selection, or JSON checks with `--cache`.
+
 ## Stable C static library build
 
 `fairyc build-lib --output build/library.zip --export module::function=fairy_symbol`

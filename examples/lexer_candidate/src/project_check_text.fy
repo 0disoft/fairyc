@@ -15,7 +15,8 @@ import syntax as syntax;
 import module_signatures as metadata;
 import module_unit_checked_bodies as checked;
 import module_unit_origin_diagnostics as origins;
-import scanner as scanner;
+import project_check_source as frontend;
+import std::vec as v;
 import std::bytes as bytes;
 import std::text as text;
 
@@ -25,25 +26,26 @@ fn bool word(ref mut bytes::Buffer out,ref str value){return append(out,text::as
 fn bool range(ref mut bytes::Buffer out,usize start,usize end){return append(out,b" [bytes ") && number(out,start) && append(out,b"..") && number(out,end) && append(out,b"]\n");}
 fn bool repair_range(ref mut bytes::Buffer out,usize start,usize end,ref u8[] repair){return append(out,b" [bytes ") && number(out,start) && append(out,b"..") && number(out,end) && append(out,b", repair=") && append(out,repair) && append(out,b"]\n");}
 // Source failure recovery uses the retained bytes only; it never rereads disk.
-fn bool code_text(ref mut bytes::Buffer out,u32 code){return append(out,b"E") && (if(code<10){append(out,b"000")}else if(code<100){append(out,b"00")}else if(code<1000){append(out,b"0")}else{true}) && number(out,code as usize);}
+pub fn bool code_text(ref mut bytes::Buffer out,u32 code){return append(out,b"E") && (if(code<10){append(out,b"000")}else if(code<100){append(out,b"00")}else if(code<1000){append(out,b"0")}else{true}) && number(out,code as usize);}
 fn ref u8[] code_summary(u32 code){if(code==1){return b"invalid UTF-8 or unsupported identifier syntax";}if(code==2){return b"module declaration does not match the source-root-relative file path";}if(code==3){return b"invalid Stage 0 import";}if(code==4){return b"invalid numeric literal";}if(code==5){return b"invalid string escape or unterminated string";}if(code==6){return b"C-string contains an interior NUL";}if(code==9){return b"comparison operators require explicit grouping";}if(code==10){return b"frontend resource budget exhausted";}return b"unexpected token";}
-struct SourceDiagnostic{u32 code;usize start;usize end;u32 expected;bool exit_repair;}
-fn SourceDiagnostic parser_diagnostic(ref syntax::Parsed parsed,usize at){let p=syntax::problem_at(parsed,at);var usize start=p.start;if(p.expected==8){var usize previous=p.token;while(previous>0){previous-=1;let t=syntax::token_info(parsed,previous);if(t.kind!=2){start=t.end;break;}}}return SourceDiagnostic{.code=if(p.expected!=0){7}else{8},.start,.end=if(p.expected!=0){start}else{p.end},.expected=p.expected,.exit_repair=false};}
-fn bool frontend_line(ref mut bytes::Buffer out,ref u8[] package,ref u8[] file,ref u8[] source,SourceDiagnostic d){if(!prefix(out,package,file,source,d.start) || !code_text(out,d.code) || !append(out,b": ")){return false;}
+fn bool frontend_line(ref mut bytes::Buffer out,ref u8[] package,ref u8[] file,ref u8[] source,frontend::SourceDiagnostic d){if(!prefix(out,package,file,source,d.start) || !code_text(out,d.code) || !append(out,b": ")){return false;}
     if(d.code==7){if(!append(out,b"expected \"") || !append(out,syntax::expected_text(d.expected)) || !append(out,b"\"")){return false;}}
     else if(!append(out,code_summary(d.code))){return false;}
     return repair_range(out,d.start,d.end,if(d.code==7){b"insert"}else if(d.code==8){b"skip"}else if(d.exit_repair){b"exit"}else{b"none"});
 }
-fn bool source_diagnostics(ref packages::Error e,ref u8[] package,ref mut bytes::Buffer out){let source=packages::error_input(e);let owned=switch(bytes::copy(source)){case .ok(value):{value}case .err(_):{return false;}};
-    let tokens=switch(scanner::collect(owned,false,8388608,1048576,256,16777216)){case .ok(value):{value}case .err(_):{return false;}};
-    let parsed=switch(syntax::parse_diagnostics(tokens,512)){case .ok(value):{value}case .err(_):{return false;}};let stream=syntax::source_stream(ref parsed);var usize lexical=0;var usize grammar=0;
-    while(lexical<scanner::diagnostic_count(stream) || grammar<syntax::problem_count(ref parsed)){
-        var bool use_lexer=grammar==syntax::problem_count(ref parsed);if(lexical==scanner::diagnostic_count(stream)){use_lexer=false;}else if(!use_lexer){let l=scanner::diagnostic_info(stream,lexical);let r=parser_diagnostic(ref parsed,grammar);use_lexer=l.start<r.start || l.start==r.start && (l.end<r.end || l.end==r.end && l.code<r.code);}
-        let d=if(use_lexer){let l=scanner::diagnostic_info(stream,lexical);SourceDiagnostic{.code=l.code,.start=l.start,.end=l.end,.expected=0,.exit_repair=l.exit_repair}}else{parser_diagnostic(ref parsed,grammar)};
-        if(!frontend_line(out,package,packages::error_path(e),source,d)){return false;}if(use_lexer){lexical+=1;}else{grammar+=1;}
-    }return lexical+grammar>0;
+fn bool source_diagnostics(ref packages::Error e,ref u8[] package,ref mut bytes::Buffer out){
+    let diagnostics=switch(frontend::collect(e)){case .ok(p):{p}case .err(_):{return false;}};
+    let usize count=v::len<frontend::SourceDiagnostic>(ref diagnostics);
+    var usize at=0;
+    while(at<count){
+        let d=*v::at<frontend::SourceDiagnostic>(ref diagnostics,at);
+        if(!frontend_line(out,package,packages::error_path(e),packages::error_input(e),d)){return false;}
+        at+=1;
+    }
+    return count!=0;
 }
-pub fn bool success(check::Stats s,ref mut bytes::Buffer out){return append(out,b"check ok: ") && number(out,s.instances) && append(out,b" instance(s), ") && number(out,s.files) && append(out,b" source file(s), ") && number(out,s.functions) && append(out,b" MIR function(s), lock ") && append(out,if(s.lock==1){b"unchanged"}else if(s.lock==2){b"updated"}else{b"verified"}) && append(out,b"\n");}
+pub fn bool lock_label(ref mut bytes::Buffer out,u32 state){return append(out,if(state==1){b"unchanged"}else if(state==2){b"updated"}else{b"verified"});}
+pub fn bool success(check::Stats s,ref mut bytes::Buffer out){return append(out,b"check ok: ") && number(out,s.instances) && append(out,b" instance(s), ") && number(out,s.files) && append(out,b" source file(s), ") && number(out,s.functions) && append(out,b" MIR function(s), lock ") && lock_label(out,s.lock) && append(out,b"\n");}
 fn bool path(ref mut bytes::Buffer out,ref u8[] package,ref u8[] file){return (bytes::equal(package,b".") || package.len==0 || append(out,package) && append(out,b"/")) && append(out,file);}
 pub fn ref u8[] package_path(ref loader::Loaded loaded,usize owner){let g=visibility::workspace_graph(loader::workspace(loaded));if(graph::is_sdk(g,owner)){return b"@sdk/stdlib";}let local=graph::local_graph(g);return catalog::path(workspace::local_catalog(instances::input(local)),graph::node(g,owner).package_index);}
 fn bool location(ref mut bytes::Buffer out,ref u8[] package,ref u8[] file,ref u8[] source,usize start){if(start>source.len){return false;}var usize line=1;var usize column=1;var usize at=0;while(at<start){if(source[at]==10){line+=1;column=1;}else{column+=1;}at+=1;}return path(out,package,file) && append(out,b":") && number(out,line) && append(out,b":") && number(out,column);}
