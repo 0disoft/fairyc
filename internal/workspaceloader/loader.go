@@ -150,6 +150,25 @@ func (workspace Workspace) SDKVersion() string {
 	return sdkstdlib.Version
 }
 
+// WithSDKVersion reuses the loaded production sources and resolves them with a
+// different bundled SDK. The caller owns verification and lockfile publication.
+func WithSDKVersion(workspace Workspace, version string) (Workspace, error) {
+	if _, found := workspace.Package(sdkstdlib.PackagePath); !found || workspace.vectorCandidate {
+		return Workspace{}, &LoadError{Reason: ReasonStandardLibrary, Detail: "SDK reselection requires a workspace using the bundled standard library"}
+	}
+	packages := make([]Package, 0, len(workspace.Packages)-1)
+	indexes := make(map[string]int, len(workspace.Packages)-1)
+	for _, loaded := range workspace.Packages {
+		if loaded.SourceKind == SourceKindSDK {
+			continue
+		}
+		indexes[loaded.Path] = len(packages)
+		packages = append(packages, loaded)
+	}
+	workspace.Packages, workspace.sdkVersion = packages, version
+	return resolveWorkspacePackages(workspace, indexes, version, nil, false)
+}
+
 func loadWorkspace(root string, vectorCandidate bool) (Workspace, error) {
 	return loadWorkspaceOverlays(root, vectorCandidate, nil)
 }

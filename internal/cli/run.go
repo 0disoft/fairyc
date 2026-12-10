@@ -237,6 +237,10 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 		return runAtlasImpact(args[1:], sourceRoot, stdout, stderr)
 	case "atlas-effects":
 		return runAtlasEffects(args[1:], sourceRoot, stdout, stderr)
+	case "sdk-contract":
+		return runSDKContract(args[1:], stdout, stderr)
+	case "sdk-pin":
+		return runSDKPin(args[1:], sourceRoot, stdout, stderr)
 	case "test-plan":
 		return runTestPlan(args[1:], sourceRoot, stdout, stderr)
 	case "fetch-packages":

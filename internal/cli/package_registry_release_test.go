@@ -23,6 +23,7 @@ import (
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagesource"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
 const (
@@ -192,7 +193,11 @@ path="vendor/math"
 version="1.0.0"
 features=[]
 `)
-	writeWorkspaceFile(t, sender, "src/main.fy", "module main; import math as m; @effects(console) fn i32 main() { return m::value(); }\n")
+	writeWorkspaceFile(t, sender, "src/main.fy", `module main;
+import math as m;
+import std::bytes as bytes;
+@effects(console) fn i32 main() { assert(bytes::equal(b"published", b"published")); return m::value(); }
+`)
 	run(sender, "experimental", "fetch-packages", "--offline")
 	run(sender, "check")
 	for _, name := range []string{"fairy.toml", "fairy.sources.json", "fairy.lock", "src/main.fy", "vendor/math/fairy.toml", "vendor/math/src/math.fy", "trust.json"} {
@@ -286,6 +291,23 @@ func replayPublishedRelease(t *testing.T, recipient, compiler string, run func(s
 			strings.Join(effects.ReachableEffects, ",") != test.expected {
 			t.Fatalf("unexpected dependency effect review: %+v, %v", effects, err)
 		}
+	}
+	oldSDK, err := lock.SDKPin()
+	if err != nil || oldSDK == nil || oldSDK.Version != sdkstdlib.ContractBaselineVersion {
+		t.Fatalf("unexpected restored SDK: %+v, %v", oldSDK, err)
+	}
+	run(candidate, "experimental", "sdk-pin", sdkstdlib.CandidateVersion)
+	run(candidate, "check", "--locked")
+	newLock, err := lockfile.Parse(readSourceFixture(t, candidate, lockfile.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSDK, err := newLock.SDKPin()
+	if err != nil || newSDK == nil || newSDK.Version != sdkstdlib.CandidateVersion || newSDK.Digest != oldSDK.Digest ||
+		!slices.ContainsFunc(newLock.Packages, func(record lockfile.PackageRecord) bool {
+			return record.PackageUID == publishedReleaseUID && record.Version == "1.1.0" && record.SourceDigest == digest.String()
+		}) {
+		t.Fatalf("SDK migration changed the restored package or SDK digest: %+v, %v", newSDK, err)
 	}
 	if compiler != "" {
 		run(candidate, "build", "--locked")
