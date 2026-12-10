@@ -70,6 +70,63 @@ func TestAtlasEditPreviewApplyAndRejectEscapes(t *testing.T) {
 	}
 }
 
+func TestAtlasEditOutputFailurePreservesPublicationState(t *testing.T) {
+	for _, tc := range []struct {
+		name, wantSource string
+		apply            bool
+	}{
+		{name: "preview", wantSource: editSource},
+		{name: "apply", wantSource: strings.Replace(editSource, "{return 0;}", "{return 1;}", 1), apply: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, args := editFixture(t)
+			lockBefore := readSourceFixture(t, root, "fairy.lock")
+			if tc.apply {
+				args = append(args, "--apply")
+			}
+			assertFiles := func(wantLock []byte) {
+				t.Helper()
+				if source := readSourceFixture(t, root, "src/main.fy"); string(source) != tc.wantSource {
+					t.Fatalf("source after output failure or retry = %q, want %q", source, tc.wantSource)
+				}
+				if lock := readSourceFixture(t, root, "fairy.lock"); !bytes.Equal(lock, wantLock) {
+					t.Fatal("edit changed the existing graph lock")
+				}
+			}
+
+			var stderr bytes.Buffer
+			if code := Run(args, root, failingWriter{}, &stderr); code != ExitInternalFailure || stderr.String() != "fairyc: write output failed\n" {
+				t.Fatalf("output failure = %d, %q", code, stderr.String())
+			}
+			assertFiles(lockBefore)
+
+			code, out, diagnostics := runForTest(args, root)
+			if tc.apply {
+				if code != ExitPackageFailure || out != "" || !strings.Contains(diagnostics, "lockfile is stale for the current workspace") {
+					t.Fatalf("retry of published edit = %d, %q, %q", code, out, diagnostics)
+				}
+			} else {
+				var report sourceedit.Report
+				if code != ExitSuccess || diagnostics != "" || json.Unmarshal([]byte(out), &report) != nil || !report.Verified || report.Applied {
+					t.Fatalf("retry of preview = %d, %q, %q", code, out, diagnostics)
+				}
+			}
+			assertFiles(lockBefore)
+			if tc.apply {
+				if code, _, diagnostics := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostics != "" {
+					t.Fatalf("refresh lock = %d, %q", code, diagnostics)
+				}
+				refreshedLock := readSourceFixture(t, root, "fairy.lock")
+				code, out, diagnostics := runForTest(args, root)
+				if code != ExitInvalidInvocation || out != "" || !strings.Contains(diagnostics, "expected source SHA-256 is stale or invalid") {
+					t.Fatalf("retry after lock refresh = %d, %q, %q", code, out, diagnostics)
+				}
+				assertFiles(refreshedLock)
+			}
+		})
+	}
+}
+
 func TestAtlasEditPlanRejectsDependencyDriftAndLinks(t *testing.T) {
 	root, _ := editFixture(t)
 	w, err := workspaceloader.Load(root)
