@@ -57,7 +57,10 @@ func (s *server) completion(d *document, offset int) []Completion {
 	for _, word := range words {
 		add(word, 14, "keyword")
 	}
-	for _, word := range []string{"void", "bool", "u8", "i32", "u32", "usize", "str", "CStr"} {
+	for _, word := range []string{
+		"void", "bool", "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize",
+		"f32", "f64", "str", "CStr", "Region",
+	} {
 		add(word, 7, "built-in type")
 	}
 	view := d.View

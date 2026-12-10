@@ -116,6 +116,47 @@ fn i32 main() {
 	}
 }
 
+func TestCompletionIncludesUnqualifiedBuiltinTypes(t *testing.T) {
+	root, filename := editorFixture(t)
+	uri := fileURI(filename)
+	var out bytes.Buffer
+	s := server{out: &out, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+	const input = "module main;\nfn i32 main() { return 0; }\n"
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{
+		"uri": uri, "languageId": "fairyc", "version": 1, "text": input,
+	}})
+
+	query := func(offset int) []Completion {
+		t.Helper()
+		out.Reset()
+		send(t, &s, 2, "textDocument/completion", map[string]any{
+			"textDocument": documentID{URI: uri},
+			"position":     bytePosition([]byte(input), offset),
+		})
+		var items []Completion
+		if err := json.Unmarshal(editorResult(t, &out), &items); err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	types := query(0)
+	for _, name := range []string{"void", "bool", "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize", "f32", "f64", "str", "CStr", "Region"} {
+		if !slices.ContainsFunc(types, func(item Completion) bool { return item.Kind == 7 && item.Label == name }) {
+			t.Errorf("missing built-in type completion %q", name)
+		}
+	}
+	var integers []string
+	for _, item := range query(strings.Index(input, "i32") + 1) {
+		if item.Kind == 7 {
+			integers = append(integers, item.Label)
+		}
+	}
+	if want := []string{"i16", "i32", "i64", "i8", "isize"}; !slices.Equal(integers, want) {
+		t.Errorf("built-in types for prefix i = %v, want %v", integers, want)
+	}
+}
+
 func TestUnsavedDiagnosticsDefinitionCompletionAndVersions(t *testing.T) {
 	root, filename := editorFixture(t)
 	uri := fileURI(filename)
