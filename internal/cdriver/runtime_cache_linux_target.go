@@ -18,10 +18,12 @@ func BuildCached(toolchain Toolchain, profile Profile, unitSource, runtimeSource
 }
 
 func buildLinuxRuntimeCached(toolchain Toolchain, profile Profile, unitSource, runtimeSource string, open runtimeStoreOpener) (Artifact, error) {
-	return buildLinuxRuntimeCachedControlled(toolchain, profile, unitSource, runtimeSource, open, NativeBuildControl{})
+	return buildLinuxRuntimeCachedControlled(toolchain, profile, unitSource, runtimeSource, open, nil, NativeBuildControl{})
 }
 
-func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, unitSource, runtimeSource string, open runtimeStoreOpener, control NativeBuildControl) (Artifact, error) {
+func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, unitSource, runtimeSource string,
+	open, openUnit runtimeStoreOpener, control NativeBuildControl,
+) (Artifact, error) {
 	if profile != LowProfile && profile != OptimizedProfile {
 		return Artifact{}, fmt.Errorf("unsupported C profile")
 	}
@@ -64,10 +66,10 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		return uncached("snapshot_unavailable")
 	}
 	snapshotFlags := linuxRuntimeSnapshotFlags(toolchain.Name, flags)
-	key := (runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
+	identity := runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
 		CompilerDigest: sha256.Sum256(compiler), Target: string(toolchain.Target), Libc: toolchain.Libc,
 		Mode: C11ConsumerMode, Profile: profile, Flags: snapshotFlags, Environment: environment,
-		Source: sourceDigest(runtimeSource), Preprocessed: sourceDigest(preprocessed)}).key()
+		Source: sourceDigest(runtimeSource), Preprocessed: sourceDigest(preprocessed)}
 	store, _ := open()
 	if store != nil {
 		defer store.Close()
@@ -78,8 +80,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 	}
 	var contents []byte
 	var snapshotWriteFailed bool
-	observeNativeObject(ctx, "unit", "ineligible")
-	status, err := useObservedObject(ctx, "runtime", store, key, func() ([]byte, error) {
+	status, err := useObservedObject(ctx, "runtime", store, identity.key(), func() ([]byte, error) {
 		// A .i file is already preprocessed and retains system-header markers.
 		sourcePath := filepath.Join(directory, "runtime.i")
 		if err := os.WriteFile(sourcePath, []byte(preprocessed), 0o600); err != nil {
@@ -95,11 +96,15 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		if err := os.WriteFile(objectPath, object, 0o600); err != nil {
 			return err
 		}
-		args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
-		if err := runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, args...); err != nil {
-			return buildStep("compile/link", "unit.c", directory, err)
+		handled, err := linkLinuxReleaseUnit(ctx, toolchain, directory, unitSource, identity, flags, openUnit)
+		if !handled {
+			args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
+			err = buildStep("compile/link", "unit.c", directory,
+				runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, args...))
 		}
-		var err error
+		if err != nil {
+			return err
+		}
 		contents, err = readArtifact(executablePath)
 		return err
 	})

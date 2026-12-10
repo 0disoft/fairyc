@@ -46,7 +46,8 @@ func (toolchain linuxNativeToolchain) Build(options NativeBuildOptions) (result 
 		artifact, err := buildWithControl(toolchain.toolchain, options.Profile, nil, options.UnitSource, options.RuntimeSource, options.Control)
 		return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
 	}
-	artifact, err := buildLinuxRuntimeCachedControlled(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource, openRuntimeObjectStore, options.Control)
+	artifact, err := buildLinuxRuntimeCachedControlled(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource,
+		openRuntimeObjectStore, openUnitObjectStore, options.Control)
 	return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
 }
 
