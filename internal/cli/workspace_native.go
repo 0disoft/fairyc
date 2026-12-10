@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -46,6 +47,7 @@ type stableNativeOptions struct {
 	cache        bool
 	verifyNative bool
 	json         bool
+	timings      bool
 }
 
 type compiledNativeWorkspace struct {
@@ -86,6 +88,12 @@ func runStableBuild(ctx context.Context, arguments []string, sourceRoot string, 
 func buildStableNative(ctx context.Context, options stableNativeOptions, sourceRoot string, stdout, stderr io.Writer) (string, int) {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	var metrics *cdriver.NativeBuildMetrics
+	var started time.Time
+	if options.timings {
+		started = time.Now()
+		ctx, metrics = cdriver.ObserveNativeBuild(ctx)
+	}
 	options.control.Context = ctx
 	native, err := stableNativeTargetOptions(options)
 	if err != nil {
@@ -114,6 +122,20 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	profileName := "development"
 	if options.release {
 		profileName = "release"
+	}
+	if metrics != nil {
+		report := struct {
+			Schema    string    `json:"schema"`
+			Target    target.ID `json:"target"`
+			Compiler  string    `json:"compiler"`
+			Profile   string    `json:"profile"`
+			ElapsedNS int64     `json:"elapsed_ns"`
+			cdriver.NativeBuildObservations
+		}{"fairyc.native-build-timings/v1", native.targetID, compiled.artifact.Toolchain.Name,
+			profileName, time.Since(started).Nanoseconds(), metrics.Observations()}
+		if err := json.NewEncoder(stderr).Encode(report); err != nil {
+			return "", outputError(stderr)
+		}
 	}
 	if options.json {
 		if err := writeWorkspaceBuildReceipt(stdout, output, profileName, compiled); err != nil {
@@ -233,6 +255,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.verifyNative = true
 		case "--json":
 			options.json = true
+		case "--timings":
+			options.timings = true
 		case clihelp.CompileTimeoutFlag, clihelp.LinkTimeoutFlag:
 			return applyNativeDeadline(command, &options.control, flag, value)
 		}

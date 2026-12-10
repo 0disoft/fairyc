@@ -13,7 +13,8 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 	ctx := control.context()
 	timeout := buildTimeout(control.CompileTimeout, commandTimeout)
 	runtimeInput := WindowsHostObject{Name: "runtime.obj", Bytes: runtimeObject}
-	uncached := func() (WindowsHostArtifact, error) {
+	uncached := func(reason string) (WindowsHostArtifact, error) {
+		observeNativeObject(ctx, "unit", reason)
 		artifact, err := buildWindowsMSVCWithOptions(toolchain, profile, C11ConsumerMode,
 			[]windowsMSVCSource{{Name: "unit.c", Contents: source}},
 			WindowsMSVCBuildOptions{PrebuiltObjects: []WindowsHostObject{runtimeInput}, control: &control})
@@ -21,16 +22,16 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 		return artifact, err
 	}
 	if open == nil {
-		return uncached()
+		return uncached("ineligible")
 	}
 	store, _ := open()
 	if store == nil {
-		return uncached()
+		return uncached("store_unavailable")
 	}
 	defer store.Close()
 	path := filepath.Join(directory, "unit.c")
 	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	flags := identity.Flags
 	snapshot, err := preprocessWindowsBuild(ctx, toolchain.Path, toolchain.Environment, directory, timeout,
@@ -39,13 +40,13 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 		if buildInterrupted(err) {
 			return WindowsHostArtifact{}, buildStep("preprocess", "unit.c", directory, err)
 		}
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	identity.Source = sourceDigest(source)
 	identity.Preprocessed = sourceDigest(snapshot)
 	var artifact WindowsHostArtifact
 	var snapshotWriteFailed bool
-	status, err := useRuntimeObject(store, identity.unitKey(), func() ([]byte, error) {
+	status, err := useObservedObject(ctx, "unit", store, identity.unitKey(), func() ([]byte, error) {
 		if err := os.WriteFile(path, []byte(snapshot), 0o600); err != nil {
 			snapshotWriteFailed = true
 			return nil, err
@@ -67,7 +68,7 @@ func buildWindowsUnitCached(toolchain WindowsHostToolchain, profile Profile, sou
 		return err
 	})
 	if snapshotWriteFailed {
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	artifact.UnitCache = status
 	return artifact, err

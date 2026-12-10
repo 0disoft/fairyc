@@ -263,7 +263,7 @@ func buildWithControl(toolchain Toolchain, profile Profile, instrumentationFlags
 		}
 	} else {
 		arguments := buildArguments(profile, instrumentationFlags, unitPath, runtimePath, executablePath)
-		if _, err := runBoundedContext(control.context(), commandTimeout, toolchain.Path, arguments...); err != nil {
+		if err := runNativeGNUCommand(control.context(), "compile/link", commandTimeout, toolchain.Path, arguments...); err != nil {
 			return Artifact{}, buildStep("compile/link", "unit.c, runtime.c", temporaryRoot, err)
 		}
 	}
@@ -287,14 +287,20 @@ func compileAndLinkLinuxUnits(compiler, directory string, profile Profile, contr
 	defer finishCompile()
 	for _, unit := range []string{"unit", "runtime"} {
 		args := objectArguments(profile, unit+".c", unit+".o")
-		if err := runPartitionCommand(compileCtx, compiler, directory, args...); err != nil {
+		if err := runNativePartitionCommand(compileCtx, "compile", compiler, directory, nil, args...); err != nil {
 			return buildStep("compile", unit+".c", directory, err)
 		}
 	}
 	linkCtx, finishLink := context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
 	defer finishLink()
 	return buildStep("link", "executable", directory,
-		runPartitionCommand(linkCtx, compiler, directory, "unit.o", "runtime.o", "-o", "program"))
+		runNativePartitionCommand(linkCtx, "link", compiler, directory, nil, "unit.o", "runtime.o", "-o", "program"))
+}
+
+func runNativeGNUCommand(ctx context.Context, phase string, timeout time.Duration, compiler string, args ...string) error {
+	defer startNativeStep(ctx, phase)()
+	_, err := runBoundedContext(ctx, timeout, compiler, args...)
+	return err
 }
 
 func buildArguments(profile Profile, instrumentationFlags []string, unitPath, runtimePath, executablePath string) []string {

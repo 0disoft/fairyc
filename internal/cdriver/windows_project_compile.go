@@ -110,6 +110,7 @@ func compileWindowsCompilerHostProject(ctx context.Context, toolchain WindowsHos
 // Keep each build tool tree in an owned Windows
 // job so a worker finishes only after the tool and its descendants exit.
 func runWindowsProjectCompileCommand(parent context.Context, name string, environment []string, directory string, limit int, timeout time.Duration, arguments ...string) error {
+	defer startNativeStep(parent, "compile")()
 	_, err := runWindowsBuildCommand(parent, name, environment, directory, limit, timeout, arguments...)
 	return err
 }

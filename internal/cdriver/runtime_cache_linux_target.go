@@ -26,7 +26,8 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		return Artifact{}, fmt.Errorf("unsupported C profile")
 	}
 	ctx := control.context()
-	uncached := func() (Artifact, error) {
+	uncached := func(reason string) (Artifact, error) {
+		observeNativeObject(ctx, "runtime", reason)
 		artifact, err := buildWithControl(toolchain, profile, nil, unitSource, runtimeSource, control)
 		artifact.RuntimeCache = RuntimeCacheBypass
 		return artifact, err
@@ -34,20 +35,20 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" ||
 		toolchain.Target != "x86_64-linux-gnu" ||
 		(toolchain.Name != "gcc" && toolchain.Name != "clang") || unitSource == "" || runtimeSource == "" {
-		return uncached()
+		return uncached("ineligible")
 	}
 	compiler, err := readArtifact(toolchain.Path)
 	if err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	directory, err := os.MkdirTemp("", "fairyc-runtime-object-")
 	if err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	defer os.RemoveAll(directory)
 	sourcePath := filepath.Join(directory, "runtime.c")
 	if err := os.WriteFile(sourcePath, []byte(runtimeSource), 0o600); err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	flags := compilerArguments(profile, nil)
 	environment := append(os.Environ(), "LC_ALL=C", "LANG=C")
@@ -60,7 +61,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		if buildInterrupted(err) {
 			return Artifact{}, buildStep("preprocess", "runtime.c", directory, err)
 		}
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	snapshotFlags := linuxRuntimeSnapshotFlags(toolchain.Name, flags)
 	key := (runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
@@ -77,7 +78,8 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 	}
 	var contents []byte
 	var snapshotWriteFailed bool
-	status, err := useRuntimeObject(store, key, func() ([]byte, error) {
+	observeNativeObject(ctx, "unit", "ineligible")
+	status, err := useObservedObject(ctx, "runtime", store, key, func() ([]byte, error) {
 		// A .i file is already preprocessed and retains system-header markers.
 		sourcePath := filepath.Join(directory, "runtime.i")
 		if err := os.WriteFile(sourcePath, []byte(preprocessed), 0o600); err != nil {
@@ -85,7 +87,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 			return nil, err
 		}
 		args := append(append([]string{}, snapshotFlags...), "-c", sourcePath, "-o", objectPath)
-		if _, err := runBoundedContext(ctx, commandTimeout, toolchain.Path, args...); err != nil {
+		if err := runNativeGNUCommand(ctx, "compile", commandTimeout, toolchain.Path, args...); err != nil {
 			return nil, buildStep("compile", "runtime.c", directory, err)
 		}
 		return readArtifact(objectPath)
@@ -94,7 +96,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 			return err
 		}
 		args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
-		if _, err := runBoundedContext(ctx, commandTimeout, toolchain.Path, args...); err != nil {
+		if err := runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, args...); err != nil {
 			return buildStep("compile/link", "unit.c", directory, err)
 		}
 		var err error
@@ -102,7 +104,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		return err
 	})
 	if snapshotWriteFailed {
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	if err == nil && ctx.Err() != nil {
 		return Artifact{}, buildStep("link", "executable", directory, ctx.Err())

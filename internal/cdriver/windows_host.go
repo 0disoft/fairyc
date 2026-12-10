@@ -533,7 +533,9 @@ func buildWindowsMSVCWithOptions(toolchain WindowsHostToolchain, profile Profile
 			step, unit = "compile/link", strings.Join(objectNames[:len(sources)], ", ")
 			budget = commandTimeout
 		}
+		finish := startNativeStep(control.context(), step)
 		output, err = runWindowsBuildCommand(control.context(), commandPath, toolchain.Environment, temporaryRoot, outputLimit, budget, arguments...)
+		finish()
 		if err != nil {
 			return WindowsHostArtifact{}, buildStep(step, unit, temporaryRoot, err)
 		}

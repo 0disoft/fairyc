@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/target"
 )
@@ -92,6 +91,9 @@ func (cache *windowsPartitionCache) close() {
 // source and reports the regular MSVC diagnostics.
 func (cache *windowsPartitionCache) materialize(ctx context.Context, source windowsMSVCSource, objectName string, flags []string) (windowsPartitionObject, bool, error) {
 	if len(source.Contents) < minCachedWindowsUnitBytes || !strings.HasPrefix(source.Name, "fy_unit_") {
+		if strings.HasPrefix(source.Name, "fy_unit_") {
+			observeNativeObject(ctx, "partition", "ineligible")
+		}
 		return windowsPartitionObject{}, false, nil
 	}
 	identity := cache.identity
@@ -102,6 +104,7 @@ func (cache *windowsPartitionCache) materialize(ctx context.Context, source wind
 		if buildInterrupted(err) {
 			return windowsPartitionObject{}, false, buildStep("preprocess", source.Name, cache.directory, err)
 		}
+		observeNativeObject(ctx, "partition", "snapshot_unavailable")
 		return windowsPartitionObject{}, false, nil
 	}
 	var inputs [64]byte
@@ -112,13 +115,10 @@ func (cache *windowsPartitionCache) materialize(ctx context.Context, source wind
 	identity.Preprocessed = sourceDigest(snapshot)
 	key := identity.cacheKey("fairyc.native-windows-partition-object/1")
 	objectPath := filepath.Join(cache.directory, objectName)
-	if record, found := cache.store.Get(key); found {
-		if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
-			record.Artifacts[0].Kind == packagecache.ArtifactObject && inspectProjectObject(record.Artifacts[0].Data) == nil &&
-			os.WriteFile(objectPath, record.Artifacts[0].Data, 0o600) == nil {
-			return windowsPartitionObject{key: key, digest: sha256.Sum256(record.Artifacts[0].Data), reused: true}, true, nil
-		}
-		cache.store.DeleteIfMatch(record)
+	record, reason := restoreNativeObject(cache.store, key, objectPath, inspectProjectObject)
+	observeNativeObject(ctx, "partition", reason)
+	if reason == "hit" {
+		return windowsPartitionObject{key: key, digest: sha256.Sum256(record.Artifacts[0].Data), reused: true}, true, nil
 	}
 
 	// Compile the exact snapshot used by the key, even if external headers
@@ -139,8 +139,7 @@ func (cache *windowsPartitionCache) materialize(ctx context.Context, source wind
 	if err != nil || inspectProjectObject(contents) != nil {
 		return windowsPartitionObject{}, false, nil
 	}
-	_ = cache.batch.Put(packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
-		Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: contents}}})
+	_ = cache.batch.Put(nativeObjectRecord(key, contents))
 	return windowsPartitionObject{key: key, digest: sha256.Sum256(contents)}, true, nil
 }
 

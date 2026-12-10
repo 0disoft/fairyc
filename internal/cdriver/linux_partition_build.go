@@ -135,7 +135,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			args = append(args, "-MD", "-MF", report, "-MT", "fairy")
 		}
 		args = append(args, "-c", partName, "-o", objects[index])
-		if err := runPartitionCommandEnv(ctx, toolchain.Path, directory, environment, args...); err != nil {
+		if err := runNativePartitionCommand(ctx, "compile", toolchain.Path, directory, environment, args...); err != nil {
 			return buildStep("compile", sourceName, directory, err)
 		}
 		if verified != nil {
@@ -160,6 +160,8 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 				snapshotHits[index] = snapshotHit
 				return nil
 			}
+		} else if index < generatedCount {
+			observeNativeObject(ctx, "partition", "ineligible")
 		}
 		return compile(ctx, index)
 	})
@@ -193,18 +195,19 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		linkCtx, finishLink = context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
 		defer finishLink()
 	}
-	linkErr := runPartitionCommand(linkCtx, toolchain.Path, directory, args...)
+	linkErr := runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, args...)
 	if linkErr != nil && !buildInterrupted(linkErr) && ctx.Err() == nil && len(reusedIndexes) != 0 {
 		// A bounded cache recovery uses the ordinary source build, preserving
 		// its diagnostics even when an otherwise valid ELF object cannot link.
 		err = compileParallel(ctx, stats.Workers, len(reusedIndexes), func(ctx context.Context, index int) error {
+			observeNativeObject(ctx, "partition", "link_rejected")
 			return compile(ctx, reusedIndexes[index])
 		})
 		if err != nil {
 			return Artifact{}, err
 		}
 		stats.GeneratedObjectCompiles += len(reusedIndexes)
-		linkErr = runPartitionCommand(linkCtx, toolchain.Path, directory, args...)
+		linkErr = runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, args...)
 		if linkErr == nil {
 			for _, index := range reusedIndexes {
 				cache.store.DeleteIfMatch(reused[index])
@@ -254,6 +257,14 @@ func validateCPartitions(parts CPartitions, support string) error {
 
 func runPartitionCommand(ctx context.Context, compiler, directory string, args ...string) error {
 	return runPartitionCommandEnv(ctx, compiler, directory, os.Environ(), args...)
+}
+
+func runNativePartitionCommand(ctx context.Context, phase, compiler, directory string, environment []string, args ...string) error {
+	defer startNativeStep(ctx, phase)()
+	if environment == nil {
+		environment = os.Environ()
+	}
+	return runPartitionCommandEnv(ctx, compiler, directory, environment, args...)
 }
 
 func runPartitionCommandEnv(ctx context.Context, compiler, directory string, environment []string, args ...string) error {

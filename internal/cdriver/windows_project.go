@@ -237,6 +237,8 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 					objectNames = append(objectNames, objectName)
 					continue
 				}
+			} else if strings.HasPrefix(source.Name, "fy_unit_") {
+				observeNativeObject(ctx, "partition", "ineligible")
 			}
 			contents, err := compile(source.Name, objectName, extra)
 			if err != nil {
@@ -264,6 +266,9 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		// Retry exactly once with original C. Leave concurrent cache
 		// generations untouched and remove rejected ones only after recovery.
 		for _, unit := range cached {
+			if unit.record.reused {
+				observeNativeObject(ctx, "partition", "link_rejected")
+			}
 			if _, err := compile(unit.source, unit.object, unit.flags); err != nil {
 				return WindowsHostArtifact{}, err
 			}
@@ -315,8 +320,9 @@ func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain,
 	if reserve != 0 {
 		arguments = append(arguments, fmt.Sprintf("/STACK:%d", reserve))
 	}
-	return buildStep("link", "project C", directory,
-		runWindowsProjectCompileCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...))
+	defer startNativeStep(ctx, "link")()
+	_, err := runWindowsBuildCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...)
+	return buildStep("link", "project C", directory, err)
 }
 
 func inspectProjectObject(contents []byte) error {

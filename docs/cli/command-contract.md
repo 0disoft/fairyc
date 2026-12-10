@@ -1131,6 +1131,18 @@ reports or arguments, and 4 when writing the result fails.
 
 `fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` is the stable native build for the current workspace.
 The Go CLI takes `--cache`, `--verify-native` and `--json` only with `--locked`.
+The Go CLI also accepts `--timings` with either profile and lock mode. A
+successful build writes one `fairyc.native-build-timings/v1` JSON line to
+stderr. The regular text or `--json` result on stdout retains its format.
+The report describes the host target, compiler and profile, command elapsed
+nanoseconds through publication, and tool-call counts and summed nanoseconds
+by stage. `compile/link` identifies a combined tool invocation. Sums can
+overlap when tools run in parallel and include unsuccessful calls and retries.
+Object counts describe lookup outcomes per cache lane, including `hit`,
+`no_record` (no readable key record), `invalid_object`, `link_rejected` and
+bypasses such as `ineligible`, `store_unavailable`, `input_unavailable` and
+`snapshot_unavailable`. A Linux partition can probe the `partition_snapshot`
+lane before using the full `partition` lane. An outcome is not a savings estimate.
 The Go CLI also accepts `--compile-timeout-seconds <1..600>` and
 `--link-timeout-seconds <1..600>` on `build`, `run` and `package`.
 Each accepts one canonical decimal argument. On `run`, place build flags before

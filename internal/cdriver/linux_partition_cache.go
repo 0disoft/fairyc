@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/packagecache"
 )
 
@@ -86,7 +85,9 @@ func (cache *linuxPartitionCache) materialize(ctx context.Context, directory, pa
 		shortcut.Source = sha256.Sum256(append(inputs[:], part...))
 		shortcut.Preprocessed = cache.context
 		key := shortcut.cacheKey("fairyc.native-linux-generated-snapshot/2")
-		if record, found := cache.restore(key, objectPath); found {
+		record, reason := restoreNativeObject(cache.store, key, objectPath, validateLinuxRuntimeObject)
+		observeNativeObject(ctx, "partition_snapshot", reason)
+		if reason == "hit" {
 			return true, record, true
 		}
 		args := append(slices.Clone(cache.preprocess), "-dD", "-Werror=date-time", part)
@@ -103,26 +104,17 @@ func (cache *linuxPartitionCache) materialize(ctx context.Context, directory, pa
 	preprocessed, err := preprocessRuntimeContext(ctx, identity.CompilerPath, cache.environment, directory,
 		append(slices.Clone(cache.preprocess), part))
 	if err != nil {
+		observeNativeObject(ctx, "partition", "snapshot_unavailable")
 		return false, packagecache.Record{}, false
 	}
 	identity.Preprocessed = sourceDigest(preprocessed)
 	key := identity.cacheKey("fairyc.native-linux-partition-object/2")
-	if record, found := cache.restore(key, objectPath); found {
+	record, reason := restoreNativeObject(cache.store, key, objectPath, validateLinuxRuntimeObject)
+	observeNativeObject(ctx, "partition", reason)
+	if reason == "hit" {
 		return true, record, false
 	}
 	return cache.compileSnapshot(ctx, key, directory, part, object, preprocessed), packagecache.Record{}, false
-}
-
-func (cache *linuxPartitionCache) restore(key packagecache.Key, objectPath string) (packagecache.Record, bool) {
-	if record, found := cache.store.Get(key); found {
-		if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
-			record.Artifacts[0].Kind == packagecache.ArtifactObject && validateLinuxRuntimeObject(record.Artifacts[0].Data) == nil &&
-			os.WriteFile(objectPath, record.Artifacts[0].Data, 0o600) == nil {
-			return record, true
-		}
-		cache.store.DeleteIfMatch(record)
-	}
-	return packagecache.Record{}, false
 }
 
 func (cache *linuxPartitionCache) compileSnapshot(ctx context.Context, key packagecache.Key, directory, part, object, preprocessed string) bool {
@@ -134,7 +126,7 @@ func (cache *linuxPartitionCache) compileSnapshot(ctx context.Context, key packa
 	}
 	defer os.Remove(filepath.Join(directory, snapshot))
 	args := append(slices.Clone(cache.identity.Flags), "-c", snapshot, "-o", object)
-	if err := runPartitionCommandEnv(ctx, cache.identity.CompilerPath, directory, cache.environment, args...); err != nil {
+	if err := runNativePartitionCommand(ctx, "compile", cache.identity.CompilerPath, directory, cache.environment, args...); err != nil {
 		return false
 	}
 	contents, err := readArtifact(filepath.Join(directory, object))
@@ -142,8 +134,7 @@ func (cache *linuxPartitionCache) compileSnapshot(ctx context.Context, key packa
 		return false
 	}
 	cache.publish.Lock()
-	_ = cache.batch.Put(packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
-		Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: contents}}})
+	_ = cache.batch.Put(nativeObjectRecord(key, contents))
 	cache.publish.Unlock()
 	return true
 }

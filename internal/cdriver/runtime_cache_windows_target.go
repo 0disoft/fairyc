@@ -31,7 +31,9 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 	if profile != OptimizedProfile {
 		openUnit = nil
 	}
-	uncached := func() (WindowsHostArtifact, error) {
+	uncached := func(reason string) (WindowsHostArtifact, error) {
+		observeNativeObject(ctx, "runtime", reason)
+		observeNativeObject(ctx, "unit", reason)
 		artifact, err := buildWindowsTargetControlled(toolchain, profile, unitSource, runtimeSource, &control)
 		artifact.RuntimeCache = RuntimeCacheBypass
 		artifact.UnitCache = RuntimeCacheBypass
@@ -40,26 +42,26 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" ||
 		(profile != LowProfile && profile != OptimizedProfile) || toolchain.Name != "msvc" ||
 		unitSource == "" || runtimeSource == "" {
-		return uncached()
+		return uncached("ineligible")
 	}
 	// CL/_CL_ can inject compile/link switches and additional inputs outside
 	// this closed lane. Preserve their uncached behavior rather than guessing.
 	effectiveEnvironment := canonicalRuntimeEnvironment(toolchain.Environment)
 	if environmentValue(effectiveEnvironment, "CL") != "" || environmentValue(effectiveEnvironment, "_CL_") != "" {
-		return uncached()
+		return uncached("ineligible")
 	}
 	compiler, err := readArtifact(toolchain.Path)
 	if err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	directory, err := os.MkdirTemp("", "fairyc-runtime-object-")
 	if err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	defer os.RemoveAll(directory)
 	sourcePath := filepath.Join(directory, "runtime.c")
 	if err := os.WriteFile(sourcePath, []byte(runtimeSource), 0o600); err != nil {
-		return uncached()
+		return uncached("input_unavailable")
 	}
 	flags := msvcCompileArguments(profile, msvcC11Standard)
 	var compiledUnit <-chan []byte
@@ -76,7 +78,7 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 		if buildInterrupted(err) {
 			return WindowsHostArtifact{}, buildStep("preprocess", "runtime.c", directory, err)
 		}
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	identity := runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
 		CompilerDigest: sha256.Sum256(compiler), Target: "x86_64-windows-msvc", Mode: C11ConsumerMode,
@@ -89,7 +91,7 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 	}
 	var artifact WindowsHostArtifact
 	var snapshotWriteFailed bool
-	status, err := useRuntimeObject(store, key, func() ([]byte, error) {
+	status, err := useObservedObject(ctx, "runtime", store, key, func() ([]byte, error) {
 		// Only a fresh object compile consumes the preprocessed file.
 		if err := os.WriteFile(sourcePath, []byte(preprocessed), 0o600); err != nil {
 			snapshotWriteFailed = true
@@ -112,6 +114,7 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 			})
 			if err == nil {
 				artifact.UnitCache = RuntimeCacheBypass
+				observeNativeObject(ctx, "unit", "ineligible")
 				return nil
 			}
 			if buildInterrupted(err) {
@@ -124,7 +127,7 @@ func buildWindowsObjectsControlled(toolchain WindowsHostToolchain, profile Profi
 		return err
 	})
 	if snapshotWriteFailed {
-		return uncached()
+		return uncached("snapshot_unavailable")
 	}
 	artifact.RuntimeCache = status
 	return artifact, err

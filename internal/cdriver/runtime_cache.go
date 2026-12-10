@@ -115,24 +115,30 @@ func runtimeObjectLimits() packagecache.DiskLimits {
 func useRuntimeObject(store *packagecache.DiskStore, key packagecache.Key,
 	compile func() ([]byte, error), validate func([]byte) error, link func([]byte) error,
 ) (RuntimeObjectCacheStatus, error) {
+	return useObservedObject(context.Background(), "", store, key, compile, validate, link)
+}
+
+func useObservedObject(ctx context.Context, kind string, store *packagecache.DiskStore, key packagecache.Key,
+	compile func() ([]byte, error), validate func([]byte) error, link func([]byte) error,
+) (RuntimeObjectCacheStatus, error) {
 	status := RuntimeCacheBypass
+	reason := "store_unavailable"
 	if store != nil {
 		status = RuntimeCacheMiss
-		if record, found := store.Get(key); found {
-			if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
-				record.Artifacts[0].Kind == packagecache.ArtifactObject && validate(record.Artifacts[0].Data) == nil {
-				err := link(record.Artifacts[0].Data)
-				if err == nil {
-					return RuntimeCacheHit, nil
-				}
-				if buildInterrupted(err) {
-					return RuntimeCacheHit, err
-				}
-				status = RuntimeCacheRecovered
+		record, outcome := lookupNativeObject(store, key, validate)
+		reason = outcome
+		if reason == "hit" {
+			err := link(record.Artifacts[0].Data)
+			if err == nil || buildInterrupted(err) {
+				observeNativeObject(ctx, kind, "hit")
+				return RuntimeCacheHit, err
 			}
+			status = RuntimeCacheRecovered
+			reason = "link_rejected"
 			store.DeleteIfMatch(record)
 		}
 	}
+	observeNativeObject(ctx, kind, reason)
 	object, err := compile()
 	if err != nil {
 		return status, err
@@ -144,10 +150,36 @@ func useRuntimeObject(store *packagecache.DiskStore, key packagecache.Key,
 		return status, err
 	}
 	if store != nil {
-		_ = store.Put(packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
-			Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: object}}})
+		_ = store.Put(nativeObjectRecord(key, object))
 	}
 	return status, nil
+}
+
+func nativeObjectRecord(key packagecache.Key, object []byte) packagecache.Record {
+	return packagecache.Record{Key: key, PublicInterface: moduleinterface.Hash(key),
+		Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: object}}}
+}
+
+func lookupNativeObject(store *packagecache.DiskStore, key packagecache.Key, validate func([]byte) error) (packagecache.Record, string) {
+	record, found := store.Get(key)
+	if !found {
+		return packagecache.Record{}, "no_record"
+	}
+	if record.PublicInterface == moduleinterface.Hash(key) && len(record.Artifacts) == 1 &&
+		record.Artifacts[0].Kind == packagecache.ArtifactObject && validate(record.Artifacts[0].Data) == nil {
+		return record, "hit"
+	}
+	store.DeleteIfMatch(record)
+	return packagecache.Record{}, "invalid_object"
+}
+
+func restoreNativeObject(store *packagecache.DiskStore, key packagecache.Key, objectPath string, validate func([]byte) error) (packagecache.Record, string) {
+	record, reason := lookupNativeObject(store, key, validate)
+	if reason == "hit" && os.WriteFile(objectPath, record.Artifacts[0].Data, 0o600) != nil {
+		store.DeleteIfMatch(record)
+		return packagecache.Record{}, "input_unavailable"
+	}
+	return record, reason
 }
 
 // Preprocessor stdout is kept separate from diagnostics: warnings must never
@@ -168,6 +200,7 @@ func capturePreprocessing(ctx context.Context, path string, environment []string
 }
 
 func capturePreprocessingWithRunner(ctx context.Context, path string, environment []string, directory string, arguments []string, run func(*exec.Cmd) error) (string, string, error) {
+	defer startNativeStep(ctx, "preprocess")()
 	command := exec.CommandContext(ctx, path, arguments...)
 	configureToolCancellation(command)
 	command.WaitDelay = 2 * time.Second
