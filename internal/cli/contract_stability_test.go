@@ -35,6 +35,8 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc review-bundle export <trust.json>",
 		"fairyc review-bundle replay <trust.json>",
 		"fairyc review-bundle verify-build <review.zip>",
+		"fairyc review-bundle pack-build <review.zip>",
+		"fairyc review-bundle verify-handoff <handoff.zip>",
 		"fairyc package [--locked] [--json]",
 		"fairyc run [--release] [--locked] [-- <program-args...>]",
 		"fairyc test [--json]",

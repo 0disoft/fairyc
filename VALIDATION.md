@@ -387,6 +387,25 @@ cross-host exchange setup, run `TestReleaseInstalledCrossHostVerifiedReview`
 on both hosts to verify, restore, compile and execute the other host's v3
 review without populating the baseline cache.
 
+## Local reviewed build handoff check
+
+Run on Windows and Linux with the native toolchain available for the
+producer fixture. Set `FAIRYC_RELEASE_COMPILER` to the absolute path of
+the built standalone compiler:
+
+```text
+go test -mod=readonly -count=1 ./internal/packagesource -run '^TestReviewBuildHandoff'
+go test -mod=readonly -count=1 -v ./internal/cli -run '^(TestStableReviewBundleInvocation|TestReleaseInstalledRegistryUpdateReview)$'
+```
+
+The recipient starts with only the handoff ZIP and verifies it using the
+original receipt digest. The tests check original review and executable
+bytes, repeatable packing, overwrite refusal and recipient directory
+preservation. They also check rejection of changed locked, native and
+executable inputs and of extra files. The
+[CLI handoff contract](docs/cli/command-contract.md#stable-offline-review-bundles)
+gives the equivalent manual procedure.
+
 ## Local locked build cache check
 
 Run with native build tools on both Windows and Linux:

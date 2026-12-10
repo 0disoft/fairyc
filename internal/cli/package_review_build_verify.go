@@ -18,9 +18,16 @@ import (
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/packagesource"
 	"github.com/0disoft/fairyc/internal/target"
+	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 const maxReviewBuildReceiptBytes = 1 << 20
+
+type reviewedBuildProof struct {
+	receipt  registryReviewBuildReceipt
+	evidence registryReviewEvidence
+	bundle   packagesource.ReviewBundle
+}
 
 func runVerifyReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 4 || args[2] != "--workspace" ||
@@ -34,6 +41,10 @@ func runVerifyReviewedBuild(args []string, sourceRoot string, stdout, stderr io.
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("review build verification: %w", err))
 	}
+	return writeVerifiedReviewedBuild(stdout, stderr, receipt)
+}
+
+func writeVerifiedReviewedBuild(stdout, stderr io.Writer, receipt registryReviewBuildReceipt) int {
 	if _, err := fmt.Fprintf(stdout, "verified reviewed build: %s (%s)\nartifact SHA-256: %s\n",
 		receipt.Build.Artifact.Path, receipt.Build.Target, receipt.Build.Artifact.SHA256); err != nil {
 		return outputError(stderr)
@@ -56,6 +67,25 @@ func verifyReviewedBuild(ctx context.Context, sourceRoot, bundlePath, expectedRe
 	if err != nil {
 		return registryReviewBuildReceipt{}, fmt.Errorf("read build receipt: %w", err)
 	}
+	receipt, err := decodeReviewedBuildReceipt(data, expectedReceiptSHA256)
+	if err != nil {
+		return registryReviewBuildReceipt{}, err
+	}
+	archive, err := readPackageReview(root, bundlePath, packagesource.MaxReviewBundleBytes)
+	if err != nil {
+		return registryReviewBuildReceipt{}, fmt.Errorf("read review ZIP: %w", err)
+	}
+	proof, err := bindReviewedBuild(receipt, archive)
+	if err != nil {
+		return registryReviewBuildReceipt{}, err
+	}
+	if err := proof.verifyFiles(ctx, workspace, nil); err != nil {
+		return registryReviewBuildReceipt{}, err
+	}
+	return receipt, nil
+}
+
+func decodeReviewedBuildReceipt(data []byte, expectedReceiptSHA256 string) (registryReviewBuildReceipt, error) {
 	if fmt.Sprintf("%x", sha256.Sum256(data)) != expectedReceiptSHA256 {
 		return registryReviewBuildReceipt{}, fmt.Errorf("reviewed build receipt SHA-256 does not match")
 	}
@@ -70,28 +100,25 @@ func verifyReviewedBuild(ctx context.Context, sourceRoot, bundlePath, expectedRe
 	if receipt.Schema != registryReviewBuildSchema || receipt.Build.Schema != workspaceBuildReceiptSchema {
 		return registryReviewBuildReceipt{}, fmt.Errorf("unsupported reviewed build receipt schema")
 	}
-	archive, err := readPackageReview(root, bundlePath, packagesource.MaxReviewBundleBytes)
-	if err != nil {
-		return registryReviewBuildReceipt{}, fmt.Errorf("read review ZIP: %w", err)
-	}
+	return receipt, nil
+}
+
+func bindReviewedBuild(receipt registryReviewBuildReceipt, archive []byte) (reviewedBuildProof, error) {
 	if fmt.Sprintf("%x", sha256.Sum256(archive)) != receipt.BundleSHA256 {
-		return registryReviewBuildReceipt{}, fmt.Errorf("review ZIP SHA-256 differs from the build receipt")
+		return reviewedBuildProof{}, fmt.Errorf("review ZIP SHA-256 differs from the build receipt")
 	}
 	bundle, err := packagesource.ParseReviewBundle(archive)
 	if err != nil {
-		return registryReviewBuildReceipt{}, err
+		return reviewedBuildProof{}, err
 	}
 	var evidence registryReviewEvidence
 	if err := json.Unmarshal(bundle.Report, &evidence); err != nil {
-		return registryReviewBuildReceipt{}, err
+		return reviewedBuildProof{}, err
 	}
 	if err := checkReviewedBuildEvidence(receipt, evidence); err != nil {
-		return registryReviewBuildReceipt{}, err
+		return reviewedBuildProof{}, err
 	}
-	if err := verifyReviewedBuildFiles(ctx, workspace, receipt, evidence); err != nil {
-		return registryReviewBuildReceipt{}, err
-	}
-	return receipt, nil
+	return reviewedBuildProof{receipt: receipt, evidence: evidence, bundle: bundle}, nil
 }
 
 func checkReviewedBuildEvidence(receipt registryReviewBuildReceipt, evidence registryReviewEvidence) error {
@@ -119,7 +146,8 @@ func checkReviewedBuildEvidence(receipt registryReviewBuildReceipt, evidence reg
 	return validateReviewedNativeInputs(receipt.Build.NativeInputs, evidence.NativeInputs, evidence.Schema == registryVerifiedReviewBundleSchema)
 }
 
-func verifyReviewedBuildFiles(ctx context.Context, workspace *os.Root, receipt registryReviewBuildReceipt, evidence registryReviewEvidence) error {
+func (proof reviewedBuildProof) verifyFiles(ctx context.Context, workspace *os.Root, visit func(workspaceloader.Workspace, []registryReviewNativeFile) error) error {
+	receipt, evidence := proof.receipt, proof.evidence
 	build := receipt.Build
 	targetID := target.ID(build.Target)
 	nativeTarget, found := cdriver.LookupNativeTarget(targetID)
@@ -167,7 +195,13 @@ func verifyReviewedBuildFiles(ctx context.Context, workspace *os.Root, receipt r
 	if !found || build.Artifact.Path != path.Join("build", rootPackage.Manifest.Package.Name+nativeTarget.ExecutableSuffix) {
 		return fmt.Errorf("artifact path does not match the locked package and target")
 	}
-	return verifyReviewedArtifact(workspace, build.Artifact)
+	if err := verifyReviewedArtifact(workspace, build.Artifact); err != nil {
+		return err
+	}
+	if visit != nil {
+		return visit(candidate, projectInputs)
+	}
+	return nil
 }
 
 func compareReviewBuildNativeFiles(actual, expected []nativeInputDigest) error {

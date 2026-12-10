@@ -28,6 +28,10 @@ func TestStableReviewBundleInvocation(t *testing.T) {
 		{[]string{"replay", "trust.json", "incoming.zip", "bad"}, "requires a lowercase SHA-256 digest"},
 		{[]string{"replay", "trust.json", "incoming.zip", strings.Repeat("0", 64), "--workspace", "build/../outside"}, "canonical relative path"},
 		{[]string{"verify-build", "incoming.zip", "bad", "--workspace", "build/review"}, "verify-build requires a review ZIP, a lowercase receipt SHA-256 and --workspace <directory>"},
+		{[]string{"pack-build", "incoming.zip", strings.Repeat("0", 64), "handoff.zip", "--workspace", "."}, "portable .zip path under build/"},
+		{[]string{"pack-build", "incoming.zip", strings.Repeat("0", 64), "build/handoff.zip", "--workspace", "C:/review"}, "pack-build requires"},
+		{[]string{"verify-handoff", "../handoff.zip", strings.Repeat("0", 64)}, "verify-handoff requires"},
+		{[]string{"verify-handoff", "handoff.zip", strings.Repeat("A", 64)}, "verify-handoff requires"},
 	}
 	for _, tc := range tests {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {

@@ -13,13 +13,19 @@ type registryReviewReplayReceipt struct {
 }
 
 func runStableReviewBundle(args []string, sourceRoot string, stdout, stderr io.Writer) int {
-	if len(args) != 0 && args[0] == "verify-build" {
-		return runVerifyReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+	if len(args) != 0 {
+		switch args[0] {
+		case "verify-build":
+			return runVerifyReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+		case "pack-build":
+			return runPackReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+		case "verify-handoff":
+			return runVerifyBuildHandoff(args[1:], sourceRoot, stdout, stderr)
+		case "export", "replay":
+			return runRegistryReviewTransfer("registry-update-review-"+args[0], args[1:], sourceRoot, stdout, stderr, true)
+		}
 	}
-	if len(args) == 0 || args[0] != "export" && args[0] != "replay" {
-		return invocationError(stderr, "review-bundle requires export, replay or verify-build")
-	}
-	return runRegistryReviewTransfer("registry-update-review-"+args[0], args[1:], sourceRoot, stdout, stderr, true)
+	return invocationError(stderr, "review-bundle requires export, replay or verify-build, pack-build or verify-handoff")
 }
 
 func (transfer registryReviewTransfer) replayReceipt(report registryBatchUpdateReview) registryReviewReplayReceipt {

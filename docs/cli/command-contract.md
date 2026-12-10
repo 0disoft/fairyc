@@ -353,6 +353,31 @@ offline without invoking a compiler. Success prints the target, executable
 path and digest. Verification failures use exit code 7 with empty stdout.
 [Review build receipt schema](../../spec/cli/stable-registry-review-build-v1.schema.json)
 
+Use the offline handoff when the recipient does not have the reviewed workspace.
+
+```text
+fairyc review-bundle pack-build <review.zip> <receipt-sha256> <build/handoff.zip> --workspace <directory>
+fairyc review-bundle verify-handoff <handoff.zip> <receipt-sha256>
+```
+
+After replay with `--build`, pass the SHA-256 of the published
+`build/review-build.json` from the replayed workspace to both commands.
+Send that digest through a trusted channel. The ZIP includes the original
+review, build receipt, source plan, lock, inputs used by the reviewed build
+and the executable. Registry source archives travel inside the original
+review. Pack verifies the capture before publishing to a new ZIP under
+`build/` and prints the relative output path and receipt digest.
+
+The recipient needs the handoff ZIP and access to the SDK pin in the lock,
+when present. Verify restores the locked registry inputs in a temporary
+workspace using the bundled archives and removes that workspace afterward.
+It checks the same evidence as `verify-build` and prints the same fields on
+success. It needs neither a network connection nor a native compiler. The
+target in the report describes the packaged executable. Verification hashes
+the executable bytes without running it or rebuilding for comparison. An
+invalid invocation uses exit code 2, verification or publication failure uses
+7 with empty stdout, and reporting failure uses 4.
+
 ## Experimental Linux ARM64 development preview
 
 The Go CLI exposes explicit C11 emission, workspace builds and verified static

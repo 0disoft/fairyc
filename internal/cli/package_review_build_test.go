@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,10 +49,12 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 		verify := func(data []byte) publicCLIObservation {
 			return runAt(recipient, "review-bundle", "verify-build", nativeReviewInputPath, fmt.Sprintf("%x", sha256.Sum256(data)), "--workspace", "reviewed")
 		}
-		requirePublicCLIObservation(t, verify(encoded), publicCLIObservation{
+		verified := publicCLIObservation{
 			stdout: fmt.Sprintf("verified reviewed build: %s (%s)\nartifact SHA-256: %s\n",
 				receipt.Build.Artifact.Path, receipt.Build.Target, receipt.Build.Artifact.SHA256),
-		})
+		}
+		requirePublicCLIObservation(t, verify(encoded), verified)
+		proveReviewedBuildHandoff(t, runAt, producer, destination, receipt, nativeFile, verified)
 		status := 45
 		if evidence.Schema != registryReviewBundleSchema {
 			status = 50
@@ -95,6 +98,96 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 		writeWorkspaceFile(t, copyRoot, registryReviewBuildPath, string(changedReceipt))
 		reject(changedReceipt, "candidate SDK differs")
 	})
+}
+
+func proveReviewedBuildHandoff(t *testing.T, runAt func(string, ...string) publicCLIObservation, producer, destination string, receipt registryReviewBuildReceipt, nativeFile string, verified publicCLIObservation) {
+	t.Helper()
+	workspace := filepath.Join(producer, filepath.FromSlash(destination))
+	receiptBytes := readSourceFixture(t, workspace, registryReviewBuildPath)
+	review := readSourceFixture(t, producer, nativeReviewInputPath)
+	output := "build/handoff-" + path.Base(receipt.BundleSchema) + ".zip"
+	const incoming = "handoff.zip"
+	digest := fmt.Sprintf("%x", sha256.Sum256(receiptBytes))
+	ignored := []string{".git/config", ".env", "build/full-compiler.log"}
+	for _, name := range ignored {
+		writeWorkspaceFile(t, workspace, name, "this file did not take part in the reviewed build")
+	}
+	pack := func(name string) publicCLIObservation {
+		return runAt(producer, "review-bundle", "pack-build", nativeReviewInputPath, digest, name, "--workspace", destination)
+	}
+	requirePublicCLIObservation(t, pack(output), publicCLIObservation{stdout: fmt.Sprintf("packed reviewed build: %s\nreceipt SHA-256: %s\n", output, digest)})
+	encoded := readSourceFixture(t, producer, output)
+	handoff, err := packagesource.ParseReviewBuildHandoff(t.Context(), encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(handoff.Review, review) || !bytes.Equal(handoff.Workspace[registryReviewBuildPath], receiptBytes) ||
+		!bytes.Equal(handoff.Workspace[receipt.Build.Artifact.Path], readSourceFixture(t, workspace, receipt.Build.Artifact.Path)) {
+		t.Fatal("handoff changed the review ZIP, receipt or executable")
+	}
+	for name := range handoff.Workspace {
+		if slices.Contains(ignored, name) || strings.HasPrefix(name, packagesource.CachePath+"/") || strings.HasPrefix(name, "vendor/") {
+			t.Fatalf("handoff copied unrelated or redundant input %q", name)
+		}
+	}
+	recipient := t.TempDir()
+	verify := func(trusted string) publicCLIObservation {
+		return runAt(recipient, "review-bundle", "verify-handoff", incoming, trusted)
+	}
+	writeWorkspaceFile(t, recipient, incoming, string(encoded))
+	requirePublicCLIObservation(t, verify(digest), verified)
+	items, err := os.ReadDir(recipient)
+	if err != nil || len(items) != 1 || items[0].Name() != incoming {
+		t.Fatalf("verification changed the recipient directory: %v, %v", items, err)
+	}
+	if receipt.BundleSchema != registryVerifiedReviewBundleSchema {
+		return
+	}
+	const repeat = "build/handoff-repeat.zip"
+	requirePublicCLIObservation(t, pack(repeat), publicCLIObservation{stdout: fmt.Sprintf("packed reviewed build: %s\nreceipt SHA-256: %s\n", repeat, digest)})
+	if !bytes.Equal(encoded, readSourceFixture(t, producer, repeat)) {
+		t.Fatal("packing the same reviewed build changed the ZIP")
+	}
+	if got := pack(output); got.status != ExitPackageFailure || got.stdout != "" ||
+		!bytes.Equal(encoded, readSourceFixture(t, producer, output)) {
+		t.Fatalf("existing handoff was overwritten or accepted: %+v", got)
+	}
+	reject := func(trusted, want string) {
+		t.Helper()
+		got := verify(trusted)
+		if got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, want) {
+			t.Fatalf("expected %q while verifying handoff: %+v", want, got)
+		}
+	}
+	reject(strings.Repeat("0", 64), "build receipt SHA-256")
+	for _, change := range []struct{ name, want string }{
+		{packagesource.FileName, "candidate source plan SHA-256"},
+		{lockfile.FileName, "candidate lock SHA-256"},
+		{"src/main.fy", "candidate sources or SDK do not match the lock"},
+		{nativeFile, "SHA-256 differs"},
+		{receipt.Build.Artifact.Path, "build artifact SHA-256"},
+		{".env", "unexpected handoff input"},
+	} {
+		original, found := handoff.Workspace[change.name]
+		replacement := bytes.Clone(original)
+		if found {
+			replacement[len(replacement)-1] ^= 1
+		} else {
+			replacement = []byte("unapproved input")
+		}
+		handoff.Workspace[change.name] = replacement
+		changed, err := packagesource.MarshalReviewBuildHandoff(t.Context(), handoff)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeWorkspaceFile(t, recipient, incoming, string(changed))
+		reject(digest, change.want)
+		if found {
+			handoff.Workspace[change.name] = original
+		} else {
+			delete(handoff.Workspace, change.name)
+		}
+	}
 }
 
 func proveReviewBuildFailure(t *testing.T, runAt func(string, ...string) publicCLIObservation, sender, recipient, nativeSource string) {

@@ -389,6 +389,16 @@ func readReviewPackageManifest(original *os.Root, pkg workspaceloader.Package) (
 }
 
 func stageLocalReviewPackages(ctx context.Context, original, stage *os.Root, workspace workspaceloader.Workspace, plan packagesource.Plan, rootManifest []byte) error {
+	write := func(name string, data []byte) error {
+		if err := stage.MkdirAll(path.Dir(name), 0700); err != nil {
+			return err
+		}
+		return stage.WriteFile(name, data, 0600)
+	}
+	return visitLocalReviewPackages(ctx, original, workspace, plan, rootManifest, write)
+}
+
+func visitLocalReviewPackages(ctx context.Context, original *os.Root, workspace workspaceloader.Workspace, plan packagesource.Plan, rootManifest []byte, visit func(string, []byte) error) error {
 	pinned := make(map[string]bool, len(plan.Packages))
 	for _, item := range plan.Packages {
 		pinned[item.Path] = true
@@ -397,10 +407,7 @@ func stageLocalReviewPackages(ctx context.Context, original, stage *os.Root, wor
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := stage.MkdirAll(path.Dir(name), 0700); err != nil {
-			return err
-		}
-		return stage.WriteFile(name, data, 0600)
+		return visit(name, data)
 	}
 	for _, pkg := range workspace.Packages {
 		if pkg.SourceKind != workspaceloader.SourceKindLocal || pinned[pkg.Path] {
