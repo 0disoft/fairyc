@@ -73,6 +73,11 @@ func TestLinuxARM64PreviewBuildAndConsumer(t *testing.T) {
 }
 
 func TestReleaseInstalledLinuxARM64Preview(t *testing.T) {
+	testLinuxARM64PreviewBuildAndConsumer(t, installedARM64PreviewCompiler(t))
+}
+
+func installedARM64PreviewCompiler(t *testing.T) string {
+	t.Helper()
 	compiler := os.Getenv("FAIRYC_RELEASE_COMPILER")
 	if compiler == "" || runtime.GOOS != "linux" || runtime.GOARCH != "arm64" {
 		t.Skip("set FAIRYC_RELEASE_COMPILER to an extracted compiler on Linux ARM64")
@@ -80,24 +85,24 @@ func TestReleaseInstalledLinuxARM64Preview(t *testing.T) {
 	if !filepath.IsAbs(compiler) {
 		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
 	}
-	testLinuxARM64PreviewBuildAndConsumer(t, compiler)
+	return compiler
 }
 
-func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
+func requireLinuxARM64PreviewTools(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS != "linux" || runtime.GOARCH != "arm64" && runtime.GOARCH != "amd64" {
 		t.Skip("requires a Linux GCC toolchain")
 	}
 	sysroot := os.Getenv("FAIRYC_ARM64_QEMU_SYSROOT")
-	cc := "gcc"
-	if runtime.GOARCH == "amd64" {
-		if sysroot == "" {
-			t.Skip("set FAIRYC_ARM64_QEMU_SYSROOT to test the cross-build with qemu-aarch64")
-		}
-		cc = "aarch64-linux-gnu-gcc"
+	if runtime.GOARCH == "amd64" && sysroot == "" {
+		t.Skip("set FAIRYC_ARM64_QEMU_SYSROOT to test the cross-build with qemu-aarch64")
 	}
-	root := arm64PreviewWorkspace(t)
-	run := func(args ...string) string {
+	return sysroot
+}
+
+func arm64PreviewBuildRunner(t *testing.T, root, compiler string) func(...string) string {
+	t.Helper()
+	return func(args ...string) string {
 		t.Helper()
 		if compiler != "" {
 			observed := observePublicCLI(t, root, compiler, args...)
@@ -112,24 +117,36 @@ func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
 		}
 		return stdout
 	}
+}
+
+func executeARM64Preview(t *testing.T, root, sysroot, executable string, status int) {
+	t.Helper()
+	if runtime.GOARCH == "amd64" {
+		qemu, err := exec.LookPath("qemu-aarch64")
+		if err != nil {
+			t.Fatal(err)
+		}
+		requirePublicCLIObservation(t, observePublicCLI(t, root, qemu, "-L", sysroot, executable), publicCLIObservation{status: status})
+		return
+	}
+	requirePublicCLIObservation(t, observePublicCLI(t, root, executable), publicCLIObservation{status: status})
+}
+
+func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
+	t.Helper()
+	sysroot := requireLinuxARM64PreviewTools(t)
+	cc := "gcc"
+	if runtime.GOARCH == "amd64" {
+		cc = "aarch64-linux-gnu-gcc"
+	}
+	root := arm64PreviewWorkspace(t)
+	run := arm64PreviewBuildRunner(t, root, compiler)
 	run("check")
 	id := string(target.AArch64LinuxGNU)
 	lock := readSourceFixture(t, root, lockfile.FileName)
 	doctor := run("experimental", "doctor-target", id)
 	if !strings.Contains(doctor, "native target: "+id+"\ncompiler: gcc\n") || !strings.Contains(doctor, "libc: glibc ") {
 		t.Fatalf("unexpected ARM64 toolchain report: %s", doctor)
-	}
-	execute := func(executable string, status int) {
-		t.Helper()
-		if runtime.GOARCH == "amd64" {
-			qemu, err := exec.LookPath("qemu-aarch64")
-			if err != nil {
-				t.Fatal(err)
-			}
-			requirePublicCLIObservation(t, observePublicCLI(t, root, qemu, "-L", sysroot, executable), publicCLIObservation{status: status})
-		} else {
-			requirePublicCLIObservation(t, observePublicCLI(t, root, executable), publicCLIObservation{status: status})
-		}
 	}
 	for _, pair := range []struct{ flag, receipt string }{{"low", "development"}, {"optimized", "release"}} {
 		output := "build/app-" + pair.flag
@@ -149,7 +166,7 @@ func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
 		if err := elfImage.Close(); err != nil {
 			t.Fatal(err)
 		}
-		execute(filepath.Join(root, filepath.FromSlash(output)), 42)
+		executeARM64Preview(t, root, sysroot, filepath.Join(root, filepath.FromSlash(output)), 42)
 	}
 	if runtime.GOARCH == "arm64" {
 		out := run("experimental", "run-workspace", "--target", id, "--cc", "gcc", "--profile", "low", "--locked")
@@ -209,7 +226,7 @@ int main(void) {
 	consumer := filepath.Join(root, "build", "consumer")
 	requirePublicCLIObservation(t, observePublicCLI(t, root, tool, "-std=c11", "-Wall", "-Wextra", "-Werror",
 		"build/consumer.c", "build/libarm.a", "-o", consumer), publicCLIObservation{})
-	execute(consumer, ExitSuccess)
+	executeARM64Preview(t, root, sysroot, consumer, ExitSuccess)
 	if !bytes.Equal(readSourceFixture(t, root, lockfile.FileName), lock) {
 		t.Fatal("ARM64 builds changed fairy.lock")
 	}

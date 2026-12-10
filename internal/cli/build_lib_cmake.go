@@ -40,6 +40,17 @@ int fairyc_target_probe;
 #endif
 int fairyc_target_probe;
 `
+	case target.AArch64LinuxGNU:
+		system, compiler = "Linux", "^GNU$"
+		probe = `#include <features.h>
+#if !defined(__linux__) || !defined(__aarch64__) || !defined(__AARCH64EL__) || !defined(__LP64__) || !defined(__GLIBC__)
+#error "Fairy C requires little-endian AArch64 Linux with LP64 and glibc"
+#endif
+#if __GNUC__ < 13 || __GLIBC__ < 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 39)
+#error "Fairy C requires GCC 13 and glibc 2.39 or newer"
+#endif
+int fairyc_target_probe;
+`
 	default:
 		return nil, fmt.Errorf("unsupported CMake library target %q", id)
 	}

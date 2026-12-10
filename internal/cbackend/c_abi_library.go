@@ -110,7 +110,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	if len(exports) == 0 || profile.Instrumentation != "" {
 		return CABILibrary{}, fmt.Errorf("%s requires explicit exports and a product profile", label)
 	}
-	if profile.Target == target.AArch64LinuxGNU && (options.NestedRecords || options.CXX23) {
+	if profile.Target == target.AArch64LinuxGNU && options.NestedRecords {
 		return CABILibrary{}, fmt.Errorf("ARM64 C ABI preview supports C11 integers and flat integer records")
 	}
 	exports = slices.Clone(exports)

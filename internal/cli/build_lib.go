@@ -103,7 +103,7 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	}
 	var native workspaceTargetOptions
 	if arm64 {
-		if cmake || abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
+		if abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
 			return invocationError(stderr, "ARM64 preview library supports C11 integers and flat integer records")
 		}
 		profile := cdriver.LowProfile
