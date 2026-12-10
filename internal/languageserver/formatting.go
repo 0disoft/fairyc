@@ -26,7 +26,7 @@ func (s *server) formatDocument(d *document, start, end int) ([]textEdit, error)
 	if start == end {
 		return []textEdit{}, nil
 	}
-	result, err := formatter.FormatRange(filepath.Base(d.Path), d.Text, source.DefaultLimits(), start, end)
+	result, err := formatter.FormatDetachedRange(filepath.Base(d.Path), d.Text, source.DefaultLimits(), start, end)
 	if s.ctx != nil {
 		if canceled := s.ctx.Err(); canceled != nil {
 			return nil, canceled

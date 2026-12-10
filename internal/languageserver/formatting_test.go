@@ -4,10 +4,47 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestFormattingNestedModule(t *testing.T) {
+	root, _ := editorFixture(t)
+	filename := filepath.Join(root, "src", "nested", "helper.fy")
+	const input = "module nested::helper;  \r\nfn i32 answer() { return 42; }\n"
+	writeProjectRootFile(t, filename, input)
+	uri := fileURI(filename)
+	var out bytes.Buffer
+	s := server{out: &out, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{
+		"uri": uri, "version": 1, "languageId": "fairyc", "text": input,
+	}})
+	for _, test := range []struct {
+		method string
+		edit   textEdit
+	}{
+		{"textDocument/formatting", textEdit{
+			Range: textRange([]byte(input), 0, len(input)), NewText: "module nested::helper;\nfn i32 answer() { return 42; }\n",
+		}},
+		{"textDocument/rangeFormatting", textEdit{
+			Range: textRange([]byte(input), len("module nested::helper;"), strings.Index(input, "fn i32")), NewText: "\n",
+		}},
+	} {
+		t.Run(test.method, func(t *testing.T) {
+			out.Reset()
+			send(t, &s, 2, test.method, map[string]any{
+				"textDocument": documentID{URI: uri}, "range": test.edit.Range,
+			})
+			var edits []textEdit
+			if err := json.Unmarshal(editorResult(t, &out), &edits); err != nil || !slices.Equal(edits, []textEdit{test.edit}) {
+				t.Fatalf("edit = %+v, want %+v (%v)", edits, test.edit, err)
+			}
+		})
+	}
+}
 
 func TestDocumentFormattingReturnsVerifiedOverlayEdit(t *testing.T) {
 	root, filename := editorFixture(t)

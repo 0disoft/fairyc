@@ -88,7 +88,12 @@ func Format(relativePath string, input []byte, limits source.Limits) (Result, er
 
 // FormatDetached applies the same whitespace rules when the source root is unknown.
 func FormatDetached(relativePath string, input []byte, limits source.Limits) (Result, error) {
-	return formatRange(relativePath, input, limits, 0, len(input), frontend.AnalyzeFormattingSyntax)
+	return FormatDetachedRange(relativePath, input, limits, 0, len(input))
+}
+
+// FormatDetachedRange applies the FormatRange rules without binding the module to a source root.
+func FormatDetachedRange(relativePath string, input []byte, limits source.Limits, start, end int) (Result, error) {
+	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeFormattingSyntax)
 }
 
 // FormatRange formats only whitespace within [start, end) and verifies the
