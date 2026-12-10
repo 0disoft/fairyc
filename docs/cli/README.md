@@ -341,10 +341,14 @@ with this migration direction instead of silently preserving the old product con
 application unit to stdout for the same workspace, explicit targets, and lock policy. Save it as
 `.cpp` and select C++23 in the native toolchain, for example `g++ -std=c++23` on Linux or
 `cl /std:c++23` on Windows. The preview supports integer and boolean values, inert
-records, scalar fixed arrays, private calls, and checked operations. Unsupported constructs such
-as foreign calls, borrowed values, resources, and tagged values fail with a source path and
-zero-based byte span when available. Checked units with trap references link the same-version
-scalar trap runtime built as C11. The tool invocation and runtime object are separate from emission.
+records, scalar fixed arrays, private calls, and checked operations. It also emits
+`extern "C"` declarations for directly called `unsafe extern C fn` imports with
+`u8`, `i32`, `u32`, or `i64` parameters and a result of one of those types.
+Compile the C implementations separately and link their object files or library into the
+application. Unsupported signatures, borrowed values, resources, and tagged values fail
+with a source path and zero-based byte span when available. Checked units with trap references
+also link the same-version scalar trap runtime built as C11. Compilation and linking are
+separate from emission.
 The [native parity test](../../internal/cli/workspace_emit_cxx_test.go) shows how the compiler
 builds the companion runtime and compares both dialects.
 

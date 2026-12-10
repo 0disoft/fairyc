@@ -19,7 +19,7 @@ func (err CXX23SubsetError) Error() string {
 	return fmt.Sprintf("C++23 workspace emission does not support %s", err.Feature)
 }
 
-func checkCXX23Subset(ctx context.Context, functions []mir.Function, foreign map[hir.SymbolID]struct{}, structures []structCType, structureIndices map[hir.Type]int) error {
+func checkCXX23Subset(ctx context.Context, functions []mir.Function, foreign []mir.ForeignFunction, reachableForeign map[hir.SymbolID]struct{}, structures []structCType, structureIndices map[hir.Type]int) error {
 	var unsetType hir.Type
 	supportedType := func(typ hir.Type) bool {
 		if _, ok := structureIndices[typ]; ok {
@@ -36,6 +36,7 @@ func checkCXX23Subset(ctx context.Context, functions []mir.Function, foreign map
 			return false
 		}
 	}
+	recordTags := make(map[string]bool)
 	for _, structure := range structures {
 		definition := structure.definition
 		if definition.ReprC {
@@ -45,11 +46,18 @@ func checkCXX23Subset(ctx context.Context, functions []mir.Function, foreign map
 			if err := validateCXXRecordNames(definition.Name, definition.Fields); err != nil {
 				return CXX23SubsetError{definition.Span, fmt.Sprintf("the C representation of record %q (%v)", definition.Name, err)}
 			}
+			recordTags[definition.Name] = true
 		}
 		for _, field := range definition.Fields {
 			if !supportedType(field.Type) {
 				return CXX23SubsetError{field.Span, "record field type " + field.Type.String()}
 			}
+		}
+	}
+	callIssues := make(map[hir.SymbolID]string, len(reachableForeign))
+	for _, function := range foreign {
+		if _, reached := reachableForeign[function.Symbol]; reached {
+			callIssues[function.Symbol] = cxx23ForeignCallIssue(function, recordTags)
 		}
 	}
 	for _, fn := range functions {
@@ -67,19 +75,42 @@ func checkCXX23Subset(ctx context.Context, functions []mir.Function, foreign map
 				return CXX23SubsetError{fn.Span, "parameter type " + typ.String()}
 			}
 		}
-		if err := checkCXX23FunctionBody(ctx, fn, foreign, supportedType); err != nil {
+		if err := checkCXX23FunctionBody(ctx, fn, callIssues, supportedType); err != nil {
 			return err
 		}
 		if len(fn.Resources) != 0 || len(fn.Loans) != 0 || len(fn.DropFlags) != 0 ||
-			len(fn.RegionValues) != 0 || len(fn.UnsafeOperations) != 0 || len(fn.ReturnOrigins) != 0 {
+			len(fn.RegionValues) != 0 || len(fn.ReturnOrigins) != 0 {
 			return CXX23SubsetError{fn.Span, "resource, borrow, region, or unsafe semantics"}
 		}
 	}
 	return nil
 }
 
-func checkCXX23FunctionBody(ctx context.Context, fn mir.Function, foreign map[hir.SymbolID]struct{}, supportedType func(hir.Type) bool) error {
+func cxx23ForeignCallIssue(function mir.ForeignFunction, recordTags map[string]bool) string {
+	name := function.LinkName
+	if name == "main" || strings.HasPrefix(name, "fy_") || !validCIdentifier(name, cIdentifierFileScope) ||
+		cxxReservedIdentifier(name) || cxxStandardHeaderName(name) || recordTags[name] {
+		return fmt.Sprintf("foreign C symbol %q (reserved identifier or record tag)", name)
+	}
+	if _, ok := fixedWidthForeignCType(function.ResultType); !ok {
+		return fmt.Sprintf("foreign C result type %q", function.ResultType)
+	}
+	for _, param := range function.ParameterTypes {
+		if _, ok := fixedWidthForeignCType(param); !ok {
+			return fmt.Sprintf("foreign C parameter type %q", param)
+		}
+	}
+	return ""
+}
+
+func checkCXX23FunctionBody(ctx context.Context, fn mir.Function, foreign map[hir.SymbolID]string, supportedType func(hir.Type) bool) error {
 	var unsetType hir.Type
+	// MIR verification checks each call's source and unsafe scope. Consume only
+	// the provenance entries belonging to calls admitted by this subset.
+	pendingUnsafe := make(map[string]bool, len(fn.UnsafeOperations))
+	for _, operation := range fn.UnsafeOperations {
+		pendingUnsafe[operation.Entity] = true
+	}
 	for _, block := range fn.Blocks {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -114,9 +145,15 @@ func checkCXX23FunctionBody(ctx context.Context, fn mir.Function, foreign map[hi
 				}
 			}
 		case mir.TerminatorCall:
-			_, external := foreign[term.Callee]
+			issue, external := foreign[term.Callee]
 			if external || term.ForeignABI != "" {
-				return CXX23SubsetError{span, "foreign calls"}
+				if !external || term.ForeignABI != "C" || !pendingUnsafe[term.Entity] {
+					return CXX23SubsetError{span, "foreign calls without verified C ABI and unsafe provenance"}
+				}
+				if issue != "" {
+					return CXX23SubsetError{span, issue}
+				}
+				delete(pendingUnsafe, term.Entity)
 			}
 			if err := checkCXX23Operands(term.Arguments, span, supportedType); err != nil {
 				return err
@@ -134,6 +171,9 @@ func checkCXX23FunctionBody(ctx context.Context, fn mir.Function, foreign map[hi
 		default:
 			return CXX23SubsetError{span, "MIR terminator " + string(term.Kind)}
 		}
+	}
+	if len(pendingUnsafe) != 0 {
+		return CXX23SubsetError{fn.Span, "unsafe operations other than fixed-width integer C calls"}
 	}
 	return nil
 }

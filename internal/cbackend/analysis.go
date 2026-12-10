@@ -95,7 +95,7 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 		filterReachableAggregateTypes(functions, program.ForeignFunctions, reachableForeign,
 			structTypes, enumTypes, resourceTypes)
 	if request.cxx23 {
-		if err := checkCXX23Subset(ctx, functions, reachableForeign, structTypes, structByType); err != nil {
+		if err := checkCXX23Subset(ctx, functions, program.ForeignFunctions, reachableForeign, structTypes, structByType); err != nil {
 			return nil, err
 		}
 	}

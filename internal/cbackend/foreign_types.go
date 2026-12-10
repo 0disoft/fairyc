@@ -40,16 +40,10 @@ func (e *emissionAnalysis) foreignCType(value hir.Type, result bool) (string, er
 		}
 		return transport.cType, nil
 	}
-	switch value {
-	case hir.TypeU8:
-		return "uint8_t", nil
-	case hir.TypeI64:
-		return "int64_t", nil
-	case hir.TypeI32:
-		return "int32_t", nil
-	case hir.TypeU32:
-		return "uint32_t", nil
-	case hir.TypeUSize:
+	if name, ok := fixedWidthForeignCType(value); ok {
+		return name, nil
+	}
+	if value == hir.TypeUSize {
 		return "uintptr_t", nil
 	}
 	if element, mutable, pointer := hir.RawPointerElement(value); pointer {
@@ -87,6 +81,23 @@ func (e *emissionAnalysis) foreignCType(value hir.Type, result bool) (string, er
 		role = "result"
 	}
 	return "", fmt.Errorf("foreign %s type %q", role, value)
+}
+
+// fixedWidthForeignCType is the existing direct C import transport. Library
+// exports and callbacks admit their own, wider sets of integer types.
+func fixedWidthForeignCType(value hir.Type) (string, bool) {
+	switch value {
+	case hir.TypeU8:
+		return "uint8_t", true
+	case hir.TypeI64:
+		return "int64_t", true
+	case hir.TypeI32:
+		return "int32_t", true
+	case hir.TypeU32:
+		return "uint32_t", true
+	default:
+		return "", false
+	}
 }
 
 func (e *emissionAnalysis) foreignPointerElementCType(value hir.Type) (string, error) {

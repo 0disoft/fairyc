@@ -39,7 +39,11 @@ func (e *emitter) emitForeignPrototype(output *strings.Builder, functionIndex in
 	if err != nil {
 		return fmt.Errorf("foreign prototype for %s: %w", function.Name, err)
 	}
-	fmt.Fprintf(output, "extern %s %s(", resultType, function.LinkName)
+	output.WriteString("extern ")
+	if e.cxx23 {
+		output.WriteString("\"C\" ")
+	}
+	fmt.Fprintf(output, "%s %s(", resultType, function.LinkName)
 	if len(function.ParameterTypes) == 0 {
 		output.WriteString("void")
 	} else {

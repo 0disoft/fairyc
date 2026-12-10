@@ -343,6 +343,22 @@ bundle. The check verifies the ZIP, scalar and record calls, a record passed
 on the stack, and rejection of a mismatched compiler during CMake configure.
 The installed ARM64 release smoke runs the consumer checks on the native host.
 
+## Local C11 and C++23 application parity
+
+Run with x64 MSVC from its developer environment on Windows or GCC and G++
+on Linux x86-64. Set `FAIRYC_RUN_CXX23_PARITY=1` for the native portion.
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestExperimentalWorkspaceEmitCXX'
+```
+
+The native comparison links both generated dialects against the same C11
+trap object and runs the checked-operation fixtures. It also links both
+callers against one separately compiled static C library and compares the
+four admitted integer types across the call boundary, stdout, stderr and
+exit status. The source-only checks cover C linkage, alias coalescing, and
+rejection of unsupported signatures and calls without an unsafe scope.
+
 ## Local C library interface comparison
 
 Set `FAIRYC_RELEASE_COMPILER` to the built compiler and run:

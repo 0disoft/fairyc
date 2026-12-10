@@ -407,6 +407,16 @@ scope and omissions. No target maturity flag or public ABI support claim is prom
 
 C variadics are rejected and require a fixed-signature shim.
 
+The experimental C++23 application emitter admits direct calls to explicit
+`unsafe extern C fn` declarations on Windows MSVC and Linux GNU x86-64.
+Its C boundary uses the standalone fixed-width import types `u8`, `i32`,
+`u32`, and `i64` for every parameter and the result. Zero-argument
+declarations are allowed. The emitter uses the exact verified C link name
+and a single `extern "C"` prototype for compatible aliases. The caller
+uses the usual Fairy `unsafe` scope, and the C implementation must return
+normally across the boundary. Supply the companion C object or library
+when linking the generated application.
+
 The only Stage 0 callback form is non-capturing, synchronous, same-thread, call-bounded `unsafe extern C fn` with explicit user data. Nullable, retained, asynchronous, cross-thread, and exception- or `longjmp`-crossing callbacks remain unsafe raw integrations.
 
 [ADR 0481](../adr/0481-bounded-c-callbacks.md) implements the first bounded source signature:
