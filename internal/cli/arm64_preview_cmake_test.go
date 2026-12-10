@@ -83,7 +83,7 @@ func testLinuxARM64PreviewCMakeConsumers(t *testing.T, compiler string) {
 			output := "build/" + mode.name + ".zip"
 			args := []string{"experimental", "build-lib", "--target", id, "--cc", "gcc", "--locked", "--abi-records",
 				"--output", output, "--export", "main::scalar=fairy_scalar", "--export", "main::identity=fairy_identity",
-				"--export", "main::spilled=fairy_spilled"}
+				"--export", "main::registers=fairy_registers", "--export", "main::spilled=fairy_spilled"}
 			run(append(args, mode.options...)...)
 			data := readSourceFixture(t, root, output)
 			digest := fmt.Sprintf("%x", sha256.Sum256(data))
@@ -148,10 +148,10 @@ int main(void) {
     struct %[3]s input = {19, 23};
     struct %[3]s result = fairy_identity(input);
     if (fairy_scalar(-42) != -42 || result.left != 19 || result.right != 23) return 1;
-    if (fairy_spilled(1, 2, 3, 4, 5, 6, 7, input, 8) != 12) return 2;
+%[4]s
     return 0;
 }
-`, header, standard, tag))
+`, header, standard, tag, arm64ConsumerArgumentChecks(tag)))
 	writeTestSource(t, project, "CMakeLists.txt", fmt.Sprintf(`cmake_minimum_required(VERSION 3.25)
 project(FairyArmConsumer LANGUAGES %s)
 find_package(%s CONFIG REQUIRED PATHS "${FAIRYC_PACKAGE_DIR}" NO_DEFAULT_PATH)

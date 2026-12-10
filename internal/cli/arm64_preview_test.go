@@ -25,8 +25,15 @@ const arm64PreviewSource = `module main;
 @repr(C) struct Pair { i64 left; i64 right; }
 fn i32 scalar(i32 value) { return value; }
 fn Pair identity(Pair value) { return value; }
+fn i64 registers(i64 a, i64 b, i64 c, i64 d, i64 e, i64 f, Pair value, i64 tail) {
+    if (a == 1 && b == 2 && c == 3 && d == 4 && e == 5 && f == 6
+        && value.left == 7 && value.right == 8 && tail == 9) { return 123456789; }
+    return 0;
+}
 fn i64 spilled(i64 a, i64 b, i64 c, i64 d, i64 e, i64 f, i64 g, Pair value, i64 tail) {
-    return a ^ b ^ c ^ d ^ e ^ f ^ g ^ value.left ^ value.right ^ tail;
+    if (a == 1 && b == 2 && c == 3 && d == 4 && e == 5 && f == 6 && g == 7
+        && value.left == 8 && value.right == 9 && tail == 10) { return 1234567890; }
+    return 0;
 }
 fn i32 main() { return scalar(42); }
 `
@@ -79,11 +86,15 @@ func TestReleaseInstalledLinuxARM64Preview(t *testing.T) {
 func installedARM64PreviewCompiler(t *testing.T) string {
 	t.Helper()
 	compiler := os.Getenv("FAIRYC_RELEASE_COMPILER")
-	if compiler == "" || runtime.GOOS != "linux" || runtime.GOARCH != "arm64" {
-		t.Skip("set FAIRYC_RELEASE_COMPILER to an extracted compiler on Linux ARM64")
+	if compiler == "" || runtime.GOOS != "linux" {
+		t.Skip("set FAIRYC_RELEASE_COMPILER to an extracted Linux ARM64 compiler")
 	}
 	if !filepath.IsAbs(compiler) {
 		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
+	}
+	if runtime.GOARCH != "arm64" && (runtime.GOARCH != "amd64" ||
+		!filepath.IsAbs(os.Getenv("FAIRYC_ARM64_QEMU_SYSROOT")) || !filepath.IsAbs(os.Getenv("FAIRYC_ARM64_QEMU_TOOL_DIR"))) {
+		t.Skip("run installed ARM64 tests on Linux ARM64 or through release-candidate-smoke --qemu-sysroot")
 	}
 	return compiler
 }
@@ -102,10 +113,21 @@ func requireLinuxARM64PreviewTools(t *testing.T) string {
 
 func arm64PreviewBuildRunner(t *testing.T, root, compiler string) func(...string) string {
 	t.Helper()
+	executable := compiler
+	var prefix []string
+	if compiler != "" && runtime.GOARCH == "amd64" {
+		qemu, err := exec.LookPath("qemu-aarch64")
+		if err != nil {
+			t.Fatal(err)
+		}
+		executable = "env"
+		prefix = []string{"PATH=" + os.Getenv("FAIRYC_ARM64_QEMU_TOOL_DIR") + ":" + os.Getenv("PATH"),
+			qemu, "-L", os.Getenv("FAIRYC_ARM64_QEMU_SYSROOT"), compiler}
+	}
 	return func(args ...string) string {
 		t.Helper()
 		if compiler != "" {
-			observed := observePublicCLI(t, root, compiler, args...)
+			observed := observePublicCLI(t, root, executable, append(append([]string(nil), prefix...), args...)...)
 			if observed.status != ExitSuccess || observed.stderr != "" {
 				t.Fatalf("installed compiler %v: %+v", args, observed)
 			}
@@ -167,16 +189,17 @@ func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
 			t.Fatal(err)
 		}
 		executeARM64Preview(t, root, sysroot, filepath.Join(root, filepath.FromSlash(output)), 42)
-	}
-	if runtime.GOARCH == "arm64" {
-		out := run("experimental", "run-workspace", "--target", id, "--cc", "gcc", "--profile", "low", "--locked")
-		if !strings.Contains(out, "native workspace status: 42") {
-			t.Fatalf("unexpected native ARM64 result: %s", out)
+		if runtime.GOARCH == "arm64" {
+			out := run("experimental", "run-workspace", "--target", id, "--cc", "gcc", "--profile", pair.flag, "--locked")
+			if !strings.Contains(out, "native workspace status: 42") {
+				t.Fatalf("unexpected native ARM64 result: %s", out)
+			}
 		}
 	}
 	const bundle = "build/arm.zip"
 	run("experimental", "build-lib", "--target", id, "--cc", "gcc", "--output", bundle, "--locked", "--release", "--abi-records",
-		"--export", "main::scalar=fairy_scalar", "--export", "main::identity=fairy_identity", "--export", "main::spilled=fairy_spilled")
+		"--export", "main::scalar=fairy_scalar", "--export", "main::identity=fairy_identity",
+		"--export", "main::registers=fairy_registers", "--export", "main::spilled=fairy_spilled")
 	run("verify-library", bundle)
 	archive, err := zip.OpenReader(filepath.Join(root, filepath.FromSlash(bundle)))
 	if err != nil {
@@ -206,7 +229,7 @@ func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
 	if report.Target != target.AArch64LinuxGNU || len(report.Records) != 1 || report.Records[0].SizeBytes != 16 {
 		t.Fatalf("wrong ARM64 C interface: %+v", report)
 	}
-	symbols := []string{"fairy_identity", "fairy_scalar", "fairy_spilled"}
+	symbols := []string{"fairy_identity", "fairy_registers", "fairy_scalar", "fairy_spilled"}
 	if err := cdriver.VerifyCABILibraryArchive(target.X8664LinuxGNU, library, symbols); err == nil || !strings.Contains(err.Error(), "ELF64") {
 		t.Fatalf("AMD64 verifier accepted an ARM64 archive: %v", err)
 	}
@@ -215,10 +238,10 @@ int main(void) {
     struct %[1]s input = {19, 23};
     struct %[1]s result = fairy_identity(input);
     if (fairy_scalar(42) != 42 || result.left != 19 || result.right != 23) return 1;
-    if (fairy_spilled(1, 2, 3, 4, 5, 6, 7, input, 8) != 12) return 2;
+%[2]s
     return 0;
 }
-`, report.Records[0].Tag))
+`, report.Records[0].Tag, arm64ConsumerArgumentChecks(report.Records[0].Tag)))
 	tool, err := exec.LookPath(cc)
 	if err != nil {
 		t.Fatal(err)
@@ -230,4 +253,13 @@ int main(void) {
 	if !bytes.Equal(readSourceFixture(t, root, lockfile.FileName), lock) {
 		t.Fatal("ARM64 builds changed fairy.lock")
 	}
+}
+
+// Both consumers check the last two integer argument registers, then the
+// one-register-left case where the entire two-word Pair goes on the stack.
+func arm64ConsumerArgumentChecks(tag string) string {
+	return fmt.Sprintf(`    struct %[1]s registers = {7, 8};
+    struct %[1]s spilled = {8, 9};
+    if (fairy_registers(1, 2, 3, 4, 5, 6, registers, 9) != 123456789) return 2;
+    if (fairy_spilled(1, 2, 3, 4, 5, 6, 7, spilled, 10) != 1234567890) return 3;`, tag)
 }

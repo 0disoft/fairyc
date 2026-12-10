@@ -5,6 +5,7 @@ import { closeSync, cpSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFil
 import { isAbsolute, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { arm64SmokeMode } from './linux-release/arm64-smoke.mjs';
 import { installedGoGates, installedSmokeStepNames } from './release-candidate-record.mjs';
 import { smokeSchema, verifyPackagedInstall } from './release-downloads.mjs';
 import { verifyUpgradeBaseline } from './release-upgrade-baseline.mjs';
@@ -18,6 +19,7 @@ const { values } = parseArgs({ options: {
   'package-receipt': { type: 'string', multiple: true },
   'upgrade-baseline': { type: 'string', multiple: true },
   target: { type: 'string', multiple: true },
+  'qemu-sysroot': { type: 'string', multiple: true },
 } });
 assert.ok(Object.values(values).every(value => value.length === 1), 'expected one value per smoke option');
 const installed = values.installed?.[0];
@@ -26,11 +28,13 @@ const revision = values.revision?.[0];
 const packageReceipt = values['package-receipt']?.[0];
 const upgradeBaseline = values['upgrade-baseline']?.[0];
 const targetID = values.target?.[0];
+const qemuSysroot = values['qemu-sysroot']?.[0];
 assert.ok(installed && isAbsolute(installed) && version && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.31.0-directory> | --target <opt-in-target-id>)');
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.31.0-directory> | --target <opt-in-target-id> [--qemu-sysroot <absolute-directory>])');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
+const arm64 = arm64SmokeMode({ target: targetID, platform: process.platform, arch: process.arch, sysroot: qemuSysroot });
 const repo = realpathSync(join(import.meta.dirname, '..'));
 assert.equal(realpathSync(process.cwd()), repo, 'run from compiler repository');
 const policy = spawnSync('go', ['run', '-mod=readonly', './tools/dev/fairyc-release-target',
@@ -41,11 +45,11 @@ if (policy.error) throw policy.error;
 assert.equal(policy.status, 0, policy.stderr);
 const releaseTarget = JSON.parse(policy.stdout);
 assert.equal(releaseTarget.host.os, windows ? 'windows' : 'linux');
-assert.equal(releaseTarget.host.arch, process.arch === 'x64' ? 'amd64' : process.arch,
-  'installed target smoke requires its native host');
+assert.equal(releaseTarget.host.arch, arm64 ? 'arm64' : process.arch === 'x64' ? 'amd64' : process.arch,
+  'installed target differs from the expected host or emulated architecture');
 assert.equal(releaseTarget.optIn, targetID !== undefined, 'explicit smoke targets must be opt-in previews');
 if (releaseTarget.optIn) assert.ok(packageReceipt, 'preview smoke requires --package-receipt');
-const platform = process.platform + '/' + process.arch;
+const platform = arm64?.platform ?? process.platform + '/' + process.arch;
 const baseline = releaseTarget.optIn ? undefined : await verifyUpgradeBaseline(upgradeBaseline, platform);
 assert.ok(!releaseTarget.optIn || upgradeBaseline === undefined, 'AMD64 upgrade baseline does not apply to the preview target');
 const install = realpathSync(installed);
@@ -84,14 +88,27 @@ const steps = [];
 const exe = join(install, compiler);
 const lsp = join(install, server);
 const env = { ...process.env, FAIRYC_RELEASE_COMPILER: exe, FAIRYC_CMAKE: cmake, CGO_ENABLED: '0' };
+let guestEnv;
+if (arm64?.emulated) {
+  const sysroot = realpathSync(qemuSysroot);
+  assert.ok(lstatSync(realpathSync(join(sysroot, 'lib', 'ld-linux-aarch64.so.1'))).isFile(), 'ARM64 sysroot loader is missing');
+  const aliases = join(root, 'cross-tools');
+  mkdirSync(aliases);
+  for (const name of ['gcc', 'ar']) {
+    writeFileSync(join(aliases, name), `#!/bin/sh\nexec aarch64-linux-gnu-${name} "$@"\n`, { flag: 'wx', mode: 0o755 });
+  }
+  env.FAIRYC_ARM64_QEMU_SYSROOT = sysroot;
+  env.FAIRYC_ARM64_QEMU_TOOL_DIR = aliases;
+  guestEnv = { ...env, PATH: aliases + ':' + env.PATH };
+}
 if (baseline) {
   env.FAIRYC_UPGRADE_BASELINE_COMPILER = baseline.compiler;
   env.FAIRYC_CABI_BASELINE_COMPILER = baseline.compiler;
 }
-function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000 } = {}) {
+function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000, commandEnv = env } = {}) {
   const start = Date.now();
   const result = spawnSync(binary, args, {
-    cwd, env, input, timeout, encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024,
+    cwd, env: commandEnv, input, timeout, encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024,
   });
   const log = name + '.log';
   writeFileSync(join(root, log), (result.stdout ?? '') + (result.stderr ?? ''), { flag: 'wx' });
@@ -100,6 +117,12 @@ function run(name, binary, args, { cwd = repo, input = '', timeout = 60_000 } = 
   steps.push({ name, elapsed_ms: Date.now() - start, log });
   console.log('PASS ' + name);
   return result.stdout;
+}
+
+function runInstalled(name, binary, args, options) {
+  if (!arm64?.emulated) return run(name, binary, args, options);
+  return run(name, 'qemu-aarch64', ['-L', env.FAIRYC_ARM64_QEMU_SYSROOT, binary, ...args],
+    { ...options, commandEnv: guestEnv });
 }
 
 function goGate(name, packagePath, test) {
@@ -130,13 +153,13 @@ function goGate(name, packagePath, test) {
 
 assert.equal(run('source-revision', 'git', ['rev-parse', 'HEAD']).trim(), revision);
 run('cli-preflight', process.execPath, ['tools/release-preflight.mjs'], { timeout: 660_000 });
-const identity = run('compiler-identity', exe, ['--version']);
+const identity = runInstalled('compiler-identity', exe, ['--version']);
 assert.ok(identity.endsWith(`revision: ${revision}\nmodified: false\n`), 'candidate source revision or cleanliness differs');
-assert.equal(run('compiler-release', exe, ['--release-version']), version + '\n');
-assert.equal(run('lsp-release', lsp, ['--release-version']), version + '\n');
-const doctor = run('doctor', exe, releaseTarget.optIn ? ['experimental', 'doctor-target', releaseTarget.id] : ['doctor']);
+assert.equal(runInstalled('compiler-release', exe, ['--release-version']), version + '\n');
+assert.equal(runInstalled('lsp-release', lsp, ['--release-version']), version + '\n');
+const doctor = runInstalled('doctor', exe, releaseTarget.optIn ? ['experimental', 'doctor-target', releaseTarget.id] : ['doctor']);
 assert.ok(doctor.split('\n').includes(`native target: ${releaseTarget.id}`), 'installed target differs from release policy');
-verifyLspProbe(run('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
+verifyLspProbe(runInstalled('lsp-protocol', lsp, [], { cwd: root, input: lspProbeInput(pathToFileURL(root).href) }));
 let packetLedger;
 if (releaseTarget.optIn) {
   goGate('arm64-app-and-c-consumer', './internal/cli', 'TestReleaseInstalledLinuxARM64Preview');
@@ -160,11 +183,12 @@ if (releaseTarget.optIn) {
   assert.deepEqual(steps.map(step => step.name), installedSmokeStepNames);
 }
 const receipt = {
-  schema: releaseTarget.optIn ? 'fairyc.release-arm64-preview-smoke/v1' : smokeSchema,
+  schema: arm64?.schema ?? smokeSchema,
   release_version: version,
   revision,
   platform,
   ...(releaseTarget.optIn && { target: releaseTarget.id }),
+  ...(arm64 && { host: arm64.host, execution: arm64.emulated ? 'qemu-user' : 'native', coverage: arm64.coverage }),
   ...(baseline && { upgrade_baseline: baseline.evidence }),
   ...(archive && { archive }),
   doctor: doctor.trimEnd(),
