@@ -3,11 +3,15 @@ package cli
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"path"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cabi"
@@ -19,14 +23,10 @@ import (
 
 var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
 
-func runBuildLib(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	return runBuildLibrary(arguments, sourceRoot, stdout, stderr, false)
-}
-
-func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Writer, arm64 bool) int {
+func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, arm64 bool) int {
 	var options stableNativeOptions
 	var abi cbackend.CABILibraryOptions
-	var cmake, verifyBundle bool
+	var cmake, verifyBundle, shared bool
 	var output string
 	var exports []cbackend.CABIExport
 	schema := flagSchema{
@@ -45,6 +45,8 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 		schema.Experimental = true
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
+	} else {
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--shared"})
 	}
 	_, err := parseCommandFlags(arguments, schema, func(flag, value string) error {
 		switch flag {
@@ -87,6 +89,8 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 			abi.CXX23 = true
 		case "--cmake":
 			cmake = true
+		case "--shared":
+			shared = true
 		case "--bundle-name":
 			if !cbackend.ValidCABIBundleName(value) {
 				return fmt.Errorf("build-lib --bundle-name requires 1–32 lowercase ASCII letters or digits, starting with a letter")
@@ -98,8 +102,23 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	if abi.BundleName != "" && !cmake {
+	if abi.BundleName != "" && !cmake && !shared {
 		return invocationError(stderr, "build-lib --bundle-name requires --cmake")
+	}
+	if shared {
+		if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+			return invocationError(stderr, "build-lib --shared requires Linux AMD64")
+		}
+		if cmake || abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
+			return invocationError(stderr, "build-lib --shared supports C11 ABI v1 without CMake")
+		}
+		var stop context.CancelFunc
+		ctx, stop = signal.NotifyContext(ctx, os.Interrupt)
+		defer stop()
+		if err := ctx.Err(); err != nil {
+			return buildFailure(stderr, err)
+		}
+		abi.Report = true
 	}
 	var native workspaceTargetOptions
 	if arm64 {
@@ -126,6 +145,9 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 		return packageFailure(stderr, err)
 	}
 	subset := "C static library ABI " + abi.Version()
+	if shared {
+		subset = "C shared library ABI " + abi.Version()
+	}
 	program, code := checkWorkspaceMIR(workspace, workspaceCompilePolicy{stableDiagnostics: true}, subset, stderr)
 	if code != ExitSuccess {
 		return code
@@ -145,6 +167,9 @@ func runBuildLibrary(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	report, err := cABIInterfaceMember(library)
 	if err != nil {
 		return buildFailure(stderr, err)
+	}
+	if shared {
+		return publishSharedLibrary(ctx, sourceRoot, output, lockState, native.profile, library, exports, report, stdout, stderr)
 	}
 	var name string
 	var archive []byte

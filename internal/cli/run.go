@@ -137,7 +137,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runBuildLib(args[1:], sourceRoot, stdout, stderr)
+		return runBuildLibrary(ctx, args[1:], sourceRoot, stdout, stderr, false)
 	}
 	if args[0] == "abi-diff" {
 		if len(args) == 2 && isHelp(args[1]) {
@@ -281,7 +281,7 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 	case "build-workspace":
 		return runWorkspaceBuild(args[1:], sourceRoot, stdout, stderr)
 	case "build-lib":
-		return runBuildLibrary(args[1:], sourceRoot, stdout, stderr, true)
+		return runBuildLibrary(context.Background(), args[1:], sourceRoot, stdout, stderr, true)
 	case "run-workspace":
 		return runWorkspaceTarget(args[1:], sourceRoot, stdout, stderr)
 	case experimentalWorkspaceCCommand, experimentalWorkspaceCXXCommand:

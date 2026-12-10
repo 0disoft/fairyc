@@ -146,6 +146,10 @@ func verifyCABILibraryZIP(data []byte) (cABIBundleVerification, error) {
 	if receiptFile == nil {
 		return cABIBundleVerification{}, fmt.Errorf("bundle requires a build-lib --verify-bundle receipt")
 	}
+	library := cbackend.CABILibrary{BundleName: bundleName}
+	if members[cdriver.CABISharedLibraryName(library.ArchiveStem())] != nil {
+		return verifyCABISharedLibraryMembers(members, receiptFile, bundleName)
+	}
 	receipt, err := verifyCABILibraryMembers(members, receiptFile, bundleName)
 	if err != nil {
 		return cABIBundleVerification{}, err
@@ -220,27 +224,9 @@ func verifyCABILibraryMembers(members map[string]*zip.File, receiptFile *zip.Fil
 	if receipt.Header.Path != library.HeaderName() || receipt.Archive.Path != archiveName || receipt.ABIReport.Path != cABIInterfaceName(bundleName) {
 		return receipt, fmt.Errorf("verification receipt member names do not match the bundle and target")
 	}
-	if _, err := readVerifiedLibraryMember(members, receipt.Header, maxCABILibraryHeaderBytes); err != nil {
-		return receipt, err
-	}
-	reportBytes, err := readVerifiedLibraryMember(members, receipt.ABIReport, cabi.MaxLibraryInterfaceBytes)
+	report, err := verifyLibraryInterfaceMembers(members, receipt)
 	if err != nil {
 		return receipt, err
-	}
-	if err := validateLibraryJSON(reportBytes); err != nil {
-		return receipt, fmt.Errorf("ABI report: %w", err)
-	}
-	report, err := cabi.ReadLibraryInterface(bytes.NewReader(reportBytes))
-	if err != nil {
-		return receipt, err
-	}
-	symbols := make([]string, len(report.Functions))
-	for index, function := range report.Functions {
-		symbols[index] = function.Symbol
-	}
-	slices.Sort(symbols)
-	if report.Target != receipt.Target || report.ABI != receipt.ABI || !slices.Equal(receipt.Symbols, symbols) {
-		return receipt, fmt.Errorf("verification receipt target, ABI or symbols differ from the ABI report")
 	}
 	if len(members) == 6 || bundleName != "" {
 		if err := verifyLibraryCMakeMembers(members, bundleName, receipt, len(report.Records) != 0); err != nil {
@@ -251,10 +237,36 @@ func verifyCABILibraryMembers(members map[string]*zip.File, receiptFile *zip.Fil
 	if err != nil {
 		return receipt, err
 	}
-	if err := cdriver.VerifyCABILibraryArchive(receipt.Target, archive, symbols); err != nil {
+	if err := cdriver.VerifyCABILibraryArchive(receipt.Target, archive, receipt.Symbols); err != nil {
 		return receipt, fmt.Errorf("archive %q: %w", archiveName, err)
 	}
 	return receipt, nil
+}
+
+func verifyLibraryInterfaceMembers(members map[string]*zip.File, receipt cABIBundleVerification) (cabi.LibraryInterface, error) {
+	if _, err := readVerifiedLibraryMember(members, receipt.Header, maxCABILibraryHeaderBytes); err != nil {
+		return cabi.LibraryInterface{}, err
+	}
+	reportBytes, err := readVerifiedLibraryMember(members, receipt.ABIReport, cabi.MaxLibraryInterfaceBytes)
+	if err != nil {
+		return cabi.LibraryInterface{}, err
+	}
+	if err := validateLibraryJSON(reportBytes); err != nil {
+		return cabi.LibraryInterface{}, fmt.Errorf("ABI report: %w", err)
+	}
+	report, err := cabi.ReadLibraryInterface(bytes.NewReader(reportBytes))
+	if err != nil {
+		return cabi.LibraryInterface{}, err
+	}
+	symbols := make([]string, len(report.Functions))
+	for index, function := range report.Functions {
+		symbols[index] = function.Symbol
+	}
+	slices.Sort(symbols)
+	if report.Target != receipt.Target || report.ABI != receipt.ABI || !slices.Equal(receipt.Symbols, symbols) {
+		return cabi.LibraryInterface{}, fmt.Errorf("verification receipt target, ABI or symbols differ from the ABI report")
+	}
+	return report, nil
 }
 
 func verifyLibraryCMakeMembers(members map[string]*zip.File, name string, receipt cABIBundleVerification, records bool) error {

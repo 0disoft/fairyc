@@ -54,17 +54,7 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		return "", nil, err
 	}
 	defer os.RemoveAll(directory)
-	if library.BundleName != "" && !cbackend.ValidCABIBundleName(library.BundleName) {
-		return "", nil, fmt.Errorf("invalid C ABI bundle name %q", library.BundleName)
-	}
-	if err := os.WriteFile(filepath.Join(directory, library.HeaderName()), []byte(library.Header), 0o600); err != nil {
-		return "", nil, err
-	}
-	source := library.Source
-	if assertions != "" {
-		source = fmt.Sprintf("#include %q\n#include <stddef.h>\n%s\n%s", library.HeaderName(), assertions, source)
-	}
-	if err := os.WriteFile(filepath.Join(directory, "exports.c"), []byte(source), 0o600); err != nil {
+	if err := writeCABILibraryInputs(directory, library, assertions); err != nil {
 		return "", nil, err
 	}
 
@@ -145,4 +135,18 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 	default:
 		return "", nil, fmt.Errorf("unsupported C library target %q", id)
 	}
+}
+
+func writeCABILibraryInputs(directory string, library cbackend.CABILibrary, assertions string) error {
+	if library.BundleName != "" && !cbackend.ValidCABIBundleName(library.BundleName) {
+		return fmt.Errorf("invalid C ABI bundle name %q", library.BundleName)
+	}
+	if err := os.WriteFile(filepath.Join(directory, library.HeaderName()), []byte(library.Header), 0o600); err != nil {
+		return err
+	}
+	source := library.Source
+	if assertions != "" {
+		source = fmt.Sprintf("#include %q\n#include <stddef.h>\n%s\n%s", library.HeaderName(), assertions, source)
+	}
+	return os.WriteFile(filepath.Join(directory, "exports.c"), []byte(source), 0o600)
 }
