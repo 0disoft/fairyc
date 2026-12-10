@@ -11,5 +11,5 @@ Select `--target aarch64-linux-gnu --cc gcc` explicitly with the experimental
 build-workspace, run-workspace and build-lib commands.
 
 The C library preview covers fixed-width integers and flat integer records.
-See docs/abi/linux-arm64-preview.md in the source repository for the examples
-and the physical Linux ARM64 installation checks.
+See docs/abi/linux-arm64-preview.md in the source repository for examples,
+the Linux ARM64 installation checks, and the local QEMU archive check.

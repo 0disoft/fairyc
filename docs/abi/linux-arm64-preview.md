@@ -96,13 +96,41 @@ The smoke records archive and installed-file hashes, the release version
 stamps, GCC/glibc discovery and language-server initialization. The installed
 compiler builds and runs a locked app in both profiles and verifies a static
 C ABI bundle. Standalone C and relocated CMake C11 and C++23 consumers check
-scalar calls, record returns, and a record argument that spills to the stack.
+scalar calls, record returns, and a two-word record at the integer register
+boundary. The consumers check both a record that occupies the last two
+argument registers and a record that goes on the stack when only one register
+remains. The checks distinguish every preceding, record, and following
+argument by position.
 The CMake checks also exercise configure-time rejection of a target mismatch.
 Retain the successful `fairyc.release-arm64-preview-smoke/v1` receipt
 before publishing an ARM64 preview archive. The AMD64 release candidate
 record covers the two AMD64 installers.
 
-## Source and emulation check
+## Installed archive check under QEMU
+
+On Linux AMD64 or WSL AMD64, use the same archive, package receipt and
+candidate checkout. Put `qemu-aarch64`, the AArch64 GCC and G++ cross
+compilers, GNU binutils and CMake on PATH. Pass the absolute sysroot directory
+that contains `lib/ld-linux-aarch64.so.1`.
+
+```sh
+node tools/release-candidate-smoke.mjs --target aarch64-linux-gnu --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --package-receipt <receipt.json> --qemu-sysroot <absolute-target-sysroot>
+```
+
+| Validation | Linux ARM64 native | Linux AMD64 with QEMU |
+| --- | --- | --- |
+| Archive and installed-file hashes, compiler and LSP identity | Checked | Checked |
+| LSP initialize, locked low and optimized builds, executable status | Native | Emulated |
+| Standalone C11, CMake C11 and CMake C++23 call checks | Native | Emulated |
+| Native `experimental run-workspace` in both profiles | Checked | Pending native execution |
+| Receipt schema | `fairyc.release-arm64-preview-smoke/v1` | `fairyc.release-arm64-emulation-smoke/v1` |
+
+The receipts identify the execution host and checked capabilities. Native
+ARM64 execution and the physical validation record remain prerequisites for
+turning the preview into stable target support. Windows and Linux AMD64
+retain their default targets. The ARM64 route remains explicit and opt-in.
+
+## Source cross-build check
 
 ```sh
 go test -count=1 ./internal/cli -run '^TestLinuxARM64Preview(BuildAndConsumer|CMakeConsumers)$' -v

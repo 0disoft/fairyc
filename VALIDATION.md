@@ -426,6 +426,9 @@ Both C11 and C++23 callers compile and link separately against a relocated
 bundle. The check verifies the ZIP, scalar and record calls, a record passed
 on the stack, and rejection of a mismatched compiler during CMake configure.
 The installed ARM64 release smoke runs the consumer checks on the native host.
+On Linux AMD64 or WSL AMD64, the [installed archive check under QEMU](docs/abi/linux-arm64-preview.md#installed-archive-check-under-qemu)
+uses the packaged ARM64 compiler and language server. Its receipt identifies
+emulated execution and leaves the physical installation gate pending.
 
 ## Local C11 and C++23 application parity
 
