@@ -9,16 +9,11 @@ import (
 	"path/filepath"
 )
 
-type batchStage struct {
-	path string
-	info os.FileInfo
-}
-
 type batchPublication struct {
 	batchFile
 	original    os.FileInfo
-	replacement batchStage
-	backup      batchStage
+	replacement editStage
+	backup      editStage
 }
 
 // ApplyWithOptions stages both versions before replacing any source. A
@@ -44,7 +39,7 @@ func (p *BatchPlan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 		return fmt.Errorf("exclusive edit lock unavailable: %w", err)
 	}
 
-	var journal batchStage
+	var journal editStage
 	publications := make([]batchPublication, 0, len(p.files))
 	keepRecovery := false
 	defer func() {
@@ -138,30 +133,15 @@ func (file *batchPublication) stage(root *os.Root, policy ApplyOptions) error {
 	return err
 }
 
-func stageBatchFile(root *os.Root, directory string, data []byte, mode os.FileMode, policy ApplyOptions) (batchStage, error) {
-	f, name, err := policy.CreateTemporary(root, directory)
+func stageBatchFile(root *os.Root, directory string, data []byte, mode os.FileMode, policy ApplyOptions) (editStage, error) {
+	f, stage, err := openEditStage(root, directory, policy)
 	if err != nil {
 		if f != nil {
 			err = errors.Join(err, f.Close())
 		}
-		return batchStage{}, err
+		return editStage{}, err
 	}
-	if f == nil {
-		return batchStage{}, fmt.Errorf("edit staging file is missing")
-	}
-	info, err := f.Stat()
-	if err != nil {
-		return batchStage{}, errors.Join(err, f.Close())
-	}
-	staged := batchStage{name, info}
-	return staged, writeEditStage(f, data, mode, policy)
-}
-
-func (stage batchStage) remove(root *os.Root) error {
-	if stage.path == "" {
-		return nil
-	}
-	return removeEditStage(root, stage.path, stage.info)
+	return stage, writeEditStage(f, data, mode, policy)
 }
 
 func (file batchPublication) publish(root *os.Root, policy ApplyOptions) error {
@@ -195,7 +175,7 @@ func rollbackBatch(ctx context.Context, root *os.Root, published []batchPublicat
 	return result
 }
 
-func writeBatchJournal(root *os.Root, files []batchPublication, policy ApplyOptions) (batchStage, error) {
+func writeBatchJournal(root *os.Root, files []batchPublication, policy ApplyOptions) (editStage, error) {
 	type recoveryFile struct {
 		Path         string `json:"path"`
 		Backup       string `json:"backup"`
@@ -213,7 +193,7 @@ func writeBatchJournal(root *os.Root, files []batchPublication, policy ApplyOpti
 	}
 	data, err := json.Marshal(record)
 	if err != nil {
-		return batchStage{}, err
+		return editStage{}, err
 	}
 	return stageBatchFile(root, editLock, data, 0600, policy)
 }

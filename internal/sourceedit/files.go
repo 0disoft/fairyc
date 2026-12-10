@@ -195,25 +195,17 @@ func (p *Plan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	f, tmp, err := policy.CreateTemporary(root, filepath.Dir(filepath.FromSlash(p.path)))
-	if err != nil {
-		if f != nil {
-			err = errors.Join(err, f.Close())
-		}
-		return err
+	f, stage, err := openEditStage(root, filepath.Dir(filepath.FromSlash(p.path)), policy)
+	if f != nil {
+		defer f.Close()
 	}
-	if f == nil {
-		return fmt.Errorf("edit staging file is missing")
-	}
-	defer f.Close()
-	identity, err := f.Stat()
 	if err != nil {
 		return err
 	}
 	staged := true
 	defer func() {
 		if staged {
-			err = errors.Join(err, removeEditStage(root, tmp, identity))
+			err = errors.Join(err, removeEditStage(root, stage.path, stage.info))
 		}
 	}()
 	if err := writeEditStage(f, p.after, info.Mode().Perm(), policy); err != nil {
@@ -232,10 +224,10 @@ func (p *Plan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 	if err != nil || !bytes.Equal(before, p.before) {
 		return fmt.Errorf("source changed while staging edit")
 	}
-	if err := verifyEditStage(ctx, root, tmp, identity, p.after); err != nil {
+	if err := verifyEditStage(ctx, root, stage.path, stage.info, p.after); err != nil {
 		return err
 	}
-	if err := policy.Rename(root, tmp, filepath.FromSlash(p.path)); err != nil {
+	if err := policy.Rename(root, stage.path, filepath.FromSlash(p.path)); err != nil {
 		return err
 	}
 	// Rename commits publication; the old staging name is no longer ours.

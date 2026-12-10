@@ -12,6 +12,37 @@ import (
 	"github.com/0disoft/fairyc/internal/durablefile"
 )
 
+type editStage struct {
+	path string
+	info os.FileInfo
+}
+
+// After creation the caller owns the handle, even if recording its identity fails.
+func openEditStage(root *os.Root, directory string, policy ApplyOptions) (*os.File, editStage, error) {
+	file, name, err := policy.CreateTemporary(root, directory)
+	if err != nil {
+		if file != nil {
+			err = errors.Join(err, file.Close())
+		}
+		return nil, editStage{}, err
+	}
+	if file == nil {
+		return nil, editStage{}, fmt.Errorf("edit staging file is missing")
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return file, editStage{}, err
+	}
+	return file, editStage{path: name, info: info}, nil
+}
+
+func (stage editStage) remove(root *os.Root) error {
+	if stage.path == "" {
+		return nil
+	}
+	return removeEditStage(root, stage.path, stage.info)
+}
+
 func writeEditStage(file *os.File, data []byte, mode os.FileMode, policy ApplyOptions) (err error) {
 	ctx := policy.Context
 	defer func() { err = errors.Join(err, policy.Close(file), ctx.Err(), context.Cause(ctx)) }()
