@@ -22,7 +22,7 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 }
 
 func TestRetainedSDKLockedWorkspaceCompatibility(t *testing.T) {
-	for _, stage := range []string{"stage0.87", "stage0.89", "stage0.90", "sdk-0.1.0", "sdk-0.2.0", "sdk-0.3.0"} {
+	for _, stage := range []string{"stage0.87", "stage0.89", "stage0.90", "sdk-0.1.0", "sdk-0.2.0", "sdk-0.3.0", "sdk-0.4.0"} {
 		t.Run(stage, func(t *testing.T) {
 			testLockedFileSearchCompatibility(t, preview6FileSearch(), fileSearchLock(t, stage))
 		})
@@ -34,11 +34,15 @@ func TestStage090LockedVectorWorkspaceCompatibility(t *testing.T) {
 }
 
 func TestRetainedSDKLockedVectorWorkspaceCompatibility(t *testing.T) {
-	lock, err := os.ReadFile("testdata/compatibility/sdk-0.3.0-vector.lock")
-	if err != nil {
-		t.Fatal(err)
+	for _, version := range []string{"0.3.0", "0.4.0"} {
+		t.Run(version, func(t *testing.T) {
+			lock, err := os.ReadFile("testdata/compatibility/sdk-" + version + "-vector.lock")
+			if err != nil {
+				t.Fatal(err)
+			}
+			testLockedVectorWorkspaceCompatibility(t, lock)
+		})
 	}
-	testLockedVectorWorkspaceCompatibility(t, lock)
 }
 
 func testLockedVectorWorkspaceCompatibility(t *testing.T, pinnedLock []byte) {

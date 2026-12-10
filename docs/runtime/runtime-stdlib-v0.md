@@ -1247,6 +1247,34 @@ also reports the existing File or allocation status through `ReadAppendError`.
 The normal Buffer capacity growth policy still applies. The helper uses the
 existing filesystem effect, file symbols and runtime ABI.
 
+## Buffered records from a file
+
+SDK `0.5.0` adds `std::fs::record_reader(u8 delimiter, usize maximum)` and
+`std::fs::read_record(ref mut RecordReader, ref mut File, ref mut u8[] scratch,
+ref mut u8[] output)`. The reader starts at the file's current position.
+Use the same file and scratch storage and leave their cursor and buffered
+contents to the reader between calls. Keep the scratch and output views
+separate. The caller retains responsibility for closing the file.
+
+`read_record` refills the scratch slice with `std::fs::read` and reuses unread
+bytes across records. It allocates no heap storage and copies at most
+`maximum` payload bytes into `output`. The delimiter is one byte, excluded
+from the length and output. Bytes are returned as supplied, including NUL
+and any carriage return before a newline delimiter.
+
+| Result | Meaning and next call |
+| --- | --- |
+| `.ok(.Record { length })` | The first `length` output bytes are the record. Consecutive delimiters produce empty records. EOF completes a nonempty unterminated final record. |
+| `.ok(.End)` | EOF with no pending record. Repeated calls return `End` without reading again. A trailing delimiter adds no extra record. |
+| `.err(.LimitExceeded { written })` | The first excess byte was consumed. The first `written` output bytes contain the valid-length prefix. An exact-limit record succeeds if followed by its delimiter or EOF. |
+| `.err(.ReadFailed { cause, written })` | Preserves the original `FileError` and reports bytes copied by this call. After partial progress, the next call skips the damaged record's tail. At a record boundary, the next call retries the read. Errors while skipping leave the reader in that state. |
+| `.ok(.Skipping)` | A call consumed a buffered tail window without finding the delimiter or writing output. Call again to continue skipping. At the delimiter it resumes with the next record, or returns `End` if the tail ends at EOF. |
+| `.err(.OutputTooSmall { required })` or `.err(.ScratchTooSmall { required })` | Checks capacity before using input. Output must fit `maximum`. Scratch must be nonempty and cover any unread positions already buffered. The reader, file and buffers remain unchanged. |
+
+Bytes beyond the reported output prefix remain unchanged. A maximum of zero
+accepts only empty records. The helper uses the existing filesystem effect
+and runtime ABI.
+
 ## UTF-8 file creation and replacement
 
 SDK `0.0.0-stage0.90` adds `std::fs::create_new_utf8(ref str path)` and

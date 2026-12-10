@@ -9,6 +9,7 @@
   The `0.1.0` and `0.2.0` entries share this immutable snapshot because all
   three versions have identical core and optional source bytes.
 - `0.3.0` contains the core and optional vector sources from `695d47ef`.
+- `0.4.0` contains the core and optional vector sources from `a85fba3c`.
 
 These snapshots use `fairyc-language/20` and `fairyc-runtime/0`. Keep their files
 byte-for-byte so the compiler can resolve existing SDK and lock identities.

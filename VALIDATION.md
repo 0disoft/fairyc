@@ -206,6 +206,14 @@ The raw C text-view probe checks the detailed scanner's status and prefix,
 including empty input and invalid pointer arguments. The locked compatibility
 tests build and run the SDK `0.3.0` core and vector fixtures.
 
+SDK `0.5.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKRecordReader'`.
+The native fixtures exercise exact limits, read-ahead across records, empty and
+unterminated records, bounded recovery after oversized records, and failed
+reads at record boundaries, mid-record and while skipping. For the same 100
+two-byte records, the native read probe counts 201 calls with a one-byte scratch
+slice and 14 with a 16-byte slice, including EOF. The locked compatibility tests
+also replay the SDK `0.4.0` core and vector locks.
+
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
 covers bounded reads from the current cursor, zero and exact limits, a

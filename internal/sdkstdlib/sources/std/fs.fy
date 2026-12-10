@@ -658,6 +658,95 @@ pub fn Result<usize, FileError> read(ref mut File file, ref mut u8[] buffer) {
     };
 }
 
+/// Tracks one file's read-ahead window in a caller-owned scratch buffer.
+pub resource RecordReader {
+    u8 delimiter;
+    usize maximum;
+    usize next;
+    usize end;
+    bool discarding;
+    bool eof;
+
+    cleanup {}
+}
+
+pub enum RecordRead {
+    Record { usize length; };
+    End;
+    Skipping;
+}
+
+pub enum ReadRecordError {
+    ScratchTooSmall { usize required; };
+    OutputTooSmall { usize required; };
+    LimitExceeded { usize written; };
+    ReadFailed { FileError cause; usize written; };
+}
+
+/// Starts a record stream at the file's current position on the first read.
+pub fn RecordReader record_reader(u8 delimiter, usize maximum) {
+    return RecordReader {
+        .delimiter = delimiter, .maximum = maximum,
+        .next = 0, .end = 0, .discarding = false, .eof = false,
+    };
+}
+
+/// Copies one delimiter-excluded record into output without growing either buffer.
+/// Keep the same file, cursor and scratch contents between calls.
+/// After an oversized or partially read record, skips its tail one window at a time.
+@effects(filesystem)
+pub fn Result<RecordRead, ReadRecordError> read_record(
+    ref mut RecordReader reader, ref mut File file, ref mut u8[] scratch, ref mut u8[] output
+) {
+    if (output.len < reader.maximum) {
+        return .err(.OutputTooSmall { .required = reader.maximum });
+    }
+    let usize required = if (reader.next < reader.end) { reader.end } else { 1 };
+    if (scratch.len < required) {
+        return .err(.ScratchTooSmall { .required = required });
+    }
+    var usize written = 0;
+    while (true) {
+        if (reader.next == reader.end) {
+            if (!reader.eof) {
+                let usize count = switch (read(file, scratch)) {
+                    case .ok(count): { count }
+                    case .err(cause): {
+                        if (written != 0) { reader.discarding = true; }
+                        return .err(.ReadFailed { .cause = cause, .written = written });
+                    }
+                };
+                reader.next = 0;
+                reader.end = count;
+                reader.eof = count == 0;
+            }
+            if (reader.eof) {
+                reader.discarding = false;
+                return if (written == 0) { .ok(.End) } else { .ok(.Record { .length = written }) };
+            }
+        }
+        while (reader.next < reader.end) {
+            let u8 byte = scratch[reader.next];
+            reader.next += 1;
+            if (byte == reader.delimiter) {
+                if (!reader.discarding) { return .ok(.Record { .length = written }); }
+                reader.discarding = false;
+                break;
+            }
+            if (!reader.discarding) {
+                if (written == reader.maximum) {
+                    reader.discarding = true;
+                    return .err(.LimitExceeded { .written = written });
+                }
+                output[written] = byte;
+                written += 1;
+            }
+        }
+        if (reader.discarding) { return .ok(.Skipping); }
+    }
+    return .ok(.End);
+}
+
 /// Fills buffer or reports an incomplete prefix as status 7.
 @effects(filesystem)
 pub fn Result<usize, FileError> read_exact(ref mut File file, ref mut u8[] buffer) {

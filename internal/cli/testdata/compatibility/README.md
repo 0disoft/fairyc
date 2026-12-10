@@ -15,8 +15,8 @@ that prints `lines=4 matches=2` for `sample.txt`.
 `74f765e0890d5e2286bddcbc02b57915b04ed02b`. That revision has the same
 manifest, sources, tests and sample as the frozen preview.6 workspace.
 `TestRetainedSDKLockedWorkspaceCompatibility` uses that workspace with the
-stage0.87, stage0.89, stage0.90, SDK 0.1.0, SDK 0.2.0 and SDK 0.3.0 locks to verify
-bundle selection.
+stage0.87, stage0.89, stage0.90 and SDK 0.1.0 through 0.4.0 locks to verify bundle
+selection.
 
 `stage0.89-file-search.lock` was generated for the frozen preview.6 workspace
 by the Go compiler at `2992750dcf938d55ce6ebaf996ec9871d96a5f5b`.
@@ -30,8 +30,10 @@ by the compiler at `0c436be5`.
 at `10616123`.
 `sdk-0.3.0-file-search.lock` and `sdk-0.3.0-vector.lock` were generated for the
 frozen file-search and vector workspaces by the compiler at `695d47ef`.
-`TestRetainedSDKLockedVectorWorkspaceCompatibility` checks the latter using the
-same frozen vector sources and expected output.
+`sdk-0.4.0-file-search.lock` and `sdk-0.4.0-vector.lock` were generated for those
+same workspaces by the compiler at `a85fba3c`.
+`TestRetainedSDKLockedVectorWorkspaceCompatibility` checks both retained vector
+locks using the same frozen vector sources and expected output.
 `TestReleaseInstalledLockedWorkspace` checks, tests, builds, and runs the
 file-search workspace with each historical SDK lock and verifies that the lock
 is preserved.

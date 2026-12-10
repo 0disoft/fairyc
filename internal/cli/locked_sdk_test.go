@@ -63,7 +63,7 @@ func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 	if err := os.CopyFS(root, preview6FileSearch()); err != nil {
 		t.Fatal(err)
 	}
-	oldLock := fileSearchLock(t, "sdk-0.3.0")
+	oldLock := fileSearchLock(t, "sdk-0.4.0")
 	oldDocument, err := lockfile.Parse(oldLock)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 		return lockfile.PackageRecord{}
 	}
 	oldSDK, newSDK := findSDK(oldDocument), findSDK(newDocument)
-	if oldSDK.Version != "0.3.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID ||
+	if oldSDK.Version != "0.4.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID ||
 		newSDK.SourceDigest == oldSDK.SourceDigest || newSDK.SourceIdentity == oldSDK.SourceIdentity {
 		t.Fatalf("SDK migration must select the new version, source and instance ID: old=%+v new=%+v", oldSDK, newSDK)
 	}
