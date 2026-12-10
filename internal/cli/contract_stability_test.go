@@ -52,6 +52,10 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 	if strings.Contains(usage, "fairyc emit c --target") {
 		t.Fatal("removed stable emit command reappeared in help inventory")
 	}
+	if !strings.Contains(usage, "New Win32 starters use built-in") ||
+		!strings.Contains(usage, "Older markerless projects use their Python 3.11+ helpers") {
+		t.Fatal("help does not distinguish built-in Win32 tooling from legacy helpers")
+	}
 }
 
 func TestStableConfigDiscoveryRemainsExactRootOnly(t *testing.T) {

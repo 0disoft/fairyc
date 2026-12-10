@@ -107,7 +107,8 @@ Usage:
 const commonNotes = `The experimental commands are unstable. "fairyc new" creates one no-overwrite child starter with
 an explicit package UID. --template win32 selects the embedded native Windows desktop starter;
 the default and --template console preserve the console starter. Generation does not invoke Python,
-a native toolchain or a GUI. Win32 builds need Windows x64/MSVC/SDK; configured desktop resources and packaging need Python 3.11+.
+a native toolchain or a GUI. Win32 builds need Windows x64/MSVC/SDK. New Win32 starters use built-in
+resource and ZIP tools. Older markerless projects use their Python 3.11+ helpers.
 "fairyc package" builds a release and validates an unsigned local ZIP under dist (Windows amd64 desktop
 projects only). --json selects fairyc.package-report/v1; no signing, upload or version bump occurs.
 "fairyc check" verifies the local workspace. "fairyc build"
