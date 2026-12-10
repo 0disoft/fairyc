@@ -58,12 +58,12 @@ func testLockedSDKTestOnlyVectorImport(t *testing.T, stage string) {
 	}
 }
 
-func TestUnlockedWorkspaceRefreshesSDKVersionWithSameSources(t *testing.T) {
+func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 	root := t.TempDir()
 	if err := os.CopyFS(root, preview6FileSearch()); err != nil {
 		t.Fatal(err)
 	}
-	oldLock := fileSearchLock(t, "sdk-0.1.0")
+	oldLock := fileSearchLock(t, "sdk-0.2.0")
 	oldDocument, err := lockfile.Parse(oldLock)
 	if err != nil {
 		t.Fatal(err)
@@ -88,9 +88,9 @@ func TestUnlockedWorkspaceRefreshesSDKVersionWithSameSources(t *testing.T) {
 		return lockfile.PackageRecord{}
 	}
 	oldSDK, newSDK := findSDK(oldDocument), findSDK(newDocument)
-	if oldSDK.Version != "0.1.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID ||
-		newSDK.SourceDigest != oldSDK.SourceDigest || newSDK.SourceIdentity != oldSDK.SourceIdentity {
-		t.Fatalf("SDK version migration changed the source or reused the instance ID: old=%+v new=%+v", oldSDK, newSDK)
+	if oldSDK.Version != "0.2.0" || newSDK.Version != sdkstdlib.Version || newSDK.ID == oldSDK.ID ||
+		newSDK.SourceDigest == oldSDK.SourceDigest || newSDK.SourceIdentity == oldSDK.SourceIdentity {
+		t.Fatalf("SDK migration must select the new version, source and instance ID: old=%+v new=%+v", oldSDK, newSDK)
 	}
 	code, stdout, stderr = runForTest([]string{"check", "--locked"}, root)
 	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {

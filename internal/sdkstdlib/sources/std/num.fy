@@ -29,6 +29,54 @@ pub fn Result<i64, ParseI64Error> parse_i64_decimal(ref u8[] raw) {
     return .ok(if (negative) { value } else { -value });
 }
 
+/// Reports the exact capacity needed to format the decimal value.
+pub enum FormatI64Error {
+    BufferTooSmall { usize required; };
+}
+
+fn u8 signed_decimal_digit(i64 value) {
+    return if (value == -9 || value == 9) { 57 }
+    else if (value == -8 || value == 8) { 56 }
+    else if (value == -7 || value == 7) { 55 }
+    else if (value == -6 || value == 6) { 54 }
+    else if (value == -5 || value == 5) { 53 }
+    else if (value == -4 || value == 4) { 52 }
+    else if (value == -3 || value == 3) { 51 }
+    else if (value == -2 || value == 2) { 50 }
+    else if (value == -1 || value == 1) { 49 }
+    else { 48 };
+}
+
+/// Writes canonical decimal ASCII to the output prefix and returns the byte count.
+/// Uses no heap, writes no terminator, and leaves bytes beyond the prefix unchanged.
+/// On BufferTooSmall, leaves every output byte unchanged and returns the required count.
+pub fn Result<usize, FormatI64Error> format_i64_decimal(i64 value, ref mut u8[] output) {
+    var u8[20] digits = [0; 20];
+    var usize start = 20;
+    var i64 remaining = value;
+    // Keep the signed remainder so formatting never negates the i64 minimum.
+    while (remaining <= -10 || remaining >= 10) {
+        start -= 1;
+        digits[start] = signed_decimal_digit(remaining % 10);
+        remaining /= 10;
+    }
+    start -= 1;
+    digits[start] = signed_decimal_digit(remaining);
+    if (value < 0) {
+        start -= 1;
+        digits[start] = 45;
+    }
+
+    let usize required = 20 - start;
+    if (output.len < required) { return .err(.BufferTooSmall { .required = required }); }
+    var usize at = 0;
+    while (at < required) {
+        output[at] = digits[start + at];
+        at += 1;
+    }
+    return .ok(required);
+}
+
 /// Reports a value that cannot be represented by the requested integer type.
 pub enum ConversionError {
     Negative;

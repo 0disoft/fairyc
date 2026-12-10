@@ -87,14 +87,19 @@ func TestLoadInjectsExactCompilerBundledStandardLibrary(t *testing.T) {
 	if edge.Owner != "pkg:root[]" || edge.Binding != "stdlib" || edge.Target != "sdk:stdlib[]" {
 		t.Fatalf("standard library edge = %+v", edge)
 	}
-	if len(workspace.Resolution.Lookups) != 3 ||
-		workspace.Resolution.Lookups[0].ImportPath != "std::alloc" ||
-		!slices.Equal(workspace.Resolution.Lookups[0].ProviderMembers, []string{"sdk:stdlib[]"}) ||
-		workspace.Resolution.Lookups[1].ImportPath != "std::bytes" ||
-		!slices.Equal(workspace.Resolution.Lookups[1].ProviderMembers, []string{"sdk:stdlib[]"}) ||
-		workspace.Resolution.Lookups[2].ImportPath != "std::bytes" ||
-		!slices.Equal(workspace.Resolution.Lookups[2].ProviderMembers, []string{"sdk:stdlib[]"}) {
+	wantImports := []string{"std::alloc", "std::num", "std::bytes", "std::num", "std::bytes"}
+	if len(workspace.Resolution.Lookups) != len(wantImports) {
 		t.Fatalf("standard library lookups = %+v", workspace.Resolution.Lookups)
+	}
+	for i, lookup := range workspace.Resolution.Lookups {
+		from := "sdk:stdlib[]"
+		if i == 0 {
+			from = "pkg:root[]"
+		}
+		if lookup.From != from || lookup.ImportPath != wantImports[i] || lookup.ModulePath != wantImports[i] ||
+			!slices.Equal(lookup.ProviderMembers, []string{"sdk:stdlib[]"}) {
+			t.Errorf("standard library lookup %d = %+v, want %s from %s in the SDK", i, lookup, wantImports[i], from)
+		}
 	}
 }
 

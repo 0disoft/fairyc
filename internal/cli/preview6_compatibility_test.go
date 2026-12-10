@@ -22,7 +22,7 @@ func TestPreview6LockedWorkspaceCompatibility(t *testing.T) {
 }
 
 func TestRetainedSDKLockedWorkspaceCompatibility(t *testing.T) {
-	for _, stage := range []string{"stage0.87", "stage0.89", "stage0.90", "sdk-0.1.0"} {
+	for _, stage := range []string{"stage0.87", "stage0.89", "stage0.90", "sdk-0.1.0", "sdk-0.2.0"} {
 		t.Run(stage, func(t *testing.T) {
 			testLockedFileSearchCompatibility(t, preview6FileSearch(), fileSearchLock(t, stage))
 		})

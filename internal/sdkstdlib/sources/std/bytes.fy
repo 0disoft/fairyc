@@ -1,5 +1,7 @@
 module std::bytes;
 
+import std::num as num;
+
 /// Owns a contiguous byte allocation and releases it automatically at scope exit.
 pub resource Buffer {
     ptr mut void data;
@@ -55,30 +57,6 @@ fn BufferError buffer_error(u32 status) {
 
 fn i32 discard_buffer(Buffer value) {
     return 0;
-}
-
-fn u8 signed_decimal_digit(i64 value) {
-    return if (value == -9 || value == 9) {
-        57
-    } else if (value == -8 || value == 8) {
-        56
-    } else if (value == -7 || value == 7) {
-        55
-    } else if (value == -6 || value == 6) {
-        54
-    } else if (value == -5 || value == 5) {
-        53
-    } else if (value == -4 || value == 4) {
-        52
-    } else if (value == -3 || value == 3) {
-        51
-    } else if (value == -2 || value == 2) {
-        50
-    } else if (value == -1 || value == 1) {
-        49
-    } else {
-        48
-    };
 }
 
 /// Creates an empty buffer without allocating.
@@ -300,62 +278,23 @@ pub fn Result<usize, BufferError> append_byte(ref mut Buffer buffer, u8 value) {
 
 /// Appends canonical locale-independent decimal ASCII for value.
 pub fn Result<usize, BufferError> append_i32(ref mut Buffer buffer, i32 value) {
-    var u8[11] digits = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    var usize position = 11;
-    var i32 remaining = value;
-    while (remaining <= -10 || remaining >= 10) {
-        position -= 1;
-        digits[position] = signed_decimal_digit((remaining % 10) as i64);
-        remaining /= 10;
-    }
-    position -= 1;
-    digits[position] = signed_decimal_digit(remaining as i64);
-    if (value < 0) {
-        position -= 1;
-        digits[position] = 45;
-    }
-    let ref u8[] encoded = ref digits;
-    return append(buffer, encoded[position..]);
+    return append_i64(buffer, value as i64);
 }
 
 /// Appends canonical locale-independent decimal ASCII for value.
 pub fn Result<usize, BufferError> append_i64(ref mut Buffer buffer, i64 value) {
-    var u8[20] digits = [
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    ];
-    var usize position = 20;
-    var i64 remaining = value;
-    while (remaining <= -10 || remaining >= 10) {
-        position -= 1;
-        digits[position] = signed_decimal_digit(remaining % 10);
-        remaining /= 10;
-    }
-    position -= 1;
-    digits[position] = signed_decimal_digit(remaining);
-    if (value < 0) {
-        position -= 1;
-        digits[position] = 45;
-    }
+    var u8[20] digits = [0; 20];
+    let usize count = switch (num::format_i64_decimal(value, ref mut digits)) {
+        case .ok(written): { written }
+        case .err(_): { assert(false); 0 }
+    };
     let ref u8[] encoded = ref digits;
-    return append(buffer, encoded[position..]);
+    return append(buffer, encoded[..count]);
 }
 
 /// Appends canonical locale-independent decimal ASCII for value.
 pub fn Result<usize, BufferError> append_u32(ref mut Buffer buffer, u32 value) {
-    var u8[10] digits = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    let ref u8[] alphabet = b"0123456789";
-    var usize position = 10;
-    var u32 remaining = value;
-    while (remaining >= 10) {
-        position -= 1;
-        digits[position] = alphabet[(remaining % 10) as usize];
-        remaining /= 10;
-    }
-    position -= 1;
-    digits[position] = alphabet[remaining as usize];
-    let ref u8[] encoded = ref digits;
-    return append(buffer, encoded[position..]);
+    return append_usize(buffer, value as usize);
 }
 
 /// Appends canonical locale-independent decimal ASCII for value.

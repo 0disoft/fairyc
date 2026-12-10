@@ -1090,6 +1090,22 @@ Owner holds, short reborrows, conservative sibling rejection and fresh views
 after growth follow ADRs 0415/0431/0434/0435. No generic vector slices or
 reinterpretation are admitted. See ADR 0436 and `examples/vec_u8_view`.
 
+## Fixed-buffer i64 decimal formatting
+
+SDK `0.3.0` adds `std::num::format_i64_decimal(i64 value, ref mut u8[] output)`.
+It writes canonical ASCII decimal bytes to the start of the caller's slice
+and returns the number written. Zero is `0`. Negative values have one leading
+minus sign, including the minimum `i64`. There is no terminator or newline.
+Success preserves the remainder of the slice. A short or empty slice returns
+`FormatI64Error::BufferTooSmall` with the exact `required` byte count and leaves
+the entire slice unchanged. A 20-byte slice fits every `i64`.
+
+The formatter uses bounded stack scratch space without heap allocation or
+foreign calls. `std::bytes::append_i32` and `append_i64` share this formatter
+and still perform one Buffer append with the existing allocation error contract.
+`std::io::write_i64` and `write_stderr_i64` use the same formatter and pass its
+output to their existing byte writers, preserving byte counts and I/O errors.
+
 ## Checked integer conversions
 
 SDK `0.0.0-stage0.74` adds the pure Fairy module `std::num`:

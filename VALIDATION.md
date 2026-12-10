@@ -190,8 +190,13 @@ SDK `0.2.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKIn
 for the versioned inventory, its independence from workspace state, and the
 separation of compiler symbol admission from recorded SDK execution evidence.
 The locked compatibility test builds and runs the frozen SDK `0.1.0` lock.
-The unlocked migration test checks that its source digest is preserved when
-the SDK version and package instance ID change.
+
+SDK `0.3.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^Test(SDKFormatI64Decimal|SDKIntegerAppendCompatibility|I64Console.*)$'`.
+The tests cover signed boundaries, output preservation on short buffers and
+subviews, absence of foreign calls in the formatter, append counts, and
+stdout/stderr bytes in both native build profiles. The locked compatibility
+test builds and runs the frozen SDK `0.2.0` lock. The unlocked migration test
+checks that it resolves to a new SDK version, source digest, and instance ID.
 
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally
