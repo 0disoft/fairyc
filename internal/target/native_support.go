@@ -44,6 +44,16 @@ func LookupNativeSupport(id ID) (NativeSupport, bool) {
 	return NativeSupport{}, false
 }
 
+// AllNativeSupport lists known native profiles, including opt-in targets, in
+// canonical target ID order.
+func AllNativeSupport() []NativeSupport {
+	result := make([]NativeSupport, 0, len(profiles))
+	for _, profile := range profiles {
+		result = append(result, profile.native())
+	}
+	return result
+}
+
 // DefaultNativeSupport selects the default target for host-level commands.
 func DefaultNativeSupport(host Host) (NativeSupport, bool) {
 	for _, profile := range profiles {

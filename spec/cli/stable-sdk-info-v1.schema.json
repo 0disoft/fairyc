@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:sdk-info:v1",
+  "title": "Fairy C SDK information v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sdkIdentity", "version", "languageRevision", "runtimeAbi", "coreDigest", "withVectorDigest", "targets", "modules"],
+  "properties": {
+    "schema": { "const": "fairyc.sdk-info/v1" },
+    "sdkIdentity": { "$ref": "#/$defs/name" },
+    "version": { "$ref": "#/$defs/name" },
+    "languageRevision": { "$ref": "#/$defs/name" },
+    "runtimeAbi": { "$ref": "#/$defs/name" },
+    "coreDigest": { "$ref": "#/$defs/digest" },
+    "withVectorDigest": { "$ref": "#/$defs/digest" },
+    "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/target" } },
+    "modules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/module" } }
+  },
+  "$defs": {
+    "name": { "type": "string", "minLength": 1 },
+    "digest": { "type": "string", "pattern": "^fysrc1-sha256-[a-f0-9]{64}$" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "optIn", "nativeExecution"],
+      "properties": {
+        "id": { "$ref": "#/$defs/name" },
+        "optIn": { "type": "boolean" },
+        "nativeExecution": { "enum": ["representative", "not-recorded"] }
+      }
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sourcePath", "optional", "exports", "targets"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "sourcePath": { "type": "string", "pattern": "^std/[a-z_][a-z0-9_]*\\.fy$" },
+        "optional": { "type": "boolean" },
+        "exports": { "type": "array", "items": { "$ref": "#/$defs/export" } },
+        "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/admission" } }
+      }
+    },
+    "export": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "signature", "effects"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "kind": { "enum": ["function", "struct", "resource", "enum", "constant", "foreign-function"] },
+        "signature": { "$ref": "#/$defs/name" },
+        "effects": { "type": "array", "items": { "$ref": "#/$defs/name" } }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "declaredForeignNames", "admittedForeignNames"],
+      "properties": {
+        "id": { "$ref": "#/$defs/name" },
+        "declaredForeignNames": { "type": "integer", "minimum": 0 },
+        "admittedForeignNames": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

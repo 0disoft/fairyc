@@ -145,6 +145,37 @@ leaves `--version`, the LSP protocol version, and SDK identities unchanged. It
 reads no workspace, accepts no extra arguments (exit 2), and reports an output
 failure with exit 4.
 
+## Stable SDK information v1
+
+`fairyc sdk info --json` reports the Go compiler's default embedded standard
+library in the [fairyc.sdk-info/v1 schema](../../spec/cli/stable-sdk-info-v1.schema.json).
+It reads no workspace or lock, uses no native toolchain, and emits the same
+UTF-8 JSON document with a trailing newline on every host for the same compiler
+sources. Bad arguments return exit 2. An internal or output error returns exit 4.
+Both `sdk --help` and `sdk info --help` show the Go CLI help.
+
+The report identifies the SDK, language, runtime ABI, and exact core and
+core-plus-vector source digests. Each module lists its portable source path,
+optional status, and sorted public declarations. Function signatures preserve
+written types and parameters. Other entries identify the declaration's kind
+and type name. `effects` lists explicitly declared effects. Modules and targets
+are sorted by name and ID respectively.
+
+For each module and target, `declaredForeignNames` counts distinct directly
+declared foreign link names and `admittedForeignNames` counts the names accepted
+by the compiler's C runtime or private vector contract. The counts describe
+declarations, including private helpers, before reachability, type checking,
+emission, or linkage. A module with zero declared names may still call another
+module or use compiler intrinsics. The counts do not assert availability of
+individual functions or full target support.
+
+`nativeExecution` separately reports the recorded SDK execution scope.
+`representative` denotes x64 tests exercising selected SDK paths in both build
+profiles. See the [locked fixture tests](../../internal/cli/preview6_compatibility_test.go)
+and [Linux runtime coverage](../development/linux-runtime-coverage.md).
+`not-recorded` denotes no representative native SDK coverage in this report.
+Linux ARM64 is opt-in and lacks physical SDK validation in this contract.
+
 ## Stable starter project creation v5
 
 `fairyc new <package-name> --uid <package-uid>` creates one starter project as a direct child of the

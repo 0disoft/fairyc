@@ -40,6 +40,7 @@ var commands = [...]usageLine{
 	shared(`test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]`),
 	shared(`explain <diagnostic-code>`),
 	shared(`targets`),
+	goOnly(`sdk info --json`),
 	goOnly(`doctor`),
 	shared(`experimental fetch-packages [--offline]`),
 	goOnly(`experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>`),

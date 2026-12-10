@@ -188,6 +188,10 @@ Part 2 of 3 of the [source index](source-of-truth.md).
 
 ## Standard library and SDK surface
 
+- **Stable SDK inventory and target evidence**
+  - `docs/cli/command-contract.md#stable-sdk-information-v1`
+  - `spec/cli/stable-sdk-info-v1.schema.json`
+  - `internal/cli/sdk_info.go`
 
 - **Compiler-bundled Stage 0 standard-library source package, public safe Arena creation, fallible native Region placement and generated-Fairy allocation-failure execution
   byte Buffer with SDK-owned canonical scalar text append, owned text, allocation-free UTF-8 validation and immutable text-byte views, zero-copy Buffer-to-String conversion

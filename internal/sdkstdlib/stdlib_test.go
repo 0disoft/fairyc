@@ -8,7 +8,7 @@ import (
 
 func TestEmbeddedStandardLibraryIdentity(t *testing.T) {
 	t.Parallel()
-	if Version != "0.1.0" {
+	if Version != "0.2.0" {
 		t.Fatalf("Version = %q", Version)
 	}
 	if LanguageRevision != "fairyc-language/20" {
@@ -304,18 +304,20 @@ func TestRetainedSDKBundleDigests(t *testing.T) {
 	}
 }
 
-func TestSDK010ReusesStage090SourceDigests(t *testing.T) {
+func TestIndependentSDKVersionsReuseStage090SourceDigests(t *testing.T) {
 	for _, vector := range []bool{false, true} {
 		legacy, err := LoadVersion("0.0.0-stage0.90", vector)
 		if err != nil {
 			t.Fatal(err)
 		}
-		current, err := LoadVersion("0.1.0", vector)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if current.Digest != legacy.Digest || current.SourceIdentity != legacy.SourceIdentity {
-			t.Errorf("SDK 0.1.0 changed the stage0.90 source bytes: vector=%t, got %s, want %s", vector, current.Digest, legacy.Digest)
+		for _, version := range []string{"0.1.0", "0.2.0"} {
+			bundle, err := LoadVersion(version, vector)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bundle.Digest != legacy.Digest || bundle.SourceIdentity != legacy.SourceIdentity {
+				t.Errorf("SDK %s changed the stage0.90 source bytes: vector=%t, got %s, want %s", version, vector, bundle.Digest, legacy.Digest)
+			}
 		}
 	}
 }

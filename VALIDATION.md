@@ -182,10 +182,16 @@ development and release outputs on Windows AMD64 with MSVC or Linux AMD64
 with GCC or Clang.
 
 SDK `0.1.0` adds locked native coverage for the stage0.89 and stage0.90 core
-bundles and the stage0.90 vector bundle. The unlocked migration test checks
-that identical stage0.90 source bytes keep their digest when the SDK version
-and package instance ID change. Run `go test -mod=readonly -count=1 ./internal/sdkstdlib ./internal/languageserver`
+bundles and the stage0.90 vector bundle. Run
+`go test -mod=readonly -count=1 ./internal/sdkstdlib ./internal/languageserver`
 for bundle digest and SDK source navigation coverage.
+
+SDK `0.2.0` adds `go test -mod=readonly -count=1 ./internal/cli -run '^TestSDKInfo'`
+for the versioned inventory, its independence from workspace state, and the
+separation of compiler symbol admission from recorded SDK execution evidence.
+The locked compatibility test builds and runs the frozen SDK `0.1.0` lock.
+The unlocked migration test checks that its source digest is preserved when
+the SDK version and package instance ID change.
 
 SDK stage0.89 adds `TestSDKAppendLowerHex` for transactional append and error
 precedence in both native profiles. `TestSDKFileBufferExecution` additionally

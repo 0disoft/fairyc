@@ -12,13 +12,25 @@ import (
 // namespace or stable SDK linkage. Descriptor validity remains the unsafe
 // caller's responsibility; the SDK candidate owns that caller.
 func validVectorRuntimeFunction(function mir.ForeignFunction, targetID target.ID) bool {
+	result, parameters, ok := vectorRuntimeSignature(function.LinkName, targetID)
+	return ok && function.ResultType == result && slices.Equal(function.ParameterTypes, parameters)
+}
+
+// AdmitsSDKVectorRuntimeSymbol reports whether the private vector contract
+// contains the name on this target. Emission also verifies the exact signature.
+func AdmitsSDKVectorRuntimeSymbol(symbol string, targetID target.ID) bool {
+	_, _, ok := vectorRuntimeSignature(symbol, targetID)
+	return ok
+}
+
+func vectorRuntimeSignature(symbol string, targetID target.ID) (hir.Type, []hir.Type, bool) {
 	if targetID != target.X8664WindowsMSVC && targetID != target.X8664LinuxGNU {
-		return false
+		return hir.TypeInvalid, nil, false
 	}
 	pointer := hir.RawPointer(hir.TypeVoid, true)
 	result := hir.TypeU32
 	var parameters []hir.Type
-	switch function.LinkName {
+	switch symbol {
 	case "fy_private_vector_initialize_v0":
 		parameters = []hir.Type{pointer, hir.TypeUSize, hir.TypeUSize}
 	case "fy_private_vector_release_empty_v0":
@@ -37,7 +49,7 @@ func validVectorRuntimeFunction(function mir.ForeignFunction, targetID target.ID
 	case "fy_private_vector_element_slot_mut_v0":
 		result, parameters = pointer, []hir.Type{pointer, hir.TypeUSize, hir.TypeUSize}
 	default:
-		return false
+		return hir.TypeInvalid, nil, false
 	}
-	return function.ResultType == result && slices.Equal(function.ParameterTypes, parameters)
+	return result, parameters, true
 }

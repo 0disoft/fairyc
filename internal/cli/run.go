@@ -81,6 +81,9 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 		}
 		return runTargets(args[1:], stdout, stderr)
 	}
+	if args[0] == "sdk" {
+		return runSDK(args[1:], stdout, stderr)
+	}
 	if args[0] == "doctor" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)

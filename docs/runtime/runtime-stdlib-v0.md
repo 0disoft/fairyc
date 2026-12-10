@@ -106,6 +106,9 @@ It does not own a general allocator API, collections, files, strings, formatting
 Current hosted Linux evidence, boundaries, and known gaps are summarized in
 [Linux runtime coverage](../development/linux-runtime-coverage.md). The probe history below
 records how each slice was established; it is not a list of currently unsupported Linux APIs.
+For the current embedded SDK, [`fairyc sdk info --json`](../cli/command-contract.md#stable-sdk-information-v1)
+lists public declarations and the compiler's per-target foreign symbol admission
+separately from representative native execution evidence.
 
 The initial library surface is:
 
