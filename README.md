@@ -113,6 +113,9 @@ In the [Fairy-only `2026-11-03` snapshot](docs/benchmarks/fairy-20261103/README.
 
 ## Status and Documentation
 
+The [Apple Silicon development preview](docs/abi/apple-silicon-preview.md)
+uses a separate macOS ARM64 target and installation check.
+
 This repository hosts the Stage 0 Go prototype compiler and language contracts, not a self-hosted or production compiler.
 
 | Topic | Document |

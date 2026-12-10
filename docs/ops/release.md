@@ -206,6 +206,8 @@ commit for the separate [full Frontend check](#exact-candidate-dispatch).
 
 The [Linux ARM64 preview](../abi/linux-arm64-preview.md#preview-archive-and-physical-installation-check)
 uses explicit packaging and a physical installation check with its own receipt.
+The [Apple Silicon preview](../abi/apple-silicon-preview.md#check-a-candidate-archive)
+uses its own macOS ARM64 archive and physical installation check.
 
 After publication and independent verification of the public bytes, update the
 current download metadata, the six READMEs, and this guide together:
