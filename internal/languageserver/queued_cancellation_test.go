@@ -172,14 +172,17 @@ func TestProtocolQueueOverflowCancelsWorkAndReportsFailure(t *testing.T) {
 func TestProtocolQueryBeforeEditKeepsItsAnalysis(t *testing.T) {
 	root, filename := editorFixture(t)
 	uri := fileURI(filename)
-	text := "module main; fn i32 helper(){return 1;} fn i32 main(){return helper();}"
+	const prefix = "module main;\nfn i32 main() { return helper(); }\n"
+	const declaration = "fn i32 helper() { return 1; }\n"
+	query := map[string]any{"textDocument": documentID{URI: uri}, "position": Position{Line: 1, Character: 24}}
 	var wire bytes.Buffer
 	for _, value := range []any{
 		map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"rootUri": fileURI(root)}},
-		map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "fairyc", "version": 1, "text": text}}},
-		map[string]any{"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition", "params": map[string]any{"textDocument": map[string]any{"uri": uri}, "position": bytePosition([]byte(text), strings.LastIndex(text, "helper"))}},
-		map[string]any{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": map[string]any{"textDocument": map[string]any{"uri": uri, "version": 2}, "contentChanges": []any{map[string]any{"text": "module main; fn i32 main(){return 0;}"}}}},
-		map[string]any{"jsonrpc": "2.0", "id": 3, "method": "shutdown"},
+		map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "fairyc", "version": 1, "text": prefix + declaration}}},
+		map[string]any{"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition", "params": query},
+		map[string]any{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": map[string]any{"textDocument": documentID{URI: uri, Version: 2}, "contentChanges": []map[string]string{{"text": prefix + "\n" + declaration}}}},
+		map[string]any{"jsonrpc": "2.0", "id": 3, "method": "textDocument/definition", "params": query},
+		map[string]any{"jsonrpc": "2.0", "id": 4, "method": "shutdown"},
 		map[string]any{"jsonrpc": "2.0", "method": "exit"},
 	} {
 		if err := writeMessage(&wire, value); err != nil {
@@ -191,10 +194,17 @@ func TestProtocolQueryBeforeEditKeepsItsAnalysis(t *testing.T) {
 		t.Fatalf("protocol session: %d %s", code, diagnostics.String())
 	}
 	reader := bufio.NewReader(&output)
+	want := []struct {
+		id   int
+		line int
+	}{{2, 2}, {3, 3}}
 	for {
 		header, err := reader.ReadString('\n')
+		if err == io.EOF && header == "" {
+			break
+		}
 		if err != nil {
-			t.Fatalf("definition response missing: %v", err)
+			t.Fatalf("read response header: %v", err)
 		}
 		var size int
 		if _, err := fmt.Sscanf(header, "Content-Length: %d", &size); err != nil {
@@ -214,13 +224,23 @@ func TestProtocolQueryBeforeEditKeepsItsAnalysis(t *testing.T) {
 		if err := json.Unmarshal(body, &response); err != nil {
 			t.Fatal(err)
 		}
-		if response.ID != 2 {
+		if response.ID != 2 && response.ID != 3 {
 			continue
 		}
-		var locations []Location
-		if err := json.Unmarshal(response.Result, &locations); err != nil || len(locations) != 1 || locations[0].URI != uri {
-			t.Fatalf("query lost the analysis before its queued edit: %s %v", body, err)
+		if len(want) == 0 || want[0].id != response.ID {
+			t.Fatalf("unexpected definition response order: got id=%d, remaining=%+v", response.ID, want)
 		}
-		return
+		expected := Location{URI: uri, Range: Range{
+			Start: Position{Line: want[0].line, Character: 7},
+			End:   Position{Line: want[0].line, Character: 13},
+		}}
+		var locations []Location
+		if err := json.Unmarshal(response.Result, &locations); err != nil || len(locations) != 1 || locations[0] != expected {
+			t.Fatalf("definition id=%d: got %s, want %+v (%v)", response.ID, body, expected, err)
+		}
+		want = want[1:]
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing definition responses: %+v", want)
 	}
 }
