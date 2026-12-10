@@ -2,6 +2,7 @@ package packagesource
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -56,6 +57,52 @@ func TestArchivePublicationVerifiesExistingDigestWithoutReplacing(t *testing.T) 
 	if err != nil || len(names) != 1 {
 		t.Fatalf("temporary cleanup = %v, %v", names, err)
 	}
+}
+
+func TestArchivePublicationReportsCleanupFailure(t *testing.T) {
+	data := []byte("verified archive bytes")
+	pin := Pin{SHA256: hash(data)}
+	name := cacheArchiveName(pin)
+	cleanup := errors.New("staged archive cleanup denied")
+	t.Run("verified archive retained", func(t *testing.T) {
+		root := sourceStageTestRoot(t)
+		var staged string
+		err := storeArchiveWithCleanup(root, pin, data, func(_ *os.Root, name string) error {
+			staged = name
+			return cleanup
+		})
+		if !errors.Is(err, cleanup) || !strings.Contains(err.Error(), "verified source cache archive") {
+			t.Fatalf("publication did not report retained archive and cleanup failure: %v", err)
+		}
+		for _, filename := range []string{name, staged} {
+			got, err := root.ReadFile(filename)
+			if err != nil || !bytes.Equal(got, data) {
+				t.Fatalf("read %q: %q, %v", filename, got, err)
+			}
+		}
+	})
+	t.Run("inspection and cleanup errors retained", func(t *testing.T) {
+		root := sourceStageTestRoot(t)
+		if err := directory(root, CachePath, true); err != nil {
+			t.Fatal(err)
+		}
+		file, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(file.Truncate(MaxArchiveBytes+1), file.Close()); err != nil {
+			t.Fatal(err)
+		}
+		err = storeArchiveWithCleanup(root, pin, data, func(*os.Root, string) error { return cleanup })
+		if !errors.Is(err, cleanup) || !strings.Contains(err.Error(), "expected bounded regular source file") ||
+			strings.Contains(err.Error(), "verified source cache archive") {
+			t.Fatalf("publication lost inspection or cleanup context: %v", err)
+		}
+		info, err := root.Stat(name)
+		if err != nil || info.Size() != MaxArchiveBytes+1 {
+			t.Fatalf("publication changed conflicting archive: %v, %v", info, err)
+		}
+	})
 }
 
 func BenchmarkExistingArchiveHash(b *testing.B) {

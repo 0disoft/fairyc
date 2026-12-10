@@ -204,6 +204,10 @@ func readRegularMatchesWithNames(ctx context.Context, root *os.Root, name string
 }
 
 func storeArchive(root *os.Root, pin Pin, data []byte) error {
+	return storeArchiveWithCleanup(root, pin, data, (*os.Root).Remove)
+}
+
+func storeArchiveWithCleanup(root *os.Root, pin Pin, data []byte, remove func(*os.Root, string) error) (err error) {
 	if err := directory(root, CachePath, true); err != nil {
 		return err
 	}
@@ -211,7 +215,17 @@ func storeArchive(root *os.Root, pin Pin, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer root.Remove(tmp)
+	name := cacheArchiveName(pin)
+	verified := false
+	defer func() {
+		if cleanupErr := remove(root, tmp); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
+			cleanupErr = fmt.Errorf("remove staged source cache archive %q: %w", tmp, cleanupErr)
+			if verified {
+				cleanupErr = fmt.Errorf("verified source cache archive %q retained: %w", name, cleanupErr)
+			}
+			err = errors.Join(err, cleanupErr)
+		}
+	}()
 	_, writeErr := f.Write(data)
 	syncErr := f.Sync()
 	closeErr := f.Close()
@@ -219,16 +233,19 @@ func storeArchive(root *os.Root, pin Pin, data []byte) error {
 		return err
 	}
 	// A hard-link publication never replaces a concurrent existing cache object.
-	name := path.Join(CachePath, pin.SHA256+".zip")
 	if err := root.Link(tmp, name); err != nil {
 		if !errors.Is(err, os.ErrExist) {
 			return err
 		}
 		existing, err := readRegularHash(root, name, MaxArchiveBytes)
-		if err != nil || existing != pin.SHA256 {
-			return fmt.Errorf("source cache publication conflict")
+		if err != nil {
+			return fmt.Errorf("source cache publication conflict for %q: %w", name, err)
+		}
+		if existing != pin.SHA256 {
+			return fmt.Errorf("source cache publication conflict for %q: digest differs", name)
 		}
 	}
+	verified = true
 	return nil
 }
 
