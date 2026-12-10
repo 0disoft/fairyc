@@ -4,6 +4,10 @@ Status: Go Stage 0 experimental preparation commands, ADR 0560. These commands
 are not yet exposed by the Fairy-authored candidate CLI. Existing exact source
 plans, manifests, graph locks, fetch behavior and build networking are unchanged.
 
+For an end-to-end publisher and consumer example, follow the
+[independent release workflow](independent-release-v1.md). It covers preparing
+a source ZIP and catalog from Git and replaying a single-update review offline.
+
 ```text
 fairyc experimental registry-resolve trust.json catalog.json signature.json requests.json
 fairyc experimental registry-update trust.json catalog.json signature.json requests.json fairy.sources.json

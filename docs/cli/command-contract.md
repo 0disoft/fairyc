@@ -371,9 +371,14 @@ files into the candidate.
 
 ## Stable offline review bundles
 
-The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip>`
+The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip> [--single] [--verify-native]`
 and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build]]`.
-They use local inputs and the existing signed batch review verifier. Export
+They use local inputs and the existing signed review verifier. `--single`
+selects exactly one direct version update. Export without it requires at
+least two changes. The experimental publisher command
+`registry-prepare-release <local-repository> <full-commit> <build/kit.zip> --url <https-url> --sequence <n> --expires <UTC-RFC3339>`
+produces the unsigned catalog, signing bytes and source ZIP described in the
+[independent package workflow](../package/independent-release-v1.md). Export
 prints a `fairyc.registry-review-export/v1` receipt for the ZIP. Replay
 prints a `fairyc.registry-review-replay/v1` receipt with the input digest,
 reproduced lock documents and locked check result. A publication receipt

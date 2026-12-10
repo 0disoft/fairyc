@@ -492,6 +492,24 @@ on Windows and WSL. The opt-in tests record build phases, retained check cache
 bytes and the p95 of versioned diagnostic publication. The existing footprint
 runner separately measures real compiler processes and verifies their program output.
 
+## Local independent package release check
+
+Run `TestRegistryPublishedReleaseOffline` on Windows and Linux. Set
+`FAIRYC_RELEASE_COMPILER` to the absolute path of the locally built Go CLI
+to also compile and execute the restored package on each host. For a
+cross-host exchange, point `FAIRYC_REVIEW_EXCHANGE_DIR` at the same empty
+directory on both platforms before the first run. Once both hosts have
+exported, run `TestReleaseInstalledCrossHostSingleReview` on both hosts.
+
+```text
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestRegistryPublishedReleaseOffline$'
+go test -mod=readonly -count=1 -v ./internal/cli -run '^TestReleaseInstalledCrossHostSingleReview$'
+```
+
+The recipient begins with the same locked baseline and an empty archive
+cache. The test checks the committed source digest and verifies that restoring
+the approved package from the replayed cache produces a working locked build.
+
 ## Local offline batch review transfer check
 
 Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler
