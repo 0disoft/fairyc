@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
+const cABISharedCMakeSchema = "fairyc.cmake-shared-library-bundle/v1"
 const cABICMakeSchema = "fairyc.cmake-library-bundle/v1"
 
 type cABICMakeMetadata struct {
@@ -22,7 +24,22 @@ type cABICMakeMetadata struct {
 	Records bool      `json:"records"`
 }
 
+type cABISharedCMakeMetadata struct {
+	Schema  string                   `json:"schema"`
+	Target  target.ID                `json:"target"`
+	ABI     string                   `json:"abi"`
+	Header  string                   `json:"header"`
+	Library string                   `json:"library"`
+	Loader  cdriver.CABISharedLoader `json:"loader"`
+	Symbols []string                 `json:"symbols"`
+	Records bool                     `json:"records"`
+}
+
 func cABICMakeMembers(id target.ID, library cbackend.CABILibrary, archive string, cxx23 bool) ([]cABILibraryMember, error) {
+	return renderCMakeMembers(id, library, archive, cxx23, nil)
+}
+
+func renderCMakeMembers(id target.ID, library cbackend.CABILibrary, archive string, cxx23 bool, loader *cdriver.CABISharedLoader) ([]cABILibraryMember, error) {
 	var system, compiler, probe string
 	switch id {
 	case target.X8664WindowsMSVC:
@@ -54,17 +71,35 @@ int fairyc_target_probe;
 	default:
 		return nil, fmt.Errorf("unsupported CMake library target %q", id)
 	}
-	metadata, err := json.MarshalIndent(cABICMakeMetadata{
-		Schema: cABICMakeSchema, Target: id, ABI: library.ABI,
-		Header: library.HeaderName(), Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
-	}, "", "  ")
+	var description any
+	kind, properties, fileKind := "STATIC", "", "archive"
+	if loader == nil {
+		description = cABICMakeMetadata{
+			Schema: cABICMakeSchema, Target: id, ABI: library.ABI,
+			Header: library.HeaderName(), Archive: archive, Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
+		}
+	} else {
+		kind, fileKind = "SHARED", "shared library"
+		description = cABISharedCMakeMetadata{
+			Schema: cABISharedCMakeSchema, Target: id, ABI: library.ABI,
+			Header: library.HeaderName(), Library: archive, Loader: *loader,
+			Symbols: library.ExportedSymbols, Records: library.HasRecordExports,
+		}
+		// The ELF verifier restricts every element to a portable token.
+		// DT_NEEDED describes runtime requirements, not consumer link flags.
+		properties = fmt.Sprintf(`  IMPORTED_SONAME "%s"
+  FAIRYC_EXPORTED_SYMBOLS "%s"
+  FAIRYC_NEEDED "%s"
+`, loader.SONAME, strings.Join(library.ExportedSymbols, ";"), strings.Join(loader.Needed, ";"))
+	}
+	metadata, err := json.MarshalIndent(description, "", "  ")
 	if err != nil {
 		return nil, err
 	}
 	pkg, metadataName := cABICMakeNames(library.BundleName)
 	version := strings.TrimPrefix(library.ABI, "fairyc.c-static-library-abi/")
 	config := fmt.Sprintf(cABICMakeConfig, version, id, system, compiler, probe, archive, library.HeaderName(), pkg,
-		strconv.FormatBool(cxx23), library.ExportedSymbols[0])
+		strconv.FormatBool(cxx23), library.ExportedSymbols[0], kind, properties, strings.ToLower(kind), fileKind)
 	return []cABILibraryMember{
 		{pkg + "Config.cmake", []byte(config)},
 		{metadataName, append(metadata, '\n')},
@@ -79,7 +114,7 @@ func cABICMakeNames(bundleName string) (string, string) {
 	return pkg, cABIBundleStem(bundleName) + "_library.json"
 }
 
-const cABICMakeConfig = `# Fairy C C static library ABI %s
+const cABICMakeConfig = `# Fairy C C %[13]s library ABI %[1]s
 if(CMAKE_VERSION VERSION_LESS "3.25")
   set(%[8]s_FOUND FALSE)
   set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle requires CMake 3.25 or newer.")
@@ -131,7 +166,7 @@ endif()
 set(_fairyc_archive "${CMAKE_CURRENT_LIST_DIR}/%[6]s")
 if(NOT EXISTS "${_fairyc_archive}" OR NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/%[7]s")
   set(%[8]s_FOUND FALSE)
-  set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle is missing its archive or header.")
+  set(%[8]s_NOT_FOUND_MESSAGE "The Fairy C bundle is missing its %[14]s or header.")
   return()
 endif()
 if(TARGET %[8]s::Exports)
@@ -175,9 +210,9 @@ int main() { return fairyc_probe_symbol == nullptr; }
   list(APPEND _fairyc_features cxx_std_23)
 endif()
 
-add_library(%[8]s::Exports STATIC IMPORTED)
+add_library(%[8]s::Exports %[11]s IMPORTED)
 set_target_properties(%[8]s::Exports PROPERTIES
-  IMPORTED_LOCATION "${_fairyc_archive}"
+%[12]s  IMPORTED_LOCATION "${_fairyc_archive}"
   INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}"
   INTERFACE_COMPILE_FEATURES "${_fairyc_features}")
 `

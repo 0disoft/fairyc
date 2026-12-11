@@ -2,6 +2,7 @@ package cli
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
+const cABISharedCMakeVerificationSchema = "fairyc.c-shared-library-verification/v2"
 const cABISharedVerificationSchema = "fairyc.c-shared-library-verification/v1"
 
 type cABISharedVerification struct {
@@ -24,11 +26,12 @@ type cABISharedVerification struct {
 	Header    nativeInputDigest        `json:"header"`
 	Library   nativeInputDigest        `json:"library"`
 	ABIReport nativeInputDigest        `json:"abiReport"`
+	CMake     []nativeInputDigest      `json:"cmake,omitempty"`
 	Loader    cdriver.CABISharedLoader `json:"loader"`
 }
 
 func publishSharedLibrary(native workspaceTargetOptions, sourceRoot, output, lockState string,
-	library cbackend.CABILibrary, exports []cbackend.CABIExport, report cABILibraryMember, stdout, stderr io.Writer,
+	library cbackend.CABILibrary, exports []cbackend.CABIExport, report cABILibraryMember, cmake bool, stdout, stderr io.Writer,
 ) int {
 	id := native.targetID
 	assertions, err := cABIInterfaceAssertions(id, library, exports, report.data)
@@ -47,6 +50,21 @@ func publishSharedLibrary(native workspaceTargetOptions, sourceRoot, output, loc
 		ABIReport: describeNativeInput(nativeinput.NewFile(report.name, report.data)),
 		Loader:    loader,
 	}
+	extra := []cABILibraryMember{report}
+	if cmake {
+		members, err := renderCMakeMembers(id, library, name, false, &loader)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		receipt.Schema = cABISharedCMakeVerificationSchema
+		for _, member := range members {
+			if len(member.data) > cabi.MaxLibraryInterfaceBytes {
+				return buildFailure(stderr, fmt.Errorf("shared CMake member %q exceeds size limit", member.name))
+			}
+			receipt.CMake = append(receipt.CMake, describeNativeInput(nativeinput.NewFile(member.name, member.data)))
+		}
+		extra = append(extra, members...)
+	}
 	data, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return buildFailure(stderr, err)
@@ -54,8 +72,9 @@ func publishSharedLibrary(native workspaceTargetOptions, sourceRoot, output, loc
 	if len(data) >= cabi.MaxLibraryInterfaceBytes {
 		return buildFailure(stderr, fmt.Errorf("shared library receipt exceeds %d bytes", cabi.MaxLibraryInterfaceBytes))
 	}
-	bundle, err := zipCABILibrary(library, name, image, report,
+	extra = append(extra,
 		cABILibraryMember{name: cABIVerificationName(library.BundleName), data: append(data, '\n')})
+	bundle, err := zipCABILibrary(library, name, image, extra...)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -72,9 +91,6 @@ func publishSharedLibrary(native workspaceTargetOptions, sourceRoot, output, loc
 func verifyCABISharedLibraryMembers(members map[string]*zip.File, receiptFile *zip.File, bundleName string,
 ) (cABIBundleVerification, error) {
 	var summary cABIBundleVerification
-	if len(members) != 4 {
-		return summary, fmt.Errorf("expected four verified shared library members")
-	}
 	data, err := readLibraryMember(receiptFile, cabi.MaxLibraryInterfaceBytes)
 	if err != nil {
 		return summary, err
@@ -83,7 +99,15 @@ func verifyCABISharedLibraryMembers(members map[string]*zip.File, receiptFile *z
 	if err := decodeLibraryObject(data, &receipt); err != nil {
 		return summary, fmt.Errorf("shared library verification receipt: %w", err)
 	}
-	if receipt.Schema != cABISharedVerificationSchema || receipt.Target != target.X8664LinuxGNU ||
+	withCMake := receipt.Schema == cABISharedCMakeVerificationSchema
+	if withCMake {
+		if len(members) != 6 || len(receipt.CMake) != 2 {
+			return summary, fmt.Errorf("shared CMake bundle requires two verified CMake members")
+		}
+	} else if receipt.Schema != cABISharedVerificationSchema || len(members) != 4 || receipt.CMake != nil {
+		return summary, fmt.Errorf("expected four verified shared library members and a v1 receipt")
+	}
+	if receipt.Target != target.X8664LinuxGNU ||
 		receipt.ABI != cbackend.CABIStaticLibraryABI || receipt.Loader.Needed == nil {
 		return summary, fmt.Errorf("unsupported shared library verification receipt")
 	}
@@ -97,7 +121,8 @@ func verifyCABISharedLibraryMembers(members map[string]*zip.File, receiptFile *z
 		Schema: receipt.Schema, Target: receipt.Target, ABI: receipt.ABI, Symbols: receipt.Symbols,
 		Header: receipt.Header, Archive: receipt.Library, ABIReport: receipt.ABIReport,
 	}
-	if _, err := verifyLibraryInterfaceMembers(members, summary); err != nil {
+	report, err := verifyLibraryInterfaceMembers(members, summary)
+	if err != nil {
 		return summary, err
 	}
 	image, err := readVerifiedLibraryMember(members, receipt.Library, cdriver.MaxNativeArtifactBytes)
@@ -110,6 +135,29 @@ func verifyCABISharedLibraryMembers(members map[string]*zip.File, receiptFile *z
 	}
 	if !slices.Equal(loader.Needed, receipt.Loader.Needed) {
 		return summary, fmt.Errorf("shared verification receipt dependencies differ from ELF metadata")
+	}
+	if withCMake {
+		// Reconstruct from the checked interface and ELF. A digest alone would
+		// allow a rewritten receipt to bless arbitrary CMake commands.
+		library.ABI, library.ExportedSymbols = report.ABI, summary.Symbols
+		library.HasRecordExports = len(report.Records) != 0
+		expected, err := renderCMakeMembers(receipt.Target, library, name, false, &loader)
+		if err != nil {
+			return summary, err
+		}
+		for i, member := range expected {
+			digest := receipt.CMake[i]
+			if digest.Path != member.name {
+				return summary, fmt.Errorf("unexpected shared CMake member %q", digest.Path)
+			}
+			data, err := readVerifiedLibraryMember(members, digest, cabi.MaxLibraryInterfaceBytes)
+			if err != nil {
+				return summary, err
+			}
+			if !bytes.Equal(data, member.data) {
+				return summary, fmt.Errorf("shared CMake member %q differs from the verified interface and ELF", member.name)
+			}
+		}
 	}
 	return summary, nil
 }

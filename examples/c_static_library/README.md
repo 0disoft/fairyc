@@ -27,3 +27,7 @@ cl /nologo /std:c11 /MT /Ibuild/selection consumer.c build/selection/fairyc_expo
 Both executable runs print `C ABI v1 consumer passed`.
 See the [ABI contract](../../docs/abi/c-abi-v0.md#c-static-library-abi-v1)
 for the admitted types and functions.
+
+On Linux AMD64 the same consumer can use the [shared CMake bundle](../../docs/abi/linux-amd64-shared-preview.md#cmake-consumer).
+The supplied CMake project installs the executable alongside the shared
+library so you can move the installation together.

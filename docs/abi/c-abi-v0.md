@@ -537,6 +537,10 @@ length changes as breaking.
 
 ### CMake consumer bundle
 
+For Linux AMD64 `--shared --cmake`, see the
+[shared library import](linux-amd64-shared-preview.md#cmake-consumer).
+The following archive contract applies to static builds.
+
 Add `--cmake` to `fairyc build-lib` to include `FairyCConfig.cmake` and
 `fairyc_library.json` next to the public header and static archive. The
 JSON schema is `fairyc.cmake-library-bundle/v1`. It records the target,

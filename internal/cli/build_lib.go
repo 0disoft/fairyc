@@ -122,8 +122,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 			return invocationError(stderr, "build-lib --shared requires Linux AMD64")
 		}
-		if cmake || abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
-			return invocationError(stderr, "build-lib --shared supports C11 ABI v1 without CMake")
+		if abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
+			return invocationError(stderr, "build-lib --shared supports C11 ABI v1 only")
 		}
 		abi.Report = true
 	}
@@ -180,7 +180,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		return buildFailure(stderr, err)
 	}
 	if shared {
-		return publishSharedLibrary(native, sourceRoot, output, lockState, library, exports, report, stdout, stderr)
+		return publishSharedLibrary(native, sourceRoot, output, lockState, library, exports, report, cmake, stdout, stderr)
 	}
 	var assertions string
 	if verifyBundle {

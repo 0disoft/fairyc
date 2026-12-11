@@ -448,6 +448,13 @@ implementation, and that the existing check JSON contract still passes.
 
 ## Local Linux AMD64 shared library check
 
+Set `FAIRYC_CMAKE` to the absolute path of CMake 3.25 or later and select
+an installed generator (for example `CMAKE_GENERATOR=Ninja`). Without
+`FAIRYC_CMAKE` only the CMake consumer subtests are skipped. They configure
+both default and named targets, compare SONAME, exports and dependencies,
+and run an installed consumer after moving both the bundle and installation.
+The offline checks reject altered CMake files even with updated member hashes.
+
 ```text
 go test -mod=readonly -count=1 -v ./internal/cli -run '^TestCABISharedLibrary'
 ```

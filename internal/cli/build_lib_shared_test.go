@@ -23,7 +23,7 @@ import (
 
 func TestCABISharedLibraryInvocation(t *testing.T) {
 	base := []string{"build-lib", "--shared", "--output", "build/test.zip", "--export", "main::value=fairy_value"}
-	for _, flag := range []string{"--cmake", "--cxx23", "--abi-nested-records", "--abi-byte-arrays", "--abi-integer-arrays"} {
+	for _, flag := range []string{"--cxx23", "--abi-nested-records", "--abi-byte-arrays", "--abi-integer-arrays"} {
 		if code, out, diag := runForTest(append(slices.Clone(base), flag), t.TempDir()); code != ExitInvalidInvocation || out != "" || diag == "" {
 			t.Fatalf("shared with %s: %d %q %q", flag, code, out, diag)
 		}

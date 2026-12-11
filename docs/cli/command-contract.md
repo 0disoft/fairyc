@@ -1139,7 +1139,9 @@ supports the ABI v1 scalar boundary and flat integer records with
 `--abi-records`. Use `--locked` to verify the workspace lock and `--release`
 for optimization. The ZIP includes a header, ELF `.so`, ABI report and shared
 verification receipt. `--bundle-name <name>` qualifies the header, library,
-SONAME and public record tags. See the
+SONAME and public record tags. Add `--cmake` to include an imported shared
+target and JSON metadata. The six-member bundle uses a v2 shared receipt
+that also binds the two CMake files. The four-member format keeps v1. See the
 [shared library guide](../abi/linux-amd64-shared-preview.md).
 
 The preview validates its ELF image and the exported symbols before
@@ -1157,7 +1159,9 @@ It checks the receipt and its member hashes, compares the ABI report, and
 inspects the object target and `fairy_` symbols in the static archive or
 the loader metadata and dynamic exports in the shared library.
 For CMake bundles it also checks the optional member names and the JSON
-metadata against the interface. The CMake script is treated as data.
+metadata against the interface. For shared CMake bundles the verifier
+reconstructs both CMake members from the verified ELF and ABI report and
+requires exact bytes. It never evaluates the CMake script.
 See [verified C bundles](../abi/c-abi-v0.md#verified-c-bundle).
 
 The optional expected SHA-256 is 64 hexadecimal digits from a separate
