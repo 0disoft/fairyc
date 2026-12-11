@@ -42,7 +42,6 @@ func (toolchain linuxNativeToolchain) Build(options NativeBuildOptions) (result 
 	}
 	if options.Control.explicitLimits() {
 		observeNativeObject(options.Control.context(), "runtime", "ineligible")
-		observeNativeObject(options.Control.context(), "unit", "ineligible")
 		artifact, err := buildWithControl(toolchain.toolchain, options.Profile, nil, options.UnitSource, options.RuntimeSource, options.Control)
 		return NativeArtifact{Artifact: artifact, TrapControl: options.TrapControl}, err
 	}

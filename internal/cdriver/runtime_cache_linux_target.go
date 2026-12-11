@@ -65,11 +65,9 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		}
 		return uncached("snapshot_unavailable")
 	}
-	snapshotFlags := linuxRuntimeSnapshotFlags(toolchain.Name, flags)
-	identity := runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
-		CompilerDigest: sha256.Sum256(compiler), Target: string(toolchain.Target), Libc: toolchain.Libc,
-		Mode: C11ConsumerMode, Profile: profile, Flags: snapshotFlags, Environment: environment,
-		Source: sourceDigest(runtimeSource), Preprocessed: sourceDigest(preprocessed)}
+	identity := linuxSnapshotObjectIdentity(toolchain, profile, compiler, flags, environment)
+	identity.Source = sourceDigest(runtimeSource)
+	identity.Preprocessed = sourceDigest(preprocessed)
 	store, _ := open()
 	if store != nil {
 		defer store.Close()
@@ -87,7 +85,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 			snapshotWriteFailed = true
 			return nil, err
 		}
-		args := append(append([]string{}, snapshotFlags...), "-c", sourcePath, "-o", objectPath)
+		args := append(append([]string{}, identity.Flags...), "-c", sourcePath, "-o", objectPath)
 		if err := runNativeGNUCommand(ctx, "compile", commandTimeout, toolchain.Path, args...); err != nil {
 			return nil, buildStep("compile", "runtime.c", directory, err)
 		}
@@ -96,7 +94,20 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		if err := os.WriteFile(objectPath, object, 0o600); err != nil {
 			return err
 		}
-		handled, err := linkLinuxReleaseUnit(ctx, toolchain, directory, unitSource, identity, flags, openUnit)
+		var handled bool
+		var err error
+		if openUnit != nil && linuxReleaseUnitCacheEligible(toolchain, profile, unitSource, environment) {
+			preprocessCtx, stopPreprocess := context.WithTimeout(ctx, commandTimeout)
+			handled, err = linkLinuxReleaseUnit(preprocessCtx, directory, unitSource, identity, openUnit, func(args ...string) error {
+				return runNativeGNUCommand(ctx, "compile", commandTimeout, toolchain.Path, args...)
+			}, func() error {
+				return buildStep("link", "executable", directory, runNativeGNUCommand(ctx, "link", commandTimeout, toolchain.Path,
+					filepath.Join(directory, "unit.o"), objectPath, "-o", executablePath))
+			})
+			stopPreprocess()
+		} else {
+			observeNativeObject(ctx, "unit", "ineligible")
+		}
 		if !handled {
 			args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
 			err = buildStep("compile/link", "unit.c", directory,
@@ -115,6 +126,12 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		return Artifact{}, buildStep("link", "executable", directory, ctx.Err())
 	}
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode, RuntimeCache: status}, err
+}
+
+func linuxSnapshotObjectIdentity(toolchain Toolchain, profile Profile, compiler []byte, flags, environment []string) runtimeObjectIdentity {
+	return runtimeObjectIdentity{CompilerPath: toolchain.Path, CompilerVersion: toolchain.Version,
+		CompilerDigest: sha256.Sum256(compiler), Target: string(toolchain.Target), Libc: toolchain.Libc,
+		Mode: C11ConsumerMode, Profile: profile, Flags: linuxRuntimeSnapshotFlags(toolchain.Name, flags), Environment: environment}
 }
 
 func linuxRuntimeSnapshotFlags(compilerName string, flags []string) []string {

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -65,7 +66,7 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, sta
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	t.Setenv("FAIRYC_TEST_NATIVE_STAGE", stage)
 	t.Setenv("FAIRYC_TEST_NATIVE_CHILD", pidFile)
-	args := []string{"build", "--locked", "--json", clihelp.CompileTimeoutFlag, compileLimit, clihelp.LinkTimeoutFlag, linkLimit}
+	args := []string{"build", "--locked", "--json", "--timings", clihelp.CompileTimeoutFlag, compileLimit, clihelp.LinkTimeoutFlag, linkLimit}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	var out, diag strings.Builder
@@ -80,9 +81,11 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, sta
 		}
 	}
 	want := "context deadline exceeded"
+	wantReason := "timeout"
 	if cancelCaller {
 		cancel()
 		want = "context canceled"
+		wantReason = "canceled"
 	}
 	code := <-done
 	if pid <= 0 {
@@ -116,5 +119,13 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, sta
 	if code != ExitBuildFailure || out.Len() != 0 || !strings.Contains(diag.String(), stage+" "+unit) ||
 		!strings.Contains(diag.String(), want) || !bytes.Equal(readNativeTestArtifact(t, root, "build/app"), previous) {
 		t.Fatalf("controlled %s: code %d, stdout %q, stderr %q", stage, code, out.String(), diag.String())
+	}
+	diagnostic, timing, found := strings.Cut(diag.String(), "\n")
+	var report nativeBuildTimingsReport
+	if !found || !strings.Contains(diagnostic, want) || json.Unmarshal([]byte(timing), &report) != nil ||
+		report.Schema != "fairyc.native-build-timings/v1" || report.Failure == nil ||
+		report.Failure.Stage != stage || report.Failure.Reason != wantReason ||
+		report.ElapsedNS <= 0 || report.Steps[stage].Nanoseconds <= 0 {
+		t.Fatalf("controlled %s timings: %q", stage, diag.String())
 	}
 }

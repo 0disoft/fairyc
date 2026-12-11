@@ -98,13 +98,19 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 }
 
 func (plan nativeBuildPlan) compile(stderr io.Writer) (nativeCompilation, int) {
-	compiled := nativeCompilation{toolchain: plan.toolchain, target: plan.target}
-	artifact, err := plan.toolchain.Build(plan.options)
+	compiled, err := plan.build()
 	if err != nil {
 		return nativeCompilation{}, buildFailure(stderr, err)
 	}
-	compiled.artifact = artifact
 	return compiled, ExitSuccess
+}
+
+func (plan nativeBuildPlan) build() (nativeCompilation, error) {
+	artifact, err := plan.toolchain.Build(plan.options)
+	if err != nil {
+		return nativeCompilation{}, err
+	}
+	return nativeCompilation{artifact: artifact, toolchain: plan.toolchain, target: plan.target}, nil
 }
 
 func emitNativeBuildUnit(program mir.Program, entry string, profile cbackend.Profile, sdkStorage bool) (cbackend.BuildUnit, error) {

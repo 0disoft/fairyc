@@ -23,13 +23,9 @@ func TestStableBuildTimingsStream(t *testing.T) {
 		t.Fatalf("build: %d %s", code, diag)
 	}
 	code, timedOut, diag := runForTest(append(args, "--timings"), root)
-	var report struct {
-		Schema    string `json:"schema"`
-		ElapsedNS int64  `json:"elapsed_ns"`
-		cdriver.NativeBuildObservations
-	}
+	var report nativeBuildTimingsReport
 	if code != ExitSuccess || json.Unmarshal([]byte(diag), &report) != nil ||
-		report.Schema != "fairyc.native-build-timings/v1" || report.ElapsedNS <= 0 ||
+		report.Schema != "fairyc.native-build-timings/v1" || report.ElapsedNS <= 0 || report.Failure != nil ||
 		report.Steps["preprocess"].Calls == 0 || report.Steps["link"].Calls+report.Steps["compile/link"].Calls == 0 ||
 		len(report.Objects["runtime"]) == 0 || len(report.Objects["unit"]) == 0 {
 		t.Fatalf("timed build: %d, output %q, report %q", code, timedOut, diag)

@@ -2,10 +2,11 @@
 
 - Accepted on 2026-12-11
 
-`fairyc build --timings` writes a versioned stderr record after publication.
-The command contract defines the fields. Tool time is summed across subprocess
-calls, including retries. Each host reports a combined compile/link invocation
-as one stage when its driver performs both jobs.
+`fairyc build --timings` writes a versioned stderr record after publication
+or after the build's failure diagnostics. Failure records identify the stage
+and reason. The command contract defines the fields. Tool time is summed
+across subprocess calls, including retries. Each host reports a combined
+compile/link invocation as one stage when its driver performs both jobs.
 
 The runtime, whole-unit and partition caches share the object-record layout,
 validation dispatch, and conditional removal of rejected records. GCC, Clang
@@ -20,8 +21,11 @@ A hit restores a validated relocatable object. A miss compiles the snapshot
 used to compute the key. The build links every time and retries a rejected
 cached object with a fresh compile, subject to the existing cancellation rule.
 
-Development builds, small Linux units, Clang, custom GCC environments and
-the explicit GNU single-unit deadline path keep their existing compilation
-policies. Windows retains its existing MSVC whole-unit and partition policies.
+The same cache key and store apply when explicit compile or link timeouts
+are set. The explicit path compiles the runtime object for each build and
+starts a separate link deadline when linking begins. Development builds,
+small Linux units, and builds with Clang or custom GCC environments retain
+their existing compilation policies. Windows retains its existing MSVC
+whole-unit and partition policies.
 See the [local build and edit baseline](../benchmarks/build-edit-baseline.md)
 for the comparison procedure.

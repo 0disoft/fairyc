@@ -258,7 +258,7 @@ func buildWithControl(toolchain Toolchain, profile Profile, instrumentationFlags
 		return Artifact{}, fmt.Errorf("write C runtime: %w", err)
 	}
 	if control.explicitLimits() {
-		if err := compileAndLinkLinuxUnits(toolchain.Path, temporaryRoot, profile, control); err != nil {
+		if err := compileAndLinkLinuxUnits(toolchain, temporaryRoot, unitSource, profile, control); err != nil {
 			return Artifact{}, err
 		}
 	} else {
@@ -282,19 +282,59 @@ func buildWithControl(toolchain Toolchain, profile Profile, instrumentationFlags
 	return Artifact{Bytes: contents, Toolchain: toolchain, Profile: profile, ConsumerMode: C11ConsumerMode}, nil
 }
 
-func compileAndLinkLinuxUnits(compiler, directory string, profile Profile, control NativeBuildControl) error {
-	compileCtx, finishCompile := context.WithTimeout(control.context(), buildTimeout(control.CompileTimeout, commandTimeout))
+func compileAndLinkLinuxUnits(toolchain Toolchain, directory, unitSource string, profile Profile, control NativeBuildControl) error {
+	compileLimit := buildTimeout(control.CompileTimeout, commandTimeout)
+	compileCtx, finishCompile := context.WithTimeout(control.context(), compileLimit)
 	defer finishCompile()
-	for _, unit := range []string{"unit", "runtime"} {
+	compile := func(unit string) error {
 		args := objectArguments(profile, unit+".c", unit+".o")
-		if err := runNativePartitionCommand(compileCtx, "compile", compiler, directory, nil, args...); err != nil {
-			return buildStep("compile", unit+".c", directory, err)
+		return buildStep("compile", unit+".c", directory,
+			runNativePartitionCommand(compileCtx, "compile", toolchain.Path, directory, nil, args...))
+	}
+	// A cache recovery shares the original compile deadline and the clock
+	// that started with the first link attempt.
+	var linkCtx context.Context
+	var finishLink context.CancelFunc
+	defer func() {
+		if finishLink != nil {
+			finishLink()
+		}
+	}()
+	link := func() error {
+		if linkCtx == nil {
+			if err := compileCtx.Err(); err != nil {
+				return buildStep("compile", "unit.c", directory, err)
+			}
+			linkCtx, finishLink = context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
+		}
+		return buildStep("link", "executable", directory,
+			runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, "unit.o", "runtime.o", "-o", "program"))
+	}
+	units := []string{"unit", "runtime"}
+	environment := append(os.Environ(), "LC_ALL=C", "LANG=C")
+	if !linuxReleaseUnitCacheEligible(toolchain, profile, unitSource, environment) {
+		observeNativeObject(compileCtx, "unit", "ineligible")
+	} else if compiler, err := readArtifact(toolchain.Path); err != nil {
+		observeNativeObject(compileCtx, "unit", "input_unavailable")
+	} else {
+		if err := compile("runtime"); err != nil {
+			return err
+		}
+		identity := linuxSnapshotObjectIdentity(toolchain, profile, compiler, compilerArguments(profile, nil), environment)
+		handled, err := linkLinuxReleaseUnit(compileCtx, directory, unitSource, identity, openUnitObjectStore, func(args ...string) error {
+			return runNativeGNUCommand(compileCtx, "compile", compileLimit, toolchain.Path, args...)
+		}, link)
+		if handled {
+			return err
+		}
+		units = units[:1]
+	}
+	for _, unit := range units {
+		if err := compile(unit); err != nil {
+			return err
 		}
 	}
-	linkCtx, finishLink := context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
-	defer finishLink()
-	return buildStep("link", "executable", directory,
-		runNativePartitionCommand(linkCtx, "link", compiler, directory, nil, "unit.o", "runtime.o", "-o", "program"))
+	return link()
 }
 
 func runNativeGNUCommand(ctx context.Context, phase string, timeout time.Duration, compiler string, args ...string) error {

@@ -14,8 +14,10 @@ invocation to 60 seconds. Commands where the compiler driver performs both
 steps report the phase as compile/link. With either flag, Linux has a compile
 phase budget and a separate link budget. Windows applies the corresponding
 budget per invocation. An omitted value in either case uses 60 seconds.
-The explicit Linux single-unit path uses separate tool invocations without the
-combined-command runtime cache shortcut.
+The explicit Linux single-unit path compiles the runtime and links in separate
+tool invocations. Eligible optimized system GCC builds can reuse the generated
+unit object. Preprocessing and cache recovery use the original compile phase
+budget. A link retry shares the deadline that started with the first link.
 
 Caller cancellation and Ctrl+C propagate to the current native build.
 Compiler and link failures identify the stage and, when available, the

@@ -1180,6 +1180,19 @@ Object counts describe lookup outcomes per cache lane, including `hit`,
 bypasses such as `ineligible`, `store_unavailable`, `input_unavailable` and
 `snapshot_unavailable`. A Linux partition can probe the `partition_snapshot`
 lane before using the full `partition` lane. An outcome is not a savings estimate.
+
+If preparation, the native build, or publication fails, `--timings` appends
+one JSON line with the same schema after the regular stderr diagnostics. It
+records the elapsed time through failure and the tool and cache observations
+collected so far. On failure only, the `failure` object has a `stage` and a
+`reason`. The stage identifies the failing native step when available, such
+as `compile`, `link` or `compile/link`. Otherwise it is `prepare`, `native`
+or `publish`. The reason is `timeout`, `canceled` or `error`. The target is
+empty before host target resolution, and the compiler is empty until the
+native build produces an artifact. Stdout and the exit code retain the
+ordinary failure behavior. Invalid arguments produce the invocation
+diagnostic without a timings report.
+
 The Go CLI also accepts `--compile-timeout-seconds <1..600>` and
 `--link-timeout-seconds <1..600>` on `build`, `run` and `package`.
 Each accepts one canonical decimal argument. On `run`, place build flags before
@@ -1202,6 +1215,11 @@ either flag is supplied, Linux uses separate compile and link phase budgets
 and Windows uses per-tool budgets. An unspecified phase uses 60 seconds.
 Resource compilation uses the compile limit. The limits exclude frontend
 checking, toolchain discovery and program execution.
+
+On Linux AMD64, `--release` single-unit builds with system GCC can reuse the
+generated object for inputs of at least 128 KiB with either time limit set.
+The compile budget covers the snapshot and missing object work. The runtime
+is compiled in this path, and each build links with its own link budget.
 
 Ctrl+C during native compilation or linking cancels active tools and waits for cleanup. An
 interrupted native build reports exit 6 without a success payload. Diagnostics

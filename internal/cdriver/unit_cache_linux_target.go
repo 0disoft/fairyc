@@ -4,30 +4,30 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+
+	"github.com/0disoft/fairyc/internal/target"
 )
 
-// Small units keep the original combined compile/link. Only the system GCC
-// lane has local benchmark evidence to justify another preprocessing pass.
+// Only the system GCC lane has local benchmark evidence to justify another
+// preprocessing pass for large units.
 const minCachedLinuxUnitBytes = 128 << 10
 
-func linkLinuxReleaseUnit(ctx context.Context, toolchain Toolchain, directory, source string,
-	identity runtimeObjectIdentity, flags []string, open runtimeStoreOpener,
+func linuxReleaseUnitCacheEligible(toolchain Toolchain, profile Profile, source string, environment []string) bool {
+	return toolchain.Target == target.X8664LinuxGNU && profile == OptimizedProfile &&
+		len(source) >= minCachedLinuxUnitBytes && systemGCCSnapshot(toolchain, environment)
+}
+
+func linkLinuxReleaseUnit(ctx context.Context, directory, source string,
+	identity runtimeObjectIdentity, open runtimeStoreOpener, compile func(...string) error, link func() error,
 ) (handled bool, err error) {
-	if open == nil || identity.Profile != OptimizedProfile || len(source) < minCachedLinuxUnitBytes ||
-		!systemGCCSnapshot(toolchain, identity.Environment) {
-		observeNativeObject(ctx, "unit", "ineligible")
-		return false, nil
-	}
 	store, _ := open()
 	if store == nil {
 		observeNativeObject(ctx, "unit", "store_unavailable")
 		return false, nil
 	}
 	defer store.Close()
-	preprocessCtx, cancel := context.WithTimeout(ctx, commandTimeout)
-	snapshot, err := preprocessRuntimeContext(preprocessCtx, toolchain.Path, identity.Environment, directory,
-		append(append([]string{}, flags...), "-E", "unit.c"))
-	cancel()
+	args := append(compilerArguments(identity.Profile, nil), "-E", "unit.c")
+	snapshot, err := preprocessRuntimeContext(ctx, identity.CompilerPath, identity.Environment, directory, args)
 	if err != nil {
 		if buildInterrupted(err) {
 			return true, buildStep("preprocess", "unit.c", directory, err)
@@ -46,7 +46,7 @@ func linkLinuxReleaseUnit(ctx context.Context, toolchain Toolchain, directory, s
 			return nil, err
 		}
 		args := append(append([]string{}, identity.Flags...), "-c", snapshotPath, "-o", objectPath)
-		if err := runNativeGNUCommand(ctx, "compile", commandTimeout, toolchain.Path, args...); err != nil {
+		if err := compile(args...); err != nil {
 			return nil, buildStep("compile", "unit.c", directory, err)
 		}
 		return readArtifact(objectPath)
@@ -54,8 +54,7 @@ func linkLinuxReleaseUnit(ctx context.Context, toolchain Toolchain, directory, s
 		if err := os.WriteFile(objectPath, object, 0o600); err != nil {
 			return err
 		}
-		return buildStep("link", "executable", directory, runNativeGNUCommand(ctx, "link", commandTimeout, toolchain.Path,
-			objectPath, filepath.Join(directory, "runtime.o"), "-o", filepath.Join(directory, "program")))
+		return link()
 	})
 	if snapshotWriteFailed {
 		observeNativeObject(ctx, "unit", "snapshot_unavailable")

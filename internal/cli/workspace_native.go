@@ -85,55 +85,71 @@ func runStableBuild(ctx context.Context, arguments []string, sourceRoot string, 
 	return buildStableNative(ctx, options, sourceRoot, stdout, stderr)
 }
 
-func buildStableNative(ctx context.Context, options stableNativeOptions, sourceRoot string, stdout, stderr io.Writer) (string, int) {
+func buildStableNative(ctx context.Context, options stableNativeOptions, sourceRoot string, stdout, stderr io.Writer) (_ string, exitCode int) {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	profileName := "development"
+	if options.release {
+		profileName = "release"
+	}
+	stage := "prepare"
+	var buildErr error
 	var metrics *cdriver.NativeBuildMetrics
 	var started time.Time
+	var report nativeBuildTimingsReport
 	if options.timings {
 		started = time.Now()
 		ctx, metrics = cdriver.ObserveNativeBuild(ctx)
+		report = nativeBuildTimingsReport{Schema: "fairyc.native-build-timings/v1", Profile: profileName}
+		defer func() {
+			if exitCode == ExitSuccess || stage == "" {
+				return
+			}
+			cause := buildErr
+			if cause == nil && exitCode == ExitBuildFailure {
+				cause = ctx.Err()
+			}
+			report.Failure = describeBuildTimingFailure(stage, cause)
+			// Keep the original build status if writing the additional report fails.
+			_ = report.write(stderr, started, metrics)
+		}()
 	}
 	options.control.Context = ctx
-	native, err := stableNativeTargetOptions(options)
-	if err != nil {
-		return "", buildFailure(stderr, err)
+	native, buildErr := stableNativeTargetOptions(options)
+	if buildErr != nil {
+		return "", buildFailure(stderr, buildErr)
 	}
-	if err := ctx.Err(); err != nil {
-		return "", buildFailure(stderr, err)
+	report.Target = native.targetID
+	if buildErr = ctx.Err(); buildErr != nil {
+		return "", buildFailure(stderr, buildErr)
 	}
-	if err := prepareDesktopBuildContext(ctx, sourceRoot); err != nil {
-		return "", desktopPackageFailure(stderr, err.Error(), ExitBuildFailure)
+	if buildErr = prepareDesktopBuildContext(ctx, sourceRoot); buildErr != nil {
+		return "", desktopPackageFailure(stderr, buildErr.Error(), ExitBuildFailure)
 	}
-	compiled, code := compileWorkspace(sourceRoot, native, workspaceCompilePolicy{
+	plan, compiled, code := prepareWorkspaceNativeBuild(sourceRoot, native, workspaceCompilePolicy{
 		stableDiagnostics: true, reuseCheckedMIR: options.cache, overlapRuntimePreprocessing: true,
 		captureBuildInputs: options.json,
 	}, stderr)
 	if code != ExitSuccess {
 		return "", code
 	}
-	if err := ctx.Err(); err != nil {
-		return "", buildFailure(stderr, err)
+	stage = "native"
+	compiled.nativeCompilation, buildErr = plan.build()
+	if buildErr != nil {
+		return "", buildFailure(stderr, buildErr)
+	}
+	report.Compiler = compiled.artifact.Toolchain.Name
+	stage = "publish"
+	if buildErr = ctx.Err(); buildErr != nil {
+		return "", buildFailure(stderr, buildErr)
 	}
 	output := path.Join("build", compiled.rootPackageName+compiled.target.ExecutableSuffix)
-	if err := publishBuildArtifactWithOptions(sourceRoot, output, compiled.artifact.Bytes, true, buildPublicationOptions{Context: ctx}); err != nil {
-		return "", buildFailure(stderr, err)
+	if buildErr = publishBuildArtifactWithOptions(sourceRoot, output, compiled.artifact.Bytes, true, buildPublicationOptions{Context: ctx}); buildErr != nil {
+		return "", buildFailure(stderr, buildErr)
 	}
-	profileName := "development"
-	if options.release {
-		profileName = "release"
-	}
+	stage = ""
 	if metrics != nil {
-		report := struct {
-			Schema    string    `json:"schema"`
-			Target    target.ID `json:"target"`
-			Compiler  string    `json:"compiler"`
-			Profile   string    `json:"profile"`
-			ElapsedNS int64     `json:"elapsed_ns"`
-			cdriver.NativeBuildObservations
-		}{"fairyc.native-build-timings/v1", native.targetID, compiled.artifact.Toolchain.Name,
-			profileName, time.Since(started).Nanoseconds(), metrics.Observations()}
-		if err := json.NewEncoder(stderr).Encode(report); err != nil {
+		if err := report.write(stderr, started, metrics); err != nil {
 			return "", outputError(stderr)
 		}
 	}
