@@ -1,6 +1,7 @@
 """Compare cold, unchanged, body-edit and public API-edit release builds."""
 
 import argparse
+from functools import partial
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ def file_search(root, stage):
     return "file-search", ["sample.txt"], 0, f"lines=4 matches={matches}\n".encode()
 
 
-def multi_module(root, stage):
+def multi_module(root, stage, *, extra_steps=0):
     if stage == "cold":
         (root / "src").mkdir(parents=True)
         (root / "fairy.toml").write_text("""schema = "fairyc.manifest/v1"
@@ -71,7 +72,8 @@ source = "src"
                 *(f"x = p{m}::block(x);" for m in range(MODULES)), "return x & 127; }"]
         (root / "src/main.fy").write_text("\n".join(main) + "\n", encoding="utf-8", newline="\n")
     elif stage == "body_edit":
-        replace(root / "src/p0.fy", "x = (x * 3 + 0) & 65535;", "x = (x * 3 + 17) & 65535;")
+        edited = "\n".join(["x = (x * 3 + 17) & 65535;"] * (1 + extra_steps))
+        replace(root / "src/p0.fy", "x = (x * 3 + 0) & 65535;", edited)
     elif stage == "public_api_edit":
         replace(root / "src/p0.fy", "pub fn i32 block(i32 input) { var i32 x = input;",
                 "pub fn i32 block(i32 input, i32 salt) { var i32 x = input + salt;")
@@ -82,6 +84,8 @@ source = "src"
             for step in range(STEPS):
                 offset = step + item + module
                 if module == item == step == 0 and stage in ("body_edit", "public_api_edit"):
+                    for _ in range(extra_steps):
+                        x = (x * 3 + 17) & 65535
                     offset = 17
                 x = (x * (3 + 2 * ((step + item + module) % 11)) + offset) & 65535
     return "native-rebuild", [], x & 127, b""
@@ -108,7 +112,8 @@ def run(command, root, environment):
     return subprocess.run(command, cwd=root, env=environment, capture_output=True, timeout=900)
 
 
-def measure(root, binary, label, workload, sample, check_existing_lock):
+def measure(root, binary, label, workload, sample, check_existing_lock, *, baseline_timings=False):
+    collect_timings = label == "candidate" or baseline_timings
     env = {**os.environ, "LOCALAPPDATA": str(root / "cache"), "XDG_CACHE_HOME": str(root / "cache")}
     workspace = root / "workspace"
     rows = []
@@ -121,14 +126,14 @@ def measure(root, binary, label, workload, sample, check_existing_lock):
         flags = ["build", "--release", "--locked"]
         if exe == "browniec":
             flags += ["--compile-timeout-seconds", "600", "--link-timeout-seconds", "120"]
-        if label == "candidate":
+        if collect_timings:
             flags.append("--timings")
         started = time.perf_counter()
         build = run([binary, *flags], workspace, env)
         elapsed = time.perf_counter() - started
         if build.returncode or not build.stdout.startswith(b"built: "):
             raise RuntimeError(f"build {label} {stage}: {build.stdout!r} {build.stderr!r}")
-        if label == "candidate":
+        if collect_timings:
             timing = json.loads(build.stderr)
             if timing.get("schema") != "fairyc.native-build-timings/v1":
                 raise RuntimeError(f"unexpected timings: {timing}")
@@ -159,7 +164,10 @@ def main():
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--samples", type=int, default=3)
-    parser.add_argument("--brownie-snapshot", type=Path, help="only measure a clean Brownie C 5ed5d651 export")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--partition-growth", action="store_true",
+                          help="grow one function by 24 operations and collect --timings from both compilers")
+    scenario.add_argument("--brownie-snapshot", type=Path, help="only measure a clean Brownie C 5ed5d651 export")
     options = parser.parse_args()
     if options.samples < 1:
         parser.error("--samples must be positive")
@@ -170,6 +178,8 @@ def main():
         compilers.insert(0, ("baseline", options.baseline.resolve(strict=True)))
     result = {}
     workloads = (("file_search", file_search), ("multi_module", multi_module))
+    if options.partition_growth:
+        workloads = (("multi_module", partial(multi_module, extra_steps=24)),)
     if options.brownie_snapshot:
         snapshot = options.brownie_snapshot.resolve(strict=True)
         workloads = (("brownie", lambda root, stage: brownie(snapshot, root, stage)),)
@@ -179,7 +189,10 @@ def main():
             for sample in range(options.samples):
                 for label, binary in compilers if sample % 2 == 0 else reversed(compilers):
                     root = Path(directory) / f"{name}-{label}-{sample}"
-                    samples[label].extend(measure(root, binary, label, workload, sample, name != "multi_module"))
+                    samples[label].extend(measure(
+                        root, binary, label, workload, sample, name != "multi_module",
+                        baseline_timings=options.partition_growth,
+                    ))
             if "baseline" in samples and [row["stdout_sha256"] for row in samples["baseline"]] != [
                 row["stdout_sha256"] for row in samples["candidate"]
             ]:

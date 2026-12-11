@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 // BuildUnit keeps small builds in one translation unit. Larger builds carry a
@@ -122,22 +123,9 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	}
 	header.WriteString("#endif\n")
 	const include = "#include \"fy_bootstrap.h\"\n"
-	sources := make([]string, 0)
-	appendGroups := func(fragments []string) {
-		var group strings.Builder
-		for _, fragment := range fragments {
-			if group.Len() != 0 && len(include)+group.Len()+len(fragment) > budget {
-				sources = append(sources, include+group.String())
-				group.Reset()
-			}
-			group.WriteString(fragment)
-		}
-		if group.Len() != 0 {
-			sources = append(sources, include+group.String())
-		}
-	}
-	appendGroups(sourceBodies)
-	appendGroups(literals)
+	stableBodies := profile.Target == target.X8664LinuxGNU && budget == DefaultPartitionBytes
+	sources := appendPartitionGroups(nil, sourceBodies, include, budget, stableBodies)
+	sources = appendPartitionGroups(sources, literals, include, budget, false)
 	var entrySource strings.Builder
 	e.emitClosureAdapters(&entrySource)
 	if err := e.emitCallbackAdapters(&entrySource); err != nil {
@@ -152,4 +140,56 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 		return BuildUnit{}, err
 	}
 	return BuildUnit{Unit: unit, Header: header.String(), Sources: sources}, err
+}
+
+// Packing backwards gives the earliest start of each suffix that still fits
+// in the minimum number of files. A single oversized body stays indivisible.
+func partitionSuffixStarts(fragments []string, capacity int) []int {
+	var starts []int
+	for end := len(fragments); end > 0; {
+		start := end - 1
+		size := len(fragments[start])
+		for start > 0 && size+len(fragments[start-1]) <= capacity {
+			start--
+			size += len(fragments[start])
+		}
+		starts = append(starts, start)
+		end = start
+	}
+	return starts
+}
+
+func appendPartitionGroups(sources, fragments []string, include string, budget int, stable bool) []string {
+	capacity := budget - len(include)
+	var starts []int
+	if stable {
+		starts = partitionSuffixStarts(fragments, capacity)
+	}
+	for start := 0; start < len(fragments); {
+		limit := len(fragments)
+		if len(starts) > 1 {
+			// Prefer a function-count boundary so a body growing by a few
+			// bytes need not move every subsequent partition. Leave enough
+			// space for the suffix even when function sizes are uneven.
+			remaining := len(fragments) - start
+			preferred := start + (remaining+len(starts)-1)/len(starts)
+			starts = starts[:len(starts)-1]
+			limit = max(preferred, starts[len(starts)-1])
+		}
+		end := start + 1
+		size := len(fragments[start])
+		for end < limit && size+len(fragments[end]) <= capacity {
+			size += len(fragments[end])
+			end++
+		}
+		var group strings.Builder
+		group.Grow(len(include) + size)
+		group.WriteString(include)
+		for _, fragment := range fragments[start:end] {
+			group.WriteString(fragment)
+		}
+		sources = append(sources, group.String())
+		start = end
+	}
+	return sources
 }

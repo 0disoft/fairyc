@@ -73,6 +73,32 @@ Pass `--baseline` to compare both compilers and check identical stdout.
 python tools/measure-native-rebuild.py --candidate <after> --brownie-snapshot <scratch-export> --samples 1
 ```
 
+### v0.53.0 Linux partition growth
+
+Use two compilers that support `build --timings`. This variant runs the
+12-module arithmetic workload and adds 24 arithmetic operations to the
+first edited helper. Each compiler gets its own empty cache per sample.
+
+```sh
+python3 tools/measure-native-rebuild.py --partition-growth --baseline <v0.52.0> --candidate <v0.53.0> --samples 3
+```
+
+On Ubuntu AMD64 with GCC 15.2.0, three alternating pairs produced the
+following results. The counts cover generated objects only. The runtime
+compiled separately and the executable was linked on every build.
+
+| Edit | Generated compiles, before → after | Median seconds, before → after |
+| --- | ---: | ---: |
+| Cold | 3 → 3 | 2.11 → 1.68 |
+| Unchanged | 0 → 0 | 0.62 → 0.36 |
+| Body growth | 2 → 1 | 2.67 → 1.56 |
+| Public signature | 3 → 3 | 2.66 → 1.64 |
+
+All 24 programs returned the expected status and stdout. The counts were
+consistent across samples. Body-edit times ranged from 1.79 to 3.84 seconds
+before and 1.35 to 1.85 seconds after. Timing varies with host load and
+partition size. Compare cache counts as well as elapsed time.
+
 ### v0.43.0 local results
 
 The baseline was `5dcd1741`. The table gives command medians in seconds
