@@ -73,10 +73,6 @@ func buildTestPlanCleanupGraph[E comparable](result compiler.Result, bindings te
 		resources[resource.Type] = resource
 	}
 
-	type callSite struct {
-		span   hir.Span
-		target hir.SymbolID
-	}
 	graph := testPlanCleanupGraph[E]{
 		incoming: make(map[E][]E),
 		complete: matchedCleanups == bindings.expectedCleanups,
@@ -92,36 +88,42 @@ func buildTestPlanCleanupGraph[E comparable](result compiler.Result, bindings te
 			locals[local.Symbol] = local.Type
 		}
 		seenTypes := make(map[hir.Type]struct{})
-		seenCalls := make(map[callSite]struct{})
+
 		for _, block := range fn.Blocks {
 			for _, op := range block.Operations {
 				if op.Kind != mir.OperationDrop {
 					continue
 				}
 				root, found := locals[op.Symbol]
-				if !found || !graph.addDropEdges(source, root, resources, names, seenTypes, &work) {
+				if !found || !graph.addDropEdges(source, root, resources, names, seenTypes, &work, op.Span, bindings.observe) {
 					return testPlanCleanupGraph[E]{}
 				}
 			}
-			term := block.Terminator
-			if fn.DropGlueFor == (hir.Type{}) || genericCleanupTypes[fn.DropGlueFor] || term.Kind != mir.TerminatorCall || term.ForeignABI != "" {
-				continue
+		}
+		if fn.DropGlueFor == (hir.Type{}) || genericCleanupTypes[fn.DropGlueFor] {
+			continue
+		}
+		complete := semanticsnapshot.VisitOmittedCalls(fn, false, func(site semanticsnapshot.OmittedCallSite) bool {
+			if site.Kind != mir.TerminatorCall || site.Foreign {
+				return true
 			}
-			target, found := names[term.Callee]
+			target, found := names[site.Callee]
 			if !found {
-				continue
-			}
-			site := callSite{span: term.Span, target: term.Callee}
-			if _, seen := seenCalls[site]; seen {
-				continue
+				return true
 			}
 			work++
 			if work > maxTestPlanCleanupWork {
-				return testPlanCleanupGraph[E]{}
+				return false
 			}
-			seenCalls[site] = struct{}{}
 			graph.recovered++
 			graph.incoming[target] = append(graph.incoming[target], source)
+			if bindings.observe != nil {
+				bindings.observe(source, target, site.Span, "cleanup-call")
+			}
+			return true
+		})
+		if !complete {
+			return testPlanCleanupGraph[E]{}
 		}
 	}
 	return graph
@@ -138,6 +140,8 @@ type testPlanCleanupBindings[E comparable] struct {
 	cleanups         map[hir.Type]E
 	implementations  map[string]testPlanCleanupBinding[E]
 	expectedCleanups int
+	observe          func(E, E, hir.Span, string)
+	resourceSymbols  bool
 }
 
 func (bindings *testPlanCleanupBindings[E]) addPackage(index *QueryIndex, packageID hir.PackageID, endpoint func(string, string) E) {
@@ -150,7 +154,11 @@ func (bindings *testPlanCleanupBindings[E]) addPackage(index *QueryIndex, packag
 				bindings.functions[name] = endpoint(node.symbol.Visible, "")
 			case semanticsnapshot.DeclarationResource:
 				if node.declaration.DropKind == string(hir.ResourceDropNonEmpty) {
-					bindings.cleanups[hir.ParseType(name)] = endpoint(testPlanLabel(key)+testPlanCleanupSuffix, "")
+					symbol := testPlanLabel(key) + testPlanCleanupSuffix
+					if bindings.resourceSymbols {
+						symbol = node.symbol.Visible
+					}
+					bindings.cleanups[hir.ParseType(name)] = endpoint(symbol, "")
 					bindings.expectedCleanups++
 				}
 			}
@@ -196,7 +204,7 @@ func (bindings testPlanCleanupBindings[E]) bindSpecializations(provenance compil
 	return types
 }
 
-func (graph testPlanCleanupGraph[E]) addDropEdges(source E, root hir.Type, resources map[hir.Type]*mir.ResourceType, names map[hir.SymbolID]E, seen map[hir.Type]struct{}, work *int) bool {
+func (graph testPlanCleanupGraph[E]) addDropEdges(source E, root hir.Type, resources map[hir.Type]*mir.ResourceType, names map[hir.SymbolID]E, seen map[hir.Type]struct{}, work *int, span hir.Span, observe func(E, E, hir.Span, string)) bool {
 	pending := []hir.Type{root}
 	for len(pending) != 0 {
 		typ := pending[len(pending)-1]
@@ -212,6 +220,11 @@ func (graph testPlanCleanupGraph[E]) addDropEdges(source E, root hir.Type, resou
 		if resource := resources[typ]; resource != nil {
 			if cleanup, found := names[resource.DropSymbol]; found {
 				graph.incoming[cleanup] = append(graph.incoming[cleanup], source)
+				if observe != nil {
+					observe(source, cleanup, span, "drop")
+				}
+			} else if resource.DropKind == hir.ResourceDropNonEmpty {
+				graph.complete = false
 			}
 			for _, field := range resource.Fields {
 				if resources[field.Type] != nil {

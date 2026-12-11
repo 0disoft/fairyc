@@ -49,6 +49,7 @@ type registryReviewTransfer struct {
 }
 
 func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
+	var effects string
 	export := command == "registry-update-review-export"
 	transfer := registryReviewTransfer{stableReplay: stable && !export}
 	if stable {
@@ -77,11 +78,18 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		}
 		transfer.output = output
 	} else {
+		if stable && len(args) > 3 && (args[len(args)-1] == "--effects" || args[len(args)-1] == "--deny-new-effects") {
+			effects = args[len(args)-1]
+			args = args[:len(args)-1]
+		}
 		if stable && len(args) == 6 && args[3] == "--workspace" && args[5] == "--build" {
 			transfer.build = true
 			args = args[:5]
 		}
 		if len(args) == 5 && args[3] == "--workspace" {
+			if effects == "--effects" {
+				return invocationError(stderr, "--effects is read-only, use --deny-new-effects with --workspace")
+			}
 			output, err := validateBuildOutput(args[4])
 			if err != nil {
 				return invocationError(stderr, err.Error())
@@ -164,7 +172,7 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	return runRegistryUpdateReview(sourceRoot, root, bundle.Requests, plan, proposal, true, &transfer, stdout, stderr)
+	return runRegistryUpdateReview(sourceRoot, root, bundle.Requests, plan, proposal, true, &transfer, effects, stdout, stderr)
 }
 
 func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, stage *os.Root) error {

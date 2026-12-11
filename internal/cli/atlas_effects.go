@@ -5,6 +5,8 @@ import (
 	"io"
 
 	"github.com/0disoft/fairyc/internal/atlasmap"
+	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/hir"
 )
 
 func runAtlasEffects(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
@@ -25,11 +27,12 @@ func runAtlasEffects(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	prepared, code := prepareAtlasWorkspaceSchema(sourceRoot, true, stderr, atlasmap.LogicalSchemaV3)
+	var checked compiler.Result
+	prepared, code := prepareAtlasWorkspaceWithResult(sourceRoot, true, stderr, atlasmap.LogicalSchemaV3, &checked)
 	if code != ExitSuccess {
 		return code
 	}
-	report, err := atlasmap.ReviewEffects(prepared.partitions, prepared.expectations, uid, selector)
+	report, err := prepared.effects(checked, uid, selector)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
@@ -44,4 +47,16 @@ func runAtlasEffects(arguments []string, sourceRoot string, stdout, stderr io.Wr
 		return outputError(stderr)
 	}
 	return ExitSuccess
+}
+
+func (prepared preparedAtlasWorkspace) effects(checked compiler.Result, uid, selector string) (atlasmap.EffectReview, error) {
+	instances, err := prepared.workspace.PackageIdentities()
+	if err != nil {
+		return atlasmap.EffectReview{}, err
+	}
+	ids := make(map[string]hir.PackageID, len(instances))
+	for id, instance := range instances {
+		ids[instance.String()] = id
+	}
+	return atlasmap.ReviewCheckedEffects(prepared.partitions, prepared.expectations, uid, selector, checked, ids)
 }

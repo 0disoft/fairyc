@@ -251,6 +251,12 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 		t.Fatalf("batch review: %+v", batch)
 	}
 	requirePublicCLIObservation(t, run(batchArgs...), batch)
+	policyArgs := slices.Insert(slices.Clone(batchArgs), 3, "--deny-new-effects")
+	var approved registryBatchUpdateReview
+	result := run(policyArgs...)
+	if err := json.Unmarshal([]byte(result.stdout), &approved); err != nil || result.status != ExitSuccess || approved.Effects == nil || approved.Effects.Decision != "pass" || len(approved.Effects.Added) != 0 {
+		t.Fatalf("batch approval: %v %v", result.stderr, err)
+	}
 	var batchReview registryBatchUpdateReview
 	if err := json.Unmarshal([]byte(batch.stdout), &batchReview); err != nil {
 		t.Fatal(err)
@@ -319,6 +325,26 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	})
 	t.Run("native offline bundle", func(t *testing.T) {
 		proveNativeRegistryReviewTransfer(t, runAt, root, before, compiler)
+	})
+	t.Run("unresolved policy", func(t *testing.T) {
+		original := string(before["src/main.fy"])
+		defer func() {
+			writeWorkspaceFile(t, root, "src/main.fy", original)
+			writeWorkspaceFile(t, root, lockfile.FileName, string(before[lockfile.FileName]))
+		}()
+		for reason, extra := range map[string]string{
+			"external-ffi":          "unsafe extern C fn i32 probe(); fn i32 bridge() { return unsafe { probe() }; }",
+			"indirect-closure-call": "fn i32 apply(fn i32(i32) action) { return action(2); } fn i32 bridge() { let fn i32(i32) f = fn [] i32(i32 x) { return x; }; return apply(f); }",
+		} {
+			writeWorkspaceFile(t, root, "src/main.fy", original+"\n"+extra+"\n")
+			if got := run("check"); got.status != ExitSuccess {
+				t.Fatal(got.stderr)
+			}
+			got := run(policyArgs...)
+			if got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "after:"+reason) {
+				t.Fatalf("%s: %d %s", reason, got.status, got.stderr)
+			}
+		}
 	})
 	badOffsetArchive := packagesource.CachePath + "/" + badOffset.SHA256 + ".zip"
 	writeWorkspaceFile(t, root, badOffsetArchive, string(badOffsetSource))
@@ -461,6 +487,14 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 		}
 		if err := os.Remove(filepath.Join(destination, "fairy.linux.json")); err != nil {
 			t.Fatal(err)
+		}
+		guarded := runAt(destination, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", "build/approved", "--deny-new-effects")
+		var published registryReviewReplayReceipt
+		if err := json.Unmarshal([]byte(guarded.stdout), &published); err != nil || guarded.status != ExitSuccess || published.Result != "published" || published.Effects == nil || published.Effects.Decision != "pass" {
+			t.Fatalf("guarded publication: %s %v", guarded.stderr, err)
+		}
+		if fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, destination, "build/approved/fairy.lock"))) != baselineEvidence.Review.Lock.AfterSHA256 {
+			t.Fatal("approved lock changed")
 		}
 		requirePublicCLIObservation(t, runAt(destination, publish...), batch)
 		var review registryBatchUpdateReview

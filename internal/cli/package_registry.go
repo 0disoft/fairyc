@@ -41,10 +41,25 @@ func readPackageReview(root *os.Root, name string, limit int) ([]byte, error) {
 
 func runPackageRegistry(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	review := command == "registry-update-review"
-	// Four positional arguments still allow a trust file literally named --batch.
-	batch := review && len(args) == 5 && args[0] == "--batch"
-	if batch {
-		args = args[1:]
+	// Keep exactly four positional paths, including a trust file named --batch.
+	var batch bool
+	var effects string
+	if review && len(args) > 4 {
+		flags, err := parseCommandFlags(args[:len(args)-4], flagSchema{Command: command, Experimental: true, Flags: []flagDefinition{{Name: "--batch"}, {Name: "--effects"}, {Name: "--deny-new-effects"}}}, func(string, string) error { return nil })
+		if err != nil {
+			return invocationError(stderr, err.Error())
+		}
+		batch = flags["--batch"]
+		if flags["--effects"] {
+			effects = "--effects"
+		}
+		if flags["--deny-new-effects"] {
+			if effects != "" {
+				return invocationError(stderr, "choose --effects or --deny-new-effects")
+			}
+			effects = "--deny-new-effects"
+		}
+		args = args[len(args)-4:]
 	}
 	count := 4
 	if command == "registry-update" {
@@ -85,7 +100,7 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 			return packageFailure(stderr, proposalErr)
 		}
 		if review {
-			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, nil, stdout, stderr)
+			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, nil, effects, stdout, stderr)
 		}
 		result = proposal
 	} else {

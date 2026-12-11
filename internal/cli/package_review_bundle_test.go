@@ -27,6 +27,7 @@ func TestStableReviewBundleInvocation(t *testing.T) {
 		{[]string{"export", "trust.json"}, "review-bundle export requires"},
 		{[]string{"replay", "trust.json", "incoming.zip", "bad"}, "requires a lowercase SHA-256 digest"},
 		{[]string{"replay", "trust.json", "incoming.zip", strings.Repeat("0", 64), "--workspace", "build/../outside"}, "canonical relative path"},
+		{[]string{"replay", "trust.json", "incoming.zip", strings.Repeat("0", 64), "--workspace", "build/review", "--effects"}, "--effects is read-only"},
 		{[]string{"verify-build", "incoming.zip", "bad", "--workspace", "build/review"}, "verify-build requires a review ZIP, a lowercase receipt SHA-256 and --workspace <directory>"},
 		{[]string{"pack-build", "incoming.zip", strings.Repeat("0", 64), "handoff.zip", "--workspace", "."}, "portable .zip path under build/"},
 		{[]string{"pack-build", "incoming.zip", strings.Repeat("0", 64), "build/handoff.zip", "--workspace", "C:/review"}, "pack-build requires"},

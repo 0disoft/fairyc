@@ -160,3 +160,40 @@ fn i32 main() {
 		t.Fatalf("indirect-call report: %s", out)
 	}
 }
+
+func TestAtlasEffectsCleanupEvidence(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, `module main;
+@effects(console) fn i32 observe() { return 42; }
+@effects(console) resource Token { i32 value; cleanup { discard observe(); } }
+@effects(console) fn i32 main() { let Token token = Token { .value = 42 }; return token.value; }
+fn i32 unrelated() { return 1; }
+`)
+	entry := atlasFunctionSymbolForPackage(t, root, effectReviewAppUID, "main")
+	review, raw := readEffectReview(t, root, effectReviewArgs(entry.Visible))
+	if review.State != "bounded" || !slices.Equal(review.ReachableEffects, []string{"console"}) || len(review.Calls) != 2 {
+		t.Fatalf("cleanup coverage: %s", raw)
+	}
+	for _, edge := range review.Calls {
+		if edge.Source == "" || edge.StartByte >= edge.EndByte || !(edge.Kind == "drop" && edge.Caller.Name == "main" && edge.Callee.Name == "Token" ||
+			edge.Kind == "cleanup-call" && edge.Caller.Name == "Token" && edge.Callee.Name == "observe") {
+			t.Fatalf("cleanup edge: %+v", edge)
+		}
+	}
+	unrelated := atlasFunctionSymbolForPackage(t, root, effectReviewAppUID, "unrelated")
+	other, _ := readEffectReview(t, root, effectReviewArgs(unrelated.Visible))
+	if other.State != "bounded" || len(other.Calls) != 0 {
+		t.Fatalf("unrelated entry: %+v", other)
+	}
+}
+
+func TestAtlasEffectsApprovalUncertainty(t *testing.T) {
+	clean := atlasmap.EffectReview{State: "bounded", ReachableEffects: []string{"clock"}}
+	ffi := atlasmap.EffectReview{State: "partial", ExternalCalls: []atlasmap.EffectReviewExternal{{LinkName: "probe"}}}
+	closure := atlasmap.EffectReview{State: "partial", Omissions: []string{"indirect-closure-call"}}
+	if got := compareReviewEffects(ffi, closure); got.Decision != "unknown" || !slices.Equal(got.Reasons, []string{"before:external-ffi", "after:indirect-closure-call"}) {
+		t.Fatalf("unknown calls: %+v", got)
+	}
+	if got := compareReviewEffects(clean, atlasmap.EffectReview{State: "bounded"}); got.Decision != "pass" || !slices.Equal(got.Removed, []string{"clock"}) {
+		t.Fatalf("removed: %+v", got)
+	}
+}

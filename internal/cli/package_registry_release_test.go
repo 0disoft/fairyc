@@ -204,6 +204,11 @@ import std::bytes as bytes;
 		writeWorkspaceFile(t, recipient, name, string(readSourceFixture(t, sender, name)))
 	}
 	supply(newReceipt)
+	var local registryUpdateReview
+	localArgs := append([]string{"experimental", "registry-update-review", "--effects"}, inputs...)
+	if err := json.Unmarshal([]byte(run(sender, localArgs...)), &local); err != nil || local.Effects == nil || local.Effects.Decision != "deny" || !slices.Equal(local.Effects.Added, []string{"console"}) {
+		t.Fatalf("local effects: %+v %v", local.Effects, err)
+	}
 	export := append(append([]string{"review-bundle", "export"}, inputs...), "build/review.zip")
 	if code, out, stderr := runAt(export, sender); code != ExitPackageFailure || out != "" || !strings.Contains(stderr, "at least two") {
 		t.Fatalf("batch export changed its cardinality: %d %q %q", code, out, stderr)
@@ -211,6 +216,27 @@ import std::bytes as bytes;
 	exported := run(sender, append(export, "--single")...)
 	writeWorkspaceFile(t, recipient, nativeReviewInputPath, string(readSourceFixture(t, sender, "build/review.zip")))
 	writeWorkspaceFile(t, recipient, crossHostReviewReceiptPath, exported)
+	var receipt registryReviewExportReceipt
+	if err := json.Unmarshal([]byte(exported), &receipt); err != nil {
+		t.Fatal(err)
+	}
+	replay := []string{"review-bundle", "replay", "trust.json", nativeReviewInputPath, receipt.SHA256}
+	var report registryReviewReplayReceipt
+	raw := run(recipient, append(replay, "--effects")...)
+	if err := json.Unmarshal([]byte(raw), &report); err != nil || report.Effects == nil ||
+		!bytes.Equal(preparationJSON(t, report.Effects), preparationJSON(t, local.Effects)) ||
+		!slices.ContainsFunc(report.Effects.After.Calls, func(call atlasmap.EffectReviewCall) bool {
+			return call.Caller.Name == "main" && call.Callee.Module == "math" && call.Callee.Name == "value" && call.EndByte > call.StartByte
+		}) {
+		t.Fatalf("replayed effect comparison: %+v %v", report.Effects, err)
+	}
+	blocked := append(replay, "--workspace", "build/blocked", "--build", "--deny-new-effects")
+	if code, out, msg := runAt(blocked, recipient); code != ExitPackageFailure || out != "" || !strings.Contains(msg, "added:console") {
+		t.Fatalf("effect gate: %d %s %s", code, out, msg)
+	}
+	if _, err := os.Stat(filepath.Join(recipient, "build", "blocked")); !os.IsNotExist(err) {
+		t.Fatal("rejected review published a workspace")
+	}
 	replayPublishedRelease(t, recipient, compiler, run)
 	if exchange := os.Getenv("FAIRYC_REVIEW_EXCHANGE_DIR"); exchange != "" && compiler != "" {
 		copyCrossHostReview(t, exchange, "single-"+runtime.GOOS, recipient, exported, true)

@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/semanticsnapshot"
 )
 
@@ -25,6 +27,7 @@ type EffectReview struct {
 	DeclaredEffects  []string               `json:"declaredEffects"`
 	ReachableEffects []string               `json:"reachableEffects"`
 	EffectSources    []EffectReviewSource   `json:"effectSources"`
+	Calls            []EffectReviewCall     `json:"calls"`
 	ExternalCalls    []EffectReviewExternal `json:"externalCalls"`
 	Omissions        []string               `json:"omissions"`
 }
@@ -44,6 +47,15 @@ type EffectReviewSource struct {
 	Reached     bool               `json:"reached"`
 }
 
+type EffectReviewCall struct {
+	Kind      string             `json:"kind"`
+	Caller    EffectReviewSymbol `json:"caller"`
+	Callee    EffectReviewSymbol `json:"callee"`
+	Source    string             `json:"source"`
+	StartByte int                `json:"startByte"`
+	EndByte   int                `json:"endByte"`
+}
+
 type EffectReviewExternal struct {
 	Caller    EffectReviewSymbol `json:"caller"`
 	ABI       string             `json:"abi"`
@@ -56,6 +68,12 @@ type EffectReviewExternal struct {
 // ReviewEffects follows exact direct calls in the current Atlas workspace.
 // Its effect sets describe declarations and its omissions preserve opaque boundaries.
 func ReviewEffects(partitions []Partition, expectations map[string]LoadExpectation, uid, selector string) (EffectReview, error) {
+	return ReviewCheckedEffects(partitions, expectations, uid, selector, compiler.Result{}, nil)
+}
+
+// ReviewCheckedEffects can join cleanup edges using the same verified MIR
+// and package identities that produced these partitions.
+func ReviewCheckedEffects(partitions []Partition, expectations map[string]LoadExpectation, uid, selector string, result compiler.Result, ids map[string]hir.PackageID) (EffectReview, error) {
 	var instance string
 	for _, partition := range partitions {
 		header := partition.data.header
@@ -76,14 +94,14 @@ func ReviewEffects(partitions []Partition, expectations map[string]LoadExpectati
 	if err != nil {
 		return EffectReview{}, err
 	}
-	return index.reviewEffects(packages, instance, selector)
+	return index.reviewEffects(packages, instance, selector, effectCleanups(result, packages, ids))
 }
 
-func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, instance, selector string) (EffectReview, error) {
+func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, instance, selector string, cleanup effectCleanupGraph) (EffectReview, error) {
 	pkg := packages[instance]
 	report := EffectReview{Schema: "fairyc.atlas-effect-review/v1", Scope: "resolved-call-effects",
 		State: "bounded", PackageUID: pkg.header.PackageUID, PackageInstance: instance,
-		EffectSources: []EffectReviewSource{}, ExternalCalls: []EffectReviewExternal{}}
+		Calls: []EffectReviewCall{}, EffectSources: []EffectReviewSource{}, ExternalCalls: []EffectReviewExternal{}}
 	queue := []workspaceCallEndpoint{}
 	visited := make(map[workspaceCallEndpoint]bool)
 	omissions := make(map[string]bool)
@@ -153,11 +171,26 @@ func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, 
 	for _, completeness := range pkg.completeness {
 		if completeness.Relation == "calls" {
 			for _, reason := range completeness.Reasons {
+				if reason == ordinaryCleanupOmission && cleanup.complete && cleanup.recovered == completeness.Unknown {
+					continue
+				}
 				if reason != "external-ffi" { // Exact foreign call sites are reported separately.
 					omissions[reason] = true
 				}
 			}
 		}
+	}
+	follow := func(source, target workspaceCallEndpoint, kind, path string, start, end int) {
+		if len(report.Calls) >= maxEffectReviewCalls {
+			omissions["call-limit"] = true
+			return
+		}
+		from, to := packages[source.symbol.PackageInstance], packages[target.symbol.PackageInstance]
+		caller := from.nodes[from.byVisible[source.symbol.Symbol]]
+		callee := to.nodes[to.byVisible[target.symbol.Symbol]]
+		report.Calls = append(report.Calls, EffectReviewCall{kind, effectReviewSymbol(caller, source.specialization), effectReviewSymbol(callee, target.specialization), path, start, end})
+		collect(target.symbol, callee, false)
+		enqueue(target)
 	}
 	for front := 0; front < len(queue); front++ {
 		current := queue[front]
@@ -171,9 +204,14 @@ func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, 
 			if current.specialization != "" && call.SourceSpecialization != current.specialization {
 				continue
 			}
-			target := packages[call.Target.PackageInstance]
-			collect(call.Target, target.nodes[target.byVisible[call.Target.Symbol]], false)
-			enqueue(workspaceCallEndpoint{call.Target, call.TargetSpecialization})
+			follow(workspaceCallEndpoint{call.Source, call.SourceSpecialization}, workspaceCallEndpoint{call.Target, call.TargetSpecialization}, "direct", call.Span.Source, call.Span.StartByte, call.Span.EndByte)
+		}
+		for _, edge := range cleanup.outgoing[current.symbol] {
+			if current.specialization != "" && edge.source.specialization != current.specialization {
+				continue
+			}
+			_, path := edge.span.SourceFile()
+			follow(edge.source, edge.target, edge.kind, path, edge.span.StartByte, edge.span.EndByte)
 		}
 		for _, position := range owner.outgoing[current.symbol.Symbol] {
 			relation := owner.relations[position]
@@ -182,7 +220,9 @@ func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, 
 			}
 			switch relation.Kind {
 			case RelationDrops:
-				omissions["drop-targets-not-joined"] = true
+				if !cleanup.complete || !cleanup.bound[current] {
+					omissions["drop-targets-not-joined"] = true
+				}
 			case RelationCallsForeign:
 				if len(report.ExternalCalls) == maxEffectReviewCalls {
 					return EffectReview{}, fmt.Errorf("effect review foreign calls exceed %d", maxEffectReviewCalls)
@@ -214,6 +254,10 @@ func (index *WorkspaceCallIndex) reviewEffects(packages map[string]*QueryIndex, 
 	report.EffectSources = append(report.EffectSources, slices.SortedFunc(maps.Values(sources), func(a, b EffectReviewSource) int {
 		return compareEffectReviewSymbol(a.Declaration, b.Declaration)
 	})...)
+	slices.SortFunc(report.Calls, func(a, b EffectReviewCall) int {
+		return cmp.Or(compareEffectReviewSymbol(a.Caller, b.Caller), cmp.Compare(a.Source, b.Source), cmp.Compare(a.StartByte, b.StartByte), cmp.Compare(a.EndByte, b.EndByte), cmp.Compare(a.Kind, b.Kind), compareEffectReviewSymbol(a.Callee, b.Callee))
+	})
+	report.Calls = slices.Compact(report.Calls)
 	slices.SortFunc(report.ExternalCalls, func(a, b EffectReviewExternal) int {
 		return cmp.Or(compareEffectReviewSymbol(a.Caller, b.Caller), cmp.Compare(a.Source, b.Source),
 			cmp.Compare(a.StartByte, b.StartByte), cmp.Compare(a.EndByte, b.EndByte),
@@ -233,4 +277,32 @@ func effectReviewSymbol(node indexedQueryNode, specialization string) EffectRevi
 
 func compareEffectReviewSymbol(a, b EffectReviewSymbol) int {
 	return cmp.Or(cmp.Compare(a.PackageInstance, b.PackageInstance), cmp.Compare(a.Symbol, b.Symbol), cmp.Compare(a.Specialization, b.Specialization))
+}
+
+type effectCleanupEdge struct {
+	source, target workspaceCallEndpoint
+	span           hir.Span
+	kind           string
+}
+
+type effectCleanupGraph struct {
+	outgoing  map[WorkspaceSymbol][]effectCleanupEdge
+	bound     map[workspaceCallEndpoint]bool
+	complete  bool
+	recovered int
+}
+
+func effectCleanups(result compiler.Result, packages map[string]*QueryIndex, ids map[string]hir.PackageID) effectCleanupGraph {
+	if !result.Verified {
+		return effectCleanupGraph{}
+	}
+	edges := effectCleanupGraph{outgoing: make(map[WorkspaceSymbol][]effectCleanupEdge), bound: make(map[workspaceCallEndpoint]bool)}
+	graph := workspaceCleanupGraph(result, packages, ids, func(from, to workspaceCallEndpoint, span hir.Span, kind string) {
+		edges.outgoing[from.symbol] = append(edges.outgoing[from.symbol], effectCleanupEdge{from, to, span, kind})
+		if kind == "drop" {
+			edges.bound[from] = true
+		}
+	})
+	edges.complete, edges.recovered = graph.complete, graph.recovered
+	return edges
 }

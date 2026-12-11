@@ -373,7 +373,9 @@ archives. It reports the manifest and lock changes and the locked check
 result for the loaded candidate.
 Pass `--batch` before the input files to check two or more exact direct
 dependency updates as one candidate. Batch mode uses its own JSON schema and
-includes the affected lock entries.
+includes the affected lock entries. Before the four paths, add `--effects`
+for an [Atlas comparison](../atlas/effect-review-v1.md#dependency-update-policy)
+or `--deny-new-effects` for a check that rejects additions and incomplete evidence.
 [Single review](../package/local-registry-preparation-v1.md#check-one-proposed-update-offline) ·
 [Batch review](../package/local-registry-preparation-v1.md#check-multiple-proposed-updates-offline)
 
@@ -391,7 +393,13 @@ files into the candidate.
 ## Stable offline review bundles
 
 The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip> [--single] [--verify-native]`
-and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build]]`.
+and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build]] [--deny-new-effects]`.
+For read-only inspection append `--effects` directly after the digest.
+These two options are mutually exclusive. A strict policy rejection exits 7
+with a diagnostic and empty stdout before native compilation or workspace
+publication. A successful replay includes the optional `effects` object
+when requested, except that `--build` preserves its existing build receipt.
+See the [effect policy](../atlas/effect-review-v1.md#dependency-update-policy).
 They use local inputs and the existing signed review verifier. `--single`
 selects exactly one direct version update. Export without it requires at
 least two changes. The experimental publisher command

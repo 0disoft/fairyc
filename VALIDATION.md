@@ -438,10 +438,12 @@ mismatched C++ target is rejected during configuration.
 ## Local Atlas effect review check
 
 ```text
-go test -mod=readonly -count=1 ./internal/cli -run '^Test(AtlasEffects|StableCheckJSON)'
+go test -mod=readonly -count=1 ./internal/cli ./internal/atlasmap ./internal/semanticsnapshot -run '^Test(AtlasEffects|ExperimentalTestPlan|RegistryUpdateReview|RegistryPublishedReleaseOffline|StableReviewBundleInvocation|StableCheckJSON|WorkspaceCallV3|GenericCleanup|OrdinaryCleanup|AggregateSnapshotJoins|StableHelpInventory)'
 ```
 
 The tests compare a locked baseline with a dependency that adds an effect.
+They compare local and offline replay evidence, exercise accepted and denied
+workspace publication, and trace ordinary cleanup calls back to their owners.
 They also check that opaque foreign calls and indirect closure calls produce
 partial reports, that concrete generic queries stay within the selected
 implementation, and that the existing check JSON contract still passes.

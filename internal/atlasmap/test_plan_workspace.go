@@ -91,7 +91,14 @@ func WorkspaceTestPlan(partitions []Partition, expectations map[string]LoadExpec
 }
 
 func workspaceTestPlanCleanups(result compiler.Result, packages map[string]*QueryIndex, packageIDs map[string]hir.PackageID) testPlanCleanupGraph[workspaceCallEndpoint] {
+	return workspaceCleanupGraph(result, packages, packageIDs, nil)
+}
+
+// Test plans use display labels for ordinary cleanup bodies. Effect reviews
+// need the resource symbol so drop effects can be joined to declarations.
+func workspaceCleanupGraph(result compiler.Result, packages map[string]*QueryIndex, packageIDs map[string]hir.PackageID, observe func(workspaceCallEndpoint, workspaceCallEndpoint, hir.Span, string)) testPlanCleanupGraph[workspaceCallEndpoint] {
 	bindings := testPlanCleanupBindings[workspaceCallEndpoint]{
+		observe: observe, resourceSymbols: observe != nil,
 		functions: make(map[string]workspaceCallEndpoint), cleanups: make(map[hir.Type]workspaceCallEndpoint),
 	}
 	for instance, pkg := range packages {

@@ -10,39 +10,53 @@ type omittedCallCoverage struct {
 	closures int
 }
 
-// Count source observations in verified MIR that the map cannot represent.
-// A deferred call may appear in multiple blocks for the same source site.
-func countOmittedCalls(program mir.Program, summarizedCleanups map[hir.SymbolID]DeclarationKey) omittedCallCoverage {
-	type site struct {
-		span   hir.Span
-		callee hir.SymbolID
-		kind   mir.TerminatorKind
+// OmittedCallSite retains a caller-relative observation in verified MIR.
+// Repeated lowering of a deferred call counts once per source site and caller.
+type OmittedCallSite struct {
+	Span    hir.Span
+	Callee  hir.SymbolID
+	Kind    mir.TerminatorKind
+	Foreign bool
+}
+
+// VisitOmittedCalls exposes the same sites counted in snapshot completeness
+// to in-memory consumers with exact compiler bindings. Returning false stops
+// traversal. Compiler-local IDs never enter serialized Atlas records.
+func VisitOmittedCalls(fn mir.Function, summarized bool, visit func(OmittedCallSite) bool) bool {
+	cleanup := fn.DropGlueFor != (hir.Type{}) && !summarized
+	var seen map[OmittedCallSite]struct{}
+	for _, block := range fn.Blocks {
+		term := block.Terminator
+		if term.Kind != mir.TerminatorClosureCall && !(cleanup && term.Kind == mir.TerminatorCall) {
+			continue
+		}
+		site := OmittedCallSite{term.Span, term.Callee, term.Kind, term.ForeignABI != ""}
+		if _, ok := seen[site]; ok {
+			continue
+		}
+		if seen == nil {
+			seen = make(map[OmittedCallSite]struct{})
+		}
+		seen[site] = struct{}{}
+		if !visit(site) {
+			return false
+		}
 	}
-	var seen map[site]struct{}
+	return true
+}
+
+func countOmittedCalls(program mir.Program, summarizedCleanups map[hir.SymbolID]DeclarationKey) omittedCallCoverage {
 	var coverage omittedCallCoverage
-	for _, function := range program.Functions {
-		_, summarized := summarizedCleanups[function.Symbol]
-		omittedCleanup := function.DropGlueFor != hir.ParseType("") && !summarized
-		clear(seen)
-		for _, block := range function.Blocks {
-			term := block.Terminator
-			if term.Kind != mir.TerminatorClosureCall && !(omittedCleanup && term.Kind == mir.TerminatorCall) {
-				continue
-			}
-			key := site{span: term.Span, callee: term.Callee, kind: term.Kind}
-			if _, duplicate := seen[key]; duplicate {
-				continue
-			}
-			if seen == nil {
-				seen = make(map[site]struct{})
-			}
-			seen[key] = struct{}{}
-			if term.Kind == mir.TerminatorClosureCall {
+	for _, fn := range program.Functions {
+		_, summarized := summarizedCleanups[fn.Symbol]
+		VisitOmittedCalls(fn, summarized, func(site OmittedCallSite) bool {
+			if site.Kind == mir.TerminatorClosureCall {
 				coverage.closures++
 			} else {
 				coverage.cleanups++
 			}
-		}
+			return true
+		})
 	}
 	return coverage
 }

@@ -132,6 +132,22 @@ and package preparation failures use exit 7. The original manifest, installed
 packages, source plan, lock and archive cache stay unchanged. Omitting
 `--batch` retains the single-dependency review and its existing JSON schema.
 
+## Inspect effects before publishing
+
+Run a local single review with `--effects` before the file arguments. For a
+batch, use `--batch --effects`. To inspect a transferred review and then
+publish only if the recipient policy passes, use the same trusted ZIP digest
+for both steps.
+
+```sh
+fairyc review-bundle replay trust.json incoming/review.zip "$digest" --effects
+fairyc review-bundle replay trust.json incoming/review.zip "$digest" --workspace build/reviewed --deny-new-effects
+```
+
+Inspect `effects.added`, `effects.after.calls` and `effects.reasons`. An unknown
+result requires further review. No candidate is published on policy failure.
+See [dependency update policy](../atlas/effect-review-v1.md#dependency-update-policy).
+
 ## Export and replay a batch review offline
 
 From the baseline workspace, export a batch that can already pass

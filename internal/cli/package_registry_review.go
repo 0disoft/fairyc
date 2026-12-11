@@ -35,6 +35,7 @@ type registryReviewLock struct {
 }
 
 type registryUpdateReview struct {
+	Effects  *registryEffectDelta         `json:"effects,omitempty"`
 	Schema   string                       `json:"schema"`
 	Proposal packagesource.UpdateProposal `json:"proposal"`
 	Manifest registryManifestChange       `json:"manifest"`
@@ -43,6 +44,7 @@ type registryUpdateReview struct {
 }
 
 type registryBatchUpdateReview struct {
+	Effects  *registryEffectDelta         `json:"effects,omitempty"`
 	Schema   string                       `json:"schema"`
 	Proposal packagesource.UpdateProposal `json:"proposal"`
 	Manifest []registryManifestChange     `json:"manifest"`
@@ -60,7 +62,7 @@ type registryReviewLockDiff struct {
 	RemovedDependencies []lockfile.DependencyRecord `json:"removedDependencies"`
 }
 
-func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, stdout, stderr io.Writer) (exitCode int) {
+func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, effectMode string, stdout, stderr io.Writer) (exitCode int) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fail := func(err error) int {
@@ -209,6 +211,17 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if code := checkLoadedWorkspace(candidate, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
 		return code
 	}
+	var effects *registryEffectDelta
+	if effectMode != "" {
+		var code int
+		effects, code = reviewUpdateEffects(ctx, workspace, candidate, rootPackage.Manifest.Package.UID, stderr)
+		if code != ExitSuccess {
+			return code
+		}
+		if effectMode == "--deny-new-effects" && effects.Decision != "pass" {
+			return fail(fmt.Errorf("effect policy rejected update: %s", strings.Join(effects.Reasons, ", ")))
+		}
+	}
 	if transfer != nil && transfer.verifyNative && !transfer.build {
 		options, err := stableNativeTargetOptions(ctx, stableNativeOptions{locked: true, verifyNative: true})
 		if err != nil {
@@ -258,6 +271,9 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			Schema: schema, Proposal: proposal,
 			Manifest: manifestChanges, Lock: lock, LockDiff: reviewLockDiff(currentLock, candidateLock), Check: checkSummary,
 		}
+		if transfer == nil {
+			report.Effects = effects
+		}
 		review = report
 		if transfer != nil {
 			receipt, err := transfer.finish(ctx, sourceRoot, stage, plan, report, nativeEvidence)
@@ -276,7 +292,9 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 					return fail(err)
 				}
 			} else if transfer.stableReplay {
-				review = transfer.replayReceipt(report)
+				receipt := transfer.replayReceipt(report)
+				receipt.Effects = effects
+				review = receipt
 			}
 		}
 		if publication != nil {
@@ -287,7 +305,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	} else {
 		review = registryUpdateReview{
 			Schema: "fairyc.registry-update-review/v1", Proposal: proposal,
-			Manifest: manifestChanges[0], Lock: lock, Check: checkSummary,
+			Manifest: manifestChanges[0], Lock: lock, Check: checkSummary, Effects: effects,
 		}
 	}
 	if buildReceipt != nil {

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -166,17 +167,22 @@ func prepareAtlasWorkspaceWithResult(sourceRoot string, locked bool, stderr io.W
 	if err != nil {
 		return preparedAtlasWorkspace{}, packageFailure(stderr, err)
 	}
-	input, err := workspace.SemanticInput()
-	if err != nil {
-		return preparedAtlasWorkspace{}, packageFailure(stderr, err)
-	}
+	return prepareLoadedAtlasWorkspace(context.Background(), workspace, verifiedLock, stderr, schema, checked)
+}
+
+func prepareLoadedAtlasWorkspace(ctx context.Context, workspace workspaceloader.Workspace, verifiedLock [sha256.Size]byte, stderr io.Writer, schema string, checked *compiler.Result) (preparedAtlasWorkspace, int) {
+	var err error
 	var result compiler.Result
 	if schema == atlasmap.LogicalSchemaV3 {
-		result, err = workspacecompiler.CheckGeneric(workspace)
+		result, err = workspacecompiler.CheckGenericContext(ctx, workspace)
 	} else if schema == atlasmap.LogicalSchemaV2 {
-		result, err = workspacecompiler.Check(workspace)
+		result, err = workspacecompiler.CheckContext(ctx, workspace)
 	} else {
-		result, err = compiler.CheckPackages(input)
+		input, loadErr := workspace.SemanticInput()
+		if loadErr != nil {
+			return preparedAtlasWorkspace{}, packageFailure(stderr, loadErr)
+		}
+		result, err = compiler.CheckPackagesContext(ctx, input)
 	}
 	if err != nil {
 		return preparedAtlasWorkspace{}, internalError(stderr)

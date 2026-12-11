@@ -16,6 +16,7 @@ It is intentionally a scaffold and should be filled with project-specific decisi
 - [0566 – Linux AMD64 shared C library preview](0566-linux-amd64-shared-library-preview.md) defines the PIC build, dynamic exports and offline verification.
 - [0567 – Atlas effect review](0567-atlas-effect-review.md) defines the locked package and entry effect reports.
 - [0568 – Independent package release and review](0568-independent-package-release.md) defines the Git release kit and offline single-dependency transfer.
+- [0572 – Dependency effect review](0572-dependency-effect-review.md) defines opt-in Atlas update checks.
 - [0571 – Shared CMake bundles](0571-shared-cmake-bundles.md) defines the Linux AMD64 imported target and offline checks.
 - [0570 – SDK 1.0 default and lock writers](0570-sdk-default-and-lock-writers.md) defines migration and lock replacement.
 - [0569 – SDK 1.0 compatibility candidate](0569-sdk-1.0-compatibility-candidate.md) defines the opt-in pin and public contract comparison.

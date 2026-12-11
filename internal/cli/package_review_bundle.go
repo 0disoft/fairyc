@@ -3,13 +3,14 @@ package cli
 import "io"
 
 type registryReviewReplayReceipt struct {
-	Schema       string             `json:"schema"`
-	BundleSchema string             `json:"bundleSchema"`
-	BundleSHA256 string             `json:"bundleSha256"`
-	Result       string             `json:"result"`
-	Workspace    string             `json:"workspace,omitempty"`
-	Lock         registryReviewLock `json:"lock"`
-	Check        string             `json:"check"`
+	Effects      *registryEffectDelta `json:"effects,omitempty"`
+	Schema       string               `json:"schema"`
+	BundleSchema string               `json:"bundleSchema"`
+	BundleSHA256 string               `json:"bundleSha256"`
+	Result       string               `json:"result"`
+	Workspace    string               `json:"workspace,omitempty"`
+	Lock         registryReviewLock   `json:"lock"`
+	Check        string               `json:"check"`
 }
 
 func runStableReviewBundle(args []string, sourceRoot string, stdout, stderr io.Writer) int {
