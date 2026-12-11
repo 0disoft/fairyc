@@ -625,15 +625,16 @@ The editor regressions cover independent projects,
 overlapping source directories, disk changes missed by watchers, and
 publication of pending document versions after cancellation. Multi-file edits
 compare checked editor facts, definition ranges and ordered diagnostics with a
-whole-workspace check. The limited check applies to verified ordinary workspaces
-when only function bodies changed and the import graph and configuration still
-match. Generic inputs, changed declarations and failed limited checks fall back
-to a whole-workspace check. Unsynchronized overlays remain blocked until a valid
-full text update.
+whole-workspace check. The limited check requires a verified prior analysis,
+body-only edits and matching imports and configuration. Generic functions
+and their importers are rechecked together. Cover graph reuse across
+successive edits, removal and restoration of a specialization, and full
+checks for changed declarations, imports and invalid bodies.
+Unsynchronized overlays remain blocked until a valid full text update.
 
-Run `go test -mod=readonly ./internal/languageserver -run '^$' -bench '^BenchmarkEditorMultiFileBodyEdit$' -benchmem`
-to compare multi-file edit latency and allocations with the same syntax cache in
-both modes.
+Run `go test -mod=readonly ./internal/languageserver -run '^$' -bench '^BenchmarkEditor(Generic|MultiFile)BodyEdit$' -benchmem`
+to compare generic and multi-file edit latency and allocations with the same
+syntax cache in both modes.
 
 ## Linux generated partition cache
 

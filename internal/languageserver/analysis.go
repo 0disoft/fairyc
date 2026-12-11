@@ -51,6 +51,7 @@ type diagnosticRelatedInfo struct {
 	Message  string   `json:"message"`
 }
 type analysis struct {
+	moduleGraph     *workspacecompiler.EditorModuleGraph
 	result          editorSemanticFacts
 	files           map[sourceKey]sourceView
 	imports         map[sourceKey]hir.PackageID

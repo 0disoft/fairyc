@@ -11,15 +11,20 @@ import (
 )
 
 func BenchmarkEditorLargeBodyEdit(b *testing.B) {
-	benchmarkEditorBodyEdits(b, false, true)
+	benchmarkEditorBodyEdits(b, false, true, false)
 }
 
 func BenchmarkEditorMultiFileBodyEdit(b *testing.B) {
-	b.Run("incremental", func(b *testing.B) { benchmarkEditorBodyEdits(b, true, true) })
-	b.Run("full", func(b *testing.B) { benchmarkEditorBodyEdits(b, true, false) })
+	b.Run("incremental", func(b *testing.B) { benchmarkEditorBodyEdits(b, true, true, false) })
+	b.Run("full", func(b *testing.B) { benchmarkEditorBodyEdits(b, true, false, false) })
 }
 
-func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental bool) {
+func BenchmarkEditorGenericBodyEdit(b *testing.B) {
+	b.Run("incremental", func(b *testing.B) { benchmarkEditorBodyEdits(b, false, true, true) })
+	b.Run("full", func(b *testing.B) { benchmarkEditorBodyEdits(b, false, false, true) })
+}
+
+func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental, generic bool) {
 	root := b.TempDir()
 	path := filepath.Join(root, "src", "main.fy")
 	writeProjectRootFile(b, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.large", "large", "src", ""))
@@ -34,6 +39,10 @@ func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental bool) {
 	}
 	original := "module main; fn i32 main() { return 42; }"
 	changed := "module main; fn i32 main() { let i32 v = 40 + 2; return v; }"
+	if generic {
+		original = "module main; fn T identity<T>(T value) { return value; } fn i32 main() { return identity<i32>(42); }"
+		changed = strings.Replace(original, "return value;", "let T x = value; return x;", 1)
+	}
 	var helper *document
 	const helperOriginal = "module helper; pub fn i32 value() { return 40; }"
 	const helperChanged = "module helper; pub fn i32 value() { return 41; }"
@@ -80,6 +89,9 @@ func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental bool) {
 		samples = append(samples, time.Since(start))
 		if err != nil || !view.clean {
 			b.Fatalf("edited analysis is not clean: %v", err)
+		}
+		if incremental && view.moduleGraph == nil {
+			b.Fatal("unexpected full check")
 		}
 	}
 	slices.Sort(samples)

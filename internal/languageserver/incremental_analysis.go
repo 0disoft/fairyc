@@ -14,7 +14,7 @@ import (
 )
 
 func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecompiler.PreparedWorkspace, current *workspaceloader.FileSnapshot, previous *analysis) (editorSemanticFacts, bool) {
-	if previous == nil || !previous.clean || !previous.result.verified || previous.result.RequiresGenericProvenance || previous.root != a.root ||
+	if previous == nil || !previous.clean || !previous.result.verified || previous.root != a.root ||
 		!previous.snapshot.SameEditorConfiguration(current) ||
 		len(previous.files) != len(a.files) || !maps.Equal(previous.imports, a.imports) {
 		return editorSemanticFacts{}, false
@@ -39,10 +39,11 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	if len(edited) == 0 {
 		return editorSemanticFacts{}, false
 	}
-	result, affected, err := prepared.CheckEditorModulesContext(ctx, edited)
+	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, previous.moduleGraph)
 	if err != nil || len(affected) == 0 || ctx.Err() != nil {
 		return editorSemanticFacts{}, false
 	}
+	a.moduleGraph = graph
 	replaced := make(map[sourceKey]bool, len(affected))
 	ordered := make([]sourceKey, 0, len(affected))
 	for _, source := range affected {
@@ -65,9 +66,10 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	// category on its own so cursor tie-breaking keeps the original order.
 	paths := old.Resolutions[:len(old.Resolutions)-len(old.SelectorResolutions)]
 	return editorSemanticFacts{
-		verified:            true,
-		Resolutions:         replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
-		SelectorResolutions: replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
+		verified:                  true,
+		RequiresGenericProvenance: fresh.RequiresGenericProvenance,
+		Resolutions:               replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
+		SelectorResolutions:       replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
 		Types: replaceEditorFileFacts(old.Types, fresh.Types, ordered, func(fact semantic.TypeFact) sourceKey {
 			return spanSourceKey(fact.Expression)
 		}),
@@ -77,7 +79,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	}, true
 }
 
-// Compare every region outside ordinary function bodies byte for byte. Edits
+// Compare every region outside function bodies byte for byte. Edits
 // can move later declarations without changing their names, types, or effects.
 func functionBodiesOnlyEdit(old, current sourceView) bool {
 	if old.Module == nil || current.Module == nil ||
@@ -87,7 +89,7 @@ func functionBodiesOnlyEdit(old, current sourceView) bool {
 	oldEnd, newEnd := 0, 0
 	for i, fn := range old.Module.Functions {
 		next := current.Module.Functions[i]
-		if (fn.Body == nil) != (next.Body == nil) || len(fn.TypeParameters) != 0 || len(next.TypeParameters) != 0 {
+		if (fn.Body == nil) != (next.Body == nil) {
 			return false
 		}
 		if fn.Body == nil {

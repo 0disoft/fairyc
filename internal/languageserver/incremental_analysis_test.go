@@ -102,7 +102,7 @@ func TestWorkspaceMultipleBodyEditsMatchFullEditorCheck(t *testing.T) {
 		{
 			name: "generic body changed", initialHelper: generic,
 			nextBase:   strings.Replace(base, "return 1;", "return 4;", 1),
-			nextHelper: strings.Replace(generic, "return value;", "let T copy = value; return copy;", 1),
+			nextHelper: strings.Replace(generic, "return value;", "let T copy = value; return copy;", 1), reuse: true,
 		},
 		{
 			name: "semantic errors in both files", initialHelper: helper,
@@ -195,5 +195,67 @@ func TestWorkspaceMultipleBodyEditsMatchFullEditorCheck(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWorkspaceGenericEditGraphReuse(t *testing.T) {
+	root := t.TempDir()
+	writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.generic", "generic", "src", ""))
+	docs := map[string]*document{}
+	open := func(name, text string) *document {
+		path := filepath.Join(root, "src", name+".fy")
+		writeProjectRootFile(t, path, text)
+		d := &document{URI: fileURI(path), Path: path, Text: []byte(text), Version: 1}
+		docs[d.URI] = d
+		return d
+	}
+	const template = "module helper; pub fn T identity<T>(T value) { return value; }"
+	const caller = "module main; import helper as h; fn i32 main() { return h::identity<i32>(42); }"
+	helper := open("helper", template)
+	main := open("main", caller)
+	open("peer", "module peer; import helper as h; fn bool other() { return h::identity<bool>(true); }")
+	other := open("other", "module other; fn i32 other() { return 0; }")
+	check := func(previous *analysis) *analysis {
+		t.Helper()
+		main.View = previous
+		view, err := analyzeDocument(context.Background(), main, root, docs, analysisOptions{sourceLimit: 8 << 20})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	previous := check(nil)
+	if !previous.clean || !previous.result.RequiresGenericProvenance {
+		t.Fatalf("initial generic analysis: %v", previous.diagnostics)
+	}
+	for i, edit := range []struct {
+		doc          *document
+		text         string
+		reuse, clean bool
+	}{
+		{helper, strings.Replace(template, "return value;", "let T x = value; return x;", 1), true, true},
+		{main, strings.Replace(caller, "h::identity<i32>(42)", "42", 1), true, true},
+		{main, caller, true, true},
+		{helper, strings.ReplaceAll(template, "T", "U"), false, true},
+		{helper, template, false, true},
+		{main, strings.NewReplacer("as h;", "as lib;", "h::", "lib::").Replace(caller), false, true},
+		{helper, strings.Replace(template, "return value;", "return absent;", 1), false, false},
+	} {
+		edit.doc.Text = []byte(edit.text)
+		edit.doc.Version++
+		full, got := check(nil), check(previous)
+		if got.clean != edit.clean || got.clean != full.clean || !reflect.DeepEqual(got.result, full.result) ||
+			!reflect.DeepEqual(got.files, full.files) || !reflect.DeepEqual(got.diagnostics, full.diagnostics) {
+			t.Fatalf("edit %d differs from expected full check: %v / %v, facts equal %t", i, got.diagnostics, full.diagnostics, reflect.DeepEqual(got.result, full.result))
+		}
+		if (got.moduleGraph != nil) != edit.reuse || (edit.reuse && previous.moduleGraph != nil && previous.moduleGraph != got.moduleGraph) {
+			t.Fatalf("edit %d: unexpected graph reuse", i)
+		}
+		for key, file := range got.files {
+			if (file.Module == previous.files[key].Module) != (edit.reuse && file.Path == other.Path) {
+				t.Fatalf("edit %d: unexpected tree reuse for %s", i, file.Path)
+			}
+		}
+		previous = got
 	}
 }
