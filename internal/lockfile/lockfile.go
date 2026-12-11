@@ -3,7 +3,9 @@ package lockfile
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -293,17 +295,44 @@ func MatchesWorkspace(document Document, workspace workspaceloader.Workspace) er
 }
 
 func WriteAtomic(path string, contents []byte) error {
+	_, err := UpdateAtomic(path, contents, nil)
+	return err
+}
+
+// UpdateAtomic serializes the final comparison and publication by cooperating
+// writers. A non-nil expected digest requires the previously verified lock,
+// even if another writer has already installed the requested version.
+func UpdateAtomic(path string, contents []byte, expected *[sha256.Size]byte) (changed bool, err error) {
 	document, err := Parse(contents)
 	if err != nil {
-		return err
+		return false, err
 	}
 	canonical, err := Marshal(document)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !bytes.Equal(contents, canonical) {
-		return fmt.Errorf("refuse to write noncanonical lockfile bytes")
+		return false, fmt.Errorf("refuse to write noncanonical lockfile bytes")
 	}
+	release, err := acquireWriter(filepath.Dir(path))
+	if err != nil {
+		return false, fmt.Errorf("cannot acquire %s writer lock: %w", FileName, err)
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	_, current, readErr := Read(path)
+	if expected != nil && (readErr != nil || sha256.Sum256(current) != *expected) {
+		return false, fmt.Errorf("%s changed during SDK pin preparation", FileName)
+	}
+	if readErr == nil && bytes.Equal(current, contents) {
+		return false, nil
+	}
+	if err := replaceAtomic(path, contents); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func replaceAtomic(path string, contents []byte) error {
 	directory := filepath.Dir(path)
 	temporary, err := os.CreateTemp(directory, ".fairy-lock-*")
 	if err != nil {

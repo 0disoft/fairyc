@@ -13,7 +13,7 @@ import (
 var bundles embed.FS
 
 // Version is the default bundled standard-library SDK version.
-const Version = "0.9.0"
+const Version = "1.0.0"
 
 // CandidateVersion labels the 1.0 compatibility candidate. It uses the
 // frozen 0.9.0 bytes, with an independent package instance identity.
@@ -57,6 +57,7 @@ type sdkBundle struct {
 }
 
 var bundledSDKs = [...]sdkBundle{
+	{Version, contractSourceDirectory},
 	{ContractBaselineVersion, contractSourceDirectory},
 	{CandidateVersion, contractSourceDirectory},
 	{"0.8.0", "retained/0.8.0"},

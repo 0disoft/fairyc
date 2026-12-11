@@ -162,10 +162,10 @@ UTF-8 JSON document with a trailing newline on every host for the same compiler
 sources. Bad arguments return exit 2. An internal or output error returns exit 4.
 Both `sdk --help` and `sdk info --help` show the Go CLI help.
 
-The Go-only experimental commands `sdk-contract <0.9.0|1.0.0-rc.1>` and
-`sdk-pin <0.9.0|1.0.0-rc.1>` compare the candidate contract and explicitly
+The Go-only experimental commands `sdk-contract <0.9.0|1.0.0-rc.1|1.0.0>` and
+`sdk-pin <0.9.0|1.0.0-rc.1|1.0.0>` inspect the SDK contract and explicitly
 change an existing verified workspace lock. See the
-[SDK 1.0 candidate workflow](../runtime/sdk-1.0-candidate.md) for the report
+[SDK 1.0 migration workflow](../runtime/sdk-1.0-candidate.md) for the report
 schema, verification and return to the baseline.
 
 The report identifies the SDK, language, runtime ABI, and exact core and

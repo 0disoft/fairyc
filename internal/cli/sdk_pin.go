@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -39,15 +38,12 @@ func runSDKPin(args []string, sourceRoot string, stdout, stderr io.Writer) int {
 		return packageFailure(stderr, err)
 	}
 	path := filepath.Join(candidate.Root, lockfile.FileName)
-	_, current, err := lockfile.Read(path)
-	if err != nil || sha256.Sum256(current) != before {
-		return packageFailure(stderr, fmt.Errorf("%s changed during SDK pin preparation", lockfile.FileName))
+	changed, err := lockfile.UpdateAtomic(path, contents, &before)
+	if err != nil {
+		return packageFailure(stderr, err)
 	}
 	state := "unchanged"
-	if !bytes.Equal(current, contents) {
-		if err := lockfile.WriteAtomic(path, contents); err != nil {
-			return packageFailure(stderr, err)
-		}
+	if changed {
 		state = "updated"
 	}
 	if _, err := fmt.Fprintf(stdout, "SDK %s: lock %s\n", args[0], state); err != nil {

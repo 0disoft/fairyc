@@ -71,11 +71,11 @@ var sdkContractBehaviors = []sdkContractBehavior{
 }
 
 func sdkContractVersion(version string) bool {
-	return version == sdkstdlib.ContractBaselineVersion || version == sdkstdlib.CandidateVersion
+	return version == sdkstdlib.Version || version == sdkstdlib.ContractBaselineVersion || version == sdkstdlib.CandidateVersion
 }
 
 func sdkContractVersionUsage(command string) string {
-	return fmt.Sprintf("%s requires SDK version %s or %s", command, sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion)
+	return fmt.Sprintf("%s requires SDK version %s, %s or %s", command, sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.Version)
 }
 
 func runSDKContract(args []string, stdout, stderr io.Writer) int {

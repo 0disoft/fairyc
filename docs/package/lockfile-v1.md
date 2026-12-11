@@ -50,8 +50,8 @@ selects the named bundled SDK before package resolution, verifies its source
 digest, and compares the complete resolved graph with the same lock document.
 An unavailable version or different source digest fails without a fallback.
 
-The Go compiler bundles SDK `0.9.0` as its default and retains SDKs `0.1.0`
-through `0.8.0` plus
+The Go compiler bundles SDK `1.0.0` as its default and retains SDKs `0.1.0`
+through `0.9.0`, `1.0.0-rc.1` plus
 `0.0.0-stage0.87`, `0.0.0-stage0.88`, `0.0.0-stage0.89` and `0.0.0-stage0.90` for
 `fairyc-language/20` and `fairyc-runtime/0`.
 The SDK version advances independently of the compiler release version.
@@ -72,8 +72,9 @@ plus both optional modules each have a distinct source digest.
 SDK `0.9.0` adds `std::fs::save_file_utf8` in the core. This changes the
 source digest for each import combination. All four SDK `0.8.0` combinations
 remain bundled with their original digests.
-SDK `1.0.0-rc.1` is an [opt-in candidate](../runtime/sdk-1.0-candidate.md).
-It uses the exact four `0.9.0` source digests with a distinct version identity.
+SDK `1.0.0` and the retained `1.0.0-rc.1` use the exact four `0.9.0` source
+digests with distinct version identities. See the
+[SDK migration guide](../runtime/sdk-1.0-candidate.md).
 Locked workspaces keep their pinned SDK bytes.
 Production imports determine which bundle must match the lock digest.
 Test-only imports may add optional modules available in the same SDK version
@@ -86,3 +87,18 @@ adopts exactly that policy for stable `fairyc check [--locked]`; ADR 0176 and AD
 unchanged to stable `fairyc build [--release] [--locked]` and `fairyc run [--release] [--locked]`.
 ADR 0148's experimental `build-workspace` and
 `run-workspace` reuse the same lock behavior before package-aware Windows compilation.
+
+## Coordinating lock writers
+
+The Go CLI serializes the final comparison and atomic replacement for SDK
+pinning and ordinary lock refresh. Pinning compares the SHA-256 of the current
+lock with the verified input while holding the writer lock. A stale pin or
+busy writer fails without replacing the file. Review the winning lock and
+retry. An unlocked refresh still selects the default SDK.
+
+Linux uses a nonblocking advisory lock on the workspace directory. Closing
+the descriptor releases it even after process termination. Other hosts use
+an exclusive `.fairy-lock-writer` directory. After interruption, remove that
+empty directory only after confirming no writer remains. Independent tools
+that ignore this protocol can still edit the file. Locked readers never
+acquire a writer lock.

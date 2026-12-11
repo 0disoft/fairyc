@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -249,12 +248,12 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
 	}
-	_, existingBytes, readErr := lockfile.Read(lockPath)
-	if readErr == nil && bytes.Equal(existingBytes, canonical) {
-		return workspace, "unchanged", nil
-	}
-	if err := lockfile.WriteAtomic(lockPath, canonical); err != nil {
+	changed, err := lockfile.UpdateAtomic(lockPath, canonical, nil)
+	if err != nil {
 		return workspaceloader.Workspace{}, "", workspaceLockError{err}
+	}
+	if !changed {
+		return workspace, "unchanged", nil
 	}
 	return workspace, "updated", nil
 }

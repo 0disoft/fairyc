@@ -293,17 +293,19 @@ func replayPublishedRelease(t *testing.T, recipient, compiler string, run func(s
 		}
 	}
 	oldSDK, err := lock.SDKPin()
-	if err != nil || oldSDK == nil || oldSDK.Version != sdkstdlib.ContractBaselineVersion {
+	if err != nil || oldSDK == nil || oldSDK.Version != sdkstdlib.Version {
 		t.Fatalf("unexpected restored SDK: %+v, %v", oldSDK, err)
 	}
-	run(candidate, "experimental", "sdk-pin", sdkstdlib.CandidateVersion)
+	run(candidate, "experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
+	run(candidate, "check", "--locked")
+	run(candidate, "experimental", "sdk-pin", sdkstdlib.Version)
 	run(candidate, "check", "--locked")
 	newLock, err := lockfile.Parse(readSourceFixture(t, candidate, lockfile.FileName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	newSDK, err := newLock.SDKPin()
-	if err != nil || newSDK == nil || newSDK.Version != sdkstdlib.CandidateVersion || newSDK.Digest != oldSDK.Digest ||
+	if err != nil || newSDK == nil || newSDK.Version != sdkstdlib.Version || newSDK.Digest != oldSDK.Digest ||
 		!slices.ContainsFunc(newLock.Packages, func(record lockfile.PackageRecord) bool {
 			return record.PackageUID == publishedReleaseUID && record.Version == "1.1.0" && record.SourceDigest == digest.String()
 		}) {

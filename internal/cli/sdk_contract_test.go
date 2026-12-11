@@ -18,7 +18,7 @@ import (
 func TestSDKContractCandidateMatchesBaseline(t *testing.T) {
 	root := t.TempDir()
 	writeWorkspaceFile(t, root, lockfile.FileName, "invalid workspace lock\n")
-	for _, version := range []string{sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion} {
+	for _, version := range []string{sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.Version} {
 		t.Run(version, func(t *testing.T) {
 			code, out, stderr := runForTest([]string{"experimental", "sdk-contract", version}, root)
 			var report sdkContractReport
@@ -135,6 +135,8 @@ func TestSDKCandidateMigratesFourLockedBundles(t *testing.T) {
 				return lockfile.PackageRecord{}, nil
 			}
 			run("check")
+			stable, defaultLock := readSDK(sdkstdlib.Version)
+			run("experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
 			baseline, oldLock := readSDK(sdkstdlib.ContractBaselineVersion)
 			run("check", "--locked")
 			if !bytes.Equal(oldLock, readSourceFixture(t, root, lockfile.FileName)) {
@@ -149,12 +151,21 @@ func TestSDKCandidateMigratesFourLockedBundles(t *testing.T) {
 			if out := run("experimental", "sdk-pin", sdkstdlib.CandidateVersion); !strings.Contains(out, "lock unchanged") {
 				t.Fatalf("pin should be idempotent: %s", out)
 			}
+			if !bytes.Equal(newLock, readSourceFixture(t, root, lockfile.FileName)) {
+				t.Fatal("locked candidate commands rewrote the candidate lock")
+			}
+			run("experimental", "sdk-pin", sdkstdlib.Version)
+			if stable.ID == baseline.ID || stable.ID == candidate.ID || stable.SourceIdentity != baseline.SourceIdentity ||
+				!bytes.Equal(defaultLock, readSourceFixture(t, root, lockfile.FileName)) {
+				t.Fatal("migration did not reproduce the default SDK lock")
+			}
+			run("check", "--locked")
 			if _, err := cdriver.HostNativeTarget(); err == nil {
 				run("run", "--locked")
 				run("run", "--release", "--locked")
 			}
-			if !bytes.Equal(newLock, readSourceFixture(t, root, lockfile.FileName)) {
-				t.Fatal("locked candidate commands rewrote the candidate lock")
+			if !bytes.Equal(defaultLock, readSourceFixture(t, root, lockfile.FileName)) {
+				t.Fatal("locked commands rewrote the stable SDK lock")
 			}
 			run("experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
 			if !bytes.Equal(oldLock, readSourceFixture(t, root, lockfile.FileName)) ||

@@ -2,6 +2,7 @@ package lockfile
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -253,5 +254,63 @@ fn i32 inspect(ref mut alloc::Arena arena) {
 	}
 	if err := os.WriteFile(filepath.Join(root, "src", "main.fy"), []byte(source), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestUpdateAtomicWriterExclusionAndStalePin(t *testing.T) {
+	root := t.TempDir()
+	writeSDKWorkspace(t, root)
+	path := filepath.Join(root, FileName)
+	contents := func(value string) []byte {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, "src", "main.fy"), []byte("module main; fn i32 main(){return "+value+";}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		w, err := workspaceloader.Load(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := FromWorkspace(w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	first, second := contents("1"), contents("2")
+	if err := WriteAtomic(path, first); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(first)
+	release, err := acquireWriter(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteAtomic(path, second); err == nil {
+		t.Error("ordinary writer bypassed held lock")
+	}
+	if _, err := UpdateAtomic(path, second, &digest); err == nil {
+		t.Error("pin bypassed held lock")
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := UpdateAtomic(path, second, &digest); err != nil || !changed {
+		t.Fatalf("retry: changed=%t err=%v", changed, err)
+	}
+	for _, next := range [][]byte{first, second} {
+		if changed, err := UpdateAtomic(path, next, &digest); err == nil || changed {
+			t.Fatal("accepted stale pin")
+		}
+	}
+	if _, data, err := Read(path); err != nil || !bytes.Equal(data, second) {
+		t.Fatalf("winning lock was lost: %v", err)
+	}
+	fresh := sha256.Sum256(second)
+	if changed, err := UpdateAtomic(path, second, &fresh); err != nil || changed {
+		t.Fatalf("no-op: changed=%t err=%v", changed, err)
 	}
 }
