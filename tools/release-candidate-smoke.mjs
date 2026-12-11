@@ -30,7 +30,7 @@ const upgradeBaseline = values['upgrade-baseline']?.[0];
 const targetID = values.target?.[0];
 const qemuSysroot = values['qemu-sysroot']?.[0];
 assert.ok(installed && isAbsolute(installed) && version && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.31.0-directory> | --target <opt-in-target-id> [--qemu-sysroot <absolute-directory>])');
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.39.0-or-v0.31.0-directory> | --target <opt-in-target-id> [--qemu-sysroot <absolute-directory>])');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');

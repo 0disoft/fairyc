@@ -677,7 +677,7 @@ local check with Node.js, Go, Python, CMake 3.25 or newer and a working native
 CMake generator. Set `FAIRYC_CMAKE` if CMake is outside PATH:
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.31.0-directory>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.39.0-directory>
 ```
 
 The command runs the CLI preflight and verifies the extracted file hashes, compiler revision, both
@@ -686,11 +686,12 @@ the locked-workspace, cache-fallback and JSON diagnostics regressions, Task Mana
 compiled scalar and record C consumers, the relocated CMake consumer in C11
 and C17, the C++23 CMake consumer, offline restoration, source bundle
 round-tripping, offline C library bundle verification, and signed update review.
-The AMD64 upgrade gate uses the published v0.31.0 compiler for the same host.
+The AMD64 upgrade gate accepts a published v0.39.0 or v0.31.0 compiler for
+the same host, identified by its pinned executable digest.
 It verifies the preserved SDK lock through check, test, build and run, compares
 the old and new C ABI, links the old header with the new archive, and replays a
-review ZIP and verifies a build receipt produced by v0.31.0. The library
-verification gate also consumes C bundles created by v0.31.0. To reproduce the
+review ZIP and verifies a build receipt produced by the baseline. The library
+verification gate also consumes C bundles created by the baseline. To reproduce the
 two upgrade-specific gates against extracted compilers, set both
 `FAIRYC_UPGRADE_BASELINE_COMPILER` and `FAIRYC_CABI_BASELINE_COMPILER` to the
 absolute baseline executable path and `FAIRYC_RELEASE_COMPILER` to the
@@ -712,6 +713,8 @@ Use the [candidate record commands](docs/ops/release.md#operational-contract)
 to combine the two platforms and recheck the staged archives. Run
 `node --test tools/release-candidate-record.test.mjs` for candidate identity,
 missing evidence, archive mismatch, and command-line transfer checks.
+An [AMD64 platform record](docs/ops/release.md#save-and-reuse-an-amd64-platform-check)
+can be saved and verified independently before combining both platforms.
 For the opt-in ARM64 package, follow the separate
 [physical Linux ARM64 installation check](docs/abi/linux-arm64-preview.md#preview-archive-and-physical-installation-check).
 `node --test tools/release-downloads.test.mjs` covers download section drift,

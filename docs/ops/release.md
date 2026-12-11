@@ -165,15 +165,17 @@ runs this preflight.
 
 For a stamped AMD64 candidate, the local validation command takes the fresh
 extraction directory, expected release tag, full source commit and an extracted
-`v0.31.0` baseline for the same host. Use the published
-[Linux tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.31.0/fairyc-linux-amd64-candidate.tar.gz)
-or [Windows ZIP](https://github.com/0disoft/fairyc/releases/download/v0.31.0/fairyc-windows-amd64-preview-candidate.zip)
+`v0.39.0` baseline for the same host. Use the published
+[Linux tar.gz](https://github.com/0disoft/fairyc/releases/download/v0.39.0/fairyc-linux-amd64-candidate.tar.gz)
+or [Windows ZIP](https://github.com/0disoft/fairyc/releases/download/v0.39.0/fairyc-windows-amd64-preview-candidate.zip)
 and verify its accompanying SHA-256 sidecar before extraction. The smoke runner
 checks the baseline compiler against the pinned published executable hash before
-using it. Keep the baseline, packaging receipts and archives in place.
+using it. To check an older upgrade path, supply the extracted v0.31.0
+directory instead. The runner identifies the version by the compiler SHA-256.
+Keep the baseline, packaging receipts and archives in place.
 
 ```text
-node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.31.0-directory>
+node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --upgrade-baseline <absolute-v0.39.0-directory>
 ```
 
 Pass `--package-receipt <receipt.json>` after the revision to check that the
@@ -184,6 +186,32 @@ links the original C header and consumer against the candidate library,
 verifies the prior compiler's library bundle, and replays its offline review ZIP
 and verifies the original build receipt. The gate exercises temporary
 workspaces and keeps the existing locks, signed review inputs and archive bytes.
+
+### Save and reuse an AMD64 platform check
+
+On Ubuntu AMD64, use the smoke receipt produced with `--package-receipt`.
+Keep the archive and sidecar beside the package receipt and the compiler
+identity log beside the smoke receipt when creating the record.
+
+```sh
+node tools/release-candidate-record.mjs --platform <linux-package-receipt> <linux-smoke-receipt> linux.json
+node tools/release-candidate-record.mjs --verify-platform linux.json <linux-archive-directory>
+```
+
+The `fairyc.release-platform/v1` file includes the original packaging and
+smoke receipts and compiler identity log. Transfer it with its archive and
+sidecar. Generate windows.json the same way on Windows AMD64. To reuse both
+checks, place both archives and sidecars in one directory and run:
+
+```sh
+node tools/release-candidate-record.mjs --combine linux.json windows.json <archive-directory> candidate.json
+```
+
+This rechecks the archived bytes, inputs and platform identities. Both records
+must match on release version, revision, SDK, Go version and upgrade baseline
+version. Use fresh output paths. A platform record covers one host only.
+
+### Combined AMD64 candidate
 
 Combine the two packaging receipts and the two installed smoke receipts before
 dispatching the exact-candidate CI:

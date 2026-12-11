@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publishedFromSmoke, smokeSchema, verifyArchive, verifyPackageReceipt } from './release-downloads.mjs';
+import { legacySmokeSchema, publishedFromSmoke, smokeSchema, verifyArchive, verifyPackageReceipt } from './release-downloads.mjs';
 import { upgradeBaselineEvidence } from './release-upgrade-baseline.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 
+const platformSchema = 'fairyc.release-platform/v1';
 const legacySchema = 'fairyc.release-candidate/v1';
 const schema = 'fairyc.release-candidate/v2';
 const platforms = ['linux/x64', 'win32/x64'];
@@ -41,8 +42,7 @@ function sha256(bytes) {
 }
 
 function readEvidence(path) {
-  const bytes = readFileSync(path);
-  return { data: JSON.parse(bytes.toString('utf8')), sha256: sha256(bytes) };
+  return JSON.parse(readFileSync(path, 'utf8'));
 }
 
 function readSDKIdentity(bytes, revision) {
@@ -66,48 +66,102 @@ function installedManifestDigest(platform, files) {
   return sha256(lines.join(''));
 }
 
-async function platformRecord(platform, packagingPath, smokePath, smokeEvidence) {
-  const smoke = smokeEvidence.data;
+function readInputs(packagingPath, smokePath) {
+  return {
+    packaging: readFileSync(packagingPath, 'utf8'),
+    smoke: readFileSync(smokePath, 'utf8'),
+    identity: readFileSync(join(dirname(smokePath), 'compiler-identity.log'), 'utf8'),
+  };
+}
+
+async function platformRecord(platform, directory, inputs) {
+  const smoke = JSON.parse(inputs.smoke);
+  assert.equal(smoke.platform, platform, 'installed smoke platform differs');
+  assert.ok(smoke.schema === smokeSchema || smoke.schema === legacySmokeSchema, 'unexpected installed smoke receipt schema');
+  assert.equal(typeof smoke.release_version, 'string');
+  distributionLinkerFlags(smoke.release_version);
+  assert.match(smoke.revision, /^[0-9a-f]{40}$/u, 'expected full source revision');
   const withUpgrade = smoke.schema === smokeSchema;
   const steps = withUpgrade ? installedSmokeStepNames : legacyInstalledSmokeSteps;
   assert.deepEqual(smoke.steps?.map(step => step.name), steps,
     'incomplete installed smoke steps for ' + platform);
   if (withUpgrade) {
-    assert.deepEqual(smoke.upgrade_baseline, upgradeBaselineEvidence(platform), 'upgrade baseline differs for ' + platform);
+    assert.deepEqual(smoke.upgrade_baseline, upgradeBaselineEvidence(platform, smoke.upgrade_baseline?.version), 'upgrade baseline differs for ' + platform);
     assert.notEqual(smoke.upgrade_baseline.compiler_sha256, smoke.files_sha256?.[platform === 'win32/x64' ? 'fairyc.exe' : 'fairyc'],
       'baseline and candidate compilers are identical for ' + platform);
   }
 
   const checksumsSHA256 = installedManifestDigest(platform, smoke.files_sha256);
-  const packaging = readEvidence(packagingPath);
-  const archive = await verifyPackageReceipt(dirname(packagingPath), packaging.data, {
+  const packaging = JSON.parse(inputs.packaging);
+  const archive = await verifyPackageReceipt(directory, packaging, {
     platform, version: smoke.release_version, revision: smoke.revision, checksumsSHA256,
   });
   assert.deepEqual(archive, smoke.archive, 'packaged and installed archive differ for ' + platform);
-  assert.match(packaging.data.go_version, /^go\d+\.\d+\.\d+$/u, 'expected a Go distribution version');
+  assert.match(packaging.go_version, /^go\d+\.\d+\.\d+$/u, 'expected a Go distribution version');
 
-  const identityLog = readFileSync(join(dirname(smokePath), 'compiler-identity.log'));
+  const identityLog = Buffer.from(inputs.identity, 'utf8');
   return {
     sdk: readSDKIdentity(identityLog, smoke.revision),
-    goVersion: packaging.data.go_version,
+    goVersion: packaging.go_version,
     record: {
-      archive: { ...archive, bytes: packaging.data.archive_bytes },
+      archive: { ...archive, bytes: packaging.archive_bytes },
       installed: { checksums_sha256: checksumsSHA256, files_sha256: smoke.files_sha256, steps,
         ...(withUpgrade && { upgrade_baseline: smoke.upgrade_baseline }) },
-      evidence_sha256: { packaging: packaging.sha256, smoke: smokeEvidence.sha256, compiler_identity: sha256(identityLog) },
+      evidence_sha256: { packaging: sha256(inputs.packaging), smoke: sha256(inputs.smoke), compiler_identity: sha256(identityLog) },
     },
   };
 }
 
+// Carry the original receipt text so a recipient can reproduce the same
+// evidence hashes after transferring the archive and its sidecar.
+export async function createPlatformRecord(packagePath, smokePath) {
+  const inputs = readInputs(packagePath, smokePath);
+  const smoke = JSON.parse(inputs.smoke);
+  assert.ok(platforms.includes(smoke.platform), 'expected an AMD64 platform');
+  assert.equal(smoke.schema, smokeSchema, 'platform records require upgrade evidence');
+  const checked = await platformRecord(smoke.platform, dirname(packagePath), inputs);
+  return { schema: platformSchema, platform: smoke.platform, version: smoke.release_version,
+    revision: smoke.revision, ...checked, inputs };
+}
+
+export async function verifyPlatformRecord(record, directory) {
+  assert.equal(record.schema, platformSchema, 'unexpected platform record schema');
+  assert.ok(platforms.includes(record.platform), 'expected an AMD64 platform');
+  const smoke = JSON.parse(record.inputs.smoke);
+  assert.equal(smoke.schema, smokeSchema, 'platform records require upgrade evidence');
+  assert.equal(record.version, smoke.release_version);
+  assert.equal(record.revision, smoke.revision);
+  const checked = await platformRecord(record.platform, directory, record.inputs);
+  assert.deepEqual(record.record, checked.record, 'platform evidence differs');
+  assert.deepEqual(record.sdk, checked.sdk, 'platform SDK differs');
+  assert.equal(record.goVersion, checked.goVersion, 'platform Go version differs');
+  return checked;
+}
+
+export async function combinePlatformRecords(linux, windows, directory) {
+  const left = await verifyPlatformRecord(linux, directory);
+  const right = await verifyPlatformRecord(windows, directory);
+  const release = publishedFromSmoke(JSON.parse(linux.inputs.smoke), JSON.parse(windows.inputs.smoke));
+  return combineEvidence(release, smokeSchema, left, right);
+}
+
 export async function createCandidateRecord(linuxPackage, linuxSmokePath, windowsPackage, windowsSmokePath) {
-  const linuxSmoke = readEvidence(linuxSmokePath);
-  const windowsSmoke = readEvidence(windowsSmokePath);
-  const { version, revision } = publishedFromSmoke(linuxSmoke.data, windowsSmoke.data);
-  const linux = await platformRecord('linux/x64', linuxPackage, linuxSmokePath, linuxSmoke);
-  const windows = await platformRecord('win32/x64', windowsPackage, windowsSmokePath, windowsSmoke);
+  const linuxInputs = readInputs(linuxPackage, linuxSmokePath);
+  const windowsInputs = readInputs(windowsPackage, windowsSmokePath);
+  const linuxSmoke = JSON.parse(linuxInputs.smoke);
+  const windowsSmoke = JSON.parse(windowsInputs.smoke);
+  const release = publishedFromSmoke(linuxSmoke, windowsSmoke);
+  const linux = await platformRecord('linux/x64', dirname(linuxPackage), linuxInputs);
+  const windows = await platformRecord('win32/x64', dirname(windowsPackage), windowsInputs);
+  return combineEvidence(release, linuxSmoke.schema, linux, windows);
+}
+
+function combineEvidence({ version, revision }, installedSchema, linux, windows) {
+  assert.equal(linux.record.installed.upgrade_baseline?.version,
+    windows.record.installed.upgrade_baseline?.version, 'upgrade baseline versions differ');
   assert.deepEqual(windows.sdk, linux.sdk, 'installed SDK identities differ');
   assert.equal(windows.goVersion, linux.goVersion, 'packaging Go versions differ');
-  return { schema: linuxSmoke.data.schema === smokeSchema ? schema : legacySchema, version, revision, sdk: linux.sdk, go_version: linux.goVersion,
+  return { schema: installedSchema === smokeSchema ? schema : legacySchema, version, revision, sdk: linux.sdk, go_version: linux.goVersion,
     platforms: { 'linux/x64': linux.record, 'win32/x64': windows.record } };
 }
 
@@ -116,11 +170,15 @@ export async function verifyCandidateArchives(record, directory) {
   distributionLinkerFlags(record.version);
   assert.match(record.revision, /^[0-9a-f]{40}$/u, 'expected full source revision');
   assert.deepEqual(Object.keys(record.platforms ?? {}).sort(), platforms);
+  if (record.schema === schema) {
+    assert.equal(record.platforms['linux/x64'].installed?.upgrade_baseline?.version,
+      record.platforms['win32/x64'].installed?.upgrade_baseline?.version, 'upgrade baseline versions differ');
+  }
   for (const platform of platforms) {
     const { archive, installed } = record.platforms[platform];
     if (record.schema === schema) {
       assert.deepEqual(installed?.steps, installedSmokeStepNames, 'incomplete installed smoke steps for ' + platform);
-      assert.deepEqual(installed?.upgrade_baseline, upgradeBaselineEvidence(platform), 'upgrade baseline differs for ' + platform);
+      assert.deepEqual(installed?.upgrade_baseline, upgradeBaselineEvidence(platform, installed?.upgrade_baseline?.version), 'upgrade baseline differs for ' + platform);
     }
     assert.ok(Number.isSafeInteger(archive?.bytes) && archive.bytes > 0, 'invalid archive size for ' + platform);
     await verifyArchive(directory, platform, archive, archive.bytes);
@@ -129,19 +187,36 @@ export async function verifyCandidateArchives(record, directory) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, ...args] = process.argv.slice(2);
-  if (command === '--create' && args.length === 5) {
+  if (command === '--platform' && args.length === 3) {
+    const [packaging, smoke, output] = args;
+    const record = await createPlatformRecord(packaging, smoke);
+    writeFileSync(output, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });
+    console.log('PASS', record.platform, record.version, output);
+  } else if (command === '--verify-platform' && args.length === 2) {
+    const record = readEvidence(args[0]);
+    await verifyPlatformRecord(record, args[1]);
+    console.log('PASS', record.platform, record.version);
+  } else if (command === '--combine' && args.length === 4) {
+    const [linux, windows, directory, output] = args;
+    const record = await combinePlatformRecords(readEvidence(linux), readEvidence(windows), directory);
+    writeFileSync(output, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });
+    console.log('PASS', record.version, record.revision, output);
+  } else if (command === '--create' && args.length === 5) {
     const [linuxPackage, linuxSmoke, windowsPackage, windowsSmoke, output] = args;
     const record = await createCandidateRecord(linuxPackage, linuxSmoke, windowsPackage, windowsSmoke);
     writeFileSync(output, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });
     console.log(`PASS ${record.version} ${record.revision} ${output}`);
   } else if (command === '--verify' && args.length === 2) {
     const [input, directory] = args;
-    const record = readEvidence(input).data;
+    const record = readEvidence(input);
     await verifyCandidateArchives(record, directory);
     console.log(`PASS ${record.version} ${record.revision} Windows and Linux archives`);
   } else {
     console.error('usage: node tools/release-candidate-record.mjs --create <linux-package> <linux-smoke> <windows-package> <windows-smoke> <output>');
     console.error('       node tools/release-candidate-record.mjs --verify <record> <archive-directory>');
+    console.error('       node tools/release-candidate-record.mjs --platform <package> <smoke> <output>');
+    console.error('       node tools/release-candidate-record.mjs --verify-platform <record> <archive-directory>');
+    console.error('       node tools/release-candidate-record.mjs --combine <linux-record> <windows-record> <archive-directory> <output>');
     process.exitCode = 2;
   }
 }

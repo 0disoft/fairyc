@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createCandidateRecord, installedSmokeStepNames, verifyCandidateArchives } from './release-candidate-record.mjs';
+import { combinePlatformRecords, createCandidateRecord, createPlatformRecord, installedSmokeStepNames, verifyCandidateArchives, verifyPlatformRecord } from './release-candidate-record.mjs';
 import { legacySmokeSchema, smokeSchema } from './release-downloads.mjs';
 import { upgradeBaselineEvidence, verifyUpgradeBaseline } from './release-upgrade-baseline.mjs';
 
@@ -152,7 +152,7 @@ test('reads historical receipts without treating them as upgrade evidence', asyn
 test('checks the prior compiler bytes before executing the upgrade gate', async t => {
   const { root } = fixture(t);
   writeFileSync(join(root, 'fairyc'), 'unverified binary');
-  await assert.rejects(verifyUpgradeBaseline(root, 'linux/x64'), /does not match the published v0.31.0 SHA-256/u);
+  await assert.rejects(verifyUpgradeBaseline(root, 'linux/x64'), /does not match a published v0.39.0 or v0.31.0 SHA-256/u);
   await assert.rejects(verifyUpgradeBaseline('relative-path', 'linux/x64'), /requires an absolute/u);
 });
 
@@ -166,8 +166,40 @@ test('candidate CLI validates the transfer and preserves an existing output file
   const record = readFileSync(output, 'utf8');
   const verified = run('--verify', output, transfer);
   assert.equal(verified.status, 0, verified.stderr);
+  const linux = join(root, 'linux.json');
+  const windows = join(root, 'windows.json');
+  const combined = join(root, 'combined.json');
+  for (const [packaging, smoke, file] of [[args[0], args[1], linux], [args[2], args[3], windows]]) {
+    assert.equal(run('--platform', packaging, smoke, file).status, 0);
+    assert.equal(run('--verify-platform', file, transfer).status, 0);
+  }
+  assert.equal(run('--combine', linux, windows, transfer, combined).status, 0);
+  assert.equal(readFileSync(combined, 'utf8'), record);
   const repeated = run('--create', ...args, output);
   assert.notEqual(repeated.status, 0);
   assert.match(repeated.stderr, /EEXIST/u);
   assert.equal(readFileSync(output, 'utf8'), record);
+});
+
+test('reuses standalone v0.39.0 upgrade evidence and detects changed inputs', async t => {
+  const { linux, windows, args, transfer } = fixture(t);
+  for (const host of [linux, windows]) {
+    host.smoke.release_version = host.packaging.release_version = 'v0.51.0';
+    host.smoke.upgrade_baseline = upgradeBaselineEvidence(host.smoke.platform, 'v0.39.0');
+    host.writeReceipts();
+  }
+  const ubuntu = await createPlatformRecord(linux.packagePath, linux.smokePath);
+  await verifyPlatformRecord(ubuntu, transfer);
+  const win = await createPlatformRecord(windows.packagePath, windows.smokePath);
+  assert.deepEqual(await combinePlatformRecords(ubuntu, win, transfer), await createCandidateRecord(...args));
+  await assert.rejects(combinePlatformRecords(ubuntu, ubuntu, transfer), /platform differs/u);
+  windows.smoke.upgrade_baseline = upgradeBaselineEvidence('win32/x64', 'v0.31.0');
+  windows.writeReceipts();
+  const older = await createPlatformRecord(windows.packagePath, windows.smokePath);
+  await assert.rejects(combinePlatformRecords(ubuntu, older, transfer), /baseline versions differ/u);
+  ubuntu.inputs.smoke += ' ';
+  await assert.rejects(verifyPlatformRecord(ubuntu, transfer), /platform evidence differs/u);
+  linux.smoke.upgrade_baseline.revision = '0'.repeat(40);
+  linux.writeReceipts();
+  await assert.rejects(createPlatformRecord(linux.packagePath, linux.smokePath), /baseline differs/u);
 });

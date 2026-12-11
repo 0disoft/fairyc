@@ -37,8 +37,13 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	native, _ := cdriver.LookupNativeTarget(host)
+	release := observePublicCLI(t, t.TempDir(), baseline, "--release-version")
+	expectedSDK := map[string]string{"v0.31.0": "0.0.0-stage0.89", "v0.39.0": "0.9.0"}[strings.TrimSpace(release.stdout)]
+	if release.status != ExitSuccess || release.stderr != "" || expectedSDK == "" {
+		t.Fatalf("unexpected baseline release: %+v", release)
+	}
 	if got := observePublicCLI(t, t.TempDir(), baseline, "--version"); got.status != ExitSuccess ||
-		got.stderr != "" || !strings.Contains(got.stdout, "sdk: fairyc-sdk-stdlib/0 0.0.0-stage0.89\n") {
+		got.stderr != "" || !strings.Contains(got.stdout, "sdk: fairyc-sdk-stdlib/0 "+expectedSDK+"\n") {
 		t.Fatalf("unexpected baseline compiler: %+v", got)
 	}
 
