@@ -1,6 +1,8 @@
 package packagesource
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -62,4 +64,69 @@ func verifyLockedSource(lock lockfile.Document, pin Pin, b bundle) error {
 		return fmt.Errorf("package is absent from %s", lockfile.FileName)
 	}
 	return nil
+}
+
+func (request *lockedFetch) restore(ctx context.Context, root *os.Root, plan Plan, manifest projectmanifest.Manifest) (Result, error) {
+	var result Result
+	lock, err := readFetchLock(root, manifest)
+	if err != nil {
+		return result, err
+	}
+	type pendingInstall struct {
+		index   int
+		archive bundle
+	}
+	var pending []pendingInstall
+	request.actions = make([]FetchAction, 0, len(plan.Packages))
+	err = visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "fetch", cachedSourceArchives(root),
+		func(pin Pin, _ []byte, extracted bundle) error {
+			if err := verifyLockedSource(lock, pin, extracted); err != nil {
+				return err
+			}
+			reuse, err := inspectDestination(ctx, root, pin, extracted)
+			if err != nil {
+				return err
+			}
+			action := FetchAction{Path: pin.Path, PackageUID: pin.PackageUID, Version: pin.Version, SHA256: pin.SHA256, Action: "install"}
+			if reuse {
+				action.Action = "reuse"
+				result.Reused++
+				result.Packages++
+			} else if request.dryRun {
+				result.Installed++
+				result.Packages++
+			} else {
+				pending = append(pending, pendingInstall{len(request.actions), extracted})
+			}
+			request.actions = append(request.actions, action)
+			result.CacheHits++
+			return nil
+		})
+	if err != nil {
+		return Result{}, err
+	}
+	// Publish only after every archive and existing destination has passed.
+	for _, item := range pending {
+		before := result.Reused
+		if err := publishFetchedPackage(ctx, root, plan.Packages[item.index], item.archive, &result); err != nil {
+			return result, err
+		}
+		// An identical tree may have appeared between inspection and publication.
+		if result.Reused != before {
+			request.actions[item.index].Action = "reuse"
+		}
+	}
+	return result, ctx.Err()
+}
+
+// directory checks every parent, including case aliases and symlinks.
+// Only a missing directory is eligible for installation.
+func inspectDestination(ctx context.Context, root *os.Root, pin Pin, extracted bundle) (bool, error) {
+	if err := directory(root, pin.Path, false); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, verifyTree(ctx, root, pin.Path, extracted)
 }

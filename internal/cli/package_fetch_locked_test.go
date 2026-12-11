@@ -110,3 +110,104 @@ func proveLockedOfflineFetch(t *testing.T, compiler string) {
 		t.Fatal("fetch changed workspace inputs")
 	}
 }
+
+func TestLockedOfflineFetchPlan(t *testing.T) {
+	root, plan := twoPackageWorkspace(t)
+	run := func(want int, args ...string) string {
+		t.Helper()
+		code, out, stderr := runForTest(args, root)
+		if code != want || (want == 0 && stderr != "") || (want != 0 && (out != "" || stderr == "")) {
+			t.Fatalf("%v: %d %q %q", args, code, out, stderr)
+		}
+		if want != 0 {
+			return stderr
+		}
+		return out
+	}
+	run(0, "experimental", "fetch-packages", "--offline")
+	run(0, "check")
+	lock := readSourceFixture(t, root, "fairy.lock")
+	missing := filepath.Join(root, "vendor", "math")
+	if err := os.Rename(missing, filepath.Join(root, "backup")); err != nil {
+		t.Fatal(err)
+	}
+	absent := func() {
+		t.Helper()
+		if _, err := os.Lstat(missing); !os.IsNotExist(err) {
+			t.Fatalf("unexpected installation: %v", err)
+		}
+	}
+	run(ExitInvalidInvocation, "fetch", "--dry-run", "--offline")
+	run(ExitInvalidInvocation, "fetch", "--locked", "--offline", "--dry-run", "--dry-run")
+	run(ExitInvalidInvocation, "fetch", "--locked", "--offline", "--json", "--json")
+	preview := run(0, "fetch", "--dry-run", "--offline", "--locked")
+	if preview != "install vendor/math (example.math 1.0.0)\nreuse vendor/offset (example.offset 1.0.0)\npackage plan: 2 package(s), 1 to install, 1 to reuse\n" {
+		t.Fatal(preview)
+	}
+	absent()
+	report := run(0, "fetch", "--locked", "--offline", "--json", "--dry-run")
+	want := `{"schema":"fairyc.fetch/v1","dryRun":true,"packages":2,"cacheHits":2,"install":1,"reuse":1,"actions":[{"path":"vendor/math","packageUid":"example.math","version":"1.0.0","sha256":"` + plan.Packages[0].SHA256 + `","action":"install"},{"path":"vendor/offset","packageUid":"example.offset","version":"1.0.0","sha256":"` + plan.Packages[1].SHA256 + `","action":"reuse"}]}` + "\n"
+	if report != want {
+		t.Fatal(report)
+	}
+	absent()
+	writeWorkspaceFile(t, root, "vendor/offset/extra.txt", "keep")
+	for _, flags := range [][]string{{"--dry-run"}, nil} {
+		msg := run(ExitPackageFailure, append([]string{"fetch", "--locked", "--offline", "--json"}, flags...)...)
+		if !strings.Contains(msg, "vendor/offset") || strings.Contains(msg, "installed before failure") {
+			t.Fatal(msg)
+		}
+		absent()
+	}
+	if err := os.Remove(filepath.Join(root, "vendor", "offset", "extra.txt")); err != nil {
+		t.Fatal(err)
+	}
+	actual := run(0, "fetch", "--json", "--offline", "--locked")
+	if actual != strings.Replace(want, "true", "false", 1) {
+		t.Fatal(actual)
+	}
+	run(0, "check", "--locked")
+	if !bytes.Equal(lock, readSourceFixture(t, root, "fairy.lock")) {
+		t.Fatal("changed lock")
+	}
+}
+
+func TestLockedOfflineFetchPreviewReadOnly(t *testing.T) {
+	root := remoteCLIWorkspace(t)
+	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
+		if code, _, err := runForTest(args, root); code != 0 {
+			t.Fatal(err)
+		}
+	}
+	vendor := filepath.Join(root, "vendor")
+	if err := os.Rename(vendor, filepath.Join(root, "saved")); err != nil {
+		t.Fatal(err)
+	}
+	preview := func(reason string) {
+		t.Helper()
+		code, out, msg := runForTest([]string{"fetch", "--locked", "--offline", "--dry-run", "--json"}, root)
+		if reason == "" {
+			if code != ExitSuccess || msg != "" || !strings.Contains(out, `"install":1`) {
+				t.Fatalf("%d %q %q", code, out, msg)
+			}
+		} else if code != ExitPackageFailure || out != "" || !strings.Contains(msg, reason) {
+			t.Fatalf("%d %q %q", code, out, msg)
+		}
+		if _, err := os.Lstat(vendor); !os.IsNotExist(err) {
+			t.Fatalf("preview created vendor: %v", err)
+		}
+	}
+	preview("")
+	lock := filepath.Join(root, ".fairyc-fetch.lock")
+	if err := os.Mkdir(lock, 0700); err != nil {
+		t.Fatal(err)
+	}
+	preview("exclusive package fetch lock")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, "build", "package-sources"), filepath.Join(root, "old-cache")); err != nil {
+		t.Fatal(err)
+	}
+	preview("offline source cache miss")
+}

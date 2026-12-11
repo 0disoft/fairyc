@@ -18,15 +18,41 @@ type Result struct {
 
 // Fetch prepares exact local members. It never runs package code or updates either manifest/lock.
 func (f Fetcher) Fetch(ctx context.Context, workspace string, offline bool) (Result, error) {
-	return f.fetch(ctx, workspace, offline, false)
+	return f.fetch(ctx, workspace, offline, nil)
 }
 
 // FetchLockedOffline restores only cached sources verified against fairy.lock.
 func (f Fetcher) FetchLockedOffline(ctx context.Context, workspace string) (Result, error) {
-	return f.fetch(ctx, workspace, true, true)
+	result, _, err := f.RestoreOffline(ctx, workspace, false)
+	return result, err
 }
 
-func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bool) (result Result, err error) {
+// FetchAction intentionally excludes transport URLs and local cache paths.
+type FetchAction struct {
+	Path       string `json:"path"`
+	PackageUID string `json:"packageUid"`
+	Version    string `json:"version"`
+	SHA256     string `json:"sha256"`
+	Action     string `json:"action"`
+}
+
+type lockedFetch struct {
+	dryRun  bool
+	actions []FetchAction
+}
+
+// RestoreOffline checks locked archives and destinations in plan order.
+// In dry-run mode counts describe proposed actions. No writes are attempted.
+func (f Fetcher) RestoreOffline(ctx context.Context, workspace string, dryRun bool) (Result, []FetchAction, error) {
+	request := &lockedFetch{dryRun: dryRun}
+	result, err := f.fetch(ctx, workspace, true, request)
+	if err != nil {
+		return result, nil, err
+	}
+	return result, request.actions, nil
+}
+
+func (f Fetcher) fetch(ctx context.Context, workspace string, offline bool, locked *lockedFetch) (result Result, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
@@ -63,12 +89,20 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 	if err := Bind(plan, manifest); err != nil {
 		return result, err
 	}
+	if locked != nil && locked.dryRun {
+		if _, err := root.Lstat(fetchLock); err == nil {
+			return result, fmt.Errorf("exclusive package fetch lock already exists")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return result, err
+		}
+		return locked.restore(ctx, root, plan, manifest)
+	}
 	if err := root.Mkdir(fetchLock, 0700); err != nil {
 		return result, fmt.Errorf("cannot acquire exclusive package fetch lock: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Remove(fetchLock)) }()
-	if locked {
-		return restoreLockedSources(ctx, root, plan, manifest)
+	if locked != nil {
+		return locked.restore(ctx, root, plan, manifest)
 	}
 	// The value receiver owns this operation's default connection pool. Reuse it
 	// across package downloads, then close it once; never close caller clients.
@@ -100,34 +134,6 @@ func (f Fetcher) fetch(ctx context.Context, workspace string, offline, locked bo
 			result.CacheHits++
 		}
 		if err := publishFetchedPackage(ctx, root, pin, b, &result); err != nil {
-			return result, err
-		}
-	}
-	return result, ctx.Err()
-}
-
-func restoreLockedSources(ctx context.Context, root *os.Root, plan Plan, manifest projectmanifest.Manifest) (Result, error) {
-	var result Result
-	lock, err := readFetchLock(root, manifest)
-	if err != nil {
-		return result, err
-	}
-	verified := make([]bundle, 0, len(plan.Packages))
-	err = visitVerifiedSourceArchives(ctx, plan, manifest.Package.Language, "fetch", cachedSourceArchives(root),
-		func(pin Pin, _ []byte, extracted bundle) error {
-			if err := verifyLockedSource(lock, pin, extracted); err != nil {
-				return err
-			}
-			verified = append(verified, extracted)
-			return nil
-		})
-	if err != nil {
-		return result, err
-	}
-	// Verify the entire cached plan before making any member visible.
-	for i, b := range verified {
-		result.CacheHits++
-		if err := publishFetchedPackage(ctx, root, plan.Packages[i], b, &result); err != nil {
 			return result, err
 		}
 	}

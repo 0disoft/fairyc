@@ -34,7 +34,7 @@ func TestReleaseInstalledRegistryUpdateReview(t *testing.T) {
 	proveRegistryUpdateReview(t, compiler)
 }
 
-func proveRegistryUpdateReview(t *testing.T, compiler string) {
+func twoPackageWorkspace(t *testing.T) (string, packagesource.Plan) {
 	t.Helper()
 	root := remoteCLIWorkspace(t)
 	manifest := string(readSourceFixture(t, root, "fairy.toml"))
@@ -50,7 +50,6 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := plan.Packages[0]
 	offset := packageFixtureArchive(t, map[string]string{
 		"fairy.toml":    "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.offset\"\nname=\"offset\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"src\"\n",
 		"src/offset.fy": "module offset;pub fn i32 value(){return 0;}\n",
@@ -61,6 +60,13 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	plan.Packages = append(plan.Packages, unchanged)
 	writeWorkspaceFile(t, root, packagesource.FileName, string(preparationJSON(t, plan)))
 	writeWorkspaceFile(t, root, packagesource.CachePath+"/"+unchanged.SHA256+".zip", string(offset))
+	return root, plan
+}
+
+func proveRegistryUpdateReview(t *testing.T, compiler string) {
+	t.Helper()
+	root, plan := twoPackageWorkspace(t)
+	old, unchanged := plan.Packages[0], plan.Packages[1]
 	runAt := func(workspace string, args ...string) publicCLIObservation {
 		t.Helper()
 		if compiler != "" {
@@ -208,7 +214,7 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 	if _, err := os.Lstat(filepath.Join(replay, "vendor", "math")); !os.IsNotExist(err) {
 		t.Fatalf("a failed later archive must leave earlier members unpublished: %v", err)
 	}
-	writeWorkspaceFile(t, replay, offsetArchive, string(offset))
+	writeWorkspaceFile(t, replay, offsetArchive, string(before[offsetArchive]))
 	requirePublicCLIObservation(t, runAt(replay, "fetch", "--locked", "--offline"), publicCLIObservation{
 		stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
 	})

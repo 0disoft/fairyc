@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -17,40 +18,68 @@ func runPackageFetch(arguments []string, sourceRoot string, stdout, stderr io.Wr
 	} else if len(arguments) != 0 {
 		return invocationError(stderr, "experimental fetch-packages accepts only optional --offline")
 	}
-	return runSourceFetch(sourceRoot, offline, false, stdout, stderr)
+	return runSourceFetch(sourceRoot, offline, nil, stdout, stderr)
 }
 
 func runLockedOfflineFetch(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
-	_, err := parseCommandFlags(arguments, flagSchema{
-		Command: "fetch", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--offline"}},
+	flags, err := parseCommandFlags(arguments, flagSchema{
+		Command: "fetch", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--offline"}, {Name: "--dry-run"}, {Name: "--json"}},
 		Required: []string{"--locked", "--offline"},
 	}, func(string, string) error { return nil })
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	return runSourceFetch(sourceRoot, true, true, stdout, stderr)
+	return runSourceFetch(sourceRoot, true, flags, stdout, stderr)
 }
 
-func runSourceFetch(sourceRoot string, offline, locked bool, stdout, stderr io.Writer) int {
+func runSourceFetch(sourceRoot string, offline bool, flags map[string]bool, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	var fetcher packagesource.Fetcher
 	var result packagesource.Result
 	var err error
-	if locked {
-		result, err = fetcher.FetchLockedOffline(ctx, sourceRoot)
+	var actions []packagesource.FetchAction
+	dryRun := flags["--dry-run"]
+	if flags["--locked"] {
+		result, actions, err = fetcher.RestoreOffline(ctx, sourceRoot, dryRun)
 	} else {
 		result, err = fetcher.Fetch(ctx, sourceRoot, offline)
 	}
 	if err != nil {
 		message := safeDisplayText(err.Error())
-		if result.Installed > 0 {
+		if !dryRun && result.Installed > 0 {
 			message += fmt.Sprintf("; %d package(s) installed before failure and retained", result.Installed)
 		}
 		if _, writeErr := fmt.Fprintf(stderr, "package fetch failed: %s\n", message); writeErr != nil {
 			return ExitInternalFailure
 		}
 		return ExitPackageFailure
+	}
+	if flags["--json"] {
+		report := struct {
+			Schema    string                      `json:"schema"`
+			DryRun    bool                        `json:"dryRun"`
+			Packages  int                         `json:"packages"`
+			CacheHits int                         `json:"cacheHits"`
+			Install   int                         `json:"install"`
+			Reuse     int                         `json:"reuse"`
+			Actions   []packagesource.FetchAction `json:"actions"`
+		}{"fairyc.fetch/v1", dryRun, result.Packages, result.CacheHits, result.Installed, result.Reused, actions}
+		if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
+	}
+	if dryRun {
+		for _, action := range actions {
+			if _, err := fmt.Fprintf(stdout, "%s %s (%s %s)\n", action.Action, action.Path, action.PackageUID, action.Version); err != nil {
+				return outputError(stderr)
+			}
+		}
+		if _, err := fmt.Fprintf(stdout, "package plan: %d package(s), %d to install, %d to reuse\n", result.Packages, result.Installed, result.Reused); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
 	}
 	if _, err := fmt.Fprintf(stdout, "packages fetched: %d package(s), %d downloaded, %d cache hit(s), %d installed, %d reused\n", result.Packages, result.Downloaded, result.CacheHits, result.Installed, result.Reused); err != nil {
 		return outputError(stderr)

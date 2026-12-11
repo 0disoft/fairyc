@@ -533,6 +533,13 @@ The recipient begins with the same locked baseline and an empty archive
 cache. The test checks the committed source digest and verifies that restoring
 the approved package from the replayed cache produces a working locked build.
 
+## Locked offline fetch preview and restoration
+
+Run `go test -mod=readonly -count=1 ./internal/cli ./internal/packagesource -run '^Test(LockedOfflineFetch.*|StableHelpInventoryOwnsTopLevelCommands|RemotePackageCLIOfflineLockAndFailures|LockedSourceBundle|RegistryUpdateReview|RemoteSourcesRejectCaseAliases|VerifyTree.*|FetchedPackageCountsInstallationOnCancellation|Publish.*)$'`.
+Check plan order, matching preview and install reports, missing cache and
+busy workspace errors, and that a later destination conflict leaves an
+earlier missing member unpublished.
+
 ## Local offline batch review transfer check
 
 Set `FAIRYC_RELEASE_COMPILER` to the absolute path of the candidate compiler

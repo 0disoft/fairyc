@@ -18,9 +18,20 @@ Keep `fairy.sources.json`, `fairy.lock`, and the pinned archives under
 locked workspace members from those local archives.
 
 ```text
+fairyc fetch --locked --offline --dry-run
 fairyc fetch --locked --offline
 fairyc check --locked
 ```
+
+The optional first step checks the cache, lock and existing package trees
+without changing the workspace. It lists missing members for installation
+and matching members for reuse. Add `--json` to either fetch command for
+[ordered package actions](../cli/command-contract.md#stable-locked-offline-package-restoration).
+If a tree differs, save local work and move the conflicting tree outside
+the workspace before retrying. A missing archive requires restoring the
+pinned cache, for example by importing a matching source bundle. A preview
+does not guarantee that a later installation will have enough disk space
+or write permissions.
 
 Each ZIP must match the plan's SHA-256. Each archive's package identity and the
 canonical digest of its source-root-relative `.fy` files must match the
