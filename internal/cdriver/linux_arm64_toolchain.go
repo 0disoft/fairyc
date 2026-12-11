@@ -25,7 +25,7 @@ func resolveLinuxARM64Toolchain(name string) (Toolchain, error) {
 		return Toolchain{}, fmt.Errorf("ARM64 preview builds require linux/arm64 or linux/amd64")
 	}
 	prefix := ""
-	if host != support.Host {
+	if !support.CanRunOn(host) {
 		prefix = "aarch64-linux-gnu-"
 	}
 	return resolveLinuxARM64GCC(name, prefix, exec.LookPath, runBounded)

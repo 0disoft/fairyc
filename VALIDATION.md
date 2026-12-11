@@ -470,6 +470,16 @@ See the [shared library preview guide](docs/abi/linux-amd64-shared-preview.md).
 
 ## Local ARM64 CMake consumer check
 
+```sh
+go test -mod=readonly -count=1 ./internal/target ./internal/cdriver ./internal/cli -run '^Test(NativeCapabilitiesByHost|NativeSupportPolicy|NativeTargetSelection|LinuxARM64Toolchain.*|Doctor.*|OptInDoctorTargetInvocation|StableHelpInventoryOwnsTopLevelCommands)$'
+node --test tools/linux-release/arm64-smoke.test.mjs tools/release-downloads.test.mjs
+```
+
+Check the host matrix, missing tools, package origin and separation of QEMU
+from operator-confirmed physical validation. A native process alone leaves
+physical validation pending. Follow the [physical installation check](docs/abi/linux-arm64-preview.md#preview-archive-and-physical-installation-check)
+on a confirmed ARM64 machine.
+
 Use the [ARM64 native or cross toolchain](docs/abi/linux-arm64-preview.md#source-cross-build-check)
 and CMake 3.25 or newer. The fast emission contract runs on Windows and Linux.
 The consumer tests run on Linux ARM64 or through QEMU on Linux AMD64.

@@ -75,6 +75,19 @@ test('packaging evidence binds the tested installation, archive, and sidecar', a
       writeFileSync(receipt, JSON.stringify(data));
       assert.deepEqual(await verifyPackagedInstall(receipt, install), { name, sha256 });
       if (platform === 'linux/arm64') {
+        for (const [host, mode, execution, lsp] of [
+          ['linux/amd64', 'cross', 'not-run', 'not-run'],
+          ['linux/arm64', 'native', 'identity-and-lsp', 'passed'],
+        ]) {
+          const packaging = { host, mode, execution };
+          const current = { ...data, packaging, lsp_protocol: lsp };
+          writeFileSync(receipt, JSON.stringify(current));
+          assert.deepEqual(await verifyPackagedInstall(receipt, install), { name, sha256, packaging });
+          writeFileSync(receipt, JSON.stringify({ ...current, lsp_protocol: 'unknown' }));
+          await assert.rejects(verifyPackagedInstall(receipt, install), /LSP mismatch/u);
+          writeFileSync(receipt, JSON.stringify({ ...current, packaging: { ...packaging, execution: 'physical' } }));
+          await assert.rejects(verifyPackagedInstall(receipt, install), /packaging evidence/u);
+        }
         writeFileSync(receipt, JSON.stringify({ ...data, target: 'x86_64-linux-gnu' }));
         await assert.rejects(verifyPackagedInstall(receipt, install), /packaging target differs/u);
         writeFileSync(receipt, JSON.stringify(data));

@@ -47,7 +47,8 @@ func ExecuteLinuxTargetWithOptions(artifact Artifact, options LinuxExecutionOpti
 		}
 	}
 	arm64 := artifact.Toolchain.Target == target.AArch64LinuxGNU
-	if arm64 && (runtime.GOOS != "linux" || runtime.GOARCH != "arm64") {
+	support, _ := target.LookupNativeSupport(artifact.Toolchain.Target)
+	if arm64 && !support.CanRunOn(target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}) {
 		return LinuxHostOutcome{}, fmt.Errorf("ARM64 preview execution requires linux/arm64")
 	}
 	if !arm64 && (runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {

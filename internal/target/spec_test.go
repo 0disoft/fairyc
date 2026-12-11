@@ -196,3 +196,27 @@ func cScalarIndex(values []Scalar, name string) int {
 	}
 	panic("test target is missing C scalar " + name)
 }
+
+func TestNativeCapabilitiesByHost(t *testing.T) {
+	linux := Host{OS: "linux", Arch: "amd64"}
+	arm := Host{OS: "linux", Arch: "arm64"}
+	for _, tc := range []struct {
+		id                             ID
+		host                           Host
+		build, execution, distribution string
+		physical                       bool
+	}{
+		{AArch64LinuxGNU, linux, "cross", "target-host-required", "preview", true},
+		{AArch64LinuxGNU, arm, "native", "native", "preview", true},
+		{AArch64LinuxGNU, Host{OS: "windows", Arch: "amd64"}, "unavailable", "target-host-required", "preview", true},
+		{X8664LinuxGNU, linux, "native", "native", "standard", false},
+		{X8664LinuxGNU, arm, "unavailable", "target-host-required", "standard", false},
+	} {
+		support, ok := LookupNativeSupport(tc.id)
+		got := support.Capabilities(tc.host)
+		if !ok || got.Build != tc.build || got.Execution != tc.execution || got.Distribution != tc.distribution || got.RequiresPhysicalValidation != tc.physical ||
+			support.CanBuildFrom(tc.host) != (got.Build != "unavailable") || support.CanRunOn(tc.host) != (got.Execution == "native") {
+			t.Errorf("%s from %+v: %+v", tc.id, tc.host, got)
+		}
+	}
+}

@@ -166,6 +166,18 @@ func testLinuxARM64PreviewBuildAndConsumer(t *testing.T, compiler string) {
 	run("check")
 	id := string(target.AArch64LinuxGNU)
 	lock := readSourceFixture(t, root, lockfile.FileName)
+	var status doctorTargetReport
+	text := run("doctor", "--target", id, "--json")
+	expectedBuild, expectedRun := "native", "native"
+	// An installed ARM64 compiler running through qemu-user sees the guest
+	// architecture. The outer smoke receipt owns the execution environment.
+	if runtime.GOARCH == "amd64" && compiler == "" {
+		expectedBuild, expectedRun = "cross", "target-host-required"
+	}
+	if err := json.Unmarshal([]byte(text), &status); err != nil || status.Build != expectedBuild || status.Execution != expectedRun || status.Distribution != "preview" ||
+		!status.CompilerReady || status.ArchiverFound == nil || !*status.ArchiverFound || !status.RequiresPhysicalValidation {
+		t.Fatalf("unexpected ARM64 policy: %s (%v)", text, err)
+	}
 	doctor := run("experimental", "doctor-target", id)
 	if !strings.Contains(doctor, "native target: "+id+"\ncompiler: gcc\n") || !strings.Contains(doctor, "libc: glibc ") {
 		t.Fatalf("unexpected ARM64 toolchain report: %s", doctor)

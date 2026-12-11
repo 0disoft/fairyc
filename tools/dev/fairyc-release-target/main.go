@@ -35,5 +35,9 @@ func run(args []string) error {
 	default:
 		return fmt.Errorf("usage: fairyc-release-target [target-id]")
 	}
-	return json.NewEncoder(os.Stdout).Encode(support)
+	return json.NewEncoder(os.Stdout).Encode(struct {
+		target.NativeSupport
+		target.NativeCapabilities
+		BuildHost target.Host `json:"buildHost"`
+	}{support, support.Capabilities(host), host})
 }

@@ -70,3 +70,30 @@ func DefaultNativeSupport(host Host) (NativeSupport, bool) {
 func (support NativeSupport) CanBuildFrom(host Host) bool {
 	return support.ID != "" && (host == support.Host || support.cross != (Host{}) && host == support.cross)
 }
+
+// NativeCapabilities describes target policy for a process host, independently
+// of local tool discovery and of any particular release's test results.
+type NativeCapabilities struct {
+	Build                      string `json:"build"`
+	Execution                  string `json:"execution"`
+	Distribution               string `json:"distribution"`
+	RequiresPhysicalValidation bool   `json:"requiresPhysicalValidation"`
+}
+
+func (support NativeSupport) CanRunOn(host Host) bool {
+	return support.ID != "" && host == support.Host
+}
+
+func (support NativeSupport) Capabilities(host Host) NativeCapabilities {
+	policy := NativeCapabilities{Build: "unavailable", Execution: "target-host-required", Distribution: "standard"}
+	if support.CanRunOn(host) {
+		policy.Build, policy.Execution = "native", "native"
+	} else if support.CanBuildFrom(host) {
+		policy.Build = "cross"
+	}
+	if support.OptIn {
+		policy.Distribution = "preview"
+		policy.RequiresPhysicalValidation = true
+	}
+	return policy
+}

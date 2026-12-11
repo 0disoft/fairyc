@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyArm64Packaging } from './linux-release/arm64-smoke.mjs';
 import { distributionLinkerFlags } from './release-version.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
@@ -91,6 +92,10 @@ export async function verifyPackageReceipt(directory, receipt, { platform, versi
     checksumsSHA256, 'installed checksum manifest differs from packaging receipt');
   assert.ok(Number.isSafeInteger(receipt.archive_bytes) && receipt.archive_bytes > 0, 'invalid archive size');
   const archive = { name: target.name, sha256: receipt.archive_sha256 };
+  if (platform === 'linux/arm64') {
+    const packaging = verifyArm64Packaging(receipt);
+    if (packaging) archive.packaging = packaging;
+  }
   await verifyArchive(directory, platform, archive, receipt.archive_bytes);
   return archive;
 }

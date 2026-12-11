@@ -8,6 +8,7 @@ import {
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { arm64Packaging } from './arm64-smoke.mjs';
 import { distributionLinkerFlags } from '../release-version.mjs';
 import { lspProbeInput, verifyLspProbe } from '../windows-preview/lsp-probe.mjs';
 
@@ -115,6 +116,10 @@ writeFileSync(checksum, archiveHash + '  ' + archiveName + '\n', { flag: 'wx' })
 const compiler = join(extracted, 'fairyc');
 const lsp = join(extracted, 'fairyc-lsp');
 const native = hostArch === arch;
+assert.deepEqual(releaseTarget.buildHost, { os: 'linux', arch: hostArch });
+assert.equal(releaseTarget.build, native ? 'native' : 'cross');
+assert.equal(releaseTarget.execution, native ? 'native' : 'target-host-required');
+assert.equal(releaseTarget.distribution, preview ? 'preview' : 'standard');
 if (native) {
   const version = command(compiler, ['--version'], scratch);
   assert.ok(version.endsWith('revision: ' + revision + '\nmodified: false\n'));
@@ -132,7 +137,7 @@ assert.equal(git('status', '--porcelain'), '', 'checkout changed during packagin
 const receipt = {
   schema: preview ? 'fairyc.local-linux-arm64-preview-candidate/v1' : 'fairyc.local-linux-release-candidate/v1',
   platform: `linux/${arch}`, revision, go_version: goVersion, build_flags: buildFlags,
-  ...(preview && { target: releaseTarget.id }),
+  ...(preview && { target: releaseTarget.id, packaging: arm64Packaging('linux/' + hostArch) }),
   release_version: releaseVersion,
   archive: relative(repo, archive), archive_sha256: archiveHash, archive_bytes: lstatSync(archive).size,
   checksum: relative(repo, checksum), checksums_sha256: sha(join(extracted, manifest)),

@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -77,5 +79,33 @@ func TestOptInDoctorTargetInvocation(t *testing.T) {
 		if code != ExitBuildFailure || stdout != "" || !strings.Contains(stderr, "ARM64 preview builds require linux/arm64 or linux/amd64") {
 			t.Fatalf("doctor-target on %s: %d, %q, %q", runtime.GOOS, code, stdout, stderr)
 		}
+	}
+}
+
+func TestDoctorTargetPolicyWithoutTools(t *testing.T) {
+	t.Setenv("PATH", "")
+	root := filepath.Join(t.TempDir(), "absent")
+	const id = "aarch64-linux-gnu"
+	for _, args := range [][]string{{"--target"}, {"--target", "unknown"}, {"--target", id, "--bad"}, {"--target", id, "--json", "--json"}} {
+		if code, out, msg := runForTest(append([]string{"doctor"}, args...), root); code != ExitInvalidInvocation || out != "" || msg == "" {
+			t.Fatalf("%v: %d %q %q", args, code, out, msg)
+		}
+	}
+	code, out, msg := runForTest([]string{"doctor", "--target", id, "--json"}, root)
+	var report doctorTargetReport
+	if code != ExitBuildFailure || msg != "" || json.Unmarshal([]byte(out), &report) != nil || report.Schema != "fairyc.doctor-target/v1" ||
+		report.Target != id || report.Distribution != "preview" || !report.RequiresPhysicalValidation || report.CompilerReady || report.Diagnostic == "" {
+		t.Fatalf("missing tools: %d %q %q", code, out, msg)
+	}
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" && (report.Build != "cross" || report.Execution != "target-host-required" || report.Archiver != "aarch64-linux-gnu-ar" || report.ArchiverFound == nil || *report.ArchiverFound) {
+		t.Fatalf("cross support: %+v", report)
+	}
+	code, out, msg = runForTest([]string{"doctor", "--target", id}, root)
+	if code != ExitBuildFailure || msg != "" || !strings.Contains(out, "build: "+report.Build+"\nexecution: "+report.Execution) || !strings.Contains(out, "distribution: preview") {
+		t.Fatalf("text policy: %d %q %q", code, out, msg)
+	}
+	support, _ := target.LookupNativeSupport(target.AArch64LinuxGNU)
+	if reportTargetSupport(support, true, failingWriter{}, io.Discard) != ExitInternalFailure {
+		t.Fatal("ignored output failure")
 	}
 }

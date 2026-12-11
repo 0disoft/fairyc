@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"runtime"
@@ -11,6 +12,16 @@ import (
 )
 
 func runDoctor(arguments []string, stdout, stderr io.Writer) int {
+	if len(arguments) > 0 && arguments[0] == "--target" {
+		if len(arguments) != 2 && !(len(arguments) == 3 && arguments[2] == "--json") {
+			return invocationError(stderr, "doctor --target requires a target id and optional --json")
+		}
+		support, found := target.LookupNativeSupport(target.ID(arguments[1]))
+		if !found {
+			return invocationError(stderr, fmt.Sprintf("unknown doctor target %q", arguments[1]))
+		}
+		return reportTargetSupport(support, len(arguments) == 3, stdout, stderr)
+	}
 	if len(arguments) != 0 {
 		return invocationError(stderr, `command "doctor" does not accept arguments`)
 	}
@@ -67,6 +78,74 @@ func reportDoctor(host string, inspect func() (cdriver.NativeToolchainInfo, erro
 	}
 	if _, err := io.WriteString(stdout, output.String()); err != nil {
 		return outputError(stderr)
+	}
+	return ExitSuccess
+}
+
+type doctorTargetReport struct {
+	Schema     string      `json:"schema"`
+	Host       target.Host `json:"host"`
+	Target     target.ID   `json:"target"`
+	TargetHost target.Host `json:"targetHost"`
+	target.NativeCapabilities
+	CompilerReady bool   `json:"compilerReady"`
+	Compiler      string `json:"compiler,omitempty"`
+	Version       string `json:"compilerVersion,omitempty"`
+	Libc          string `json:"libc,omitempty"`
+	WindowsSDK    string `json:"windowsSdk,omitempty"`
+	Archiver      string `json:"archiver,omitempty"`
+	ArchiverFound *bool  `json:"archiverFound,omitempty"`
+	Diagnostic    string `json:"diagnostic,omitempty"`
+}
+
+func reportTargetSupport(support target.NativeSupport, asJSON bool, stdout, stderr io.Writer) int {
+	host := target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}
+	tools, err := cdriver.InspectNativeSupport(support)
+	info := tools.Compiler
+	report := doctorTargetReport{
+		Schema: "fairyc.doctor-target/v1", Host: host, Target: support.ID, TargetHost: support.Host,
+		NativeCapabilities: support.Capabilities(host), CompilerReady: err == nil,
+		Compiler: info.Compiler, Version: info.Version, Libc: info.Libc, WindowsSDK: info.WindowsSDK,
+	}
+	if tools.Archiver != "" {
+		report.Archiver, report.ArchiverFound = tools.Archiver, &tools.ArchiverFound
+	}
+	if err != nil {
+		report.Diagnostic = safeDisplayText(err.Error())
+	} else if tools.Archiver != "" && !tools.ArchiverFound {
+		report.Diagnostic = "static library builds require " + tools.Archiver + " on PATH"
+	}
+	if asJSON {
+		if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			return outputError(stderr)
+		}
+	} else {
+		var out strings.Builder
+		fmt.Fprintf(&out, "host: %s/%s\ntarget: %s\nbuild: %s\nexecution: %s (%s/%s)\ndistribution: %s\n", host.OS, host.Arch, support.ID, report.Build, report.Execution, support.Host.OS, support.Host.Arch, report.Distribution)
+		if report.RequiresPhysicalValidation {
+			out.WriteString("release evidence: physical host validation required\n")
+		}
+		if report.CompilerReady {
+			fmt.Fprintf(&out, "compiler: %s %q\n", info.Compiler, info.Version)
+		}
+		if info.Libc != "" {
+			fmt.Fprintf(&out, "libc: %s\n", info.Libc)
+		}
+		if info.WindowsSDK != "" {
+			fmt.Fprintf(&out, "Windows SDK: %s\n", info.WindowsSDK)
+		}
+		if tools.Archiver != "" {
+			fmt.Fprintf(&out, "archiver: %s (found: %t)\n", tools.Archiver, tools.ArchiverFound)
+		}
+		if report.Diagnostic != "" {
+			fmt.Fprintf(&out, "diagnostic: %q\n", report.Diagnostic)
+		}
+		if _, err := io.WriteString(stdout, out.String()); err != nil {
+			return outputError(stderr)
+		}
+	}
+	if report.Diagnostic != "" {
+		return ExitBuildFailure
 	}
 	return ExitSuccess
 }

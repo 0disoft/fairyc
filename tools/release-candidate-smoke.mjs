@@ -19,6 +19,7 @@ const { values } = parseArgs({ options: {
   'package-receipt': { type: 'string', multiple: true },
   'upgrade-baseline': { type: 'string', multiple: true },
   target: { type: 'string', multiple: true },
+  'physical-host': { type: 'boolean', multiple: true },
   'qemu-sysroot': { type: 'string', multiple: true },
 } });
 assert.ok(Object.values(values).every(value => value.length === 1), 'expected one value per smoke option');
@@ -30,11 +31,12 @@ const upgradeBaseline = values['upgrade-baseline']?.[0];
 const targetID = values.target?.[0];
 const qemuSysroot = values['qemu-sysroot']?.[0];
 assert.ok(installed && isAbsolute(installed) && version && /^[0-9a-f]{40}$/u.test(revision),
-  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.39.0-or-v0.31.0-directory> | --target <opt-in-target-id> [--qemu-sysroot <absolute-directory>])');
+  'usage: node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> [--package-receipt <receipt.json>] (--upgrade-baseline <absolute-v0.39.0-or-v0.31.0-directory> | --target <opt-in-target-id> [--qemu-sysroot <absolute-directory> | --physical-host])');
 distributionLinkerFlags(version);
 const windows = process.platform === 'win32';
 assert.ok(windows || process.platform === 'linux', 'requires Windows or Linux');
-const arm64 = arm64SmokeMode({ target: targetID, platform: process.platform, arch: process.arch, sysroot: qemuSysroot });
+const arm64 = arm64SmokeMode({ target: targetID, platform: process.platform, arch: process.arch, sysroot: qemuSysroot,
+  physicalHost: values['physical-host']?.[0] });
 const repo = realpathSync(join(import.meta.dirname, '..'));
 assert.equal(realpathSync(process.cwd()), repo, 'run from compiler repository');
 const policy = spawnSync('go', ['run', '-mod=readonly', './tools/dev/fairyc-release-target',
@@ -188,7 +190,8 @@ const receipt = {
   revision,
   platform,
   ...(releaseTarget.optIn && { target: releaseTarget.id }),
-  ...(arm64 && { host: arm64.host, execution: arm64.emulated ? 'qemu-user' : 'native', coverage: arm64.coverage }),
+  ...(arm64 && { host: arm64.host, execution: arm64.emulated ? 'qemu-user' : 'native',
+    physical_validation: arm64.physicalValidation, coverage: arm64.coverage }),
   ...(baseline && { upgrade_baseline: baseline.evidence }),
   ...(archive && { archive }),
   doctor: doctor.trimEnd(),

@@ -539,8 +539,7 @@ and local-toolchain availability remain outside v1.
 ## Native toolchain preflight
 
 Run `fairyc doctor` from any directory to check whether the Go release CLI can
-discover the toolchain it would use for a native build. The command takes no
-arguments and uses the same target and compiler selection as `fairyc build`,
+discover the toolchain it would use for a native build. The no-argument form uses the same target and compiler selection as `fairyc build`,
 `fairyc run`, and `fairyc test --native`. It reads no project files or stdin and
 writes no artifacts. It uses local toolchain discovery and version probes.
 
@@ -550,6 +549,29 @@ version. The Linux compiler and libc must satisfy the
 [native toolchain floor](../abi/linux-toolchain-v0.md). A successful preflight
 confirms discovery. Use `fairyc build` and run the output to verify compilation,
 linking, and execution.
+
+### Target-specific doctor
+
+Use `fairyc doctor --target <target-id> [--json]` to inspect one known target
+without a project. The JSON schema is `fairyc.doctor-target/v1`. The report
+separates policy from tool availability.
+
+| Field | Meaning |
+| --- | --- |
+| `host`, `target`, `targetHost` | Compiler process OS and architecture, requested ID, and required execution OS and architecture |
+| `build` | `native`, `cross` or `unavailable` from this process host |
+| `execution` | `native` or `target-host-required` for direct execution |
+| `distribution` | `standard` or opt-in `preview` policy, independent of published downloads |
+| `requiresPhysicalValidation` | Whether preview publication requires a physical host check |
+| `compilerReady` | Compiler discovery and platform probe result. Success includes compiler and version, with libc or Windows SDK where available |
+| `archiver`, `archiverFound` | Linux static archive tool and PATH lookup result on eligible hosts |
+
+An unavailable build host, failed compiler probe or missing Linux archiver
+returns 6 with the report and a diagnostic on stdout. A missing archiver
+alone leaves application compilation available. Successful discovery returns
+0. Invalid arguments or an unknown ID return 2, and output failure returns 4.
+The command does not compile or execute a sample, infer physical hardware
+from a guest process, or query a release service.
 
 ## Private workspace C transport
 
@@ -1528,6 +1550,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc explain <diagnostic-code>` | Explain a stable diagnostic code | No |
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
 | `fairyc doctor` | Check the current host and discover its native toolchain | No |
+| `fairyc doctor --target <target-id> [--json]` | Inspect build, execution, distribution policy and local tools | No |
 | `fairyc experimental doctor-target aarch64-linux-gnu` | Probe GCC and glibc for the opt-in Linux ARM64 build target | No |
 | `fairyc fmt --check <file.fy>` | Check one Fairy C file against the canonical formatter | No |
 | `fairyc fmt --check --workspace` | Check the local workspace sources against the canonical formatter | No |

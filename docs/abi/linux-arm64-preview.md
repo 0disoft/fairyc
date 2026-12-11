@@ -14,9 +14,17 @@ headers before compiling and checks the ELF machine on the result.
 ```text
 fairyc check
 fairyc experimental target-spec aarch64-linux-gnu
+fairyc doctor --target aarch64-linux-gnu --json
 fairyc experimental doctor-target aarch64-linux-gnu
 fairyc experimental build-workspace --target aarch64-linux-gnu --cc gcc --profile low --output build/app --locked --json
 ```
+
+On Ubuntu AMD64, [target-specific doctor](../cli/command-contract.md#target-specific-doctor)
+reports `build=cross`, `execution=target-host-required` and
+`distribution=preview`. Check `compilerReady` and `archiverFound` separately.
+On Linux ARM64, build and execution are native while distribution remains
+opt-in. Under QEMU the ARM64 binary sees the guest architecture. Use the
+outer smoke receipt for the execution environment.
 
 `doctor-target` probes the same GCC and target glibc headers used by the
 explicit build. On Linux AMD64 it probes the cross compiler. On Linux ARM64
@@ -81,7 +89,11 @@ node tools/linux-release/pack.mjs --target aarch64-linux-gnu --release-version <
 Keep `fairyc-linux-arm64-preview-candidate.tar.gz`, its `.sha256` sidecar,
 and the packaging `receipt.json` together. Cross-packaging verifies both Go
 binary identities and the archive round trip. Its receipt records
-`lsp_protocol: not-run` because the AMD64 packer cannot launch the ARM64 binaries.
+`lsp_protocol: not-run` because the AMD64 packer does not launch the ARM64
+binaries. The `packaging` object records the build host, mode (`cross` or
+`native`) and execution (`not-run` or `identity-and-lsp`). Smoke receipts
+retain this evidence under `archive.packaging`. Older package receipts
+without it remain readable with unknown build origin.
 
 On a physical Linux ARM64 host with GCC, G++, GNU binutils, Go, Node.js
 and CMake 3.25 or newer, verify the archive sidecar and extract the archive
@@ -89,8 +101,14 @@ to a fresh directory.
 From a checkout at the exact candidate commit, run:
 
 ```sh
-node tools/release-candidate-smoke.mjs --target aarch64-linux-gnu --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --package-receipt <receipt.json>
+node tools/release-candidate-smoke.mjs --target aarch64-linux-gnu --installed <absolute-extracted-directory> --release-version <tag> --revision <full-commit> --package-receipt <receipt.json> --physical-host
 ```
+
+Pass `--physical-host` only when the operator has confirmed a physical
+ARM64 machine. A successful run records `physical_validation` as
+`operator-confirmed`. The flag is an operator declaration, not hardware
+attestation. It is rejected with QEMU or on Linux AMD64. Native runs
+without it and all QEMU runs record `pending`.
 
 The smoke records archive and installed-file hashes, the release version
 stamps, GCC/glibc discovery and language-server initialization. The installed
@@ -102,7 +120,8 @@ argument registers and a record that goes on the stack when only one register
 remains. The checks distinguish every preceding, record, and following
 argument by position.
 The CMake checks also exercise configure-time rejection of a target mismatch.
-Retain the successful `fairyc.release-arm64-preview-smoke/v1` receipt
+Retain the successful `fairyc.release-arm64-preview-smoke/v1` receipt with
+`physical_validation: operator-confirmed`
 before publishing an ARM64 preview archive. The AMD64 release candidate
 record covers the two AMD64 installers.
 
@@ -140,4 +159,5 @@ For local emulation on Linux AMD64, install QEMU user mode and set
 `FAIRYC_ARM64_QEMU_SYSROOT` to the directory containing the target's
 `lib/ld-linux-aarch64.so.1`. The tests use the AArch64 cross GCC and G++
 and run the generated application and both consumer languages under QEMU.
+Keep host GCC and G++ on PATH for the wrong-target rejection checks.
 Use the physical installation check for ARM64 release evidence.

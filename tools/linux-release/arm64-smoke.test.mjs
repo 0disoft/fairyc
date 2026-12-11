@@ -26,3 +26,14 @@ test('ARM64 smoke rejects mismatched hosts and keeps default smoke unchanged', (
   assert.throws(() => arm64SmokeMode({ ...options, target: undefined, sysroot }), /explicit ARM64 preview/u);
   assert.equal(arm64SmokeMode({ platform: 'win32', arch: 'x64' }), undefined);
 });
+
+test('physical validation requires an explicit native host declaration', () => {
+  const options = { target: 'aarch64-linux-gnu', platform: 'linux', arch: 'arm64' };
+  assert.equal(arm64SmokeMode(options).physicalValidation, 'pending');
+  assert.equal(arm64SmokeMode({ ...options, physicalHost: true }).physicalValidation, 'operator-confirmed');
+  const qemu = { ...options, arch: 'x64', sysroot: resolve('sysroot') };
+  assert.equal(arm64SmokeMode(qemu).physicalValidation, 'pending');
+  for (const invalid of [qemu, { ...options, arch: 'x64' }, { ...options, target: undefined }]) {
+    assert.throws(() => arm64SmokeMode({ ...invalid, physicalHost: true }), /physical-host/u);
+  }
+});

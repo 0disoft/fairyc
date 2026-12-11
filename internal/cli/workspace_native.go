@@ -354,7 +354,7 @@ func runWorkspaceTarget(arguments []string, sourceRoot string, stdout, stderr io
 		return invocationError(stderr, err.Error())
 	}
 	support, _ := target.LookupNativeSupport(options.targetID)
-	if support.OptIn && support.Host != (target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}) {
+	if support.OptIn && !support.CanRunOn(target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}) {
 		return buildFailure(stderr, fmt.Errorf("ARM64 preview execution requires %s/%s", support.Host.OS, support.Host.Arch))
 	}
 	compiled, code := compileWorkspace(sourceRoot, options, workspaceCompilePolicy{runTrapReceipt: true}, stderr)

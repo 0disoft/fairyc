@@ -3,6 +3,7 @@ package cdriver
 import (
 	"fmt"
 	"io"
+	"os/exec"
 	"runtime"
 	"slices"
 	"time"
@@ -198,4 +199,43 @@ func NativeTrapCategory(code uint8) (string, bool) {
 		return "", false
 	}
 	return categories[code], true
+}
+
+func linuxArchiver(id target.ID) string {
+	if id == target.AArch64LinuxGNU && runtime.GOARCH == "amd64" {
+		return "aarch64-linux-gnu-ar"
+	}
+	return "ar"
+}
+
+// NativeInspection separates compiler and archive tool discovery. An absent
+// archiver need not prevent application builds.
+type NativeInspection struct {
+	Compiler      NativeToolchainInfo
+	Archiver      string
+	ArchiverFound bool
+}
+
+func InspectNativeSupport(support target.NativeSupport) (NativeInspection, error) {
+	var result NativeInspection
+	host := target.Host{OS: runtime.GOOS, Arch: runtime.GOARCH}
+	if !support.CanBuildFrom(host) {
+		return result, fmt.Errorf("cannot build %s on %s/%s", support.ID, host.OS, host.Arch)
+	}
+	if host.OS == "linux" {
+		result.Archiver = linuxArchiver(support.ID)
+		_, err := exec.LookPath(result.Archiver)
+		result.ArchiverFound = err == nil
+	}
+	compiler := ""
+	if support.OptIn {
+		native, ok := LookupNativeTarget(support.ID)
+		if !ok || len(native.Compilers) != 1 {
+			return result, fmt.Errorf("no unique preview compiler for %s", support.ID)
+		}
+		compiler = native.Compilers[0]
+	}
+	info, err := InspectNativeToolchain(support.ID, compiler)
+	result.Compiler = info
+	return result, err
 }

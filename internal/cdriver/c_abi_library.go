@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/pecoff"
@@ -75,10 +74,7 @@ func (control NativeBuildControl) BuildCABIArchive(id target.ID, compiler string
 		}
 		return name, archive, nil
 	case linuxNativeToolchain:
-		arName := "ar"
-		if id == target.AArch64LinuxGNU && runtime.GOARCH == "amd64" {
-			arName = "aarch64-linux-gnu-ar"
-		}
+		arName := linuxArchiver(id)
 		ar, err := exec.LookPath(arName)
 		if err != nil {
 			return "", nil, fmt.Errorf("resolve Linux static librarian %s: %w", arName, err)
