@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/interpreter"
@@ -121,10 +121,13 @@ type testSourceDiagnostics struct {
 	diagnostics []diagnostic.Diagnostic
 }
 
-func runStableTest(arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+func runStableTest(ctx context.Context, arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	options, err := parseStableTestOptions(arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
+	}
+	if options.native && ctx.Err() != nil {
+		return buildFailure(stderr, ctx.Err())
 	}
 	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, options.locked)
 	if err != nil {
@@ -133,10 +136,10 @@ func runStableTest(arguments []string, sourceRoot string, stdin io.Reader, stdou
 		}
 		return packageFailure(stderr, err)
 	}
-	return runLoadedStableTest(workspace, lockState, options, sourceRoot, stdin, stdout, stderr)
+	return runLoadedStableTest(ctx, workspace, lockState, options, sourceRoot, stdin, stdout, stderr)
 }
 
-func runLoadedStableTest(workspace workspaceloader.Workspace, lockState string, options stableTestOptions, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+func runLoadedStableTest(ctx context.Context, workspace workspaceloader.Workspace, lockState string, options stableTestOptions, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	packagePaths, err := selectWorkspaceTestPackagePaths(workspace, options)
 	if err != nil {
 		return invocationError(stderr, err.Error())
@@ -214,10 +217,6 @@ func runLoadedStableTest(workspace workspaceloader.Workspace, lockState string, 
 		return invocationError(stderr, "workspace tests using std::vec require --native on Windows or Linux AMD64")
 	}
 	if options.native {
-		profile := cdriver.LowProfile
-		if options.release {
-			profile = cdriver.OptimizedProfile
-		}
 		nativeInput := nativeWorkspaceTestInput{}
 		if options.stdin {
 			nativeInput.caller = stdin
@@ -230,7 +229,11 @@ func runLoadedStableTest(workspace workspaceloader.Workspace, lockState string, 
 			nativeInput.replay = contents
 			nativeInput.replayEach = true
 		}
-		outcomes, code = runNativeWorkspaceTests(program, tests, profile, nativeInput, options.programArgs, time.Duration(options.timeoutSeconds)*time.Second, options.captureOutput, sdkStorage, max(1, options.jobs), stderr)
+		native, err := stableNativeTargetOptions(ctx, stableNativeOptions{release: options.release, locked: options.locked})
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		outcomes, code = runNativeWorkspaceTests(program, tests, native, nativeInput, options.programArgs, time.Duration(options.timeoutSeconds)*time.Second, options.captureOutput, sdkStorage, max(1, options.jobs), stderr)
 	} else {
 		interpreterOptions, err := workspaceArenaInterpreterOptions(workspace)
 		if err != nil {
@@ -365,10 +368,7 @@ func writeStableTestReportJSON(
 	}
 	if options.native {
 		target := string(nativeWorkspaceTarget())
-		profile := "development"
-		if options.release {
-			profile = "release"
-		}
+		profile := nativeProfileName(options.release)
 		report.Engine = "native"
 		report.Target = &target
 		report.Profile = &profile

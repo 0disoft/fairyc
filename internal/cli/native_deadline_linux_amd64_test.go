@@ -129,3 +129,61 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, sta
 		t.Fatalf("controlled %s timings: %q", stage, diag.String())
 	}
 }
+
+func TestNativeCommandCancellation(t *testing.T) {
+	root := t.TempDir()
+	writeNativeWorkspace(t, root, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, args := range [][]string{
+		{"build"}, {"run"}, {"test", "--native", "--jobs", "2"},
+		{"build-lib", "--output", "build/test.zip", "--export", "main::main=fairy_entry"},
+	} {
+		var out, diag strings.Builder
+		code := RunWithContext(ctx, args, root, strings.NewReader(""), &out, &diag)
+		if code != ExitBuildFailure || out.Len() != 0 || !strings.Contains(diag.String(), "context canceled") {
+			t.Fatalf("%v: status %d stdout %q stderr %q", args, code, out.String(), diag.String())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("canceled preparation touched the lock: %v", err)
+	}
+}
+
+func TestNativeArchiveCancellation(t *testing.T) {
+	root, tools := cABIExampleWorkspace(t), t.TempDir()
+	marker := filepath.Join(tools, "started")
+	t.Setenv("FAIRYC_TEST_ARCHIVE_STARTED", marker)
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const wrapper = "#!/bin/sh\n: > \"$FAIRYC_TEST_ARCHIVE_STARTED\"\nexec sleep 30\n"
+	if err := os.WriteFile(filepath.Join(tools, "ar"), []byte(wrapper), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	var out, diag strings.Builder
+	done := make(chan int, 1)
+	go func() {
+		args := []string{"build-lib", "--output", "build/test.zip", "--export", "selection::minimum=fairy_min"}
+		done <- RunWithContext(ctx, args, root, strings.NewReader(""), &out, &diag)
+	}()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case code := <-done:
+			if code != ExitBuildFailure || out.Len() != 0 || !strings.Contains(diag.String(), "archive C library") ||
+				!strings.Contains(diag.String(), "context canceled") {
+				t.Fatalf("archive: status %d stdout %q stderr %q", code, out.String(), diag.String())
+			}
+			if _, err := os.Stat(filepath.Join(root, "build", "test.zip")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("canceled archive was published: %v", err)
+			}
+			return
+		case <-ticker.C:
+			if _, err := os.Stat(marker); err == nil {
+				cancel()
+			}
+		}
+	}
+}

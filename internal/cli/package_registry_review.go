@@ -210,7 +210,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		return code
 	}
 	if transfer != nil && transfer.verifyNative && !transfer.build {
-		options, err := stableNativeTargetOptions(stableNativeOptions{locked: true, verifyNative: true})
+		options, err := stableNativeTargetOptions(ctx, stableNativeOptions{locked: true, verifyNative: true})
 		if err != nil {
 			return fail(err)
 		}

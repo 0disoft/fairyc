@@ -167,7 +167,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runStableTest(args[1:], sourceRoot, stdin, stdout, stderr)
+		return runStableTest(ctx, args[1:], sourceRoot, stdin, stdout, stderr)
 	}
 	if args[0] == "emit" {
 		return rejectRemovedStableEmit(stderr)
@@ -175,7 +175,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if args[0] != "experimental" {
 		return invocationError(stderr, fmt.Sprintf("unknown command %q", args[0]))
 	}
-	return runExperimental(args[1:], sourceRoot, stdin, stdout, stderr)
+	return runExperimental(ctx, args[1:], sourceRoot, stdin, stdout, stderr)
 }
 
 func runExplain(args []string, stdout, stderr io.Writer) int {
@@ -215,7 +215,7 @@ func validDiagnosticCode(code string) bool {
 	return true
 }
 
-func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+func runExperimental(ctx context.Context, args []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 1 && isHelp(args[0]) {
 		return writeHelp(stdout, stderr)
 	}
@@ -289,7 +289,7 @@ func runExperimental(args []string, sourceRoot string, stdin io.Reader, stdout, 
 	case "build-workspace":
 		return runWorkspaceBuild(args[1:], sourceRoot, stdout, stderr)
 	case "build-lib":
-		return runBuildLibrary(context.Background(), args[1:], sourceRoot, stdout, stderr, true)
+		return runBuildLibrary(ctx, args[1:], sourceRoot, stdout, stderr, true)
 	case "run-workspace":
 		return runWorkspaceTarget(args[1:], sourceRoot, stdout, stderr)
 	case experimentalWorkspaceCCommand, experimentalWorkspaceCXXCommand:

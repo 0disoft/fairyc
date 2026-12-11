@@ -27,7 +27,7 @@ func TestNativeWorkspaceTestBuildsOverlapInExecutionOrder(t *testing.T) {
 			executed := []byte{}
 			firstEntered := make(chan struct{})
 			secondDone := make(chan struct{})
-			prepare := func(_ mir.Program, _ string, _ cdriver.Profile, _ io.Writer) (nativeWorkspaceTestBuild, int) {
+			prepare := func(_ mir.Program, _ string, _ workspaceTargetOptions, _ io.Writer) (nativeWorkspaceTestBuild, int) {
 				index := prepared
 				prepared++
 				if index == 2 && len(executed) != len(tests)-jobs {
@@ -67,7 +67,7 @@ func TestNativeWorkspaceTestBuildsOverlapInExecutionOrder(t *testing.T) {
 				}
 				return nativeWorkspaceTestOutcome{}, nil
 			}
-			outcomes, code := runNativeWorkspaceTestsWith(nativeTestFixtureProgram(), tests, cdriver.LowProfile, nativeWorkspaceTestInput{}, nil, time.Minute, true, false, jobs, &log, prepare, execute)
+			outcomes, code := runNativeWorkspaceTestsWith(nativeTestFixtureProgram(), tests, workspaceTargetOptions{profile: cdriver.LowProfile}, nativeWorkspaceTestInput{}, nil, time.Minute, true, false, jobs, &log, prepare, execute)
 			if code != ExitSuccess || !slices.Equal(executed, []byte{0, 1, 2}) || log.String() != "build0 run0 build1 run1 build2 run2 " {
 				t.Fatalf("code=%d execution=%v log=%q", code, executed, &log)
 			}
@@ -88,7 +88,7 @@ func TestNativeWorkspaceTestBuildFailureDrainsLaterBuild(t *testing.T) {
 		}
 		entered, release := make(chan struct{}), make(chan struct{})
 		prepared := 0
-		prepare := func(_ mir.Program, _ string, _ cdriver.Profile, _ io.Writer) (nativeWorkspaceTestBuild, int) {
+		prepare := func(_ mir.Program, _ string, native workspaceTargetOptions, _ io.Writer) (nativeWorkspaceTestBuild, int) {
 			index := prepared
 			prepared++
 			return func(stderr io.Writer) (nativeWorkspaceTestArtifact, int) {
@@ -98,6 +98,7 @@ func TestNativeWorkspaceTestBuildFailureDrainsLaterBuild(t *testing.T) {
 					return nativeWorkspaceTestArtifact{}, ExitBuildFailure
 				}
 				close(entered)
+				<-native.control.Context.Done()
 				<-release
 				fmt.Fprint(stderr, "later diagnostic")
 				return nativeWorkspaceTestArtifact{}, ExitSuccess
@@ -107,7 +108,7 @@ func TestNativeWorkspaceTestBuildFailureDrainsLaterBuild(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			outcomes, code := runNativeWorkspaceTestsWith(nativeTestFixtureProgram(), tests, cdriver.LowProfile, nativeWorkspaceTestInput{}, nil, time.Minute, false, false, 2, &stderr, prepare,
+			outcomes, code := runNativeWorkspaceTestsWith(nativeTestFixtureProgram(), tests, workspaceTargetOptions{profile: cdriver.LowProfile}, nativeWorkspaceTestInput{}, nil, time.Minute, false, false, 2, &stderr, prepare,
 				func(nativeWorkspaceTestArtifact, io.Reader, []string, time.Duration) (nativeWorkspaceTestOutcome, error) {
 					t.Error("execution started after a build failure")
 					return nativeWorkspaceTestOutcome{}, nil

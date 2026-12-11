@@ -18,7 +18,7 @@ func TestLocalWorkspaceBuildBaseline(t *testing.T) {
 	if os.Getenv("FAIRYC_LOCAL_BASELINE") != "1" {
 		t.Skip("set FAIRYC_LOCAL_BASELINE=1 to collect native build timings")
 	}
-	host, err := stableNativeTargetOptions(stableNativeOptions{locked: true})
+	host, err := stableNativeTargetOptions(t.Context(), stableNativeOptions{locked: true})
 	if err != nil {
 		t.Fatal(err)
 	}

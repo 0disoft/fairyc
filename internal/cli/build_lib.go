@@ -125,32 +125,30 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		if cmake || abi.CXX23 || abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
 			return invocationError(stderr, "build-lib --shared supports C11 ABI v1 without CMake")
 		}
+		abi.Report = true
+	}
+	if runtime.GOOS == "linux" {
 		var stop context.CancelFunc
 		ctx, stop = signal.NotifyContext(ctx, os.Interrupt)
 		defer stop()
-		if err := ctx.Err(); err != nil {
-			return buildFailure(stderr, err)
-		}
-		abi.Report = true
 	}
 	var native workspaceTargetOptions
 	if preview {
 		if abi.NestedRecords || abi.ByteArrays || abi.IntegerArrays {
 			return invocationError(stderr, "ARM64 preview library supports C11 integers and flat integer records")
 		}
-		profile := cdriver.LowProfile
-		if options.release {
-			profile = cdriver.OptimizedProfile
-		}
-		native = workspaceTargetOptions{targetID: previewTarget, compilerName: previewCompiler, profile: profile}
+		native = options.forNativeTarget(ctx, previewTarget, previewCompiler)
 		verifyBundle, abi.Report = true, true
 	} else {
-		native, err = stableNativeTargetOptions(options)
+		native, err = stableNativeTargetOptions(ctx, options)
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
 	}
-	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, options.locked)
+	if err := ctx.Err(); err != nil {
+		return buildFailure(stderr, err)
+	}
+	workspace, lockState, err := loadWorkspaceWithLock(sourceRoot, native.locked)
 	if err != nil {
 		if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
 			return code
@@ -182,19 +180,19 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		return buildFailure(stderr, err)
 	}
 	if shared {
-		return publishSharedLibrary(ctx, sourceRoot, output, lockState, native.profile, library, exports, report, stdout, stderr)
+		return publishSharedLibrary(native, sourceRoot, output, lockState, library, exports, report, stdout, stderr)
 	}
-	var name string
-	var archive []byte
+	var assertions string
 	if verifyBundle {
-		assertions, verifyErr := cABIInterfaceAssertions(native.targetID, library, exports, report.data)
-		if verifyErr != nil {
-			return buildFailure(stderr, verifyErr)
+		assertions, err = cABIInterfaceAssertions(native.targetID, library, exports, report.data)
+		if err != nil {
+			return buildFailure(stderr, err)
 		}
-		name, archive, err = cdriver.BuildVerifiedCABIArchive(native.targetID, native.compilerName, native.profile, library, assertions)
-	} else {
-		name, archive, err = cdriver.BuildCABIArchive(native.targetID, native.compilerName, native.profile, library)
+		if assertions == "" {
+			return buildFailure(stderr, fmt.Errorf("verified C library requires interface assertions"))
+		}
 	}
+	name, archive, err := native.control.BuildCABIArchive(native.targetID, native.compilerName, native.profile, library, assertions)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -219,7 +217,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	if err := publishBuildArtifactWithOptions(sourceRoot, output, bundle, false, buildPublicationOptions{Mode: 0o644}); err != nil {
+	if err := publishBuildArtifactWithOptions(sourceRoot, output, bundle, false, buildPublicationOptions{Mode: 0o644, Context: ctx}); err != nil {
 		return buildFailure(stderr, err)
 	}
 	if _, err := fmt.Fprintf(stdout, "built library: %s (%s, lock %s)\n", output, native.targetID, lockState); err != nil {

@@ -103,7 +103,20 @@ Stable `build`, `run` and `test --native` select `x86_64-windows-msvc` on Window
 
 Stable Linux command admission does not promote the target's independent conformance or distribution status. See [ADR 0425](../adr/0425-stable-linux-build-and-run.md) and [ADR 0426](../adr/0426-linux-native-workspace-tests.md).
 
-CLI workspace build/run and native tests share `compileNativeProgram` and descriptor conventions keyed by target ID: compiler flags, executable suffix, and workspace result label. `internal/cdriver` owns platform execution, trap-channel receipt validation, output rejection, and process-status normalization. Stable arguments, output, and JSON schemas retain their documented contracts. Windows run stays isolated, Linux stable run uses the workspace root, and native tests run isolated on both platforms.
+Workspace build, run, native tests and library builds use
+`stableNativeTargetOptions` to select the host target, profile and build
+control. Executable and test builds share `prepareNativeProgram`. Library
+builds use the C ABI emitter and their own bundle publication rules.
+On Linux, cancellation reaches the static library compiler and archiver as
+well as the shared library compiler and linker. A canceled tool exits through
+the build failure path before ZIP publication. Native tests cancel outstanding
+builds on early return and wait for cleanup. The test execution timeout
+applies to the launched program.
+
+`internal/cdriver` owns platform execution, trap-channel receipt validation,
+output rejection and process-status normalization. Windows run stays isolated,
+Linux stable run uses the workspace root, and native tests run isolated on
+both platforms.
 
 The experimental `build-workspace --target x86_64-linux-gnu` path retains its explicit `--cc gcc` or `--cc clang`, Linux amd64 glibc host, and output-under-`build/` contract. It shares the private Linux storage transport with stable build/run.
 

@@ -31,7 +31,7 @@ type registryReviewBuildReceipt struct {
 }
 
 func (transfer registryReviewTransfer) buildReviewedWorkspace(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, plan []byte, review registryBatchUpdateReview, stderr io.Writer) ([]byte, int, error) {
-	options, err := stableNativeTargetOptions(stableNativeOptions{locked: true, verifyNative: transfer.verifyNative})
+	options, err := stableNativeTargetOptions(ctx, stableNativeOptions{locked: true, verifyNative: transfer.verifyNative})
 	if err != nil {
 		return nil, ExitSuccess, err
 	}

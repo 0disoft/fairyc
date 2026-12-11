@@ -96,7 +96,7 @@ func TestNativeWorkspaceTestsContinueAfterTrapsAndPreserveOrder(t *testing.T) {
 	}
 	var stderr bytes.Buffer
 	outcomes, code := runNativeWorkspaceTestsWith(
-		program, tests, cdriver.OptimizedProfile, nativeWorkspaceTestInput{}, programArguments, time.Minute, false, false, 1, &stderr, prepareTestBuild(compile), execute,
+		program, tests, workspaceTargetOptions{profile: cdriver.OptimizedProfile}, nativeWorkspaceTestInput{}, programArguments, time.Minute, false, false, 1, &stderr, prepareTestBuild(compile), execute,
 	)
 	if code != ExitSuccess || stderr.String() != "" || compiled != 2 || len(outcomes) != 2 ||
 		outcomes[0].display != tests[0].display || outcomes[0].trapCategory != "assertion-failed" ||
@@ -127,7 +127,7 @@ func TestNativeWorkspaceTestForwardsCallerInputToSelectedProcess(t *testing.T) {
 	outcomes, code := runNativeWorkspaceTestsWith(
 		program,
 		tests,
-		cdriver.LowProfile,
+		workspaceTargetOptions{profile: cdriver.LowProfile},
 		nativeWorkspaceTestInput{caller: strings.NewReader("Fairy input\n")},
 		programArguments,
 		time.Minute,
@@ -164,7 +164,7 @@ func TestNativeWorkspaceTestsReplayFixtureInputFromByteZero(t *testing.T) {
 	}
 	var stderr bytes.Buffer
 	outcomes, code := runNativeWorkspaceTestsWith(
-		program, tests, cdriver.LowProfile,
+		program, tests, workspaceTargetOptions{profile: cdriver.LowProfile},
 		nativeWorkspaceTestInput{replay: []byte("fixture\x00bytes"), replayEach: true},
 		nil, time.Minute, false, false, 1, &stderr, prepareTestBuild(compile), execute,
 	)
@@ -202,7 +202,7 @@ func TestNativeWorkspaceTestsCaptureExactProgramStreamsApartFromTrapControl(t *t
 	}
 	var stderr bytes.Buffer
 	outcomes, code := runNativeWorkspaceTestsWith(
-		program, tests, cdriver.LowProfile, nativeWorkspaceTestInput{}, nil, time.Minute, true, false, 1, &stderr, prepareTestBuild(compile), execute,
+		program, tests, workspaceTargetOptions{profile: cdriver.LowProfile}, nativeWorkspaceTestInput{}, nil, time.Minute, true, false, 1, &stderr, prepareTestBuild(compile), execute,
 	)
 	if code != ExitSuccess || stderr.String() != "" || len(outcomes) != 2 ||
 		outcomes[0].trapCategory != "assertion-failed" || outcomes[0].stdout != string([]byte{0, 0xff}) ||
@@ -232,7 +232,7 @@ func TestNativeWorkspaceTestsRejectProgramOutputAndUnreceiptedExit(t *testing.T)
 			outcomes, code := runNativeWorkspaceTestsWith(
 				program,
 				tests,
-				cdriver.LowProfile,
+				workspaceTargetOptions{profile: cdriver.LowProfile},
 				nativeWorkspaceTestInput{},
 				nil,
 				time.Minute,
@@ -253,9 +253,9 @@ func TestNativeWorkspaceTestsRejectProgramOutputAndUnreceiptedExit(t *testing.T)
 }
 
 func prepareTestBuild(compile func(mir.Program, string, cdriver.Profile, io.Writer) (nativeWorkspaceTestArtifact, int)) nativeWorkspaceTestPrepare {
-	return func(program mir.Program, entry string, profile cdriver.Profile, _ io.Writer) (nativeWorkspaceTestBuild, int) {
+	return func(program mir.Program, entry string, native workspaceTargetOptions, _ io.Writer) (nativeWorkspaceTestBuild, int) {
 		return func(stderr io.Writer) (nativeWorkspaceTestArtifact, int) {
-			return compile(program, entry, profile, stderr)
+			return compile(program, entry, native.profile, stderr)
 		}, ExitSuccess
 	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -18,7 +19,7 @@ const nativeWorkspaceTestEntry = "$fairyc::native-test-harness::main"
 type nativeWorkspaceTestPrepare func(
 	program mir.Program,
 	entry string,
-	profile cdriver.Profile,
+	native workspaceTargetOptions,
 	stderr io.Writer,
 ) (nativeWorkspaceTestBuild, int)
 
@@ -49,7 +50,7 @@ func (input nativeWorkspaceTestInput) reader() io.Reader {
 func runNativeWorkspaceTests(
 	program mir.Program,
 	tests []workspaceTest,
-	profile cdriver.Profile,
+	native workspaceTargetOptions,
 	input nativeWorkspaceTestInput,
 	programArguments []string,
 	timeout time.Duration,
@@ -58,13 +59,13 @@ func runNativeWorkspaceTests(
 	jobs int,
 	stderr io.Writer,
 ) ([]workspaceTestOutcome, int) {
-	prepare := func(program mir.Program, entry string, profile cdriver.Profile, stderr io.Writer) (nativeWorkspaceTestBuild, int) {
-		return prepareNativeWorkspaceTest(program, entry, profile, sdkStorage, stderr)
+	prepare := func(program mir.Program, entry string, native workspaceTargetOptions, stderr io.Writer) (nativeWorkspaceTestBuild, int) {
+		return prepareNativeWorkspaceTest(program, entry, native, sdkStorage, stderr)
 	}
 	return runNativeWorkspaceTestsWith(
 		program,
 		tests,
-		profile,
+		native,
 		input,
 		programArguments,
 		timeout,
@@ -80,7 +81,7 @@ func runNativeWorkspaceTests(
 func runNativeWorkspaceTestsWith(
 	program mir.Program,
 	tests []workspaceTest,
-	profile cdriver.Profile,
+	native workspaceTargetOptions,
 	input nativeWorkspaceTestInput,
 	programArguments []string,
 	timeout time.Duration,
@@ -102,8 +103,16 @@ func runNativeWorkspaceTestsWith(
 			}
 		}
 	}()
+	// Cancel outstanding compiler processes before draining their results.
+	parent := native.control.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	native.control.Context = ctx
 	start := func(test workspaceTest) <-chan nativeWorkspaceTestBuildResult {
-		return startNativeWorkspaceTestBuild(program, test, profile, sdkStorage, jobs > 1, prepare)
+		return startNativeWorkspaceTestBuild(program, test, native, sdkStorage, jobs > 1, prepare)
 	}
 	for index := range min(jobs, len(tests)) {
 		pending[index] = start(tests[index])
@@ -117,6 +126,9 @@ func runNativeWorkspaceTestsWith(
 		}
 		if result.code != ExitSuccess {
 			return nil, result.code
+		}
+		if ctx.Err() != nil {
+			return nil, buildFailure(stderr, ctx.Err())
 		}
 		outcome, err := execute(result.artifact, input.reader(), programArguments, timeout)
 		if err != nil {
@@ -154,7 +166,7 @@ type nativeWorkspaceTestBuildResult struct {
 	diagnostics []byte
 }
 
-func startNativeWorkspaceTestBuild(program mir.Program, test workspaceTest, profile cdriver.Profile, sdkStorage, asynchronous bool, prepare nativeWorkspaceTestPrepare) <-chan nativeWorkspaceTestBuildResult {
+func startNativeWorkspaceTestBuild(program mir.Program, test workspaceTest, native workspaceTargetOptions, sdkStorage, asynchronous bool, prepare nativeWorkspaceTestPrepare) <-chan nativeWorkspaceTestBuildResult {
 	done := make(chan nativeWorkspaceTestBuildResult, 1)
 	var diagnostics bytes.Buffer
 	testProgram, entry, err := nativeWorkspaceTestProgram(program, test.entry, sdkStorage)
@@ -163,7 +175,7 @@ func startNativeWorkspaceTestBuild(program mir.Program, test workspaceTest, prof
 		done <- nativeWorkspaceTestBuildResult{code: code, diagnostics: diagnostics.Bytes()}
 		return done
 	}
-	build, code := prepare(testProgram, entry, profile, &diagnostics)
+	build, code := prepare(testProgram, entry, native, &diagnostics)
 	if code != ExitSuccess {
 		done <- nativeWorkspaceTestBuildResult{code: code, diagnostics: diagnostics.Bytes()}
 		return done
@@ -180,12 +192,11 @@ func startNativeWorkspaceTestBuild(program mir.Program, test workspaceTest, prof
 	return done
 }
 
-func prepareNativeWorkspaceTest(program mir.Program, entry string, profile cdriver.Profile, sdkStorage bool, stderr io.Writer) (nativeWorkspaceTestBuild, int) {
-	id, err := cdriver.HostNativeTarget()
-	if err != nil {
+func prepareNativeWorkspaceTest(program mir.Program, entry string, native workspaceTargetOptions, sdkStorage bool, stderr io.Writer) (nativeWorkspaceTestBuild, int) {
+	if err := native.control.Context.Err(); err != nil {
 		return nil, buildFailure(stderr, err)
 	}
-	plan, code := prepareNativeProgram(program, entry, workspaceTargetOptions{targetID: id, profile: profile}, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, sdkStorage, stderr)
+	plan, code := prepareNativeProgram(program, entry, native, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, sdkStorage, stderr)
 	if code != ExitSuccess {
 		return nil, code
 	}

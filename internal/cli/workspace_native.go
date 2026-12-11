@@ -87,10 +87,7 @@ func runStableBuild(ctx context.Context, arguments []string, sourceRoot string, 
 func buildStableNative(ctx context.Context, options stableNativeOptions, sourceRoot string, stdout, stderr io.Writer) (_ string, exitCode int) {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
-	profileName := "development"
-	if options.release {
-		profileName = "release"
-	}
+	profileName := nativeProfileName(options.release)
 	stage := "prepare"
 	var buildErr error
 	var metrics *cdriver.NativeBuildMetrics
@@ -113,8 +110,7 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 			_ = report.write(stderr, started, metrics)
 		}()
 	}
-	options.control.Context = ctx
-	native, buildErr := stableNativeTargetOptions(options)
+	native, buildErr := stableNativeTargetOptions(ctx, options)
 	if buildErr != nil {
 		return "", buildFailure(stderr, buildErr)
 	}
@@ -164,16 +160,31 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	return output, ExitSuccess
 }
 
-func stableNativeTargetOptions(options stableNativeOptions) (workspaceTargetOptions, error) {
+func nativeProfileName(release bool) string {
+	if release {
+		return "release"
+	}
+	return "development"
+}
+
+func stableNativeTargetOptions(ctx context.Context, options stableNativeOptions) (workspaceTargetOptions, error) {
 	id, err := cdriver.HostNativeTarget()
 	if err != nil {
 		return workspaceTargetOptions{}, err
 	}
+	return options.forNativeTarget(ctx, id, ""), nil
+}
+
+func (options stableNativeOptions) forNativeTarget(ctx context.Context, id target.ID, compiler string) workspaceTargetOptions {
+	options.control.Context = ctx
 	profile := cdriver.LowProfile
 	if options.release {
 		profile = cdriver.OptimizedProfile
 	}
-	return workspaceTargetOptions{targetID: id, profile: profile, locked: options.locked, verifyNative: options.verifyNative, control: options.control}, nil
+	return workspaceTargetOptions{
+		targetID: id, compilerName: compiler, profile: profile, control: options.control,
+		locked: options.locked, verifyNative: options.verifyNative,
+	}
 }
 
 func runStableRun(ctx context.Context, arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -187,8 +198,7 @@ func runStableRun(ctx context.Context, arguments []string, sourceRoot string, st
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
-	options.control.Context = ctx
-	native, err := stableNativeTargetOptions(options)
+	native, err := stableNativeTargetOptions(ctx, options)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -324,10 +334,7 @@ func runWorkspaceBuild(arguments []string, sourceRoot string, stdout, stderr io.
 		return buildFailure(stderr, err)
 	}
 	if options.json {
-		profile := "development"
-		if options.profile == cdriver.OptimizedProfile {
-			profile = "release"
-		}
+		profile := nativeProfileName(options.profile == cdriver.OptimizedProfile)
 		if err := writeWorkspaceBuildReceipt(stdout, options.output, profile, compiled); err != nil {
 			return outputError(stderr)
 		}

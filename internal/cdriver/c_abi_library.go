@@ -29,7 +29,7 @@ func CABIArchiveName(id target.ID, stem string) (string, bool) {
 // BuildCABIArchive creates the static library for one native C ABI translation
 // unit. The caller owns publication of the archive and matching header.
 func BuildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary) (string, []byte, error) {
-	return buildCABIArchive(id, compiler, profile, library, "")
+	return NativeBuildControl{}.BuildCABIArchive(id, compiler, profile, library, "")
 }
 
 // BuildVerifiedCABIArchive compiles the report's assertions against the public
@@ -38,10 +38,15 @@ func BuildVerifiedCABIArchive(id target.ID, compiler string, profile Profile, li
 	if assertions == "" {
 		return "", nil, fmt.Errorf("verified C library requires interface assertions")
 	}
-	return buildCABIArchive(id, compiler, profile, library, assertions)
+	return NativeBuildControl{}.BuildCABIArchive(id, compiler, profile, library, assertions)
 }
 
-func buildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary, assertions string) (string, []byte, error) {
+// BuildCABIArchive applies the caller's native build control. Nonempty
+// assertions request the same index checks as BuildVerifiedCABIArchive.
+func (control NativeBuildControl) BuildCABIArchive(id target.ID, compiler string, profile Profile, library cbackend.CABILibrary, assertions string) (string, []byte, error) {
+	if err := control.validate(); err != nil {
+		return "", nil, err
+	}
 	if profile != LowProfile && profile != OptimizedProfile {
 		return "", nil, fmt.Errorf("unsupported C library profile %q", profile.Name)
 	}
@@ -78,7 +83,7 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		if err != nil {
 			return "", nil, fmt.Errorf("resolve Linux static librarian %s: %w", arName, err)
 		}
-		if err := runLinuxProjectCommand(tc.toolchain.Path, directory, commandTimeout,
+		if err := runNativeBuildStep(control, "compile", tc.toolchain.Path, directory, "exports.c",
 			"-std=c11", "-Wall", "-Wextra", "-Werror", profile.optimizationFlag, "-c", "exports.c", "-o", "exports.o"); err != nil {
 			return "", nil, fmt.Errorf("compile C library: %w", err)
 		}
@@ -89,7 +94,7 @@ func buildCABIArchive(id target.ID, compiler string, profile Profile, library cb
 		if err := inspectLinuxTargetELF(id, object, elf.ET_REL); err != nil {
 			return "", nil, err
 		}
-		if err := runLinuxProjectCommand(ar, directory, commandTimeout, "rcsD", name, "exports.o"); err != nil {
+		if err := runNativeBuildStep(control, "archive", ar, directory, name, "rcsD", name, "exports.o"); err != nil {
 			return "", nil, fmt.Errorf("archive C library: %w", err)
 		}
 		archive, err := readArtifact(filepath.Join(directory, name))

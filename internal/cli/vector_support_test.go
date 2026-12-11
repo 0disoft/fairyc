@@ -145,7 +145,7 @@ fn void a_traps() {
 		}
 		var stdout, stderr bytes.Buffer
 		options := stableTestOptions{native: true, release: release, json: true, locations: true, captureOutput: true, timeoutSeconds: 10}
-		code := runLoadedStableTest(workspace, "verified", options, root, strings.NewReader(""), &stdout, &stderr)
+		code := runLoadedStableTest(t.Context(), workspace, "verified", options, root, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitProgramTrap || stderr.Len() != 0 {
 			t.Fatalf("native tests: %d %s %s", code, &stdout, &stderr)
 		}

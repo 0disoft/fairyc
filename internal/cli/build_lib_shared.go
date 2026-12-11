@@ -2,7 +2,6 @@ package cli
 
 import (
 	"archive/zip"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,15 +27,15 @@ type cABISharedVerification struct {
 	Loader    cdriver.CABISharedLoader `json:"loader"`
 }
 
-func publishSharedLibrary(ctx context.Context, sourceRoot, output, lockState string, profile cdriver.Profile,
+func publishSharedLibrary(native workspaceTargetOptions, sourceRoot, output, lockState string,
 	library cbackend.CABILibrary, exports []cbackend.CABIExport, report cABILibraryMember, stdout, stderr io.Writer,
 ) int {
-	id := target.X8664LinuxGNU
+	id := native.targetID
 	assertions, err := cABIInterfaceAssertions(id, library, exports, report.data)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	image, loader, err := cdriver.BuildVerifiedCABISharedLibrary(profile, library, assertions, cdriver.NativeBuildControl{Context: ctx})
+	image, loader, err := cdriver.BuildVerifiedCABISharedLibrary(native.profile, library, assertions, native.control)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -61,7 +60,7 @@ func publishSharedLibrary(ctx context.Context, sourceRoot, output, lockState str
 		return buildFailure(stderr, err)
 	}
 	if err := publishBuildArtifactWithOptions(sourceRoot, output, bundle, false,
-		buildPublicationOptions{Mode: 0o644, Context: ctx}); err != nil {
+		buildPublicationOptions{Mode: 0o644, Context: native.control.Context}); err != nil {
 		return buildFailure(stderr, err)
 	}
 	if _, err := fmt.Fprintf(stdout, "built shared library: %s (%s, lock %s)\n", output, id, lockState); err != nil {

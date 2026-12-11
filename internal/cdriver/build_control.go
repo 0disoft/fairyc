@@ -79,7 +79,7 @@ func buildInterrupted(err error) bool {
 
 func runNativeBuildStep(control NativeBuildControl, stage, compiler, directory, input string, args ...string) error {
 	limit := control.CompileTimeout
-	if stage == "link" {
+	if stage == "link" || stage == "archive" {
 		limit = control.LinkTimeout
 	}
 	ctx, cancel := context.WithTimeout(control.context(), buildTimeout(limit, commandTimeout))
