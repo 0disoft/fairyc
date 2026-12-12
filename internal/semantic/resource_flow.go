@@ -104,12 +104,14 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 	owner := a.dropOwners[function]
 	for _, field := range owner.Fields {
 		count := a.consumedFields[field.Name]
-		if count == 0 || count == 1 && !a.observeFFI {
+		if count == 0 {
 			continue
 		}
 		flow := ffiFlow{a: a, receiver: receiver, field: field.Name}
 		status := flow.analyze(module, "cleanup", owner.Name+"."+field.Name, function.Body.Span, function.Body)
-		if count > 1 && (flow.duplicate || flow.unknown) {
+		if count == 1 && flow.repeatedCleanup {
+			a.addUnsupported(module.file.Path, function.Body.Span, "cleanup loop can consume "+owner.Name+"."+field.Name+" more than once")
+		} else if count > 1 && (flow.duplicate || flow.unknown) {
 			a.addUnsupported(module.file.Path, function.Body.Span, "multiple consuming sites for one cleanup field: "+status)
 		}
 	}

@@ -170,3 +170,39 @@ func TestSpecializedDependentFactories(t *testing.T) {
 		}
 	}
 }
+
+func TestFFICleanupLoopReentry(t *testing.T) {
+	const prefix = `module main;
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+ @ffi_owned(Result) unsafe extern C fn ptr mut void acquire();
+ unsafe extern C fn i32 flag();
+ resource Owner{ptr mut void h;cleanup{`
+	const suffix = `}}
+ fn i32 main(){let ptr mut void raw=unsafe{acquire()};let Owner item=Owner{.h=raw};return 0;}`
+	const consume = "unsafe{release(this.h);};"
+	for _, tc := range []struct {
+		name, body string
+		repeated   bool
+	}{
+		{"fallthrough", "for(var i32 i=0;i<2;i+=1){" + consume + "}", true},
+		{"continue", "while(unsafe{flag()}==0){" + consume + "continue;}", true},
+		{"nested", "while(unsafe{flag()}==0){while(unsafe{flag()}==0){" + consume + "break;}}", true},
+		{"break", "while(unsafe{flag()}==0){" + consume + "break;}", false},
+		{"after", "for(var i32 i=0;i<2;i+=1){continue;}" + consume, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := writeWorkspaceSessionFixture(t, prefix+tc.body+suffix)
+			want := ExitSuccess
+			if tc.repeated {
+				want = ExitSourceDiagnostics
+			}
+			if code, _, diag := runForTest([]string{"check"}, root); code != want || tc.repeated && !strings.Contains(diag, "cleanup loop can consume Owner.h more than once") {
+				t.Fatal(code, diag)
+			}
+			report := readOwnershipReview(t, root, want, "experimental", "atlas-ownership", "main", "--json")
+			if report.SourceVerified == tc.repeated {
+				t.Fatal(report)
+			}
+		})
+	}
+}

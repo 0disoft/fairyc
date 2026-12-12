@@ -31,26 +31,46 @@ func (f *ffiFlow) loop(e *ast.Expression, s ffiState) ffiState {
 		return s
 	}
 	cond := e.Children[0]
-	if f.expr(cond, s) != s {
+	body := f.expr(cond, s)
+	if body != s {
 		f.uncertain(cond.Span, s)
 	}
-	base, outer := f.routes(), f.header
-	f.header = s
-	f.branch(base, s, "then", cond.Span)
-	back := f.expr(e.Children[1], s)
+	base, outer, outerBreaks := f.routes(), f.header, f.breaks
+	f.header, f.breaks = s, 0
+	f.branch(base, body, "then", cond.Span)
+	back := f.expr(e.Children[1], body)
 	if back != 0 && back != s {
-		f.uncertain(e.Span, back)
+		f.backEdge(e.Span, back)
 	}
-	f.header = outer
+	// An inner break can still reach an outer back edge.
+	exit := s
+	if f.receiver != nil {
+		exit |= f.breaks | body
+	}
+	f.header, f.breaks = outer, outerBreaks
 	if f.proof != nil {
 		f.proof.routes = base
 	}
-	return s
+	return exit
+}
+
+// A single source call can run repeatedly. Only fallthrough and
+// continue re-enter the loop, never a break or return.
+func (f *ffiFlow) backEdge(at diagnostic.Span, s ffiState) {
+	if f.receiver != nil && f.header == pendingFFI && s&finishedFFI != 0 {
+		f.repeatedCleanup = true
+	}
+	f.uncertain(at, s)
 }
 
 func (f *ffiFlow) loopEdge(st *ast.Statement, s ffiState) {
 	if f.header != 0 {
-		if s != f.header {
+		if st.Kind == syntax.KindBreak {
+			f.breaks |= s
+		}
+		if s != f.header && st.Kind == syntax.KindContinue {
+			f.backEdge(st.Span, s)
+		} else if s != f.header {
 			f.uncertain(st.Span, s)
 		}
 		return

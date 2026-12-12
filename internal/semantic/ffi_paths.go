@@ -38,6 +38,8 @@ const (
 )
 
 type ffiFlow struct {
+	breaks                                   ffiState
+	repeatedCleanup                          bool
 	header                                   ffiState
 	proof                                    *ffiEvidence
 	a                                        *analyzer
