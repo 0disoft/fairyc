@@ -184,6 +184,7 @@ func (a *analyzer) indexAdoption(binding *ast.Binding, rest ast.Block) {
 }
 
 func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []hir.OwnershipMode) {
+	outputs := map[*symbol]bool{}
 	for i, mode := range modes {
 		if !mode.Acquires() {
 			continue
@@ -202,6 +203,12 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 		}
 		pair := a.adoption[call]
 		if raw != nil && pair.current != nil {
+			// A single later transfer cannot discharge two writes to the same slot.
+			if outputs[raw] {
+				a.addUnsupported(m.file.Path, call.Span, "owned FFI outputs require distinct bindings; repeated "+raw.name)
+				continue
+			}
+			outputs[raw] = true
 			flow := ffiFlow{a: a, raw: raw}
 			if mode == hir.OutOwnedSuccess && !pair.current.Mutable {
 				flow.status = a.bindingSymbols[pair.current]

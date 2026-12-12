@@ -103,3 +103,26 @@ func TestFFIReceiverPropagation(t *testing.T) {
 	}
 	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": prefix + consume + receiver + end}))
 }
+
+func TestFFIDistinctOwnedOutputs(t *testing.T) {
+	const source = `module main;
+ @ffi_out_owned(a) @ffi_out_owned(b)
+ unsafe extern C fn i32 create(ptr mut ptr mut void a,ptr mut ptr mut void b);
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+ fn i32 main(){
+ var ptr mut void first=null;
+ var ptr mut void second=null;
+ let i32 rc=unsafe{create(ref mut first as ptr mut ptr mut void,ref mut second as ptr mut ptr mut void)};
+ unsafe{release(first);release(second);};
+ return rc;
+ }`
+	for _, mode := range []string{"out_owned", "out_owned_success"} {
+		distinct := strings.Replace(source, "@ffi_out_owned(b)", "@ffi_"+mode+"(b)", 1)
+		assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": distinct}))
+		repeated := strings.NewReplacer("ref mut second", "ref mut first", "release(second);", "").Replace(distinct)
+		r := analyzeText(t, map[string]string{"main.fy": repeated})
+		if len(r.Unsupported) != 1 || !strings.Contains(r.Unsupported[0].Feature, "distinct bindings; repeated first") {
+			t.Fatalf("%s: %v %v", mode, r.Diagnostics, r.Unsupported)
+		}
+	}
+}
