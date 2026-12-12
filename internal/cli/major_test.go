@@ -2,10 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestMajorMigration(t *testing.T) {
@@ -42,5 +45,31 @@ func TestMajorMigration(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); !os.IsNotExist(err) {
 		t.Fatal("lock left behind")
+	}
+}
+
+func TestMigrationBackupPartialWriteAndRetry(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	interrupted := errors.New("interrupted backup")
+	input := io.MultiReader(strings.NewReader("[{"), iotest.ErrReader(interrupted))
+	if err := writeMigrationFile(root, migrationBackup, input, root.Link); !errors.Is(err, interrupted) {
+		t.Fatalf("write failure: %v", err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatalf("partial backup or staging file retained: %v %v", entries, err)
+	}
+	if err := writeMigrationFile(root, migrationBackup, strings.NewReader("[]"), root.Link); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeMigrationFile(root, migrationBackup, strings.NewReader("[{}]"), root.Link); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected conflict: %v", err)
+	}
+	if got, err := root.ReadFile(migrationBackup); err != nil || string(got) != "[]" {
+		t.Fatalf("backup overwritten: %s %v", got, err)
 	}
 }

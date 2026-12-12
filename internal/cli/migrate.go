@@ -90,12 +90,16 @@ func replaceMigrationFile(root *os.Root, name string, data []byte) error {
 	if data == nil {
 		return root.Remove(name)
 	}
+	return writeMigrationFile(root, name, bytes.NewReader(data), root.Rename)
+}
+
+func writeMigrationFile(root *os.Root, name string, src io.Reader, publish func(string, string) error) error {
 	f, tmp, err := durablefile.CreateTemporary(root, filepath.Dir(name))
 	if err != nil {
 		return err
 	}
 	defer root.Remove(tmp)
-	if _, err = f.Write(data); err == nil {
+	if _, err = io.Copy(f, src); err == nil {
 		err = f.Sync()
 	}
 	if closeErr := f.Close(); err == nil {
@@ -104,7 +108,7 @@ func replaceMigrationFile(root *os.Root, name string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	if err = root.Rename(tmp, name); err != nil {
+	if err = publish(tmp, name); err != nil {
 		return err
 	}
 	return durablefile.SyncDirectory(root, filepath.Dir(name))
@@ -211,22 +215,10 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 	if len(data) > 64<<20 {
 		return packageFailure(stderr, fmt.Errorf("migration backup too large"))
 	}
-	f, err := root.OpenFile(migrationBackup, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	if _, err = f.Write(data); err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		root.Remove(migrationBackup)
-		return packageFailure(stderr, err)
-	}
-	if err = durablefile.SyncDirectory(root, "."); err != nil {
-		return packageFailure(stderr, err)
+	// Link only a complete, closed snapshot. A failed or interrupted write
+	// must not occupy the exclusive backup name needed for the next attempt.
+	if err = writeMigrationFile(root, migrationBackup, bytes.NewReader(data), root.Link); err != nil {
+		return packageFailure(stderr, fmt.Errorf("publish migration backup: %w", err))
 	}
 	if err = publishMigration(root, edits, false); err != nil {
 		return packageFailure(stderr, fmt.Errorf("%w (backup retained for migrate --rollback)", err))
