@@ -117,13 +117,6 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 	if block == nil {
 		return true
 	}
-	var existing map[*symbol]struct{}
-	if scoped {
-		existing = make(map[*symbol]struct{}, len(environment))
-		for value := range environment {
-			existing[value] = struct{}{}
-		}
-	}
 	a.resourceScopes = append(a.resourceScopes, make(map[*symbol]struct{}))
 	scopeIndex := len(a.resourceScopes) - 1
 	defer func() { a.resourceScopes = a.resourceScopes[:scopeIndex] }()
@@ -194,10 +187,8 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		if reachable {
 			a.checkResourceEnvironmentEffects(environment, span(module.file.Path, block.Span), a.resourceScopes[scopeIndex])
 		}
-		for value := range environment {
-			if _, found := existing[value]; !found {
-				delete(environment, value)
-			}
+		for value := range a.resourceScopes[scopeIndex] {
+			delete(environment, value)
 		}
 	}
 	return reachable
@@ -206,10 +197,6 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 func (a *analyzer) resourceFor(module *moduleScope, loop *ast.ForLoop, environment resourceEnvironment) {
 	if loop == nil {
 		return
-	}
-	existing := make(map[*symbol]struct{}, len(environment))
-	for value := range environment {
-		existing[value] = struct{}{}
 	}
 	a.resourceScopes = append(a.resourceScopes, make(map[*symbol]struct{}))
 	scopeIndex := len(a.resourceScopes) - 1
@@ -237,10 +224,8 @@ func (a *analyzer) resourceFor(module *moduleScope, loop *ast.ForLoop, environme
 	}
 	a.resourceWhile(module, forAsWhile(loop), environment)
 	a.checkResourceEnvironmentEffects(environment, span(module.file.Path, loop.Span), a.resourceScopes[scopeIndex])
-	for value := range environment {
-		if _, found := existing[value]; !found {
-			delete(environment, value)
-		}
+	for value := range a.resourceScopes[scopeIndex] {
+		delete(environment, value)
 	}
 }
 
@@ -833,23 +818,27 @@ func (a *analyzer) checkResourceCleanupEffects(environment resourceEnvironment, 
 	compareDeclaration := func(left, right *symbol) int {
 		return compareSpan(span(left.source, left.declaration), span(right.source, right.declaration))
 	}
-	for value, state := range environment {
-		if state.state != ResourceLive || value == a.resourceCleanupExempt || rawSlot(value) {
-			continue
-		}
-		if only != nil {
-			if _, selected := only[value]; !selected {
-				continue
-			}
+	collect := func(value *symbol, state ResourceState) {
+		if state != ResourceLive || value == a.resourceCleanupExempt || rawSlot(value) {
+			return
 		}
 		if i, found := firstByType[value.typ]; found {
 			if compareDeclaration(value, values[i]) < 0 {
 				values[i] = value
 			}
-			continue
+			return
 		}
 		firstByType[value.typ] = len(values)
 		values = append(values, value)
+	}
+	if only != nil {
+		for value := range only {
+			collect(value, environment[value].state)
+		}
+	} else {
+		for value, state := range environment {
+			collect(value, state.state)
+		}
 	}
 	slices.SortFunc(values, compareDeclaration)
 	seen := make(map[*symbol]struct{})
