@@ -188,3 +188,24 @@ func TestHoverTypeExactSpanRange(t *testing.T) {
 		t.Fatalf("missing package: %s", got)
 	}
 }
+
+func TestOwnershipHoverIncludesBothEndsOfFileRange(t *testing.T) {
+	key := sourceKey{Package: 2, Path: "main.fy"}
+	a := analysis{clean: true, files: map[sourceKey]sourceView{key: {Path: "main.fy", Text: []byte("a\nb\nc\n")}}}
+	for pkg := range 4 {
+		decl := hir.Span{Package: hir.PackageID(pkg), Source: key.Path, EndByte: 1}
+		for i, action := range []string{"acquire", "borrow", "move"} {
+			at := decl
+			at.StartByte = 2 * i
+			at.EndByte = at.StartByte + 1
+			a.result.ownership = append(a.result.ownership, semantic.OwnershipUse{Declaration: decl, At: at, State: semantic.ResourceLive, Name: "x", Action: action})
+		}
+	}
+	for index, action := range []string{"acquire", "borrow", "move"} {
+		offset := index * 2
+		at, detail := a.ownershipAt("main.fy", offset)
+		if at.Package != key.Package || at.StartByte != offset || detail != "Ownership: x Live | "+action+"\nacquire main.fy:1\nborrow main.fy:2\nmove main.fy:3" {
+			t.Fatal(at, detail)
+		}
+	}
+}

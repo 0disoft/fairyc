@@ -169,7 +169,11 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 	if f.State == "" {
 		return f.At, f.Action
 	}
-	trace := semantic.OwnershipTrace(a.files[key].Text, facts, f.Declaration, 16)
+	// Ownership events are local to a binding's source file. The hit at
+	// i splits the ordered facts into two monotonic boundary searches.
+	first := sort.Search(i, func(j int) bool { return spanSourceKey(facts[j].At) == key })
+	end := i + sort.Search(len(facts)-i, func(j int) bool { return spanSourceKey(facts[i+j].At) != key })
+	trace := semantic.OwnershipTrace(a.files[key].Text, facts[first:end], f.Declaration, 16)
 	text := "Ownership: " + f.Name + " " + string(f.State)
 	if !a.clean {
 		for _, diag := range a.result.Diagnostics {
