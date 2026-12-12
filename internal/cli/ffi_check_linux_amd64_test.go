@@ -78,7 +78,23 @@ func TestFFICheckRejectsUnreviewedInput(t *testing.T) {
 	if code, out, diag := runForTest(args, root); code != ExitPackageFailure || out != "" || !strings.Contains(diag, "reviewed pointer ownership") {
 		t.Fatal(code, out, diag)
 	}
+	// Keep this probe free of conditional cleanup: unchecked ownership must
+	// independently make an otherwise matching signature fail strict review.
+	reportArgs := append(args, "--ownership-report")
+	strictArgs := append(reportArgs, "--strict")
+	code, report, diag := runForTest(reportArgs, root)
+	if code != ExitSuccess || diag != "" || !strings.Contains(report, "signatures matched: main (1 declarations)") ||
+		!strings.Contains(report, "contract external @ffi_unchecked main.fy@") {
+		t.Fatal(code, report, diag)
+	}
+	if code, out, diag := runForTest(strictArgs, root); code != ExitPackageFailure || out != report || !strings.Contains(diag, "FFI ownership review incomplete") {
+		t.Fatal(code, out, diag)
+	}
 	writeWorkspaceFile(t, root, "src/main.fy", workspaceSessionRootSource+"\n@ffi_borrow(handle) unsafe extern C fn i32 external(ptr mut void handle);")
+	if code, out, diag := runForTest(strictArgs, root); code != ExitSuccess || diag != "" ||
+		!strings.Contains(out, "contract external @ffi_borrow(handle)") || strings.Contains(out, "@ffi_unchecked") {
+		t.Fatal(code, out, diag)
+	}
 	writeWorkspaceFile(t, root, "api.h", "#include \"types.h\"\nstatus_t external(void *handle);")
 	writeWorkspaceFile(t, root, "types.h", "#include <stdint.h>\ntypedef int32_t status_t;")
 	if code, _, diag := runForTest(args, root); code != 0 {
