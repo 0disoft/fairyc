@@ -261,6 +261,7 @@ type Literal struct {
 
 // Expression is a structural AST expression used before name resolution and typing.
 type Expression struct {
+	Assembly      *Assembly           `json:",omitempty"`
 	ClosureValue  *ClosureValue       `json:"-"`
 	Closure       *Closure            `json:",omitempty"`
 	CallLabels    *CallArgumentLabels `json:",omitempty"`
@@ -686,6 +687,8 @@ func lowerStatement(tree *syntax.Tree, node syntax.Node) Statement {
 	case syntax.KindBinding:
 		binding := lowerBinding(tree, node)
 		statement.Binding = &binding
+	case syntax.KindAsm:
+		return lowerAssembly(tree, node)
 	case syntax.KindAssignment:
 		statement.Operator = node.Text
 		if statement.Operator == "" {

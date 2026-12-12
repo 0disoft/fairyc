@@ -159,6 +159,7 @@ Borrowed byte slice operations and unsafe memory intrinsics follow [ADR 0599](..
 Unaligned access, byte swaps and checked endian reads follow [ADR 0600](../adr/0600-unaligned-memory-and-endian-reads.md).
 Unsafe volatile access, MMIO and compiler barriers follow [ADR 0601](../adr/0601-volatile-and-mmio.md).
 Mutable dependent children and allocator-owned buffers and vectors follow [ADR 0602](../adr/0602-allocator-owned-storage.md).
+Native Linux x86-64 inline assembly follows [ADR 0604](../adr/0604-inline-assembly.md).
 SIMD types, safe lane operations and unsafe 16-byte memory transfers follow [ADR 0603](../adr/0603-simd-intrinsics.md).
 The programmer owns pointer validity and aliasing as specified by [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 

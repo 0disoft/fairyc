@@ -125,6 +125,8 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 		actual = hir.TypeVoid
 	case syntax.KindPropagate:
 		actual = c.checkPropagate(expression, result)
+	case syntax.KindAsm:
+		actual = c.checkAssembly(expression, result, expected)
 	case syntax.KindUnsafe:
 		actual = c.checkUnsafe(expression, result, expected)
 	default:

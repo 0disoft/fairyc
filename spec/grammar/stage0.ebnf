@@ -137,9 +137,17 @@ statement = binding_stmt
           | for_stmt
           | break_stmt
           | continue_stmt
+          | asm_stmt
           | region_stmt
           | expression_stmt
           ;
+
+(* Contextual statement prefix. ADR 0604 defines templates and effects. *)
+asm_stmt = "asm" "{" "target" IDENT ";" "instruction" string_literal ";"
+           asm_clause* "}" ";"? ;
+asm_clause = ("in" | "out" | "inout") "reg" IDENT ";"
+           | "clobber" IDENT ";"
+           | "memory" IDENT ";" ;
 
 binding_stmt = binding_kind (IDENT | type IDENT) "=" expression ";" ;
 binding_kind = "let" | "var" ;

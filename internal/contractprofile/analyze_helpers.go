@@ -209,6 +209,8 @@ func anyFloatType(values []hir.Type) bool {
 
 func rawPointerOperation(operation mir.Operation) bool {
 	switch operation.Kind {
+	case mir.OperationAssembly:
+		return true
 	case mir.OperationMemory:
 		_, _, safe := hir.TypedMemorySignature(operation.Operator, operation.OwnerType)
 		return !safe

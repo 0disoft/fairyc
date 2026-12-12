@@ -6,6 +6,15 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 	var provenanceDetail string
 	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
+	case OperationAssembly:
+		types := make([]hir.Type, len(operation.Operands))
+		for i, vv := range operation.Operands {
+			types[i] = fieldStoreOperandType(vv, v.storeTypes)
+		}
+		if !ValidAssembly(operation, types) {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid assembly contract"})
+		}
+		provenanceDetail = "assembly lacks matching unsafe provenance"
 	case OperationMemory:
 		types := make([]hir.Type, len(operation.Operands))
 		for i, arg := range operation.Operands {

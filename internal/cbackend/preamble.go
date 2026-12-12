@@ -35,6 +35,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		}
 	}
 	output.WriteString("#include <stdint.h>\n")
+	if _, asm := e.analysis.features["inline-assembly"]; asm {
+		output.WriteString("#if !defined(__linux__) || !defined(__x86_64__) || defined(__ILP32__) || (!defined(__GNUC__) && !defined(__clang__))\n#error \"Fairy inline assembly requires Linux x86-64 GCC or Clang\"\n#endif\n")
+	}
 	_, usesF32 := e.analysis.features["fairy-f32-transport"]
 	_, usesF64 := e.analysis.features["fairy-f64-transport"]
 	if usesF32 || usesF64 {

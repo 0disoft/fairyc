@@ -1035,3 +1035,10 @@ The optional native `std::allocator` callback table and ownership requirements f
 ## SIMD values
 
 The 128-bit values in [ADR 0603](../adr/0603-simd-intrinsics.md) use a private native representation. No public C vector calling convention is defined.
+
+## Inline assembly
+
+[ADR 0604](../adr/0604-inline-assembly.md) uses GNU extended assembly on
+x86_64-linux-gnu. The compiler allocates general registers and respects
+declared clobbers. The supported instructions introduce no new calling
+convention, stack changes, function calls or exported symbols.

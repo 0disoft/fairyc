@@ -388,6 +388,8 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 				locals[operation.DestinationLocal] = value
 			case mir.OperationCCallback:
 				return callCompletion{}, capabilityErrorKind("bounded-c-callback", "C callback in %q requires a native backend", function.Name)
+			case mir.OperationAssembly:
+				return callCompletion{}, capabilityErrorKind("inline-assembly", "inline assembly requires a native x86-64 Linux backend")
 			case mir.OperationMemory:
 				if err := r.executeMemory(locals, operation); err != nil {
 					return callCompletion{}, err

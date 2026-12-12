@@ -89,6 +89,12 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 				if err := e.inspectResourceDischarge(functionIndex, *operation); err != nil {
 					return err
 				}
+			case mir.OperationAssembly:
+				if err := e.inspectAssembly(functionIndex, *operation); err != nil {
+					return err
+				}
+				allowedUnsafeEntities[operation.Entity] = struct{}{}
+				e.features["inline-assembly"] = struct{}{}
 			case mir.OperationMemory:
 				if err := e.inspectMemory(functionIndex, *operation); err != nil {
 					return err

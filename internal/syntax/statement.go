@@ -18,6 +18,10 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 	p.expect("{")
 	children := make([]NodeID, 0, 8)
 	for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
+		if !p.isPreviousRevision() && p.at("asm") && p.peekText(1) == "{" && p.peekText(2) == "target" {
+			children = append(children, p.parseAssembly())
+			continue
+		}
 		switch p.currentText() {
 		case "let", "var":
 			children = append(children, p.parseBinding())

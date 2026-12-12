@@ -64,6 +64,8 @@ const (
 	KindSpecialize     Kind = "specialize"
 	KindBlock          Kind = "block"
 	KindBinding        Kind = "binding"
+	KindAsm            Kind = "assembly"
+	KindAsmClause      Kind = "assembly-clause"
 	KindAssignment     Kind = "assignment"
 	KindAssert         Kind = "assert"
 	KindDefer          Kind = "defer"
