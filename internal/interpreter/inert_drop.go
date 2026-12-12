@@ -11,7 +11,7 @@ func (r *executionState) inertDropValue(value runtimeValue, depth int) (bool, er
 		return false, nil
 	}
 	switch value.kind {
-	case valueI64, valueI32, valueU8, valueU32, valueUSize, valueNull:
+	case valueI64, valueI32, valueU8, valueU32, valueUSize, valueNull, valueSIMD:
 		return true, nil
 	case valueStruct:
 		if value.structure() == nil || value.structure().definition == nil {

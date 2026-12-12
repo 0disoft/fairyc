@@ -488,6 +488,9 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 }
 
 func (e *analysisBuilder) recordCValueTypeRequirements(value hir.Type) {
+	if hir.IsSIMD(value) {
+		e.features["simd128"] = struct{}{}
+	}
 	if hir.IsClosureI32(value) {
 		e.features["copied-closure-value"] = struct{}{}
 	}

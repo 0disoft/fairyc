@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
 const (
+	SIMDMIRVersion      = "fairyc-mir-simd/1"
 	VolatileMIRVersion  = "fairyc-mir-volatile/1"
 	UnalignedMIRVersion = "fairyc-mir-unaligned/1"
 	MemoryMIRVersion    = "fairyc-mir-memory/1"
@@ -38,7 +40,7 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
-	unaligned := false
+	volatile, unaligned := false, false
 	raw, arithmetic, address, cast, memory := false, false, false, false, false
 	for _, fn := range program.Functions {
 		for _, block := range fn.Blocks {
@@ -52,11 +54,14 @@ func programMIRVersion(program mir.Program) string {
 				case mir.OperationPointerCast:
 					cast = true
 				case mir.OperationMemory:
+					if hir.IsSIMD(block.Operations[i].OwnerType) {
+						return SIMDMIRVersion
+					}
 					switch block.Operations[i].Operator {
 					case "read_unaligned", "write_unaligned", "byte_swap", "bytes::read_u32_le", "bytes::read_u32_be":
 						unaligned = true
 					case "volatile_read", "volatile_write", "compiler_barrier":
-						return VolatileMIRVersion
+						volatile = true
 					}
 					memory = true
 				case mir.OperationRawLoad, mir.OperationRawStore:
@@ -64,6 +69,9 @@ func programMIRVersion(program mir.Program) string {
 				}
 			}
 		}
+	}
+	if volatile {
+		return VolatileMIRVersion
 	}
 	if unaligned {
 		return UnalignedMIRVersion

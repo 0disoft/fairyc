@@ -65,6 +65,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		output.WriteString("#include <string.h>\n")
 	}
 	output.WriteByte('\n')
+	if _, ok := e.analysis.features["simd128"]; ok {
+		output.WriteString(simdPreamble)
+	}
 	e.emitClosureValueType(output)
 	if err := e.emitCallbackType(output); err != nil {
 		return err

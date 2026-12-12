@@ -24,6 +24,15 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 }
 
 func MemoryArgument(name string, index int, expected, actual Type) bool {
+	if index == 0 {
+		switch name {
+		case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned":
+			elem, mut, raw := RawPointerElement(actual)
+			want, write, _ := RawPointerElement(expected)
+			unaligned := name == "simd::load_unaligned" || name == "simd::store_unaligned"
+			return raw && (!write || mut) && (elem == want || unaligned && elem == TypeU8)
+		}
+	}
 	if name == "volatile_read" && index == 0 {
 		elem, _, raw := RawPointerElement(actual)
 		return raw && RawPointer(elem, false) == expected
@@ -46,6 +55,9 @@ func TypedMemoryBuiltin(name string) bool {
 func TypedMemorySignature(name string, scalar Type) ([]Type, Type, bool) {
 	if scalar == (Type{}) {
 		return MemorySignature(name)
+	}
+	if IsSIMD(scalar) {
+		return simdSignature(name, scalar)
 	}
 	if CheckedArithmeticType(scalar) {
 		switch name {

@@ -150,7 +150,7 @@ const (
 )
 
 func (a *analyzer) inertCopyable(value hir.Type, state map[hir.Type]uint8) (copyable bool) {
-	if hir.IsCScalar(value) || hir.IsFloatScalar(value) || hir.IsIntegerTransportScalar(value) {
+	if hir.IsSIMD(value) || hir.IsCScalar(value) || hir.IsFloatScalar(value) || hir.IsIntegerTransportScalar(value) {
 		return true
 	}
 	switch value {
@@ -473,6 +473,8 @@ func (a *analyzer) canonicalNamedType(module *moduleScope, reference ast.TypeRef
 		return hir.TypeI32, true
 	case "i64":
 		return hir.TypeI64, true
+	case "u8x16", "i32x4", "u32x4":
+		return hir.ParseType(reference.Path), true
 	case "u32":
 		return hir.TypeU32, true
 	case "usize":

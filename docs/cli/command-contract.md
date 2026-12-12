@@ -1051,7 +1051,8 @@ Unsafe `ptr_to_addr`, `ptr_from_addr` and `ptr_with_addr` follow [ADR 0597](../a
 Unsafe `ptr_cast<T>` between integer and void pointers follows [ADR 0598](../adr/0598-native-pointer-casts.md).
 Borrowed byte slice operations and unsafe memory intrinsics follow [ADR 0599](../adr/0599-memory-intrinsics.md).
 Unaligned access, byte swaps and checked endian reads follow [ADR 0600](../adr/0600-unaligned-memory-and-endian-reads.md).
-Unsafe volatile access, MMIO and compiler barriers follow [ADR 0601](../adr/0601-volatile-and-mmio.md). Nested
+Unsafe volatile access, MMIO and compiler barriers follow [ADR 0601](../adr/0601-volatile-and-mmio.md).
+Native SIMD selection and the interpreter subset follow [ADR 0603](../adr/0603-simd-intrinsics.md). Nested
 tags, empty or non-`i32` resources, partial
 initialization, user drop effects, Region, retained safe borrows, unsupported raw access,
 arbitrary casts, by-value aggregate parameters, complete runtime, and general standard-library lowering fail with the provisional capability

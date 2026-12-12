@@ -23,6 +23,7 @@ const (
 	valueVoid
 	valueRegion
 	valueClosure
+	valueSIMD
 )
 
 type structState struct {

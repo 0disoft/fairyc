@@ -24,6 +24,9 @@ func registerAccess(name string) (string, hir.Type) {
 }
 
 func memoryBuiltin(name string, module *moduleScope) bool {
+	if op, _ := simdBuiltin(name, module); op != "" {
+		return true
+	}
 	if op, _ := registerAccess(name); op != "" {
 		return module.imports["mmio"] == nil && module.functions[name] == nil
 	}

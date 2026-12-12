@@ -1031,3 +1031,7 @@ These sources constrain target profiles; they do not define Fairy C source seman
 ## Allocator callbacks
 
 The optional native `std::allocator` callback table and ownership requirements follow [ADR 0602](../adr/0602-allocator-owned-storage.md).
+
+## SIMD values
+
+The 128-bit values in [ADR 0603](../adr/0603-simd-intrinsics.md) use a private native representation. No public C vector calling convention is defined.

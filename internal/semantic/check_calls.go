@@ -35,6 +35,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
 		if memoryBuiltin(calleeExpression.Text, c.module) && c.analyzer.resolved[calleeExpression] == nil {
 			name := calleeExpression.Text
+			if op, v := simdBuiltin(name, c.module); op != "" {
+				return c.checkSIMD(expression, result, op, v)
+			}
 			if op, _ := registerAccess(name); op != "" || hir.TypedMemoryBuiltin(name) {
 				return c.checkTypedMemory(expression, result, name)
 			}

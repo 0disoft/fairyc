@@ -20,6 +20,9 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 	if !mir.ValidMemory(op, types) {
 		return fmt.Errorf("invalid memory intrinsic")
 	}
+	if hir.IsSIMD(op.OwnerType) {
+		e.features["simd128"] = struct{}{}
+	}
 	switch op.Operator {
 	case "compiler_barrier":
 		e.features["compiler-barrier"] = struct{}{}
@@ -46,6 +49,9 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
 			return err
 		}
 		args[i] = s
+	}
+	if hir.IsSIMD(op.OwnerType) {
+		return emitSIMD(out, op, args)
 	}
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)

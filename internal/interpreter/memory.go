@@ -11,6 +11,9 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 	if _, _, safe := hir.TypedMemorySignature(op.Operator, op.OwnerType); !safe {
 		return capabilityErrorKind("raw-address", "%s requires a native backend", op.Operator)
 	}
+	if hir.IsSIMD(op.OwnerType) {
+		return executeSIMD(locals, op)
+	}
 	if op.Operator == "byte_swap" {
 		value, err := evaluateOne(locals, op.Operands)
 		if err != nil {
