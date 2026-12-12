@@ -247,3 +247,48 @@ func TestSignedPackageBundleV2(t *testing.T) {
 		})
 	}
 }
+
+// Both native locks must exist before either export. Otherwise a missing
+// lock masks the signed profile comparison during verification.
+func TestSignedPackageBundleV2ProfileMatrix(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	prepareNativeProfile(t, root)
+	prepareNativeProfile(t, root, "--release")
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trust := fmt.Sprintf(`{"schema":"fairyc.package-bundle-trust/v1","keys":[{"id":"profiles","publicKey":"%x","revoked":false,"packages":["example.session.app","example.session.answer"]}]}`, pub)
+	writeWorkspaceFile(t, root, "trust.json", trust)
+	profiles := []struct {
+		name  string
+		flags []string
+	}{{"development", nil}, {"release", []string{"--release"}}}
+	for _, from := range profiles {
+		code, data, diag := runForTest(append([]string{"package-bundle", "export", "--v2"}, from.flags...), root)
+		var bundle bundleV2
+		if code != 0 || diag != "" || json.Unmarshal([]byte(data), &bundle) != nil || bundle.Profile != from.name {
+			t.Fatalf("export %s: %d %s", from.name, code, diag)
+		}
+		file := from.name + ".json"
+		writeWorkspaceFile(t, root, file, data)
+		writeWorkspaceFile(t, root, file+".sig", string(ed25519.Sign(priv, []byte(data))))
+		for _, to := range profiles {
+			t.Run(from.name+"-to-"+to.name, func(t *testing.T) {
+				args := append([]string{"package-bundle", "verify", file, "--trust", "trust.json"}, to.flags...)
+				code, out, diag := runForTest(args, root)
+				if from.name != to.name {
+					if code != ExitPackageFailure || out != "" || !strings.Contains(diag, "bundle compiler, root, target or profile mismatch") {
+						t.Fatalf("wrong rejection: %d %s %s", code, out, diag)
+					}
+					return
+				}
+				var report bundleReport
+				if code != 0 || diag != "" || json.Unmarshal([]byte(out), &report) != nil || report.Profile != from.name || report.Native != bundle.Native || report.Lock != bundle.Lock || report.ProducerLock != report.Lock || report.ProducerNative != report.Native {
+					t.Fatalf("matching profile: %d %s %s", code, out, diag)
+				}
+			})
+		}
+	}
+}
