@@ -24,3 +24,26 @@ func TestResourceFieldMoveThroughProjection(t *testing.T) {
 	}
 	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": prefix + "let n=(o.sub).inner.n;}"}))
 }
+
+func TestResourceFlowEnumArmCount(t *testing.T) {
+	const prefix = `module main;
+ resource R {cleanup{}}
+ fn void take(R value){}
+ enum One {Only;}
+ enum Three {A;B;C;}
+ fn void test(One one,Three three,R r){`
+	for _, tc := range []struct{ body, code string }{
+		{"switch(one){case .Only:{take(r);}};take(r);", "E1101"},
+		{"switch(three){case .A:{}case .B:{}case .C:{take(r);take(r);}};", "E1101"},
+		{"switch(three){case .A:{take(r);}case .B:{}case .C:{}};", "E1104"},
+		{"switch(three){case .A:{take(r);return;}case .B:{}case .C:{}};take(r);", ""},
+		{"switch(three){case .A:{take(r);}case .B:{take(r);}case .C:{take(r);}};take(r);", "E1101"},
+	} {
+		r := analyzeText(t, map[string]string{"main.fy": prefix + tc.body + "}"})
+		if tc.code == "" {
+			assertCleanTypeResult(t, r)
+		} else if !hasDiagnosticCode(r, tc.code) {
+			t.Fatalf("%s: %+v %+v", tc.body, r.Diagnostics, r.Unsupported)
+		}
+	}
+}

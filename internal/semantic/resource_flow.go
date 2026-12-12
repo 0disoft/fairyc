@@ -488,7 +488,7 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 }
 
 func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression, environment resourceEnvironment, mode resourceUse) bool {
-	if len(expression.Children) != 3 {
+	if len(expression.Children) < 2 {
 		return true
 	}
 	scrutinee := expression.Children[0]
@@ -498,7 +498,7 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 	}
 	a.resourceExpression(module, scrutinee, environment, scrutineeMode)
 	baseline := cloneResourceEnvironment(environment)
-	branches := make([]resourceBranch, 0, 2)
+	branches := make([]resourceBranch, 0, len(expression.Children)-1)
 	for _, arm := range expression.Children[1:] {
 		branch := cloneResourceEnvironment(baseline)
 		var binding *symbol
