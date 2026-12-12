@@ -501,41 +501,40 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 	branches := make([]resourceBranch, 0, len(expression.Children)-1)
 	for _, arm := range expression.Children[1:] {
 		branch := cloneResourceEnvironment(baseline)
-		var binding *symbol
-		if arm != nil && arm.Kind == syntax.KindPattern && len(arm.Children) == 2 {
-			pattern := arm.Children[0]
-			if pattern != nil && pattern.Kind == syntax.KindPattern && len(pattern.Children) == 2 {
-				binding = a.resolved[pattern.Children[1]]
-				if binding != nil && a.isResource(binding.typ) {
-					branch[binding] = resourceValueState{
-						state:       ResourceLive,
-						declaration: span(binding.source, binding.declaration),
-					}
-				}
-			}
-			// A match payload lives until its arm exits. Loop exits inside the
-			// arm must include it, while exits from a nested loop retain it.
-			patternScope := len(a.resourceScopes) - 1
-			if binding != nil && a.isResource(binding.typ) && patternScope >= 0 {
-				a.resourceScopes[patternScope][binding] = struct{}{}
-			}
-			reachable := a.resourceExpression(module, arm.Children[1], branch, mode)
-			if binding != nil {
-				if patternScope >= 0 {
-					delete(a.resourceScopes[patternScope], binding)
-				}
-				if reachable {
-					a.checkResourceEnvironmentEffects(branch, span(module.file.Path, arm.Span), map[*symbol]struct{}{binding: {}})
-				}
-				delete(branch, binding)
-			}
-			branches = append(branches, resourceBranch{environment: branch, reachable: reachable})
+		if arm == nil || arm.Kind != syntax.KindPattern || len(arm.Children) != 2 {
+			branches = append(branches, resourceBranch{environment: branch, reachable: true})
 			continue
 		}
-		if binding != nil {
+		// Option and Result bind a single payload. Enum patterns can
+		// introduce multiple named fields, each with its own consumption state.
+		var bindings []*symbol
+		patternScope := len(a.resourceScopes) - 1
+		pattern := arm.Children[0]
+		if pattern != nil && pattern.Kind == syntax.KindPattern && len(pattern.Children) > 1 {
+			for _, node := range pattern.Children[1:] {
+				binding := a.resolved[node]
+				if binding == nil || (!rawSlot(binding) && !a.isResource(binding.typ)) {
+					continue
+				}
+				bindings = append(bindings, binding)
+				branch[binding] = resourceValueState{state: ResourceLive, declaration: span(binding.source, binding.declaration)}
+				// Loop exits inside this arm leave its payload scope.
+				if patternScope >= 0 {
+					a.resourceScopes[patternScope][binding] = struct{}{}
+				}
+			}
+		}
+		reachable := a.resourceExpression(module, arm.Children[1], branch, mode)
+		for _, binding := range bindings {
+			if patternScope >= 0 {
+				delete(a.resourceScopes[patternScope], binding)
+			}
+			if reachable && a.isResource(binding.typ) {
+				a.checkResourceEnvironmentEffects(branch, span(module.file.Path, arm.Span), map[*symbol]struct{}{binding: {}})
+			}
 			delete(branch, binding)
 		}
-		branches = append(branches, resourceBranch{environment: branch, reachable: true})
+		branches = append(branches, resourceBranch{environment: branch, reachable: reachable})
 	}
 	return a.mergeResourceBranches(span(module.file.Path, expression.Span), environment, baseline, branches)
 }

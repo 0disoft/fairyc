@@ -47,3 +47,28 @@ func TestResourceFlowEnumArmCount(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceFlowRawPointerPattern(t *testing.T) {
+	const prefix = `module main;
+ @ffi_consume(p) unsafe extern C fn void release(ptr mut void p);
+ enum Msg {Ready; Data {ptr mut void first; ptr mut void second;};}
+ fn void test(Option<ptr mut void> opt,Result<ptr mut void,i32> res,Msg msg){`
+	for _, body := range []string{
+		"switch(opt){case .some(h):{unsafe{release(h);release(h);};}case .none:{}};",
+		"switch(res){case .ok(h):{unsafe{release(h);release(h);};}case .err(n):{}};",
+		"switch(msg){case .Ready:{}case .Data{.first=x,.second=h}:{unsafe{release(x);release(h);release(h);};}};",
+	} {
+		text := prefix + body + "}"
+		if !strings.Contains(body, "switch(res)") {
+			text = strings.Replace(text, "res,Msg msg){", "res,Msg msg){discard res;", 1)
+		}
+		r := analyzeText(t, map[string]string{"main.fy": text})
+		if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != "E1101" || len(r.Diagnostics[0].Related) != 2 {
+			t.Fatalf("%s: %+v %+v", body, r.Diagnostics, r.Unsupported)
+		}
+		start := strings.LastIndex(text, "release(h)") + len("release(")
+		assertSpan(t, r.Diagnostics[0].Primary, "main.fy", start, start+1)
+		valid := strings.Replace(text, "release(h);release(h);", "release(h);", 1)
+		assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": valid}))
+	}
+}
