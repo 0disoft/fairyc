@@ -20,7 +20,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		len(previous.files) != len(a.files) || !maps.Equal(previous.imports, a.imports) {
 		return editorSemanticFacts{}, false
 	}
-	var edited []workspacecompiler.EditorSource
+	var edited []workspacecompiler.ModuleSource
 	for key, file := range a.files {
 		if ctx.Err() != nil {
 			return editorSemanticFacts{}, false
@@ -36,7 +36,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 			a.moduleFallback = "declaration_changed"
 			return editorSemanticFacts{}, false
 		}
-		edited = append(edited, workspacecompiler.EditorSource{Package: key.Package, Path: key.Path})
+		edited = append(edited, workspacecompiler.ModuleSource{Package: key.Package, Path: key.Path})
 	}
 	if len(edited) == 0 {
 		a.moduleFallback = "unchanged"
@@ -74,8 +74,9 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	// category on its own so cursor tie-breaking keeps the original order.
 	paths := old.Resolutions[:len(old.Resolutions)-len(old.SelectorResolutions)]
 	return editorSemanticFacts{
-		verified:                  true,
-		RequiresGenericProvenance: fresh.RequiresGenericProvenance,
+		verified: true,
+		// A body-only edit cannot remove generic declarations in reused files.
+		RequiresGenericProvenance: old.RequiresGenericProvenance || fresh.RequiresGenericProvenance,
 		Resolutions:               replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
 		SelectorResolutions:       replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
 		ownership:                 replaceEditorFileFacts(old.ownership, fresh.ownership, ordered, func(f semantic.OwnershipUse) sourceKey { return spanSourceKey(f.At) }),

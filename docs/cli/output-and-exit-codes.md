@@ -91,6 +91,9 @@ invocations emit no report.
   can still require full lowering if reassembly fails. Optional
   `packages.modules_reused` counts modules reused within package misses,
   excluding modules already covered by whole package hits.
+  With [mixed module reuse](../adr/0591-module-impact-and-editor-reuse.md),
+  a partial hit can report zero stored packages until a snapshot is requested
+  again. Only complete package publications contribute to `stored`.
   Optional `packages.specializations` maps concrete generic function IDs
   to `reused` or `lowered` after verification. The corresponding counts
   `specializations_reused` and `specializations_lowered` include whole

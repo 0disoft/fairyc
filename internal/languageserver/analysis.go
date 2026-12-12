@@ -51,7 +51,7 @@ type diagnosticRelatedInfo struct {
 	Message  string   `json:"message"`
 }
 type analysis struct {
-	moduleGraph     *workspacecompiler.EditorModuleGraph
+	moduleGraph     *workspacecompiler.ModuleGraph
 	moduleFallback  string
 	result          editorSemanticFacts
 	files           map[sourceKey]sourceView

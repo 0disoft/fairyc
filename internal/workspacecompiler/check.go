@@ -158,10 +158,17 @@ func fileHasGenericAggregates(file semantic.File) bool {
 
 func hasGenericDeclarations(input semantic.PackageInput) bool {
 	for _, file := range input.Files {
-		for _, function := range file.Module.Functions {
-			if len(function.TypeParameters) != 0 {
-				return true
-			}
+		if fileHasGenericFunctions(file) {
+			return true
+		}
+	}
+	return false
+}
+
+func fileHasGenericFunctions(file semantic.File) bool {
+	for _, function := range file.Module.Functions {
+		if len(function.TypeParameters) != 0 {
+			return true
 		}
 	}
 	return false

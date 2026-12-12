@@ -28,7 +28,7 @@ func (policy *PersistentConfiguration) deferredBuildIdentity(encode func(string)
 
 // Independent immutable records can be decoded together. Limit the additional
 // live decode buffers and keep reassembly in the original package order.
-func readPersistentLookups[T any](ctx context.Context, owners []hir.PackageID, read func(hir.PackageID) T) ([]T, error) {
+func readPersistentLookups[K, T any](ctx context.Context, owners []K, read func(K) T) ([]T, error) {
 	results := make([]T, len(owners))
 	workers := min(len(owners), runtime.GOMAXPROCS(0), 4)
 	readBatch := func(start int) {

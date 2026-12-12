@@ -25,6 +25,14 @@ func BenchmarkEditorGenericBodyEdit(b *testing.B) {
 }
 
 func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental, generic bool) {
+	benchmarkModuleEdits(b, multiFile, incremental, generic, 0)
+}
+
+func BenchmarkEditorDisconnectedGenerics(b *testing.B) {
+	benchmarkModuleEdits(b, false, true, false, 15)
+}
+
+func benchmarkModuleEdits(b *testing.B, multiFile, incremental, generic bool, genericPeers int) {
 	root := b.TempDir()
 	path := filepath.Join(root, "src", "main.fy")
 	writeProjectRootFile(b, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.large", "large", "src", ""))
@@ -32,6 +40,9 @@ func benchmarkEditorBodyEdits(b *testing.B, multiFile, incremental, generic bool
 		name := fmt.Sprintf("m%02d", module)
 		var source strings.Builder
 		fmt.Fprintf(&source, "module %s;\n", name)
+		if module < genericPeers {
+			source.WriteString("fn T identity<T>(T x){return x;} fn i32 apply(){return identity<i32>(42); }\n")
+		}
 		for function := range 48 {
 			fmt.Fprintf(&source, "fn i32 f%d(i32 x) { let i32 y = (x + %d) * 3; return y - x; }\n", function, function)
 		}

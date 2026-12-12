@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -56,6 +57,8 @@ type PersistentConfiguration struct {
 	ResolveCompilerBuild  func() (buildidentity.Identity, error)
 	SkipIncompleteLookups bool
 	ReusePartial          bool
+	// DeferMixedPublication admits mostly reused mixed snapshots on their second request.
+	DeferMixedPublication bool
 }
 
 // Configuration supplies the explicit target, artifact bound, and exactly one cache policy.
@@ -98,20 +101,21 @@ type Result struct {
 // Session owns exactly one bounded artifact cache: either process-local MIR or stable disk package
 // compilation bundles.
 type Session struct {
-	cache           *packageartifact.Cache
-	stableCache     *packageartifact.StableCache
-	compilerBuild   string
-	resolveBuild    func() (string, error)
-	skipIncomplete  bool
-	reusePartial    bool
-	bundle          bundleHook
-	collectKeys     func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
-	storage         string
-	target          target.Spec
-	standardLibrary packagegraph.InstanceID
-	analyze         func(context.Context, semantic.PackageInput) (compiler.Analysis, error)
-	lower           func(context.Context, compiler.Analysis) (compiler.Result, error)
-	restore         func(compiler.Result) (compiler.Result, error)
+	cache                 *packageartifact.Cache
+	stableCache           *packageartifact.StableCache
+	compilerBuild         string
+	resolveBuild          func() (string, error)
+	skipIncomplete        bool
+	reusePartial          bool
+	deferMixedPublication bool
+	bundle                bundleHook
+	collectKeys           func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
+	storage               string
+	target                target.Spec
+	standardLibrary       packagegraph.InstanceID
+	analyze               func(context.Context, semantic.PackageInput) (compiler.Analysis, error)
+	lower                 func(context.Context, compiler.Analysis) (compiler.Result, error)
+	restore               func(compiler.Result) (compiler.Result, error)
 }
 
 // NewSession validates every compatibility input before creating the bounded cache.
@@ -177,7 +181,8 @@ func NewSession(configuration Configuration) (*Session, error) {
 	return &Session{
 		cache: processCache, stableCache: stableCache, compilerBuild: compilerBuild, storage: storage,
 		resolveBuild: resolveBuild, skipIncomplete: skipIncomplete, reusePartial: configuration.Persistent != nil && configuration.Persistent.ReusePartial,
-		target: targetSpec, standardLibrary: standardLibrary,
+		deferMixedPublication: configuration.Persistent != nil && configuration.Persistent.DeferMixedPublication,
+		target:                targetSpec, standardLibrary: standardLibrary,
 		analyze: compiler.AnalyzePackagesContext,
 		lower:   compiler.LowerAnalyzedContext,
 	}, nil
@@ -443,7 +448,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		}
 		var retained []packageartifact.PartialBodies
 		var missing []hir.PackageID
-		reused := 0
+		var reused []ModuleSource
 		for i, lookup := range lookups {
 			owner := lookupOwners[i]
 			if lookup.Status == packageartifact.LookupHit {
@@ -454,10 +459,21 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			} else {
 				missing = append(missing, owner)
 			}
-			for path, key := range moduleIDs[owner] {
-				if group, ok := session.stableCache.Module(ctx, key, interfaces[owner], owner, path); ok {
-					retained = append(retained, group)
-					reused++
+			paths := slices.Sorted(maps.Keys(moduleIDs[owner]))
+			groups, err := readPersistentLookups(ctx, paths, func(path string) *packageartifact.PartialBodies {
+				group, ok := session.stableCache.Module(ctx, moduleIDs[owner][path], interfaces[owner], owner, path)
+				if !ok {
+					return nil
+				}
+				return &group
+			})
+			if err != nil {
+				return Result{}, err
+			}
+			for j, group := range groups {
+				if group != nil {
+					retained = append(retained, *group)
+					reused = append(reused, ModuleSource{owner, paths[j]})
 				}
 			}
 		}
@@ -474,7 +490,12 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 				compiled = candidate
 				publishOwners = missing
 				report.Outcome = OutcomePartialHit
-				report.ModulesReused = reused
+				report.ModulesReused = len(reused)
+				// Keep verified immutable projections. Publishing again could
+				// create a conflicting generation with a different context.
+				for _, hit := range reused {
+					delete(moduleIDs[hit.Package], hit.Path)
+				}
 			}
 		}
 	}
@@ -490,6 +511,14 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	report.Lowered = true
 	if err := verifyClosureValueSource(ctx, analysis.Semantic.HIR, compiled.MIR); err != nil {
 		return Result{}, err
+	}
+	// In mixed single-package edit loops a new full record would serialize
+	// the same verified consumers on every keystroke. Admit the complete
+	// snapshot on its second request. Export and restore always stay eager.
+	if modulesOnly && session.deferMixedPublication && session.bundle == nil && session.collectKeys == nil &&
+		len(owners) == 1 && report.ModulesReused*2 > len(liveHIR.Modules) &&
+		session.stableCache.FirstPartialEdit(keys[owners[0]], interfaces[owners[0]]) {
+		return Result{Compiler: compiled, Cache: report}, nil
 	}
 	stateBodies, err := contractstatemir.DescribeStableHIRStateBodies(analysis.Semantic.HIR, owners, coordinates)
 	if err != nil {

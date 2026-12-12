@@ -12,10 +12,11 @@ import (
 	"github.com/0disoft/fairyc/internal/inlinebody"
 	"github.com/0disoft/fairyc/internal/packageartifact"
 	"github.com/0disoft/fairyc/internal/packagecache"
+	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagegraph"
 )
 
-func (session *GenericSession) checkGenericPersistent(ctx context.Context, analysis compiler.GenericAnalysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, owners []hir.PackageID, keys map[hir.PackageID]packagecache.GenericKey, inputs map[hir.PackageID]packagecache.GenericInputs, report Report, capabilities admission.Capabilities) (Result, error) {
+func (session *GenericSession) checkGenericPersistent(ctx context.Context, analysis compiler.GenericAnalysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, owners []hir.PackageID, keys map[hir.PackageID]packagecache.GenericKey, inputs map[hir.PackageID]packagecache.GenericInputs, report Report, capabilities admission.Capabilities, sources func() templateSources) (Result, error) {
 	partial := session.keys.reusePartial && reusableModules(analysis.Analysis.Semantic.HIR)
 	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.keys.skipIncomplete && !partial, &report)
 	if err != nil {
@@ -72,6 +73,10 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 		var retained []packageartifact.PartialBodies
 		var missing []hir.PackageID
 		reused := map[string]bool{}
+		var scoped templateSources
+		if len(hits) < len(owners) && len(functions) > 0 && capabilities == (admission.Capabilities{}) {
+			scoped = sources()
+		}
 		for i, id := range lookupOwners {
 			if report.Rejected == 0 && lookups[i].Status == packageartifact.LookupHit {
 				retained = append(retained, lookups[i].Retain(id))
@@ -85,13 +90,14 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 			if len(input.Specializations) == 0 {
 				continue
 			}
-			// Keep the defining source, dependency interfaces, ABI and compiler
-			// profile. Only the set of sibling requests is removed.
+			// Exclude sibling requests but retain interface and toolchain
+			// inputs. Compute one prefix per defining import closure.
 			input.Specializations = nil
 			prefix, e := packagecache.ComputeGeneric(input)
 			if e != nil {
 				return Result{}, e
 			}
+			prefixes := map[packagecontent.Digest]string{}
 			projections[id] = map[string]packagecache.Key{}
 			for _, spec := range analysis.Specializations[id] {
 				if ctx.Err() != nil {
@@ -101,7 +107,23 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 				if name == "" {
 					continue
 				}
-				key := sha256.Sum256([]byte("fairyc.specialization-mir/1:" + prefix.String() + ":" + string(spec)))
+				scope := "fairyc.specialization-mir/1:" + prefix.String()
+				if digest, ok := scoped[id][name]; ok {
+					var found bool
+					scope, found = prefixes[digest]
+					if !found {
+						projected := input
+						projected.Base.Package = packagegraph.InstanceID(coordinates[id])
+						projected.Base.Source = digest
+						local, err := packagecache.ComputeGeneric(projected)
+						if err != nil {
+							return Result{}, err
+						}
+						scope = "fairyc.specialization-mir/2:" + local.String()
+						prefixes[digest] = scope
+					}
+				}
+				key := sha256.Sum256([]byte(scope + ":" + string(spec)))
 				projections[id][name] = key
 				if report.Rejected != 0 {
 					continue

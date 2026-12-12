@@ -3,6 +3,7 @@ package packageartifact
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -77,4 +78,15 @@ func readProjection(ctx context.Context, store *packagecache.DiskStore, limit ui
 	}
 	store.DeleteIfMatch(record)
 	return PartialBodies{}, false
+}
+
+// FirstPartialEdit is an admission hint, never a source of executable data.
+// A repeated request (or an unavailable hint store) publishes normally.
+// The hint lives under a disjoint key in the same bounded disposable store.
+func (cache *StableCache) FirstPartialEdit(key packagecache.Key, public moduleinterface.Hash) bool {
+	hint := sha256.Sum256(append([]byte("fairyc.partial-edit/1:"), key[:]...))
+	if cache.store.MayContain(hint) {
+		return false
+	}
+	return cache.store.Put(packagecache.Record{Key: hint, PublicInterface: public, Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactObject, Data: []byte("partial-edit")}}}) == nil
 }

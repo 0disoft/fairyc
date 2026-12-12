@@ -266,3 +266,38 @@ func TestWorkspaceGenericEditGraphReuse(t *testing.T) {
 		previous = got
 	}
 }
+
+func TestWorkspaceBodyEditKeepsDisconnectedGenericFacts(t *testing.T) {
+	root := t.TempDir()
+	writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.detached", "detached", "src", ""))
+	path := filepath.Join(root, "src", "main.fy")
+	const original = "module main; fn i32 main(){return 41;}"
+	writeProjectRootFile(t, path, original)
+	writeProjectRootFile(t, filepath.Join(root, "src", "helper.fy"), "module helper; pub fn T identity<T>(T x){return x;}")
+	writeProjectRootFile(t, filepath.Join(root, "src", "peer.fy"), "module peer; import helper as h; fn i32 local(){return h::identity<i32>(3);}")
+	doc := &document{URI: fileURI(path), Path: path, Text: []byte(original), Version: 1}
+	check := func(previous *analysis) *analysis {
+		t.Helper()
+		doc.View = previous
+		got, err := analyzeDocument(t.Context(), doc, root, map[string]*document{doc.URI: doc}, analysisOptions{sourceLimit: 8 << 20})
+		if err != nil || !got.clean || !got.result.RequiresGenericProvenance {
+			t.Fatalf("generic editor check: %v %+v", err, got.diagnostics)
+		}
+		return got
+	}
+	previous := check(nil)
+	for _, text := range []string{"module main; fn i32 main(){let i32 x=42;return x;}", original} {
+		doc.Text = []byte(text)
+		doc.Version++
+		full, got := check(nil), check(previous)
+		if got.moduleGraph == nil || !reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) || !reflect.DeepEqual(got.diagnostics, full.diagnostics) {
+			t.Fatalf("incremental analysis differs, fallback %q", got.moduleFallback)
+		}
+		for key, file := range got.files {
+			if (file.Module == previous.files[key].Module) != (file.Path != path) {
+				t.Fatalf("unexpected reuse for %s", file.Path)
+			}
+		}
+		previous = got
+	}
+}

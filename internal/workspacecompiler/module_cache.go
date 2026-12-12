@@ -16,7 +16,7 @@ import (
 
 type moduleKeys map[hir.PackageID]map[string]packagecache.Key
 
-// Only on package misses. Use the editor's resolved import graph, the exact
+// Only on package misses. Use the resolved module graph, the exact
 // source file and checked module. Keep the public and dependency hashes,
 // replacing whole-package source identity with the stable coordinate.
 func identifyModules(ctx context.Context, w workspaceloader.Workspace, input semantic.PackageInput, live hir.Package, meta []workspaceloader.SemanticPackage, inputs map[hir.PackageID]packagecache.Inputs) moduleKeys {
@@ -27,7 +27,7 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 		}
 	}
 	coords := map[hir.PackageID]packagegraph.CoordinateID{}
-	sources := map[EditorSource][]byte{}
+	sources := map[ModuleSource][]byte{}
 	for _, p := range meta {
 		coords[p.ID] = p.Coordinate
 		if p.SourceKind != workspaceloader.SourceKindLocal || counts[p.ID] < 2 {
@@ -38,48 +38,69 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 			continue
 		}
 		for _, f := range pkg.Sources {
-			sources[EditorSource{p.ID, f.Path}] = f.Bytes
+			sources[ModuleSource{p.ID, f.Path}] = f.Bytes
 		}
 	}
 	if len(sources) == 0 {
 		return nil
 	}
-	graph, err := buildEditorModuleGraph(ctx, input)
+	graph, err := buildModuleGraph(ctx, input)
 	if err != nil || graph == nil {
 		return nil
 	}
-	// Inline expansion and closure captures need current bodies. Exclude
-	// their entire reverse import closure, including transitive consumers.
-	blocked := make([]bool, len(input.Files))
+	// Re-lower special providers. Their consumers can reuse MIR only when
+	// every reachable inline body and closure environment is unchanged.
+	seeds := make([][32]byte, len(input.Files))
+	special := false
 	for _, m := range live.Modules {
 		if !requiresFreshBodies(m) {
 			continue
 		}
-		i, ok := graph.sources[EditorSource{m.Package, m.SourcePath}]
+		i, ok := graph.sources[ModuleSource{m.Package, m.SourcePath}]
 		if !ok || graph.modules[i] != m.Path {
 			return nil
 		}
-		blocked[i] = true
+		h := sha256.New()
+		fmt.Fprintf(h, "%s %q\n", coords[m.Package], m.Path)
+		for _, fn := range m.Functions {
+			if fn.ClosureTarget != nil {
+				// Capture initializers live in the enclosing function.
+				if json.NewEncoder(h).Encode(m) != nil {
+					return nil
+				}
+				break
+			}
+			if fn.InlineBody != "" {
+				// Include same-module callees as well as public entry points.
+				fmt.Fprintf(h, "%q %s\n", fn.Name, fn.InlineBody)
+			}
+		}
+		copy(seeds[i][:], h.Sum(nil))
+		special = true
 	}
-	if expandEditorModules(ctx, blocked, graph.reverse) != nil {
-		return nil
+	impact := seeds
+	if special {
+		impact = graph.dependencyDigests(ctx, seeds)
+		if impact == nil {
+			return nil
+		}
 	}
 	keys := moduleKeys{}
 	for _, m := range live.Modules {
 		if ctx.Err() != nil {
 			return nil
 		}
-		source := EditorSource{m.Package, m.SourcePath}
+		source := ModuleSource{m.Package, m.SourcePath}
 		data, ok := sources[source]
 		if !ok || len(m.Functions) == 0 {
 			continue
 		}
 		index, ok := graph.sources[source]
-		if !ok || blocked[index] || graph.modules[index] != m.Path {
+		if !ok || seeds[index] != [32]byte{} || graph.modules[index] != m.Path {
 			continue
 		}
 		base := inputs[m.Package]
-		// No inline provider is reachable from an eligible module.
+		// Replace the package-local inline digest with the module impact below.
 		base.InlineBodies = [32]byte{}
 		base.Package = packagegraph.InstanceID(coords[m.Package])
 		base.Source = packagecontent.Digest(packagecontent.ComputeFileDigest(data))
@@ -88,7 +109,7 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 			continue
 		}
 		h := sha256.New()
-		fmt.Fprintf(h, "fairyc.module-mir/1 %s %q\n", key, m.SourcePath)
+		fmt.Fprintf(h, "fairyc.module-mir/2 %s %q %x\n", key, m.SourcePath, impact[index])
 		for _, next := range graph.forward[index] {
 			provider := input.Files[next]
 			fmt.Fprintf(h, "%s %q\n", coords[provider.Package], graph.modules[next])

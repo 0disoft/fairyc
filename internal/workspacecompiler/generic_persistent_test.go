@@ -188,3 +188,47 @@ func TestGenericSpecializationReuse(t *testing.T) {
 	writeFile(t, filepath.Join(root, "libs", "answer", "src", "answer.fy"), "module answer; pub fn T value<T>(T input){let T copy=input;return copy;}")
 	check(0, 1, OutcomeFallback)
 }
+
+func TestGenericSpecializationSourceScope(t *testing.T) {
+	root := writeCacheWorkspace(t, genericAnswer)
+	writeFile(t, filepath.Join(root, "src/main.fy"), genericMain)
+	dir := filepath.Join(root, "libs/answer/src")
+	other := filepath.Join(dir, "other.fy")
+	writeFile(t, other, "module other; fn i32 local(){return 0;}")
+	cfg := genericPersistentConfiguration(t, t.TempDir())
+	cfg.Persistent.ReusePartial = true
+	cfg.Persistent.Limits.MaxEntries = 32
+	check := func(reused int) {
+		t.Helper()
+		w := loadCacheWorkspace(t, root)
+		r, err := newGenericPersistentFixture(t, cfg).Check(w)
+		if err != nil || !r.Compiler.Verified || r.Cache.SpecializationsReused != reused || r.Cache.SpecializationsLowered != 1-reused || r.Cache.ReassemblyFallback {
+			t.Fatalf("%v %+v", err, r.Cache)
+		}
+		assertWorkspaceResult(t, w, r.Compiler, 42)
+	}
+	check(0)
+	writeFile(t, other, "module other; fn i32 local(){return 1;}")
+	check(1)
+	writeFile(t, filepath.Join(dir, "answer.fy"), strings.Replace(genericAnswer, "return input;", "let T tmp=input;return tmp;", 1))
+	check(0)
+}
+
+func TestGenericSpecializationTransitiveSource(t *testing.T) {
+	root := writeCacheWorkspace(t, "module answer; import bridge as b; pub fn T value<T>(T x){discard b::read();return x;}")
+	writeFile(t, filepath.Join(root, "src/main.fy"), genericMain)
+	dir := filepath.Join(root, "libs/answer/src")
+	writeFile(t, filepath.Join(dir, "bridge.fy"), "module bridge; import leaf as l; pub fn i32 read(){return l::read();}")
+	cfg := genericPersistentConfiguration(t, t.TempDir())
+	cfg.Persistent.ReusePartial = true
+	cfg.Persistent.Limits.MaxEntries = 32
+	for _, source := range []string{"module leaf; pub fn i32 read(){return 1;}", "module leaf; pub fn i32 read(){return 2;}"} {
+		writeFile(t, filepath.Join(dir, "leaf.fy"), source)
+		w := loadCacheWorkspace(t, root)
+		r, err := newGenericPersistentFixture(t, cfg).Check(w)
+		if err != nil || !r.Compiler.Verified || r.Cache.SpecializationsReused != 0 || r.Cache.SpecializationsLowered != 1 || r.Cache.ReassemblyFallback {
+			t.Fatalf("%v %+v %v", err, r.Cache, r.Compiler.Semantic.Diagnostics)
+		}
+		assertWorkspaceResult(t, w, r.Compiler, 42)
+	}
+}

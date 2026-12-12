@@ -1,6 +1,7 @@
 package workspacecompiler
 
 import (
+	"context"
 	"slices"
 	"testing"
 )
@@ -11,7 +12,7 @@ func TestEditorModuleGraphBindsSnapshotTopology(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	graph, err := buildEditorModuleGraph(t.Context(), input)
+	graph, err := buildModuleGraph(t.Context(), input)
 	if err != nil || graph == nil || !graph.matches(input) {
 		t.Fatalf("initial graph not reusable: %v", err)
 	}
@@ -36,4 +37,19 @@ func TestEditorModuleGraphBindsSnapshotTopology(t *testing.T) {
 		}
 	}
 	t.Fatal("fixture has no importing module")
+}
+
+func TestModuleGraphRejectsCyclicOrCanceledFingerprints(t *testing.T) {
+	g := ModuleGraph{modules: []string{"a", "b"}, forward: [][]int{{1}, {0}}, reverse: [][]int{{1}, {0}}}
+	seeds := [][32]byte{{1}, {2}}
+	if got := g.dependencyDigests(t.Context(), seeds); got != nil {
+		t.Fatal("cycle yielded usable identities")
+	}
+	g.forward[1] = nil
+	g.reverse[0] = nil
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got := g.dependencyDigests(ctx, seeds); got != nil {
+		t.Fatal("canceled request yielded usable identities")
+	}
 }

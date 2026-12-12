@@ -222,7 +222,10 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 				return Result{}, err
 			}
 		}
-		return session.checkGenericPersistent(ctx, analysis, identities, coordinates, owners, keys, inputs, report, policy.Capabilities)
+		sources := func() templateSources {
+			return specializationSources(ctx, workspace, *prepared, metadata, analysis.Analysis.Semantic.HIR)
+		}
+		return session.checkGenericPersistent(ctx, analysis, identities, coordinates, owners, keys, inputs, report, policy.Capabilities, sources)
 	}
 	var artifacts []packageartifact.Artifact
 	allHit := true

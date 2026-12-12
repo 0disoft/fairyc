@@ -116,3 +116,77 @@ func TestPartialIndependentOfSpecialBodies(t *testing.T) {
 		})
 	}
 }
+
+func TestPartialSpecialBodyConsumers(t *testing.T) {
+	for name, provider := range map[string]string{
+		"inline":  "module special; @inline pub fn i32 value(){return 40+2;}",
+		"closure": strings.NewReplacer("module answer", "module special", "let add=", "let fn i32(i32) add=").Replace(closureDependency),
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := writeCacheWorkspace(t, testAnswer42)
+			cfg := genericPersistentConfiguration(t, t.TempDir())
+			cfg.Persistent.ReusePartial = true
+			cfg.Persistent.Limits.MaxEntries = 64
+			src := func(name, body string) { writeFile(t, filepath.Join(root, "src", name+".fy"), body) }
+			src("special", provider)
+			src("bridge", "module bridge; import special as s; pub fn i32 value(){return s::value();}")
+			src("main", "module main; import bridge as b; import other as o; fn i32 main(){return b::value()+o::delta();}")
+			src("other", "module other; pub fn i32 delta(){return 1;}")
+			check := func(want int32, count int) {
+				t.Helper()
+				s, err := NewSession(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer s.Close()
+				w := loadCacheWorkspace(t, root)
+				r, err := s.Check(w)
+				if err != nil || !r.Compiler.Verified || r.Cache.ModulesReused != count || r.Cache.ReassemblyFallback {
+					t.Fatalf("%v %+v", err, r.Cache)
+				}
+				assertWorkspaceResult(t, w, r.Compiler, want)
+			}
+			check(43, 0)
+			src("other", "module other; pub fn i32 delta(){return 2;}")
+			check(44, 2)
+			src("special", strings.Replace(provider, "40", "41", 1))
+			check(45, 1)
+		})
+	}
+}
+
+func TestMixedEditPromotesRepeatedSnapshot(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "fairy.toml"), testAnswerManifest)
+	src := func(name, body string) {
+		writeFile(t, filepath.Join(root, "src", name+".fy"), "module "+name+"; "+body)
+	}
+	src("special", "@inline pub fn i32 value(){return 40;}")
+	for _, name := range []string{"a", "b", "c"} {
+		src(name, "import special as s; pub fn i32 read(){return s::value();}")
+	}
+	src("main", "import a as a; fn i32 main(){return a::read()+1;}")
+	cfg := genericPersistentConfiguration(t, t.TempDir())
+	cfg.Persistent.ReusePartial = true
+	cfg.Persistent.DeferMixedPublication = true
+	cfg.Persistent.Limits.MaxEntries = 32
+	check := func(want int32, outcome string, stored int) {
+		t.Helper()
+		s, err := NewSession(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		w := loadCacheWorkspace(t, root)
+		r, err := s.Check(w)
+		if err != nil || !r.Compiler.Verified || r.Cache.Outcome != outcome || r.Cache.Stored != stored || r.Cache.ReassemblyFallback {
+			t.Fatalf("%v %+v", err, r.Cache)
+		}
+		assertWorkspaceResult(t, w, r.Compiler, want)
+	}
+	check(41, OutcomeFallback, 1)
+	src("main", "import a as a; fn i32 main(){return a::read()+2;}")
+	check(42, OutcomePartialHit, 0)
+	check(42, OutcomePartialHit, 1)
+	check(42, OutcomeAllHit, 0)
+}
