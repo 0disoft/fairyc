@@ -73,6 +73,8 @@ Run this separate C11 probe on Ubuntu from the example directory.
 The generated header wraps the adapter's existing C symbols.
 
 ```sh
+fairyc ffi-check sqlite --header native/sqlite_adapter.h
+fairyc ffi-check main --header native/sqlite_adapter.h
 mkdir -p build
 fairyc ffi-wrap sqlite > build/handles.h
 fairyc ffi-wrap sqlite --check build/handles.h

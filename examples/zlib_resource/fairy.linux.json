@@ -1,0 +1,5 @@
+{
+  "schema": "fairyc.linux-build/v1",
+  "sources": ["native/zlib_adapter.c"],
+  "libraries": ["z"]
+}

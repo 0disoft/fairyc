@@ -1,0 +1,23 @@
+{
+  "schema": "fairyc.lock/v2",
+  "packageInstanceAlgorithm": "fairyc.package-instance/v1",
+  "sourceDigestAlgorithm": "fairyc.package-source/v1",
+  "language": "fairyc-language/21",
+  "root": "fypi1-sha256-d65a53c4a611efa64d5ee98cbfae2eb6e3931ce3ffe3778f42594bafd06fd477",
+  "packages": [
+    {
+      "id": "fypi1-sha256-d65a53c4a611efa64d5ee98cbfae2eb6e3931ce3ffe3778f42594bafd06fd477",
+      "role": "root",
+      "packageUid": "example.zlib-resource",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-7abfe84a3de1effea5420a793c43c73a72e85d1a00c740e3ba7a4f91f494b95a",
+      "sourceDigest": "fysrc1-sha256-7abfe84a3de1effea5420a793c43c73a72e85d1a00c740e3ba7a4f91f494b95a",
+      "version": "1.0.0",
+      "features": []
+    }
+  ],
+  "dependencies": []
+}

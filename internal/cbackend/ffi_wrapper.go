@@ -24,7 +24,7 @@ func OwnershipHeader(module hir.Module) (string, error) {
 		if name == "status" || name == "abort" || name == "NULL" || name == "int32_t" {
 			return "", fmt.Errorf("reserved wrapper identifier %s", name)
 		}
-		if !validExternalCIdentifier(name, target.X8664LinuxGNU) || names[name] || names["fairyc_wrap_"+name] || fn.ABI != "C" || fn.ResultType != hir.TypeI32 || fn.Ownership == "unchecked" {
+		if !validExternalCIdentifier(name, target.X8664LinuxGNU) || names[name] || names["fairyc_wrap_"+name] || fn.ABI != "C" || fn.ResultType != hir.TypeI32 {
 			return "", fmt.Errorf("%s requires a unique reviewed C i32 status declaration", fn.Name)
 		}
 		names[name], names["fairyc_wrap_"+name] = true, true
@@ -33,10 +33,11 @@ func OwnershipHeader(module hir.Module) (string, error) {
 		for i, p := range fn.Parameters {
 			types[i] = p.Type
 		}
-		if !hir.ValidOwnership(fn.Ownership, types, fn.ResultType) {
+		contract, ok := hir.DecodeOwnership(fn.Ownership, types, fn.ResultType)
+		if !ok || contract.Unchecked {
 			return "", fmt.Errorf("invalid ownership for %s", name)
 		}
-		modes := strings.Split(fn.Ownership, ",")
+		modes := contract.Slots
 		for i, p := range fn.Parameters {
 			v := fmt.Sprintf("p%d", i)
 			if v == name {
@@ -59,7 +60,7 @@ func OwnershipHeader(module hir.Module) (string, error) {
 			arg := v
 			mode := modes[i]
 			switch mode {
-			case "consume", "consume_success":
+			case hir.Consume, hir.ConsumeSuccess:
 				if typ != "void *" {
 					return "", fmt.Errorf("expected opaque handle for %s", name)
 				}
@@ -67,16 +68,16 @@ func OwnershipHeader(module hir.Module) (string, error) {
 				guards = append(guards, "if (!"+v+" || !*"+v+") abort();")
 				arg = "*" + v
 				clear := "*" + v + " = NULL;"
-				if mode == "consume_success" {
+				if mode.OnSuccess() {
 					clear = "if (status == 0) " + clear
 				}
 				after = append(after, clear)
-			case "out_owned", "out_owned_success":
+			case hir.OutOwned, hir.OutOwnedSuccess:
 				guards = append(guards, "if (!"+v+" || *"+v+") abort();")
-				if mode == "out_owned_success" {
+				if mode.OnSuccess() {
 					after = append(after, "if (status != 0 && *"+v+") abort();")
 				}
-			case "borrow", "":
+			case hir.Borrow, "":
 			default:
 				return "", fmt.Errorf("%s mode %s outside handle wrapper subset", name, mode)
 			}

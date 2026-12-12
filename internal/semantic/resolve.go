@@ -12,7 +12,7 @@ import (
 
 type symbol struct {
 	parentSlot   int
-	ownership    string
+	ownership    hir.OwnershipContract
 	id           hir.SymbolID
 	packageID    hir.PackageID
 	kind         string

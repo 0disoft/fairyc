@@ -3,6 +3,14 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## C header checks
+
+`ffi-check` prints `ffi-check ok: <module> (<count> declarations)` with a
+final LF on stdout on success (0). Errors go to stderr. Invalid arguments
+use 2, compiler or header compilation failures use 6 and workspace,
+input-file or unsupported contract errors use 7. Output errors follow the
+standard CLI output failure contract.
+
 ## Build cache explanation
 
 `build --explain-cache` writes one [fairyc.cache-explanation/v1](../../spec/cli/cache-explanation-v1.schema.json)

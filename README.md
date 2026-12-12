@@ -95,6 +95,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
 | `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
+| `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) on Linux AMD64 GCC |
 | `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
 | `fairyc migrate --plan` | Preview the language 21 migration |
@@ -112,6 +113,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 
 ## C Interoperability and Windows Desktop Apps
 
+- **Resource cleanup**: Try [SQLite](examples/sqlite_resource/README.md) and [zlib](examples/zlib_resource/README.md) with successful calls, failed acquisition and early returns.
 - **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `unsafe extern C fn` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
 - Follow a connection and statement through seven paths in the [SQLite ownership walkthrough](examples/sqlite_resource/README.md).
 - **Windows desktop apps**: Generate a standalone Win32 starter with `fairyc new my-tool --uid example.my-tool --template win32`, then build and verify a portable ZIP with `fairyc build --release` and `fairyc package --locked --json` (Windows x64 with MSVC and Windows SDK). See [Win32 desktop tooling](tools/win32_app/README.md), the [minimal Win32 GUI example](examples/win32_minimal/README.md), and [Win32 async job modules](modules/win32_jobs/README.md).

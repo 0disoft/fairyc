@@ -43,19 +43,9 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	if len(failures) != 0 {
 		return nil, fmt.Errorf("C emission requires verified MIR: %s at %s", failures[0].Code, failures[0].Entity)
 	}
-	if err := validateCScalarTransports(); err != nil {
+	cScalars, err := foreignScalars(targetSpec)
+	if err != nil {
 		return nil, err
-	}
-	cScalars := make(map[hir.Type]target.Scalar, len(cScalarTransports))
-	for _, transport := range cScalarTransports {
-		scalar, scalarFound := targetCScalar(targetSpec, transport.targetName)
-		if !scalarFound {
-			continue
-		}
-		if scalar.Header != transport.header || scalar.Availability != transport.availability {
-			return nil, fmt.Errorf("C emission target %q has invalid %s provider", profile.Target, transport.targetName)
-		}
-		cScalars[transport.sourceType] = scalar
 	}
 	layoutEngine, err := layout.New(targetSpec)
 	if err != nil {

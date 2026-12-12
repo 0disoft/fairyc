@@ -111,8 +111,8 @@ func (a *analyzer) checkForeignFunction(module *moduleScope, function *ast.Forei
 	for index, parameter := range result.Parameters {
 		parameterTypes[index] = parameter.Type
 	}
-	result.Ownership = a.foreignOwnership(module, function, result, parameterTypes)
-	symbol.ownership = result.Ownership
+	symbol.ownership = a.foreignOwnership(module, function, result, parameterTypes)
+	result.Ownership = symbol.ownership.Encode()
 	if !hir.ValidBoundedCallbackParameters(parameterTypes) {
 		a.addUnsupported(module.file.Path, function.Span, "callback must precede the final user-data pointer of exactly the callback's last parameter type")
 	}

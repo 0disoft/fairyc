@@ -16,7 +16,7 @@ func sqliteFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	fixture := filepath.Join("..", "..", "examples", "sqlite_resource")
-	for _, name := range []string{"fairy.toml", "fairy.lock", "fairy.linux.json", "src/main.fy", "src/sqlite.fy", "native/sqlite_adapter.c"} {
+	for _, name := range []string{"fairy.toml", "fairy.lock", "fairy.linux.json", "src/main.fy", "src/sqlite.fy", "native/sqlite_adapter.c", "native/sqlite_adapter.h"} {
 		writeWorkspaceFile(t, root, name, string(readSourceFixture(t, fixture, name)))
 	}
 	return root

@@ -1,5 +1,11 @@
 # Command Contract
 
+## C header checks (Go CLI, language 21)
+
+[ADR 0582](../adr/0582-ffi-contract-and-header-checks.md) defines
+`ffi-check <module> --header <header>`, supported C types and the
+distinction between signature checks and ownership review.
+
 ## Build cache explanation (Go CLI, language 21)
 
 `fairyc build --explain-cache` observes the normal build without enabling

@@ -3,7 +3,6 @@ package semantic
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -434,14 +433,14 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 	if callee != nil && callee.parentSlot != 0 && !a.dependentCalls[expression] {
 		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let and propagate a fallible acquisition with ?")
 	}
-	var ownership []string
-	if callee != nil && callee.ownership != "" && callee.ownership != "unchecked" {
-		ownership = strings.Split(callee.ownership, ",")
+	var ownership []hir.OwnershipMode
+	if callee != nil && len(callee.ownership.Slots) > 0 {
+		ownership = callee.ownership.Slots
 		a.checkAdoption(module, expression, ownership)
 	}
 	for index, argument := range expression.Children[1:] {
 		mode := resourceRead
-		if index < len(ownership) && (ownership[index] == "consume" || ownership[index] == "consume_success") {
+		if index < len(ownership) && ownership[index].Consumes() {
 			switch {
 			case argument.Kind == syntax.KindPath && rawSlot(a.resolved[argument]):
 				mode = resourceConsumePointer

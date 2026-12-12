@@ -75,3 +75,21 @@ func targetCScalar(spec target.Spec, name string) (target.Scalar, bool) {
 	}
 	return target.Scalar{}, false
 }
+
+func foreignScalars(targetSpec target.Spec) (map[hir.Type]target.Scalar, error) {
+	if err := validateCScalarTransports(); err != nil {
+		return nil, err
+	}
+	cScalars := make(map[hir.Type]target.Scalar, len(cScalarTransports))
+	for _, transport := range cScalarTransports {
+		scalar, scalarFound := targetCScalar(targetSpec, transport.targetName)
+		if !scalarFound {
+			continue
+		}
+		if scalar.Header != transport.header || scalar.Availability != transport.availability {
+			return nil, fmt.Errorf("C emission target %q has invalid %s provider", targetSpec.ID, transport.targetName)
+		}
+		cScalars[transport.sourceType] = scalar
+	}
+	return cScalars, nil
+}

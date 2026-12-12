@@ -94,8 +94,8 @@ func (a *analyzer) publishOrigins(pkg *hir.Package) {
 	}
 }
 
-func (a *analyzer) foreignOwnership(m *moduleScope, f *ast.ForeignFunction, fn hir.ForeignFunction, types []hir.Type) string {
-	slots := make([]string, len(types)+1)
+func (a *analyzer) foreignOwnership(m *moduleScope, f *ast.ForeignFunction, fn hir.ForeignFunction, types []hir.Type) hir.OwnershipContract {
+	slots := make([]hir.OwnershipMode, len(types)+1)
 	unchecked, annotated := false, false
 	for _, attr := range f.Attributes {
 		mode, ok := strings.CutPrefix(attr.Name, "ffi_")
@@ -121,19 +121,17 @@ func (a *analyzer) foreignOwnership(m *moduleScope, f *ast.ForeignFunction, fn h
 				}
 			}
 			if index >= 0 && slots[index] == "" && mode != "" {
-				slots[index] = mode
+				slots[index] = hir.OwnershipMode(mode)
 				continue
 			}
 		}
 		a.addUnsupported(m.file.Path, attr.Span, "unknown or duplicate FFI ownership slot @"+attr.Name)
 	}
-	contract := ""
+	contract := hir.OwnershipContract{Unchecked: unchecked}
 	if annotated {
-		contract = strings.Join(slots, ",")
-	} else if unchecked {
-		contract = "unchecked"
+		contract.Slots = slots
 	}
-	if unchecked && annotated || !hir.ValidOwnership(contract, types, fn.ResultType) {
+	if !contract.Valid(types, fn.ResultType) {
 		a.addUnsupported(m.file.Path, f.NameSpan, "declare each raw pointer with @ffi_borrow, @ffi_consume, @ffi_retain, @ffi_out_owned or @ffi_owned(Result), or mark the boundary @ffi_unchecked")
 	}
 	return contract
@@ -170,7 +168,7 @@ func (a *analyzer) indexAdoption(binding, next *ast.Binding) {
 				return
 			}
 			fn := a.resolved[expr.Children[0]]
-			if fn != nil && strings.Contains(fn.ownership, "owned") {
+			if fn != nil && fn.ownership.Acquires() {
 				if a.adoption == nil {
 					a.adoption = make(map[*ast.Expression]adoptionPair)
 					a.adopted = make(map[*ast.Expression]bool)
@@ -184,13 +182,13 @@ func (a *analyzer) indexAdoption(binding, next *ast.Binding) {
 	}
 }
 
-func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []string) {
+func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []hir.OwnershipMode) {
 	for i, mode := range modes {
-		if mode != "out_owned" && mode != "out_owned_success" && mode != "owned" {
+		if !mode.Acquires() {
 			continue
 		}
 		var raw *symbol
-		if mode == "owned" {
+		if mode == hir.Owned {
 			raw = a.bindingSymbols[a.adoption[call].current]
 		} else if i+1 < len(call.Children) {
 			e := call.Children[i+1]
@@ -229,12 +227,12 @@ func (a *analyzer) adoptsRaw(record *ast.Expression, raw *symbol) bool {
 			continue
 		}
 		fn := a.resolved[expr.Children[0]]
-		if fn == nil || fn.ownership == "" {
+		if fn == nil || len(fn.ownership.Slots) == 0 {
 			continue
 		}
-		modes := strings.Split(fn.ownership, ",")
+		modes := fn.ownership.Slots
 		for i, arg := range expr.Children[1:] {
-			if i < len(modes) && (modes[i] == "consume" || modes[i] == "consume_success") && arg.Kind == syntax.KindFieldExpr && arg.Text == field.Text && len(arg.Children) == 1 && arg.Children[0].Text == owner.resource.Cleanup.ReceiverName {
+			if i < len(modes) && modes[i].Consumes() && arg.Kind == syntax.KindFieldExpr && arg.Text == field.Text && len(arg.Children) == 1 && arg.Children[0].Text == owner.resource.Cleanup.ReceiverName {
 				return true
 			}
 		}
