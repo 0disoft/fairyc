@@ -1,6 +1,8 @@
 package mir
 
 import (
+	"slices"
+
 	"github.com/0disoft/fairyc/internal/hir"
 )
 
@@ -28,11 +30,10 @@ func spanContains(container, nested hir.Span) bool {
 }
 
 func (l *functionLowerer) emitCleanupDeclaredWithin(live map[hir.SymbolID]bool, scope hir.Span) []CleanupAction {
-	return l.emitDrops(live, &scope)
+	return l.emitDrops(live, &scope, []CleanupAction{})
 }
 
-func (l *functionLowerer) emitDrops(live map[hir.SymbolID]bool, scope *hir.Span) []CleanupAction {
-	actions := make([]CleanupAction, 0)
+func (l *functionLowerer) emitDrops(live map[hir.SymbolID]bool, scope *hir.Span, actions []CleanupAction) []CleanupAction {
 	for index := len(l.result.Resources) - 1; index >= 0; index-- {
 		resource := l.result.Resources[index]
 		if !live[resource.Symbol] || (scope != nil && !spanContains(*scope, resource.Binding)) {
@@ -63,7 +64,18 @@ func (l *functionLowerer) emitRegionResets(live map[hir.SymbolID]bool, retainedD
 
 func (l *functionLowerer) emitFunctionExitCleanup(live map[hir.SymbolID]bool, exit hir.Span, exitKind string) []CleanupAction {
 	actions := l.emitRegionResets(live, 0, exit, exitKind)
-	return append(actions, l.emitDrops(live, nil)...)
+	drops := 0
+	for _, active := range live {
+		if active {
+			drops++
+		}
+	}
+	if drops == 0 {
+		return actions
+	}
+	block := &l.result.Blocks[l.current]
+	block.Operations = slices.Grow(block.Operations, drops)
+	return l.emitDrops(live, nil, slices.Grow(actions, drops))
 }
 
 func (l *functionLowerer) emitLoopControlCleanup(live map[hir.SymbolID]bool, loop activeLoop, exit hir.Span, exitKind string) []CleanupAction {
