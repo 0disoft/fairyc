@@ -18,15 +18,7 @@ func (a *analyzer) prepareCallableEffects() {
 			if value == nil {
 				continue
 			}
-			value.effects, value.effectSpan, value.effectsValid = a.parseEffects(
-				module.file.Path,
-				function.NameSpan,
-				function.Attributes,
-			)
-			a.effectFacts = append(a.effectFacts, EffectFact{
-				Declaration: span(module.file.Path, function.NameSpan),
-				Effects:     slices.Clone(value.effects),
-			})
+			a.recordDeclaredEffects(value, module.file.Path, function.NameSpan, function.NameSpan, function.Attributes)
 		}
 		for index := range module.file.Module.Functions {
 			function := &module.file.Module.Functions[index]
@@ -34,15 +26,7 @@ func (a *analyzer) prepareCallableEffects() {
 			if value == nil {
 				continue
 			}
-			value.effects, value.effectSpan, value.effectsValid = a.parseEffects(
-				module.file.Path,
-				function.NameSpan,
-				function.Attributes,
-			)
-			a.effectFacts = append(a.effectFacts, EffectFact{
-				Declaration: span(module.file.Path, function.NameSpan),
-				Effects:     slices.Clone(value.effects),
-			})
+			a.recordDeclaredEffects(value, module.file.Path, function.NameSpan, function.NameSpan, function.Attributes)
 		}
 		for index := range module.file.Module.Resources {
 			resource := &module.file.Module.Resources[index]
@@ -56,15 +40,7 @@ func (a *analyzer) prepareCallableEffects() {
 				effectAttributes = resource.Cleanup.Attributes
 				effectDeclaration = resource.Cleanup.Span
 			}
-			resourceValue.effects, resourceValue.effectSpan, resourceValue.effectsValid = a.parseEffects(
-				module.file.Path,
-				effectDeclaration,
-				effectAttributes,
-			)
-			a.effectFacts = append(a.effectFacts, EffectFact{
-				Declaration: span(module.file.Path, resource.NameSpan),
-				Effects:     slices.Clone(resourceValue.effects),
-			})
+			a.recordDeclaredEffects(resourceValue, module.file.Path, resource.NameSpan, effectDeclaration, effectAttributes)
 			function := a.dropFunctions[resource]
 			value := a.functions[function]
 			if function == nil || value == nil {
@@ -76,6 +52,14 @@ func (a *analyzer) prepareCallableEffects() {
 		}
 	}
 	a.prepareResourceAbilities()
+}
+
+func (a *analyzer) recordDeclaredEffects(value *symbol, source string, name, declaration diagnostic.Span, attributes []ast.Attribute) {
+	value.effects, value.effectSpan, value.effectsValid = a.parseEffects(source, declaration, attributes)
+	a.effectFacts = append(a.effectFacts, EffectFact{
+		Declaration: span(source, name),
+		Effects:     slices.Clone(value.effects),
+	})
 }
 
 func (a *analyzer) parseEffects(source string, declaration diagnostic.Span, attributes []ast.Attribute) ([]hir.Effect, diagnostic.Span, bool) {
