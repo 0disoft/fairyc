@@ -100,12 +100,12 @@ func rawScalarBytes(t hir.Type) int64 {
 	return 0
 }
 
-func (c *typeChecker) checkRawPosition(origin rawOrigin, e *ast.Expression, allowEnd bool) {
+func (c *typeChecker) checkRawPosition(origin rawOrigin, e *ast.Expression, element hir.Type, allowEnd bool) {
 	if !origin.knownOffset {
 		return
 	}
 	size := origin.extent
-	if origin.byteOffset < 0 || origin.byteOffset > size || !allowEnd && origin.byteOffset == size {
+	if origin.byteOffset < 0 || origin.byteOffset > size || !allowEnd && size-origin.byteOffset < rawScalarBytes(element) {
 		c.analyzer.addUnsupported(c.module.file.Path, e.Span, "raw access outside the known allocation")
 	}
 }
@@ -141,6 +141,6 @@ func (c *typeChecker) shiftRawOrigin(origin rawOrigin, element hir.Type, delta, 
 		step = -step
 	}
 	origin.byteOffset += step
-	c.checkRawPosition(origin, e, allowEnd)
+	c.checkRawPosition(origin, e, element, allowEnd)
 	return origin
 }

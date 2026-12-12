@@ -12,7 +12,7 @@ func (e *analysisBuilder) inspectPointerAddress(index int, op mir.Operation) err
 	if !mir.ValidPointerAddress(op) {
 		return fmt.Errorf("invalid %s shape", op.Kind)
 	}
-	if e.targetSpec.Pointer.SizeBytes != 8 {
+	if op.Kind != mir.OperationPointerCast && e.targetSpec.Pointer.SizeBytes != 8 {
 		return CapabilityError{Function: e.functions[index].Name, Feature: "64-bit pointer address conversion"}
 	}
 	return e.inspectRawOperands(index, op, hir.TypeUSize)
@@ -26,10 +26,14 @@ func (e *emitter) emitPointerAddress(out *strings.Builder, op mir.Operation) err
 	switch op.Kind {
 	case mir.OperationPointerToAddress:
 		fmt.Fprintf(out, "    fy_l_%d = (uintptr_t)%s;\n", op.DestinationLocal, first)
-	case mir.OperationAddressToPointer:
+	case mir.OperationAddressToPointer, mir.OperationPointerCast:
 		typ, err := e.analysis.cValueType(op.Type)
 		if err != nil {
 			return err
+		}
+		if op.Kind == mir.OperationPointerCast {
+			fmt.Fprintf(out, "    fy_l_%d = (%s)%s;\n", op.DestinationLocal, typ, first)
+			return nil
 		}
 		fmt.Fprintf(out, "    fy_l_%d = (%s)(uintptr_t)%s;\n", op.DestinationLocal, typ, first)
 	case mir.OperationPointerWithAddress:

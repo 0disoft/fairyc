@@ -15,7 +15,7 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 	}
 	calleeExpression := expression.Children[0]
 	if addressSelector(calleeExpression) && c.analyzer.resolved[calleeExpression.Children[0]] == nil {
-		return c.checkAddressBuiltin(expression, result, "ptr_from_addr", expected)
+		return c.checkAddressBuiltin(expression, result, calleeExpression.Children[0].Text, expected)
 	}
 	if !c.checkInlineCallPath(calleeExpression) {
 		return hir.TypeInvalid

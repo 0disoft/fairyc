@@ -9,6 +9,8 @@ import (
 func (l *functionLowerer) lowerPointerAddress(e *hir.Expression) (Operand, error) {
 	kind, count := OperationInvalid, 1
 	switch e.Operator {
+	case "ptr_cast":
+		kind = OperationPointerCast
 	case "ptr_to_addr":
 		kind = OperationPointerToAddress
 	case "ptr_from_addr":
@@ -40,6 +42,10 @@ func ValidPointerAddress(op Operation) bool {
 		op.ProjectionEntity != "" || op.DropFlagEntity != "" || op.Destination != "" || op.IndexType != hir.ParseType("") ||
 		len(op.TrapCategories) != 0 || op.SourceForm != "" || op.ExitKind != "" || len(op.Operands) == 0 {
 		return false
+	}
+	if op.Kind == OperationPointerCast {
+		return op.Operator == "ptr_cast" && len(op.Operands) == 1 && op.Operands[0].Kind == OperandLocal &&
+			op.Operands[0].Local >= 0 && hir.ValidRawPointerCast(op.OwnerType, op.Type)
 	}
 	pointer := op.OwnerType
 	if op.Kind == OperationAddressToPointer {

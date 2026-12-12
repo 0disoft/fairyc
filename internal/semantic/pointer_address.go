@@ -7,12 +7,12 @@ import (
 )
 
 func addressBuiltin(name string) bool {
-	return name == "ptr_to_addr" || name == "ptr_from_addr" || name == "ptr_with_addr"
+	return name == "ptr_cast" || name == "ptr_to_addr" || name == "ptr_from_addr" || name == "ptr_with_addr"
 }
 
 func addressSelector(e *ast.Expression) bool {
 	return e != nil && e.Kind == syntax.KindSpecialize && len(e.Children) == 1 && e.Children[0] != nil &&
-		e.Children[0].Kind == syntax.KindPath && e.Children[0].Text == "ptr_from_addr"
+		e.Children[0].Kind == syntax.KindPath && (e.Children[0].Text == "ptr_from_addr" || e.Children[0].Text == "ptr_cast")
 }
 
 func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Expression, name string, expected hir.Type) hir.Type {
@@ -28,14 +28,34 @@ func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Express
 	result.Kind, result.Operator = hir.ExpressionPointerAddress, name
 	var typ hir.Type
 	var origin rawOrigin
-	if name == "ptr_from_addr" {
-		element, mutable, _ := hir.RawPointerElement(expected)
+	if name == "ptr_from_addr" || name == "ptr_cast" {
+		element, mutable, explicit := hir.RawPointerElement(expected)
 		if selector := e.Children[0]; addressSelector(selector) {
 			if len(selector.TypeArguments) != 1 {
 				c.analyzer.addDiagnostic("E1010", result.Span)
 				return hir.TypeInvalid
 			}
 			element = c.canonicalType(selector.TypeArguments[0])
+		}
+		if name == "ptr_cast" {
+			base, source := c.checkExpression(e.Children[1], hir.TypeInvalid)
+			_, writable, _ := hir.RawPointerElement(source)
+			if !explicit {
+				mutable = writable
+			}
+			target := hir.RawPointer(element, mutable)
+			if !hir.ValidRawPointerCast(source, target) {
+				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_cast requires integer or void pointers and cannot add write permission")
+				return hir.TypeInvalid
+			}
+			origin = c.analyzer.rawInitializer(e.Children[1])
+			// Only a known aligned local base proves a nonzero displacement misaligned.
+			if width := rawScalarBytes(element); width > 1 && origin.knownOffset && origin.owner != nil &&
+				rawScalarBytes(origin.owner.typ) >= width && origin.byteOffset%width != 0 {
+				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_cast target is misaligned")
+			}
+			result.Children = appendExpression(result.Children, base)
+			return c.recordPointerResult(e, origin, target)
 		}
 		if !hir.CheckedArithmeticType(element) {
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_from_addr requires an integer pointee type")
@@ -81,6 +101,10 @@ func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Express
 		}
 		origin.addressType = hir.TypeInvalid
 	}
+	return c.recordPointerResult(e, origin, typ)
+}
+
+func (c *typeChecker) recordPointerResult(e *ast.Expression, origin rawOrigin, typ hir.Type) hir.Type {
 	if c.analyzer.pointerResults == nil {
 		c.analyzer.pointerResults = make(map[*ast.Expression]rawOrigin)
 	}

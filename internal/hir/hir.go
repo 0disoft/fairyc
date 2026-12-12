@@ -133,6 +133,15 @@ func RawPointerElement(value Type) (element Type, mutable bool, ok bool) {
 	return d.element, d.mutable, true
 }
 
+// ValidRawPointerCast admits only the native integer and opaque pointer subset.
+func ValidRawPointerCast(source, target Type) bool {
+	from, write, raw := RawPointerElement(source)
+	to, mutable, pointer := RawPointerElement(target)
+	return raw && pointer && (!mutable || write) &&
+		(from == TypeVoid || CheckedArithmeticType(from)) &&
+		(to == TypeVoid || CheckedArithmeticType(to))
+}
+
 // Option returns the canonical compiler-known Option type for one payload type.
 func Option(element Type) Type {
 	return internType(TypeDescriptor{Kind: TypeKindOption, Element: element})

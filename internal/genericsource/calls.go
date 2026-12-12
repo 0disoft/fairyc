@@ -10,9 +10,9 @@ import (
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
-// A user template named ptr_from_addr retains normal specialization.
+// A user template named ptr_from_addr or ptr_cast retains normal specialization.
 func (x *expander) addressSelector(e *ast.Expression) bool {
-	if e.Kind != syntax.KindSpecialize || len(e.Children) != 1 || e.Children[0] == nil || e.Children[0].Kind != syntax.KindPath || e.Children[0].Text != "ptr_from_addr" {
+	if e.Kind != syntax.KindSpecialize || len(e.Children) != 1 || e.Children[0] == nil || e.Children[0].Kind != syntax.KindPath || (e.Children[0].Text != "ptr_from_addr" && e.Children[0].Text != "ptr_cast") {
 		return false
 	}
 	_, found := x.lookup(e.Children[0].Text)

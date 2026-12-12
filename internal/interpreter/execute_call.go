@@ -389,7 +389,7 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 			case mir.OperationCCallback:
 				return callCompletion{}, capabilityErrorKind("bounded-c-callback", "C callback in %q requires a native backend", function.Name)
 			case mir.OperationRawAddress, mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance,
-				mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress, mir.OperationRawStore, mir.OperationRawBorrowPointer:
+				mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress, mir.OperationRawStore, mir.OperationRawBorrowPointer:
 				return callCompletion{}, capabilityErrorKind("raw-address", "raw address in %q requires a native backend", function.Name)
 			case mir.OperationStructConstruct:
 				values := make([]runtimeValue, len(operation.Operands))

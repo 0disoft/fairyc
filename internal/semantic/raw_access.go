@@ -97,7 +97,7 @@ func (c *typeChecker) checkRawDeref(expression *ast.Expression, result *hir.Expr
 			c.analyzer.rawAccesses[path] = rawAccess{owner: pointer.raw.owner}
 		}
 		if !indexedAssignmentTarget(expression) {
-			c.checkRawPosition(pointer.raw, expression, false)
+			c.checkRawPosition(pointer.raw, expression, element, false)
 		}
 		if pointer.raw.null {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "dereference of a known null pointer")
