@@ -10,16 +10,16 @@ import (
 )
 
 func TestPartitionTransportCanonicalAndDetached(t *testing.T) {
-	// Canonical digests were captured before removing defensive accessor copies.
+	// Language 21 fixtures encoded with the pre-optimization encoder (0d96d956f^).
 	for _, version := range []struct {
 		name   string
 		schema string
 		encode func(Partition, uint64) ([]byte, error)
 		digest string
 	}{
-		{"v1", LogicalSchema, Encode, "083589035dc50b1770747690a2f5710905ac92f4c25af0d9b59c033037814eae"},
-		{"v2", LogicalSchemaV2, EncodeV2, "2cca7eb5795435053571b1c909f86cb362dd06fdf301b5d878ab0c75f3eaad25"},
-		{"v3", LogicalSchemaV3, EncodeV3, "db4ebae525a105dec3dad9e3467ae9c79d1137e0898e159ae280c0f2f54b4fc0"},
+		{"v1", LogicalSchema, Encode, "c44f3d925015f50548d3700bff346f8794a1749549e22fd04347ec5ec88d8059"},
+		{"v2", LogicalSchemaV2, EncodeV2, "31f554c64d085411264e0285b316cb9e3eba6683e49fb1bf29ea15120b3b1b8d"},
+		{"v3", LogicalSchemaV3, EncodeV3, "aa7845f5c83410a935172628e3e56ba8119fa46bbec97b67d1d1a68c55d59588"},
 	} {
 		t.Run(version.name, func(t *testing.T) {
 			_, plans := planInputsFixture(t, 4, version.schema)
