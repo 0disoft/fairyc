@@ -75,3 +75,32 @@ pub fn bool put(ref Statement stmt, ref str path, usize lines, usize matches) {
 pub fn bool commit(ref Database db) {
     return unsafe { index_commit(db.handle) } == 0;
 }
+
+@effects(filesystem)
+@ffi_borrow(statement)
+@ffi_borrow(path)
+unsafe extern C fn i32 index_visit(ptr mut void statement, ptr u8 path, usize length);
+
+@effects(filesystem)
+@ffi_borrow(database)
+unsafe extern C fn i64 index_total(ptr mut void database, i32 matches);
+
+@effects(filesystem, console)
+@ffi_borrow(query)
+unsafe extern C fn i32 index_query(ptr u8 query, usize length, i32 compressed);
+
+@effects(filesystem)
+pub fn i32 visit(ref Statement stmt, ref str path) {
+    let ref u8[] data = text::as_bytes(path);
+    return unsafe { index_visit(stmt.handle, data as ptr u8, data.len) };
+}
+
+@effects(filesystem)
+pub fn i64 total(ref Database db, i32 matches) {
+    return unsafe { index_total(db.handle, matches) };
+}
+
+@effects(filesystem, console)
+pub fn i32 query(ref u8[] filter, i32 compressed) {
+    return unsafe { index_query(filter as ptr u8, filter.len, compressed) };
+}

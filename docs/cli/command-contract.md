@@ -475,7 +475,7 @@ files into the candidate.
 ## Stable offline review bundles
 
 The Go CLI supports `fairyc review-bundle export <trust.json> <catalog.json> <signature.json> <requests.json> <build/review.zip> [--single] [--verify-native]`
-and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build]] [--deny-new-effects]`.
+and `fairyc review-bundle replay <trust.json> <review.zip> <sha256> [--workspace <build/directory> [--build [--release]]] [--deny-new-effects]`.
 For read-only inspection append `--effects` directly after the digest.
 These two options are mutually exclusive. A strict policy rejection exits 7
 with a diagnostic and empty stdout before native compilation or workspace
@@ -508,6 +508,9 @@ profile. Replay publishes the workspace, executable and
 On Linux AMD64 GCC the [v2 receipt](../../spec/cli/stable-registry-review-build-v2.schema.json)
 records the exact source-only lock, native dependency digest and executable
 digest independently. The reviewed lock never acquires host profiles.
+Append `--release` immediately after `--build` for an optimized executable
+and a [v3 receipt](../../spec/cli/stable-registry-review-build-v3.schema.json).
+The same offline commands accept the new profile-bound receipt.
 See [reviewed builds](../adr/0586-reviewed-build-evidence.md) for v1 replay
 and migration. Standalone locked builds still require a matching native lock.
 
@@ -590,6 +593,13 @@ Experimental explicit-file check/semantic-check, interpreter, C-emission, and na
 accept language /14 scalar generic functions across explicitly supplied modules (ADR 0385). Their
 source closure remains manifest-free: no implicit source discovery, SDK injection, package cache,
 or package-coordinate claim is introduced. This does not enable generic source symbols in Atlas.
+
+## C contract comparison
+
+`fairyc ownership-diff <baseline-directory> <candidate-directory> --ffi [--module <module> --header <relative-header>] --json`
+compares declared C signatures, ownership slots, dependent factories and
+cleanup consumers. The optional pair checks both headers with GCC.
+See [ADR 0594](../adr/0594-reviewed-releases-and-ffi-comparison.md).
 
 ## Workspace ownership explanation
 

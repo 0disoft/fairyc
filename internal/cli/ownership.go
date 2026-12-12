@@ -27,6 +27,25 @@ func ownershipPath(root, name string) string {
 }
 
 func runOwnershipDiff(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	if len(args) >= 3 && args[2] == "--ffi" {
+		const usage = "ownership-diff <baseline> <candidate> --ffi [--module <module> --header <relative-header>] --json"
+		module, header := "", ""
+		if len(args) == 8 && args[3] == "--module" && args[5] == "--header" {
+			module, header = args[4], args[6]
+			if module == "" || strings.HasPrefix(module, "-") || strings.HasPrefix(header, "-") || !filepath.IsLocal(header) {
+				return invocationError(stderr, usage)
+			}
+		} else if len(args) != 4 {
+			return invocationError(stderr, usage)
+		}
+		if args[len(args)-1] != "--json" {
+			return invocationError(stderr, usage)
+		}
+		if args[0] == "" || args[1] == "" || strings.HasPrefix(args[0], "-") || strings.HasPrefix(args[1], "-") {
+			return invocationError(stderr, usage)
+		}
+		return runFFIDiff(ctx, ownershipPath(root, args[0]), ownershipPath(root, args[1]), module, header, out, stderr)
+	}
 	capture := interfacereview.CaptureOwnership
 	schema := "fairyc.ownership-diff/v1"
 	if len(args) > 0 && args[0] == "--templates" {
@@ -166,20 +185,8 @@ func runFFICheck(ctx context.Context, args []string, root string, out, stderr io
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	path, err := filepath.Abs(ownershipPath(root, args[2]))
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	const limit = 4 << 20
-	data, err := readFFIHeader(path, limit)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	if len(data) > limit {
-		return packageFailure(stderr, fmt.Errorf("FFI header exceeds 4 MiB"))
-	}
-	if err := cdriver.CheckFFIHeader(ctx, data, filepath.Dir(path), probe); err != nil {
-		return buildFailure(stderr, err)
+	if code := checkFFIHeader(ctx, root, args[2], probe, stderr); code != ExitSuccess {
+		return code
 	}
 	if review != nil {
 		review.Header = "matched"
@@ -254,4 +261,23 @@ func ffiOwnershipReport(m hir.Module, paths []reviewPath) string {
 	}
 	b.WriteString("Scope: source paths in this module for non-null owned handles. Success means status zero.\nAssumptions: C honors the declared contracts. External behavior, raw aliases and retention lifetimes are unverified.\n")
 	return b.String()
+}
+
+func checkFFIHeader(ctx context.Context, root, header, probe string, stderr io.Writer) int {
+	path, err := filepath.Abs(ownershipPath(root, header))
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	const limit = 4 << 20
+	data, err := readFFIHeader(path, limit)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	if len(data) > limit {
+		return packageFailure(stderr, fmt.Errorf("FFI header exceeds 4 MiB"))
+	}
+	if err := cdriver.CheckFFIHeader(ctx, data, filepath.Dir(path), probe); err != nil {
+		return buildFailure(stderr, err)
+	}
+	return ExitSuccess
 }

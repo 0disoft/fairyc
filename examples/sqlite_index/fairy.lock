@@ -3,7 +3,7 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/21",
-  "root": "fypi1-sha256-ad4c655de6730059478c332b1e43a064980a39480f1a217a886319e4155703db",
+  "root": "fypi1-sha256-21682691c395666c02b9c5a8c12ee94693d1b7d49fd58c32ed32290db97bfd08",
   "packages": [
     {
       "id": "fypi1-sha256-1c7f404268956a8026d4266ddf1d53ce957e69925dd0bc1d889f7e593de2f34d",
@@ -19,22 +19,22 @@
       "features": []
     },
     {
-      "id": "fypi1-sha256-ad4c655de6730059478c332b1e43a064980a39480f1a217a886319e4155703db",
+      "id": "fypi1-sha256-21682691c395666c02b9c5a8c12ee94693d1b7d49fd58c32ed32290db97bfd08",
       "role": "root",
       "packageUid": "example.sqlite-index",
       "sourceKind": "local",
       "localPath": ".",
       "sdkIdentity": "",
       "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-a3b3481d9d63b264ae5fe4777ff5b0835f4122f8768353a9c7492a2642c21ecf",
-      "sourceDigest": "fysrc1-sha256-a3b3481d9d63b264ae5fe4777ff5b0835f4122f8768353a9c7492a2642c21ecf",
+      "sourceIdentity": "fysrc1-sha256-346e21223e7f197197947e4f24a76fd8b89ffa9f9c05b3b0c1906c6c748fb629",
+      "sourceDigest": "fysrc1-sha256-346e21223e7f197197947e4f24a76fd8b89ffa9f9c05b3b0c1906c6c748fb629",
       "version": "1.0.0",
       "features": []
     }
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-ad4c655de6730059478c332b1e43a064980a39480f1a217a886319e4155703db",
+      "owner": "fypi1-sha256-21682691c395666c02b9c5a8c12ee94693d1b7d49fd58c32ed32290db97bfd08",
       "binding": "stdlib",
       "target": "fypi1-sha256-1c7f404268956a8026d4266ddf1d53ce957e69925dd0bc1d889f7e593de2f34d"
     }

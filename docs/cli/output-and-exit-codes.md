@@ -45,6 +45,13 @@ A missing template has an empty signature. Return origins are reported
 separately. Exit 0 means no changes, 1 means differences, 2 means invalid
 arguments and 7 means the inputs could not be compared.
 
+The trailing `--ffi --json` mode emits
+[fairyc.ffi-diff/v1](../../spec/cli/ffi-diff-v1.schema.json) with changes
+sorted by symbol and field. An empty value denotes an absent field.
+`headerModule` appears only after both requested probes match. A failed
+header compilation exits 6 with no report. The other comparison exit codes
+above apply unchanged.
+
 ## Ownership explanation
 
 `explain ownership` prints source events on stdout. A verified trace exits

@@ -73,7 +73,39 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 				receipt.Build.Artifact.Path, receipt.Build.Target, receipt.Build.Artifact.SHA256),
 		}
 		requirePublicCLIObservation(t, verify(encoded), verified)
+		// Recreate the historical wire format without the native digest.
+		legacy := strings.Replace(string(encoded), registryReviewBuildSchema, legacyReviewBuildSchema, 1)
+		legacy = strings.Replace(legacy, workspaceBuildReceiptSchema, "fairyc.workspace-build-receipt/v1", 1)
+		legacy = strings.Replace(legacy, `"nativeSha256":"`+receipt.Build.NativeSHA256+`",`, "", 1)
+		writeWorkspaceFile(t, copyRoot, registryReviewBuildPath, legacy)
+		requirePublicCLIObservation(t, verify([]byte(legacy)), verified)
+		writeWorkspaceFile(t, copyRoot, registryReviewBuildPath, string(encoded))
 		proveReviewedBuildHandoff(t, runAt, producer, destination, receipt, nativeFile, verified)
+		if bad := runAt(producer, append(replay, "--release")...); bad.status != ExitInvalidInvocation {
+			t.Fatal(bad)
+		}
+		releaseDir := destination + "-release"
+		result := runAt(producer, append(replay[:6:6], releaseDir, "--build", "--release")...)
+		var optimized registryReviewBuildReceipt
+		if result.status != 0 || json.Unmarshal([]byte(result.stdout), &optimized) != nil || optimized.Schema != releaseReviewBuildSchema || optimized.Build.Profile != "release" || optimized.Build.NativeSHA256 == receipt.Build.NativeSHA256 || optimized.Build.LockSHA256 != receipt.Build.LockSHA256 {
+			t.Fatalf("release: %+v", result)
+		}
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(result.stdout)))
+		output := "build/optimized-" + path.Base(evidence.Schema) + ".zip"
+		for _, args := range [][]string{
+			{"verify-build", nativeReviewInputPath, digest, "--workspace", releaseDir},
+			{"pack-build", nativeReviewInputPath, digest, output, "--workspace", releaseDir},
+			{"verify-handoff", output, digest},
+		} {
+			if observed := runAt(producer, append([]string{"review-bundle"}, args...)...); observed.status != 0 || !strings.Contains(observed.stdout, digest) && args[0] == "pack-build" {
+				t.Fatal(args, observed)
+			}
+		}
+		for _, mismatch := range []string{strings.Replace(result.stdout, releaseReviewBuildSchema, registryReviewBuildSchema, 1), strings.Replace(result.stdout, `"profile":"release"`, `"profile":"development"`, 1)} {
+			if _, err := decodeReviewedBuildReceipt([]byte(mismatch), fmt.Sprintf("%x", sha256.Sum256([]byte(mismatch)))); err == nil {
+				t.Fatal("accepted mismatched release schema/profile")
+			}
+		}
 		status := 45
 		if evidence.Schema != registryReviewBundleSchema {
 			status = 50

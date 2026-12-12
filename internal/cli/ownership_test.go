@@ -115,3 +115,53 @@ func TestOwnershipDiffTemplates(t *testing.T) {
 		t.Fatalf("client choices leaked into public diff: %d %s %s", code, out, diag)
 	}
 }
+
+func TestOwnershipDiffFFI(t *testing.T) {
+	const source = `module main;
+ @ffi_borrow(x) unsafe extern C fn void use(ptr mut void x);
+ @ffi_consume(x) unsafe extern C fn void finish(ptr mut void x);
+ @ffi_consume(x) unsafe extern C fn void close(ptr mut void x);
+ unsafe extern C fn i32 count();
+ resource DB{cleanup{}}
+ resource Child{ptr mut void h;cleanup{unsafe{finish(this.h);};}}
+ @depends_on(db) fn Child open(ref DB db){return Child{.h=null};}
+ fn i32 main(){return 0;}`
+	before := writeWorkspaceSessionFixture(t, source)
+	candidate := strings.NewReplacer("@ffi_borrow(x)", "@ffi_consume(x)", "i32 count", "i64 count", "finish(this.h)", "close(this.h)", "@depends_on(db) ", "").Replace(source)
+	after := writeWorkspaceSessionFixture(t, candidate)
+	args := []string{"ownership-diff", before, after, "--ffi", "--json"}
+	code, out, diag := runForTest(args, after)
+	var r struct {
+		Schema  string
+		Changes []ffiChange
+	}
+	if code != 1 || diag != "" || json.Unmarshal([]byte(out), &r) != nil || r.Schema != "fairyc.ffi-diff/v1" || len(r.Changes) != 4 {
+		t.Fatal(code, out, diag)
+	}
+	expected := map[string][2]string{"parameter[0]": {"borrow", "consume"}, "parent": {"DependsOn(0)", ""}, "cleanup": {"verified:finish", "verified:close"}}
+	for i, c := range r.Changes {
+		if c.Action == "" || i > 0 && c.Symbol < r.Changes[i-1].Symbol {
+			t.Fatal(c)
+		}
+		if c.Field == "c-signature" {
+			if !strings.Contains(c.Before, "32") || !strings.Contains(c.After, "64") {
+				t.Fatal(c)
+			}
+		} else if pair, ok := expected[c.Field]; !ok || pair != [2]string{c.Before, c.After} {
+			t.Fatal(c)
+		} else {
+			delete(expected, c.Field)
+		}
+	}
+	if len(expected) > 0 {
+		t.Fatal(expected)
+	}
+	args[2] = before
+	if code, out, _ := runForTest(args, after); code != 0 || !strings.Contains(out, `"changes":[]`) {
+		t.Fatal(code, out)
+	}
+	writeWorkspaceFile(t, before, "src/main.fy", "module main;fn i32 main(){return missing;}")
+	if code, out, _ := runForTest(args, after); code != ExitPackageFailure || out != "" {
+		t.Fatal(code, out)
+	}
+}

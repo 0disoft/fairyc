@@ -18,6 +18,7 @@ func WithFFIPaths(ctx context.Context) context.Context {
 
 // FFIPath describes a source-side obligation, never the implementation of C.
 type FFIPath struct {
+	Consumers          []hir.SymbolID
 	Module             string
 	Package            hir.PackageID
 	Kind, Name, Status string
@@ -236,6 +237,9 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 				mode := fn.ownership.Slots[i]
 				if mode.Consumes() {
 					consumes++
+					if f.proof != nil && f.receiver != nil {
+						f.proof.consumers = append(f.proof.consumers, fn.id)
+					}
 					if mode.OnSuccess() {
 						f.conditional = true
 						f.remember("conditional", "consume-on-success", e.Span, s)

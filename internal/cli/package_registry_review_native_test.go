@@ -103,6 +103,9 @@ func proveNativeRegistryReviewTransfer(t *testing.T, runAt func(string, ...strin
 		writeWorkspaceFile(t, sender, name, string(readSourceFixture(t, original, name)))
 	}
 	writeWorkspaceFile(t, recipient, "trust.json", string(readSourceFixture(t, original, "trust.json")))
+	if compiler != "" && runtime.GOOS == "linux" && os.Getenv("FAIRYC_TEST_SQLITE_INDEX") == "1" {
+		t.Run("SQLite index release", func(t *testing.T) { proveSQLiteIndexRelease(t, runAt, sender) })
+	}
 	main := `module main;
 import math as m;
 import local as local;
@@ -331,4 +334,48 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 	if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
 		t.Fatal("published workspace does not retain the reviewed lock")
 	}
+}
+
+// Exercise the real adapter under the test registry's signed update.
+// Keep the source-only example independent of registry credentials.
+func proveSQLiteIndexRelease(t *testing.T, runAt func(string, ...string) publicCLIObservation, baseline string) {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(baseline)); err != nil {
+		t.Fatal(err)
+	}
+	fixture := filepath.Join("..", "..", "examples", "sqlite_index")
+	for _, name := range []string{"fairy.linux.json", nativeinput.ClosureFileName, "native/sqlite_adapter.c", "native/sqlite_adapter.h", "src/main.fy", "src/sqlite.fy", "src/search.fy"} {
+		writeWorkspaceFile(t, root, name, string(readSourceFixture(t, fixture, name)))
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		got := runAt(root, args...)
+		if got.status != ExitSuccess || got.stderr != "" {
+			t.Fatalf("%v: %+v", args, got)
+		}
+		return got.stdout
+	}
+	run("lock")
+	const review = "build/index-review.zip"
+	const workspace = "build/index-approved"
+	const pack = "build/index-handoff.zip"
+	var bundle registryReviewExportReceipt
+	if err := json.Unmarshal([]byte(run("review-bundle", "export", "trust.json", "catalog.json", "signature.json", "requests.json", review, "--verify-native")), &bundle); err != nil {
+		t.Fatal(err)
+	}
+	raw := run("review-bundle", "replay", "trust.json", review, bundle.SHA256, "--workspace", workspace, "--build", "--release")
+	var receipt registryReviewBuildReceipt
+	if json.Unmarshal([]byte(raw), &receipt) != nil || receipt.Schema != releaseReviewBuildSchema || receipt.Build.Profile != "release" || receipt.Build.NativeInputs.Scope != "verified-local" {
+		t.Fatal(raw)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	run("review-bundle", "pack-build", review, digest, pack, "--workspace", workspace)
+	if got := run("review-bundle", "verify-handoff", pack, digest); !strings.Contains(got, receipt.Build.Artifact.SHA256) {
+		t.Fatal(got)
+	}
+	exe := filepath.Join(root, workspace, receipt.Build.Artifact.Path)
+	dir := t.TempDir()
+	writeWorkspaceFile(t, dir, "files/nested/sample", "error\n")
+	requirePublicCLIObservation(t, observePublicCLI(t, dir, exe, "files"), publicCLIObservation{stdout: "lines=1 matches=1\n"})
 }

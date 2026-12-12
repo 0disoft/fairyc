@@ -20,6 +20,7 @@ import (
 const (
 	legacyReviewBuildSchema   = "fairyc.registry-review-build/v1"
 	registryReviewBuildSchema = "fairyc.registry-review-build/v2"
+	releaseReviewBuildSchema  = "fairyc.registry-review-build/v3"
 	registryReviewBuildPath   = "build/review-build.json"
 )
 
@@ -34,7 +35,7 @@ type registryReviewBuildReceipt struct {
 }
 
 func (transfer registryReviewTransfer) buildReviewedWorkspace(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, plan []byte, review registryBatchUpdateReview, stderr io.Writer) ([]byte, int, error) {
-	compiled, code := compileReviewStage(ctx, stage, candidate, transfer.verifyNative, stderr)
+	compiled, code := compileReviewStage(ctx, stage, candidate, transfer.verifyNative, transfer.release, stderr)
 	if code != ExitSuccess {
 		return nil, code, nil
 	}
@@ -52,7 +53,10 @@ func (transfer registryReviewTransfer) buildReviewedWorkspace(ctx context.Contex
 	receipt := registryReviewBuildReceipt{
 		Schema: registryReviewBuildSchema, BundleSchema: transfer.replay.Schema, BundleSHA256: transfer.bundleSHA256,
 		BaselinePlanSHA256: transfer.replay.SourcePlanSHA256, CandidatePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)),
-		BaselineLockSHA256: review.Lock.BeforeSHA256, Build: describeWorkspaceBuild(output, "development", compiled),
+		BaselineLockSHA256: review.Lock.BeforeSHA256, Build: describeWorkspaceBuild(output, nativeProfileName(transfer.release), compiled),
+	}
+	if transfer.release {
+		receipt.Schema = releaseReviewBuildSchema
 	}
 	if err := validateReviewedNativeInputs(receipt.Build.NativeInputs, transfer.replay.NativeInputs, transfer.verifyNative); err != nil {
 		return nil, ExitSuccess, err
@@ -148,9 +152,9 @@ func sameReviewedSDK(a, b *workspaceBuildSDK) bool {
 
 // The stage already has a canonical source-only lock. Collect host evidence
 // during the actual link, without updating the approved workspace or lock.
-func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, verified bool, stderr io.Writer) (compiledNativeWorkspace, int) {
+func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, verified, release bool, stderr io.Writer) (compiledNativeWorkspace, int) {
 	var result compiledNativeWorkspace
-	options, err := stableNativeTargetOptions(ctx, stableNativeOptions{verifyNative: verified})
+	options, err := stableNativeTargetOptions(ctx, stableNativeOptions{verifyNative: verified, release: release})
 	if err != nil {
 		return result, buildFailure(stderr, err)
 	}

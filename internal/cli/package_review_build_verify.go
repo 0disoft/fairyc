@@ -94,10 +94,13 @@ func decodeReviewedBuildReceipt(data []byte, expectedReceiptSHA256 string) (regi
 	if err := json.Unmarshal(data, &receipt); err != nil {
 		return registryReviewBuildReceipt{}, fmt.Errorf("decode reviewed build receipt: %w", err)
 	}
+	if receipt.Build.Profile != nativeProfileName(receipt.Schema == releaseReviewBuildSchema) {
+		return registryReviewBuildReceipt{}, fmt.Errorf("unsupported reviewed build target or profile")
+	}
 	var canonical []byte
 	var err error
 	switch {
-	case receipt.Schema == registryReviewBuildSchema && receipt.Build.Schema == workspaceBuildReceiptSchema:
+	case (receipt.Schema == registryReviewBuildSchema || receipt.Schema == releaseReviewBuildSchema) && receipt.Build.Schema == workspaceBuildReceiptSchema:
 		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.Target != string(target.X8664LinuxGNU) || receipt.Build.Toolchain.Name != "gcc" {
 			return registryReviewBuildReceipt{}, fmt.Errorf("invalid reviewed native evidence")
 		}
@@ -171,7 +174,7 @@ func (proof reviewedBuildProof) verifyFiles(ctx context.Context, workspace *os.R
 	build := receipt.Build
 	targetID := target.ID(build.Target)
 	nativeTarget, found := cdriver.LookupNativeTarget(targetID)
-	if !found || build.Profile != "development" {
+	if !found || build.Profile != nativeProfileName(receipt.Schema == releaseReviewBuildSchema) {
 		return fmt.Errorf("unsupported reviewed build target or profile")
 	}
 	compilers := nativeTarget.Compilers
@@ -196,7 +199,7 @@ func (proof reviewedBuildProof) verifyFiles(ctx context.Context, workspace *os.R
 	if err != nil {
 		return fmt.Errorf("candidate sources or SDK do not match the lock: %w", err)
 	}
-	if receipt.Schema == registryReviewBuildSchema && doc.Native != nil {
+	if receipt.Schema != legacyReviewBuildSchema && doc.Native != nil {
 		return fmt.Errorf("reviewed source lock contains host native evidence")
 	}
 	if err := checkReviewedBuildCandidate(ctx, candidate, digest, receipt); err != nil {
@@ -210,7 +213,7 @@ func (proof reviewedBuildProof) verifyFiles(ctx context.Context, workspace *os.R
 	if err := compareReviewBuildNativeFiles(nativeReviewEvidence(projectInputs), evidence.NativeInputs); err != nil {
 		return err
 	}
-	options, err := loadWorkspaceNativeInputs(workspace.Name(), workspaceTargetOptions{targetID: targetID, verifyNative: verified})
+	options, err := loadWorkspaceNativeInputs(workspace.Name(), stableNativeOptions{release: receipt.Schema == releaseReviewBuildSchema, verifyNative: verified}.forNativeTarget(ctx, targetID, ""))
 	if err != nil {
 		return fmt.Errorf("read target native inputs: %w", err)
 	}

@@ -233,6 +233,10 @@ Experimental replay prints the full batch report with and without
 fairyc review-bundle replay trust.json incoming/review.zip <review-zip-sha256> --workspace build/reviewed --build
 ```
 
+On Linux AMD64 GCC, append `--release` after `--build` to produce
+an optimized executable and a [v3 build receipt](../adr/0594-reviewed-releases-and-ffi-comparison.md).
+Omit it for a development build. The same verification steps work for both.
+
 The publisher needs a host C compiler. Replay reproduces the review, builds
 the locked candidate in staging, then publishes the workspace with its
 executable and `build/review-build.json`. Only a successful replay and build

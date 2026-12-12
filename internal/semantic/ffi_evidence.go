@@ -56,8 +56,9 @@ func (r *ffiRoutes) merge(other ffiRoutes, state ffiState) {
 }
 
 type ffiEvidence struct {
-	routes   ffiRoutes
-	examples map[string]*ffiNode
+	consumers []hir.SymbolID
+	routes    ffiRoutes
+	examples  map[string]*ffiNode
 }
 
 func (f *ffiFlow) remember(status, kind string, at diagnostic.Span, s ffiState) {
@@ -96,16 +97,16 @@ func (f *ffiFlow) analyze(m *moduleScope, kind, name string, at diagnostic.Span,
 		if end&pendingFFI != 0 && b.Span.EndByte > 0 {
 			f.remember("missing", "fallthrough", diagnostic.Span{StartByte: b.Span.EndByte - 1, EndByte: b.Span.EndByte}, pendingFFI)
 		}
-		f.a.recordFFI(m, kind, name, status, span(m.file.Path, at), f.proof.examples[status])
+		f.a.recordFFI(m, kind, name, status, span(m.file.Path, at), f.proof.examples[status], f.proof.consumers...)
 	}
 	return status
 }
 
-func (a *analyzer) recordFFI(m *moduleScope, kind, name, status string, at hir.Span, n *ffiNode) {
+func (a *analyzer) recordFFI(m *moduleScope, kind, name, status string, at hir.Span, n *ffiNode, consumers ...hir.SymbolID) {
 	if !a.observeFFI {
 		return
 	}
-	path := FFIPath{Module: m.file.Module.Path, Package: m.file.Package, Kind: kind, Name: name, Status: status, At: at}
+	path := FFIPath{Consumers: consumers, Module: m.file.Module.Path, Package: m.file.Package, Kind: kind, Name: name, Status: status, At: at}
 	if n != nil && n.depth > ffiStepLimit {
 		path.Truncated = true
 	}

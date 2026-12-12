@@ -1,0 +1,5 @@
+{
+  "schema": "fairyc.native-inputs/v1",
+  "headers": ["native/sqlite_adapter.h"],
+  "resources": []
+}

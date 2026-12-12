@@ -241,7 +241,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 	}
 	if transfer != nil && transfer.verifyNative && !transfer.build {
-		if _, code := compileReviewStage(ctx, stage, candidate, true, stderr); code != ExitSuccess {
+		if _, code := compileReviewStage(ctx, stage, candidate, true, false, stderr); code != ExitSuccess {
 			return code
 		}
 	}

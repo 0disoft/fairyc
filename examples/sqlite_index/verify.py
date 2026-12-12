@@ -1,4 +1,6 @@
 """Run the example in an isolated directory with a local Fairy C install."""
+import gzip
+import json
 import os
 import shutil
 import sqlite3
@@ -56,16 +58,40 @@ with tempfile.TemporaryDirectory() as tmp:
         run(exe, "missing", code=1)
         if rows() != expected:
             raise RuntimeError("failed scan discarded the previous index")
-    sample.unlink()
+    nested = files / "nested" / "é.txt"
+    nested.write_bytes(b"error\n")
+    if run(exe, "files") != "lines=4 matches=3\n":
+        raise RuntimeError("nested scan")
+    indexed = expected + [("files/nested/é.txt", 1, 1)]
+    if rows() != indexed:
+        raise RuntimeError(rows())
+    if json.loads(run(exe, "--find", "A's")) != {"path": "files/A's.txt", "lines": 3, "matches": 2}:
+        raise RuntimeError("literal path search")
+    if run(exe, "--find", "%") != "":
+        raise RuntimeError("wildcard search")
+    exported = subprocess.run([exe, "--export"], cwd=root, capture_output=True, check=True, timeout=90)
+    if [json.loads(row) for row in gzip.decompress(exported.stdout).splitlines()] != [
+        {"path": p, "lines": n, "matches": m} for p, n, m in indexed
+    ]:
+        raise RuntimeError("gzip result mismatch")
     with closing(sqlite3.connect(root / "index.sqlite3")) as db:
         db.execute("CREATE TRIGGER reject BEFORE INSERT ON file_index "
                    "BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+    # A no-change scan must not attempt a single insertion.
+    if run(exe, "files") != "lines=4 matches=3\n" or rows() != indexed:
+        raise RuntimeError("unchanged files rewritten")
+    sample.unlink()
+    nested.write_bytes(b"clean\n")
     run(exe, "files", code=1)
-    if rows() != expected:
+    if rows() != indexed:
         raise RuntimeError("insert failure did not roll back")
     with closing(sqlite3.connect(root / "index.sqlite3")) as db:
         db.execute("DROP TRIGGER reject")
     run(exe, "files")
-    if rows() != expected[1:]:
+    if rows() != expected[1:] + [("files/nested/é.txt", 1, 0)]:
         raise RuntimeError(rows())
-    print("PASS SQLite index, ownership, both profiles, rollback and refresh")
+    nested.unlink()
+    run(exe, "files")
+    if rows() != expected[1:]:
+        raise RuntimeError("stale rows")
+    print("PASS nested SQLite index, ownership, both profiles, rollback, incremental refresh, search and gzip")

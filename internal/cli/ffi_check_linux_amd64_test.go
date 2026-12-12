@@ -231,3 +231,23 @@ func TestFFISQLiteReviewEvidence(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
+
+func TestFFIDiffChecksBothHeaders(t *testing.T) {
+	a, b := sqliteFixture(t), sqliteFixture(t)
+	args := []string{"ownership-diff", a, b, "--ffi", "--module", "sqlite", "--header", "native/sqlite_adapter.h", "--json"}
+	if code, out, diag := runForTest(args, a); code != 0 || !strings.Contains(out, `"headerModule":"sqlite","changes":[]`) {
+		t.Fatal(code, out, diag)
+	}
+	for _, root := range []string{a, b} {
+		original := readSourceFixture(t, root, args[7])
+		writeWorkspaceFile(t, root, args[7], "int demo_step(void);")
+		if code, out, diag := runForTest(args, a); code != ExitBuildFailure || out != "" {
+			t.Fatal(code, out, diag)
+		}
+		writeWorkspaceFile(t, root, args[7], string(original))
+	}
+	args[7] = "../other.h"
+	if code, out, _ := runForTest(args, a); code != ExitInvalidInvocation || out != "" {
+		t.Fatal(code, out)
+	}
+}

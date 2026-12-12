@@ -45,6 +45,7 @@ type registryReviewTransfer struct {
 	bundleSHA256    string
 	verifyNative    bool
 	build           bool
+	release         bool
 	single          bool
 }
 
@@ -81,6 +82,10 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 		if stable && len(args) > 3 && (args[len(args)-1] == "--effects" || args[len(args)-1] == "--deny-new-effects") {
 			effects = args[len(args)-1]
 			args = args[:len(args)-1]
+		}
+		if stable && len(args) == 7 && args[3] == "--workspace" && args[5] == "--build" && args[6] == "--release" {
+			transfer.release = true
+			args = args[:6]
 		}
 		if stable && len(args) == 6 && args[3] == "--workspace" && args[5] == "--build" {
 			transfer.build = true
