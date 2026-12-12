@@ -100,7 +100,7 @@ func runFFIWrap(ctx context.Context, args []string, root string, out, stderr io.
 		return ExitSuccess
 	}
 	path := ownershipPath(root, args[2])
-	data, err := readFFIHeader(path, int64(len(header)))
+	data, err := readFFIHeader(filepath.Dir(path), filepath.Base(path), int64(len(header)))
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
@@ -185,7 +185,9 @@ func runFFICheck(ctx context.Context, args []string, root string, out, stderr io
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if code := checkFFIHeader(ctx, root, args[2], probe, stderr); code != ExitSuccess {
+	// Standalone ffi-check accepts an explicitly selected external header.
+	path := ownershipPath(root, args[2])
+	if code := checkFFIHeader(ctx, filepath.Dir(path), filepath.Base(path), probe, stderr); code != ExitSuccess {
 		return code
 	}
 	if review != nil {
@@ -213,13 +215,13 @@ func runFFICheck(ctx context.Context, args []string, root string, out, stderr io
 
 // The extra byte allows ffi-wrap to report drift and ffi-check to reject
 // oversized input without loading the rest of the file.
-func readFFIHeader(path string, limit int64) ([]byte, error) {
-	dir, err := os.OpenRoot(filepath.Dir(path))
+func readFFIHeader(root, name string, limit int64) ([]byte, error) {
+	dir, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, err
 	}
 	defer dir.Close()
-	file, err := durablefile.OpenRegular(dir, filepath.Base(path))
+	file, err := durablefile.OpenRegular(dir, name)
 	if err != nil {
 		return nil, err
 	}
@@ -264,19 +266,22 @@ func ffiOwnershipReport(m hir.Module, paths []reviewPath) string {
 }
 
 func checkFFIHeader(ctx context.Context, root, header, probe string, stderr io.Writer) int {
-	path, err := filepath.Abs(ownershipPath(root, header))
+	// Resolve the entire relative path under the caller's root. For a diff,
+	// this is the workspace, even when the header is in a subdirectory.
+	root, err := filepath.Abs(root)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
 	const limit = 4 << 20
-	data, err := readFFIHeader(path, limit)
+	header = filepath.Clean(header)
+	data, err := readFFIHeader(root, header, limit)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
 	if len(data) > limit {
 		return packageFailure(stderr, fmt.Errorf("FFI header exceeds 4 MiB"))
 	}
-	if err := cdriver.CheckFFIHeader(ctx, data, filepath.Dir(path), probe); err != nil {
+	if err := cdriver.CheckFFIHeader(ctx, data, filepath.Join(root, filepath.Dir(header)), probe); err != nil {
 		return buildFailure(stderr, err)
 	}
 	return ExitSuccess

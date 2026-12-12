@@ -251,3 +251,44 @@ func TestFFIDiffChecksBothHeaders(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
+
+func TestFFIDiffHeaderWorkspaceBoundary(t *testing.T) {
+	for _, side := range []string{"baseline", "candidate"} {
+		t.Run(side, func(t *testing.T) {
+			a, b := sqliteFixture(t), sqliteFixture(t)
+			root := a
+			if side == "candidate" {
+				root = b
+			}
+			const header = "native/sqlite_adapter.h"
+			// Use identical, valid headers so a C signature failure cannot satisfy the test.
+			external := t.TempDir()
+			writeWorkspaceFile(t, external, header, string(readSourceFixture(t, root, header)))
+			for _, workspace := range []string{a, b} {
+				target := "native"
+				if workspace == root {
+					target = filepath.Join(external, "native")
+				}
+				if err := os.Symlink(target, filepath.Join(workspace, "include")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			args := []string{"ownership-diff", a, b, "--ffi", "--module", "sqlite", "--header", "include/sqlite_adapter.h", "--json"}
+			if code, out, diag := runForTest(args, a); code != ExitPackageFailure || out != "" || diag == "" {
+				t.Fatal(code, out, diag)
+			}
+			if err := os.Remove(filepath.Join(root, "include")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("native", filepath.Join(root, "include")); err != nil {
+				t.Fatal(err)
+			}
+			if code, out, diag := runForTest(args, a); code != ExitSuccess || !strings.Contains(out, `"headerModule":"sqlite"`) || diag != "" {
+				t.Fatal(code, out, diag)
+			}
+			if code, out, diag := runForTest([]string{"ffi-check", "sqlite", "--header", filepath.Join(external, header)}, root); code != ExitSuccess || out == "" || diag != "" {
+				t.Fatal(code, out, diag)
+			}
+		})
+	}
+}
