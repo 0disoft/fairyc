@@ -98,7 +98,8 @@ pointer-slot borrow are defined in ADR 0489. [ADR 0595](../adr/0595-unsafe-raw-i
 Fairy integer pointers in unsafe code. [ADR 0596](../adr/0596-native-pointer-arithmetic.md) permits offsets,
 distance and indexing on those pointers. [ADR 0597](../adr/0597-native-pointer-addresses.md) defines unsafe
 address conversion via `usize` on 64-bit targets. [ADR 0598](../adr/0598-native-pointer-casts.md) permits
-explicit `ptr_cast<T>` between Fairy integer and void pointers. Other pointer retyping,
+explicit `ptr_cast<T>` between Fairy integer and void pointers. [ADR 0599](../adr/0599-memory-intrinsics.md) defines native
+byte operations on integer pointers. Other pointer retyping,
 mutability strengthening, safe-reference construction from a raw
 pointer, and other raw-pointer casts remain unsupported. ADR 0286
 adds only explicit `i32 <-> c::int` conversion when the selected target declares signed 32-bit

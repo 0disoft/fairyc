@@ -89,6 +89,14 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 				if err := e.inspectResourceDischarge(functionIndex, *operation); err != nil {
 					return err
 				}
+			case mir.OperationMemory:
+				if err := e.inspectMemory(functionIndex, *operation); err != nil {
+					return err
+				}
+				if operation.Entity != "" {
+					allowedUnsafeEntities[operation.Entity] = struct{}{}
+				}
+				e.features["memory-intrinsics"] = struct{}{}
 			case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress:
 				if err := e.inspectPointerAddress(functionIndex, *operation); err != nil {
 					return err

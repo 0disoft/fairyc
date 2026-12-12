@@ -209,6 +209,9 @@ func anyFloatType(values []hir.Type) bool {
 
 func rawPointerOperation(operation mir.Operation) bool {
 	switch operation.Kind {
+	case mir.OperationMemory:
+		_, _, safe := hir.MemorySignature(operation.Operator)
+		return !safe
 	case mir.OperationRawAddress,
 		mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance,
 		mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress, mir.OperationRawStore,

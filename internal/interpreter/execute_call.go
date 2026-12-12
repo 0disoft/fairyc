@@ -388,6 +388,10 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 				locals[operation.DestinationLocal] = value
 			case mir.OperationCCallback:
 				return callCompletion{}, capabilityErrorKind("bounded-c-callback", "C callback in %q requires a native backend", function.Name)
+			case mir.OperationMemory:
+				if err := r.executeMemory(locals, operation); err != nil {
+					return callCompletion{}, err
+				}
 			case mir.OperationRawAddress, mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance,
 				mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress, mir.OperationRawStore, mir.OperationRawBorrowPointer:
 				return callCompletion{}, capabilityErrorKind("raw-address", "raw address in %q requires a native backend", function.Name)

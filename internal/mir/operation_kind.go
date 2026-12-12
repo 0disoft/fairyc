@@ -77,12 +77,14 @@ const (
 	OperationAddressToPointer
 	OperationPointerWithAddress
 	OperationPointerCast
+	OperationMemory
 	operationKindCount
 )
 
 var operationNames = [operationKindCount]string{
 	OperationPointerToAddress:   "pointer-to-address",
 	OperationAddressToPointer:   "address-to-pointer",
+	OperationMemory:             "memory",
 	OperationPointerCast:        "pointer-cast",
 	OperationPointerWithAddress: "pointer-with-address",
 	OperationPointerOffset:      "pointer-offset", OperationPointerByteOffset: "pointer-byte-offset", OperationPointerDistance: "pointer-distance",

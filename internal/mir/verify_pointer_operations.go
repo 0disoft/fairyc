@@ -6,6 +6,21 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 	var provenanceDetail string
 	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
+	case OperationMemory:
+		types := make([]hir.Type, len(operation.Operands))
+		for i, arg := range operation.Operands {
+			types[i] = fieldStoreOperandType(arg, v.storeTypes)
+		}
+		if !ValidMemory(operation, types) {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid memory intrinsic"})
+		}
+		if _, _, safe := hir.MemorySignature(operation.Operator); safe {
+			if operation.DestinationLocal >= 0 {
+				state.live[hir.SymbolID(operation.DestinationLocal)] = true
+			}
+			return failures
+		}
+		provenanceDetail = "memory operation lacks matching unsafe provenance"
 	case OperationPointerToAddress, OperationAddressToPointer, OperationPointerCast, OperationPointerWithAddress:
 		if !ValidPointerAddress(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
 			len(operation.Operands) == 2 && fieldStoreOperandType(operation.Operands[1], v.storeTypes) != hir.TypeUSize {

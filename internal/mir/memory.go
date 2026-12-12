@@ -1,0 +1,51 @@
+package mir
+
+import (
+	"fmt"
+	"github.com/0disoft/fairyc/internal/hir"
+)
+
+func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
+	params, result, safe := hir.MemorySignature(e.Operator)
+	if params == nil || len(params) != len(e.Children) || result != e.Type || (!safe && e.UnsafeScope == nil) {
+		return Operand{}, fmt.Errorf("invalid memory intrinsic")
+	}
+	op := Operation{Kind: OperationMemory, Operator: e.Operator, Symbol: hir.NoSymbol, Span: e.Span, DestinationLocal: NoLocal, Type: result}
+	for i := range e.Children {
+		child := &e.Children[i]
+		arg, err := l.lowerExpression(child)
+		if err != nil || l.blockTerminated(l.current) {
+			return Operand{}, err
+		}
+		if i+1 < len(params) && arg.Kind == OperandLocal {
+			arg = l.freezeScalarOperand(arg, child.Span)
+		}
+		op.Operands = append(op.Operands, arg)
+	}
+	if !safe {
+		return l.appendPointerOperation(e, op), nil
+	}
+	if result != hir.TypeVoid {
+		op.DestinationLocal = l.newTemporary()
+	}
+	l.appendOperation(op)
+	return Operand{Kind: OperandLocal, Local: op.DestinationLocal}, nil
+}
+
+func ValidMemory(op Operation, types []hir.Type) bool {
+	params, result, safe := hir.MemorySignature(op.Operator)
+	if op.Kind != OperationMemory || op.OwnerType != hir.ParseType("") || op.IndexType != hir.ParseType("") ||
+		op.Field != "" || len(op.Fields) != 0 || op.Destination != "" || op.ProjectionEntity != "" || op.DropFlagEntity != "" ||
+		op.Variant != "" || op.MovePayload || op.FlagClearedFirst || len(op.TrapCategories) != 0 || op.SourceForm != "" || op.ExitKind != "" ||
+		params == nil || len(params) != len(op.Operands) || len(types) != len(params) || op.Type != result || op.Symbol != hir.NoSymbol ||
+		(result == hir.TypeVoid && op.DestinationLocal != NoLocal) || (result != hir.TypeVoid && op.DestinationLocal < 0) ||
+		(safe && (op.UnsafeScope != (hir.Span{}) || op.Entity != "")) || (!safe && (op.UnsafeScope.Source == "" || op.Entity == "")) {
+		return false
+	}
+	for i, t := range types {
+		if !hir.MemoryArgument(op.Operator, i, params[i], t) {
+			return false
+		}
+	}
+	return true
+}

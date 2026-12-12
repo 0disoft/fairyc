@@ -310,7 +310,7 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 		}
 		state.live[hir.SymbolID(operation.DestinationLocal)] = true
 	case OperationRawAddress, OperationRawLoad, OperationPointerOffset, OperationPointerByteOffset, OperationPointerDistance,
-		OperationPointerToAddress, OperationAddressToPointer, OperationPointerCast, OperationPointerWithAddress, OperationRawStore, OperationRawBorrowPointer, OperationStrFromRawParts, OperationCStrFromRawParts, OperationByteSliceFromRawParts, OperationMutByteSliceFromRawParts, OperationStrDataAddress, OperationByteSliceDataAddress, OperationCStrDataAddress:
+		OperationPointerToAddress, OperationAddressToPointer, OperationMemory, OperationPointerCast, OperationPointerWithAddress, OperationRawStore, OperationRawBorrowPointer, OperationStrFromRawParts, OperationCStrFromRawParts, OperationByteSliceFromRawParts, OperationMutByteSliceFromRawParts, OperationStrDataAddress, OperationByteSliceDataAddress, OperationCStrDataAddress:
 		failures = appendVerificationErrors(failures, v.verifyPointerOperation(state, operation, entity)...)
 	case OperationStructConstruct:
 		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)

@@ -18,6 +18,8 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 		return Operand{}, nil
 	}
 	switch expression.Kind {
+	case hir.ExpressionMemory:
+		return l.lowerMemory(expression)
 	case hir.ExpressionPointerAddress:
 		return l.lowerPointerAddress(expression)
 	case hir.ExpressionPointerArithmetic:

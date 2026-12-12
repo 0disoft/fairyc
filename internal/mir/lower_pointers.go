@@ -153,7 +153,7 @@ func (l *functionLowerer) lowerBorrowedViewFromRawParts(expression *hir.Expressi
 func (l *functionLowerer) appendPointerOperation(expression *hir.Expression, op Operation) Operand {
 	op.Entity = sourceEntity(op.Kind.String(), expression.Span)
 	op.Span = expression.Span
-	if op.Kind == OperationRawStore {
+	if op.Kind == OperationRawStore || op.Kind == OperationMemory && expression.Type == hir.TypeVoid {
 		op.DestinationLocal = NoLocal
 	} else {
 		op.DestinationLocal = l.newTemporary()

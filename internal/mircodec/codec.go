@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	Schema     = "fairyc.mir-artifact/v0"
-	MIRVersion = "fairyc-mir/3"
+	MemoryMIRVersion = "fairyc-mir-memory/1"
+	Schema           = "fairyc.mir-artifact/v0"
+	MIRVersion       = "fairyc-mir/3"
 	// ClosureMIRVersion admits copied closure records only in programs that
 	// contain the feature. Ordinary programs retain their original wire bytes.
 	ClosureMIRVersion           = "fairyc-mir-closure-values/2"
@@ -35,11 +36,8 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
-	raw, arithmetic, address := false, false, false
+	raw, arithmetic, address, cast := false, false, false, false
 	for _, fn := range program.Functions {
-		if len(fn.UnsafeOperations) == 0 {
-			continue
-		}
 		for _, block := range fn.Blocks {
 			for i := range block.Operations {
 				kind := block.Operations[i].Kind
@@ -49,12 +47,17 @@ func programMIRVersion(program mir.Program) string {
 				case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
 					address = true
 				case mir.OperationPointerCast:
-					return PointerCastMIRVersion
+					cast = true
+				case mir.OperationMemory:
+					return MemoryMIRVersion
 				case mir.OperationRawLoad, mir.OperationRawStore:
 					raw = true
 				}
 			}
 		}
+	}
+	if cast {
+		return PointerCastMIRVersion
 	}
 	if address {
 		return PointerAddressMIRVersion

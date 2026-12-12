@@ -50,7 +50,11 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	}
 	_, usesStorageTake := e.analysis.features["private-storage-take"]
 	_, usesStoragePut := e.analysis.features["private-storage-put"]
-	if e.analysis.needsBitcast || e.analysis.i64Helpers.needsBitcast() || usesStorageTake || usesStoragePut {
+	_, memory := e.analysis.features["memory-intrinsics"]
+	if memory {
+		output.WriteString("#include <stdlib.h>\n")
+	}
+	if memory || e.analysis.needsBitcast || e.analysis.i64Helpers.needsBitcast() || usesStorageTake || usesStoragePut {
 		output.WriteString("#include <string.h>\n")
 	}
 	output.WriteByte('\n')

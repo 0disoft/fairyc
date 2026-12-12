@@ -149,14 +149,24 @@ func (f *borrowFlowAnalyzer) checkReferenceAccess(expression *ast.Expression, va
 
 func (f *borrowFlowAnalyzer) checkCallReferenceArgument(call *ast.Expression, index int, argument *ast.Expression, value borrowValueState, environment borrowEnvironment) {
 	callee := f.analyzer.callableForCall(call)
-	if callee == nil || callee.function == nil || index >= len(callee.function.Parameters) {
-		return
+	var paramType hir.Type
+	if callee == nil && len(call.Children) > 0 && call.Children[0] != nil {
+		params, _, safe := hir.MemorySignature(call.Children[0].Text)
+		if !safe || index >= len(params) {
+			return
+		}
+		paramType = params[index]
+	} else {
+		if callee == nil || callee.function == nil || index >= len(callee.function.Parameters) {
+			return
+		}
+		parameter := f.analyzer.parameter[&callee.function.Parameters[index]]
+		if parameter == nil {
+			return
+		}
+		paramType = parameter.typ
 	}
-	parameter := f.analyzer.parameter[&callee.function.Parameters[index]]
-	if parameter == nil {
-		return
-	}
-	_, mutable, borrowed := hir.BorrowElement(parameter.typ)
+	_, mutable, borrowed := hir.BorrowElement(paramType)
 	if !borrowed {
 		return
 	}

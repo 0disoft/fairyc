@@ -435,6 +435,9 @@ func (f *borrowFlowAnalyzer) evaluateExpression(expression *ast.Expression, envi
 	if expression == nil {
 		return borrowValueState{}, true
 	}
+	if f.analyzer.rawAccesses != nil {
+		f.checkRawAccess(expression, environment)
+	}
 	if !f.consumeBorrowWork(expression.Span, 1) {
 		return borrowValueState{}, false
 	}
@@ -501,9 +504,6 @@ func (f *borrowFlowAnalyzer) evaluateExpression(expression *ast.Expression, envi
 			}
 		}
 		value := f.analyzer.resolved[expression]
-		if f.analyzer.rawAccesses != nil {
-			f.checkRawAccess(expression, environment)
-		}
 		f.checkAssignmentOwnerRead(expression, value)
 		f.checkSubviewPathAccess(expression, value, environment)
 		if !isSafeBorrowSymbol(value) {
@@ -1593,7 +1593,7 @@ func (f *borrowFlowAnalyzer) liveExpression(expression *ast.Expression, liveOut 
 	if !f.consumeBorrowWork(expression.Span, 1) {
 		return liveOut
 	}
-	if f.liveAfterExpression != nil && (isBorrowExpression(expression) || expression.Kind == syntax.KindPath || expression.Kind == ast.PrivateSharedReborrow) {
+	if f.liveAfterExpression != nil && (f.analyzer.rawAccesses[expression].owner != nil || isBorrowExpression(expression) || expression.Kind == syntax.KindPath || expression.Kind == ast.PrivateSharedReborrow) {
 		f.liveAfterExpression[expression] = liveOut
 	}
 	switch expression.Kind {

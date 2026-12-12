@@ -29,6 +29,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		return c.checkMethodCall(expression, result)
 	}
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
+		if memoryBuiltin(calleeExpression.Text, c.module) && c.analyzer.resolved[calleeExpression] == nil {
+			return c.checkMemory(expression, result, calleeExpression.Text)
+		}
 		if addressBuiltin(calleeExpression.Text) && c.analyzer.resolved[calleeExpression] == nil {
 			return c.checkAddressBuiltin(expression, result, calleeExpression.Text, expected)
 		}

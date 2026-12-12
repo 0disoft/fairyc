@@ -155,6 +155,7 @@ Raw pointer indexing requires a named pointer and a `usize` index. The unsafe bu
 `ptr_offset`, `ptr_byte_offset` and `ptr_distance` follow [ADR 0596](../adr/0596-native-pointer-arithmetic.md).
 Unsafe `ptr_to_addr`, `ptr_from_addr` and `ptr_with_addr` follow [ADR 0597](../adr/0597-native-pointer-addresses.md).
 Unsafe `ptr_cast<T>` between integer and void pointers follows [ADR 0598](../adr/0598-native-pointer-casts.md).
+Borrowed byte slice operations and unsafe memory intrinsics follow [ADR 0599](../adr/0599-memory-intrinsics.md).
 The programmer owns pointer validity and aliasing as specified by [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 
 `source_location()` is resolved before ordinary callable lookup and accepts no arguments. Its bare
