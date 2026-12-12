@@ -16,6 +16,7 @@ func TestAtlasEditBatchChecksAllBodiesWithoutWrites(t *testing.T) {
 	const second = "module other; fn i32 third(){return 30;}\n"
 	root := writeWorkspaceSessionFixture(t, first)
 	writeWorkspaceFile(t, root, "src/other.fy", second)
+	lockTestWorkspace(t, root)
 	left := atlasFunctionSymbolForPackage(t, root, uid, "left")
 	right := atlasFunctionSymbolForPackage(t, root, uid, "right")
 	third := atlasFunctionSymbolForPackage(t, root, uid, "third")

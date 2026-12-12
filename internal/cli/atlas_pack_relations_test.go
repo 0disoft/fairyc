@@ -11,6 +11,7 @@ const atlasPackRelationSource = "module main;\nimport answer as answer;\nfn i32 
 
 func TestExperimentalAtlasPackShowAndAroundEmitDeterministicCurrentFacts(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasPackRelationSource)
+	lockTestWorkspace(t, root)
 	middle := atlasFunctionSymbol(t, root, "middle")
 
 	showArguments := atlasPackRelationArguments("show", "example.session.app", middle.Visible)

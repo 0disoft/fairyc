@@ -16,6 +16,7 @@ func TestExperimentalAtlasTextSupportsOriginalGenericSourceAndDocumentation(t *t
 	root := writeAtlasGenericWorkspace(t)
 	source := strings.Replace(atlasGenericRootSource, "fn T id", "\n"+atlasGenericDocumentation+"fn T id", 1)
 	writeWorkspaceFile(t, root, "src/main.fy", source)
+	lockTestWorkspace(t, root)
 	symbol := atlasGenericFunctionSymbol(t, root, "example.session.app", "id")
 	for _, action := range []string{"source", "documentation"} {
 		args := atlasTextArgumentsForAction(action, "example.session.app", symbol.Visible)

@@ -12,6 +12,7 @@ func TestExperimentalAtlasTextExtractsOriginalAggregateSourceAndDocs(t *testing.
 	root := writeAtlasAggregateWorkspace(t)
 	source := strings.Replace(atlasAggregateSource, "resource Token", atlasGenericDocumentation+"resource Token", 1)
 	writeWorkspaceFile(t, root, "src/main.fy", source)
+	lockTestWorkspace(t, root)
 	symbol := atlasAggregateSymbol(t, root, "example.session.app", "Token", "resource")
 	for _, action := range []string{"source", "documentation"} {
 		args := atlasTextArgumentsForAction(action, "example.session.app", symbol.Visible)

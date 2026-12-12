@@ -18,6 +18,7 @@ const editSource = "module main;import answer as a;\n// keep this comment\nfn i3
 
 func editFixture(t *testing.T) (string, []string) {
 	root := writeWorkspaceSessionFixture(t, editSource)
+	lockTestWorkspace(t, root)
 	s := atlasFunctionSymbolForPackage(t, root, "example.session.app", "helper")
 	writeWorkspaceFile(t, root, "edits/body.txt", "{return 1;}")
 	return root, []string{"experimental", "atlas-edit", "replace-body", "--package-uid", "example.session.app", "--symbol", s.Visible, "--body-file", "edits/body.txt", "--expected-source-sha256", sourceedit.Digest([]byte(editSource))}
@@ -116,6 +117,7 @@ func TestAtlasEditOutputFailurePreservesPublicationState(t *testing.T) {
 				if code, _, diagnostics := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostics != "" {
 					t.Fatalf("refresh lock = %d, %q", code, diagnostics)
 				}
+				lockTestWorkspace(t, root)
 				refreshedLock := readSourceFixture(t, root, "fairy.lock")
 				code, out, diagnostics := runForTest(args, root)
 				if code != ExitInvalidInvocation || out != "" || !strings.Contains(diagnostics, "expected source SHA-256 is stale or invalid") {
@@ -179,5 +181,6 @@ func TestAtlasEditNative(t *testing.T) {
 	if code, out, err := runForTest([]string{"check"}, root); code != 0 || err != "" {
 		t.Fatalf("recheck %d %s %s", code, out, err)
 	}
+	lockTestWorkspace(t, root)
 	checkLockedNativeWorkspaceStatus(t, root, 43)
 }

@@ -16,6 +16,7 @@ func impactArgs(uid, symbol string) []string {
 
 func TestAtlasImpactLockedCurrentAndReadOnly(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	s := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 	args := append([]string{"experimental", "atlas-impact"}, impactArgs("example.session.answer", s.Visible)...)
 	code, out, err := runForTest(args, root)
@@ -47,6 +48,7 @@ fn i32 main() { return signed() + boolean(); }
 func TestAtlasImpactPreservesConcreteCallPaths(t *testing.T) {
 	const uid = "example.session.app"
 	root := writeWorkspaceSessionFixture(t, atlasConcreteImpactSource)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

@@ -10,6 +10,7 @@ import (
 func TestExperimentalAtlasSymbolsListsAndPagesExactCurrentIDs(t *testing.T) {
 	const source = "module main;\nimport answer as answer;\nfn i32 helper() { return 1; }\nfn i32 main() { return answer::value() + helper() - 1; }\n"
 	root := writeWorkspaceSessionFixture(t, source)
+	lockTestWorkspace(t, root)
 	arguments := atlasSymbolsArguments("example.session.app")
 	code, first, stderr := runForTest(append([]string{"experimental", "atlas-symbols"}, arguments...), root)
 	if code != ExitSuccess || stderr != "" || !json.Valid([]byte(first)) || strings.HasSuffix(first, "\n") {

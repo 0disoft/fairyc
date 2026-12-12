@@ -9,6 +9,7 @@ import (
 
 func TestExperimentalAtlasCallsListsExactCrossPackageCalls(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	rootMain := atlasFunctionSymbolForPackage(t, root, "example.session.app", "main")
 	memberValue := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 

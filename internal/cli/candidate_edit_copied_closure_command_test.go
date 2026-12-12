@@ -19,6 +19,7 @@ const atlasCopiedClosureEditBody = `{discard choose<bool>(true);let i32 offset=2
 
 func TestAtlasCopiedClosureEditOracle(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasCopiedClosureEditSource)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

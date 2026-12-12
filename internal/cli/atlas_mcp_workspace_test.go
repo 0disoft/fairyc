@@ -15,6 +15,7 @@ import (
 
 func TestAtlasMCPSessionReusesPreparationAndIndexWithoutBypassingQueryPolicy(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	member := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 	main := atlasFunctionSymbolForPackage(t, root, "example.session.app", "main")
 	o := impactOptions{uid: "example.session.answer", symbol: member.Visible, packages: 8, calls: 128, depth: 8, symbols: 64, output: 100000}
@@ -70,6 +71,7 @@ func TestAtlasMCPSessionInvalidatesInputsAndRecovers(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
 			writeWorkspaceFile(t, root, "src/spare.fy", "module spare; fn i32 spare() { return 1; }\n")
+			lockTestWorkspace(t, root)
 			symbol := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 			o := impactOptions{uid: "example.session.answer", symbol: symbol.Visible, packages: 8, calls: 128, depth: 8, symbols: 64, output: 100000}
 			session := atlasImpactSession{root: root}
@@ -106,11 +108,9 @@ func TestAtlasMCPSessionInvalidatesInputsAndRecovers(t *testing.T) {
 			if data, code := session.document(o, io.Discard); code != ExitPackageFailure || len(data) != 0 || session.prepared != nil || session.files != nil {
 				t.Fatalf("stale %s query = %d, %s, retained = %t", change, code, data, session.prepared != nil)
 			}
-			// Only ordinary workspace loading updates the lock; the MCP query
+			// Only explicit locking updates the lock; the MCP query
 			// must neither repair it nor become permanently poisoned by failure.
-			if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-				t.Fatal(err)
-			}
+			lockTestWorkspace(t, root)
 			if data, code := session.document(o, io.Discard); code != ExitSuccess || session.prepared == original {
 				t.Fatalf("recovery = %d, %s", code, data)
 			}
@@ -124,6 +124,7 @@ func TestAtlasMCPSessionInvalidatesInputsAndRecovers(t *testing.T) {
 
 func TestAtlasMCPSessionRejectsLockChangedBetweenPreparationAndSnapshot(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	symbol := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 	o := impactOptions{uid: "example.session.answer", symbol: symbol.Visible, packages: 8, calls: 128, depth: 8, symbols: 64, output: 100000}
 	workspace, code := prepareAtlasWorkspaceSchema(root, true, io.Discard, atlasmap.LogicalSchemaV3)
@@ -145,6 +146,7 @@ func TestAtlasMCPSessionRejectsLockChangedBetweenPreparationAndSnapshot(t *testi
 
 func TestAtlasMCPSeesChangesBetweenProtocolRequests(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	symbol := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 	call, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": map[string]any{"name": "atlas_impact", "arguments": map[string]string{"packageUid": "example.session.answer", "symbol": symbol.Visible}}})
 	call = append(call, '\n')
@@ -154,9 +156,7 @@ func TestAtlasMCPSeesChangesBetweenProtocolRequests(t *testing.T) {
 		{data: call},
 		{before: func() { writeWorkspaceFile(t, root, "src/main.fy", workspaceSessionRootSource+"\n") }, data: call},
 		{before: func() {
-			if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-				t.Fatal(err)
-			}
+			lockTestWorkspace(t, root)
 		}, data: call},
 	}}
 	args := []string{"experimental", "atlas-mcp", "--allow-impact", "--max-packages", "8", "--max-calls", "128", "--max-depth", "8", "--max-symbols", "64", "--max-output-bytes", "100000", "--max-requests", "8"}

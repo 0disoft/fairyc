@@ -9,6 +9,7 @@ import (
 
 func TestAtlasMCPCurrentLockedPermissionAndNoSource(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	s := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
 	args := []string{"experimental", "atlas-mcp", "--allow-impact", "--max-packages", "8", "--max-calls", "128", "--max-depth", "8", "--max-symbols", "64", "--max-output-bytes", "100000", "--max-requests", "10"}
 	init := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"cli-test","version":"1"}}}`

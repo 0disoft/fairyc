@@ -17,6 +17,7 @@ func TestAtlasEditSDKVectorOverlay(t *testing.T) {
 	const source = `module main;import std::vec as v;fn i32 leaf(){return 0;}fn i32 main(){return leaf();}`
 	const body = `{var values=v::empty<bool>();assert(v::push<bool>(ref mut values,true).is_ok);return if(*v::at<bool>(ref values,0)){43}else{1};}`
 	root := writeWorkspaceSessionFixture(t, source)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

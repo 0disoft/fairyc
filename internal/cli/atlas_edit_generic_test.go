@@ -23,6 +23,7 @@ fn i32 main() {
 `
 	const body = "{ let T copy = value; return copy; }"
 	root := writeWorkspaceSessionFixture(t, original)
+	lockTestWorkspace(t, root)
 	catalog := func(name string) string {
 		t.Helper()
 		code, out, stderr := runForTest([]string{"experimental", "atlas-symbols", "list",

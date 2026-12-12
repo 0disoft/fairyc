@@ -10,6 +10,7 @@ import (
 func TestExperimentalAtlasEvidenceShowComposesExactFactsSourceAndDocumentation(t *testing.T) {
 	const source = "module main;\n/// " + atlasTextPromptLikeComment + "\nfn i32 main() { return helper(); }\nfn i32 helper() { return 42; }\n"
 	root := writeWorkspaceSessionFixture(t, source)
+	lockTestWorkspace(t, root)
 	main := atlasTextSymbolByName(t, root, "main")
 	arguments := atlasEvidenceArguments("example.session.app", main.Visible)
 

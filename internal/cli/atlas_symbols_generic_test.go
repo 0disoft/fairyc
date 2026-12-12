@@ -16,6 +16,7 @@ func writeAtlasGenericWorkspace(t *testing.T) string {
 	t.Helper()
 	root := writeWorkspaceSessionFixture(t, atlasGenericRootSource)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer; pub fn T value<T>(T x) { return x; }")
+	lockTestWorkspace(t, root)
 	return root
 }
 

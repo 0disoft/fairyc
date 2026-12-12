@@ -17,6 +17,7 @@ const atlasStaticOperationEditBody = `{assert(a::algorithm<bool>(true));return a
 
 func TestAtlasStaticOperationEditOracle(t *testing.T) {
 	root := atlasStaticOperationWorkspace(t, atlasStaticOperationEditSource, atlasStaticOperationProvider)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

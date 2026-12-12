@@ -25,6 +25,7 @@ func TestAtlasDiffWorkspaceAffected(t *testing.T) {
 			writeWorkspaceFile(t, root, "libs/leaf/fairy.toml", strings.ReplaceAll(workspaceSessionMemberManifest, "answer", "leaf"))
 			writeWorkspaceFile(t, root, "libs/leaf/src/leaf.fy", fmt.Sprintf("module leaf; pub fn i32 value() { return %d; }\n", leafValue))
 		}
+		lockTestWorkspace(t, root)
 		if code, out, err := runForTest([]string{"check"}, root); code != ExitSuccess || err != "" {
 			t.Fatalf("lock: %d stdout=%q stderr=%q", code, out, err)
 		}
@@ -102,6 +103,7 @@ func TestAtlasDiffWorkspace(t *testing.T) {
 	manifest, _, _ := strings.Cut(workspaceSessionRootManifest, "[workspace]")
 	writeWorkspaceFile(t, standalone, "fairy.toml", manifest)
 	for _, root := range []string{baseline, current, standalone} {
+		lockTestWorkspace(t, root)
 		if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
 			t.Fatalf("check: %d %s", code, stderr)
 		}
@@ -187,6 +189,7 @@ func TestAtlasDiffComparesLockedFacts(t *testing.T) {
 	after := writeWorkspaceSessionFixture(t, update)
 	emptyCleanup := writeWorkspaceSessionFixture(t, strings.Replace(base, "cleanup { let i32 marker = 5; }", "cleanup {}", 1))
 	for _, root := range []string{before, shifted, after, emptyCleanup} {
+		lockTestWorkspace(t, root)
 		if code, _, diag := runForTest([]string{"check"}, root); code != ExitSuccess {
 			t.Fatalf("prepare locked fixture: %d %s", code, diag)
 		}
@@ -259,7 +262,8 @@ fn i32 main() { let Token<i32> a = make<i32>(42); return a.payload.value; }
 		t.Helper()
 		root := writeWorkspaceSessionFixture(t, app)
 		writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", lib)
-		if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
+		lockTestWorkspace(t, root)
+		if _, _, err := loadWorkspaceWithLock(root, true); err != nil {
 			t.Fatalf("prepare lock: %v", err)
 		}
 		return root
@@ -332,7 +336,8 @@ fn i32 main() { return 0; }
 	workspace := func(text string) string {
 		t.Helper()
 		root := writeWorkspaceSessionFixture(t, text)
-		if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
+		lockTestWorkspace(t, root)
+		if _, _, err := loadWorkspaceWithLock(root, true); err != nil {
 			t.Fatal(err)
 		}
 		return root
@@ -387,6 +392,7 @@ fn i32 main() { return 0; }
 	checked := func(text string) string {
 		t.Helper()
 		root := writeWorkspaceSessionFixture(t, text)
+		lockTestWorkspace(t, root)
 		if code, stdout, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
 			t.Fatalf("prepare locked workspace: %d stdout=%q stderr=%q", code, stdout, stderr)
 		}

@@ -9,6 +9,7 @@ import (
 
 func TestExperimentalAtlasPackOverviewEmitsDeterministicCurrentPackagePack(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
 	arguments := atlasPackOverviewArguments("example.session.app")
 	code, first, stderr := runForTest(append([]string{"experimental", "atlas-pack"}, arguments...), root)
 	if code != ExitSuccess || stderr != "" || !json.Valid([]byte(first)) || strings.HasSuffix(first, "\n") {

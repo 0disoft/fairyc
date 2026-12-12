@@ -71,6 +71,7 @@ func TestAtlasOwnerQualifiedDistinctNamespaces(t *testing.T) {
 func TestAtlasEditOrdinaryFunctionBesideSameLeafMethods(t *testing.T) {
 	source := atlasOwnerQualifiedNamespaceSource(true)
 	root := writeWorkspaceSessionFixture(t, source)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

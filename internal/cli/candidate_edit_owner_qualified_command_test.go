@@ -22,6 +22,7 @@ const atlasOwnerQualifiedEditBody = `{var cell=Cell{.value=0};{let view=ref mut 
 
 func TestAtlasOwnerQualifiedEditOracle(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasOwnerQualifiedEditSource)
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {

@@ -9,6 +9,7 @@ import (
 func TestExperimentalAtlasEvidenceV2Aggregates(t *testing.T) {
 	root := writeAtlasAggregateWorkspace(t)
 	writeWorkspaceFile(t, root, "src/main.fy", strings.Replace(atlasAggregateSource, "resource Token", atlasGenericDocumentation+"resource Token", 1))
+	lockTestWorkspace(t, root)
 	symbol := atlasAggregateSymbol(t, root, "example.session.app", "Token", "resource")
 	args := append(atlasEvidenceArguments("example.session.app", symbol.Visible), "--bundle-version", "2")
 	code, output, stderr := runForTest(append([]string{"experimental", "atlas-evidence"}, args...), root)

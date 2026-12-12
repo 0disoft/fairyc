@@ -9,6 +9,7 @@ import (
 func TestExperimentalAtlasEvidenceV1GenericAndLegacy(t *testing.T) {
 	root := writeAtlasGenericWorkspace(t)
 	writeWorkspaceFile(t, root, "src/main.fy", strings.Replace(atlasGenericRootSource, "fn T id", "\n"+atlasGenericDocumentation+"fn T id", 1))
+	lockTestWorkspace(t, root)
 	symbol := atlasGenericFunctionSymbol(t, root, "example.session.app", "id")
 	args := append(atlasEvidenceArguments("example.session.app", symbol.Visible), "--bundle-version", "1")
 	code, output, stderr := runForTest(append([]string{"experimental", "atlas-evidence"}, args...), root)
