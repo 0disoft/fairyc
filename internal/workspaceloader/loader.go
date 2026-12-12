@@ -3,6 +3,7 @@ package workspaceloader
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,16 +81,17 @@ type SourceFile struct {
 // Package is one source catalog package, either an explicitly declared local member or an exact
 // compiler-bundled SDK package.
 type Package struct {
-	Path        string
-	Directory   string
-	SourceRoot  string
-	Manifest    projectmanifest.Manifest
-	Sources     []SourceFile
-	Modules     []packagegraph.Module
-	Digest      packagecontent.Digest
-	SourceKind  string
-	SDKIdentity string
-	RuntimeABI  string
+	Path           string
+	Directory      string
+	SourceRoot     string
+	Manifest       projectmanifest.Manifest
+	ManifestDigest [sha256.Size]byte `json:"-"`
+	Sources        []SourceFile
+	Modules        []packagegraph.Module
+	Digest         packagecontent.Digest
+	SourceKind     string
+	SDKIdentity    string
+	RuntimeABI     string
 }
 
 // Workspace is the validated catalog and root-reachable, feature-distinct resolved graph.
@@ -199,7 +201,8 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 		return Workspace{}, normalizeLoadError(ReasonRoot, workspaceRoot, err)
 	}
 	defer boundary.Close()
-	rootManifest, err := readManifest(boundary, workspaceRoot, ".")
+	var manifestDigest [sha256.Size]byte
+	rootManifest, err := readManifestDigest(boundary, workspaceRoot, ".", &manifestDigest)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -234,7 +237,7 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 			if err != nil {
 				return Workspace{}, err
 			}
-			manifest, err = readManifest(boundary, directory, packagePath)
+			manifest, err = readManifestDigest(boundary, directory, packagePath, &manifestDigest)
 			if err != nil {
 				return Workspace{}, err
 			}
@@ -254,6 +257,7 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 		if err != nil {
 			return Workspace{}, err
 		}
+		loaded.ManifestDigest = manifestDigest
 		pathIndexes[packagePath] = len(packages)
 		packages = append(packages, loaded)
 	}
@@ -312,6 +316,10 @@ func resolveRoot(root string) (string, error) {
 }
 
 func readManifest(root *os.Root, directory, packagePath string) (projectmanifest.Manifest, error) {
+	return readManifestDigest(root, directory, packagePath, nil)
+}
+
+func readManifestDigest(root *os.Root, directory, packagePath string, digest *[sha256.Size]byte) (projectmanifest.Manifest, error) {
 	path := filepath.Join(directory, projectmanifest.FileName)
 	name, err := relativeToRoot(root, path)
 	if err != nil {
@@ -324,6 +332,9 @@ func readManifest(root *os.Root, directory, packagePath string) (projectmanifest
 	manifest, err := projectmanifest.Parse(contents)
 	if err != nil {
 		return projectmanifest.Manifest{}, &LoadError{Reason: ReasonManifest, Path: packagePath + "/" + projectmanifest.FileName, Cause: err, Detail: err.Error()}
+	}
+	if digest != nil {
+		*digest = sha256.Sum256(contents)
 	}
 	return manifest, nil
 }

@@ -222,3 +222,19 @@ median of the seven p95 values in each configuration.
 
 The timings varied between runs, with other local validation active during
 the Windows probe. The WSL2 single-root median increased in this sample.
+
+## Locked development builds of File Search
+
+Run both compilers on the same host. Use versions that support `--timings`.
+
+```sh
+python3 -B tools/measure-native-rebuild.py --development-file-search \
+  --baseline /path/to/previous/fairyc --candidate /path/to/new/fairyc --samples 5
+```
+
+The script alternates compiler order and verifies the examples after each
+build. Compare cold, unchanged, body edit and public API edit medians.
+For eligible candidates inspect the unchanged rows for `build.artifact`
+equal to `hit` and empty tool steps. Record the separate 1 MiB generated
+workload using `fairyc-bench` for the unlocked case. Keep packaging size
+and runtime throughput separate from build wall time.

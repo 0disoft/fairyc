@@ -1,0 +1,126 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func TestFinalBuildReuse(t *testing.T) {
+	root := t.TempDir()
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	writeNativeWorkspace(t, root, true)
+	build := func(want string, flags ...string) string {
+		t.Helper()
+		code, out, diag := runForTest(append([]string{"build", "--timings"}, flags...), root)
+		var r nativeBuildTimingsReport
+		if code != 0 || json.Unmarshal([]byte(diag), &r) != nil || r.Build == nil {
+			t.Fatalf("%d %s %s", code, out, diag)
+		}
+		if r.Build.Artifact == "toolchain_bypass" && want == "no_record" {
+			t.Skip("requires supported GNU toolchain")
+		}
+		if r.Build.Artifact != want {
+			t.Fatalf("want %s: %s", want, diag)
+		}
+		if want == "hit" {
+			if len(r.Steps) != 0 || r.Build.Frontend != 0 || r.Build.Emission != 0 {
+				t.Fatal(diag)
+			}
+		} else if len(r.Steps) == 0 {
+			t.Fatal(diag)
+		}
+		return out
+	}
+	build("no_record")
+	image := filepath.Join(root, "build/app")
+	first, err := os.Stat(image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	build("hit")
+	next, err := os.Stat(image)
+	if err != nil || !os.SameFile(first, next) {
+		t.Fatal("republished unchanged executable")
+	}
+	receipt := build("no_record", "--locked", "--json")
+	if got := build("hit", "--locked", "--json"); got != receipt {
+		t.Fatalf("receipt mismatch: %s vs %s", got, receipt)
+	}
+	if err := os.WriteFile(image, []byte("tampered"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	build("output_changed", "--locked")
+	build("hit", "--locked")
+	if err := os.Chmod(image, 0600); err != nil {
+		t.Fatal(err)
+	}
+	build("output_changed", "--locked")
+	if err := os.Remove(image); err != nil {
+		t.Fatal(err)
+	}
+	build("output_changed", "--locked")
+	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer;\n\npub fn i32 value() { return 43; }\n")
+	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
+		t.Fatal("accepted stale lock")
+	}
+	build("no_record")
+	build("hit")
+	cmd := exec.Command(image)
+	_ = cmd.Run()
+	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 43 {
+		t.Fatalf("stale result: %v", cmd.ProcessState)
+	}
+	build("ineligible", "--debug")
+	build("output_changed")
+	build("hit")
+	records, err := filepath.Glob(filepath.Join(cache, "fairyc/native-final-v1/v1/*/*.json"))
+	if err != nil || len(records) == 0 {
+		t.Fatalf("cache records: %v %v", records, err)
+	}
+	for _, path := range records {
+		if err := os.WriteFile(path, []byte("broken"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	build("no_record")
+	build("hit")
+	manifest := readSourceFixture(t, root, "fairy.toml")
+	writeWorkspaceFile(t, root, "fairy.toml", string(manifest)+"\n")
+	build("no_record")
+	build("hit")
+	if err := os.Remove(filepath.Join(root, "fairy.lock")); err != nil {
+		t.Fatal(err)
+	}
+	build("lock_updated")
+	build("hit")
+	t.Setenv("CPATH", root)
+	build("toolchain_bypass")
+}
+
+func TestFinalBuildProjectHeader(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := writeWorkspaceSessionFixture(t, `module main;
+unsafe extern C fn i32 probe();
+fn i32 main(){return unsafe{probe()};}`)
+	writeWorkspaceFile(t, root, "fairy.linux.json", `{"schema":"fairyc.linux-build/v1","sources":["native/probe.c"]}`)
+	writeWorkspaceFile(t, root, "native/probe.c", "#include <stdint.h>\n#include \"local.h\"\nint32_t probe(void){return VALUE;}\n")
+	writeWorkspaceFile(t, root, "native/local.h", "#include \"value.h\"\n")
+	for _, want := range []int{41, 42} {
+		writeWorkspaceFile(t, root, "native/value.h", fmt.Sprintf("#define VALUE %d\n", want))
+		code, _, diag := runForTest([]string{"build", "--timings"}, root)
+		var r nativeBuildTimingsReport
+		if code != 0 || json.Unmarshal([]byte(diag), &r) != nil || r.Build == nil || r.Build.Artifact != "ineligible" {
+			t.Fatal(diag)
+		}
+		cmd := exec.Command(filepath.Join(root, "build/app"))
+		_ = cmd.Run()
+		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want {
+			t.Fatalf("stale header: %v", cmd.ProcessState)
+		}
+	}
+}

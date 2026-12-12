@@ -70,6 +70,7 @@ type loweredWorkspace struct {
 }
 
 type workspaceCompilePolicy struct {
+	build                       *stableBuildState
 	debugSources                *cbackend.DebugSources
 	stableDiagnostics           bool
 	reuseCheckedMIR             bool
@@ -128,7 +129,11 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	if options.debug {
 		debugSources = new(cbackend.DebugSources)
 	}
+	state := &stableBuildState{}
+	state.phases.Artifact = "ineligible"
+	report.Build = &state.phases
 	plan, compiled, code := prepareWorkspaceNativeBuild(sourceRoot, native, workspaceCompilePolicy{
+		build:             state,
 		debugSources:      debugSources,
 		stableDiagnostics: true, reuseCheckedMIR: options.cache, overlapRuntimePreprocessing: true,
 		captureBuildInputs: options.json,
@@ -136,20 +141,23 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	if code != ExitSuccess {
 		return "", code
 	}
-	stage = "native"
-	compiled.nativeCompilation, buildErr = plan.build()
-	if buildErr != nil {
-		return "", buildFailure(stderr, buildErr)
-	}
-	report.Compiler = compiled.artifact.Toolchain.Name
-	stage = "publish"
 	if buildErr = ctx.Err(); buildErr != nil {
 		return "", buildFailure(stderr, buildErr)
 	}
 	output := path.Join("build", compiled.rootPackageName+compiled.target.ExecutableSuffix)
-	if buildErr = publishBuildArtifactWithOptions(sourceRoot, output, compiled.artifact.Bytes, true, buildPublicationOptions{Context: ctx}); buildErr != nil {
-		return "", buildFailure(stderr, buildErr)
+	if !state.hit {
+		stage = "native"
+		compiled.nativeCompilation, buildErr = plan.build()
+		if buildErr != nil {
+			return "", buildFailure(stderr, buildErr)
+		}
+		stage = "publish"
+		if buildErr = publishBuildArtifactWithOptions(sourceRoot, output, compiled.artifact.Bytes, true, buildPublicationOptions{Context: ctx}); buildErr != nil {
+			return "", buildFailure(stderr, buildErr)
+		}
+		state.cache.Remember(compiled.artifact)
 	}
+	report.Compiler = compiled.artifact.Toolchain.Name
 	stage = ""
 	if metrics != nil {
 		if err := report.write(stderr, started, metrics); err != nil {
@@ -486,9 +494,27 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if !found {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
 	}
-	lowered, code := lowerWorkspaceExecutable(sourceRoot, options.locked, policy, native.Platform+" workspace C-emission", stderr)
+	started := time.Now()
+	workspace, lockState, lockHash, code := loadForLowering(sourceRoot, options.locked, policy, stderr)
 	if code != ExitSuccess {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
+	}
+	if state := policy.build; state != nil {
+		state.phases.Workspace = time.Since(started).Nanoseconds()
+		started = time.Now()
+		hit := state.lookup(workspace, lockState, lockHash, native, options, policy)
+		state.phases.Verify = time.Since(started).Nanoseconds()
+		if state.hit {
+			return nativeBuildPlan{}, hit, ExitSuccess
+		}
+		started = time.Now()
+	}
+	lowered, code := lowerFromSnapshot(workspace, lockState, lockHash, policy, native.Platform+" workspace C-emission", stderr)
+	if code != ExitSuccess {
+		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
+	}
+	if policy.build != nil {
+		policy.build.phases.Frontend = time.Since(started).Nanoseconds()
 	}
 	options, err := loadWorkspaceNativeInputs(sourceRoot, options)
 	if err != nil {
@@ -504,7 +530,16 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if lowered.inputs != nil {
 		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
 	}
+	started = time.Now()
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
+	if state := policy.build; state != nil {
+		state.phases.Emission = time.Since(started).Nanoseconds()
+		if options.linux == nil && plan.options.Partitions == nil {
+			plan.options.Control.Final = state.cache
+		} else {
+			state.phases.Artifact = "ineligible"
+		}
+	}
 	return plan, compiledNativeWorkspace{
 		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
 	}, code
@@ -577,21 +612,33 @@ func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions
 }
 
 func lowerWorkspaceExecutable(sourceRoot string, locked bool, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {
+	workspace, state, digest, code := loadForLowering(sourceRoot, locked, policy, stderr)
+	if code != ExitSuccess {
+		return loweredWorkspace{}, code
+	}
+	return lowerFromSnapshot(workspace, state, digest, policy, subset, stderr)
+}
+
+func loadForLowering(sourceRoot string, locked bool, policy workspaceCompilePolicy, stderr io.Writer) (workspaceloader.Workspace, string, *[sha256.Size]byte, int) {
 	var lockHash *[sha256.Size]byte
-	if policy.captureBuildInputs {
+	if policy.captureBuildInputs || policy.build != nil {
 		lockHash = new([sha256.Size]byte)
 	}
 	workspace, lockState, err := loadWorkspaceWithLockDigest(sourceRoot, locked, lockHash)
 	if err != nil {
 		if policy.stableDiagnostics {
 			if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
-				return loweredWorkspace{}, code
+				return workspaceloader.Workspace{}, "", nil, code
 			}
 		}
-		return loweredWorkspace{}, packageFailure(stderr, err)
+		return workspaceloader.Workspace{}, "", nil, packageFailure(stderr, err)
 	}
+	return workspace, lockState, lockHash, ExitSuccess
+}
+
+func lowerFromSnapshot(workspace workspaceloader.Workspace, lockState string, lockHash *[sha256.Size]byte, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {
 	lowered, code := lowerLoadedWorkspaceExecutable(workspace, lockState, policy, subset, stderr)
-	if code == ExitSuccess && lockHash != nil {
+	if code == ExitSuccess && policy.captureBuildInputs {
 		lowered.inputs = verifiedWorkspaceBuildInputs(workspace, *lockHash)
 	}
 	return lowered, code

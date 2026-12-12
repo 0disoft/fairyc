@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // BuildCached reuses only the runtime object; validation/instrumentation APIs
@@ -57,7 +58,19 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 	// Retain line/system-header markers so strict C warnings still distinguish
 	// libc headers from project-owned input when compiling the snapshot.
 	preprocessCtx, finishPreprocess := context.WithTimeout(ctx, commandTimeout)
-	preprocessed, err := preprocessRuntimeContext(preprocessCtx, toolchain.Path, environment, directory, append(append([]string{}, flags...), "-E", "runtime.c"))
+	args := append(append([]string{}, flags...), "-E", "runtime.c")
+	final := control.Final
+	if final != nil && (profile != LowProfile || toolchain.Path != final.gcc || strings.ContainsAny(directory, ", \\\n\t")) {
+		final = nil
+	}
+	var probeDone chan struct{}
+	if final != nil {
+		probeDone = make(chan struct{})
+		go final.probe(ctx, probeDone)
+		defer func() { <-probeDone }()
+		args = append(args, "-v", "-MD", "-MT", "fairy", "-MF", "runtime.d")
+	}
+	preprocessed, verbose, err := capturePreprocessing(preprocessCtx, toolchain.Path, environment, directory, args)
 	finishPreprocess()
 	if err != nil {
 		if buildInterrupted(err) {
@@ -110,8 +123,21 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 		}
 		if !handled {
 			args := append(append([]string{}, flags...), unitPath, objectPath, "-o", executablePath)
-			err = buildStep("compile/link", "unit.c", directory,
-				runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, args...))
+			if final != nil {
+				instrumented := append(args, "-MD", "-MT", "fairy", "-MF", filepath.Join(directory, "unit.d"), "-Wl,--dependency-file="+filepath.Join(directory, "link.d"))
+				err = runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, instrumented...)
+				if err == nil {
+					<-probeDone
+					final.capture(directory, verbose)
+				} else if !buildInterrupted(err) {
+					// Older linkers may lack --dependency-file.
+					final = nil
+				}
+			}
+			if final == nil {
+				err = runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, args...)
+			}
+			err = buildStep("compile/link", "unit.c", directory, err)
 		}
 		if err != nil {
 			return err

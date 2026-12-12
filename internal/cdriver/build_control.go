@@ -11,6 +11,7 @@ import (
 // NativeBuildControl governs compiler and linker work. Zero durations keep
 // the target's existing deadline policy. It does not govern program execution.
 type NativeBuildControl struct {
+	Final          *FinalBuild
 	Context        context.Context
 	CompileTimeout time.Duration
 	LinkTimeout    time.Duration

@@ -252,6 +252,9 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 	if err != nil {
 		return workspaceloader.Workspace{}, "", workspaceLockError{err}
 	}
+	if verifiedLock != nil {
+		*verifiedLock = sha256.Sum256(canonical)
+	}
 	if !changed {
 		return workspace, "unchanged", nil
 	}

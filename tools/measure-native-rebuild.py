@@ -1,4 +1,4 @@
-"""Compare cold, unchanged, body-edit and public API-edit release builds."""
+"""Compare cold, unchanged, body-edit and public API-edit builds."""
 
 import argparse
 from functools import partial
@@ -112,7 +112,7 @@ def run(command, root, environment):
     return subprocess.run(command, cwd=root, env=environment, capture_output=True, timeout=900)
 
 
-def measure(root, binary, label, workload, sample, check_existing_lock, *, baseline_timings=False):
+def measure(root, binary, label, workload, sample, check_existing_lock, *, baseline_timings=False, development=False):
     collect_timings = label == "candidate" or baseline_timings
     env = {**os.environ, "LOCALAPPDATA": str(root / "cache"), "XDG_CACHE_HOME": str(root / "cache")}
     workspace = root / "workspace"
@@ -123,7 +123,7 @@ def measure(root, binary, label, workload, sample, check_existing_lock, *, basel
             check = run([binary, "check"], workspace, env)
             if check.returncode or check.stderr:
                 raise RuntimeError(f"check {stage}: {check.stderr!r}")
-        flags = ["build", "--release", "--locked"]
+        flags = ["build", "--locked"] if development else ["build", "--release", "--locked"]
         if exe == "browniec":
             flags += ["--compile-timeout-seconds", "600", "--link-timeout-seconds", "120"]
         if collect_timings:
@@ -165,6 +165,8 @@ def main():
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--samples", type=int, default=3)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--development-file-search", action="store_true",
+                          help="compare locked development builds of the file search example with timings")
     scenario.add_argument("--partition-growth", action="store_true",
                           help="grow one function by 24 operations and collect --timings from both compilers")
     scenario.add_argument("--brownie-snapshot", type=Path, help="only measure a clean Brownie C 5ed5d651 export")
@@ -178,6 +180,8 @@ def main():
         compilers.insert(0, ("baseline", options.baseline.resolve(strict=True)))
     result = {}
     workloads = (("file_search", file_search), ("multi_module", multi_module))
+    if options.development_file_search:
+        workloads = (("file_search", file_search),)
     if options.partition_growth:
         workloads = (("multi_module", partial(multi_module, extra_steps=24)),)
     if options.brownie_snapshot:
@@ -191,7 +195,8 @@ def main():
                     root = Path(directory) / f"{name}-{label}-{sample}"
                     samples[label].extend(measure(
                         root, binary, label, workload, sample, name != "multi_module",
-                        baseline_timings=options.partition_growth,
+                        baseline_timings=options.partition_growth or options.development_file_search,
+                        development=options.development_file_search,
                     ))
             if "baseline" in samples and [row["stdout_sha256"] for row in samples["baseline"]] != [
                 row["stdout_sha256"] for row in samples["candidate"]

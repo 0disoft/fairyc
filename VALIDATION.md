@@ -809,3 +809,9 @@ Run `go test -count=1 ./internal/cli ./internal/cbackend -run '^TestSourceDebug'
 to check directives and Packet Ledger ELF line tables. Set
 `FAIRYC_GDB=/usr/bin/gdb` for the same command on a host that permits
 tracing child processes to check the breakpoint, caller lines and output.
+
+## Linux AMD64 unchanged build
+
+Run `go test -count=1 ./internal/cli ./internal/cdriver -run '^TestFinal'`
+with GCC and GNU ld. Inspect the [development build comparison](docs/benchmarks/build-edit-baseline.md#locked-development-builds-of-file-search)
+on the same host. Keep Windows acceptance separate.

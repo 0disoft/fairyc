@@ -1242,6 +1242,16 @@ bypasses such as `ineligible`, `store_unavailable`, `input_unavailable` and
 `snapshot_unavailable`. A Linux partition can probe the `partition_snapshot`
 lane before using the full `partition` lane. An outcome is not a savings estimate.
 
+The optional `build` object reports wall times in `workspace_ns` (loading,
+parsing and lock handling), `verification_ns` (reuse checks), `frontend_ns`
+(checking and lowering) and `emission_ns` (C emission and toolchain selection).
+The `identity` step measures a group of compiler and subtool identity probes
+that may overlap native work on misses. `build.artifact` reports `hit`,
+`no_record`, `output_changed`, `native_changed`, `compiler_changed`,
+`lock_updated`, `invalid_object` or a bypass such as `ineligible`,
+`toolchain_bypass`, `identity_unavailable` or `store_unavailable`.
+On a hit the native step and object maps are empty.
+
 If preparation, the native build, or publication fails, `--timings` appends
 one JSON line with the same schema after the regular stderr diagnostics. It
 records the elapsed time through failure and the tool and cache observations
@@ -1310,12 +1320,15 @@ stability does not promote the target's independent `emittable`, `conformant`, o
 status. Native compilation uses the bounded private runtime-object cache
 described in [ADR 0428](../adr/0428-native-runtime-object-reuse.md) and, for Windows release builds, the separate
 two-entry generated-unit cache in [ADR 0486](../adr/0486-bounded-windows-generated-unit-reuse.md).
-`build --locked --cache` verifies the lock, checks the current semantic inputs, and can reuse
+`build --locked --cache` verifies the lock and on a final artifact miss can reuse
 verified package MIR from `build/fairyc-check-cache-v1`, the same bounded cache as
 `check --locked --cache`. A missing or unusable entry uses normal compilation. The option can
 populate the cache and preserves the lock, output format, exit codes and artifact publication
-rules. C emission, header preprocessing, linking and image inspection continue to process the
-current build. The OS user cache is separate from workspace outputs and may be written with
+rules. For eligible Linux AMD64 GCC development builds, both plain and
+locked builds can [reuse the published executable](../adr/0574-linux-final-build-reuse.md)
+after workspace and lock validation. A hit skips semantic compilation,
+C emission, native commands and publication. Remove the executable to force
+a rebuild. On a miss the regular compilation path applies. The OS user cache is separate from workspace outputs and may be written with
 `--locked`. Failure of native object caching falls back to ordinary object compilation.
 On Windows, release applications with private Fairy bindings can also reuse large
 generated partition objects through a separate bounded user cache. Generated

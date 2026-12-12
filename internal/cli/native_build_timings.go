@@ -18,6 +18,7 @@ type nativeBuildTimingsReport struct {
 	Profile   string    `json:"profile"`
 	ElapsedNS int64     `json:"elapsed_ns"`
 	cdriver.NativeBuildObservations
+	Build   *buildPhases              `json:"build,omitempty"`
 	Failure *nativeBuildTimingFailure `json:"failure,omitempty"`
 }
 
@@ -45,4 +46,13 @@ func (report nativeBuildTimingsReport) write(stderr io.Writer, started time.Time
 	report.ElapsedNS = time.Since(started).Nanoseconds()
 	report.NativeBuildObservations = metrics.Observations()
 	return json.NewEncoder(stderr).Encode(report)
+}
+
+// Wall times for the stable CLI, separate from overlapping native tool work.
+type buildPhases struct {
+	Workspace int64  `json:"workspace_ns"`
+	Verify    int64  `json:"verification_ns"`
+	Frontend  int64  `json:"frontend_ns"`
+	Emission  int64  `json:"emission_ns"`
+	Artifact  string `json:"artifact"`
 }
