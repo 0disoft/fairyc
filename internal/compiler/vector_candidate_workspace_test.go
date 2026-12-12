@@ -25,7 +25,7 @@ func TestPrivateVectorSDKWorkspaceCache(t *testing.T) {
 uid = "test.vector-candidate.client"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "`+sdkstdlib.LanguageRevision+`"
 source = "src"
 `)
 			client := vectorCandidateProgram()
@@ -174,7 +174,7 @@ func TestPrivateVectorSDKWorkspaceSourceAdmission(t *testing.T) {
 uid = "test.sdk.source-admission"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "`+sdkstdlib.LanguageRevision+`"
 source = "src"
 `)
 	const client = `module main;
