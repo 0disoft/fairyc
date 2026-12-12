@@ -142,7 +142,9 @@ func publishMigration(root *os.Root, edits []migrationEdit, rollback bool) error
 				}
 			}
 		}
-		if !bytes.Equal(current, e.Before) && !(rollback && bytes.Equal(current, e.After)) {
+		// A missing original lock is distinct from a later interrupted write.
+		matchesBefore := (e.Before == nil) == errors.Is(err, os.ErrNotExist) && bytes.Equal(current, e.Before)
+		if !matchesBefore && !(rollback && bytes.Equal(current, e.After)) {
 			return fmt.Errorf("migration conflict at %s", e.Path)
 		}
 	}

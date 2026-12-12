@@ -157,6 +157,17 @@ func TestMigrationRollbackPreflightsAllPackages(t *testing.T) {
 	assertFile("fairy.lock", conflict)
 	assertFile(migrationBackup, string(backup))
 
+	// A truncated lock is also a conflict when the original lock was absent.
+	writeWorkspaceFile(t, root, "fairy.lock", "")
+	if code, out, diag := runForTest([]string{"migrate", "--rollback"}, root); code != ExitPackageFailure || out != "" || !strings.Contains(diag, "migration conflict at fairy.lock") {
+		t.Fatal(code, out, diag)
+	}
+	for file, current := range manifests {
+		assertFile(file, current)
+	}
+	assertFile("fairy.lock", "")
+	assertFile(migrationBackup, string(backup))
+
 	// Recreate an interrupted rollback with one manifest already restored.
 	writeWorkspaceFile(t, root, "fairy.lock", string(lock))
 	writeWorkspaceFile(t, root, "fairy.toml", old(manifests["fairy.toml"]))
