@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -150,6 +152,18 @@ fn i32 main(){return unsafe{probe()};}`)
 	if code, _, _ := runForTest([]string{"build", "--locked", "--release"}, root); code == 0 {
 		t.Fatal("accepted missing release profile")
 	}
+	// Both profiles publish to build/app. Make a profile mix-up observable
+	// even when the cache metadata claims the right profile.
+	writeWorkspaceFile(t, root, "native/probe.c", `#include <stdint.h>
+#include "local.h"
+int32_t probe(void) {
+#ifdef __OPTIMIZE__
+    return VALUE + 10;
+#else
+    return VALUE;
+#endif
+}
+`)
 	if code, _, diag := runForTest([]string{"prepare", "--all"}, root); code != 0 {
 		t.Fatal(diag)
 	}
@@ -170,13 +184,48 @@ fn i32 main(){return unsafe{probe()};}`)
 	}
 	checkProfile("output_changed", "--locked", "--release")
 	checkProfile("hit", "--locked", "--release")
+	verifyHit := func(profile string, want int, flags ...string) []byte {
+		t.Helper()
+		code, out, diag := runForTest(append([]string{"build", "--locked", "--json", "--explain-cache"}, flags...), root)
+		var cache cacheExplanation
+		if code != ExitSuccess || json.Unmarshal([]byte(diag), &cache) != nil || cache.Image != "hit" || cache.Reason != "verified_image" || len(cache.Calls) != 0 {
+			t.Fatalf("%s expected verified image without native calls: %d %s", profile, code, diag)
+		}
+		image := readSourceFixture(t, root, "build/app")
+		var receipt workspaceBuildReceipt
+		if json.Unmarshal([]byte(out), &receipt) != nil || receipt.Profile != profile || receipt.Artifact.Path != "build/app" || receipt.Artifact.SHA256 != fmt.Sprintf("%x", sha256.Sum256(image)) {
+			t.Fatalf("receipt differs from published %s image: %s", profile, out)
+		}
+		cmd := exec.CommandContext(t.Context(), filepath.Join(root, "build/app"))
+		if output, err := cmd.CombinedOutput(); cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || len(output) != 0 {
+			t.Fatalf("%s want exit %d: %v %s", profile, want, err, output)
+		}
+		return image
+	}
+	verifyHit("release", 52, "--release")
+	checkProfile("output_changed", "--locked")
+	verifyHit("development", 42)
+	checkProfile("output_changed", "--locked", "--release")
+	release := verifyHit("release", 52, "--release")
+	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 43\n")
+	if code, out, diag := runForTest([]string{"build", "--locked", "--release", "--json"}, root); code != ExitBuildFailure || out != "" || diag == "" {
+		t.Fatalf("stale release lock: %d %s %s", code, out, diag)
+	}
+	if !bytes.Equal(release, readSourceFixture(t, root, "build/app")) {
+		t.Fatal("rejected header update replaced the released executable")
+	}
+	if code, _, diag := runForTest([]string{"prepare", "--all"}, root); code != ExitSuccess {
+		t.Fatal(diag)
+	}
+	checkProfile("no_record", "--locked", "--release")
+	verifyHit("release", 53, "--release")
 	source := string(readSourceFixture(t, root, "native/probe.c"))
 	writeWorkspaceFile(t, root, "native/probe.c", source+"\n")
 	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
 		t.Fatal("accepted changed C input")
 	}
 	writeWorkspaceFile(t, root, "native/probe.c", source)
-	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 43\n")
+	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 44\n")
 	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
 		t.Fatal("accepted changed header")
 	}
