@@ -6,6 +6,12 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 	var provenanceDetail string
 	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
+	case OperationRawLoad, OperationRawStore:
+		if !ValidRawAccessShape(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
+			operation.Kind == OperationRawStore && fieldStoreOperandType(operation.Operands[1], v.storeTypes) != operation.Type {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "raw memory access has invalid pointer or value type"})
+		}
+		provenanceDetail = "raw memory access lacks matching unsafe provenance"
 	case OperationRawAddress:
 		element, mutable, pointer := hir.RawPointerElement(operation.Type)
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 1 &&
@@ -100,6 +106,8 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		provenance.ScopeEntity != sourceEntity("unsafe-scope", scope) {
 		failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: provenanceDetail})
 	}
-	state.live[hir.SymbolID(operation.DestinationLocal)] = true
+	if operation.DestinationLocal != NoLocal {
+		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+	}
 	return failures
 }

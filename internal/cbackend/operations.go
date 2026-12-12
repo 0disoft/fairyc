@@ -34,6 +34,8 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 			return fmt.Errorf("assign in %s: %w", function, err)
 		}
 		fmt.Fprintf(output, "    fy_l_%d = %s;\n", operation.DestinationLocal, value)
+	case mir.OperationRawLoad:
+		fmt.Fprintf(output, "    fy_l_%d = *fy_l_%d;\n", operation.DestinationLocal, operation.Operands[0].Local)
 	case mir.OperationRawAddress:
 		operand, err := oneOperand(operation.Operands)
 		if err != nil || operand.Kind != mir.OperandLocal {
@@ -211,7 +213,7 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		output.WriteString(" };\n")
 	case mir.OperationFieldStore:
 		return e.writeFieldStore(output, operation)
-	case mir.OperationDerefStore:
+	case mir.OperationDerefStore, mir.OperationRawStore:
 		return e.writeDerefStore(output, operation)
 	case mir.OperationFieldBorrow:
 		return e.writeFieldBorrow(output, operation)

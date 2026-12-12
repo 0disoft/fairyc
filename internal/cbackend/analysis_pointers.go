@@ -193,3 +193,20 @@ func (e *analysisBuilder) inspectCStrDataAddress(functionIndex int, operation mi
 	}
 	return nil
 }
+
+func (e *analysisBuilder) inspectRawAccess(functionIndex int, op mir.Operation) error {
+	if !mir.ValidRawAccessShape(op) {
+		return fmt.Errorf("invalid %s shape", op.Kind)
+	}
+	for i, operand := range op.Operands {
+		want := op.OwnerType
+		if i == 1 {
+			want = op.Type
+		}
+		typ, err := e.operandType(functionIndex, operand)
+		if err != nil || typ != want {
+			return fmt.Errorf("%s operand %d has type %q, want %q: %v", op.Kind, i, typ, want, err)
+		}
+	}
+	return nil
+}

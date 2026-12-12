@@ -154,6 +154,9 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 		if err != nil {
 			return Operand{}, err
 		}
+		if _, _, raw := hir.RawPointerElement(expression.Children[0].Type); raw && expression.Operator == "*" {
+			return l.lowerRawLoad(expression, operand)
+		}
 		if expression.Operator == "-" {
 			l.lowerCheckedArithmetic(expression, []Operand{operand}, "checked-unary", []string{"integer-overflow"})
 		}

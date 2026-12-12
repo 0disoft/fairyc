@@ -47,6 +47,7 @@ func expressionAlwaysTerminates(expression *ast.Expression) bool {
 func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.Block, hir.Type, bool) {
 	result := hir.Block{Span: span(c.module.file.Path, block.Span)}
 	hasReturn := false
+	var rawWrites []*symbol
 	for index := range block.Statements {
 		statement := &block.Statements[index]
 		hirStatement := hir.Statement{Kind: statementKind(statement.Kind), Span: span(c.module.file.Path, statement.Span), Binding: hir.NoSymbol}
@@ -73,6 +74,9 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				symbol.typ = expected
 			} else {
 				symbol.typ = actual
+			}
+			if _, _, raw := hir.RawPointerElement(symbol.typ); raw {
+				symbol.raw = c.analyzer.rawInitializer(binding.Expression)
 			}
 			hirStatement.Binding = symbol.id
 			if binding.Mutable && c.analyzer.closureBearing(symbol.typ) {
@@ -122,6 +126,19 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 			hirStatement.Operator = statement.Operator
 			if hirStatement.Operator == "" {
 				hirStatement.Operator = "="
+			}
+			if _, _, raw := hir.RawPointerElement(targetType); raw && statement.Target != nil && statement.Target.Kind == syntax.KindPath {
+				if current := c.analyzer.resolved[statement.Target]; current != nil {
+					current.raw = c.analyzer.rawInitializer(statement.Expression)
+					rawWrites = append(rawWrites, current)
+				}
+			}
+			if derefAssignmentTarget(statement.Target) {
+				path := assignmentRootPath(statement.Target.Children[0])
+				if access, ok := c.analyzer.rawAccesses[path]; ok {
+					access.write = true
+					c.analyzer.rawAccesses[path] = access
+				}
 			}
 			hirStatement.Target = target
 			hirStatement.Expression = value
@@ -197,6 +214,10 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 	resultType := hir.TypeVoid
 	if block.Tail != nil {
 		result.Tail, resultType = c.checkExpression(block.Tail, expectedTail)
+	}
+	// A branch or loop assignment need not reach a use in the parent block.
+	for _, value := range rawWrites {
+		value.raw = rawOrigin{}
 	}
 	return result, resultType, hasReturn
 }

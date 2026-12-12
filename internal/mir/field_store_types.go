@@ -20,7 +20,7 @@ func fieldStoreLocalTypesMode(function *Function, functions map[hir.SymbolID]*Fu
 	for _, block := range function.Blocks {
 		needed = needed || block.Terminator.Kind == TerminatorClosureCall
 		for _, op := range block.Operations {
-			needed = needed || op.Kind == OperationClosureCreate
+			needed = needed || op.Kind == OperationClosureCreate || op.Kind == OperationRawLoad || op.Kind == OperationRawStore
 			needed = needed || op.Kind == OperationOptionPayload || op.Kind == OperationResultPayload || op.Kind == OperationCCallback || op.Kind == OperationArrayConstruct || op.Kind == OperationArrayIndex || op.Kind == OperationArrayIndexStore || op.Kind == OperationArrayIndexCheck || op.Kind == OperationArrayLength || op.Kind == OperationFieldBorrow || op.Kind == OperationFieldStore || op.Kind == OperationDerefStore || op.Kind == OperationStorageElementAddress || op.Kind == OperationStorageBorrow || op.Kind == OperationStorageBorrowMut || op.Kind == OperationSharedReborrow || op.Kind == OperationViewSlice || op.Kind == OperationArrayBorrowView || op.Kind == OperationViewIndex || op.Kind == OperationViewElementBorrow || op.Kind == OperationViewIndexStore || op.Kind == OperationViewIndexCheck || op.Kind == OperationViewSliceCheck || op.Kind == OperationViewLength || op.Kind == OperationViewEmpty || op.Kind == OperationRegionPlace
 		}
 	}
@@ -74,7 +74,7 @@ func fieldStoreLocalTypesMode(function *Function, functions map[hir.SymbolID]*Fu
 						copies = append(copies, localCopy{source: operand.Local, destination: op.DestinationLocal})
 					}
 				}
-			case OperationRawAddress, OperationRawBorrowPointer, OperationCCallback, OperationClosureCreate, OperationUnary, OperationBinary, OperationScalarCast, OperationSharedReborrow,
+			case OperationStrDataAddress, OperationByteSliceDataAddress, OperationCStrDataAddress, OperationRawAddress, OperationRawLoad, OperationRawBorrowPointer, OperationCCallback, OperationClosureCreate, OperationUnary, OperationBinary, OperationScalarCast, OperationSharedReborrow,
 				OperationResultConstruct, OperationResultPayload, OperationOptionConstruct, OperationOptionPayload,
 				OperationEnumConstruct, OperationEnumPayload, OperationStructConstruct, OperationResourceConstruct,
 				OperationFieldRead, OperationFieldBorrow, OperationArrayConstruct, OperationArrayBorrowView,
@@ -129,6 +129,11 @@ func fieldStoreOperandType(operand Operand, locals map[LocalID]hir.Type) hir.Typ
 			return hir.TypeInvalid
 		}
 		return hir.TypeI32
+	case OperandNull:
+		if _, _, raw := hir.RawPointerElement(operand.Type); raw {
+			return operand.Type
+		}
+		return hir.TypeInvalid
 	case OperandByteString:
 		if operand.Type == hir.SharedBorrow(hir.TypeByteSlice) {
 			return operand.Type

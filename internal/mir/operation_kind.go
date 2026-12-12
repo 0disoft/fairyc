@@ -68,10 +68,14 @@ const (
 	OperationStorageTake
 	OperationCCallback
 	OperationClosureCreate
+	OperationRawLoad
+	OperationRawStore
 	operationKindCount
 )
 
 var operationNames = [operationKindCount]string{
+	OperationRawLoad:                  "raw-load",
+	OperationRawStore:                 "raw-store",
 	OperationClosureCreate:            "closure-create",
 	OperationCCallback:                "c-callback",
 	OperationInvalid:                  "",

@@ -60,6 +60,9 @@ func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expres
 	case "&", "&mut":
 		return c.checkBorrowPrefix(expression, result, child, childType, expected)
 	case "*":
+		if element, _, raw := hir.RawPointerElement(childType); raw {
+			return c.checkRawDeref(expression, result, element)
+		}
 		element, _, ok := hir.BorrowElement(childType)
 		if !ok {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "dereference of a non-borrow value")
@@ -114,6 +117,9 @@ func (c *typeChecker) checkBorrowPrefix(expression *ast.Expression, result, chil
 	if target == nil {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "borrow of a non-place expression")
 		return hir.TypeInvalid
+	}
+	if mutable {
+		target.raw = rawOrigin{}
 	}
 	if hir.ArrayViewBorrow(childType, expected, expression.Text) {
 		result.Kind = hir.ExpressionArrayViewBorrow

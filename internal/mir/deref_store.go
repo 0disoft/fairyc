@@ -15,7 +15,8 @@ func (l *functionLowerer) lowerDerefStore(statement hir.Statement) error {
 	for reference.Kind == hir.ExpressionGroup && len(reference.Children) == 1 {
 		reference = &reference.Children[0]
 	}
-	if reference.Kind != hir.ExpressionPath || reference.Type != hir.MutableBorrow(target.Type) {
+	raw := reference.Type == hir.RawPointer(target.Type, true)
+	if reference.Kind != hir.ExpressionPath || (!raw && reference.Type != hir.MutableBorrow(target.Type)) || raw && (target.UnsafeScope == nil || !hir.CheckedArithmeticType(target.Type)) {
 		return unsupported
 	}
 	receiver, err := l.lowerExpression(reference)
@@ -30,7 +31,12 @@ func (l *functionLowerer) lowerDerefStore(statement hir.Statement) error {
 	l.appendOperation(Operation{Kind: OperationAssign, Span: target.Span, DestinationLocal: saved, Operands: []Operand{receiver}})
 	receiver = Operand{Kind: OperandLocal, Local: saved}
 	var prior Operand
-	if compound {
+	if compound && raw {
+		prior, err = l.lowerRawLoad(target, receiver)
+		if err != nil {
+			return err
+		}
+	} else if compound {
 		// Load from the selected address, not from a reference that RHS effects
 		// may rebind. The temporary also snapshots the scalar before the RHS.
 		old := l.newTemporary()
@@ -53,6 +59,10 @@ func (l *functionLowerer) lowerDerefStore(statement hir.Statement) error {
 		if err != nil {
 			return err
 		}
+	}
+	if raw {
+		l.appendPointerOperation(target, Operation{Kind: OperationRawStore, Symbol: hir.NoSymbol, OwnerType: reference.Type, Operator: "*", Operands: []Operand{receiver, value}})
+		return nil
 	}
 	l.appendOperation(Operation{Kind: OperationDerefStore, Span: target.Span, Symbol: hir.NoSymbol,
 		DestinationLocal: NoLocal, OwnerType: reference.Type, Type: target.Type,

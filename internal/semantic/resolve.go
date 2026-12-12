@@ -11,6 +11,7 @@ import (
 )
 
 type symbol struct {
+	raw          rawOrigin
 	aliasOwner   *symbol
 	closes       bool
 	parentSlot   int
@@ -71,6 +72,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	rawAccesses           map[*ast.Expression]rawAccess
 	directStatement       *ast.Expression
 	ctx                   context.Context
 	dynamicStateCodecs    bool

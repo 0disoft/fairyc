@@ -309,7 +309,7 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeAggregateUse, Entity: entity, Detail: "enum payload extraction does not match the variant definition"})
 		}
 		state.live[hir.SymbolID(operation.DestinationLocal)] = true
-	case OperationRawAddress, OperationRawBorrowPointer, OperationStrFromRawParts, OperationCStrFromRawParts, OperationByteSliceFromRawParts, OperationMutByteSliceFromRawParts, OperationStrDataAddress, OperationByteSliceDataAddress, OperationCStrDataAddress:
+	case OperationRawAddress, OperationRawLoad, OperationRawStore, OperationRawBorrowPointer, OperationStrFromRawParts, OperationCStrFromRawParts, OperationByteSliceFromRawParts, OperationMutByteSliceFromRawParts, OperationStrDataAddress, OperationByteSliceDataAddress, OperationCStrDataAddress:
 		failures = appendVerificationErrors(failures, v.verifyPointerOperation(state, operation, entity)...)
 	case OperationStructConstruct:
 		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)

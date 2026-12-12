@@ -501,6 +501,9 @@ func (f *borrowFlowAnalyzer) evaluateExpression(expression *ast.Expression, envi
 			}
 		}
 		value := f.analyzer.resolved[expression]
+		if f.analyzer.rawAccesses != nil {
+			f.checkRawAccess(expression, environment)
+		}
 		f.checkAssignmentOwnerRead(expression, value)
 		f.checkSubviewPathAccess(expression, value, environment)
 		if !isSafeBorrowSymbol(value) {

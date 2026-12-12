@@ -149,6 +149,10 @@ value. Inside `unsafe`, a direct borrow may erase its pointee to `ptr void` only
 the original owner type. Other borrow and raw-pointer conversions follow their explicit safety
 rules, and `null` never inhabits a safe borrow.
 
+Inside an unsafe boundary, `*p` reads a named raw pointer to `u8`, `i32`, `u32`, `i64` or
+`usize`. Simple and compound stores require `ptr mut T` and an exact element value.
+The programmer owns pointer validity and aliasing as specified by [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
+
 `source_location()` is resolved before ordinary callable lookup and accepts no arguments. Its bare
 name, a declaration, parameter, local, import alias, pattern binding, or Region binding named
 `source_location` is `E4401`. With valid retained source geometry, typing replaces the call with an

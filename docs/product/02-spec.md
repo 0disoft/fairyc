@@ -275,6 +275,7 @@ Whole-root `Live`, `Dead`, and rejected `MaybeLive` transitions, live replacemen
 - `ptr T` is a raw pointer. Inside `unsafe`, a direct borrow may erase its pointee to `ptr void` without
   strengthening mutability while MIR retains the concrete owner type. Null values, pointer
   arithmetic, every other pointee-changing cast, and dereference remain outside safe code.
+- Native unsafe code can read and write named raw integer pointers under [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 - Nullable borrows use `Option<ref T>` rather than a nullable reference representation.
 
 The Stage 0 borrow model uses local last-use loans and whole-root overlap. It does not infer disjoint mutable field borrows or two-phase borrows. A returned safe borrow must have one unambiguous origin. Stored borrows, self-reference, and multiple-origin returns must use an index or generation handle, a redesigned API, a lexical region, or a narrow unsafe module.

@@ -89,6 +89,12 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 				if err := e.inspectResourceDischarge(functionIndex, *operation); err != nil {
 					return err
 				}
+			case mir.OperationRawLoad, mir.OperationRawStore:
+				if err := e.inspectRawAccess(functionIndex, *operation); err != nil {
+					return err
+				}
+				allowedUnsafeEntities[operation.Entity] = struct{}{}
+				e.features[operation.Kind.String()] = struct{}{}
 			case mir.OperationRawAddress:
 				if err := e.inspectRawAddress(functionIndex, *operation); err != nil {
 					return err

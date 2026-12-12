@@ -54,11 +54,12 @@ func TestDerefCompoundFlow(t *testing.T) {
 }
 func TestDerefCompoundBoundary(t *testing.T) {
 	for name, src := range map[string]string{
-		"bool":      `fn void bad(ref mut bool item){*item&=true;}`,
-		"struct":    `struct T{i64 x;}fn void bad(ref mut T item){*item+=T{.x=1};}`,
-		"temporary": `fn void bad(){var i64 x=1;*(ref mut x)+=1;}`,
-		"call":      `fn ref mut i64 relay(ref mut i64 x){return x;}fn void bad(ref mut i64 item){*relay(item)+=1;}`,
-		"raw":       `fn void bad(ptr mut i64 item){unsafe{*item+=1;};}`,
+		"bool":               `fn void bad(ref mut bool item){*item&=true;}`,
+		"struct":             `struct T{i64 x;}fn void bad(ref mut T item){*item+=T{.x=1};}`,
+		"temporary":          `fn void bad(){var i64 x=1;*(ref mut x)+=1;}`,
+		"call":               `fn ref mut i64 relay(ref mut i64 x){return x;}fn void bad(ref mut i64 item){*relay(item)+=1;}`,
+		"raw outside unsafe": `fn void bad(ptr mut i64 item){*item+=1;}`,
+		"raw readonly":       `fn void bad(ptr i64 item){unsafe{*item+=1;};}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := analyzeText(t, map[string]string{"main.fy": "module main;" + src})
@@ -66,5 +67,35 @@ func TestDerefCompoundBoundary(t *testing.T) {
 				t.Fatal("unadmitted compound target accepted")
 			}
 		})
+	}
+}
+
+func TestRawAccessCompound(t *testing.T) {
+	for _, typ := range []string{"u8", "i32", "i64", "u32", "usize"} {
+		for _, op := range []string{"+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "^=", "|="} {
+			t.Run(typ+op, func(t *testing.T) {
+				src := "module main;fn void edit(ptr mut " + typ + " item){unsafe{*item" + op + "1;};}"
+				r := analyzeText(t, map[string]string{"main.fy": src})
+				assertCleanTypeResult(t, r)
+				p, err := mir.Lower(r.HIR)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if failures := mir.Verify(p); len(failures) != 0 {
+					t.Fatal(failures)
+				}
+				var operations []string
+				for _, block := range p.Functions[0].Blocks {
+					for _, operation := range block.Operations {
+						if operation.Kind == mir.OperationRawLoad || operation.Kind == mir.OperationRawStore {
+							operations = append(operations, operation.Kind.String())
+						}
+					}
+				}
+				if strings.Join(operations, ",") != "raw-load,raw-store" {
+					t.Fatal(operations)
+				}
+			})
+		}
 	}
 }

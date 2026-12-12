@@ -43,6 +43,9 @@ func (c *typeChecker) mutableAssignmentTarget(source *ast.Expression, target *hi
 			(!hir.FixedArrayScalarElement(target.Type) && !c.analyzer.plainViewStruct(target.Type)) || !directDerefBorrowPath(source.Children[0]) {
 			return false
 		}
+		if element, mutable, raw := hir.RawPointerElement(target.Children[0].Type); raw {
+			return mutable && element == target.Type && hir.CheckedArithmeticType(element)
+		}
 		element, mutable, borrowed := hir.BorrowElement(target.Children[0].Type)
 		return borrowed && mutable && element == target.Type
 	case hir.ExpressionFieldExpression:
