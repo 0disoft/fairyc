@@ -99,6 +99,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
 | `fairyc migrate --plan` | Preview the language 21 migration |
 | `fairyc build [--release] [--locked]` | Compile a native executable under `build/` |
+| `fairyc build --locked --cache --explain-cache` | Report image reuse, MIR decisions and native calls on stderr |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Build and run a temporary native binary with stdin and exit code forwarded |
 | `fairyc test [--native] [--release] [--locked]` | Run tests in the semantic interpreter or as isolated native binaries |
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Build a C-consumable static library archive and generated header |

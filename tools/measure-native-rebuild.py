@@ -3,6 +3,7 @@
 import argparse
 from functools import partial
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +54,7 @@ def multi_module(root, stage, *, extra_steps=0):
 uid = "bench.native.rebuild"
 name = "native-rebuild"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 """, encoding="utf-8", newline="\n")
         for module in range(MODULES):
@@ -112,18 +114,54 @@ def run(command, root, environment):
     return subprocess.run(command, cwd=root, env=environment, capture_output=True, timeout=900)
 
 
-def measure(root, binary, label, workload, sample, check_existing_lock, *, baseline_timings=False, development=False):
+def tree_bytes(root):
+    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink())
+
+
+def footprint(image, cache):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        bundle.write(image, image.name)
+    return {"image_bytes": image.stat().st_size, "image_only_zip_bytes": archive.tell(),
+            "native_cache_bytes": tree_bytes(cache),
+            "mir_cache_bytes": tree_bytes(image.parent / "fairyc-check-cache-v1")}
+
+
+def scan_rate(image, workspace, env, stage):
+    # A separate 1 MiB scan includes process startup. Never time the tiny correctness fixture.
+    corpus = workspace / "scan.bin"
+    line = b"error: sample".ljust(63) + b"\n"
+    corpus.write_bytes(line * 16384)
+    count = {"body_edit": 0, "public_api_edit": 1}.get(stage, 16384)
+    expected = f"lines=16384 matches={count}\n".encode()
+    times = []
+    for _ in range(3):
+        start = time.perf_counter()
+        result = run([image, corpus.name], workspace, env)
+        times.append(time.perf_counter() - start)
+        if result.returncode or result.stderr or result.stdout.replace(b"\r\n", b"\n") != expected:
+            raise RuntimeError(f"scan {stage}: {result.stdout!r} {result.stderr!r}")
+    return round(1 / median(times), 3)
+
+
+def measure(root, binary, label, workload, sample, *, baseline_timings=False, development=False, cache=False):
     collect_timings = label == "candidate" or baseline_timings
     env = {**os.environ, "LOCALAPPDATA": str(root / "cache"), "XDG_CACHE_HOME": str(root / "cache")}
     workspace = root / "workspace"
     rows = []
     for stage in STAGES:
         exe, arguments, status, output = workload(workspace, stage)
-        if stage in ("body_edit", "public_api_edit") or (stage == "cold" and not check_existing_lock):
-            check = run([binary, "check"], workspace, env)
-            if check.returncode or check.stderr:
-                raise RuntimeError(f"check {stage}: {check.stderr!r}")
-        flags = ["build", "--locked"] if development else ["build", "--release", "--locked"]
+        profile = [] if development else ["--release"]
+        lock_time = 0.0
+        if stage != "unchanged":
+            started = time.perf_counter()
+            lock = run([binary, "lock", "--native", *profile], workspace, env)
+            lock_time = time.perf_counter() - started
+            if lock.returncode or lock.stderr:
+                raise RuntimeError(f"native lock {stage}: {lock.stderr!r}")
+        flags = ["build", *profile, "--locked"]
+        if cache:
+            flags.append("--cache")
         if exe == "browniec":
             flags += ["--compile-timeout-seconds", "600", "--link-timeout-seconds", "120"]
         if collect_timings:
@@ -150,7 +188,14 @@ def measure(root, binary, label, workload, sample, check_existing_lock, *, basel
             matches = all(report.get(key) == value for key, value in output.items())
         if outcome.returncode != status or outcome.stderr or not matches:
             raise RuntimeError(f"{label} {stage} executable: {outcome.returncode} {observed!r} {outcome.stderr!r}; expected {status} {output!r}")
-        rows.append({"sample": sample, "stage": stage, "seconds": round(elapsed, 6), "timings": timing,
+        extra = footprint(image, root / "cache")
+        if exe == "file-search":
+            extra["scan_mib_per_second"] = scan_rate(image, workspace, env, stage)
+        if timing and (timing.get("build") or {}).get("artifact") == "hit":
+            if any(timing["steps"].get(k, {}).get("calls", 0) for k in ("compile", "link", "compile/link")):
+                raise RuntimeError("image hit invoked native compilation or linking")
+        rows.append({**extra, "lock_seconds": round(lock_time, 6),
+                     "total_seconds": round(lock_time + elapsed, 6), "sample": sample, "stage": stage, "seconds": round(elapsed, 6), "timings": timing,
                      "stdout_sha256": hashlib.sha256(observed).hexdigest()})
         if exe == "browniec":
             print(f"{label} {stage}: {elapsed:.3f}s", file=sys.stderr, flush=True)
@@ -164,6 +209,7 @@ def main():
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--samples", type=int, default=3)
+    parser.add_argument("--cache", action="store_true", help="enable persistent MIR reuse for timed builds")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--development-file-search", action="store_true",
                           help="compare locked development builds of the file search example with timings")
@@ -175,8 +221,6 @@ def main():
     options = parser.parse_args()
     if options.samples < 1:
         parser.error("--samples must be positive")
-    if not options.baseline and not options.brownie_snapshot:
-        parser.error("--baseline is required for the built-in workspaces")
     compilers = [("candidate", options.candidate.resolve(strict=True))]
     if options.baseline:
         compilers.insert(0, ("baseline", options.baseline.resolve(strict=True)))
@@ -199,7 +243,7 @@ def main():
                 for label, binary in compilers if sample % 2 == 0 else reversed(compilers):
                     root = Path(directory) / f"{name}-{label}-{sample}"
                     samples[label].extend(measure(
-                        root, binary, label, workload, sample, name != "multi_module",
+                        root, binary, label, workload, sample, cache=options.cache,
                         baseline_timings=options.partition_growth or development,
                         development=development,
                     ))
@@ -208,11 +252,13 @@ def main():
             ]:
                 raise RuntimeError(f"{name}: baseline and candidate program stdout differ")
             result[name] = {
-                "median_seconds": {
-                    label: {stage: median(row["seconds"] for row in rows if row["stage"] == stage)
+                "profile": "development" if development else "release",
+                "cache": options.cache,
+                **{f"median_{key}": {
+                    label: {stage: median(row[key] for row in rows if row["stage"] == stage)
                             for stage in STAGES}
                     for label, rows in samples.items()
-                },
+                } for key in ("seconds", "lock_seconds", "total_seconds")},
                 "samples": samples,
             }
     print(json.dumps(result, indent=2))

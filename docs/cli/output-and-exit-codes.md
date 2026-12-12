@@ -3,6 +3,26 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Build cache explanation
+
+`build --explain-cache` writes one [fairyc.cache-explanation/v1](../../spec/cli/cache-explanation-v1.schema.json)
+JSON line on stderr on success. The ordinary output or `--json` receipt
+stays on stdout. After a build failure the final diagnostic line reports
+`failed_stage` when possible and preserves the original status. Invalid
+invocations emit no report.
+
+- `image` records the final executable lookup. `reason` gives the observed
+  cause, e.g. `verified_image`, `native_changed`, `output_changed`,
+  `release_profile`, `explicit_deadline` or `toolchain_bypass`.
+  `no_record` means no usable record under this key. It cannot identify
+  which input changed. `before_lookup` indicates an earlier failure.
+- `mir` distinguishes disabled, skipped, direct, unavailable and persistent
+  decisions. Optional `packages` counts lookups and publications. A hit
+  can still require full lowering if reassembly fails.
+- `objects` groups native cache counters by kind and result. `calls` counts
+  observed tool steps, including combined `compile/link`. Missing counts are
+  zero. The report omits paths, arguments, environment values and durations.
+
 ## Signed package transfer
 
 Go CLI `package-bundle export` writes one canonical `fairyc.package-bundle/v1`

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/cache-explanation-v1.schema.json",
+  "title": "Fairy C build cache explanation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "image", "reason", "mir", "objects", "calls"],
+  "properties": {
+    "schema": {"const": "fairyc.cache-explanation/v1"},
+    "image": {"type": "string", "minLength": 1},
+    "reason": {"type": "string", "minLength": 1},
+    "mir": {"type": "string", "minLength": 1},
+    "failed_stage": {"enum": ["prepare", "native", "publish"]},
+    "calls": {"$ref": "#/$defs/counts"},
+    "objects": {"type": "object", "additionalProperties": {"$ref": "#/$defs/counts"}},
+    "packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "hits", "misses", "rejected", "uninspected", "stored", "lowered", "reassembly_fallback"],
+      "properties": {
+        "total": {"$ref": "#/$defs/count"},
+        "hits": {"$ref": "#/$defs/count"},
+        "misses": {"$ref": "#/$defs/count"},
+        "rejected": {"$ref": "#/$defs/count"},
+        "uninspected": {"$ref": "#/$defs/count"},
+        "stored": {"$ref": "#/$defs/count"},
+        "lowered": {"type": "boolean"},
+        "reassembly_fallback": {"type": "boolean"}
+      }
+    }
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "counts": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}}
+  }
+}

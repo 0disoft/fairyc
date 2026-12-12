@@ -18,7 +18,7 @@ def fixture(root, small=False):
         'uid = "bench.cache.app"',
         'name = "app"',
         'version = "1.0.0"',
-        'language = "fairyc-language/20"',
+        'language = "fairyc-language/21"',
         'source = "src"',
         '[workspace]',
         'members = [' + ', '.join(f'"packages/p{i}"' for i in range(packages)) + ']',
@@ -52,7 +52,8 @@ def fixture(root, small=False):
 
 def invoke(compiler, workspace, *flags):
     start = time.perf_counter_ns()
-    result = subprocess.run([compiler, 'check', *flags], cwd=workspace, capture_output=True, timeout=90)
+    command = 'check' if flags else 'lock'
+    result = subprocess.run([compiler, command, *flags], cwd=workspace, capture_output=True, timeout=90)
     elapsed = (time.perf_counter_ns() - start) / 1_000_000
     if result.returncode or result.stderr:
         raise RuntimeError(f'{flags}: {result.returncode}: {result.stderr!r}')
@@ -68,13 +69,15 @@ def measure(compilers, root, samples, scenario, json_output, small):
         for flags in modes.values():
             flags.append('--json')
     runs = []
+    locks = {}
     for label, compiler in compilers.items():
         workspace = root / label
         fixture(workspace, small)
-        invoke(compiler, workspace)
+        initial_lock, _ = invoke(compiler, workspace)
         for flags in modes.values():
             invoke(compiler, workspace, *flags)
         runs.append((label, compiler, workspace))
+        locks[label] = [round(initial_lock, 3)]
     initial = (runs[0][2] / 'packages/p0/src/p0.fy').read_text(encoding='utf-8')
     timings = {label: {mode: [] for mode in modes} for label in compilers}
     for sample in range(samples):
@@ -88,7 +91,8 @@ def measure(compilers, root, samples, scenario, json_output, small):
             elif scenario == 'public':
                 provider.write_text(initial + f'pub fn i32 extra{sample}() {{ return 0; }}\n', encoding='utf-8')
             if scenario != 'unchanged':
-                invoke(compiler, workspace)  # Refresh the lock outside the timed pair.
+                elapsed, _ = invoke(compiler, workspace)
+                locks[label].append(round(elapsed, 3))
             for mode in order:
                 elapsed, output = invoke(compiler, workspace, *modes[mode])
                 outputs.add(output)
@@ -97,6 +101,8 @@ def measure(compilers, root, samples, scenario, json_output, small):
             raise RuntimeError(f'{scenario} sample {sample}: locked check outputs differ')
     return {
         label: {
+            'initial_lock_ms': locks[label][0],
+            'edit_locks_ms': locks[label][1:],
             'samples_ms': samples_by_mode,
             'median_ms': {mode: round(median(values), 3) for mode, values in samples_by_mode.items()},
         }

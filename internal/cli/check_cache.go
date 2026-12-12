@@ -15,16 +15,23 @@ import (
 
 const checkCachePath = "build/fairyc-check-cache-v1"
 
-func checkWorkspaceWithCache(workspace workspaceloader.Workspace) (compiler.Result, error) {
+func checkWorkspaceWithCache(workspace workspaceloader.Workspace, state *stableBuildState) (compiler.Result, error) {
 	prepared, err := workspacecompiler.Prepare(workspace)
 	if err != nil {
 		return compiler.Result{}, err
 	}
-	return checkPreparedWorkspaceWithCache(prepared)
+	return checkPreparedWithReport(prepared, state)
 }
 
 func checkPreparedWorkspaceWithCache(prepared workspacecompiler.PreparedWorkspace) (compiler.Result, error) {
+	return checkPreparedWithReport(prepared, nil)
+}
+
+func checkPreparedWithReport(prepared workspacecompiler.PreparedWorkspace, state *stableBuildState) (compiler.Result, error) {
 	if result, ok := checkWorkspaceFromCache(prepared); ok {
+		if state != nil {
+			state.packages = &result.Cache
+		}
 		return result.Compiler, nil
 	}
 	return prepared.Check()

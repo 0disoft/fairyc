@@ -3,6 +3,9 @@
 For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.
 
 
+The Go build command supports [cache explanations](output-and-exit-codes.md#build-cache-explanation)
+independently of the existing timing and build receipt schemas.
+
 ## Status
 
 Accepted pre-1 command contract for the implemented stable `fairyc` surface. Experimental commands remain unstable but are owned and classified here so they cannot silently acquire stable semantics.

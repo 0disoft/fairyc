@@ -17,7 +17,7 @@ including process startup and publication. It compares each executable's
 stdout with an independent reference and inventories retained files. The
 five repetitions use new workspaces with empty build outputs and local
 caches. OS and toolchain caches can be warm. The workspace uses ordinary
-unlocked builds so a source edit can refresh its lock.
+unlocked builds. Language 21 requires an explicit command to update a lock.
 
 Set `FAIRYC_LOCAL_BASELINE=1` in the local shell and run:
 
@@ -48,8 +48,9 @@ have no timing pass threshold and are outside the hosted CI measurements.
 
 ## Native object reuse comparison
 
-Run the same comparison on Windows and WSL with local copies of the baseline
-and candidate compilers:
+For language 21 use Linux AMD64 GCC with compilers supporting explicit
+native locks. The baseline is optional. Historical commands below for older
+language revisions require the matching checkout and fixtures.
 
 ```text
 python tools/measure-native-rebuild.py --baseline <before> --candidate <after>
@@ -59,7 +60,18 @@ The script measures release builds of the locked file-search example and a
 fixed arithmetic program with 12 modules and 216 helpers. Each compiler starts
 from an isolated cache. For each sample it builds cold, rebuilds the unchanged
 sources, edits a function body, then changes a public signature and updates
-its caller. Lock refresh and execution are outside the timers. Each executable
+its caller. The cold and both edit stages run `lock --native` with the matching profile.
+The unchanged stage reuses the lock. `seconds` times only the build,
+`lock_seconds` records lock time and `total_seconds` sums the two. Cold
+builds follow lock preparation, which may already warm toolchain caches.
+Use `--cache` for persistent MIR. Execution, file inventory and compression
+are outside these timers. Cache bytes count regular file contents in the
+isolated cache and local MIR tree. The ZIP contains just the executable
+(DEFLATE level 6). This is a size proxy, not a release archive. File Search
+also checks three separate 1 MiB scans per stage and records median throughput
+including process startup. For check-only comparisons use
+`python3 tools/measure-locked-check.py --fairyc /path/to/fairyc --small`.
+Its initial and edit lock samples are separate from plain and cached checks. Each executable
 must return the expected status and stdout. The JSON contains command
 medians, raw samples and the candidate's `build --timings` records.
 

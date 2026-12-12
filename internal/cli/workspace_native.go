@@ -48,6 +48,7 @@ type stableNativeOptions struct {
 	verifyNative bool
 	json         bool
 	timings      bool
+	explainCache bool
 	debug        bool
 }
 
@@ -97,6 +98,17 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	var metrics *cdriver.NativeBuildMetrics
 	var started time.Time
 	var report nativeBuildTimingsReport
+	state := &stableBuildState{}
+	state.phases.Artifact = "ineligible"
+	state.bypass = "before_lookup"
+	if options.explainCache {
+		ctx, metrics = cdriver.ObserveNativeBuild(ctx)
+		defer func() {
+			if stage != "" && exitCode != ExitSuccess {
+				_ = state.explain(stderr, metrics, stage)
+			}
+		}()
+	}
 	if options.timings {
 		started = time.Now()
 		ctx, metrics = cdriver.ObserveNativeBuild(ctx)
@@ -129,8 +141,6 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	if options.debug {
 		debugSources = new(cbackend.DebugSources)
 	}
-	state := &stableBuildState{}
-	state.phases.Artifact = "ineligible"
 	report.Build = &state.phases
 	plan, compiled, code := prepareWorkspaceNativeBuild(sourceRoot, native, workspaceCompilePolicy{
 		build:             state,
@@ -159,7 +169,11 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	}
 	report.Compiler = compiled.artifact.Toolchain.Name
 	stage = ""
-	if metrics != nil {
+	if options.explainCache {
+		if err := state.explain(stderr, metrics, ""); err != nil {
+			return "", outputError(stderr)
+		}
+	} else if options.timings {
 		if err := report.write(stderr, started, metrics); err != nil {
 			return "", outputError(stderr)
 		}
@@ -298,6 +312,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.json = true
 		case "--debug":
 			options.debug = true
+		case "--explain-cache":
+			options.explainCache = true
 		case "--timings":
 			options.timings = true
 		case clihelp.CompileTimeoutFlag, clihelp.LinkTimeoutFlag:
@@ -307,6 +323,9 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 	})
 	if err != nil {
 		return stableNativeOptions{}, err
+	}
+	if options.timings && options.explainCache {
+		return stableNativeOptions{}, fmt.Errorf("build --explain-cache and --timings require separate invocations")
 	}
 	if options.debug && (options.release || runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {
 		return stableNativeOptions{}, fmt.Errorf("build --debug requires a Linux AMD64 development build without --release")
@@ -566,6 +585,9 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		if options.control.Lock != nil && state.cache != nil || options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
 			plan.options.Control.Final = state.cache
 		} else {
+			if state.bypass == "" {
+				state.bypass = "partition_policy"
+			}
 			state.phases.Artifact = "ineligible"
 		}
 	}

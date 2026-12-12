@@ -189,7 +189,7 @@ func renderUsage(candidate bool) string {
 // NativeFlags lists the stable build or run switches in display order.
 func NativeFlags(command string) []string {
 	if command == "build" {
-		return []string{"--release", "--locked", "--cache", "--verify-native", "--json", "--timings", "--debug"}
+		return []string{"--release", "--locked", "--cache", "--verify-native", "--json", "--timings", "--debug", "--explain-cache"}
 	}
 	return []string{"--release", "--locked"}
 }

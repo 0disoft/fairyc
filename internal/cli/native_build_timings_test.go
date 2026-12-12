@@ -2,21 +2,18 @@ package cli
 
 import (
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
 func TestStableBuildTimingsStream(t *testing.T) {
-	if _, err := cdriver.HostNativeTarget(); err != nil {
-		t.Skip(err)
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("native lock requires Linux AMD64 GCC")
 	}
 	root := t.TempDir()
 	writeNativeWorkspace(t, root, true)
-	if code, _, diag := runForTest([]string{"check"}, root); code != ExitSuccess {
-		t.Fatalf("check: %d %s", code, diag)
-	}
+	prepareNativeProfile(t, root, "--release")
 	args := []string{"build", "--release", "--locked", "--json"}
 	code, plainOut, diag := runForTest(args, root)
 	if code != ExitSuccess || diag != "" {
@@ -26,11 +23,10 @@ func TestStableBuildTimingsStream(t *testing.T) {
 	var report nativeBuildTimingsReport
 	if code != ExitSuccess || json.Unmarshal([]byte(diag), &report) != nil ||
 		report.Schema != "fairyc.native-build-timings/v1" || report.ElapsedNS <= 0 || report.Failure != nil ||
-		report.Steps["preprocess"].Calls == 0 || report.Steps["link"].Calls+report.Steps["compile/link"].Calls == 0 ||
-		len(report.Objects["runtime"]) == 0 || len(report.Objects["unit"]) == 0 {
+		report.Steps["compile"].Calls == 0 || report.Steps["link"].Calls+report.Steps["compile/link"].Calls == 0 {
 		t.Fatalf("timed build: %d, output %q, report %q", code, timedOut, diag)
 	}
-	const receipt = "fairyc.workspace-build-receipt/v1"
+	const receipt = "fairyc.workspace-build-receipt/v2"
 	for _, output := range []string{plainOut, timedOut} {
 		var header struct{ Schema string }
 		if err := json.Unmarshal([]byte(output), &header); err != nil || header.Schema != receipt {

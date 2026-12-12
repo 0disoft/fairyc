@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 )
 
@@ -16,6 +17,9 @@ func TestStableLockedBuildCache(t *testing.T) {
 	id, err := cdriver.HostNativeTarget()
 	if err != nil {
 		t.Skipf("requires a native host: %v", err)
+	}
+	if id != target.X8664LinuxGNU {
+		t.Skip("native lock requires Linux AMD64 GCC")
 	}
 	if _, err := cdriver.ResolveNativeToolchain(id, ""); err != nil {
 		t.Skipf("requires a native toolchain: %v", err)
@@ -27,9 +31,9 @@ func TestStableLockedBuildCache(t *testing.T) {
 		code, stdout, stderr := runForTest(args, root)
 		return publicCLIObservation{status: code, stdout: stdout, stderr: stderr}
 	}
-	refreshLock := func() {
+	refreshLock := func(flags ...string) {
 		t.Helper()
-		if got := run("check"); got.status != ExitSuccess || got.stderr != "" {
+		if got := run(append([]string{"lock", "--native"}, flags...)...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare lock: %+v", got)
 		}
 	}
@@ -114,7 +118,7 @@ func TestStableLockedBuildCache(t *testing.T) {
 			t.Fatal("a stale lock replaced the previous executable")
 		}
 		compareLock(lock)
-		refreshLock()
+		refreshLock("--release")
 		lock = read("fairy.lock")
 		requirePublicCLIObservation(t, run("build", "--locked", "--release", "--cache"), wantBuild("release"))
 		execute(edit.exit)

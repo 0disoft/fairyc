@@ -1,0 +1,58 @@
+package cli
+
+import (
+	"encoding/json"
+	"io"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
+)
+
+type cacheExplanation struct {
+	Schema      string                    `json:"schema"`
+	Image       string                    `json:"image"`
+	Reason      string                    `json:"reason"`
+	MIR         string                    `json:"mir"`
+	Packages    *packageDecisions         `json:"packages,omitempty"`
+	Objects     map[string]map[string]int `json:"objects"`
+	Calls       map[string]int            `json:"calls"`
+	FailedStage string                    `json:"failed_stage,omitempty"`
+}
+
+type packageDecisions struct {
+	Total              int  `json:"total"`
+	Hits               int  `json:"hits"`
+	Misses             int  `json:"misses"`
+	Rejected           int  `json:"rejected"`
+	Uninspected        int  `json:"uninspected"`
+	Stored             int  `json:"stored"`
+	Lowered            bool `json:"lowered"`
+	ReassemblyFallback bool `json:"reassembly_fallback"`
+}
+
+// Report observations only. A key miss does not identify which input changed.
+func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMetrics, failed string) error {
+	observed := metrics.Observations()
+	r := cacheExplanation{Schema: "fairyc.cache-explanation/v1", Image: s.phases.Artifact, Reason: s.bypass, MIR: "disabled", Objects: observed.Objects, Calls: map[string]int{}, FailedStage: failed}
+	for step, work := range observed.Steps {
+		r.Calls[step] = work.Calls
+	}
+	switch {
+	case s.hit:
+		r.Reason = "verified_image"
+		r.MIR = "skipped_image_hit"
+	case s.bypass == "before_lookup":
+		r.MIR = "not_reached"
+	case s.packages != nil:
+		p := s.packages
+		r.MIR = p.Outcome
+		r.Packages = &packageDecisions{
+			Total: p.Packages, Hits: p.Hits, Misses: p.Misses, Rejected: p.Rejected,
+			Uninspected: p.Uninspected, Stored: p.Stored, Lowered: p.Lowered, ReassemblyFallback: p.ReassemblyFallback,
+		}
+	case s.phases.MIRPolicy == "persistent":
+		r.MIR = "cache_unavailable"
+	case s.phases.MIRPolicy != "":
+		r.MIR = s.phases.MIRPolicy
+	}
+	return json.NewEncoder(out).Encode(r)
+}

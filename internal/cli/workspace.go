@@ -152,7 +152,9 @@ func workspaceSyntaxError(err error) *workspaceloader.LoadError {
 func checkWorkspaceMIR(workspace workspaceloader.Workspace, policy workspaceCompilePolicy, subset string, stderr io.Writer) (mir.Program, int) {
 	check := workspacecompiler.Check
 	if policy.reuseCheckedMIR {
-		check = checkWorkspaceWithCache
+		check = func(w workspaceloader.Workspace) (compiler.Result, error) {
+			return checkWorkspaceWithCache(w, policy.build)
+		}
 	}
 	checked, pipelineErr := check(workspace)
 	if len(checked.Semantic.Diagnostics) != 0 {

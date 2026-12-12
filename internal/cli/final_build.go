@@ -9,25 +9,44 @@ import (
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/target"
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 type stableBuildState struct {
-	phases buildPhases
-	cache  *cdriver.FinalBuild
-	hit    bool
+	phases   buildPhases
+	cache    *cdriver.FinalBuild
+	hit      bool
+	bypass   string
+	packages *workspacecompiler.Report
 }
 
 // Resolve and validate the workspace and lock on every invocation. C applications require a native lock.
 func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string, lock *[sha256.Size]byte, native cdriver.NativeTarget, opt workspaceTargetOptions, policy workspaceCompilePolicy) compiledNativeWorkspace {
-	if opt.targetID != target.X8664LinuxGNU || opt.profile != cdriver.LowProfile || policy.debugSources != nil || opt.verifyNative || opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0 {
+	switch {
+	case opt.targetID != target.X8664LinuxGNU:
+		s.bypass = "unsupported_target"
+	case opt.profile != cdriver.LowProfile:
+		s.bypass = "release_profile"
+	case policy.debugSources != nil:
+		s.bypass = "debug"
+	case opt.verifyNative:
+		s.bypass = "verify_native"
+	case opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0:
+		s.bypass = "explicit_deadline"
+	default:
+		s.bypass = ""
+	}
+	if s.bypass != "" {
 		return compiledNativeWorkspace{}
 	}
 	if _, err := os.Lstat(filepath.Join(w.Root, linuxbuild.FileName)); opt.control.Lock == nil && !os.IsNotExist(err) {
+		s.bypass = "unlocked_native_project"
 		return compiledNativeWorkspace{}
 	}
 	root, ok := w.Package(".")
 	if !ok {
+		s.bypass = "missing_root"
 		return compiledNativeWorkspace{}
 	}
 	hash := sha256.New()
@@ -39,6 +58,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	var image cdriver.NativeArtifact
 	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name, hash.Sum(nil), lockState == "updated")
 	if image.Bytes == nil {
+		s.bypass = s.phases.Artifact
 		return compiledNativeWorkspace{}
 	}
 	s.hit = true
