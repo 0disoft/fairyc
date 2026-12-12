@@ -51,11 +51,11 @@ pub fn Result<Database, i32> open() {
     return .ok(db);
 }
 
-@depends_on(db)
+@depends_on(this)
 @effects(filesystem)
-pub fn Result<Statement, i32> prepare(ref Database db) {
+pub fn Result<Statement, i32> Database::prepare(ref Database this) {
     var ptr mut void raw = null;
-    let i32 status = unsafe { index_prepare(db.handle, ref mut raw as ptr mut ptr mut void) };
+    let i32 status = unsafe { index_prepare(this.handle, ref mut raw as ptr mut ptr mut void) };
     let Statement statement = Statement { .handle = raw };
     if (status != 0 || statement.handle == null) { return .err(20); }
     return .ok(statement);

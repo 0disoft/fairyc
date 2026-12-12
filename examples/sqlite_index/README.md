@@ -11,7 +11,7 @@ shared-memory files are skipped.
 ## Run a local build
 
 Install GCC, the SQLite development headers and Python 3. Extract the
-Fairy C v1.14.0 Linux AMD64 archive into a fresh directory and put the
+Fairy C v1.18.0 Linux AMD64 archive into a fresh directory and put the
 directory containing `fairyc` on PATH. From this example directory run
 
 ```sh
@@ -53,7 +53,7 @@ force a failed insertion and confirm rollback in an isolated workspace.
 ## Ownership review
 
 The database belongs to main. The statement borrows its lifetime through
-`@depends_on(db)`. The scope in `scan_directory` finalizes the statement
+the `db.prepare()` method marked `@depends_on(this)`. The scope in `scan_directory` finalizes the statement
 on success and early return. Moving the database before its dependent
 statement is closed is diagnosed as E1110. The C adapter uses bound
 parameters and copies the path before the next iteration. SQLite rolls

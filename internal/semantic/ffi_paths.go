@@ -37,6 +37,7 @@ const (
 )
 
 type ffiFlow struct {
+	header                                   ffiState
 	proof                                    *ffiEvidence
 	a                                        *analyzer
 	raw, status, receiver                    *symbol
@@ -88,8 +89,9 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 		return s
 	}
 	for i := range b.Statements {
-		if f.raw != nil {
-			// A transferred raw binding now belongs to ordinary move checking.
+		if f.raw != nil && f.header == 0 {
+			// Inside a loop retain the transferred state until the next edge
+			// so a consume followed by a jump cannot look like a stable header.
 			s &= pendingFFI
 		}
 		if s == 0 || f.a.canceled() {
@@ -107,9 +109,29 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 			continue
 		}
 		switch st.Kind {
-		case syntax.KindWhile, syntax.KindFor, syntax.KindByteFor, syntax.KindBreak, syntax.KindContinue, syntax.KindDefer, syntax.KindAssignment:
-			f.unknown = true
-			f.remember("unknown", "unknown", st.Span, s)
+		case syntax.KindFor:
+			// forAsWhile relies on the scalar-only header contract.
+			if st.For == nil || st.For.Body == nil {
+				f.uncertain(st.Span, s)
+				continue
+			}
+			if init := st.For.Initializer; init != nil {
+				if init.Binding != nil {
+					s = f.expr(init.Binding.Expression, s)
+				} else if init.Kind == syntax.KindAssignment {
+					s = f.assignment(init, s)
+				} else {
+					s = f.expr(init.Expression, s)
+				}
+			}
+			s = f.expr(forAsWhile(st.For), s)
+		case syntax.KindBreak, syntax.KindContinue:
+			f.loopEdge(st, s)
+			return 0
+		case syntax.KindAssignment:
+			s = f.assignment(st, s)
+		case syntax.KindByteFor, syntax.KindDefer:
+			f.uncertain(st.Span, s)
 		case syntax.KindReturn:
 			s = f.expr(st.Expression, s)
 			if s&pendingFFI != 0 {
@@ -134,8 +156,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 		return f.block(e.Block, s)
 	case syntax.KindIf:
 		if len(c) < 2 {
-			f.unknown = true
-			f.remember("unknown", "unknown", e.Span, s)
+			f.uncertain(e.Span, s)
 			return s
 		}
 		cond := c[0]
@@ -164,8 +185,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 		return yes | no
 	case syntax.KindSwitch:
 		if len(c) < 2 {
-			f.unknown = true
-			f.remember("unknown", "unknown", e.Span, s)
+			f.uncertain(e.Span, s)
 			return s
 		}
 		s = f.expr(c[0], s)
@@ -174,8 +194,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 		var routes ffiRoutes
 		for _, arm := range c[1:] {
 			if arm == nil || len(arm.Children) != 2 {
-				f.unknown = true
-				f.remember("unknown", "unknown", e.Span, s)
+				f.uncertain(e.Span, s)
 				return s
 			}
 			f.branch(base, s, "case", arm.Span)
@@ -202,8 +221,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 		}
 	case syntax.KindCall:
 		if len(c) == 0 {
-			f.unknown = true
-			f.remember("unknown", "unknown", e.Span, s)
+			f.uncertain(e.Span, s)
 			return s
 		}
 		// A method receiver is evaluated before the arguments and may
@@ -236,13 +254,13 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			s = f.consume(s, "consume", e.Span)
 		}
 		return s
-	case syntax.KindWhile, syntax.KindRegion:
-		f.unknown = true
-		f.remember("unknown", "unknown", e.Span, s)
+	case syntax.KindWhile:
+		return f.loop(e, s)
+	case syntax.KindRegion:
+		f.uncertain(e.Span, s)
 	}
 	if f.target(e) || e.Closure != nil || e.ClosureValue != nil {
-		f.unknown = true
-		f.remember("unknown", "unknown", e.Span, s)
+		f.uncertain(e.Span, s)
 	}
 	for _, child := range c {
 		s = f.expr(child, s)

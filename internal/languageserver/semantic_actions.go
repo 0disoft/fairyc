@@ -80,36 +80,144 @@ func (s *server) semanticActions(d *document, start, end int, requested codeActi
 	actions := []codeAction{}
 	view := d.View
 	module, key := view.completionLocal(d.Path)
-	if module == nil || len(view.result.Diagnostics) != 1 {
+	diagnostics := view.result.Diagnostics
+	if module == nil || len(diagnostics) == 0 || len(diagnostics) > 4 || !semanticBaseline(view, key, d.Text) {
 		return actions, nil
 	}
-	diag := view.result.Diagnostics[0]
-	span := diag.Primary
-	if spanSourceKey(span) != key || span.EndByte < start || span.StartByte > end {
-		return actions, nil
-	}
-	r := textRange(d.Text, span.StartByte, span.EndByte)
-	matches := func(x lspDiagnostic) bool { return x.Code == diag.Code && x.Range == r }
-	current := view.diagnostics[d.Path]
-	if len(current) != 1 || !matches(current[0]) || len(requested.Diagnostics) > 0 && !slices.ContainsFunc(requested.Diagnostics, matches) {
-		return actions, nil
-	}
-	for _, fix := range semanticInsertions(module, d.Text, diag) {
-		if fix.at < 0 || fix.at > len(d.Text) || len(d.Text)+len(fix.text) > s.documentByteLimit(d.URI) {
+	budget := 4
+	for i, diag := range diagnostics {
+		span := diag.Primary
+		if span.EndByte < start || span.StartByte > end {
 			continue
 		}
-		candidate := slices.Concat(d.Text[:fix.at], []byte(fix.text), d.Text[fix.at:])
-		checked, err := s.probeDocuments(d, map[string][]byte{d.Path: candidate})
-		if s.ctx != nil && s.ctx.Err() != nil {
-			return nil, s.ctx.Err()
-		}
-		if err != nil || checked == nil || !checked.clean || !checked.result.verified {
+		r := textRange(d.Text, span.StartByte, span.EndByte)
+		matches := func(x lspDiagnostic) bool { return x.Code == diag.Code && x.Range == r }
+		current := view.diagnostics[d.Path]
+		index := slices.IndexFunc(current, matches)
+		if index < 0 || len(requested.Diagnostics) > 0 && !slices.ContainsFunc(requested.Diagnostics, matches) {
 			continue
 		}
-		action := codeAction{Title: fix.title, Kind: "quickfix", Diagnostics: current}
-		action.Edit.DocumentChanges = []documentEdit{{TextDocument: editableDocumentID{URI: d.URI, Version: new(d.Version)}, Edits: []textEdit{{Range: textRange(d.Text, fix.at, fix.at), NewText: fix.text}}}}
-		actions = append(actions, action)
-		break
+		for _, fix := range semanticInsertions(module, d.Text, diag) {
+			if budget == 0 {
+				return actions, nil
+			}
+			if fix.at < 0 || fix.at > len(d.Text) || len(d.Text)+len(fix.text) > s.documentByteLimit(d.URI) {
+				continue
+			}
+			budget--
+			candidate := slices.Concat(d.Text[:fix.at], []byte(fix.text), d.Text[fix.at:])
+			checked, err := s.probeDocuments(d, map[string][]byte{d.Path: candidate})
+			if s.ctx != nil && s.ctx.Err() != nil {
+				return nil, s.ctx.Err()
+			}
+			if err != nil || checked == nil || !semanticBaseline(checked, key, candidate) || !preservesDiagnostics(diagnostics, i, checked.result.Diagnostics, key, fix) {
+				continue
+			}
+			if len(diagnostics) == 1 {
+				if !checked.clean || !checked.result.verified {
+					continue
+				}
+			} else {
+				// Type errors can suppress flow checking. Require a second, fully
+				// verified probe with independent companions, never returned as edits.
+				ok, err := s.verifyCompanions(d, checked, key, candidate)
+				if err != nil {
+					return nil, err
+				}
+				if !ok {
+					continue
+				}
+			}
+			action := codeAction{Title: fix.title, Kind: "quickfix", Diagnostics: []lspDiagnostic{current[index]}}
+			action.Edit.DocumentChanges = []documentEdit{{TextDocument: editableDocumentID{URI: d.URI, Version: new(d.Version)}, Edits: []textEdit{{Range: textRange(d.Text, fix.at, fix.at), NewText: fix.text}}}}
+			actions = append(actions, action)
+			break
+		}
 	}
 	return actions, nil
+}
+
+func semanticBaseline(a *analysis, key sourceKey, text []byte) bool {
+	if a.repair != nil || a.budgetExceeded || a.unsynchronized || len(a.result.Unsupported) > 0 || !bytes.Equal(a.files[key].Text, text) {
+		return false
+	}
+	count := 0
+	for _, ds := range a.diagnostics {
+		count += len(ds)
+	}
+	if count != len(a.result.Diagnostics) {
+		return false
+	}
+	for _, diag := range a.result.Diagnostics {
+		if spanSourceKey(diag.Primary) != key {
+			return false
+		}
+	}
+	return true
+}
+
+func preservesDiagnostics(before []semantic.Diagnostic, target int, after []semantic.Diagnostic, key sourceKey, fix semanticInsertion) bool {
+	if len(before) != len(after)+1 {
+		return false
+	}
+	shifted := func(at hir.Span) hir.Span {
+		if spanSourceKey(at) == key {
+			if at.StartByte >= fix.at {
+				at.StartByte += len(fix.text)
+			}
+			if at.EndByte > fix.at {
+				at.EndByte += len(fix.text)
+			}
+		}
+		return at
+	}
+	j := 0
+	for i, d := range before {
+		if i == target {
+			continue
+		}
+		got := after[j]
+		j++
+		if shifted(d.Primary) != got.Primary || d.Code != got.Code || d.ExpectedType != got.ExpectedType || d.ActualType != got.ActualType || d.ResourceName != got.ResourceName || d.DependentName != got.DependentName || !slices.Equal(d.MissingEffects, got.MissingEffects) || len(d.Related) != len(got.Related) {
+			return false
+		}
+		for k, related := range d.Related {
+			if related.Role != got.Related[k].Role || shifted(related.Span) != got.Related[k].Span {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (s *server) verifyCompanions(d *document, a *analysis, key sourceKey, text []byte) (bool, error) {
+	module := a.files[key].Module
+	if module == nil {
+		return false, nil
+	}
+	var companions []semanticInsertion
+	size := len(text)
+	for _, diag := range a.result.Diagnostics {
+		fixes := semanticInsertions(module, text, diag)
+		if len(fixes) != 1 || fixes[0].at < 0 || fixes[0].at > len(text) {
+			return false, nil
+		}
+		size += len(fixes[0].text)
+		if size > s.documentByteLimit(d.URI) {
+			return false, nil
+		}
+		companions = append(companions, fixes[0])
+	}
+	slices.SortFunc(companions, func(a, b semanticInsertion) int { return b.at - a.at })
+	for i, fix := range companions {
+		if i > 0 && companions[i-1].at == fix.at {
+			return false, nil
+		}
+		text = slices.Concat(text[:fix.at], []byte(fix.text), text[fix.at:])
+	}
+	probe, err := s.probeDocuments(d, map[string][]byte{d.Path: text})
+	if s.ctx != nil && s.ctx.Err() != nil {
+		return false, s.ctx.Err()
+	}
+	return err == nil && probe != nil && probe.clean && probe.result.verified, nil
 }

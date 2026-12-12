@@ -57,7 +57,7 @@
       "additionalProperties": false,
       "required": ["kind", "at"],
       "properties": {
-        "kind": {"enum": ["then", "else", "case", "short-circuit", "evaluate-right", "consume", "consume-on-success", "adopt", "return", "fallthrough", "propagate", "unknown"]},
+        "kind": {"enum": ["then", "else", "case", "short-circuit", "evaluate-right", "consume", "consume-on-success", "adopt", "return", "break", "continue", "fallthrough", "propagate", "unknown"]},
         "at": {"$ref": "#/$defs/location"}
       }
     },

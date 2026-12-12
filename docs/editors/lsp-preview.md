@@ -72,8 +72,10 @@ terminates the session.
   server's single current diagnostic within the requested range. Clients need
   code action literals and versioned workspace edits.
 - Optional quick fixes for a shared reference, a missing call effect or a
-  dependent child close. The server checks the candidate against current
-  unsaved documents and returns a versioned edit only on a clean check.
+  dependent child close. For up to four independent diagnostics in one
+  document the server rechecks unsaved sources, preserves the unrelated
+  diagnostics and verifies a clean combined repair in memory. Only the
+  selected versioned edit is returned. See [ADR 0593](../adr/0593-loop-ownership-and-dependent-factories.md).
 - Rename for local bindings, function and method parameters, plain functions,
   owner-qualified callables, plain struct/resource fields and plain enum
   variants and payload fields across the current checked workspace.

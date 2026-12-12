@@ -35,9 +35,13 @@ func (c *typeChecker) dependentResult(fn *hir.Function, sym *symbol) {
 		if success, failure, ok := hir.ResultElements(result); ok && !a.isResource(failure) {
 			result = success
 		}
-		freeFunction := c.function.Owner == "" && len(c.function.TypeParameters) == 0 && !c.function.SourceGeneric
-		if freeFunction && len(attr.Arguments) == 1 && sym.parentSlot == 0 && a.resourceTypes[result] != nil {
+		// Concrete specializations have already substituted every type.
+		concrete := len(c.function.TypeParameters) == 0
+		if concrete && len(attr.Arguments) == 1 && sym.parentSlot == 0 && a.resourceTypes[result] != nil {
 			for i, p := range fn.Parameters {
+				if c.function.Owner != "" && i != 0 {
+					break
+				}
 				elem, mutable, borrow := hir.BorrowElement(p.Type)
 				if p.Name == attr.Arguments[0].Raw && !p.Mutable && borrow && !mutable && a.resourceTypes[elem] != nil {
 					sym.parentSlot = i + 1
@@ -49,7 +53,7 @@ func (c *typeChecker) dependentResult(fn *hir.Function, sym *symbol) {
 				continue
 			}
 		}
-		a.addUnsupported(c.module.file.Path, attr.Span, "@depends_on requires one shared resource parameter and a direct resource or Result resource return on a non-generic free function")
+		a.addUnsupported(c.module.file.Path, attr.Span, "@depends_on requires one shared resource parameter and a direct resource or Result resource return on a concrete function or shared receiver method")
 	}
 }
 
@@ -62,15 +66,19 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 	if e == nil || e.Kind != syntax.KindCall || len(e.Children) == 0 {
 		return nil
 	}
-	fn := a.resolved[e.Children[0]]
-	if fn == nil || fn.parentSlot == 0 || fn.parentSlot >= len(e.Children) {
+	fn := a.callableForCall(e)
+	if fn == nil || fn.parentSlot == 0 {
 		return nil
 	}
 	_, _, fallible := hir.ResultElements(fn.typ)
 	if b.Mutable || b.Name == "_" || propagated != fallible {
 		return nil
 	}
-	arg := e.Children[fn.parentSlot]
+	args := a.callArguments(e)
+	if fn.parentSlot > len(args) {
+		return nil
+	}
+	arg := args[fn.parentSlot-1]
 	parent := a.sharedOwner(arg, env)
 	if parent == nil {
 		a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner, an immutable local alias or a shared resource parameter")

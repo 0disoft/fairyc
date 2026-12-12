@@ -73,7 +73,7 @@ fn Result<search::Scan, i32> scan_file(ref str path, ref u8[] name) {
 
 @effects(filesystem, console)
 fn Result<i32, i32> scan_directory(ref str path, ref sqlite::Database db) {
-    let sqlite::Statement stmt = sqlite::prepare(db)?;
+    let sqlite::Statement stmt = db.prepare()?;
     return .ok(scan_entries(path, ref stmt, db));
 }
 

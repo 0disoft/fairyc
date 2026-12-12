@@ -210,3 +210,48 @@ func TestRecheckedSemanticActions(t *testing.T) {
 		})
 	}
 }
+
+func TestMultiDiagnosticSemanticActions(t *testing.T) {
+	const prefix = "module main; resource R{cleanup{}} fn void look(ref R r){} fn void take(R r){} fn i32 main(){let R r=R{};"
+	for _, tc := range []struct {
+		name, body string
+		want       int
+	}{
+		{"independent", "look(r);look(r);", 1},
+		{"hidden-flow-error", "take(r);look(r);look(r);", 0},
+		{"unrelated-no-proof", "look(r);let i32 bad=true;", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, path := editorFixture(t)
+			uri := fileURI(path)
+			text := prefix + tc.body + "return 0;}"
+			var out bytes.Buffer
+			s := server{out: &out, docs: map[string]*document{}}
+			send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root), "capabilities": map[string]any{"workspace": map[string]any{"workspaceEdit": map[string]bool{"documentChanges": true}}, "textDocument": map[string]any{"codeAction": map[string]any{"codeActionLiteralSupport": map[string]any{}}}}})
+			send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "version": 5, "languageId": "fairyc", "text": text}})
+			d := s.docs[uri]
+			ds := d.View.diagnostics[path]
+			if len(ds) != 2 {
+				t.Fatal(ds)
+			}
+			for _, target := range ds {
+				out.Reset()
+				send(t, &s, 2, "textDocument/codeAction", map[string]any{"textDocument": map[string]any{"uri": uri}, "range": target.Range, "context": codeActionContext{Diagnostics: []lspDiagnostic{target}, Only: []string{"quickfix"}}})
+				var actions []codeAction
+				if err := json.Unmarshal(editorResult(t, &out), &actions); err != nil || len(actions) != tc.want {
+					t.Fatalf("%v %+v", err, actions)
+				}
+				if len(actions) > 0 {
+					a := actions[0]
+					edit := a.Edit.DocumentChanges[0]
+					if len(a.Diagnostics) != 1 || a.Diagnostics[0].Range != target.Range || *edit.TextDocument.Version != 5 || len(edit.Edits) != 1 || edit.Edits[0].NewText != "ref " || edit.Edits[0].Range.Start != target.Range.Start {
+						t.Fatal(a)
+					}
+				}
+				if string(d.Text) != text || d.Version != 5 {
+					t.Fatal("probe mutated document")
+				}
+			}
+		})
+	}
+}

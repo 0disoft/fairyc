@@ -99,3 +99,74 @@ func TestExplainOwnershipUnchecked(t *testing.T) {
 		}
 	}
 }
+
+func TestFFILoopObligations(t *testing.T) {
+	const release = "unsafe{release(raw);};"
+	const acquire = "let ptr mut void raw=unsafe{acquire()};"
+	for _, tc := range []struct{ name, body, status, step string }{
+		{"stable", "var i32 i=0;while(i<3){i+=1;if(flag){continue;}break;}" + release, "verified", "consume"},
+		{"nested", "for(var i32 i=0;i<2;i+=1){while(flag){break;}continue;}" + release, "verified", "consume"},
+		{"early", "while(flag){return .err(1);}" + release, "missing", "return"},
+		{"changed-back", "while(flag){" + release + "continue;}" + release, "unknown", "unknown"},
+		{"changed-exit", "while(flag){" + release + "break;}" + release, "unknown", "unknown"},
+		{"consumed-return", "while(flag){" + release + "return .ok(1);}" + release, "verified", "consume"},
+		{"zero", "while(flag){break;}", "missing", "return"},
+		{"propagate", "var i32 i=0;while(flag){i=step()?;}" + release, "missing", "propagate"},
+		{"alias", "while(flag){let ptr mut void alias=raw;break;}" + release, "unknown", "unknown"},
+		{"per-iteration", "while(flag){" + acquire + "if(flag){" + release + "continue;}" + release + "break;}", "verified", "consume"},
+		{"break", "while(flag){" + acquire + "if(flag){break;}" + release + "}", "missing", "break"},
+		{"continue", "while(flag){" + acquire + "if(flag){continue;}" + release + "}", "missing", "continue"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prefix := reviewPrefix
+			if strings.Contains(tc.body, acquire) {
+				prefix = strings.Replace(prefix, acquire, "", 1)
+			}
+			root := writeWorkspaceSessionFixture(t, prefix+tc.body+reviewEnd)
+			want := ExitSourceDiagnostics
+			if tc.status == "verified" {
+				want = 0
+			}
+			r := readOwnershipReview(t, root, want, "experimental", "atlas-ownership", "main", "--json")
+			if len(r.Paths) != 1 || r.Paths[0].Status != tc.status {
+				t.Fatal(r)
+			}
+			steps := r.Paths[0].Steps
+			if len(steps) == 0 || steps[len(steps)-1].Kind != tc.step {
+				t.Fatal(steps)
+			}
+			if code, _, diag := runForTest([]string{"check"}, root); code != want {
+				t.Fatal(code, diag)
+			}
+		})
+	}
+}
+
+func TestSpecializedDependentFactories(t *testing.T) {
+	const prefix = `module main;
+ resource DB {cleanup{}}
+ resource Child {cleanup{}}
+ resource Row {cleanup{}}
+ @depends_on(this) fn Child DB::child(ref DB this){return Child{};}
+ @depends_on(this) fn Row Child::row(ref Child this){return Row{};}
+ @depends_on(db) fn Child make<T>(T marker,ref DB db){discard marker;return Child{};}
+ @closes(c) fn void finish(Child c){}
+ @closes(r) fn void done(Row r){}
+ fn void close(DB db){}
+ fn i32 main(){let DB db=DB{};
+ `
+	for _, tc := range []struct{ body, want string }{
+		{"let c=db.child();let r=c.row();done(r);finish(c);close(db);", ""},
+		{"let c=db.child();close(db);", "E1110"},
+		{"let c=db.child();let r=c.row();finish(c);", "E1110"},
+		{"let c=make<i32>(1,ref db);finish(c);close(db);", ""},
+		{"let c=make<i32>(1,ref db);close(db);", "E1110"},
+		{"finish(db.child());", "bind a dependent"},
+	} {
+		root := writeWorkspaceSessionFixture(t, prefix+tc.body+"return 0;}")
+		code, _, diag := runForTest([]string{"check"}, root)
+		if tc.want == "" && code != 0 || tc.want != "" && (code != ExitSourceDiagnostics || !strings.Contains(diag, tc.want)) {
+			t.Errorf("%s: %d %s", tc.body, code, diag)
+		}
+	}
+}

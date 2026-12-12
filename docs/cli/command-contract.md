@@ -605,6 +605,8 @@ reads the current workspace without a C probe. Use
 to include a signature check on Linux AMD64 GCC. All three commands share
 the [ownership review schema](../../spec/cli/ownership-review-v1.schema.json)
 and [evidence rules](../adr/0592-ownership-path-evidence.md).
+[Loop evidence](../adr/0593-loop-ownership-and-dependent-factories.md)
+includes `break` and `continue` when an iteration leaves an owned handle pending.
 
 ## Stable diagnostic explanation v1
 
