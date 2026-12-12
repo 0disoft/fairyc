@@ -1440,7 +1440,7 @@ func TestEmitRejectsOtherNestedRawPointerMutabilityShapes(t *testing.T) {
 	t.Parallel()
 	for _, typeRef := range []string{"ptr ptr void", "ptr ptr mut void", "ptr mut ptr void"} {
 		t.Run(typeRef, func(t *testing.T) {
-			program := lowerSource(t, "module main;\nunsafe extern C fn u32 inspect("+typeRef+" value);\nfn i32 main() { return if (unsafe { inspect(null) } == 0) { 42 } else { 1 }; }\n")
+			program := lowerSource(t, "module main;\n@ffi_borrow(value)\nunsafe extern C fn u32 inspect("+typeRef+" value);\nfn i32 main() { return if (unsafe { inspect(null) } == 0) { 42 } else { 1 }; }\n")
 			_, err := cbackend.Emit(program, "main::main", cbackend.Stage0Profile())
 			var capability cbackend.CapabilityError
 			if !errors.As(err, &capability) || !strings.Contains(capability.Feature, "foreign raw-pointer nesting type") {

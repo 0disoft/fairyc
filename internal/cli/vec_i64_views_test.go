@@ -177,6 +177,11 @@ func runI64ViewNativeCases(t *testing.T, label string, cases []struct{ name, sou
 					row["rawOutcome"] = outcome
 					row["toolchain"] = map[string]string{"name": artifact.Toolchain.Name, "version": artifact.Toolchain.Version, "path": artifact.Toolchain.Path}
 				} else {
+					if release {
+						if status, stdout, stderr := runForTest([]string{"lock", "--native", "--release"}, root); status != ExitSuccess || stdout != "lock updated\n" || stderr != "" {
+							t.Fatalf("prepare release lock: %d %q %q", status, stdout, stderr)
+						}
+					}
 					code, out, diag = runForTest(args, root)
 					row["executor"], row["argv"] = "stable CLI run", args
 				}
