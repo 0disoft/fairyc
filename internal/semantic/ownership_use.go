@@ -88,9 +88,10 @@ func OwnershipTrace(text []byte, uses []OwnershipUse, binding hir.Span, limit in
 		return ""
 	}
 	var trace ownershipTrace
+	var lines ownershipLineCursor
 	for i := range uses {
 		u := &uses[i]
-		if u.Declaration == binding && !trace.add(text, u, limit) {
+		if u.Declaration == binding && !trace.add(text, u, limit, &lines) {
 			break
 		}
 	}
@@ -105,10 +106,12 @@ func OwnershipTraces(text []byte, uses []OwnershipUse, bindings []hir.Span) map[
 			pending[binding] = &ownershipTrace{}
 		}
 	}
+	// Selected declarations share one file and events are in source order.
+	var lines ownershipLineCursor
 	for i := range uses {
 		u := &uses[i]
 		if trace := pending[u.Declaration]; trace != nil {
-			trace.add(text, u, 0)
+			trace.add(text, u, 0, &lines)
 		}
 	}
 	result := make(map[hir.Span]string, len(pending))
@@ -119,11 +122,15 @@ func OwnershipTraces(text []byte, uses []OwnershipUse, bindings []hir.Span) map[
 }
 
 type ownershipTrace struct {
-	out                     strings.Builder
-	newlines, offset, count int
+	out           strings.Builder
+	offset, count int
 }
 
-func (t *ownershipTrace) add(text []byte, u *OwnershipUse, limit int) bool {
+type ownershipLineCursor struct {
+	offset, newlines int
+}
+
+func (t *ownershipTrace) add(text []byte, u *OwnershipUse, limit int, lines *ownershipLineCursor) bool {
 	if u.Action == "" || u.At.StartByte < t.offset || u.At.StartByte > len(text) {
 		return true
 	}
@@ -131,9 +138,13 @@ func (t *ownershipTrace) add(text []byte, u *OwnershipUse, limit int) bool {
 		t.out.WriteString("\n…")
 		return false
 	}
-	t.newlines += bytes.Count(text[t.offset:u.At.StartByte], []byte{'\n'})
 	t.offset = u.At.StartByte
-	fmt.Fprintf(&t.out, "\n%s %s:%d", u.Action, u.Declaration.Source, t.newlines+1)
+	if t.offset < lines.offset {
+		*lines = ownershipLineCursor{}
+	}
+	lines.newlines += bytes.Count(text[lines.offset:t.offset], []byte{'\n'})
+	lines.offset = t.offset
+	fmt.Fprintf(&t.out, "\n%s %s:%d", u.Action, u.Declaration.Source, lines.newlines+1)
 	t.count++
 	return true
 }
