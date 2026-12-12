@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/semantic"
 )
 
 func editorResult(t *testing.T, out *bytes.Buffer) json.RawMessage {
@@ -156,5 +159,32 @@ fn i32 main(){
 	got := s.hover(s.docs[uri], strings.LastIndex(text, "x=R"))
 	if got == nil || !strings.Contains(got.Contents.Value, "x Live | cleanup and acquire") || !strings.Contains(got.Contents.Value, "reacquire main.fy:7\ncleanup and acquire main.fy:8\ncleanup edge main.fy:9") {
 		t.Fatalf("reassignment hover: %+v", got)
+	}
+}
+
+func TestHoverTypeExactSpanRange(t *testing.T) {
+	use := hir.Span{Package: 2, Source: "main.fy", StartByte: 10, EndByte: 15}
+	other, short, long := use, use, use
+	other.Package = 1
+	short.EndByte--
+	long.EndByte++
+	var view analysis
+	view.result.Types = []semantic.TypeFact{
+		{Expression: other, CanonicalType: hir.TypeBool},
+		{Expression: short, CanonicalType: hir.TypeBool},
+		{Expression: use, CanonicalType: hir.TypeInvalid},
+		{Expression: use, CanonicalType: hir.TypeI32},
+		{Expression: long, CanonicalType: hir.TypeBool},
+	}
+	if got := view.hoverType(use); got != "i32" {
+		t.Fatal(got)
+	}
+	view.result.Types[2].CanonicalType = hir.TypeBool
+	if got := view.hoverType(use); got != "" {
+		t.Fatalf("ambiguous type: %s", got)
+	}
+	use.Package++
+	if got := view.hoverType(use); got != "" {
+		t.Fatalf("missing package: %s", got)
 	}
 }

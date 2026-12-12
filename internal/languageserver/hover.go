@@ -106,9 +106,27 @@ func (a *analysis) hoverSignature(declaration hir.Span) string {
 }
 
 func (a *analysis) hoverType(use hir.Span) string {
+	// Semantic facts retain package, source and byte order after file replacement.
+	facts := a.result.Types
+	first := sort.Search(len(facts), func(i int) bool {
+		at := facts[i].Expression
+		if at.Package != use.Package {
+			return at.Package > use.Package
+		}
+		if at.Source != use.Source {
+			return at.Source > use.Source
+		}
+		if at.StartByte != use.StartByte {
+			return at.StartByte > use.StartByte
+		}
+		return at.EndByte >= use.EndByte
+	})
 	typ := hir.TypeInvalid
-	for _, fact := range a.result.Types {
-		if fact.Expression != use || fact.CanonicalType == hir.TypeInvalid {
+	for _, fact := range facts[first:] {
+		if fact.Expression != use {
+			break
+		}
+		if fact.CanonicalType == hir.TypeInvalid {
 			continue
 		}
 		if typ != hir.TypeInvalid && typ != fact.CanonicalType {
