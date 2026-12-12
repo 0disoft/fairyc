@@ -56,112 +56,29 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		if filepath.Join(pkg.SourceRoot, file.Path) != filepath.Clean(ownershipPath(w.Root, path)) {
 			continue
 		}
-		start := 0
-		for row := 1; row < n; row++ {
-			next := bytes.IndexByte(file.Bytes[start:], '\n')
-			if next < 0 {
-				return invocationError(stderr, "line outside source file")
-			}
-			start += next + 1
-		}
-		end := bytes.IndexByte(file.Bytes[start:], '\n')
-		if end < 0 {
-			end = len(file.Bytes) - start
+		start, end, ok := ownershipLineBounds(file.Bytes, n)
+		if !ok {
+			return invocationError(stderr, "line outside source file")
 		}
 		result, err := workspacecompiler.CheckContext(semantic.WithOwnershipUses(ctx), w)
 		if err != nil {
 			return packageFailure(stderr, err)
 		}
 		uses := result.Semantic.OwnershipUses
-		seen := map[hir.Span]bool{}
-		var selected []*semantic.OwnershipUse
-		var bindings []hir.Span
-		for i := range uses {
-			u := &uses[i]
-			owner, src := u.At.SourceFile()
-			if owner != id || src != file.Path || u.At.StartByte < start || u.At.StartByte >= start+end {
-				continue
-			}
-			if u.State != "" {
-				if seen[u.Declaration] {
-					continue
-				}
-				seen[u.Declaration] = true
-				bindings = append(bindings, u.Declaration)
-			}
-			selected = append(selected, u)
-		}
-		var b strings.Builder
+		var ffiPaths []semantic.FFIPath
 		if paths || asJSON {
-			review := newReview("", result.Verified)
-			onLine := func(at hir.Span) bool {
-				owner, src := at.SourceFile()
-				return owner == id && src == file.Path && at.StartByte >= start && at.StartByte < start+end
-			}
-			for _, p := range result.Semantic.FFIPaths {
-				if p.Package != id {
-					continue
-				}
-				match := onLine(p.At)
-				for _, step := range p.Steps {
-					match = match || onLine(step.At)
-				}
-				if !match {
-					continue
-				}
-				review.addPath(p)
-				if !asJSON {
-					line := func(at hir.Span) int { return 1 + bytes.Count(file.Bytes[:at.StartByte], []byte{'\n'}) }
-					fmt.Fprintf(&b, "%s %s %s %s:%d\n", p.Kind, p.Name, p.Status, file.Path, line(p.At))
-					for i, step := range p.Steps {
-						if p.Truncated && i == len(p.Steps)-1 {
-							fmt.Fprintln(&b, "  …")
-						}
-						fmt.Fprintf(&b, "  %s %s:%d\n", step.Kind, file.Path, line(step.At))
-					}
-				}
-			}
-			if asJSON && (len(selected) > 0 || len(review.Paths) > 0) {
-				for _, u := range uses {
-					if u.State != "" && !seen[u.Declaration] || u.State == "" && !onLine(u.At) {
-						continue
-					}
-					if u.Unchecked && review.Status == "verified" {
-						review.Status = "unchecked"
-					}
-					event := reviewUse{Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
-					if u.State != "" {
-						at := reviewAt(u.Declaration)
-						event.Declaration = &at
-					}
-					review.Uses = append(review.Uses, event)
-				}
-				return review.write(out, stderr)
-			}
+			ffiPaths = result.Semantic.FFIPaths
 		}
-		var traces map[hir.Span]string
-		if len(bindings) > 1 {
-			traces = semantic.OwnershipTraces(file.Bytes, uses, bindings)
-		}
-		for _, u := range selected {
-			if u.State == "" {
-				fmt.Fprintln(&b, u.Action)
-				continue
-			}
-			fmt.Fprintf(&b, "%s %s", u.Name, u.State)
-			if u.Parent != "" {
-				fmt.Fprintf(&b, " | depends on %s", u.Parent)
-			}
-			trace := traces[u.Declaration]
-			if len(bindings) == 1 {
-				trace = semantic.OwnershipTrace(file.Bytes, uses, u.Declaration, 0)
-			}
-			fmt.Fprintln(&b, trace)
-		}
-		if b.Len() == 0 {
+		line := ownershipLine{id, file.Path, start, end}
+		facts := line.selectFacts(uses, ffiPaths)
+		if len(facts.selected) == 0 && len(facts.paths) == 0 {
 			return packageFailure(stderr, fmt.Errorf("no ownership facts on this line"))
 		}
-		if _, err := io.WriteString(out, b.String()); err != nil {
+		if asJSON {
+			return facts.review(uses, result.Verified).write(out, stderr)
+		}
+		report := facts.text(file.Bytes, uses)
+		if _, err := io.WriteString(out, report); err != nil {
 			return outputError(stderr)
 		}
 		if !result.Verified {
@@ -171,4 +88,127 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		return ExitSuccess
 	}
 	return packageFailure(stderr, fmt.Errorf("file outside root package sources"))
+}
+
+func ownershipLineBounds(source []byte, n int) (int, int, bool) {
+	start := 0
+	for row := 1; row < n; row++ {
+		next := bytes.IndexByte(source[start:], '\n')
+		if next < 0 {
+			return 0, 0, false
+		}
+		start += next + 1
+	}
+	end := bytes.IndexByte(source[start:], '\n')
+	if end < 0 {
+		end = len(source) - start
+	}
+	return start, start + end, true
+}
+
+type ownershipLine struct {
+	id         hir.PackageID
+	path       string
+	start, end int
+}
+
+func (line ownershipLine) contains(at hir.Span) bool {
+	owner, src := at.SourceFile()
+	return owner == line.id && src == line.path && at.StartByte >= line.start && at.StartByte < line.end
+}
+
+type ownershipLineFacts struct {
+	line     ownershipLine
+	selected []*semantic.OwnershipUse
+	bindings []hir.Span
+	seen     map[hir.Span]bool
+	paths    []semantic.FFIPath
+}
+
+func (line ownershipLine) selectFacts(uses []semantic.OwnershipUse, paths []semantic.FFIPath) ownershipLineFacts {
+	facts := ownershipLineFacts{seen: map[hir.Span]bool{}, line: line}
+	for i := range uses {
+		u := &uses[i]
+		if !line.contains(u.At) {
+			continue
+		}
+		if u.State != "" {
+			if facts.seen[u.Declaration] {
+				continue
+			}
+			facts.seen[u.Declaration] = true
+			facts.bindings = append(facts.bindings, u.Declaration)
+		}
+		facts.selected = append(facts.selected, u)
+	}
+	for _, p := range paths {
+		if p.Package != line.id {
+			continue
+		}
+		match := line.contains(p.At)
+		for _, step := range p.Steps {
+			match = match || line.contains(step.At)
+		}
+		if !match {
+			continue
+		}
+		facts.paths = append(facts.paths, p)
+	}
+	return facts
+}
+
+func (facts ownershipLineFacts) review(uses []semantic.OwnershipUse, verified bool) ownershipReview {
+	review := newReview("", verified)
+	for _, p := range facts.paths {
+		review.addPath(p)
+	}
+	for _, u := range uses {
+		if u.State != "" && !facts.seen[u.Declaration] || u.State == "" && !facts.line.contains(u.At) {
+			continue
+		}
+		if u.Unchecked && review.Status == "verified" {
+			review.Status = "unchecked"
+		}
+		event := reviewUse{Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
+		if u.State != "" {
+			at := reviewAt(u.Declaration)
+			event.Declaration = &at
+		}
+		review.Uses = append(review.Uses, event)
+	}
+	return review
+}
+
+func (facts ownershipLineFacts) text(source []byte, uses []semantic.OwnershipUse) string {
+	var b strings.Builder
+	for _, p := range facts.paths {
+		line := func(at hir.Span) int { return 1 + bytes.Count(source[:at.StartByte], []byte{'\n'}) }
+		fmt.Fprintf(&b, "%s %s %s %s:%d\n", p.Kind, p.Name, p.Status, facts.line.path, line(p.At))
+		for i, step := range p.Steps {
+			if p.Truncated && i == len(p.Steps)-1 {
+				fmt.Fprintln(&b, "  …")
+			}
+			fmt.Fprintf(&b, "  %s %s:%d\n", step.Kind, facts.line.path, line(step.At))
+		}
+	}
+	var traces map[hir.Span]string
+	if len(facts.bindings) > 1 {
+		traces = semantic.OwnershipTraces(source, uses, facts.bindings)
+	}
+	for _, u := range facts.selected {
+		if u.State == "" {
+			fmt.Fprintln(&b, u.Action)
+			continue
+		}
+		fmt.Fprintf(&b, "%s %s", u.Name, u.State)
+		if u.Parent != "" {
+			fmt.Fprintf(&b, " | depends on %s", u.Parent)
+		}
+		trace := traces[u.Declaration]
+		if len(facts.bindings) == 1 {
+			trace = semantic.OwnershipTrace(source, uses, u.Declaration, 0)
+		}
+		fmt.Fprintln(&b, trace)
+	}
+	return b.String()
 }
