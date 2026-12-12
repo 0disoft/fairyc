@@ -22,6 +22,61 @@ def rows():
         return db.execute("SELECT path, lines, matches FROM file_index ORDER BY path").fetchall()
 
 
+def verify_late_rollback(exe):
+    with tempfile.TemporaryDirectory() as workspace:
+        directory = Path(workspace)
+        files = directory / "files"
+        files.mkdir()
+        changed = files / "changed"
+        removed = files / "removed"
+        changed.write_bytes(b"clean\n")
+        removed.write_bytes(b"error\n")
+
+        def scan():
+            return subprocess.run([exe, "files"], cwd=directory, capture_output=True,
+                                  text=True, timeout=90)
+
+        def snapshot(db):
+            return (db.execute("SELECT path, lines, matches FROM file_index ORDER BY path").fetchall(),
+                    dict(db.execute("SELECT path, stamp FROM file_stamp")))
+
+        scan().check_returncode()
+        with closing(sqlite3.connect(directory / "index.sqlite3")) as db:
+            before = snapshot(db)
+            if before[0] != [("files/changed", 1, 0), ("files/removed", 1, 1)] or set(before[1]) != {
+                "files/changed", "files/removed"
+            }:
+                raise RuntimeError(before)
+            # Fire only after both tables have received the new file and
+            # the obsolete index row has already been deleted.
+            db.execute("""
+                CREATE TRIGGER reject_prune BEFORE DELETE ON file_stamp
+                WHEN OLD.path = 'files/removed'
+                  AND NOT EXISTS (SELECT 1 FROM file_index WHERE path = OLD.path)
+                  AND EXISTS (SELECT 1 FROM file_index JOIN file_stamp USING(path)
+                              WHERE path = 'files/new')
+                  AND EXISTS (SELECT 1 FROM file_index WHERE path = 'files/changed' AND matches = 2)
+                BEGIN SELECT RAISE(ABORT, 'late failure'); END
+            """)
+            removed.unlink()
+            changed.write_bytes(b"error\nerror\n")
+            (files / "new").write_bytes(b"clean\n")
+            failed = scan()
+            if (failed.returncode, failed.stdout, failed.stderr) != (1, "", "sqlite-index: commit failed\n"):
+                raise RuntimeError(failed)
+            if snapshot(db) != before:
+                raise RuntimeError("late failure left partial rows or file stamps")
+            db.execute("DROP TRIGGER reject_prune")
+            retry = scan()
+            retry.check_returncode()
+            rows, stamps = snapshot(db)
+            if (retry.stdout != "lines=3 matches=2\n" or
+                    rows != [("files/changed", 2, 2), ("files/new", 1, 0)] or
+                    set(stamps) != {"files/changed", "files/new"} or
+                    stamps["files/changed"] == before[1]["files/changed"]):
+                raise RuntimeError((retry, rows, stamps))
+
+
 compiler = shutil.which(os.environ.get("FAIRYC", "fairyc"))
 if not compiler:
     raise SystemExit("Set FAIRYC to the installed compiler path")
@@ -53,6 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for flags in ([], ["--release"]):
         run(compiler, "build", "--locked", *flags)
         exe = str(root / "build/sqlite-index")
+        verify_late_rollback(exe)
         if run(exe, "files") != "lines=3 matches=2\n" or rows() != expected:
             raise RuntimeError(rows())
         run(exe, "missing", code=1)
