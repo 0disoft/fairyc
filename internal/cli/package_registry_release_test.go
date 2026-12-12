@@ -110,7 +110,14 @@ source="src"
 		}
 		return args, receipt
 	}
+	requireRetainedPublication(t, sender, "snapshot.zip", "experimental", "git-snapshot", publisher, oldCommit, "snapshot.zip")
 	oldArgs, oldReceipt := prepare(oldCommit, "1.0.0", "1", "build/old.zip")
+	lostReceipt := slices.Clone(oldArgs)
+	lostReceipt[4] = "build/retained.zip"
+	requireRetainedPublication(t, sender, lostReceipt[4], lostReceipt...)
+	if !bytes.Equal(readSourceFixture(t, sender, lostReceipt[4]), readSourceFixture(t, sender, oldReceipt.Path)) {
+		t.Fatal("retained release changed")
+	}
 	newArgs, newReceipt := prepare(newCommit, "1.1.0", "2", "build/new.zip")
 	_, repeated := prepare(newCommit, "1.1.0", "2", "build/repeat.zip")
 	if repeated.SHA256 != newReceipt.SHA256 ||
@@ -200,6 +207,7 @@ import std::bytes as bytes;
 `)
 	run(sender, "experimental", "fetch-packages", "--offline")
 	run(sender, "check")
+	run(sender, "lock")
 	for _, name := range []string{"fairy.toml", "fairy.sources.json", "fairy.lock", "src/main.fy", "vendor/math/fairy.toml", "vendor/math/src/math.fy", "trust.json"} {
 		writeWorkspaceFile(t, recipient, name, string(readSourceFixture(t, sender, name)))
 	}
@@ -322,9 +330,25 @@ func replayPublishedRelease(t *testing.T, recipient, compiler string, run func(s
 	if err != nil || oldSDK == nil || oldSDK.Version != sdkstdlib.Version {
 		t.Fatalf("unexpected restored SDK: %+v, %v", oldSDK, err)
 	}
-	run(candidate, "experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
+	// Language 21 must preserve the approved graph on a rejected historical pin.
+	historical := []string{"experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion}
+	var rejected publicCLIObservation
+	if compiler != "" {
+		rejected = observePublicCLI(t, candidate, compiler, historical...)
+	} else {
+		rejected.status, rejected.stdout, rejected.stderr = runForTest(historical, candidate)
+	}
+	if rejected.status != ExitInvalidInvocation || rejected.stdout != "" || !strings.Contains(rejected.stderr, "language 21 requires SDK "+sdkstdlib.Version) || !bytes.Equal(lockBytes, readSourceFixture(t, candidate, lockfile.FileName)) {
+		t.Fatalf("historical pin rejection did not preserve the reviewed lock: %+v", rejected)
+	}
+	var contract sdkContractReport
+	if err := json.Unmarshal([]byte(run(candidate, "experimental", "sdk-contract", sdkstdlib.ContractBaselineVersion)), &contract); err != nil || contract.Version != sdkstdlib.ContractBaselineVersion || len(contract.Bundles) != 4 {
+		t.Fatalf("historical contract inspection failed: %v", err)
+	}
 	run(candidate, "check", "--locked")
-	run(candidate, "experimental", "sdk-pin", sdkstdlib.Version)
+	if got := run(candidate, "experimental", "sdk-pin", sdkstdlib.Version); got != "SDK "+sdkstdlib.Version+": lock unchanged\n" || !bytes.Equal(lockBytes, readSourceFixture(t, candidate, lockfile.FileName)) {
+		t.Fatalf("re-pin changed the reviewed lock: %s", got)
+	}
 	run(candidate, "check", "--locked")
 	newLock, err := lockfile.Parse(readSourceFixture(t, candidate, lockfile.FileName))
 	if err != nil {
@@ -338,6 +362,7 @@ func replayPublishedRelease(t *testing.T, recipient, compiler string, run func(s
 		t.Fatalf("SDK migration changed the restored package or SDK digest: %+v, %v", newSDK, err)
 	}
 	if compiler != "" {
+		run(candidate, "lock", "--native")
 		run(candidate, "build", "--locked")
 		image := filepath.Join(candidate, "build", "consumer")
 		if runtime.GOOS == "windows" {

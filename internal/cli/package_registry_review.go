@@ -274,6 +274,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		Before: originalLock, After: newLock,
 	}
 	checkSummary := strings.TrimSuffix(check.String(), "\n")
+	var publishedPath string
 	var review any
 	var buildReceipt []byte
 	if batch {
@@ -296,6 +297,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			}
 			if receipt != nil {
 				review = receipt
+				publishedPath = receipt.Path
 			} else if transfer.build {
 				var code int
 				buildReceipt, code, err = transfer.buildReviewedWorkspace(ctx, stage, candidate, newPlan, report, stderr)
@@ -315,6 +317,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 			if err := publication.publish(ctx); err != nil {
 				return fail(err)
 			}
+			publishedPath = publication.output
 		}
 	} else {
 		review = registryUpdateReview{
@@ -323,12 +326,14 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 	}
 	if buildReceipt != nil {
-		if _, err := stdout.Write(buildReceipt); err != nil {
-			return outputError(stderr)
-		}
-		return ExitSuccess
+		_, err = stdout.Write(buildReceipt)
+	} else {
+		err = json.NewEncoder(stdout).Encode(review)
 	}
-	if err := json.NewEncoder(stdout).Encode(review); err != nil {
+	if err != nil {
+		if publishedPath != "" {
+			return publishedOutputError(stderr, publishedPath, err)
+		}
 		return outputError(stderr)
 	}
 	return ExitSuccess

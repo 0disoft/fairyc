@@ -38,7 +38,7 @@ func runPackReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Wr
 		return packageFailure(stderr, fmt.Errorf("publish build handoff: %w", err))
 	}
 	if _, err := fmt.Fprintf(stdout, "packed reviewed build: %s\nreceipt SHA-256: %s\n", args[2], args[1]); err != nil {
-		return outputError(stderr)
+		return publishedOutputError(stderr, args[2], err)
 	}
 	return ExitSuccess
 }

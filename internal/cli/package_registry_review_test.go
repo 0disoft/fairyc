@@ -507,6 +507,26 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 		if err := os.Remove(filepath.Join(destination, "fairy.linux.json")); err != nil {
 			t.Fatal(err)
 		}
+		if !installed {
+			const retained = "build/retained-review"
+			requireRetainedPublication(t, destination, retained, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", retained)
+			if fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, destination, retained+"/fairy.lock"))) != baselineEvidence.Review.Lock.AfterSHA256 {
+				t.Fatal("retained review lock mismatch")
+			}
+			if runtime.GOOS == "linux" {
+				const built = "build/retained-build"
+				requireRetainedPublication(t, destination, built, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", built, "--build")
+				digest := fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, destination, built+"/"+registryReviewBuildPath)))
+				const handoff = "build/retained-handoff.zip"
+				requireRetainedPublication(t, destination, handoff, "review-bundle", "pack-build", input, digest, handoff, "--workspace", built)
+				if got := runAt(destination, "review-bundle", "verify-handoff", handoff, digest); got.status != ExitSuccess {
+					t.Fatal(got.stderr)
+				}
+			}
+			lost := slices.Clone(export)
+			lost[len(lost)-1] = "build/retained-review.zip"
+			requireRetainedPublication(t, root, lost[len(lost)-1], lost...)
+		}
 		guarded := runAt(destination, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", "build/approved", "--deny-new-effects")
 		var published registryReviewReplayReceipt
 		if err := json.Unmarshal([]byte(guarded.stdout), &published); err != nil || guarded.status != ExitSuccess || published.Result != "published" || published.Effects == nil || published.Effects.Decision != "pass" {

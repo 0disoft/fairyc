@@ -106,6 +106,12 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 	requirePublicCLIObservation(t, run(root, "source-bundle", "export", "build/sources.zip"),
 		publicCLIObservation{stdout: "source bundle exported: build/sources.zip (2 archive(s))\n"})
 	good := readSourceFixture(t, root, "build/sources.zip")
+	if compiler == "" {
+		requireRetainedPublication(t, root, "build/retained.zip", "source-bundle", "export", "build/retained.zip")
+		if !bytes.Equal(good, readSourceFixture(t, root, "build/retained.zip")) {
+			t.Fatal("incomplete source bundle")
+		}
+	}
 	requireFailure(root, ExitPackageFailure, "refusing to overwrite", "source-bundle", "export", "build/sources.zip")
 	requireOK(root, "source-bundle", "export", "build/copy.zip")
 	if !bytes.Equal(good, readSourceFixture(t, root, "build/copy.zip")) || !bytes.Equal(good, readSourceFixture(t, root, "build/sources.zip")) {

@@ -173,7 +173,7 @@ func runPackageGitSnapshot(args []string, sourceRoot string, stdout, stderr io.W
 		return packageFailure(stderr, err)
 	}
 	if err = json.NewEncoder(stdout).Encode(snapshot); err != nil {
-		return outputError(stderr)
+		return publishedOutputError(stderr, args[2], err)
 	}
 	return ExitSuccess
 }

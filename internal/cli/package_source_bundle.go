@@ -52,6 +52,9 @@ func runSourceBundle(args []string, sourceRoot string, stdout, stderr io.Writer)
 		return packageFailure(stderr, err)
 	}
 	if _, err := fmt.Fprintf(stdout, "source bundle %s: %s (%d archive(s))\n", verb, filename, count); err != nil {
+		if action == "export" {
+			return publishedOutputError(stderr, filename, err)
+		}
 		return outputError(stderr)
 	}
 	return ExitSuccess

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -104,6 +105,19 @@ func checkPackageRegistryCLI(t *testing.T, invoke packagePreparationInvoker) {
 	}
 	if code, out, _ := invoke(args, root); code != ExitPackageFailure || out != "" {
 		t.Fatalf("tampered catalog: %d %s", code, out)
+	}
+}
+
+func requireRetainedPublication(t *testing.T, root, output string, args ...string) {
+	t.Helper()
+	var diag bytes.Buffer
+	cause := errors.New("receipt stream closed")
+	code := Run(args, root, diagnosticPositionFailWriter{cause}, &diag)
+	if code != ExitInternalFailure || !strings.Contains(diag.String(), fmt.Sprintf("published %q retained", output)) || !strings.Contains(diag.String(), cause.Error()) {
+		t.Fatalf("receipt failure: %d %s", code, diag.String())
+	}
+	if _, err := os.Stat(filepath.Join(root, output)); err != nil {
+		t.Fatal(err)
 	}
 }
 

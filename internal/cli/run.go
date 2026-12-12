@@ -789,6 +789,12 @@ func internalError(stderr io.Writer) int {
 	return ExitInternalFailure
 }
 
+// After exclusive publication a retry cannot replace the retained output.
+func publishedOutputError(stderr io.Writer, path string, cause error) int {
+	_, _ = fmt.Fprintf(stderr, "fairyc: write output failed (published %q retained): %s\n", path, safeDisplayText(cause.Error()))
+	return ExitInternalFailure
+}
+
 func outputError(stderr io.Writer) int {
 	if stderr != nil {
 		_, _ = io.WriteString(stderr, "fairyc: write output failed\n")

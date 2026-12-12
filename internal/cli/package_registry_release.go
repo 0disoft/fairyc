@@ -75,7 +75,7 @@ func runRegistryPrepareRelease(args []string, sourceRoot string, stdout, stderr 
 	receipt := registryReleaseReceipt{Schema: "fairyc.registry-release-kit/v1", Path: output,
 		SHA256: fmt.Sprintf("%x", sha256.Sum256(kit.Data)), Snapshot: kit.Snapshot, SourceArchive: kit.SourceArchive, CatalogSHA256: kit.CatalogSHA256}
 	if err := json.NewEncoder(stdout).Encode(receipt); err != nil {
-		return outputError(stderr)
+		return publishedOutputError(stderr, output, err)
 	}
 	return ExitSuccess
 }
