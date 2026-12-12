@@ -1,5 +1,28 @@
 # Command Contract
 
+## Workspace preparation
+
+`fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable
+workspace on Linux AMD64 GCC. The default prepares development. The release
+flag selects only release. The all flag selects development followed by release.
+Each includes build and run evidence. Use `lock` for source-only projects and
+`lock --native` for debug or verified-input preparation.
+
+The compiler checks the program once, compiles and links each variant in
+temporary storage and rechecks inputs before one observed update of
+`fairy.lock`. It never executes or publishes the application. A failed
+variant leaves the previous lock intact. Source changes discard obsolete
+profiles. With matching sources, unselected entries are retained.
+Dry runs do the same compilation and comparison without writing the lock.
+See the [report contract](output-and-exit-codes.md#workspace-preparation).
+
+For language 20, use `migrate --plan` first. Resolve ownership issues at the
+reported file, line and byte column. Back up manual edits separately.
+Run `migrate --apply`, `prepare --all`, then `check --locked` and
+`run --release --locked`. Use `migrate --rollback` to restore the original
+manifests and lock before reopening with the previous compiler. See
+[ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md).
+
 ## Signed package bundles v2 (Go CLI, Linux AMD64 GNU)
 
 - `package-bundle export --v2` produces an unsigned canonical bundle.

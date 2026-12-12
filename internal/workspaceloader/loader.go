@@ -541,10 +541,14 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 func validateDependencyDeclarations(packages []Package, pathIndexes map[string]int) error {
 	rootLanguage := packages[0].Manifest.Package.Language
 	if rootLanguage != sdkstdlib.LanguageRevision {
+		detail := fmt.Sprintf("got %q, compiler requires %q", rootLanguage, sdkstdlib.LanguageRevision)
+		if rootLanguage == "fairyc-language/20" {
+			detail += ", run fairyc migrate --plan"
+		}
 		return &LoadError{
 			Reason: ReasonLanguageMismatch,
 			Path:   packages[0].Path,
-			Detail: fmt.Sprintf("got %q, compiler requires %q", rootLanguage, sdkstdlib.LanguageRevision),
+			Detail: detail,
 		}
 	}
 	for _, loaded := range packages {

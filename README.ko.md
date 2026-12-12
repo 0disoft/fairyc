@@ -81,6 +81,8 @@ fairyc test
 fairyc run
 ```
 
+언어 20 프로젝트는 `fairyc migrate --plan`으로 전환 계획을 확인하세요. v1.10부터 Linux AMD64 GCC에서 `fairyc prepare --all`로 개발 및 릴리스 빌드·실행에 필요한 잠금 정보를 한 번에 생성할 수 있습니다. `--dry-run --json`을 추가하면 파일을 변경하지 않고 결과를 확인합니다.
+
 `fairy.lock`이 생성된 이후에는 `--locked`를 전달해 잠금 파일 일치를 강제할 수 있습니다(`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`). 테스트 식별자를 확인하려면 `fairyc test --list --json`을, 각 테스트를 격리된 네이티브 바이너리로 컴파일해 실행하려면 `--native`를 사용하세요.
 
 ## CLI 명령어
@@ -88,7 +90,9 @@ fairyc run
 | 명령어 | 용도 |
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|win32>]` | 콘솔 또는 Win32 데스크톱 시작 패키지 생성 |
-| `fairyc check [--locked]` | 구문, 타입, 빌림, 효과 검사 실행 및 `fairy.lock` 갱신 |
+| `fairyc check [--locked]` | 잠금 파일 변경 없이 구문, 타입, 빌림, 효과 검사 |
+| `fairyc lock` | 소스와 SDK 잠금 정보 갱신 |
+| `fairyc prepare --all` | Linux AMD64 GCC에서 개발·릴리스 잠금 정보 준비 |
 | `fairyc build [--release] [--locked]` | `build/` 아래에 네이티브 실행 파일 컴파일 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 임시 네이티브 바이너리를 빌드·실행하고 표준 입력과 종료 코드 전달 |
 | `fairyc test [--native] [--release] [--locked]` | 시맨틱 인터프리터 또는 격리된 네이티브 바이너리로 테스트 실행 |

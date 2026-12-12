@@ -96,6 +96,11 @@ func TestCABIInstalledLibraryVerification(t *testing.T) {
 		producer = compiler
 	}
 	source := cABICopyExample(t, "c_integer_array_library", "records")
+	if producer != compiler {
+		useLegacyManifest(t, source)
+	} else {
+		requireUpgradeSuccess(t, source, producer, "lock")
+	}
 	if got := observePublicCLI(t, source, producer, "check"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
 	}

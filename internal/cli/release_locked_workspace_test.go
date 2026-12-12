@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,7 +44,10 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 		{"sdk-0.8.0", fileSearchLock(t, "sdk-0.8.0")},
 	} {
 		t.Run(sdk.name, func(t *testing.T) {
-			root := copyLockedFileSearch(t, fixture, sdk.lock)
+			original := copyLockedFileSearch(t, fixture, sdk.lock)
+			root := migrateInstalledCopy(t, original, compiler)
+			requireUpgradeSuccess(t, root, compiler, "prepare", "--all")
+			prepared := readSourceFixture(t, root, "fairy.lock")
 			check := observePublicCLI(t, root, compiler, "check", "--locked")
 			if check.status != 0 || check.stderr != "" || !strings.HasSuffix(check.stdout, "lock verified\n") {
 				t.Fatalf("locked check: %+v", check)
@@ -68,7 +72,51 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 					requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, append(run, "--", input)...), want)
 				})
 			}
+			if !bytes.Equal(prepared, readSourceFixture(t, root, "fairy.lock")) {
+				t.Fatal("locked workflow changed the prepared lock")
+			}
+			verifyMigratedSources(t, root, fixture)
+			rollbackInstalledCopy(t, original, root, compiler)
 			requireFileSearchSourcesUnchanged(t, root, fixture)
 		})
 	}
+}
+
+// Keep the historical input immutable, including its timestamp. Test the
+// installed compiler's entire transition on an independent working copy.
+func migrateInstalledCopy(t *testing.T, original, compiler string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(original)); err != nil {
+		t.Fatal(err)
+	}
+	if got := observePublicCLI(t, root, compiler, "check", "--locked"); got.status != ExitPackageFailure {
+		t.Fatalf("unmigrated lock accepted: %+v", got)
+	}
+	plan := requireUpgradeSuccess(t, root, compiler, "migrate", "--plan")
+	if !strings.Contains(plan, "update fairy.toml") || !strings.Contains(plan, "update fairy.lock") {
+		t.Fatalf("incomplete plan: %s", plan)
+	}
+	requireOriginalInputs(t, original, root)
+	requireUpgradeSuccess(t, root, compiler, "migrate", "--apply")
+	requireUpgradeSuccess(t, root, compiler, "migrate", "--check")
+	return root
+}
+
+func requireOriginalInputs(t *testing.T, original, root string) {
+	t.Helper()
+	for _, name := range []string{"fairy.toml", "fairy.lock"} {
+		if !bytes.Equal(readSourceFixture(t, original, name), readSourceFixture(t, root, name)) {
+			t.Fatalf("historical %s differs", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, migrationBackup)); !os.IsNotExist(err) {
+		t.Fatalf("unexpected backup: %v", err)
+	}
+}
+
+func rollbackInstalledCopy(t *testing.T, original, root, compiler string) {
+	t.Helper()
+	requireUpgradeSuccess(t, root, compiler, "migrate", "--rollback")
+	requireOriginalInputs(t, original, root)
 }

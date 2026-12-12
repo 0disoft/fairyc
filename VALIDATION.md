@@ -684,6 +684,14 @@ with 2 and 24 partitions using the same C inputs in both modes.
 go test -mod=readonly ./internal/cdriver -run '^$' -bench '^BenchmarkLinuxGeneratedPartitionPreprocessing$' -benchtime=5x -count=3
 ```
 
+## Language 21 workspace preparation (Linux AMD64 GCC)
+
+Run `go test -mod=readonly -count=1 ./internal/cli -run '^Test(Prepare.*|MajorMigration|Migration.*)$'`.
+The preview must leave no lock or output image. A failure in the second
+profile must preserve the previous lock. Use the installed compiler in
+`FAIRYC_RELEASE_COMPILER` for `TestReleaseInstalledLockedWorkspace` and set
+`FAIRYC_UPGRADE_BASELINE_COMPILER` to the old executable for the upgrade gate.
+
 ## Local release candidate checks
 
 From the source checkout, run `node tools/release-preflight.mjs` on Windows
@@ -716,7 +724,7 @@ and C17, the C++23 CMake consumer, offline restoration, source bundle
 round-tripping, offline C library bundle verification, and signed update review.
 The AMD64 upgrade gate accepts a published v0.39.0 or v0.31.0 compiler for
 the same host, identified by its pinned executable digest.
-It verifies the preserved SDK lock through check, test, build and run, compares
+It verifies the migrated SDK lock through check, test, build and run, restores the original lock on rollback, compares
 the old and new C ABI, links the old header with the new archive, and replays a
 review ZIP and verifies a build receipt produced by the baseline. The library
 verification gate also consumes C bundles created by the baseline. To reproduce the

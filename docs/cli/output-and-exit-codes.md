@@ -3,6 +3,18 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Workspace preparation
+
+Success (0) prints the status, source state and one line per requested key.
+`--json` emits a single [fairyc.prepare/v1](../../spec/cli/prepare-v1.schema.json)
+object on stdout. The source state describes the previous lock. A missing,
+invalid or stale source lock provides no reusable native entries. Each
+requested profile lists its build key before its run key. A changed native
+digest covers both inputs and toolchain, which lock v2 cannot distinguish.
+Dry runs report `would_update` or `unchanged`. Writes report `updated` or
+`unchanged`. Existing diagnostic and exit conventions apply to errors,
+including invocation (2), source (3), output (4), build (6) and workspace (7).
+
 ## Ownership comparison
 
 `ownership-diff` writes a JSON line to stdout. The default remains

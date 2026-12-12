@@ -183,6 +183,9 @@ func Validate(document Document) error {
 			return fmt.Errorf("invalid native lock digest")
 		}
 	}
+	if document.Schema == "fairyc.lock/v1" && document.Language == "fairyc-language/20" {
+		return fmt.Errorf("invalid lockfile header: language 20 requires migration, run fairyc migrate --plan")
+	}
 	if document.Schema != SchemaVersion || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language != sdkstdlib.LanguageRevision {
 		return fmt.Errorf("invalid lockfile header")
 	}

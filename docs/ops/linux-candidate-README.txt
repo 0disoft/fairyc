@@ -14,7 +14,7 @@ Native Fairy C builds need GNU Linux AMD64, glibc 2.39 or later, GCC 13 or
 Clang 18 or later, and the corresponding C headers and linker tools.
 The local reference environment is Ubuntu 24.04 AMD64.
 
-Keep the absolute compiler path and run the starter from an empty directory.
+The locked starter below requires GCC. Keep the absolute compiler path and run the starter from an empty directory.
 
     fairyc="$PWD/fairyc-linux/fairyc"
     cd "$(mktemp -d)"
@@ -22,9 +22,7 @@ Keep the absolute compiler path and run the starter from an empty directory.
     "$fairyc" doctor
     "$fairyc" new hello-fairy --uid example.hello-fairy
     cd hello-fairy
-    "$fairyc" lock
-    "$fairyc" lock --native
-    "$fairyc" lock --native --release
+    "$fairyc" prepare --all
     "$fairyc" check --locked
     "$fairyc" test --native --locked
     "$fairyc" build --release --locked

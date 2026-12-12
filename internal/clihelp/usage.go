@@ -22,6 +22,7 @@ const nativeDeadlineSynopsis = " [" + CompileTimeoutFlag + " <1..600>] [" + Link
 var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
+	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
 	goOnly(`migrate --check | --plan | --apply | --rollback`),
 	shared(`check [--locked]`),
 	goOnly(`check --locked --cache`),

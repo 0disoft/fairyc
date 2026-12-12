@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/prepare-v1.schema.json",
+  "title": "Fairy C workspace preparation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "dryRun", "status", "source", "native"],
+  "properties": {
+    "schema": {"const": "fairyc.prepare/v1"},
+    "dryRun": {"type": "boolean"},
+    "status": {"enum": ["updated", "unchanged", "would_update"]},
+    "source": {"enum": ["missing", "invalid", "stale", "matched"]},
+    "native": {
+      "type": "array",
+      "oneOf": [{"minItems": 2, "maxItems": 2}, {"minItems": 4, "maxItems": 4}],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "reason"],
+        "properties": {
+          "key": {"type": "string", "pattern": "^x86_64-linux-gnu/(development|release)(-run)?$"},
+          "reason": {"enum": ["missing", "matched", "inputs_or_toolchain_changed"]}
+        }
+      }
+    }
+  },
+  "if": {"properties": {"dryRun": {"const": true}}},
+  "then": {"properties": {"status": {"enum": ["would_update", "unchanged"]}}},
+  "else": {"properties": {"status": {"enum": ["updated", "unchanged"]}}}
+}

@@ -27,10 +27,11 @@ func runWorkspaceCheck(arguments []string, sourceRoot string, stdout, stderr io.
 }
 
 type workspaceCheckOptions struct {
-	locked bool
-	cache  bool
-	stable bool
-	json   bool
+	migration bool
+	locked    bool
+	cache     bool
+	stable    bool
+	json      bool
 }
 
 func runStableCheck(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
@@ -108,6 +109,9 @@ func checkLoadedWorkspace(workspace workspaceloader.Workspace, lockState string,
 		return ExitSourceDiagnostics
 	}
 	if len(result.Semantic.Unsupported) != 0 {
+		if options.migration {
+			return reportMigrationIssues(stderr, workspace, result.Semantic.Unsupported)
+		}
 		writeUnsupported := writeUnsupportedSemantics
 		if options.stable {
 			writeUnsupported = writeStableUnsupportedSemantics

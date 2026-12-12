@@ -58,11 +58,30 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 			report.Lock == nil || *report.Lock != "verified" || report.Summary == nil {
 			t.Fatalf("baseline JSON check: %+v", check)
 		}
-		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "check", "--json", "--locked"), check)
+
 		wantTests := requireUpgradeSuccess(t, root, baseline, "test", "--locked")
 		if !strings.HasSuffix(wantTests, "test result: ok. 3 passed; 0 failed; lock verified\n") {
 			t.Fatalf("unexpected baseline tests: %s", wantTests)
 		}
+		original := root
+		root = migrateInstalledCopy(t, original, candidate)
+		// The current SDK supplies a different number of MIR functions.
+		current := observePublicCLI(t, root, candidate, "check", "--json", "--locked")
+		var migrated checkJSONReport
+		if json.Unmarshal([]byte(current.stdout), &migrated) != nil || migrated.Summary == nil || migrated.Summary.MIRFunctions <= 0 {
+			t.Fatalf("invalid migrated report: %+v", current)
+		}
+		code, local, diag := runForTest([]string{"check", "--json", "--locked"}, root)
+		if code != 0 || diag != "" || local != current.stdout {
+			t.Fatalf("installed report differs from current compiler: %s %s", local, diag)
+		}
+		report.Summary.MIRFunctions = migrated.Summary.MIRFunctions
+		expected, err := json.Marshal(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		requirePublicCLIObservation(t, current, publicCLIObservation{stdout: string(expected) + "\n"})
+		requireUpgradeSuccess(t, root, candidate, "prepare", "--release")
 		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "test", "--locked"),
 			publicCLIObservation{stdout: wantTests})
 		artifact := "build/file-search" + native.ExecutableSuffix
@@ -71,11 +90,15 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 		want := publicCLIObservation{stdout: "lines=4 matches=2\n"}
 		requirePublicCLIObservation(t, observePublicCLI(t, root, filepath.Join(root, filepath.FromSlash(artifact)), "sample.txt"), want)
 		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "run", "--locked", "--release", "--", filepath.Join(root, "sample.txt")), want)
+		rollbackInstalledCopy(t, original, root, candidate)
+		requirePublicCLIObservation(t, observePublicCLI(t, root, baseline, "check", "--locked", "--json"), check)
+		requirePublicCLIObservation(t, observePublicCLI(t, root, baseline, "test", "--locked"), publicCLIObservation{stdout: wantTests})
 		requireFileSearchSourcesUnchanged(t, root, fixture)
 	})
 
 	t.Run("old C header and new library", func(t *testing.T) {
 		root := cABICopyExample(t, "c_record_library", "records")
+		useLegacyManifest(t, root)
 		requireUpgradeSuccess(t, root, baseline, "check")
 		lock := readSourceFixture(t, root, lockfile.FileName)
 		bundleMember := func(compiler, name string) *zip.ReadCloser {
@@ -101,7 +124,14 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 			}
 			return data
 		}
-		old, next := bundleMember(baseline, "baseline"), bundleMember(candidate, "candidate")
+		old := bundleMember(baseline, "baseline")
+		original := root
+		root = migrateInstalledCopy(t, original, candidate)
+		migratedLock := readSourceFixture(t, root, lockfile.FileName)
+		next := bundleMember(candidate, "candidate")
+		if !bytes.Equal(readSourceFixture(t, root, lockfile.FileName), migratedLock) {
+			t.Fatal("candidate library build changed source lock")
+		}
 		writeWorkspaceFile(t, root, "baseline-abi.json", string(member(old, "fairyc_abi.json")))
 		writeWorkspaceFile(t, root, "candidate-abi.json", string(member(next, "fairyc_abi.json")))
 		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "abi-diff", "baseline-abi.json", "candidate-abi.json"),
@@ -112,6 +142,7 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 		}
 		proveCABIConsumer(t, host, root, string(member(old, cbackend.CABIHeader)), name,
 			member(next, name), "C ABI record consumer passed\n")
+		rollbackInstalledCopy(t, original, root, candidate)
 		if !bytes.Equal(readSourceFixture(t, root, lockfile.FileName), lock) {
 			t.Fatal("library builds changed the baseline lock")
 		}
@@ -133,7 +164,7 @@ func requireUpgradeSuccess(t *testing.T, root, executable string, args ...string
 
 func proveUpgradeReview(t *testing.T, baseline, candidate, executableSuffix string) {
 	t.Helper()
-	sender := remoteCLIWorkspace(t)
+	sender := remoteCLIWorkspaceForLanguage(t, "fairyc-language/20")
 	rootManifest := string(readSourceFixture(t, sender, "fairy.toml"))
 	rootManifest = strings.Replace(rootManifest, `members=["vendor/math"]`, `members=["vendor/math","vendor/offset"]`, 1)
 	rootManifest += "\n[dependencies.offset]\npath=\"vendor/offset\"\nversion=\"1.0.0\"\nfeatures=[]\n"
@@ -153,7 +184,7 @@ import std::io as io;
 uid="example.offset"
 name="offset"
 version="1.0.0"
-language="fairyc-language/21"
+language="fairyc-language/20"
 source="src"
 `
 	offset := packageFixtureArchive(t, map[string]string{
@@ -252,4 +283,13 @@ source="src"
 	if _, err := os.Stat(filepath.Join(recipient, filepath.FromSlash(packagesource.CachePath))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("offline replay changed the receiving workspace cache: %v", err)
 	}
+}
+
+func useLegacyManifest(t *testing.T, root string) {
+	t.Helper()
+	old := string(readSourceFixture(t, root, "fairy.toml"))
+	if strings.Count(old, "fairyc-language/21") != 1 {
+		t.Fatal("expected current fixture manifest")
+	}
+	writeWorkspaceFile(t, root, "fairy.toml", strings.Replace(old, "fairyc-language/21", "fairyc-language/20", 1))
 }

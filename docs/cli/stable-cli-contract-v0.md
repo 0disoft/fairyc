@@ -1,5 +1,7 @@
 # Stable CLI contract v0
 
+The Go CLI adds [workspace preparation](command-contract.md#workspace-preparation) in v1.10. The lock v2 format is unchanged.
+
 For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.
 
 

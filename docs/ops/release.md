@@ -181,11 +181,13 @@ node tools/release-candidate-smoke.mjs --installed <absolute-extracted-directory
 Pass `--package-receipt <receipt.json>` after the revision to check that the
 archive and sidecar next to the packaging receipt match the extracted install
 under test. Keep the resulting smoke receipts for Linux AMD64 and Windows AMD64.
-The upgrade gate compares check JSON and the historical locked workspace,
+For Linux AMD64 GCC, the language 21 upgrade gate checks historical workspaces
+on a copy with `migrate --plan`, `migrate --apply` and `prepare --all`.
+It compares application output, verifies the original lock after rollback,
 links the original C header and consumer against the candidate library,
-verifies the prior compiler's library bundle, and replays its offline review ZIP
-and verifies the original build receipt. The gate exercises temporary
-workspaces and keeps the existing locks, signed review inputs and archive bytes.
+and verifies the prior compiler's library bundle. The separate signed review
+replay check still requires the original build receipt. A successful source
+migration does not certify compatibility with archived review evidence.
 
 ### Save and reuse an AMD64 platform check
 

@@ -28,6 +28,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc new <package-name> --uid <package-uid>",
 		"fairyc check [--locked]",
 		"fairyc lock [--native",
+		"fairyc prepare [--release | --all] [--dry-run] [--json]",
 		"fairyc migrate --check",
 		"fairyc fmt --check <file.fy>",
 		"fairyc fmt --check --workspace",

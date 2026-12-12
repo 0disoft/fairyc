@@ -84,7 +84,7 @@ fairyc test
 fairyc run
 ```
 
-For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock` before `check --locked`. On Linux AMD64 GCC, use `fairyc lock --native` with the matching profile before locked build or run. See the [1.0 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
+For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock` before `check --locked`. From v1.10, use `fairyc prepare --all` on Linux AMD64 GCC to prepare locked development and release builds and runs together. Use `fairyc prepare --all --dry-run --json` to preview changes without writing the lock. See the [1.0 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
 
 ## CLI Commands
 
@@ -92,6 +92,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|win32>]` | Create a new console or Win32 desktop starter package |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepare native build and run locks](docs/cli/command-contract.md#workspace-preparation) |
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
 | `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc package-bundle export --v2` / `verify` / `import` / `build` | [Check scoped signers, reuse matching packages and record build evidence](docs/adr/0585-signed-package-bundles-v2.md) |

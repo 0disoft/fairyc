@@ -14,6 +14,7 @@ import (
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
+	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -199,7 +200,7 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 			return migrationReportFailure(stderr, "no files changed", err)
 		}
 	}
-	if code := checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr); code != ExitSuccess {
+	if code := checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true, migration: true}, io.Discard, stderr); code != ExitSuccess {
 		return code
 	}
 	if len(edits) == 0 {
@@ -238,4 +239,23 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 func migrationReportFailure(stderr io.Writer, state string, cause error) int {
 	_, _ = fmt.Fprintf(stderr, "fairyc: write output failed (%s): %s\n", state, safeDisplayText(cause.Error()))
 	return ExitInternalFailure
+}
+
+func reportMigrationIssues(stderr io.Writer, w workspaceloader.Workspace, issues []semantic.Unsupported) int {
+	for _, issue := range issues {
+		at := issue.Span
+		path, data, ok := w.DiagnosticSource(at.Package, at.Source)
+		if !ok {
+			if err := writeStableUnsupportedSemantics(stderr, []semantic.Unsupported{issue}); err != nil {
+				return ExitInternalFailure
+			}
+			continue
+		}
+		positions := diagnosticPositionIndex{source: data}
+		line, column := positions.position(at.StartByte)
+		if _, err := fmt.Fprintf(stderr, "%s:%d:%d: manual migration required: %s [bytes %d..%d]\n", safeDisplayText(path), line, column, safeDisplayText(issue.Feature), at.StartByte, at.EndByte); err != nil {
+			return ExitInternalFailure
+		}
+	}
+	return ExitSourceDiagnostics
 }

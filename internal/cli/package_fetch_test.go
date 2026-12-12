@@ -18,13 +18,18 @@ import (
 
 func remoteCLIWorkspace(t *testing.T) string {
 	t.Helper()
+	return remoteCLIWorkspaceForLanguage(t, "fairyc-language/21")
+}
+
+func remoteCLIWorkspaceForLanguage(t *testing.T, language string) string {
+	t.Helper()
 	root := t.TempDir()
 	member := `schema="fairyc.manifest/v1"
 [package]
 uid="example.math"
 name="math"
 version="1.0.0"
-language="fairyc-language/21"
+language="` + language + `"
 source="src"
 `
 	manifest := strings.Replace(member, `uid="example.math"`, `uid="example.app"`, 1) + "[workspace]\nmembers=[\"vendor/math\"]\n[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.0.0\"\nfeatures=[]\n"

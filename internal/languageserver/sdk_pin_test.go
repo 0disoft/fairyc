@@ -28,29 +28,23 @@ fn i32 decode() { var u8[1] out = [0]; discard bytes::decode_lower_hex(b"00", re
 		}
 	}
 	write(filename, []byte(source))
-	makeLock := func(version string) []byte {
-		t.Helper()
-		bundle, err := sdkstdlib.LoadVersion(version, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		workspace, err := workspaceloader.LoadWithSDKPin(root, func() (*sdkstdlib.Pin, error) {
-			return &sdkstdlib.Pin{Version: version, Digest: bundle.Digest}, nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		lock, err := lockfile.FromWorkspace(workspace)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, err := lockfile.Marshal(lock)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return data
+	// A historical lock must never select an old SDK in a language 21 workspace.
+	oldLock, err := os.ReadFile(filepath.Join("..", "cli", "testdata", "compatibility", "stage0.87-file-search.lock"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	oldLock, newLock := makeLock(oldVersion), makeLock(sdkstdlib.Version)
+	w, err := workspaceloader.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := lockfile.FromWorkspace(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newLock, err := lockfile.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
 	oldSource, err := sdkstdlib.ReadSource(oldVersion, "std/bytes.fy")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +96,14 @@ fn i32 decode() { var u8[1] out = [0]; discard bytes::decode_lower_hex(b"00", re
 			t.Fatalf("editor changed %s: %v", path, err)
 		}
 	}
-	requireDefinition(oldSource)
+	requireMigration := func() {
+		t.Helper()
+		if d.View.clean || !strings.Contains(out.String(), "workspace-analysis-unavailable") || !strings.Contains(out.String(), "fairyc migrate --plan") {
+			t.Fatalf("historical lock did not block editor analysis: %s", &out)
+		}
+		requireFile(lockPath, oldLock)
+	}
+	requireMigration()
 
 	// A syntax-valid edit to the SDK import closure uses the same authenticated
 	// revision, even when std::vec was absent when the lock was made.
@@ -115,21 +116,8 @@ fn i32 decode() { var u8[1] out = [0]; discard bytes::decode_lower_hex(b"00", re
 			"contentChanges": []map[string]string{{"text": text}},
 		})
 	}
-	change(2, vector)
-	if !d.View.clean {
-		t.Fatalf("optional import edit rejected the locked SDK: %s", &out)
-	}
-	requireDefinition(oldSource)
-
-	change(3, edited)
-	diagnostics := d.View.diagnostics[d.Path]
-	at := strings.Index(edited, "bytes::decode_lower_hex")
-	if d.View.clean || len(diagnostics) != 1 || diagnostics[0].Code != "E0101" ||
-		diagnostics[0].Range.Start != bytePosition(d.Text, at) {
-		t.Fatalf("unsaved edit unexpectedly used the newer SDK: %s", &out)
-	}
-	requireFile(lockPath, oldLock)
-
+	change(2, edited)
+	requireMigration()
 	write(lockPath, newLock)
 	out.Reset()
 	send(t, &s, 0, "workspace/didChangeWatchedFiles", map[string]any{"changes": []map[string]any{
@@ -137,6 +125,23 @@ fn i32 decode() { var u8[1] out = [0]; discard bytes::decode_lower_hex(b"00", re
 	}})
 	if !d.View.clean || !strings.Contains(out.String(), `"diagnostics":[]`) {
 		t.Fatalf("lock replacement did not refresh SDK diagnostics: %s", &out)
+	}
+	requireDefinition(newSource)
+	requireFile(lockPath, newLock)
+	change(3, vector)
+	if !d.View.clean {
+		t.Fatalf("optional import edit rejected the locked SDK: %s", &out)
+	}
+	requireDefinition(newSource)
+	change(4, strings.Replace(edited, "decode_lower_hex", "unknown_decode", 1))
+	diagnostics := d.View.diagnostics[d.Path]
+	at := bytes.Index(d.Text, []byte("bytes::unknown_decode"))
+	if d.View.clean || len(diagnostics) != 1 || diagnostics[0].Code != "E0101" || diagnostics[0].Range.Start != bytePosition(d.Text, at) {
+		t.Fatalf("incorrect unsaved SDK diagnostic: %s", &out)
+	}
+	change(5, edited)
+	if !d.View.clean {
+		t.Fatalf("current SDK API not restored: %s", &out)
 	}
 	requireDefinition(newSource)
 	requireFile(lockPath, newLock)
