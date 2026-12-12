@@ -126,3 +126,26 @@ func TestFFIDistinctOwnedOutputs(t *testing.T) {
 		}
 	}
 }
+
+func TestFFIConsumerArgumentPropagation(t *testing.T) {
+	const prefix = `module main;
+ @ffi_owned(Result) unsafe extern C fn ptr mut void acquire();
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h, i32 code);
+ fn Result<i32,i32> step(bool fail){if(fail){return .err(1);}return .ok(2);}
+ fn Result<i32,i32> work(bool fail){`
+	const acquire = "let ptr mut void raw=unsafe{acquire()};"
+	const end = "return .ok(0);}"
+	// The first argument names the handle, but C never receives it if the second argument returns early.
+	src := prefix + acquire + "unsafe{release(raw,step(fail)?);};" + end
+	r := analyzeText(t, map[string]string{"main.fy": src})
+	if len(r.Diagnostics) != 0 || len(r.Unsupported) != 1 || r.Unsupported[0].Feature != "owned FFI output raw requires adoption or consumption on every exit: missing" {
+		t.Fatalf("expected a single unmet acquisition: %v %v", r.Diagnostics, r.Unsupported)
+	}
+	at := r.Unsupported[0].Span
+	if at.Source != "main.fy" || at.StartByte != strings.LastIndex(src, "acquire()") || at.EndByte != at.StartByte+len("acquire()") {
+		t.Fatalf("wrong acquisition span: %+v", at)
+	}
+	// Resolving the fallible argument first leaves no owned handle on the error edge.
+	safe := prefix + "let i32 code=step(fail)?;" + acquire + "unsafe{release(raw,code);};" + end
+	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": safe}))
+}
