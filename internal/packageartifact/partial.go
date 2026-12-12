@@ -70,9 +70,6 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				if f.InlineBody != "" || f.ClosureTarget != nil {
-					return nil, fmt.Errorf("special body requires full lowering")
-				}
 				sig := mir.Function{Name: hir.QualifiedModulePath(m.Package, m.Path) + "::" + f.Name, Span: f.Span, Effects: f.Effects, ResultType: f.ResultType, DropGlueFor: f.DropGlueFor}
 				for _, p := range f.Parameters {
 					sig.ParameterTypes = append(sig.ParameterTypes, p.Type)
@@ -95,6 +92,9 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 					target = group{owner: m.Package, function: f.Name}
 				}
 				if selected[target] {
+					if f.InlineBody != "" || f.ClosureTarget != nil {
+						return nil, fmt.Errorf("special body requires full lowering")
+					}
 					expected[id] = target
 					liveFns[id] = f
 				}

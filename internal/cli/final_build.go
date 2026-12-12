@@ -26,7 +26,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	switch {
 	case opt.targetID != target.X8664LinuxGNU:
 		s.bypass = "unsupported_target"
-	case opt.profile != cdriver.LowProfile:
+	case opt.profile != cdriver.LowProfile && !(opt.profile == cdriver.OptimizedProfile && opt.locked && opt.control.Lock != nil):
 		s.bypass = "release_profile"
 	case policy.debugSources != nil:
 		s.bypass = "debug"
@@ -51,12 +51,15 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	}
 	hash := sha256.New()
 	fmt.Fprintf(hash, "%q %x %t %t\n", w.Root, *lock, opt.locked, policy.reuseCheckedMIR)
+	if opt.control.Lock != nil {
+		fmt.Fprintf(hash, "%x\n", opt.control.Lock.Expected)
+	}
 	fmt.Fprintf(hash, "%q", describeWorkspaceNativeInputs(opt))
 	for _, p := range w.Packages {
 		fmt.Fprintf(hash, "%q %q %q %q %s %x\n", p.Path, p.SourceKind, p.SDKIdentity, p.RuntimeABI, p.Digest.String(), p.ManifestDigest)
 	}
 	var image cdriver.NativeArtifact
-	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name, hash.Sum(nil), lockState == "updated")
+	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name, hash.Sum(nil), opt.profile, lockState == "updated")
 	if image.Bytes == nil {
 		s.bypass = s.phases.Artifact
 		return compiledNativeWorkspace{}

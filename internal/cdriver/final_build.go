@@ -18,7 +18,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecache"
 )
 
-// FinalBuild is private to one stable development build. Store evidence in
+// FinalBuild is private to one stable build. Store evidence in
 // the user cache, never executable bytes or trust supplied by a workspace.
 type FinalBuild struct {
 	key        packagecache.Key
@@ -46,7 +46,7 @@ func finalStore() (*packagecache.DiskStore, error) {
 
 // LookupFinalBuild returns a per-build recorder on a miss, and the
 // verified existing image on a hit. An unavailable cache is disposable.
-func LookupFinalBuild(root, name string, workspace []byte, lockUpdated bool) (*FinalBuild, NativeArtifact, string) {
+func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lockUpdated bool) (*FinalBuild, NativeArtifact, string) {
 	var empty NativeArtifact
 	gcc, err := exec.LookPath("gcc")
 	if err != nil || !filepath.IsAbs(gcc) || !eligibleFinalGCC(gcc) {
@@ -59,7 +59,7 @@ func LookupFinalBuild(root, name string, workspace []byte, lockUpdated bool) (*F
 		return nil, empty, "identity_unavailable"
 	}
 	env := canonicalRuntimeEnvironment(os.Environ())
-	data, err := json.Marshal([]any{"linux-amd64-dev-v1", workspace, initial, gcc, env, compilerArguments(LowProfile, nil)})
+	data, err := json.Marshal([]any{"linux-amd64-v2", profile.Name, workspace, initial, gcc, env, compilerArguments(profile, nil)})
 	if err != nil {
 		return nil, empty, "identity_unavailable"
 	}
@@ -93,7 +93,7 @@ func LookupFinalBuild(root, name string, workspace []byte, lockUpdated bool) (*F
 	if !ok || sha256.Sum256(image) != entry.Image {
 		return stale("output_changed")
 	}
-	return cache, NativeArtifact{Artifact: Artifact{Toolchain: entry.Compiler, Profile: LowProfile, ConsumerMode: C11ConsumerMode, Bytes: image}}, "hit"
+	return cache, NativeArtifact{Artifact: Artifact{Toolchain: entry.Compiler, Profile: profile, ConsumerMode: C11ConsumerMode, Bytes: image}}, "hit"
 }
 
 func publishedImage(root, name string) ([]byte, bool) {

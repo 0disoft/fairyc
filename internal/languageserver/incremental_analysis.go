@@ -14,6 +14,7 @@ import (
 )
 
 func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecompiler.PreparedWorkspace, current *workspaceloader.FileSnapshot, previous *analysis) (editorSemanticFacts, bool) {
+	a.moduleFallback = "snapshot_changed"
 	if previous == nil || !previous.clean || !previous.result.verified || previous.root != a.root ||
 		!previous.snapshot.SameEditorConfiguration(current) ||
 		len(previous.files) != len(a.files) || !maps.Equal(previous.imports, a.imports) {
@@ -32,17 +33,24 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 			continue
 		}
 		if file.Path == "" || !functionBodiesOnlyEdit(old, file) {
+			a.moduleFallback = "declaration_changed"
 			return editorSemanticFacts{}, false
 		}
 		edited = append(edited, workspacecompiler.EditorSource{Package: key.Package, Path: key.Path})
 	}
 	if len(edited) == 0 {
+		a.moduleFallback = "unchanged"
 		return editorSemanticFacts{}, false
 	}
 	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, previous.moduleGraph)
 	if err != nil || len(affected) == 0 || ctx.Err() != nil {
+		a.moduleFallback = "full_check_required"
+		if err != nil || ctx.Err() != nil {
+			a.moduleFallback = "subset_error"
+		}
 		return editorSemanticFacts{}, false
 	}
+	a.moduleFallback = ""
 	a.moduleGraph = graph
 	replaced := make(map[sourceKey]bool, len(affected))
 	ordered := make([]sourceKey, 0, len(affected))

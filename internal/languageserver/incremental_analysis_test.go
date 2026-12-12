@@ -16,6 +16,7 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 		name, replacement, extra, diagnostic string
 		reuse                                bool
 	}{
+		{"storage", "return support::value() + 1;", "", "", true},
 		{"body", "return support::value() + 1;", "", "", true},
 		{"consumer", "return support::value() + 1;", "import main as app; fn i32 call() { return app::work(); }", "", false},
 		{"bad-body", "return missing;", "", "E0101", false},
@@ -26,6 +27,9 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "src", "main.fy")
 			source := "module main; import support as support; pub fn i32 work() { return support::value(); }"
+			if tc.name == "storage" {
+				source = "module main; import support as support; import std::vec as vec; pub fn i32 work() { var vec::Vec<i64> values = vec::empty<i64>(); return support::value(); }"
+			}
 			writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.incremental", "incremental", "src", ""))
 			writeProjectRootFile(t, path, source)
 			writeProjectRootFile(t, filepath.Join(root, "src", "support.fy"), "module support; pub fn i32 value() { return 42; }")
@@ -63,6 +67,9 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 			got, err := analyzeDocument(ctx, doc, root, docs, options)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if (got.moduleGraph != nil) != tc.reuse || (tc.name == "signature" && got.moduleFallback != "declaration_changed") {
+				t.Fatalf("unexpected editor fallback %q", got.moduleFallback)
 			}
 			if got.clean != full.clean || !reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) ||
 				!reflect.DeepEqual(got.diagnostics, full.diagnostics) {

@@ -48,6 +48,22 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 	if err != nil || graph == nil {
 		return nil
 	}
+	// Inline expansion and closure captures need current bodies. Exclude
+	// their entire reverse import closure, including transitive consumers.
+	blocked := make([]bool, len(input.Files))
+	for _, m := range live.Modules {
+		if !requiresFreshBodies(m) {
+			continue
+		}
+		i, ok := graph.sources[EditorSource{m.Package, m.SourcePath}]
+		if !ok || graph.modules[i] != m.Path {
+			return nil
+		}
+		blocked[i] = true
+	}
+	if expandEditorModules(ctx, blocked, graph.reverse) != nil {
+		return nil
+	}
 	keys := moduleKeys{}
 	for _, m := range live.Modules {
 		if ctx.Err() != nil {
@@ -59,10 +75,12 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 			continue
 		}
 		index, ok := graph.sources[source]
-		if !ok || graph.modules[index] != m.Path {
+		if !ok || blocked[index] || graph.modules[index] != m.Path {
 			continue
 		}
 		base := inputs[m.Package]
+		// No inline provider is reachable from an eligible module.
+		base.InlineBodies = [32]byte{}
 		base.Package = packagegraph.InstanceID(coords[m.Package])
 		base.Source = packagecontent.Digest(packagecontent.ComputeFileDigest(data))
 		key, err := packagecache.Compute(base)
@@ -93,11 +111,18 @@ func reusableModules(live hir.Package) bool {
 		return false
 	}
 	for _, m := range live.Modules {
-		for _, f := range m.Functions {
-			if f.InlineBody != "" || f.ClosureTarget != nil {
-				return false
-			}
+		if requiresFreshBodies(m) {
+			return false
 		}
 	}
 	return true
+}
+
+func requiresFreshBodies(m hir.Module) bool {
+	for _, f := range m.Functions {
+		if f.InlineBody != "" || f.ClosureTarget != nil {
+			return true
+		}
+	}
+	return false
 }

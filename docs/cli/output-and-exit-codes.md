@@ -56,6 +56,8 @@ invocations emit no report.
 - `image` records the final executable lookup. `reason` gives the observed
   cause, e.g. `verified_image`, `native_changed`, `output_changed`,
   `release_profile`, `explicit_deadline` or `toolchain_bypass`.
+  An unlocked release reports `release_profile`. A locked Linux AMD64 GCC
+  release can report `verified_image` with no native calls.
   `no_record` means no usable record under this key. It cannot identify
   which input changed. `before_lookup` indicates an earlier failure.
 - `mir` distinguishes disabled, skipped, direct, unavailable and persistent

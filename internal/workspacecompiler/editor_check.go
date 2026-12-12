@@ -97,7 +97,7 @@ func buildEditorModuleGraph(ctx context.Context, input semantic.PackageInput) (*
 func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context, edited []EditorSource, graph *EditorModuleGraph) (compiler.Result, []EditorSource, *EditorModuleGraph, error) {
 	input := prepared.input
 	owners, err := prepared.workspace.SDKStorageOwners()
-	if err != nil || len(edited) == 0 || len(owners) != 0 || hasGenericAggregates(input) {
+	if err != nil || len(edited) == 0 {
 		return compiler.Result{}, nil, nil, err
 	}
 	if graph == nil {
@@ -112,6 +112,12 @@ func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context,
 	// plan. Body edits can add or remove specializations across modules.
 	affected := make([]bool, len(input.Files))
 	for i, file := range input.Files {
+		// Keep storage authority and aggregate specializations in the same
+		// check as their callers. Never admit a subset with a reduced SDK.
+		if slices.Contains(owners, file.Package) || fileHasGenericAggregates(file) {
+			affected[i] = true
+			continue
+		}
 		for _, fn := range file.Module.Functions {
 			if len(fn.TypeParameters) != 0 {
 				affected[i] = true

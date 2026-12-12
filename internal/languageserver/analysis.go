@@ -52,6 +52,7 @@ type diagnosticRelatedInfo struct {
 }
 type analysis struct {
 	moduleGraph     *workspacecompiler.EditorModuleGraph
+	moduleFallback  string
 	result          editorSemanticFacts
 	files           map[sourceKey]sourceView
 	imports         map[sourceKey]hir.PackageID

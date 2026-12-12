@@ -150,6 +150,26 @@ fn i32 main(){return unsafe{probe()};}`)
 	if code, _, _ := runForTest([]string{"build", "--locked", "--release"}, root); code == 0 {
 		t.Fatal("accepted missing release profile")
 	}
+	if code, _, diag := runForTest([]string{"prepare", "--all"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	checkProfile := func(want string, flags ...string) {
+		t.Helper()
+		code, _, diag := runForTest(append([]string{"build", "--timings"}, flags...), root)
+		var r nativeBuildTimingsReport
+		if code != 0 || json.Unmarshal([]byte(diag), &r) != nil || r.Build == nil || r.Build.Artifact != want || (len(r.Steps) == 0) != (want == "hit") {
+			t.Fatalf("expected %s for %v: %s", want, flags, diag)
+		}
+	}
+	checkProfile("ineligible", "--release")
+	checkProfile("no_record", "--locked")
+	checkProfile("no_record", "--locked", "--release")
+	checkProfile("hit", "--locked", "--release")
+	if err := os.WriteFile(filepath.Join(root, "build/app"), []byte("changed"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	checkProfile("output_changed", "--locked", "--release")
+	checkProfile("hit", "--locked", "--release")
 	source := string(readSourceFixture(t, root, "native/probe.c"))
 	writeWorkspaceFile(t, root, "native/probe.c", source+"\n")
 	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
@@ -159,6 +179,9 @@ fn i32 main(){return unsafe{probe()};}`)
 	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 43\n")
 	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
 		t.Fatal("accepted changed header")
+	}
+	if code, _, _ := runForTest([]string{"build", "--locked", "--release"}, root); code == 0 {
+		t.Fatal("reused release after nested header changed")
 	}
 }
 

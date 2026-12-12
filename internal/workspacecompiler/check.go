@@ -135,15 +135,22 @@ func classifySource(input semantic.PackageInput, sdkStorage bool) sourceMode {
 // interfaces until cache and Atlas transport have their own promotion evidence.
 func hasGenericAggregates(input semantic.PackageInput) bool {
 	for _, file := range input.Files {
-		for _, declaration := range file.Module.Structs {
-			if len(declaration.TypeParameters) != 0 {
-				return true
-			}
+		if fileHasGenericAggregates(file) {
+			return true
 		}
-		for _, declaration := range file.Module.Resources {
-			if len(declaration.TypeParameters) != 0 {
-				return true
-			}
+	}
+	return false
+}
+
+func fileHasGenericAggregates(file semantic.File) bool {
+	for _, declaration := range file.Module.Structs {
+		if len(declaration.TypeParameters) != 0 {
+			return true
+		}
+	}
+	for _, declaration := range file.Module.Resources {
+		if len(declaration.TypeParameters) != 0 {
+			return true
 		}
 	}
 	return false

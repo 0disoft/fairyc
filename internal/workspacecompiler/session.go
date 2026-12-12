@@ -399,8 +399,10 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			hits = append(hits, lookup)
 		}
 	}
-	useBodies := session.reusePartial && session.restore == nil && reusableModules(analysis.Semantic.HIR)
-	if len(hits) == len(owners) && !useBodies {
+	liveHIR := analysis.Semantic.HIR
+	useBodies := session.reusePartial && session.restore == nil && len(liveHIR.StateLayouts)+len(liveHIR.StateTransactions) == 0
+	modulesOnly := useBodies && !reusableModules(liveHIR)
+	if len(hits) == len(owners) && (!useBodies || modulesOnly) {
 		program, stateTransactions, reassemblyErr := rebindPersistentCompilations(
 			hits, analysis.Semantic.HIR, coordinates, bodies, owners,
 		)
@@ -435,7 +437,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	var compiled compiler.Result
 	var moduleIDs moduleKeys
-	if useBodies && report.Rejected == 0 {
+	if useBodies && report.Rejected == 0 && (!modulesOnly || len(hits) < len(owners)) {
 		if len(hits) < len(owners) {
 			moduleIDs = modules()
 		}
@@ -445,10 +447,13 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		for i, lookup := range lookups {
 			owner := lookupOwners[i]
 			if lookup.Status == packageartifact.LookupHit {
-				retained = append(retained, lookup.Retain(owner, coordinates[owner]))
-				continue
+				if !modulesOnly {
+					retained = append(retained, lookup.Retain(owner, coordinates[owner]))
+					continue
+				}
+			} else {
+				missing = append(missing, owner)
 			}
-			missing = append(missing, owner)
 			for path, key := range moduleIDs[owner] {
 				if group, ok := session.stableCache.Module(ctx, key, interfaces[owner], owner, path); ok {
 					retained = append(retained, group)

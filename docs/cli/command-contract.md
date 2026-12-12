@@ -1414,7 +1414,7 @@ creating a persistent MIR cache. An existing check cache remains eligible.
 
 For eligible Linux AMD64 GCC development builds, both plain and
 locked builds can [reuse the published executable](../adr/0574-linux-final-build-reuse.md)
-after workspace and lock validation. This includes [generated partitions](../adr/0575-incremental-development-partitions.md)
+after workspace and lock validation. The same applies to [locked GCC release builds](../adr/0587-incremental-build-and-editor-reuse.md) on this target. This includes [generated partitions](../adr/0575-incremental-development-partitions.md)
 with verified common header, runtime and link inputs. On edits, unaffected
 objects can be reused while the executable is linked again.
 A final executable hit skips semantic compilation,
