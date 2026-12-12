@@ -75,11 +75,20 @@ func TestRemotePackageCLIOfflineLockAndFailures(t *testing.T) {
 			t.Fatal(out)
 		}
 	}
-	for _, args := range [][]string{{"check"}, {"check", "--locked"}} {
-		code, out, err := runForTest(args, root)
-		if code != 0 || err != "" {
-			t.Fatalf("check: %d %q %q", code, out, err)
-		}
+	if code, out, diag := runForTest([]string{"check"}, root); code != ExitSuccess || diag != "" || !strings.Contains(out, "lock unlocked") {
+		t.Fatalf("unlocked check: %d %q %q", code, out, diag)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "fairy.lock")); !os.IsNotExist(err) {
+		t.Fatalf("fetch or check created a lock: %v", err)
+	}
+	if code, out, diag := runForTest([]string{"check", "--locked"}, root); code != ExitPackageFailure || out != "" || !strings.Contains(diag, "requires a valid fairy.lock") {
+		t.Fatalf("missing lock: %d %q %q", code, out, diag)
+	}
+	if code, out, diag := runForTest([]string{"lock"}, root); code != ExitSuccess || out != "lock updated\n" || diag != "" {
+		t.Fatalf("lock: %d %q %q", code, out, diag)
+	}
+	if code, out, diag := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess || diag != "" || !strings.Contains(out, "lock verified") {
+		t.Fatalf("locked check: %d %q %q", code, out, diag)
 	}
 	lockBefore, err := os.ReadFile(filepath.Join(root, "fairy.lock"))
 	if err != nil {
@@ -155,13 +164,17 @@ func TestRemotePackageCLINative(t *testing.T) {
 		}
 	}
 	root := remoteCLIWorkspace(t)
-	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
+	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}, {"lock"}, {"check", "--locked"}} {
 		code, out, err := runForTest(args, root)
 		if code != 0 || err != "" {
 			t.Fatalf("prepare: %d %q %q", code, out, err)
 		}
 	}
+	lock := readSourceFixture(t, root, "fairy.lock")
 	checkLockedNativeWorkspaceStatus(t, root, 42)
+	if !bytes.Equal(lock, readSourceFixture(t, root, "fairy.lock")) {
+		t.Fatal("locked execution changed the source lock")
+	}
 	var stderr bytes.Buffer
 	if code := Run([]string{"experimental", "fetch-packages", "--offline"}, root, failingWriter{}, &stderr); code != ExitInternalFailure {
 		t.Fatal("fetch output failure hidden")
