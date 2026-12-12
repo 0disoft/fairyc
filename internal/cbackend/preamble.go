@@ -50,6 +50,13 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	}
 	_, usesStorageTake := e.analysis.features["private-storage-take"]
 	_, usesStoragePut := e.analysis.features["private-storage-put"]
+	if _, barrier := e.analysis.features["compiler-barrier"]; barrier {
+		if e.cxx23 {
+			output.WriteString("#include <atomic>\n")
+		} else {
+			output.WriteString("#include <stdatomic.h>\n")
+		}
+	}
 	_, memory := e.analysis.features["memory-intrinsics"]
 	if memory {
 		output.WriteString("#include <stdlib.h>\n")

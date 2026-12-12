@@ -35,7 +35,7 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
 		if memoryBuiltin(calleeExpression.Text, c.module) && c.analyzer.resolved[calleeExpression] == nil {
 			name := calleeExpression.Text
-			if hir.TypedMemoryBuiltin(name) {
+			if op, _ := registerAccess(name); op != "" || hir.TypedMemoryBuiltin(name) {
 				return c.checkTypedMemory(expression, result, name)
 			}
 			return c.checkMemory(expression, result, memoryName(name, c.module))

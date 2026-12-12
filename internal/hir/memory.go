@@ -9,6 +9,8 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 		return []Type{MutableBorrow(TypeByteSlice), SharedBorrow(TypeByteSlice)}, TypeUSize, true
 	case "mem::fill":
 		return []Type{MutableBorrow(TypeByteSlice), TypeU8}, TypeVoid, true
+	case "compiler_barrier":
+		return []Type{}, TypeVoid, false
 	case "mem_zero":
 		return []Type{TypeInvalid, TypeUSize}, TypeVoid, false
 	case "mem_set":
@@ -22,6 +24,10 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 }
 
 func MemoryArgument(name string, index int, expected, actual Type) bool {
+	if name == "volatile_read" && index == 0 {
+		elem, _, raw := RawPointerElement(actual)
+		return raw && RawPointer(elem, false) == expected
+	}
 	if expected != TypeInvalid {
 		return actual == expected || expected == SharedBorrow(TypeByteSlice) && actual == MutableBorrow(TypeByteSlice)
 	}
@@ -33,7 +39,7 @@ func MemoryArgument(name string, index int, expected, actual Type) bool {
 }
 
 func TypedMemoryBuiltin(name string) bool {
-	return name == "read_unaligned" || name == "write_unaligned" || name == "byte_swap"
+	return name == "volatile_read" || name == "volatile_write" || name == "read_unaligned" || name == "write_unaligned" || name == "byte_swap"
 }
 
 // TypedMemorySignature keeps the selected scalar separate from the byte pointer.
@@ -43,6 +49,10 @@ func TypedMemorySignature(name string, scalar Type) ([]Type, Type, bool) {
 	}
 	if CheckedArithmeticType(scalar) {
 		switch name {
+		case "volatile_read":
+			return []Type{RawPointer(scalar, false)}, scalar, false
+		case "volatile_write":
+			return []Type{RawPointer(scalar, true), scalar}, TypeVoid, false
 		case "read_unaligned":
 			return []Type{TypeInvalid}, scalar, false
 		case "write_unaligned":

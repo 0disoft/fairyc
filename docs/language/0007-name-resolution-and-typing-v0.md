@@ -157,6 +157,7 @@ Unsafe `ptr_to_addr`, `ptr_from_addr` and `ptr_with_addr` follow [ADR 0597](../a
 Unsafe `ptr_cast<T>` between integer and void pointers follows [ADR 0598](../adr/0598-native-pointer-casts.md).
 Borrowed byte slice operations and unsafe memory intrinsics follow [ADR 0599](../adr/0599-memory-intrinsics.md).
 Unaligned access, byte swaps and checked endian reads follow [ADR 0600](../adr/0600-unaligned-memory-and-endian-reads.md).
+Unsafe volatile access, MMIO and compiler barriers follow [ADR 0601](../adr/0601-volatile-and-mmio.md).
 The programmer owns pointer validity and aliasing as specified by [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 
 `source_location()` is resolved before ordinary callable lookup and accepts no arguments. Its bare

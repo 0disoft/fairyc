@@ -97,3 +97,28 @@ func (support NativeSupport) Capabilities(host Host) NativeCapabilities {
 	}
 	return policy
 }
+
+// SupportsVolatileScalar requires a naturally aligned scalar no wider than
+// a native word. This describes code generation, not a device bus guarantee.
+func (s *Spec) SupportsVolatileScalar(name string) bool {
+	var width uint32
+	switch name {
+	case "u8":
+		width = 1
+	case "i32", "u32":
+		width = 4
+	case "i64", "usize":
+		width = 8
+	default:
+		return false
+	}
+	if width > s.Pointer.SizeBytes {
+		return false
+	}
+	for _, scalar := range s.LanguageScalars {
+		if scalar.Name == name {
+			return scalar.Layout.SizeBytes == width && scalar.Layout.AlignmentBytes == width
+		}
+	}
+	return false
+}

@@ -8,7 +8,25 @@ import (
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
+// Width-specific register access uses the same verified operations as volatile access.
+func registerAccess(name string) (string, hir.Type) {
+	switch name {
+	case "mmio::read_u8":
+		return "volatile_read", hir.TypeU8
+	case "mmio::read_u32":
+		return "volatile_read", hir.TypeU32
+	case "mmio::write_u8":
+		return "volatile_write", hir.TypeU8
+	case "mmio::write_u32":
+		return "volatile_write", hir.TypeU32
+	}
+	return "", hir.TypeInvalid
+}
+
 func memoryBuiltin(name string, module *moduleScope) bool {
+	if op, _ := registerAccess(name); op != "" {
+		return module.imports["mmio"] == nil && module.functions[name] == nil
+	}
 	if hir.TypedMemoryBuiltin(name) {
 		return true
 	}
@@ -52,7 +70,7 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 			origins[i] = c.analyzer.rawInitializer(arg)
 		}
 	}
-	if !safe {
+	if !safe && len(params) > 0 {
 		c.checkMemoryRanges(e, name, origins)
 	}
 	return typ
@@ -106,8 +124,12 @@ func memoryName(name string, m *moduleScope) string {
 }
 
 func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression, name string) hir.Type {
+	op, registerType := registerAccess(name)
+	if op != "" {
+		name = op
+	}
 	count := 2
-	if name == "write_unaligned" {
+	if name == "write_unaligned" || name == "volatile_write" {
 		count++
 	}
 	if len(e.Children) != count || len(e.TypeArguments) != 0 {
@@ -116,7 +138,9 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 	}
 	result.Kind, result.Operator = hir.ExpressionMemory, name
 	var scalar hir.Type
-	if selector := e.Children[0]; addressSelector(selector) {
+	if op != "" {
+		scalar = registerType
+	} else if selector := e.Children[0]; addressSelector(selector) {
 		if len(selector.TypeArguments) != 1 {
 			c.analyzer.addDiagnostic("E1010", result.Span)
 			return hir.TypeInvalid
@@ -140,20 +164,27 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 		arg := e.Children[i+1]
 		child, actual := c.checkExpression(arg, params[i])
 		result.Children = appendExpression(result.Children, child)
-		if params[i] != hir.TypeInvalid {
+		if i != 0 || name == "byte_swap" {
 			c.requireType("E1006", child.Span, actual, params[i], result.Span)
 			continue
 		}
 		if !hir.MemoryArgument(name, i, params[i], actual) {
-			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" requires a byte pointer with appropriate permissions")
+			requirement := "a byte pointer with appropriate permissions"
+			if name == "volatile_read" {
+				requirement = "a pointer to the selected integer type"
+			}
+			if name == "volatile_write" {
+				requirement = "a mutable pointer to the selected integer type"
+			}
+			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" requires "+requirement)
 			return hir.TypeInvalid
 		}
 		origin := c.analyzer.rawInitializer(arg)
 		if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < rawScalarBytes(scalar) {
-			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "unaligned access exceeds known storage")
+			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" access exceeds known storage")
 			return hir.TypeInvalid
 		}
-		c.recordMemoryAccess(arg, origin, name == "write_unaligned")
+		c.recordMemoryAccess(arg, origin, name == "write_unaligned" || name == "volatile_write")
 	}
 	return typ
 }

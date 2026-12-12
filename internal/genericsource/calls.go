@@ -12,7 +12,7 @@ import (
 
 func pointerSelectorName(name string) bool {
 	switch name {
-	case "ptr_cast", "ptr_from_addr", "read_unaligned", "write_unaligned", "byte_swap":
+	case "volatile_read", "volatile_write", "ptr_cast", "ptr_from_addr", "read_unaligned", "write_unaligned", "byte_swap":
 		return true
 	}
 	return false

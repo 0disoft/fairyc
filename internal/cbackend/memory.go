@@ -20,6 +20,14 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 	if !mir.ValidMemory(op, types) {
 		return fmt.Errorf("invalid memory intrinsic")
 	}
+	switch op.Operator {
+	case "compiler_barrier":
+		e.features["compiler-barrier"] = struct{}{}
+	case "volatile_read", "volatile_write":
+		if !e.targetSpec.SupportsVolatileScalar(op.OwnerType.String()) {
+			return CapabilityError{Function: e.functions[index].Name, Feature: "volatile " + op.OwnerType.String()}
+		}
+	}
 	if op.Operator == "bytes::read_u32_le" || op.Operator == "bytes::read_u32_be" {
 		_, _, feature, ok := e.resultCSpec(op.Type)
 		if !ok {
@@ -42,6 +50,25 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
 	switch op.Operator {
+	case "compiler_barrier":
+		if e.cxx23 {
+			out.WriteString("    std::atomic_signal_fence(std::memory_order_seq_cst);\n")
+		} else {
+			out.WriteString("    atomic_signal_fence(memory_order_seq_cst);\n")
+		}
+		return nil
+	case "volatile_read", "volatile_write":
+		typ, err := e.analysis.cValueType(op.OwnerType)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "    if (!%s || (uintptr_t)%s %% sizeof(%s) != 0) abort();\n", a, a, typ)
+		if op.Operator == "volatile_read" {
+			fmt.Fprintf(out, "    %s = *(const volatile %s *)%s;\n", dst, typ, a)
+		} else {
+			fmt.Fprintf(out, "    *(volatile %s *)%s = %s;\n", typ, a, b)
+		}
+		return nil
 	case "read_unaligned":
 		fmt.Fprintf(out, "    if (!%s) abort();\n    memcpy(&%s, %s, sizeof(%s));\n", a, dst, a, dst)
 		return nil

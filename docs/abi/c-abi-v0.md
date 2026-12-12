@@ -100,7 +100,8 @@ distance and indexing on those pointers. [ADR 0597](../adr/0597-native-pointer-a
 address conversion via `usize` on 64-bit targets. [ADR 0598](../adr/0598-native-pointer-casts.md) permits
 explicit `ptr_cast<T>` between Fairy integer and void pointers. [ADR 0599](../adr/0599-memory-intrinsics.md) defines native
 byte operations on integer pointers. [ADR 0600](../adr/0600-unaligned-memory-and-endian-reads.md) adds fixed-size
-unaligned scalar copies through byte pointers. Other pointer retyping,
+unaligned scalar copies through byte pointers. [ADR 0601](../adr/0601-volatile-and-mmio.md) defines naturally
+aligned volatile integer access and the compiler signal fence. Other pointer retyping,
 mutability strengthening, safe-reference construction from a raw
 pointer, and other raw-pointer casts remain unsupported. ADR 0286
 adds only explicit `i32 <-> c::int` conversion when the selected target declares signed 32-bit

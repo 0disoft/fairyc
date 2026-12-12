@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	VolatileMIRVersion  = "fairyc-mir-volatile/1"
 	UnalignedMIRVersion = "fairyc-mir-unaligned/1"
 	MemoryMIRVersion    = "fairyc-mir-memory/1"
 	Schema              = "fairyc.mir-artifact/v0"
@@ -37,6 +38,7 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	unaligned := false
 	raw, arithmetic, address, cast, memory := false, false, false, false, false
 	for _, fn := range program.Functions {
 		for _, block := range fn.Blocks {
@@ -52,7 +54,9 @@ func programMIRVersion(program mir.Program) string {
 				case mir.OperationMemory:
 					switch block.Operations[i].Operator {
 					case "read_unaligned", "write_unaligned", "byte_swap", "bytes::read_u32_le", "bytes::read_u32_be":
-						return UnalignedMIRVersion
+						unaligned = true
+					case "volatile_read", "volatile_write", "compiler_barrier":
+						return VolatileMIRVersion
 					}
 					memory = true
 				case mir.OperationRawLoad, mir.OperationRawStore:
@@ -60,6 +64,9 @@ func programMIRVersion(program mir.Program) string {
 				}
 			}
 		}
+	}
+	if unaligned {
+		return UnalignedMIRVersion
 	}
 	if memory {
 		return MemoryMIRVersion
