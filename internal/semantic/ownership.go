@@ -218,7 +218,7 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 			if status == "verified" {
 				continue
 			}
-			a.addUnsupported(m.file.Path, call.Span, "owned FFI output "+raw.name+" requires adoption or consumption on every exit: "+status)
+			a.addUnsupportedRecord(Unsupported{Span: span(m.file.Path, call.Span), FFIName: raw.name, Feature: "owned FFI output " + raw.name + " requires adoption or consumption on every exit: " + status})
 			continue
 		}
 		a.addUnsupported(m.file.Path, call.Span, "owned FFI output requires a direct acquisition binding")

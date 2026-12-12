@@ -188,6 +188,8 @@ type ResourceStateFact struct {
 
 // Unsupported identifies syntax outside the deliberately narrow implemented semantic subset.
 type Unsupported struct {
+	// Multiple obligations can share one call or cleanup body span.
+	FFIName string `json:"-"`
 	Feature string
 	Span    hir.Span
 }

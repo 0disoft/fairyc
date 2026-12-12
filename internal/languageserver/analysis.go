@@ -420,23 +420,28 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
 	}
-	var evidence map[hir.Span][]diagnosticRelatedInfo
+	type obligation struct {
+		at   hir.Span
+		name string
+	}
+	var evidence map[obligation][]diagnosticRelatedInfo
 	if options.diagnosticRelatedInfo && len(a.result.Unsupported) > 0 {
-		evidence = map[hir.Span][]diagnosticRelatedInfo{}
+		evidence = map[obligation][]diagnosticRelatedInfo{}
 		for _, p := range a.result.ffiPaths {
 			if p.Status == "verified" {
 				continue
 			}
+			key := obligation{p.At, p.Name}
 			for _, step := range p.Steps {
 				if location, ok := a.sourceLocation(step.At); ok {
-					evidence[p.At] = append(evidence[p.At], diagnosticRelatedInfo{Location: location, Message: fmt.Sprintf("FFI %s (%s): %s", p.Name, p.Status, step.Kind)})
+					evidence[key] = append(evidence[key], diagnosticRelatedInfo{Location: location, Message: fmt.Sprintf("FFI %s (%s): %s", p.Name, p.Status, step.Kind)})
 				}
 			}
 		}
 	}
 	for _, u := range a.result.Unsupported {
 		if f, ok := a.file(u.Span); ok && f.Path != "" {
-			a.addSourceReport(f.Path, f.Text, u.SourceReport(), evidence[u.Span]...)
+			a.addSourceReport(f.Path, f.Text, u.SourceReport(), evidence[obligation{u.Span, u.FFIName}]...)
 		}
 	}
 	for _, diags := range a.diagnostics {

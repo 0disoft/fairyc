@@ -176,3 +176,52 @@ func TestFFIExitRelatedInformation(t *testing.T) {
 		}
 	}
 }
+
+func TestFFISeparateOutputExitLocations(t *testing.T) {
+	const text = `module main;
+@ffi_out_owned(a) @ffi_out_owned(b)
+unsafe extern C fn i32 create(ptr mut ptr mut void a,ptr mut ptr mut void b);
+@ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+fn i32 main(){
+ var ptr mut void first=null;
+ var ptr mut void second=null;
+ let i32 rc=unsafe{create(ref mut first as ptr mut ptr mut void,ref mut second as ptr mut ptr mut void)};
+ if(rc==1){
+   unsafe{release(first);};
+   return 1;
+ }
+ unsafe{release(second);};
+ return 0;
+}
+`
+	root, filename := editorFixture(t)
+	uri := fileURI(filename)
+	var output bytes.Buffer
+	s := server{out: &output, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root), "capabilities": map[string]any{"textDocument": map[string]any{"publishDiagnostics": map[string]bool{"relatedInformation": true}}}})
+	output.Reset()
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "fairyc", "version": 1, "text": text}})
+	published, err := readMessage(bufio.NewReader(&output))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var params struct {
+		Diagnostics []lspDiagnostic `json:"diagnostics"`
+	}
+	if json.Unmarshal(published.Params, &params) != nil || len(params.Diagnostics) != 2 {
+		t.Fatal(string(published.Params))
+	}
+	want := map[string]int{"first": 13, "second": 10}
+	for _, diag := range params.Diagnostics {
+		name := "first"
+		if strings.Contains(diag.Message, "output second ") {
+			name = "second"
+		}
+		line, ok := want[name]
+		related := diag.RelatedInformation
+		if !ok || !strings.Contains(diag.Message, "output "+name+" ") || len(related) != 2 || !strings.HasPrefix(related[0].Message, "FFI "+name+" ") || related[1].Message != "FFI "+name+" (missing): return" || related[1].Location.Range.Start.Line != line {
+			t.Fatal(diag)
+		}
+		delete(want, name)
+	}
+}

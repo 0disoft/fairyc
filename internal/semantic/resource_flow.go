@@ -108,11 +108,12 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 			continue
 		}
 		flow := ffiFlow{a: a, receiver: receiver, field: field.Name}
-		status := flow.analyze(module, "cleanup", owner.Name+"."+field.Name, function.Body.Span, function.Body)
+		name := owner.Name + "." + field.Name
+		status := flow.analyze(module, "cleanup", name, function.Body.Span, function.Body)
 		if count == 1 && flow.repeatedCleanup {
-			a.addUnsupported(module.file.Path, function.Body.Span, "cleanup loop can consume "+owner.Name+"."+field.Name+" more than once")
+			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "cleanup loop can consume " + name + " more than once"})
 		} else if count > 1 && (flow.duplicate || flow.unknown) {
-			a.addUnsupported(module.file.Path, function.Body.Span, "multiple consuming sites for one cleanup field: "+status)
+			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "multiple consuming sites for one cleanup field: " + status})
 		}
 	}
 	state := environment[receiver]
