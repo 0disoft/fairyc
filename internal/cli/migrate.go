@@ -181,7 +181,9 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 		if err = root.Remove(migrationBackup); err != nil {
 			return packageFailure(stderr, err)
 		}
-		fmt.Fprintln(out, "restored manifests and lock")
+		if _, err := fmt.Fprintln(out, "restored manifests and lock"); err != nil {
+			return migrationReportFailure(stderr, "rollback completed", err)
+		}
 		return ExitSuccess
 	}
 	w, err := workspaceloader.LoadMigration(path)
@@ -193,13 +195,17 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 		return packageFailure(stderr, err)
 	}
 	for _, e := range edits {
-		fmt.Fprintln(out, "update", e.Path)
+		if _, err := fmt.Fprintln(out, "update", e.Path); err != nil {
+			return migrationReportFailure(stderr, "no files changed", err)
+		}
 	}
 	if code := checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr); code != ExitSuccess {
 		return code
 	}
 	if len(edits) == 0 {
-		fmt.Fprintln(out, "already current")
+		if _, err := fmt.Fprintln(out, "already current"); err != nil {
+			return migrationReportFailure(stderr, "already current", err)
+		}
 		return ExitSuccess
 	}
 	if args[0] == "--check" {
@@ -223,6 +229,13 @@ func runMigrate(args []string, path string, out, stderr io.Writer) int {
 	if err = publishMigration(root, edits, false); err != nil {
 		return packageFailure(stderr, fmt.Errorf("%w (backup retained for migrate --rollback)", err))
 	}
-	fmt.Fprintln(out, "applied, backup", migrationBackup)
+	if _, err := fmt.Fprintln(out, "applied, backup", migrationBackup); err != nil {
+		return migrationReportFailure(stderr, "migration applied, backup retained at "+migrationBackup, err)
+	}
 	return ExitSuccess
+}
+
+func migrationReportFailure(stderr io.Writer, state string, cause error) int {
+	_, _ = fmt.Fprintf(stderr, "fairyc: write output failed (%s): %s\n", state, safeDisplayText(cause.Error()))
+	return ExitInternalFailure
 }
