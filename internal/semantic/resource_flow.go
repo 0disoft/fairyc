@@ -144,6 +144,12 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			}
 			a.trackSharedBinding(binding, value, environment)
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
+				if parent != nil {
+					if a.dependentChildren == nil {
+						a.dependentChildren = make(map[*symbol][]*symbol)
+					}
+					a.dependentChildren[parent] = append(a.dependentChildren[parent], value)
+				}
 				environment[value] = resourceValueState{parent: parent,
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
@@ -773,6 +779,7 @@ func (a *analyzer) beginResourceEffects(caller, exempt *symbol) {
 	a.resourceCaller = caller
 	a.adoption = nil
 	a.dependentCalls = nil
+	a.dependentChildren = nil
 	a.adopted = nil
 	a.resourceCleanupExempt = exempt
 	if exempt != nil {

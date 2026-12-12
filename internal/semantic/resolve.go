@@ -118,6 +118,7 @@ type analyzer struct {
 	resourceScopes        []map[*symbol]struct{}
 	resourceCaller        *symbol
 	dependentCalls        map[*ast.Expression]bool
+	dependentChildren     map[*symbol][]*symbol
 	resourceCleanupExempt *symbol
 	adoption              map[*ast.Expression]adoptionPair
 	adopted               map[*ast.Expression]bool

@@ -99,12 +99,11 @@ func (a *analyzer) checkDependentWrite(e *ast.Expression, env resourceEnvironmen
 }
 
 func (a *analyzer) protectParent(owner *symbol, e *ast.Expression, env resourceEnvironment) {
-	if len(a.dependentCalls) == 0 {
-		return
-	}
+	// Candidates are function-wide, but scope and liveness belong to this branch.
 	var first *symbol
-	for child, s := range env {
-		if s.parent == owner && s.state != ResourceDead && (first == nil || child.id < first.id) {
+	for _, child := range a.dependentChildren[owner] {
+		s, tracked := env[child]
+		if tracked && s.parent == owner && s.state != ResourceDead && (first == nil || child.id < first.id) {
 			first = child
 		}
 	}
