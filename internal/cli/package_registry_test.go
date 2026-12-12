@@ -145,7 +145,7 @@ func TestGitSnapshotExclusiveOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := writeGitSnapshot(root, "snapshot.zip", []byte("new"), durablefile.SyncDirectory); err == nil {
+	if err := writeGitSnapshot(t.Context(), root, "snapshot.zip", []byte("new"), durablefile.SyncDirectory); err == nil {
 		t.Fatal("output overwrite accepted")
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "snapshot.zip"))
@@ -167,7 +167,7 @@ func TestGitSnapshotReportsPublishedOutputWhenDirectorySyncFails(t *testing.T) {
 	defer root.Close()
 	want := errors.New("injected directory sync failure")
 	contents := []byte("complete snapshot")
-	err = writeGitSnapshot(root, "snapshot.zip", contents, func(*os.Root, string) error { return want })
+	err = writeGitSnapshot(t.Context(), root, "snapshot.zip", contents, func(*os.Root, string) error { return want })
 	if !errors.Is(err, want) || !strings.Contains(err.Error(), `snapshot "snapshot.zip" was published`) {
 		t.Fatalf("missing publication state or sync failure cause: %v", err)
 	}
@@ -275,5 +275,22 @@ func TestPackagePreparationCLIProcess(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(root, "failed.zip")); !os.IsNotExist(err) {
 		t.Fatal("failed snapshot left output")
+	}
+}
+
+func TestGitSnapshotCanceledBeforeLink(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err = writeGitSnapshot(ctx, root, "snapshot.zip", []byte("contents"), durablefile.SyncDirectory)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(root.Name()); err != nil || len(entries) != 0 {
+		t.Fatalf("canceled snapshot left files: %v %v", entries, err)
 	}
 }

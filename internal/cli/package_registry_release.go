@@ -26,7 +26,7 @@ type registryReleaseReceipt struct {
 	CatalogSHA256 string                    `json:"catalogSha256"`
 }
 
-func runRegistryPrepareRelease(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runRegistryPrepareRelease(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	const command = "registry-prepare-release"
 	if len(args) < 3 || strings.HasPrefix(args[0], "--") || strings.HasPrefix(args[1], "--") {
 		return invocationError(stderr, command+" requires a local repository, full commit and .zip output under build/")
@@ -63,7 +63,7 @@ func runRegistryPrepareRelease(args []string, sourceRoot string, stdout, stderr 
 	if !filepath.IsAbs(repository) {
 		repository = filepath.Join(sourceRoot, repository)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	kit, err := packagesource.PrepareRegistryRelease(ctx, repository, args[1], url, sequence, expiry, time.Now().UTC())
 	if err != nil {

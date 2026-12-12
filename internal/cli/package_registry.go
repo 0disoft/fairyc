@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -115,7 +116,7 @@ func runPackageRegistry(ctx context.Context, command string, args []string, sour
 	return ExitSuccess
 }
 
-func writeGitSnapshot(root *os.Root, name string, data []byte, syncDirectory func(*os.Root, string) error) error {
+func writeGitSnapshot(ctx context.Context, root *os.Root, name string, data []byte, syncDirectory func(*os.Root, string) error) error {
 	if !packageReviewPath(name) {
 		return fmt.Errorf("snapshot output needs a portable workspace path")
 	}
@@ -137,6 +138,9 @@ func writeGitSnapshot(root *os.Root, name string, data []byte, syncDirectory fun
 	if err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	// Hard-link publication is atomic and never replaces an existing destination.
 	if err = root.Link(temporary, localPath); err != nil {
 		return err
@@ -147,7 +151,7 @@ func writeGitSnapshot(root *os.Root, name string, data []byte, syncDirectory fun
 	return nil
 }
 
-func runPackageGitSnapshot(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runPackageGitSnapshot(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 3 || !packageReviewPath(args[2]) {
 		return invocationError(stderr, "git-snapshot requires a local repository, full commit and portable output file")
 	}
@@ -165,11 +169,13 @@ func runPackageGitSnapshot(args []string, sourceRoot string, stdout, stderr io.W
 	if !filepath.IsAbs(repository) {
 		repository = filepath.Join(sourceRoot, repository)
 	}
-	snapshot, err := packagesource.PrepareGitSnapshot(context.Background(), repository, args[1])
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+	snapshot, err := packagesource.PrepareGitSnapshot(ctx, repository, args[1])
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if err = writeGitSnapshot(root, args[2], snapshot.Archive, durablefile.SyncDirectory); err != nil {
+	if err = writeGitSnapshot(ctx, root, args[2], snapshot.Archive, durablefile.SyncDirectory); err != nil {
 		return packageFailure(stderr, err)
 	}
 	if err = json.NewEncoder(stdout).Encode(snapshot); err != nil {

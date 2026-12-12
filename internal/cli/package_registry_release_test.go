@@ -110,8 +110,12 @@ source="src"
 		}
 		return args, receipt
 	}
+	requireCanceledPackageCommand(t, sender, "canceled.zip", "experimental", "git-snapshot", publisher, oldCommit, "canceled.zip")
 	requireRetainedPublication(t, sender, "snapshot.zip", "experimental", "git-snapshot", publisher, oldCommit, "snapshot.zip")
 	oldArgs, oldReceipt := prepare(oldCommit, "1.0.0", "1", "build/old.zip")
+	canceled := slices.Clone(oldArgs)
+	canceled[4] = "build/canceled.zip"
+	requireCanceledPackageCommand(t, sender, canceled[4], canceled...)
 	lostReceipt := slices.Clone(oldArgs)
 	lostReceipt[4] = "build/retained.zip"
 	requireRetainedPublication(t, sender, lostReceipt[4], lostReceipt...)

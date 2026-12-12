@@ -288,9 +288,9 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 	case "registry-update-review-export", "registry-update-review-replay":
 		return runRegistryReviewTransfer(ctx, command, args[1:], sourceRoot, stdout, stderr, false)
 	case "git-snapshot":
-		return runPackageGitSnapshot(args[1:], sourceRoot, stdout, stderr)
+		return runPackageGitSnapshot(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "registry-prepare-release":
-		return runRegistryPrepareRelease(args[1:], sourceRoot, stdout, stderr)
+		return runRegistryPrepareRelease(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "parse":
 		if len(args) != 2 {
 			return invocationError(stderr, fmt.Sprintf("experimental command %q expects exactly one source file", command))
