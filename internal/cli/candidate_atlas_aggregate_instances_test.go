@@ -62,7 +62,7 @@ func TestCandidateAtlasAggregateInstances(t *testing.T) {
 	var fixtures []fixture
 	cases := candidateAtlasAggregateFixtures()
 	for _, source := range cases {
-		root := candidateAggregateCacheWorkspace(t, source)
+		root := aggregateCacheWorkspaceForLanguage(t, source, "fairyc-language/21")
 		var diagnostic bytes.Buffer
 		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
@@ -94,7 +94,7 @@ func TestCandidateAtlasAggregateInstances(t *testing.T) {
 		slices.SortFunc(f.want, func(a, b fact) int { return strings.Compare(a.ID, b.ID) })
 		changed := source
 		changed.root += "\nfn i32 changed(){return 1;}"
-		f.changed = candidateAggregateCacheWorkspace(t, changed)
+		f.changed = aggregateCacheWorkspaceForLanguage(t, changed, "fairyc-language/21")
 		fixtures = append(fixtures, f)
 	}
 	candidateAtlasProbeSize(t, "project_atlas_instances", candidateAtlasAggregateInstancesMain(), 512<<10, func(t *testing.T, image string) {

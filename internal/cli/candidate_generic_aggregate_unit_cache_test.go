@@ -132,9 +132,14 @@ func TestCandidateGenericAggregateUnitCache(t *testing.T) {
 
 func candidateAggregateCacheWorkspace(t *testing.T, fixture candidateAggregateLayoutFixture) string {
 	t.Helper()
+	return aggregateCacheWorkspaceForLanguage(t, fixture, "fairyc-language/20")
+}
+
+func aggregateCacheWorkspaceForLanguage(t *testing.T, fixture candidateAggregateLayoutFixture, language string) string {
+	t.Helper()
 	root := t.TempDir()
 	manifest := func(name, extra string) string {
-		return fmt.Sprintf("schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.aggregate.%s\"\nname = %q\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n%s", name, name, extra)
+		return fmt.Sprintf("schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.aggregate.%s\"\nname = %q\nversion = \"1.0.0\"\nlanguage = %q\nsource = \"src\"\n%s", name, name, language, extra)
 	}
 	writeWorkspaceFile(t, root, "fairy.toml", manifest("root", "[workspace]\nmembers = [\"libs/helper\", \"libs/maker\"]\n[dependencies.maker]\npath = \"libs/maker\"\nversion = \"1.0.0\"\nfeatures = []\n"))
 	writeWorkspaceFile(t, root, "src/root.fy", fixture.root)

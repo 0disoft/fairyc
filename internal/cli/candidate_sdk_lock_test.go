@@ -4,6 +4,8 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strings"
+	"testing"
 
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
@@ -53,4 +55,74 @@ func prepareCandidateSDKAtlas(root string, stderr io.Writer, schema string) (pre
 		return preparedAtlasWorkspace{}, packageFailure(stderr, err)
 	}
 	return prepareAtlasWorkspaceSchema(root, true, stderr, schema)
+}
+
+// The Go Atlas oracle checks language 21 workspaces with the current SDK.
+// The retained stage0.90 SDK belongs to the language 20 native probe.
+func prepareCurrentAtlasOracle(t *testing.T, root string, stderr io.Writer, schema string) (preparedAtlasWorkspace, int) {
+	t.Helper()
+	lockTestWorkspace(t, root)
+	return prepareAtlasWorkspaceSchema(root, true, stderr, schema)
+}
+
+func writeAtlasProbeWorkspace(t *testing.T, source string, vector bool) string {
+	t.Helper()
+	root := t.TempDir()
+	for path, manifest := range map[string]string{"fairy.toml": workspaceSessionRootManifest, "libs/answer/fairy.toml": workspaceSessionMemberManifest} {
+		writeWorkspaceFile(t, root, path, strings.Replace(manifest, "fairyc-language/21", "fairyc-language/20", 1))
+	}
+	writeWorkspaceFile(t, root, "src/main.fy", source)
+	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", workspaceSessionMemberSource)
+	const version = "0.0.0-stage0.90"
+	definition, err := sdkstdlib.LoadVersion(version, vector)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := workspaceloader.LoadArchivedReview(t.Context(), root, func() (*sdkstdlib.Pin, error) {
+		return &sdkstdlib.Pin{Version: version, Digest: definition.Digest}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := lockfile.FromReviewWorkspace(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := lockfile.MarshalReview(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// WriteAtomic only accepts current locks. This is a historical fixture.
+	writeWorkspaceFile(t, root, lockfile.FileName, string(encoded))
+	if _, err := lockfile.ParseReview(readSourceFixture(t, root, lockfile.FileName)); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestAtlasSDKProbeLocks(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, digest string
+		vector               bool
+	}{
+		{"core", atlasAllocationCollectorCases()[0].source, "fysrc1-sha256-c3bf55fdac1e9a0f6fee394d38fceb15e650b7ac207254ca07a361ac69a136c6", false},
+		{"vector", candidateAtlasSDKVectorUsedSource, "fysrc1-sha256-4634d0f420a99071ad3e1655264061ac159f654090e02857341abfda278f5b6a", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := writeAtlasProbeWorkspace(t, tc.source, tc.vector)
+			data := readSourceFixture(t, root, lockfile.FileName)
+			doc, err := lockfile.ParseReview(data)
+			if err != nil || doc.Language != "fairyc-language/20" {
+				t.Fatalf("probe lock: %q %v", doc.Language, err)
+			}
+			if !slices.ContainsFunc(doc.Packages, func(p lockfile.PackageRecord) bool {
+				return p.PackageUID == sdkstdlib.PackageUID && p.Version == "0.0.0-stage0.90" && p.SourceDigest == tc.digest
+			}) {
+				t.Fatal("missing pinned candidate SDK")
+			}
+			if _, err := lockfile.Parse(data); err == nil {
+				t.Fatal("current build accepted a historical lock")
+			}
+		})
+	}
 }

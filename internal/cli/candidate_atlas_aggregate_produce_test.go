@@ -43,7 +43,7 @@ func TestCandidateAtlasAggregateProduction(t *testing.T) {
 	)
 	var fixtures []fixture
 	for _, source := range cases {
-		root := candidateAggregateCacheWorkspace(t, source)
+		root := aggregateCacheWorkspaceForLanguage(t, source, "fairyc-language/21")
 		var diagnostic bytes.Buffer
 		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {

@@ -46,10 +46,7 @@ import std::bytes as bytes;import std::vec as v;import std::io as io;import std:
 }`
 
 func TestCandidateAtlasSDKVectorAuthority(t *testing.T) {
-	root := writeWorkspaceSessionFixture(t, `module main;import std::vec as v;fn i32 main(){return 0;}`)
-	if err := writeCandidateSDKLock(root); err != nil {
-		t.Fatalf("vector authority fixture: %v", err)
-	}
+	root := writeAtlasProbeWorkspace(t, `module main;import std::vec as v;fn i32 main(){return 0;}`, true)
 	candidateAtlasProbeSize(t, "project_atlas_sdk_vector", candidateAtlasSDKVectorAuthorityMain, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		before := remoteTree(t, root)

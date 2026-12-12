@@ -83,15 +83,8 @@ fn u32 allocation_all(ref ir::Program p,usize count,usize initial){
 
 func TestCandidateAtlasAllocationSites(t *testing.T) {
 	items := atlasAllocationCollectorCases()
-	emptyRoot := writeWorkspaceSessionFixture(t, items[0].source)
-	controlRoot := writeWorkspaceSessionFixture(t, items[2].source)
-	// The native probe loads in locked mode. Only the corpus is prepared by
-	// the Go oracle, so create the two control lockfiles here.
-	for _, control := range []string{emptyRoot, controlRoot} {
-		if err := writeCandidateSDKLock(control); err != nil {
-			t.Fatalf("prepare allocation control lockfile: %v", err)
-		}
-	}
+	emptyRoot := writeAtlasProbeWorkspace(t, items[0].source, false)
+	controlRoot := writeAtlasProbeWorkspace(t, items[2].source, false)
 	root := writeWorkspaceSessionFixture(t, items[0].source)
 	modules := make(map[string]bool, len(items)-1)
 	for _, item := range items[1:] {
@@ -102,7 +95,7 @@ func TestCandidateAtlasAllocationSites(t *testing.T) {
 		modules[module] = false
 	}
 	var diagnostic bytes.Buffer
-	prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("allocation corpus oracle: %d %s", code, &diagnostic)
 	}
