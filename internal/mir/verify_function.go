@@ -90,6 +90,7 @@ func verifyFunctionContext(ctx context.Context, function *Function, structTypes 
 		id    BlockID
 		state verificationState
 	}
+	checkStorageReturns := isIndexedStorageView(function.ResultType) && hasIndexedStorageBorrow(function)
 	joins := verificationJoinPoints(function)
 	retention := verificationLocalRetention(function)
 	remainingSnapshots := maxVerificationSnapshotEntries
@@ -216,7 +217,9 @@ func verifyFunctionContext(ctx context.Context, function *Function, structTypes 
 				if (function.ResultType == hir.TypeClosureI32 || fieldStoreOperandType(terminator.ReturnValue, storeTypes) == hir.TypeClosureI32) && fieldStoreOperandType(terminator.ReturnValue, storeTypes) != function.ResultType {
 					failures = appendVerificationErrors(failures, VerificationError{Code: CodeReturnShape, Entity: function.Name, Detail: "closure return does not match the declared result"})
 				}
-				if detail := verifyStorageViewReturn(function, terminator.ReturnValue, storeTypes); detail != "" {
+				// The opaque address cannot establish the private descriptor’s element type.
+				if checkStorageReturns && fieldStoreOperandType(terminator.ReturnValue, storeTypes) != function.ResultType {
+					const detail = "private storage view return disagrees with the callable result type"
 					failures = appendVerificationErrors(failures, VerificationError{Code: CodeStorageReturn, Entity: terminatorEntity(item.id, terminator), Detail: detail})
 				}
 			}

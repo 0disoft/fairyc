@@ -81,18 +81,14 @@ func isIndexedStorageView(typ hir.Type) bool {
 	return view
 }
 
-// A private descriptor cannot be relabeled between element types at return.
-// The opaque address itself has no element type; the definition and callable
-// result must agree rather than trusting the return operand's annotation.
-func verifyStorageViewReturn(function *Function, value Operand, types map[LocalID]hir.Type) string {
+func hasIndexedStorageBorrow(function *Function) bool {
 	for _, block := range function.Blocks {
-		for _, op := range block.Operations {
+		for i := range block.Operations {
+			op := &block.Operations[i]
 			if (op.Kind == OperationStorageBorrow || op.Kind == OperationStorageBorrowMut) && isIndexedStorageView(op.Type) {
-				if isIndexedStorageView(function.ResultType) && fieldStoreOperandType(value, types) != function.ResultType {
-					return "private storage view return disagrees with the callable result type"
-				}
+				return true
 			}
 		}
 	}
-	return ""
+	return false
 }
