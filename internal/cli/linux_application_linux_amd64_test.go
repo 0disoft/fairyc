@@ -30,6 +30,7 @@ int32_t probe(void){return fy_private_fn_6d61696e3a3a616e73776572() + extra();}
 		}
 	}
 	check([]string{"check"}, ExitSuccess, "")
+	check([]string{"prepare", "--all"}, ExitSuccess, "")
 	check([]string{"run", "--locked"}, 42, "")
 	check([]string{"build", "--release", "--locked"}, ExitSuccess, "")
 	image := filepath.Join(root, "build", "app")
@@ -49,5 +50,6 @@ int32_t probe(void){return fy_private_fn_6d61696e3a3a616e73776572() + extra();}
 
 	writeWorkspaceFile(t, root, "fairy.linux.json", `{"schema":"fairyc.linux-build/v1","sources":["native/probe.c"]}`)
 	writeWorkspaceFile(t, root, "native/probe.c", "#include \"fy_bootstrap.h\"\nint32_t probe(void){return 45;}\n")
+	check([]string{"prepare", "--release"}, ExitSuccess, "")
 	check([]string{"run", "--release", "--locked"}, 45, "")
 }
