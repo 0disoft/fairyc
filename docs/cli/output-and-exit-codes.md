@@ -3,6 +3,16 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Signed package transfer
+
+Go CLI `package-bundle export` writes one canonical `fairyc.package-bundle/v1`
+JSON line with compiler, lock_sha256, target, profile, native_sha256 and
+records. Import emits `fairyc.package-bundle-import/v1` with the same identity
+fields and bundle_sha256, signer_sha256 and packages (count) in place of records.
+The signer digest covers the raw public key. Invocation errors use
+ExitInvalidInvocation. Verification and transfer errors use ExitPackageFailure
+and diagnostics on stderr.
+
 ## Repository Type Contract
 
 This repository type owns command behavior, arguments, flags, config loading, exit codes, terminal output, JSON output, runtime compatibility, and shell integration contracts.

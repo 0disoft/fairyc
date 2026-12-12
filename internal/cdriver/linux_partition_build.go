@@ -269,6 +269,9 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		if err := control.Lock.capture(ctx, toolchain, directory, flags, libraries, len(sources)); err != nil {
 			return Artifact{}, err
 		}
+		if c := control.Final; c != nil && c.gcc == toolchain.Path {
+			c.captureLocked(ctx, directory, len(sources), application)
+		}
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))
 	if err != nil {

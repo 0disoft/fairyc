@@ -75,7 +75,7 @@ explicit-close result=42 events=OPSFCX ok
 	code, out, diag := runForTest([]string{"build", "--locked", "--json", "--timings"}, root)
 	var receipt workspaceBuildReceipt
 	var timing nativeBuildTimingsReport
-	if code != 0 || json.Unmarshal([]byte(out), &receipt) != nil || json.Unmarshal([]byte(diag), &timing) != nil || timing.Build == nil || timing.Build.Artifact != "ineligible" {
+	if code != 0 || json.Unmarshal([]byte(out), &receipt) != nil || json.Unmarshal([]byte(diag), &timing) != nil || timing.Build == nil || !slices.Contains([]string{"no_record", "ineligible", "toolchain_bypass"}, timing.Build.Artifact) {
 		t.Fatalf("native build: %d %s %s", code, out, diag)
 	}
 	for _, path := range []string{"fairy.linux.json", "native/sqlite_adapter.c"} {

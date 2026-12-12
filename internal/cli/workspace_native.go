@@ -504,6 +504,14 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 			return nativeBuildPlan{}, compiledNativeWorkspace{}, packageFailure(stderr, err)
 		}
 	}
+	preloaded := policy.build != nil && options.control.Lock != nil
+	if preloaded {
+		var loadErr error
+		options, loadErr = loadWorkspaceNativeInputs(sourceRoot, options)
+		if loadErr != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, loadErr)
+		}
+	}
 	if state := policy.build; state != nil {
 		state.phases.Workspace = time.Since(started).Nanoseconds()
 		started = time.Now()
@@ -528,9 +536,12 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if policy.build != nil {
 		policy.build.phases.Frontend = time.Since(started).Nanoseconds()
 	}
-	options, err := loadWorkspaceNativeInputs(sourceRoot, options)
-	if err != nil {
-		return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, err)
+	if !preloaded {
+		var loadErr error
+		options, loadErr = loadWorkspaceNativeInputs(sourceRoot, options)
+		if loadErr != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, buildFailure(stderr, loadErr)
+		}
 	}
 	if options.targetID == target.X8664WindowsMSVC && policy.overlapRuntimePreprocessing &&
 		options.windows == nil && options.profile == cdriver.LowProfile {
@@ -552,7 +563,7 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
 	if state := policy.build; state != nil {
 		state.phases.Emission = time.Since(started).Nanoseconds()
-		if options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
+		if options.control.Lock != nil && state.cache != nil || options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
 			plan.options.Control.Final = state.cache
 		} else {
 			state.phases.Artifact = "ineligible"

@@ -1,5 +1,7 @@
 # Command Contract
 
+[ADR 0579](../adr/0579-package-reuse-and-signed-bundles.md) defines 1.2 package reuse, locked native image reuse and signed offline transfer.
+
 [ADR 0578](../adr/0578-dependent-resources-and-ownership-review.md) defines the 1.1 dependent resource and ownership review contracts.
 
 For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.

@@ -17,7 +17,7 @@ func TestStableLockedCheckCache(t *testing.T) {
 		t.Skip("persistent check cache requires a supported host target")
 	}
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
-	if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
+	if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
 		t.Fatal(stderr)
 	}
 	lockPath := filepath.Join(root, "fairy.lock")
@@ -90,19 +90,19 @@ func TestStableLockedCheckCache(t *testing.T) {
 	}
 
 	for _, step := range []struct {
-		source      string
-		uninspected int
+		source string
+		hits   int
 	}{
 		{"module answer; pub fn i32 value() { return 43; }", 1},
 		{"module answer; pub fn i32 value() { return 43; } pub fn i32 extra() { return 1; }", 0},
 	} {
 		writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", step.source)
 		sameCheck(ExitPackageFailure)
-		if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
+		if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
 			t.Fatal(stderr)
 		}
 		report := cacheReport()
-		if report.Hits != 0 || report.Uninspected != step.uninspected || report.Misses != 2-step.uninspected || !report.Lowered {
+		if report.Hits != step.hits || report.Uninspected != 0 || (step.hits > 0 && report.Outcome != workspacecompiler.OutcomePartialHit) || report.Misses != 2-step.hits || !report.Lowered {
 			t.Fatalf("dependency edit invalidated the wrong set: %+v", report)
 		}
 		sameCheck(ExitSuccess)
@@ -112,6 +112,9 @@ func TestStableLockedCheckCache(t *testing.T) {
 	if code, _, _ := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics {
 		t.Fatalf("semantic diagnostic fixture: %d", code)
 	}
+	if code, _, err := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(err)
+	}
 	sameCheck(ExitSourceDiagnostics)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main; fn i32 main() { return 1 }")
 	sameCheck(ExitSourceDiagnostics)
@@ -119,7 +122,7 @@ func TestStableLockedCheckCache(t *testing.T) {
 
 func TestStableLockedCheckCacheFallsBackForBlockedBuild(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
-	if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
+	if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
 		t.Fatal(stderr)
 	}
 	writeWorkspaceFile(t, root, "build", "unrelated")

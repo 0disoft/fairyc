@@ -18,13 +18,12 @@ type stableBuildState struct {
 	hit    bool
 }
 
-// Resolve and validate the workspace and lock on every invocation. Only
-// generated-only development builds may skip lowering and native publication.
+// Resolve and validate the workspace and lock on every invocation. C applications require a native lock.
 func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string, lock *[sha256.Size]byte, native cdriver.NativeTarget, opt workspaceTargetOptions, policy workspaceCompilePolicy) compiledNativeWorkspace {
-	if opt.control.Lock != nil || opt.targetID != target.X8664LinuxGNU || opt.profile != cdriver.LowProfile || policy.debugSources != nil || opt.verifyNative || opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0 {
+	if opt.targetID != target.X8664LinuxGNU || opt.profile != cdriver.LowProfile || policy.debugSources != nil || opt.verifyNative || opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0 {
 		return compiledNativeWorkspace{}
 	}
-	if _, err := os.Lstat(filepath.Join(w.Root, linuxbuild.FileName)); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(w.Root, linuxbuild.FileName)); opt.control.Lock == nil && !os.IsNotExist(err) {
 		return compiledNativeWorkspace{}
 	}
 	root, ok := w.Package(".")
@@ -33,6 +32,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	}
 	hash := sha256.New()
 	fmt.Fprintf(hash, "%q %x %t %t\n", w.Root, *lock, opt.locked, policy.reuseCheckedMIR)
+	fmt.Fprintf(hash, "%q", describeWorkspaceNativeInputs(opt))
 	for _, p := range w.Packages {
 		fmt.Fprintf(hash, "%q %q %q %q %s %x\n", p.Path, p.SourceKind, p.SDKIdentity, p.RuntimeABI, p.Digest.String(), p.ManifestDigest)
 	}
@@ -46,6 +46,9 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	if policy.captureBuildInputs {
 		out.inputs = verifiedWorkspaceBuildInputs(w, *lock)
 		out.inputs.NativeInputs = describeWorkspaceNativeInputs(opt)
+		if opt.control.Lock != nil {
+			out.inputs.NativeSHA256 = opt.control.Lock.Expected
+		}
 	}
 	return out
 }

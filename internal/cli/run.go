@@ -78,6 +78,12 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		}
 		return runOwnershipDiff(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "package-bundle" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runPackageBundle(ctx, args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "lock" || args[0] == "migrate" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)

@@ -49,7 +49,7 @@ func checkWorkspaceFromCache(prepared workspacecompiler.PreparedWorkspace) (work
 		cacheEntries: 256, cacheBytes: 64 << 20, maxRecordBytes: 8 << 20,
 		maxArtifactBytes: 2 << 20, tempMaxAge: 24 * time.Hour,
 	}, workspacecompiler.PersistentConfiguration{
-		ResolveCompilerBuild: buildidentity.Current, SkipIncompleteLookups: true,
+		ResolveCompilerBuild: buildidentity.Current, SkipIncompleteLookups: true, ReusePartial: true,
 	})
 	if err != nil {
 		return workspacecompiler.Result{}, false

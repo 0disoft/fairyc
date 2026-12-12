@@ -30,6 +30,7 @@ import (
 const (
 	OutcomeNotEligible = "not-eligible"
 	OutcomeFallback    = "fallback"
+	OutcomePartialHit  = "partial-hit"
 	OutcomeAllHit      = "all-hit"
 	StorageMemory      = "memory"
 	StorageDisk        = "disk"
@@ -53,6 +54,7 @@ type PersistentConfiguration struct {
 	CompilerBuild         string
 	ResolveCompilerBuild  func() (buildidentity.Identity, error)
 	SkipIncompleteLookups bool
+	ReusePartial          bool
 }
 
 // Configuration supplies the explicit target, artifact bound, and exactly one cache policy.
@@ -96,6 +98,8 @@ type Session struct {
 	compilerBuild   string
 	resolveBuild    func() (string, error)
 	skipIncomplete  bool
+	reusePartial    bool
+	collectKeys     func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
 	storage         string
 	target          target.Spec
 	standardLibrary packagegraph.InstanceID
@@ -166,7 +170,7 @@ func NewSession(configuration Configuration) (*Session, error) {
 	}
 	return &Session{
 		cache: processCache, stableCache: stableCache, compilerBuild: compilerBuild, storage: storage,
-		resolveBuild: resolveBuild, skipIncomplete: skipIncomplete,
+		resolveBuild: resolveBuild, skipIncomplete: skipIncomplete, reusePartial: configuration.Persistent != nil && configuration.Persistent.ReusePartial,
 		target: targetSpec, standardLibrary: standardLibrary,
 		analyze: compiler.AnalyzePackagesContext,
 		lower:   compiler.LowerAnalyzedContext,
@@ -181,8 +185,7 @@ func (session *Session) Close() error {
 	return session.stableCache.Close()
 }
 
-// Check performs semantic analysis on every request. It skips MIR lowering only when every
-// function-owning package is a verified cache hit and the complete artifact set reassembles.
+// Check performs semantic analysis on every request. Persistent sessions can also lower only missing owners after verifying current signatures.
 func (session *Session) Check(workspace workspaceloader.Workspace) (Result, error) {
 	return session.CheckContext(context.Background(), workspace)
 }
@@ -256,6 +259,9 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 		return Result{}, err
 	}
 	if session.stableCache != nil {
+		if session.collectKeys != nil {
+			session.collectKeys(owners, keys)
+		}
 		return session.checkPersistent(ctx, analysis, identities, coordinates, interfaces, bodies, owners, keys, report)
 	}
 
@@ -348,7 +354,7 @@ func (session *Session) PersistentStats() (packageartifact.StableCacheStats, err
 }
 
 func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report) (Result, error) {
-	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete, &report)
+	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete && !session.reusePartial, &report)
 	if err != nil {
 		return Result{}, err
 	}
@@ -413,13 +419,31 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		}
 		report.ReassemblyFallback = true
 	}
-
-	compiled, err := session.lower(ctx, analysis)
-	if err != nil {
-		return Result{}, err
+	var compiled compiler.Result
+	if session.reusePartial && len(hits) > 0 && len(hits) < len(owners) && report.Rejected == 0 && session.restore == nil {
+		retained := map[hir.PackageID]packageartifact.StableLookup{}
+		var missing []hir.PackageID
+		for i, lookup := range lookups {
+			if lookup.Status == packageartifact.LookupHit {
+				retained[lookupOwners[i]] = lookup
+			} else {
+				missing = append(missing, lookupOwners[i])
+			}
+		}
+		if program, e := packageartifact.LowerMissing(ctx, analysis.Semantic.HIR, retained, coordinates); e == nil {
+			compiled = compiler.Result{Verified: true, Semantic: analysis.Semantic, MIR: program}
+			publishOwners = missing
+			report.Outcome = OutcomePartialHit
+		}
 	}
 	if !compiled.Verified {
-		return Result{Compiler: compiled, Cache: report}, nil
+		compiled, err = session.lower(ctx, analysis)
+		if err != nil {
+			return Result{}, err
+		}
+		if !compiled.Verified {
+			return Result{Compiler: compiled, Cache: report}, nil
+		}
 	}
 	report.Lowered = true
 	if err := verifyClosureValueSource(ctx, analysis.Semantic.HIR, compiled.MIR); err != nil {

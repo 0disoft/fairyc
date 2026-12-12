@@ -47,6 +47,7 @@ func TestFinalBuildReuse(t *testing.T) {
 	if err != nil || !os.SameFile(first, next) {
 		t.Fatal("republished unchanged executable")
 	}
+	prepareNativeProfile(t, root)
 	receipt := build("no_record", "--locked", "--json")
 	if got := build("hit", "--locked", "--json"); got != receipt {
 		t.Fatalf("receipt mismatch: %s vs %s", got, receipt)
@@ -96,7 +97,10 @@ func TestFinalBuildReuse(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "fairy.lock")); err != nil {
 		t.Fatal(err)
 	}
-	build("lock_updated")
+	build("hit") // Unlocked builds no longer write fairy.lock.
+	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); !os.IsNotExist(err) {
+		t.Fatal("unexpected lock write")
+	}
 	build("hit")
 	t.Setenv("CPATH", root)
 	build("toolchain_bypass")
@@ -122,6 +126,38 @@ fn i32 main(){return unsafe{probe()};}`)
 		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want {
 			t.Fatalf("stale header: %v", cmd.ProcessState)
 		}
+	}
+	if err := os.RemoveAll(filepath.Join(root, "build")); err != nil {
+		t.Fatal(err)
+	}
+	prepareNativeProfile(t, root)
+	var first string
+	for i := 0; i < 2; i++ {
+		code, out, diag := runForTest([]string{"build", "--locked", "--json", "--timings"}, root)
+		var r nativeBuildTimingsReport
+		if code != 0 || json.Unmarshal([]byte(diag), &r) != nil || r.Build == nil {
+			t.Fatal(diag)
+		}
+		if r.Build.Artifact == "toolchain_bypass" {
+			t.Skip("unsupported GCC")
+		}
+		if i == 1 && (r.Build.Artifact != "hit" || len(r.Steps) != 0 || first != out) {
+			t.Fatalf("%s %s %s", diag, first, out)
+		}
+		first = out
+	}
+	if code, _, _ := runForTest([]string{"build", "--locked", "--release"}, root); code == 0 {
+		t.Fatal("accepted missing release profile")
+	}
+	source := string(readSourceFixture(t, root, "native/probe.c"))
+	writeWorkspaceFile(t, root, "native/probe.c", source+"\n")
+	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
+		t.Fatal("accepted changed C input")
+	}
+	writeWorkspaceFile(t, root, "native/probe.c", source)
+	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 43\n")
+	if code, _, _ := runForTest([]string{"build", "--locked"}, root); code == 0 {
+		t.Fatal("accepted changed header")
 	}
 }
 
