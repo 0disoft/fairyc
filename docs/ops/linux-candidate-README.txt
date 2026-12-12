@@ -22,7 +22,9 @@ Keep the absolute compiler path and run the starter from an empty directory.
     "$fairyc" doctor
     "$fairyc" new hello-fairy --uid example.hello-fairy
     cd hello-fairy
-    "$fairyc" check
+    "$fairyc" lock
+    "$fairyc" lock --native
+    "$fairyc" lock --native --release
     "$fairyc" check --locked
     "$fairyc" test --native --locked
     "$fairyc" build --release --locked
@@ -30,8 +32,8 @@ Keep the absolute compiler path and run the starter from an empty directory.
     "$fairyc" run --locked
 
 The starter has one passing test. Its executable returns zero with no output.
-For an existing project, run check and build with --locked to use the SDK
-recorded by fairy.lock.
+For an existing project, use check --locked to verify the pinned SDK.
+Prepare native locks with GCC for each build profile before locked builds and runs.
 
 Configure your editor to use the extracted fairyc-lsp executable. Keep the
 included license files with the binaries when redistributing them.

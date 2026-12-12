@@ -140,7 +140,13 @@ const workspace = join(scratch, 'hello-fairy');
 const files = ['fairy.toml', 'src/main.fy', 'tests/main.fy', 'README.md'];
 if (installed) files.push('.gitignore');
 const original = files.map(path => sha(join(workspace, path)));
-assert.match(command('check', exe, ['check'], workspace), /lock updated\n$/);
+assert.match(command('check', exe, ['check'], workspace), /lock unlocked\n$/);
+assert.ok(!readdirSync(workspace).includes('fairy.lock'), 'check created a lock');
+assert.equal(command('lock', exe, ['lock'], workspace), 'lock updated\n');
+if (!windows) {
+  assert.equal(command('lock-development', exe, ['lock', '--native'], workspace), 'lock updated\n');
+  assert.equal(command('lock-release', exe, ['lock', '--native', '--release'], workspace), 'lock updated\n');
+}
 const lockHash = sha(join(workspace, 'fairy.lock'));
 function unchanged() {
   assert.equal(sha(join(workspace, 'fairy.lock')), lockHash, 'locked workflow changed lock');
