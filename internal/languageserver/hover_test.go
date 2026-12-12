@@ -135,3 +135,26 @@ func TestOwnershipHover(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnershipHoverAfterReassignment(t *testing.T) {
+	const text = `module main;
+resource R {cleanup{}}
+fn void take(R r){}
+fn i32 main(){
+ var R x=R{};
+ take(x);
+ x=R{};
+ x=R{};
+ return 0;
+}`
+	root, path := editorFixture(t)
+	uri := fileURI(path)
+	var out bytes.Buffer
+	s := server{out: &out, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "version": 1, "languageId": "fairyc", "text": text}})
+	got := s.hover(s.docs[uri], strings.LastIndex(text, "x=R"))
+	if got == nil || !strings.Contains(got.Contents.Value, "x Live | cleanup and acquire") || !strings.Contains(got.Contents.Value, "reacquire main.fy:7\ncleanup and acquire main.fy:8\ncleanup edge main.fy:9") {
+		t.Fatalf("reassignment hover: %+v", got)
+	}
+}

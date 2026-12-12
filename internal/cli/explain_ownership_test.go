@@ -36,3 +36,24 @@ fn i32 main(){
 		t.Fatal(code, out, diag)
 	}
 }
+
+func TestExplainOwnershipReassignment(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, `module main;
+resource R {cleanup{}}
+fn void take(R r){}
+fn i32 main(){
+ var R x=R{};
+ take(x);
+ x=R{};
+ x=R{};
+ take(x);
+ return 0;
+}`)
+	const trace = "acquire main.fy:5\nmove main.fy:6\nreacquire main.fy:7\ncleanup and acquire main.fy:8\nmove main.fy:9\n"
+	for line, state := range map[string]string{"7": "Dead", "8": "Live", "9": "Live"} {
+		code, out, diag := runForTest([]string{"explain", "ownership", "src/main.fy:" + line}, root)
+		if code != 0 || diag != "" || out != "x "+state+"\n"+trace {
+			t.Fatalf("line %s: %d %q %s", line, code, out, diag)
+		}
+	}
+}

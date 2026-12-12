@@ -18,6 +18,7 @@ const (
 	resourceMove
 	resourceClose
 	resourceConsumePointer
+	resourceReassign
 )
 
 type dropEffectRequirement struct {
@@ -276,6 +277,7 @@ func (a *analyzer) resourceAssignment(module *moduleScope, statement *ast.Statem
 		a.checkResourceValueEffects(target, at)
 	}
 	if state.state != ResourceMaybeLive {
+		a.recordUse(at, target, state, resourceReassign)
 		state.state = ResourceLive
 		state.move = nil
 		environment[target] = state

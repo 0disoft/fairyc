@@ -31,7 +31,12 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 	if state.parent != nil {
 		fact.Parent = state.parent.name
 	}
-	if state.state == ResourceLive {
+	if mode == resourceReassign {
+		fact.Action = "reacquire"
+		if state.state == ResourceLive {
+			fact.Action = "cleanup and acquire"
+		}
+	} else if state.state == ResourceLive {
 		switch mode {
 		case resourceRead:
 			if at == state.declaration {
