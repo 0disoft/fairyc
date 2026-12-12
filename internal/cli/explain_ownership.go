@@ -63,25 +63,42 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		}
 		uses := result.Semantic.OwnershipUses
 		seen := map[hir.Span]bool{}
-		var b strings.Builder
-		for _, u := range uses {
+		var selected []*semantic.OwnershipUse
+		var bindings []hir.Span
+		for i := range uses {
+			u := &uses[i]
 			owner, src := u.At.SourceFile()
 			if owner != id || src != file.Path || u.At.StartByte < start || u.At.StartByte >= start+end {
 				continue
 			}
+			if u.State != "" {
+				if seen[u.Declaration] {
+					continue
+				}
+				seen[u.Declaration] = true
+				bindings = append(bindings, u.Declaration)
+			}
+			selected = append(selected, u)
+		}
+		var traces map[hir.Span]string
+		if len(bindings) > 1 {
+			traces = semantic.OwnershipTraces(file.Bytes, uses, bindings)
+		}
+		var b strings.Builder
+		for _, u := range selected {
 			if u.State == "" {
 				fmt.Fprintln(&b, u.Action)
 				continue
 			}
-			if seen[u.Declaration] {
-				continue
-			}
-			seen[u.Declaration] = true
 			fmt.Fprintf(&b, "%s %s", u.Name, u.State)
 			if u.Parent != "" {
 				fmt.Fprintf(&b, " | depends on %s", u.Parent)
 			}
-			fmt.Fprintln(&b, semantic.OwnershipTrace(file.Bytes, uses, u.Declaration, 0))
+			trace := traces[u.Declaration]
+			if len(bindings) == 1 {
+				trace = semantic.OwnershipTrace(file.Bytes, uses, u.Declaration, 0)
+			}
+			fmt.Fprintln(&b, trace)
 		}
 		if b.Len() == 0 {
 			return packageFailure(stderr, fmt.Errorf("no ownership facts on this line"))

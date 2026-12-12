@@ -57,3 +57,23 @@ fn i32 main(){
 		}
 	}
 }
+
+func TestExplainOwnershipInterleavedBindings(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, `module main;
+resource R {cleanup{}}
+fn void look(ref R r){}
+fn void take(R r){}
+fn i32 main(){
+ let R a=R{};
+ let R b=R{};
+ look(ref b);look(ref a);take(b);
+ take(a);
+ return 0;
+}`)
+	code, out, diag := runForTest([]string{"explain", "ownership", "src/main.fy:8"}, root)
+	const want = "b Live\nacquire main.fy:7\nborrow main.fy:8\nmove main.fy:8\n" +
+		"a Live\nacquire main.fy:6\nborrow main.fy:8\nmove main.fy:9\n"
+	if code != 0 || diag != "" || out != want {
+		t.Fatal(code, out, diag)
+	}
+}

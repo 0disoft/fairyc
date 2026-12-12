@@ -86,20 +86,53 @@ func OwnershipTrace(text []byte, uses []OwnershipUse, binding hir.Span, limit in
 	if binding.EndByte <= binding.StartByte {
 		return ""
 	}
-	var out strings.Builder
-	line, offset, count := 1, 0, 0
-	for _, u := range uses {
-		if u.Declaration != binding || u.Action == "" || u.At.StartByte < offset || u.At.StartByte > len(text) {
-			continue
-		}
-		if limit > 0 && count >= limit {
-			out.WriteString("\n…")
+	var trace ownershipTrace
+	for i := range uses {
+		u := &uses[i]
+		if u.Declaration == binding && !trace.add(text, u, limit) {
 			break
 		}
-		line += bytes.Count(text[offset:u.At.StartByte], []byte{'\n'})
-		offset = u.At.StartByte
-		fmt.Fprintf(&out, "\n%s %s:%d", u.Action, binding.Source, line)
-		count++
 	}
-	return out.String()
+	return trace.out.String()
+}
+
+// OwnershipTraces collects full histories for the selected declarations in one pass.
+func OwnershipTraces(text []byte, uses []OwnershipUse, bindings []hir.Span) map[hir.Span]string {
+	pending := make(map[hir.Span]*ownershipTrace, len(bindings))
+	for _, binding := range bindings {
+		if binding.EndByte > binding.StartByte {
+			pending[binding] = &ownershipTrace{}
+		}
+	}
+	for i := range uses {
+		u := &uses[i]
+		if trace := pending[u.Declaration]; trace != nil {
+			trace.add(text, u, 0)
+		}
+	}
+	result := make(map[hir.Span]string, len(pending))
+	for binding, trace := range pending {
+		result[binding] = trace.out.String()
+	}
+	return result
+}
+
+type ownershipTrace struct {
+	out                     strings.Builder
+	newlines, offset, count int
+}
+
+func (t *ownershipTrace) add(text []byte, u *OwnershipUse, limit int) bool {
+	if u.Action == "" || u.At.StartByte < t.offset || u.At.StartByte > len(text) {
+		return true
+	}
+	if limit > 0 && t.count >= limit {
+		t.out.WriteString("\n…")
+		return false
+	}
+	t.newlines += bytes.Count(text[t.offset:u.At.StartByte], []byte{'\n'})
+	t.offset = u.At.StartByte
+	fmt.Fprintf(&t.out, "\n%s %s:%d", u.Action, u.Declaration.Source, t.newlines+1)
+	t.count++
+	return true
 }
