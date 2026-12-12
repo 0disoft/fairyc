@@ -166,6 +166,7 @@ func TestSmallBuildCachePolicy(t *testing.T) {
 	root := t.TempDir()
 	writeWorkspaceFile(t, root, "fairy.toml", workspaceSessionMemberManifest)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main; fn i32 main(){return 0;}")
+	writeWorkspaceFile(t, root, "src/other.fy", "module other; pub fn i32 value(){return 1;}")
 	w, _, err := loadWorkspaceWithLock(root, false)
 	if err != nil {
 		t.Fatal(err)

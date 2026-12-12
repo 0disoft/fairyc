@@ -125,10 +125,10 @@ func (cache *StableCache) Close() error {
 // Put verifies a process-local MIR artifact and independently described state body, binds them to
 // one package coordinate, canonically encodes the result, and publishes one immutable record.
 func (cache *StableCache) Put(key packagecache.Key, publicInterface moduleinterface.Hash, artifact Artifact, stateBody contractstatemir.StableStateBodyArtifact) error {
-	return cache.put(key, publicInterface, artifact, stateBody, nil)
+	return cache.put(key, publicInterface, artifact, stateBody, nil, nil)
 }
 
-func (cache *StableCache) put(key packagecache.Key, publicInterface moduleinterface.Hash, artifact Artifact, stateBody contractstatemir.StableStateBodyArtifact, publish func(packagecache.Record) error) error {
+func (cache *StableCache) put(key packagecache.Key, publicInterface moduleinterface.Hash, artifact Artifact, stateBody contractstatemir.StableStateBodyArtifact, publish func(packagecache.Record) error, projection *StableCompilationArtifact) error {
 	if cache == nil || cache.store == nil || cache.maxArtifactBytes == 0 {
 		return fmt.Errorf("stable package artifact cache is not initialized")
 	}
@@ -138,9 +138,15 @@ func (cache *StableCache) put(key packagecache.Key, publicInterface moduleinterf
 	}
 	// Projection validated both payloads and their owner; the local result has
 	// not escaped or changed. Marshal directly under the checked positive limit.
+	if projection != nil {
+		compilation.LocalOrder = projection.LocalOrder
+	}
 	encoded, err := marshalStableCompilationArtifact(compilation, cache.maxArtifactBytes)
 	if err != nil {
 		return err
+	}
+	if projection != nil {
+		*projection = compilation
 	}
 	if publish == nil {
 		publish = cache.store.Put

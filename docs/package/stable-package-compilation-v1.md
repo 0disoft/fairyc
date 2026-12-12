@@ -9,7 +9,7 @@
   `internal/packageartifact/stable_compilation.go`, `internal/packageartifact/stable_cache.go`,
   `internal/workspacecompiler/session.go`
 - Schema: `fairyc.stable-package-compilation/v1`
-- Version: `fairyc-stable-package-compilation/3`
+- Version: `fairyc-stable-package-compilation/4`
 
 ## Contents
 
@@ -18,7 +18,15 @@ and function bodies to `/4` for lossless Base64 static bytes. Old payloads are
 rejected; the outer schema stays v1 and the nested contract-state
 representations are unchanged.
 
-One artifact contains exactly:
+[ADR 0581](../adr/0581-module-and-nominal-mir-reuse.md) adds optional
+`localOrder` arrays to compilation /4 to preserve source numbering during
+partial reuse. Each row corresponds to one stable function. Nonnegative
+slots index its parameters and local declarations, with one additional
+slot for implicit zero fields. Negative values represent temporary offsets
+from the maximum declared local. The reader checks counts and reassembly
+checks positions, uniqueness, signatures and the resulting MIR.
+
+Each artifact retains two required members:
 
 - one stable package MIR v3 value with its package instance, coordinate, projected type context,
   stable function bodies, and exact imports;

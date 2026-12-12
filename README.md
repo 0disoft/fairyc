@@ -93,7 +93,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc new <name> --uid <uid> [--template <console\|win32>]` | Create a new console or Win32 desktop starter package |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
-| `fairyc check --locked --cache` | Reuse verified MIR across package edits |
+| `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |

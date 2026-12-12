@@ -143,7 +143,21 @@ func lowerWithCapabilities(semanticResult semantic.Result, capabilities admissio
 	return lowerWithCapabilitiesContext(context.Background(), semanticResult, capabilities)
 }
 
-func lowerWithCapabilitiesContext(ctx context.Context, semanticResult semantic.Result, capabilities admission.Capabilities) (result Result, err error) {
+func lowerWithCapabilitiesContext(ctx context.Context, semanticResult semantic.Result, capabilities admission.Capabilities) (Result, error) {
+	return lowerWithReuse(ctx, semanticResult, capabilities, nil)
+}
+
+// LowerReusingContext keeps partial lowering on the same admission, MIR and
+// state verification path as ordinary source compilation.
+func LowerReusingContext(ctx context.Context, analysis Analysis, reuse mir.BodyReuse) (Result, error) {
+	result, err := lowerWithReuse(ctx, analysis.Semantic, admission.Capabilities{}, reuse)
+	if err == nil && result.Verified {
+		result.GenericProvenance = analysis.GenericProvenance
+	}
+	return result, err
+}
+
+func lowerWithReuse(ctx context.Context, semanticResult semantic.Result, capabilities admission.Capabilities, reuse mir.BodyReuse) (result Result, err error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, &Error{Stage: StageMIRLower, Cause: err}
 	}
@@ -163,7 +177,7 @@ func lowerWithCapabilitiesContext(ctx context.Context, semanticResult semantic.R
 		len(semanticResult.Diagnostics) != 0 || len(semanticResult.Unsupported) != 0 {
 		return result, nil
 	}
-	program, err := mir.LowerContext(ctx, semanticResult.HIR)
+	program, err := mir.LowerReusingContext(ctx, semanticResult.HIR, reuse)
 	if err != nil {
 		var unsupported *mir.Unsupported
 		if errors.As(err, &unsupported) {

@@ -74,7 +74,7 @@ func TestStableCompilationArtifactRoundTripsAcrossStatePackageRenumbering(t *tes
 	}
 
 	digest := sha256.Sum256(encoded)
-	const wantDigest = "3fc3b782cb44536553623772c739413a7a4cd30d2db8e2afec20539228bee147"
+	const wantDigest = "b29fef5c31a58205240723dc7d1c53ca4450d0f9ef1d6c429ccece3abc0412b4"
 	if got := hex.EncodeToString(digest[:]); got != wantDigest {
 		t.Fatalf("stable compilation digest = %s, want %s", got, wantDigest)
 	}
@@ -125,7 +125,7 @@ func TestStableCompilationArtifactRejectsBoundsEncodingAndOwnershipDrift(t *test
 	if _, err := DecodeStableCompilationArtifact(append(append([]byte(nil), encoded...), []byte(`{}`)...), stablePackageArtifactLimit); err == nil || !strings.Contains(err.Error(), "trailing JSON value") {
 		t.Fatalf("trailing-value error = %v", err)
 	}
-	for _, version := range []string{"fairyc-stable-package-compilation/2", "fairyc-stable-package-compilation/99"} {
+	for _, version := range []string{"fairyc-stable-package-compilation/3", "fairyc-stable-package-compilation/2", "fairyc-stable-package-compilation/99"} {
 		wrongVersion := bytes.Replace(encoded, []byte(StableCompilationVersion), []byte(version), 1)
 		if _, err := DecodeStableCompilationArtifact(wrongVersion, stablePackageArtifactLimit); err == nil || !strings.Contains(err.Error(), "incompatible") {
 			t.Fatalf("wrong-version error for %s = %v", version, err)

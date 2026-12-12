@@ -3,97 +3,151 @@ package packageartifact
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
+	"reflect"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/packagegraph"
 )
 
-// LowerMissing rebuilds current symbols from checked signatures, lowers only
-// misses, then verifies the combined program. Never expose an open MIR slice.
-func LowerMissing(ctx context.Context, live hir.Package, hits map[hir.PackageID]StableLookup, coords map[hir.PackageID]packagegraph.CoordinateID) (mir.Program, error) {
-	var empty mir.Program
-	if len(live.StateLayouts)+len(live.StateTransactions) != 0 {
-		return empty, fmt.Errorf("state requires full lowering")
+// PartialBodies is an opaque selection of package or module bodies.
+// Its callback runs after lowering current declarations, before lowering misses.
+type PartialBodies struct {
+	discard    func() bool
+	orders     [][]int
+	owner      hir.PackageID
+	source     string
+	descriptor ContextDescriptor
+	bodies     []StableBodyArtifact
+}
+
+func (group PartialBodies) Discard() {
+	if group.discard != nil {
+		group.discard()
 	}
-	input := live
-	input.Modules = slices.Clone(live.Modules)
-	symbols := map[FunctionID]hir.SymbolID{}
-	expected := map[FunctionID]hir.PackageID{}
-	for i := range input.Modules {
-		m := &input.Modules[i]
-		if len(m.Resources)+len(m.Structs)+len(m.Enums)+len(m.ForeignFunctions) != 0 {
-			return empty, fmt.Errorf("aggregate context requires full lowering")
-		}
-		_, cached := hits[m.Package]
-		for _, f := range m.Functions {
-			if f.InlineBody != "" || f.ClosureTarget != nil {
-				return empty, fmt.Errorf("special body requires full lowering")
-			}
-			sig := mir.Function{Name: hir.QualifiedModulePath(m.Package, m.Path) + "::" + f.Name, Span: f.Span, Effects: f.Effects, ResultType: f.ResultType}
-			for _, p := range f.Parameters {
-				sig.ParameterTypes = append(sig.ParameterTypes, p.Type)
-			}
-			d, err := DescribeFunction(sig, coords)
-			if err != nil {
-				return empty, err
-			}
-			id, err := ComputeFunctionID(d)
-			if err != nil {
-				return empty, err
-			}
-			if _, dup := symbols[id]; dup {
-				return empty, fmt.Errorf("duplicate function identity")
-			}
-			symbols[id] = f.Symbol
-			if cached {
-				expected[id] = m.Package
-			}
-		}
-		if cached {
-			m.Functions = nil
-		}
+}
+
+func (lookup StableLookup) Retain(owner hir.PackageID, coord packagegraph.CoordinateID) PartialBodies {
+	a := lookup.compilation.MIR
+	if lookup.Status != LookupHit || lookup.discard == nil || a.Coordinate != coord {
+		return PartialBodies{}
 	}
-	program, err := mir.LowerContext(ctx, input)
-	if err != nil {
-		return empty, err
-	}
-	for owner, hit := range hits {
-		a := hit.compilation.MIR
-		if hit.Status != LookupHit || hit.discard == nil || a.Coordinate != coords[owner] {
-			return empty, fmt.Errorf("invalid partial hit")
+	return PartialBodies{discard: lookup.discard, owner: owner, descriptor: a.Context, bodies: a.Functions, orders: lookup.compilation.LocalOrder}
+}
+
+func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, coords map[hir.PackageID]packagegraph.CoordinateID) mir.BodyReuse {
+	return func(declarations mir.Program) (map[hir.SymbolID]mir.Function, error) {
+		if len(live.StateLayouts)+len(live.StateTransactions) != 0 {
+			return nil, fmt.Errorf("state requires full lowering")
 		}
-		for _, body := range a.Functions {
-			if err := ctx.Err(); err != nil {
-				return empty, err
+		type group struct {
+			owner  hir.PackageID
+			source string
+		}
+		selected := map[group]bool{}
+		for _, hit := range hits {
+			key := group{hit.owner, hit.source}
+			if selected[key] || len(hit.bodies) == 0 {
+				return nil, fmt.Errorf("invalid cached group")
 			}
-			if pkg, ok := expected[body.ID]; !ok || pkg != owner {
-				return empty, fmt.Errorf("unexpected cached signature")
+			selected[key] = true
+		}
+		symbols := map[FunctionID]hir.SymbolID{}
+		bindings := map[hir.SymbolID]FunctionID{}
+		expected := map[FunctionID]group{}
+		liveFns := map[FunctionID]*hir.Function{}
+		for _, m := range live.Modules {
+			g := group{m.Package, ""}
+			if !selected[g] {
+				g.source = m.SourcePath
 			}
-			delete(expected, body.ID)
-			fn, err := RebindStableBody(body, a.Context, empty, coords, symbols, 1, 8<<20)
-			if err != nil {
-				return empty, err
-			}
-			// Preserve the whole-program expansion budget enforced in mir.LowerContext.
-			for _, block := range fn.Blocks {
-				for _, op := range block.Operations {
-					if op.Kind == mir.OperationArrayConstruct {
-						return empty, fmt.Errorf("array expansion requires full lowering")
-					}
+			for i := range m.Functions {
+				f := &m.Functions[i]
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				if f.InlineBody != "" || f.ClosureTarget != nil {
+					return nil, fmt.Errorf("special body requires full lowering")
+				}
+				sig := mir.Function{Name: hir.QualifiedModulePath(m.Package, m.Path) + "::" + f.Name, Span: f.Span, Effects: f.Effects, ResultType: f.ResultType, DropGlueFor: f.DropGlueFor}
+				for _, p := range f.Parameters {
+					sig.ParameterTypes = append(sig.ParameterTypes, p.Type)
+				}
+				d, err := DescribeFunction(sig, coords)
+				if err != nil {
+					return nil, err
+				}
+				id, err := ComputeFunctionID(d)
+				if err != nil {
+					return nil, err
+				}
+				if _, dup := symbols[id]; dup {
+					return nil, fmt.Errorf("duplicate function identity")
+				}
+				symbols[id] = f.Symbol
+				bindings[f.Symbol] = id
+				if selected[g] {
+					expected[id] = g
+					liveFns[id] = f
 				}
 			}
-			program.Functions = append(program.Functions, fn)
 		}
+		current, err := DescribeContext(declarations, coords, bindings)
+		if err != nil {
+			return nil, err
+		}
+		descriptors := []ContextDescriptor{current}
+		for _, hit := range hits {
+			descriptors = append(descriptors, hit.descriptor)
+		}
+		merged, err := MergeContextDescriptors(descriptors)
+		if err != nil {
+			return nil, err
+		}
+		if !reflect.DeepEqual(merged, current) {
+			return nil, fmt.Errorf("cached declarations absent from current program")
+		}
+		foreign, err := indexForeignContext(declarations, coords)
+		if err != nil {
+			return nil, err
+		}
+		retained := map[hir.SymbolID]mir.Function{}
+		for _, hit := range hits {
+			local, err := foreign.symbolsFor(hit.descriptor)
+			if err != nil {
+				return nil, err
+			}
+			scope := &bodyContext{descriptor: hit.descriptor, maxBytes: 8 << 20}
+			if len(hit.orders) != len(hit.bodies) {
+				return nil, fmt.Errorf("missing local order")
+			}
+			for i, body := range hit.bodies {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				if g, ok := expected[body.ID]; !ok || g != (group{hit.owner, hit.source}) || body.Package != coords[hit.owner] {
+					return nil, fmt.Errorf("unexpected cached signature")
+				}
+				delete(expected, body.ID)
+				if err := ValidateStableBody(body); err != nil {
+					return nil, err
+				}
+				fn, err := rebindValidatedStableBodyInContext(body, scope, coords, symbols, local, 1)
+				if err != nil {
+					return nil, err
+				}
+				if uint64(len(hit.orders[i])) != body.LocalCount {
+					return nil, fmt.Errorf("wrong local count")
+				}
+				if err := restoreOrder(&fn, liveFns[body.ID], hit.orders[i]); err != nil {
+					return nil, err
+				}
+				retained[fn.Symbol] = fn
+			}
+		}
+		if len(expected) != 0 {
+			return nil, fmt.Errorf("incomplete cached group")
+		}
+		return retained, nil
 	}
-	if len(expected) != 0 {
-		return empty, fmt.Errorf("incomplete package")
-	}
-	slices.SortFunc(program.Functions, func(a, b mir.Function) int { return strings.Compare(a.Name, b.Name) })
-	if failures := mir.Verify(program); len(failures) > 0 {
-		return empty, failures[0]
-	}
-	return program, nil
 }

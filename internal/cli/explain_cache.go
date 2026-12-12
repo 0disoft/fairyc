@@ -19,6 +19,7 @@ type cacheExplanation struct {
 }
 
 type packageDecisions struct {
+	ModulesReused      int  `json:"modules_reused,omitempty"`
 	Total              int  `json:"total"`
 	Hits               int  `json:"hits"`
 	Misses             int  `json:"misses"`
@@ -46,7 +47,7 @@ func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMe
 		p := s.packages
 		r.MIR = p.Outcome
 		r.Packages = &packageDecisions{
-			Total: p.Packages, Hits: p.Hits, Misses: p.Misses, Rejected: p.Rejected,
+			ModulesReused: p.ModulesReused, Total: p.Packages, Hits: p.Hits, Misses: p.Misses, Rejected: p.Rejected,
 			Uninspected: p.Uninspected, Stored: p.Stored, Lowered: p.Lowered, ReassemblyFallback: p.ReassemblyFallback,
 		}
 	case s.phases.MIRPolicy == "persistent":

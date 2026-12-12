@@ -7,6 +7,8 @@ additional caches. Add `--locked --cache` for persistent MIR reuse.
 The flag works with `--json` and excludes `--timings`. It is invalid on
 `run`. See [the output contract](output-and-exit-codes.md#build-cache-explanation).
 
+[ADR 0581](../adr/0581-module-and-nominal-mir-reuse.md) extends 1.5 persistent reuse to local modules, nominal declarations and FFI.
+
 [ADR 0580](../adr/0580-locked-native-object-reuse.md) documents 1.4 native lock generation and per-object reuse on Linux AMD64 GCC.
 
 [ADR 0579](../adr/0579-package-reuse-and-signed-bundles.md) defines 1.2 package reuse, locked native image reuse and signed offline transfer.

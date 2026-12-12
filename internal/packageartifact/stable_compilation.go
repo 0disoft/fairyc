@@ -11,7 +11,7 @@ import (
 
 const (
 	StableCompilationSchema  = "fairyc.stable-package-compilation/v1"
-	StableCompilationVersion = "fairyc-stable-package-compilation/3"
+	StableCompilationVersion = "fairyc-stable-package-compilation/4"
 )
 
 var (
@@ -22,8 +22,9 @@ var (
 // StableCompilationArtifact binds one package's stable MIR and exact
 // contract-state body payload without merging their independent schemas.
 type StableCompilationArtifact struct {
-	MIR       StableArtifact                           `json:"mir"`
-	StateBody contractstatemir.StableStateBodyArtifact `json:"stateBody"`
+	LocalOrder [][]int                                  `json:"localOrder,omitempty"`
+	MIR        StableArtifact                           `json:"mir"`
+	StateBody  contractstatemir.StableStateBodyArtifact `json:"stateBody"`
 }
 
 type stableCompilationEnvelope struct {
@@ -58,6 +59,16 @@ func ValidateStableCompilationArtifact(artifact StableCompilationArtifact) error
 }
 
 func validateStableCompilationStateBody(artifact StableCompilationArtifact) error {
+	if len(artifact.LocalOrder) != 0 {
+		if len(artifact.LocalOrder) != len(artifact.MIR.Functions) {
+			return fmt.Errorf("invalid function order count")
+		}
+		for i, order := range artifact.LocalOrder {
+			if uint64(len(order)) != artifact.MIR.Functions[i].LocalCount {
+				return fmt.Errorf("invalid local order count")
+			}
+		}
+	}
 	if err := contractstatemir.ValidateStableStateBody(artifact.StateBody); err != nil {
 		return fmt.Errorf("stable compilation contract-state body: %w", err)
 	}

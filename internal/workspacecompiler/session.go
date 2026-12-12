@@ -81,6 +81,7 @@ type Report struct {
 	StoreFailed        int
 	Lowered            bool
 	ReassemblyFallback bool
+	ModulesReused      int
 }
 
 // Result contains the unified compiler result plus the exact process-cache
@@ -249,7 +250,7 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 	if err != nil {
 		return Result{}, err
 	}
-	keys, err := session.packageKeys(metadata, interfaces, bodies, owners, inline)
+	inputs, err := session.packageInputs(metadata, interfaces, bodies, owners, inline)
 	if errors.Is(err, errPersistentBuildIdentity) {
 		compiled, lowerErr := session.lower(ctx, analysis)
 		report.Lowered = compiled.Verified
@@ -258,11 +259,18 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 	if err != nil {
 		return Result{}, err
 	}
+	keys, err := computePackageKeys(inputs, owners)
+	if err != nil {
+		return Result{}, err
+	}
 	if session.stableCache != nil {
 		if session.collectKeys != nil {
 			session.collectKeys(owners, keys)
 		}
-		return session.checkPersistent(ctx, analysis, identities, coordinates, interfaces, bodies, owners, keys, report)
+		modules := func() moduleKeys {
+			return identifyModules(ctx, workspace, *input, analysis.Semantic.HIR, metadata, inputs)
+		}
+		return session.checkPersistent(ctx, analysis, identities, coordinates, interfaces, bodies, owners, keys, report, modules)
 	}
 
 	artifacts := make([]packageartifact.Artifact, 0, len(owners))
@@ -353,7 +361,7 @@ func (session *Session) PersistentStats() (packageartifact.StableCacheStats, err
 	return session.stableCache.Stats()
 }
 
-func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report) (Result, error) {
+func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report, modules func() moduleKeys) (Result, error) {
 	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete && !session.reusePartial, &report)
 	if err != nil {
 		return Result{}, err
@@ -386,7 +394,8 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			return Result{}, fmt.Errorf("workspace compiler persistent cache returned unknown status %q", lookup.Status)
 		}
 	}
-	if len(hits) == len(owners) {
+	useBodies := session.reusePartial && session.restore == nil && reusableModules(analysis.Semantic.HIR)
+	if len(hits) == len(owners) && !useBodies {
 		program, stateTransactions, reassemblyErr := rebindPersistentCompilations(
 			hits, analysis.Semantic.HIR, coordinates, bodies, owners,
 		)
@@ -420,20 +429,48 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		report.ReassemblyFallback = true
 	}
 	var compiled compiler.Result
-	if session.reusePartial && len(hits) > 0 && len(hits) < len(owners) && report.Rejected == 0 && session.restore == nil {
-		retained := map[hir.PackageID]packageartifact.StableLookup{}
+	var moduleIDs moduleKeys
+	if useBodies && report.Rejected == 0 {
+		if len(hits) < len(owners) {
+			moduleIDs = modules()
+		}
+		var retained []packageartifact.PartialBodies
 		var missing []hir.PackageID
+		reused := 0
 		for i, lookup := range lookups {
+			owner := lookupOwners[i]
 			if lookup.Status == packageartifact.LookupHit {
-				retained[lookupOwners[i]] = lookup
-			} else {
-				missing = append(missing, lookupOwners[i])
+				retained = append(retained, lookup.Retain(owner, coordinates[owner]))
+				continue
+			}
+			missing = append(missing, owner)
+			for path, key := range moduleIDs[owner] {
+				if group, ok := session.stableCache.Module(ctx, key, interfaces[owner], owner, path); ok {
+					retained = append(retained, group)
+					reused++
+				}
 			}
 		}
-		if program, e := packageartifact.LowerMissing(ctx, analysis.Semantic.HIR, retained, coordinates); e == nil {
-			compiled = compiler.Result{Verified: true, Semantic: analysis.Semantic, MIR: program}
-			publishOwners = missing
-			report.Outcome = OutcomePartialHit
+		if len(retained) > 0 {
+			candidate, e := compiler.LowerReusingContext(ctx, analysis, packageartifact.ReuseBodies(ctx, analysis.Semantic.HIR, retained, coordinates))
+			if e == nil && candidate.Verified && inlinebody.VerifyProgram(analysis.Semantic.HIR, candidate.MIR) == nil && verifyClosureValueSource(ctx, analysis.Semantic.HIR, candidate.MIR) == nil {
+				if len(hits) == len(owners) {
+					report.Outcome = OutcomeAllHit
+					return Result{Compiler: candidate, Cache: report}, nil
+				}
+				compiled = candidate
+				publishOwners = missing
+				report.Outcome = OutcomePartialHit
+				report.ModulesReused = reused
+			} else {
+				if ctx.Err() != nil {
+					return Result{}, ctx.Err()
+				}
+				for _, group := range retained {
+					group.Discard()
+				}
+				report.ReassemblyFallback = true
+			}
 		}
 	}
 	if !compiled.Verified {
@@ -453,6 +490,16 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	if err != nil {
 		return Result{}, fmt.Errorf("describe stable package contract-state bodies: %w", err)
 	}
+	var live map[hir.SymbolID]*hir.Function
+	if session.reusePartial || session.collectKeys != nil {
+		live = map[hir.SymbolID]*hir.Function{}
+		for _, m := range analysis.Semantic.HIR.Modules {
+			for i := range m.Functions {
+				f := &m.Functions[i]
+				live[f.Symbol] = f
+			}
+		}
+	}
 	batch := session.stableCache.BeginBatch()
 	defer batch.Close() // Early errors/cancellation still collect published generations.
 	if publishOwners != nil {
@@ -464,7 +511,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		if !found || stateBody.Hash != bodies[packageID] {
 			return fmt.Errorf("stable contract-state body for package %d does not match the cache-key identity", packageID)
 		}
-		if err := batch.Put(keys[packageID], interfaces[packageID], artifact, stateBody); err != nil {
+		if err := batch.PutWithModules(keys[packageID], interfaces[packageID], artifact, stateBody, moduleIDs[packageID], live); err != nil {
 			if errors.Is(err, packageartifact.ErrStableCompilationTooLarge) || errors.Is(err, packageartifact.ErrStableArtifactTooLarge) || errors.Is(err, packageartifact.ErrBodyArtifactTooLarge) || errors.Is(err, contractstatemir.ErrStableStateBodyTooLarge) || errors.Is(err, packagecache.ErrRecordTooLarge) {
 				report.StoreSkipped++
 				return nil
@@ -550,6 +597,10 @@ func (session *Session) packageKeys(metadata []workspaceloader.SemanticPackage, 
 	if err != nil {
 		return nil, err
 	}
+	return computePackageKeys(inputs, owners)
+}
+
+func computePackageKeys(inputs map[hir.PackageID]packagecache.Inputs, owners []hir.PackageID) (map[hir.PackageID]packagecache.Key, error) {
 	result := make(map[hir.PackageID]packagecache.Key, len(owners))
 	for _, packageID := range owners {
 		key, err := packagecache.Compute(inputs[packageID])

@@ -182,3 +182,21 @@ func findArrayConstruct(function *Function) *Operation {
 	}
 	return nil
 }
+
+func TestRetainedArrayBudget(t *testing.T) {
+	input := arrayBudgetHIR(t, `module main;
+fn void alpha(){let u8[2] a=[1,2];}
+fn void beta(){let u8[3] b=[1,2,3];}
+fn i32 main(){return 0;}`)
+	program, err := Lower(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retained := program.Functions[0]
+	_, err = lowerWithReuse(context.Background(), input, 4, func(Program) (map[hir.SymbolID]Function, error) {
+		return map[hir.SymbolID]Function{retained.Symbol: retained}, nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "operand budget exceeded") {
+		t.Fatal(err)
+	}
+}

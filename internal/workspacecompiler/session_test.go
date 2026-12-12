@@ -470,7 +470,7 @@ func checkPersistentAnalysis(t *testing.T, session *Session, workspace workspace
 	}
 	result, err := session.checkPersistent(context.Background(),
 		analysis, identities, coordinates, interfaces, bodies, owners, keys,
-		Report{Outcome: OutcomeFallback, Storage: StorageDisk, Packages: len(owners)},
+		Report{Outcome: OutcomeFallback, Storage: StorageDisk, Packages: len(owners)}, nil,
 	)
 	if err != nil {
 		t.Fatal(err)

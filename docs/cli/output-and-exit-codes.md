@@ -18,7 +18,9 @@ invocations emit no report.
   which input changed. `before_lookup` indicates an earlier failure.
 - `mir` distinguishes disabled, skipped, direct, unavailable and persistent
   decisions. Optional `packages` counts lookups and publications. A hit
-  can still require full lowering if reassembly fails.
+  can still require full lowering if reassembly fails. Optional
+  `packages.modules_reused` counts modules reused within package misses,
+  excluding modules already covered by whole package hits.
 - `objects` groups native cache counters by kind and result. `calls` counts
   observed tool steps, including combined `compile/link`. Missing counts are
   zero. The report omits paths, arguments, environment values and durations.

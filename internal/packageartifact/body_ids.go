@@ -19,7 +19,35 @@ type bodyGraphShape struct {
 // canonicalizeFunctionGraphIDs removes build-local local and block numbering while preserving
 // declaration order, operation order, CFG edges, and the entity strings that encode region locals.
 func canonicalizeFunctionGraphIDs(function mir.Function) (mir.Function, bodyGraphShape, error) {
+	locals, localOrder, err := functionLocalIDs(function)
+	if err != nil {
+		return mir.Function{}, bodyGraphShape{}, err
+	}
 	result := cloneFunction(function)
+
+	blocks := make(map[mir.BlockID]mir.BlockID, len(result.Blocks))
+	for index, block := range result.Blocks {
+		if block.ID < 0 {
+			return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q contains negative block %d", function.Name, block.ID)
+		}
+		if _, duplicate := blocks[block.ID]; duplicate {
+			return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q contains duplicate block %d", function.Name, block.ID)
+		}
+		blocks[block.ID] = mir.BlockID(index)
+	}
+	if _, found := blocks[result.Entry]; !found {
+		return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q entry block %d is missing", function.Name, result.Entry)
+	}
+
+	shape := bodyGraphShape{LocalCount: len(localOrder), BlockCount: len(result.Blocks)}
+	if err := rewriteFunctionGraphIDs(&result, locals, blocks); err != nil {
+		return mir.Function{}, bodyGraphShape{}, err
+	}
+	return result, shape, nil
+}
+
+// Use exactly the same traversal for stable bodies and source-order recovery.
+func functionLocalIDs(function mir.Function) (map[mir.LocalID]mir.LocalID, []mir.LocalID, error) {
 	locals := make(map[mir.LocalID]mir.LocalID)
 	localOrder := make([]mir.LocalID, 0)
 	addLocal := func(value mir.LocalID) error {
@@ -49,65 +77,47 @@ func canonicalizeFunctionGraphIDs(function mir.Function) (mir.Function, bodyGrap
 		return addLocal(value.Local)
 	}
 
-	for _, parameter := range result.Parameters {
+	for _, parameter := range function.Parameters {
 		if err := addLocal(parameter); err != nil {
-			return mir.Function{}, bodyGraphShape{}, err
+			return nil, nil, err
 		}
 	}
-	for _, resource := range result.Resources {
+	for _, resource := range function.Resources {
 		if err := addSymbol(resource.Symbol); err != nil {
-			return mir.Function{}, bodyGraphShape{}, err
+			return nil, nil, err
 		}
 	}
-	for _, flag := range result.DropFlags {
+	for _, flag := range function.DropFlags {
 		if err := addSymbol(flag.Symbol); err != nil {
-			return mir.Function{}, bodyGraphShape{}, err
+			return nil, nil, err
 		}
 	}
-	for blockIndex := range result.Blocks {
-		block := &result.Blocks[blockIndex]
+	for blockIndex := range function.Blocks {
+		block := &function.Blocks[blockIndex]
 		for operationIndex := range block.Operations {
 			operation := &block.Operations[operationIndex]
 			if operationCarriesLocalSymbol(operation.Kind) {
 				if err := addSymbol(operation.Symbol); err != nil {
-					return mir.Function{}, bodyGraphShape{}, err
+					return nil, nil, err
 				}
 			}
 			if err := visitOperands(operation.Operands, addOperand); err != nil {
-				return mir.Function{}, bodyGraphShape{}, err
+				return nil, nil, err
 			}
 			if err := addLocal(operation.DestinationLocal); err != nil {
-				return mir.Function{}, bodyGraphShape{}, err
+				return nil, nil, err
 			}
 		}
 		terminator := &block.Terminator
 		if err := visitTerminatorOperands(terminator, addOperand); err != nil {
-			return mir.Function{}, bodyGraphShape{}, err
+			return nil, nil, err
 		}
 		if err := addLocal(terminator.DestinationLocal); err != nil {
-			return mir.Function{}, bodyGraphShape{}, err
+			return nil, nil, err
 		}
 	}
 
-	blocks := make(map[mir.BlockID]mir.BlockID, len(result.Blocks))
-	for index, block := range result.Blocks {
-		if block.ID < 0 {
-			return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q contains negative block %d", function.Name, block.ID)
-		}
-		if _, duplicate := blocks[block.ID]; duplicate {
-			return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q contains duplicate block %d", function.Name, block.ID)
-		}
-		blocks[block.ID] = mir.BlockID(index)
-	}
-	if _, found := blocks[result.Entry]; !found {
-		return mir.Function{}, bodyGraphShape{}, fmt.Errorf("function %q entry block %d is missing", function.Name, result.Entry)
-	}
-
-	shape := bodyGraphShape{LocalCount: len(localOrder), BlockCount: len(result.Blocks)}
-	if err := rewriteFunctionGraphIDs(&result, locals, blocks); err != nil {
-		return mir.Function{}, bodyGraphShape{}, err
-	}
-	return result, shape, nil
+	return locals, localOrder, nil
 }
 
 // rebindFunctionGraphIDs moves one canonical dense function graph into a fresh local range. Block

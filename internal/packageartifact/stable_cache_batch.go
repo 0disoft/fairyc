@@ -26,7 +26,7 @@ func (batch *StableCacheBatch) Put(key packagecache.Key, publicInterface modulei
 	if batch == nil || batch.cache == nil || batch.disk == nil {
 		return fmt.Errorf("stable package artifact batch is not initialized")
 	}
-	return batch.cache.put(key, publicInterface, artifact, stateBody, batch.disk.Put)
+	return batch.cache.put(key, publicInterface, artifact, stateBody, batch.disk.Put, nil)
 }
 
 func (batch *StableCacheBatch) Close() error {

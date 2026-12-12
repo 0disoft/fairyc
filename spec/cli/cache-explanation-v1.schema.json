@@ -18,6 +18,7 @@
       "additionalProperties": false,
       "required": ["total", "hits", "misses", "rejected", "uninspected", "stored", "lowered", "reassembly_fallback"],
       "properties": {
+        "modules_reused": {"$ref": "#/$defs/count"},
         "total": {"$ref": "#/$defs/count"},
         "hits": {"$ref": "#/$defs/count"},
         "misses": {"$ref": "#/$defs/count"},
