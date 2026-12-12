@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/lexer"
@@ -129,29 +130,49 @@ func TestCodeActionRemovalRejectsMergedTokens(t *testing.T) {
 
 func TestRecheckedSemanticActions(t *testing.T) {
 	const child = "module main; resource DB {cleanup{}} resource Child {cleanup{}} @depends_on(db) fn Child make_child(ref DB db){return Child{};} @closes(c) fn void finish(Child c){} fn void close(DB db){} fn i32 main(){let DB db=DB{};let c=make_child(ref db);close(db);return 0;}"
-	for _, tc := range []struct{ name, text, code, insert string }{
-		{"borrow", "module main;resource R{cleanup{}} fn void look(ref R r){} fn i32 main(){let R r=R{};look(r);return 0;}", "E1006", "ref "},
-		{"effect", "module main;@effects(console) fn void log(){} fn i32 main(){log();return 0;}", "E7102", "@effects(console) "},
-		{"append", "module main;@effects(console) fn void log(){} @effects(filesystem) fn i32 main(){log();return 0;}", "E7102", ", console"},
-		{"close", child, "E1110", "finish(c); "},
-		{"unsafe-close", strings.Replace(child, "close(db);", "close(db);finish(c);", 1), "E1110", ""},
+	for _, tc := range []struct{ name, text, code, insert, anchor string }{
+		{"borrow", "module main;resource R{cleanup{}} fn void look(ref R r){} fn i32 main(){let R r=R{};look(r);return 0;}", "E1006", "ref ", "r);return"},
+		{"effect", "module main;@effects(console) fn void log(){} fn i32 main(){log();return 0;}", "E7102", "@effects(console) ", "fn i32 main"},
+		{"append", "module main;@effects(console) fn void log(){} @effects(filesystem) fn i32 main(){log();return 0;}", "E7102", ", console", ") fn i32 main"},
+		{"close", child, "E1110", "finish(c); ", "close(db);"},
+		{"unsafe-close", strings.Replace(child, "close(db);", "close(db);finish(c);", 1), "E1110", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, path := editorFixture(t)
 			uri := fileURI(path)
 			var out bytes.Buffer
 			s := server{out: &out, docs: map[string]*document{}}
-			send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
-			s.versionedEdits = true
+			send(t, &s, 1, "initialize", map[string]any{
+				"rootUri": fileURI(root),
+				"capabilities": map[string]any{
+					"workspace":    map[string]any{"workspaceEdit": map[string]bool{"documentChanges": true}},
+					"textDocument": map[string]any{"codeAction": map[string]any{"codeActionLiteralSupport": map[string]any{}}},
+				},
+			})
+			// A supplementary character separates byte, rune and UTF-16 offsets.
+			tc.text = strings.Replace(tc.text, "module main;", "module main;\n/*😀*/ ", 1)
 			send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "version": 3, "languageId": "fairyc", "text": tc.text}})
 			d := s.docs[uri]
 			ds := d.View.diagnostics[path]
 			if len(ds) != 1 || ds[0].Code != tc.code {
 				t.Fatalf("%+v", ds)
 			}
-			actions, err := s.codeActions(d, 0, len(d.Text), codeActionContext{Diagnostics: ds})
-			if err != nil || string(d.Text) != tc.text {
-				t.Fatal(err)
+			query := func() []codeAction {
+				t.Helper()
+				out.Reset()
+				send(t, &s, 2, "textDocument/codeAction", map[string]any{
+					"textDocument": documentID{URI: uri}, "range": ds[0].Range,
+					"context": codeActionContext{Diagnostics: ds, Only: []string{"quickfix"}},
+				})
+				var actions []codeAction
+				if err := json.Unmarshal(editorResult(t, &out), &actions); err != nil || actions == nil {
+					t.Fatalf("invalid actions: %v", err)
+				}
+				return actions
+			}
+			actions := query()
+			if string(d.Text) != tc.text || d.Version != 3 {
+				t.Fatal("query changed live document")
 			}
 			if tc.insert == "" {
 				if len(actions) != 0 {
@@ -159,12 +180,32 @@ func TestRecheckedSemanticActions(t *testing.T) {
 				}
 				return
 			}
-			if len(actions) != 1 {
+			if len(actions) != 1 || actions[0].Kind != "quickfix" || len(actions[0].Edit.DocumentChanges) != 1 {
 				t.Fatalf("actions %v diagnostics %+v", actions, d.View.result.Diagnostics)
 			}
 			edit := actions[0].Edit.DocumentChanges[0]
-			if *edit.TextDocument.Version != 3 || edit.Edits[0].NewText != tc.insert {
+			if edit.TextDocument.URI != uri || edit.TextDocument.Version == nil || *edit.TextDocument.Version != 3 || len(edit.Edits) != 1 || edit.Edits[0].NewText != tc.insert {
 				t.Fatal(edit)
+			}
+			offset := strings.LastIndex(tc.text, tc.anchor)
+			if offset < 0 {
+				t.Fatalf("missing insertion anchor %q", tc.anchor)
+			}
+			lineStart := strings.IndexByte(tc.text, '\n') + 1
+			want := Position{Line: 1, Character: len(utf16.Encode([]rune(tc.text[lineStart:offset])))}
+			change := edit.Edits[0]
+			if change.Range != (Range{Start: want, End: want}) {
+				t.Fatalf("got %+v, want insertion at %+v", change.Range, want)
+			}
+			send(t, &s, 0, "textDocument/didChange", map[string]any{
+				"textDocument":   documentID{URI: uri, Version: 4},
+				"contentChanges": []map[string]any{{"range": change.Range, "text": change.NewText}},
+			})
+			if string(d.Text) != tc.text[:offset]+tc.insert+tc.text[offset:] || d.Version != 4 || d.View == nil || !d.View.clean || !d.View.result.verified || len(d.View.diagnostics[path]) != 0 {
+				t.Fatalf("edit failed to resolve %s: %s", tc.code, out.String())
+			}
+			if stale := query(); len(stale) != 0 {
+				t.Fatalf("stale diagnostic offered another edit: %+v", stale)
 			}
 		})
 	}
