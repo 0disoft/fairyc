@@ -827,7 +827,12 @@ func (a *analyzer) checkResourceEnvironmentEffects(environment resourceEnvironme
 }
 
 func (a *analyzer) checkResourceCleanupEffects(environment resourceEnvironment, at hir.Span, only map[*symbol]struct{}, pendingScope int) {
-	values := make([]*symbol, 0, len(environment))
+	// Keep the first declaration per type so cleanup diagnostics retain their order.
+	var values []*symbol
+	firstByType := make(map[hir.Type]int)
+	compareDeclaration := func(left, right *symbol) int {
+		return compareSpan(span(left.source, left.declaration), span(right.source, right.declaration))
+	}
 	for value, state := range environment {
 		if state.state != ResourceLive || value == a.resourceCleanupExempt || rawSlot(value) {
 			continue
@@ -837,11 +842,16 @@ func (a *analyzer) checkResourceCleanupEffects(environment resourceEnvironment, 
 				continue
 			}
 		}
+		if i, found := firstByType[value.typ]; found {
+			if compareDeclaration(value, values[i]) < 0 {
+				values[i] = value
+			}
+			continue
+		}
+		firstByType[value.typ] = len(values)
 		values = append(values, value)
 	}
-	slices.SortFunc(values, func(left, right *symbol) int {
-		return compareSpan(span(left.source, left.declaration), span(right.source, right.declaration))
-	})
+	slices.SortFunc(values, compareDeclaration)
 	seen := make(map[*symbol]struct{})
 	checkedTypes := make(map[hir.Type]struct{})
 	for _, value := range values {
