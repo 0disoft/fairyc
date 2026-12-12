@@ -33,6 +33,8 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc fmt --check --workspace",
 		"fairyc build [--release] [--locked]",
 		"fairyc abi-diff <baseline.json> <candidate.json>",
+		"fairyc ffi-wrap <module> [--check <header>]",
+		"fairyc ownership-diff <baseline-directory> <candidate-directory>",
 		"fairyc verify-library <bundle.zip> [--expected-sha256 <hex>]",
 		"fairyc review-bundle export <trust.json>",
 		"fairyc review-bundle replay <trust.json>",

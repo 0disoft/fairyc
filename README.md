@@ -93,6 +93,8 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc new <name> --uid <uid> [--template <console\|win32>]` | Create a new console or Win32 desktop starter package |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
+| `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |
+| `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
 | `fairyc migrate --plan` | Preview the language 21 migration |
 | `fairyc build [--release] [--locked]` | Compile a native executable under `build/` |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Build and run a temporary native binary with stdin and exit code forwarded |

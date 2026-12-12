@@ -30,7 +30,7 @@ pub resource Database {
 }
 
 @effects(filesystem)
-resource Statement {
+pub resource Statement {
     ptr mut void handle;
 
     cleanup {
@@ -50,13 +50,19 @@ pub fn Result<Database, i32> open(i32 scenario) {
     return .ok(db);
 }
 
-// The statement stays in this scope, inside the borrow of the database.
+@depends_on(db)
 @effects(filesystem)
-pub fn Result<i32, i32> query(ref Database db, i32 scenario) {
+pub fn Result<Statement, i32> prepare(ref Database db, i32 scenario) {
     var ptr mut void raw = null;
     let i32 status = unsafe { demo_prepare(db.handle, scenario, ref mut raw as ptr mut ptr mut void) };
     let Statement statement = Statement { .handle = raw };
     if (status != 0 || statement.handle == null) { return .err(20); }
+    return .ok(statement);
+}
+
+@effects(filesystem)
+pub fn Result<i32, i32> query(ref Database db, i32 scenario) {
+    let Statement statement = prepare(db, scenario)?;
     if (scenario == 5) { return .err(40); }
     var i32 value = 0;
     let i32 step = unsafe { demo_step(statement.handle, ref mut value as ptr mut i32) };

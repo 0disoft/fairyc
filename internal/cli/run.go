@@ -69,6 +69,15 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		}
 		return runReleaseVersion(stdout, stderr)
 	}
+	if args[0] == "ownership-diff" || args[0] == "ffi-wrap" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		if args[0] == "ffi-wrap" {
+			return runFFIWrap(ctx, args[1:], sourceRoot, stdout, stderr)
+		}
+		return runOwnershipDiff(ctx, args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "lock" || args[0] == "migrate" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)

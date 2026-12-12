@@ -46,7 +46,7 @@ type Snapshot struct {
 }
 
 // Capture checks the root-reachable workspace using the existing read-only compiler
-// entry. Only the root package's ordinary v5 interface is compared, not its dependencies.
+// entry. Only the root package's ordinary v6 interface is compared, not its dependencies.
 func Capture(ctx context.Context, root string) Snapshot {
 	result := Snapshot{State: Unknown, Issues: []Issue{}}
 	fail := func(reason string, err error) Snapshot {

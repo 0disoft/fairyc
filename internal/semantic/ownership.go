@@ -87,7 +87,9 @@ func (a *analyzer) publishOrigins(pkg *hir.Package) {
 	for _, m := range pkg.Modules {
 		for i := range m.Functions {
 			f := &m.Functions[i]
-			f.BorrowOrigin = origins[f.Symbol]
+			if origin, ok := origins[f.Symbol]; ok {
+				f.BorrowOrigin = origin
+			}
 		}
 	}
 }

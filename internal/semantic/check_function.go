@@ -9,7 +9,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 	functionSymbol := c.analyzer.functions[c.function]
 	inlineRequested := false
 	for _, attribute := range c.function.Attributes {
-		if attribute.Name == "returns_borrow" {
+		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" {
 			continue
 		}
 		if attribute.Name == "inline" {
@@ -87,6 +87,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 		})
 		c.addType(parameterSpan, symbol.typ)
 	}
+	c.dependentResult(&result, functionSymbol)
 	if c.function.Body == nil {
 		c.analyzer.addUnsupported(c.module.file.Path, c.function.Span, "function without a body")
 		return result

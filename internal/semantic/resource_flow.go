@@ -24,6 +24,7 @@ type dropEffectRequirement struct {
 }
 
 type resourceValueState struct {
+	parent      *symbol
 	state       ResourceState
 	declaration hir.Span
 	move        *hir.Span
@@ -135,6 +136,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		switch {
 		case statement.Binding != nil:
 			binding := statement.Binding
+			parent := a.dependentBinding(module, binding, environment)
 			if index+1 < len(block.Statements) && block.Statements[index+1].Binding != nil {
 				a.indexAdoption(binding, block.Statements[index+1].Binding)
 			}
@@ -148,7 +150,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 				continue
 			}
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
-				environment[value] = resourceValueState{
+				environment[value] = resourceValueState{parent: parent,
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
 				}
@@ -234,6 +236,7 @@ func (a *analyzer) resourceFor(module *moduleScope, loop *ast.ForLoop, environme
 }
 
 func (a *analyzer) resourceAssignment(module *moduleScope, statement *ast.Statement, environment resourceEnvironment) {
+	a.checkDependentWrite(statement.Target, environment)
 	if indexedAssignmentTarget(statement.Target) {
 		a.resourceExpression(module, statement.Target, environment, resourceRead)
 		a.resourceExpression(module, statement.Expression, environment, resourceRead)
@@ -283,6 +286,9 @@ func (a *analyzer) resourceExpression(module *moduleScope, expression *ast.Expre
 			reachable = a.resourceExpression(module, expression.Children[0], environment, mode)
 		}
 	case syntax.KindPrefix:
+		if expression.Text == "&mut" && len(expression.Children) == 1 {
+			a.checkDependentWrite(expression.Children[0], environment)
+		}
 		childMode := resourceRead
 		if expression.Text != "&" && expression.Text != "&mut" && expression.Text != "*" {
 			childMode = mode
@@ -382,6 +388,11 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 	if state.state != ResourceLive || mode == resourceRead {
 		return
 	}
+	if state.parent != nil {
+		a.addUnsupported(value.source, expression.Span, "dependent resource "+value.name+" cannot escape its cleanup scope; pass a shared reference")
+		return
+	}
+	a.protectParent(value, expression, environment)
 	move := use
 	state.state = ResourceDead
 	state.move = &move
@@ -403,8 +414,15 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			mode := resourceRead
 			if len(callee.function.Parameters) > 0 {
 				parameter := &callee.function.Parameters[0]
-				if value := a.parameter[parameter]; value != nil && a.isResource(value.typ) {
-					mode = resourceMove
+				if value := a.parameter[parameter]; value != nil {
+					if len(a.dependentCalls) != 0 {
+						if _, mut, ok := hir.BorrowElement(value.typ); ok && mut {
+							a.checkDependentWrite(field.Children[0], environment)
+						}
+					}
+					if a.isResource(value.typ) {
+						mode = resourceMove
+					}
 				}
 			}
 			if !a.resourceExpression(module, field.Children[0], environment, mode) {
@@ -412,6 +430,9 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			}
 			a.retainResourcePending(a.expressionTypes[field.Children[0]], mode)
 		}
+	}
+	if callee != nil && callee.parentSlot != 0 && !a.dependentCalls[expression] {
+		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let and propagate a fallible acquisition with ?")
 	}
 	var ownership []string
 	if callee != nil && callee.ownership != "" && callee.ownership != "unchecked" {
@@ -750,6 +771,7 @@ func (a *analyzer) isResource(value hir.Type) bool {
 func (a *analyzer) beginResourceEffects(caller, exempt *symbol) {
 	a.resourceCaller = caller
 	a.adoption = nil
+	a.dependentCalls = nil
 	a.adopted = nil
 	a.resourceCleanupExempt = exempt
 	if exempt != nil {

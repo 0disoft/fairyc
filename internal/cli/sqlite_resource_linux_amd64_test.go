@@ -134,3 +134,14 @@ func TestMajorNativeLockHeader(t *testing.T) {
 		t.Fatal("mismatch published image")
 	}
 }
+
+func TestDependentSQLiteStatement(t *testing.T) {
+	root := sqliteFixture(t)
+	src := string(readSourceFixture(t, root, "src/main.fy"))
+	src = strings.Replace(src, "let i32 value = sqlite::query(ref db, scenario)?;", "let statement = sqlite::prepare(ref db, scenario)?; sqlite::close(db); return .ok(42);", 1)
+	src = src[:strings.Index(src, "    if (scenario == 6)")] + "}\n" + src[strings.Index(src, "@effects(console, filesystem)"):]
+	writeWorkspaceFile(t, root, "src/main.fy", src)
+	if code, _, diag := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics || !strings.Contains(diag, "statement depends on it") {
+		t.Fatalf("%d %s", code, diag)
+	}
+}

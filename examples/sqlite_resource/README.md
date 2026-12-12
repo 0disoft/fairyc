@@ -28,8 +28,12 @@ has not been verified.
 [sqlite.fy](src/sqlite.fy) wraps an opaque handle in a `Database` before
 checking the open status. SQLite can return a handle on error. The owner
 closes every non-null handle when leaving scope. The `query` function
-borrows the database and keeps a private `Statement` in that scope. It
-returns an integer, so the statement cannot escape through the result.
+borrows the database and calls `prepare(db, scenario)?`. The public
+`prepare` factory declares `@depends_on(db)`. Its `Statement` stays in
+the caller's scope, including when a step fails. Try binding
+`let statement = sqlite::prepare(ref db, scenario)?;` before
+`sqlite::close(db);` in `run_case`. The compiler rejects the close
+even if the statement has no later reads.
 
 [main.fy](src/main.fy) propagates errors with `?`. Calling `close(db)`
 consumes the database. Its cleanup runs before control returns to the
@@ -62,3 +66,21 @@ first one in `run_case`. Run `fairyc check`. The compiler reports `E1101`
 at the second call and points to the binding and first move. A query using
 `ref db` after the close is also rejected. Restore the source and lock
 before running the locked example again.
+
+## Check the C ownership helpers
+
+Run this separate C11 probe on Ubuntu from the example directory.
+The generated header wraps the adapter's existing C symbols.
+
+```sh
+mkdir -p build
+fairyc ffi-wrap sqlite > build/handles.h
+fairyc ffi-wrap sqlite --check build/handles.h
+gcc -std=c11 -Wall -Wextra -Werror -Ibuild native/wrapper_probe.c native/sqlite_adapter.c -lsqlite3 -o build/wrapper-probe
+./build/wrapper-probe
+```
+
+The probe deliberately requests a premature close. The adapter refuses
+it and the wrapper leaves the database handle intact. Finalization after
+a failed step clears the statement handle even on a nonzero status. The
+probe exits zero when these checks and the final close succeed.

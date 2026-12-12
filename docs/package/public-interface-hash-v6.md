@@ -7,6 +7,8 @@ length-prefixed strings in order, empty when inapplicable.
 1. Borrow origin is `Param(n)`, `RegionParam(n)`, `Static` or `none`, followed
    by `/mutable=true|false/subview=true|false`. The index is zero-based. Distinct sources from separate return sites are joined with `|` in summary order, with repeated static origins collapsed.
    A tagged result that never produces its borrow has origin `none`.
+   For a dependent resource factory, this slot instead holds `DependsOn(n)`
+   as specified in [ADR 0578](../adr/0578-dependent-resources-and-ownership-review.md).
 2. Foreign ownership is `unchecked` or comma-separated modes in declaration
    order with a final result slot. Non-pointer slots are empty. The mode
    spelling omits the source prefix `ffi_`.
