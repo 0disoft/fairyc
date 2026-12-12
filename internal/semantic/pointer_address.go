@@ -12,7 +12,7 @@ func addressBuiltin(name string) bool {
 
 func addressSelector(e *ast.Expression) bool {
 	return e != nil && e.Kind == syntax.KindSpecialize && len(e.Children) == 1 && e.Children[0] != nil &&
-		e.Children[0].Kind == syntax.KindPath && (e.Children[0].Text == "ptr_from_addr" || e.Children[0].Text == "ptr_cast")
+		e.Children[0].Kind == syntax.KindPath && (hir.TypedMemoryBuiltin(e.Children[0].Text) || e.Children[0].Text == "ptr_from_addr" || e.Children[0].Text == "ptr_cast")
 }
 
 func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Expression, name string, expected hir.Type) hir.Type {

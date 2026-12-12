@@ -1,13 +1,35 @@
 package interpreter
 
 import (
+	"math/bits"
+
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
 func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
-	if _, _, safe := hir.MemorySignature(op.Operator); !safe {
+	if _, _, safe := hir.TypedMemorySignature(op.Operator, op.OwnerType); !safe {
 		return capabilityErrorKind("raw-address", "%s requires a native backend", op.Operator)
+	}
+	if op.Operator == "byte_swap" {
+		value, err := evaluateOne(locals, op.Operands)
+		if err != nil {
+			return err
+		}
+		if value.kind == valueI32 && value.typ == hir.ParseType("") {
+			value.typ = hir.TypeI32
+		}
+		if !mir.ValidMemory(op, []hir.Type{value.typ}) {
+			return capabilityError("invalid byte swap")
+		}
+		switch value.typ {
+		case hir.TypeI32, hir.TypeU32:
+			value.scalar = uint64(bits.ReverseBytes32(uint32(value.scalar)))
+		case hir.TypeI64, hir.TypeUSize:
+			value.scalar = bits.ReverseBytes64(value.scalar)
+		}
+		locals[op.DestinationLocal] = value
+		return nil
 	}
 	dst, src, err := evaluateTwo(locals, op.Operands)
 	if err != nil {
@@ -17,6 +39,31 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 		return capabilityError("invalid byte slice operation")
 	}
 	n := dst.view().length
+	if op.Operator == "bytes::read_u32_le" || op.Operator == "bytes::read_u32_be" {
+		offset := src.u64()
+		variant, payload := "err", src
+		if offset <= n && n-offset >= 4 {
+			var value uint32
+			for i := uint64(0); i < 4; i++ {
+				b, err := dst.byteAt(offset + i)
+				if err != nil {
+					return err
+				}
+				shift := i
+				if op.Operator == "bytes::read_u32_be" {
+					shift = 3 - i
+				}
+				value |= uint32(b) << (8 * shift)
+			}
+			variant, payload = "ok", runtimeValue{kind: valueU32, scalar: uint64(value), typ: hir.TypeU32}
+		}
+		result, err := r.resultValue(variant, payload)
+		if err != nil {
+			return err
+		}
+		locals[op.DestinationLocal] = result
+		return nil
+	}
 	copying := op.Operator == "mem::copy"
 	if copying {
 		if src.kind != valueView || src.view() == nil {

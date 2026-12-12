@@ -20,10 +20,17 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 	if !mir.ValidMemory(op, types) {
 		return fmt.Errorf("invalid memory intrinsic")
 	}
+	if op.Operator == "bytes::read_u32_le" || op.Operator == "bytes::read_u32_be" {
+		_, _, feature, ok := e.resultCSpec(op.Type)
+		if !ok {
+			return fmt.Errorf("missing byte read result type")
+		}
+		e.features[feature] = struct{}{}
+	}
 	return nil
 }
 
-func emitMemory(out *strings.Builder, op mir.Operation) error {
+func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
 	var args [3]string
 	for i, v := range op.Operands {
 		s, err := cOperand(v)
@@ -35,6 +42,43 @@ func emitMemory(out *strings.Builder, op mir.Operation) error {
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
 	switch op.Operator {
+	case "read_unaligned":
+		fmt.Fprintf(out, "    if (!%s) abort();\n    memcpy(&%s, %s, sizeof(%s));\n", a, dst, a, dst)
+		return nil
+	case "write_unaligned", "byte_swap":
+		typ, err := e.analysis.cValueType(op.OwnerType)
+		if err != nil {
+			return err
+		}
+		if op.Operator == "write_unaligned" {
+			fmt.Fprintf(out, "    { %s value = %s; if (!%s) abort(); memcpy(%s, &value, sizeof(value)); }\n", typ, b, a, a)
+		} else {
+			fmt.Fprintf(out, "    { %s value = %s; unsigned char bytes[sizeof(value)];\n", typ, a)
+			out.WriteString("      for (uintptr_t i = 0; i < sizeof(value); ++i) bytes[i] = ((const unsigned char *)&value)[sizeof(value)-1-i];\n")
+			fmt.Fprintf(out, "      memcpy(&%s, bytes, sizeof(value)); }\n", dst)
+		}
+		return nil
+	case "bytes::read_u32_le", "bytes::read_u32_be":
+		tag, ok := e.analysis.taggedByType[op.Type]
+		if !ok {
+			return fmt.Errorf("missing byte read tag")
+		}
+		fmt.Fprintf(out, "    { uintptr_t offset = %s, length = (%s).length;\n", b, a)
+		fmt.Fprintf(out, "      if (offset > length || length - offset < 4) %s = (fy_tagged_%d){ .tag = FY_RESULT_ERR, .p_1 = offset };\n", dst, tag)
+		fmt.Fprintf(out, "      else { const uint8_t *p = (%s).data + offset;\n", a)
+		fmt.Fprintf(out, "        %s = (fy_tagged_%d){ .tag = FY_RESULT_OK, .p_0 = ", dst, tag)
+		for i := 0; i < 4; i++ {
+			if i != 0 {
+				out.WriteString(" | ")
+			}
+			j := i
+			if op.Operator == "bytes::read_u32_be" {
+				j = 3 - i
+			}
+			fmt.Fprintf(out, "((uint32_t)p[%d] << %d)", j, 8*i)
+		}
+		out.WriteString(" }; } }\n")
+		return nil
 	case "mem::copy":
 		fmt.Fprintf(out, "    %s = (%s).length < (%s).length ? (%s).length : (%s).length;\n", dst, a, b, a, b)
 		fmt.Fprintf(out, "    if (%s) memmove((%s).data, (%s).data, %s);\n", dst, a, b, dst)

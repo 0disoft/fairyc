@@ -6,11 +6,11 @@ import (
 )
 
 func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
-	params, result, safe := hir.MemorySignature(e.Operator)
+	params, result, safe := hir.TypedMemorySignature(e.Operator, e.TargetType)
 	if params == nil || len(params) != len(e.Children) || result != e.Type || (!safe && e.UnsafeScope == nil) {
 		return Operand{}, fmt.Errorf("invalid memory intrinsic")
 	}
-	op := Operation{Kind: OperationMemory, Operator: e.Operator, Symbol: hir.NoSymbol, Span: e.Span, DestinationLocal: NoLocal, Type: result}
+	op := Operation{Kind: OperationMemory, OwnerType: e.TargetType, Operator: e.Operator, Symbol: hir.NoSymbol, Span: e.Span, DestinationLocal: NoLocal, Type: result}
 	for i := range e.Children {
 		child := &e.Children[i]
 		arg, err := l.lowerExpression(child)
@@ -33,8 +33,8 @@ func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
 }
 
 func ValidMemory(op Operation, types []hir.Type) bool {
-	params, result, safe := hir.MemorySignature(op.Operator)
-	if op.Kind != OperationMemory || op.OwnerType != hir.ParseType("") || op.IndexType != hir.ParseType("") ||
+	params, result, safe := hir.TypedMemorySignature(op.Operator, op.OwnerType)
+	if op.Kind != OperationMemory || op.IndexType != hir.ParseType("") ||
 		op.Field != "" || len(op.Fields) != 0 || op.Destination != "" || op.ProjectionEntity != "" || op.DropFlagEntity != "" ||
 		op.Variant != "" || op.MovePayload || op.FlagClearedFirst || len(op.TrapCategories) != 0 || op.SourceForm != "" || op.ExitKind != "" ||
 		params == nil || len(params) != len(op.Operands) || len(types) != len(params) || op.Type != result || op.Symbol != hir.NoSymbol ||

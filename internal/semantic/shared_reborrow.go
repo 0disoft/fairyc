@@ -151,7 +151,7 @@ func (f *borrowFlowAnalyzer) checkCallReferenceArgument(call *ast.Expression, in
 	callee := f.analyzer.callableForCall(call)
 	var paramType hir.Type
 	if callee == nil && len(call.Children) > 0 && call.Children[0] != nil {
-		params, _, safe := hir.MemorySignature(call.Children[0].Text)
+		params, _, safe := hir.MemorySignature(memoryName(call.Children[0].Text, f.module))
 		if !safe || index >= len(params) {
 			return
 		}

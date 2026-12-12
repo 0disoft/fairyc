@@ -1,14 +1,28 @@
 package semantic
 
 import (
+	"strings"
+
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 func memoryBuiltin(name string, module *moduleScope) bool {
-	params, _, safe := hir.MemorySignature(name)
-	return params != nil && (!safe || module.imports["mem"] == nil && module.functions[name] == nil)
+	if hir.TypedMemoryBuiltin(name) {
+		return true
+	}
+	normalized := memoryName(name, module)
+	params, _, safe := hir.MemorySignature(normalized)
+	if !safe {
+		return params != nil
+	}
+	if module.functions[name] != nil {
+		return false
+	}
+	prefix, member, _ := strings.Cut(name, "::")
+	imported := module.imports[prefix]
+	return imported == nil || (imported.file.Module.Path == "std::bytes" && strings.HasPrefix(normalized, "bytes::") && imported.item(member) == nil)
 }
 
 func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, name string) hir.Type {
@@ -67,16 +81,7 @@ func (c *typeChecker) checkMemoryRanges(e *ast.Expression, name string, origins 
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "memory range exceeds known storage")
 			return
 		}
-		if o.owner != nil {
-			if !hir.CheckedArithmeticType(o.owner.typ) {
-				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "memory operation requires integer storage")
-				return
-			}
-			if c.analyzer.rawAccesses == nil {
-				c.analyzer.rawAccesses = make(map[*ast.Expression]rawAccess)
-			}
-			c.analyzer.rawAccesses[e.Children[i+1]] = rawAccess{owner: o.owner, write: i == 0 && name != "mem_compare"}
-		}
+		c.recordMemoryAccess(e.Children[i+1], o, i == 0 && name != "mem_compare")
 	}
 	a, b := origins[0], origins[1]
 	if name == "mem_copy" && a.owner != nil && a.owner == b.owner && a.knownOffset && b.knownOffset {
@@ -88,4 +93,81 @@ func (c *typeChecker) checkMemoryRanges(e *ast.Expression, name string, origins 
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "mem_copy ranges overlap; use mem_move")
 		}
 	}
+}
+
+func memoryName(name string, m *moduleScope) string {
+	prefix, member, ok := strings.Cut(name, "::")
+	if ok && (member == "read_u32_le" || member == "read_u32_be") {
+		if imported := m.imports[prefix]; imported != nil && imported.file.Module.Path == "std::bytes" {
+			return "bytes::" + member
+		}
+	}
+	return name
+}
+
+func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression, name string) hir.Type {
+	count := 2
+	if name == "write_unaligned" {
+		count++
+	}
+	if len(e.Children) != count || len(e.TypeArguments) != 0 {
+		c.analyzer.addDiagnostic("E1010", result.Span)
+		return hir.TypeInvalid
+	}
+	result.Kind, result.Operator = hir.ExpressionMemory, name
+	var scalar hir.Type
+	if selector := e.Children[0]; addressSelector(selector) {
+		if len(selector.TypeArguments) != 1 {
+			c.analyzer.addDiagnostic("E1010", result.Span)
+			return hir.TypeInvalid
+		}
+		scalar = c.canonicalType(selector.TypeArguments[0])
+	} else if name == "byte_swap" {
+		value, t := c.checkExpression(e.Children[1], hir.TypeInvalid)
+		result.Children = appendExpression(result.Children, value)
+		scalar = t
+	}
+	params, typ, safe := hir.TypedMemorySignature(name, scalar)
+	if params == nil {
+		c.analyzer.addUnsupported(c.module.file.Path, e.Span, name+" requires an integer scalar type")
+		return hir.TypeInvalid
+	}
+	result.TargetType = scalar
+	if !safe {
+		c.requireRawScope(e, result)
+	}
+	for i := len(result.Children); i < len(params); i++ {
+		arg := e.Children[i+1]
+		child, actual := c.checkExpression(arg, params[i])
+		result.Children = appendExpression(result.Children, child)
+		if params[i] != hir.TypeInvalid {
+			c.requireType("E1006", child.Span, actual, params[i], result.Span)
+			continue
+		}
+		if !hir.MemoryArgument(name, i, params[i], actual) {
+			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" requires a byte pointer with appropriate permissions")
+			return hir.TypeInvalid
+		}
+		origin := c.analyzer.rawInitializer(arg)
+		if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < rawScalarBytes(scalar) {
+			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "unaligned access exceeds known storage")
+			return hir.TypeInvalid
+		}
+		c.recordMemoryAccess(arg, origin, name == "write_unaligned")
+	}
+	return typ
+}
+
+func (c *typeChecker) recordMemoryAccess(arg *ast.Expression, o rawOrigin, write bool) {
+	if o.owner == nil {
+		return
+	}
+	if !hir.CheckedArithmeticType(o.owner.typ) {
+		c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "memory operation requires integer storage")
+		return
+	}
+	if c.analyzer.rawAccesses == nil {
+		c.analyzer.rawAccesses = make(map[*ast.Expression]rawAccess)
+	}
+	c.analyzer.rawAccesses[arg] = rawAccess{owner: o.owner, write: write}
 }

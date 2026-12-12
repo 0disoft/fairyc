@@ -15,7 +15,11 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 	}
 	calleeExpression := expression.Children[0]
 	if addressSelector(calleeExpression) && c.analyzer.resolved[calleeExpression.Children[0]] == nil {
-		return c.checkAddressBuiltin(expression, result, calleeExpression.Children[0].Text, expected)
+		name := calleeExpression.Children[0].Text
+		if hir.TypedMemoryBuiltin(name) {
+			return c.checkTypedMemory(expression, result, name)
+		}
+		return c.checkAddressBuiltin(expression, result, name, expected)
 	}
 	if !c.checkInlineCallPath(calleeExpression) {
 		return hir.TypeInvalid
@@ -30,7 +34,11 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 	}
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
 		if memoryBuiltin(calleeExpression.Text, c.module) && c.analyzer.resolved[calleeExpression] == nil {
-			return c.checkMemory(expression, result, calleeExpression.Text)
+			name := calleeExpression.Text
+			if hir.TypedMemoryBuiltin(name) {
+				return c.checkTypedMemory(expression, result, name)
+			}
+			return c.checkMemory(expression, result, memoryName(name, c.module))
 		}
 		if addressBuiltin(calleeExpression.Text) && c.analyzer.resolved[calleeExpression] == nil {
 			return c.checkAddressBuiltin(expression, result, calleeExpression.Text, expected)

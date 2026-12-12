@@ -14,7 +14,7 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !ValidMemory(operation, types) {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid memory intrinsic"})
 		}
-		if _, _, safe := hir.MemorySignature(operation.Operator); safe {
+		if _, _, safe := hir.TypedMemorySignature(operation.Operator, operation.OwnerType); safe {
 			if operation.DestinationLocal >= 0 {
 				state.live[hir.SymbolID(operation.DestinationLocal)] = true
 			}

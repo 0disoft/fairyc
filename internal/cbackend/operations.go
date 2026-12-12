@@ -35,7 +35,7 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		}
 		fmt.Fprintf(output, "    fy_l_%d = %s;\n", operation.DestinationLocal, value)
 	case mir.OperationMemory:
-		return emitMemory(output, operation)
+		return e.emitMemory(output, operation)
 	case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress:
 		return e.emitPointerAddress(output, operation)
 	case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
