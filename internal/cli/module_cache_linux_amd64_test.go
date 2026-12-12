@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
 )
 
 func TestLockedModuleReuse(t *testing.T) {
@@ -75,16 +77,61 @@ func TestLockedSpecializationReuse(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, src)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer; pub fn T value<T>(T x){return x;}")
 	prepareNativeProfile(t, root)
+	// Identify the body requested by the original client independently
+	// of the cache counters and the ordering of reported specializations.
+	sourceIDs := func() map[string]bool {
+		t.Helper()
+		w, _, err := loadWorkspaceWithLock(root, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked, err := workspacecompiler.Check(w)
+		if err != nil || !checked.Verified {
+			t.Fatalf("uncached check: %v %+v", err, checked.Semantic.Diagnostics)
+		}
+		ids := map[string]bool{}
+		for _, origin := range checked.GenericProvenance.Specializations() {
+			ids[string(origin.Specialization)] = true
+		}
+		return ids
+	}
+	original := sourceIDs()
+	if len(original) != 1 {
+		t.Fatalf("expected only i32, got %v", original)
+	}
 	if code, _, diag := runForTest([]string{"check", "--locked", "--cache"}, root); code != 0 {
 		t.Fatal(diag)
 	}
 	writeWorkspaceFile(t, root, "src/main.fy", strings.Replace(src, "return", "let bool b=answer::value<bool>(true); return", 1))
 	prepareNativeProfile(t, root)
+	expanded := sourceIDs()
+	if len(expanded) != 2 {
+		t.Fatalf("expected i32 and bool, got %v", expanded)
+	}
+	for id := range original {
+		if !expanded[id] {
+			t.Fatalf("adding bool changed i32 identity: %v -> %v", original, expanded)
+		}
+	}
 	for _, want := range []string{"partial-hit", "all-hit"} {
 		code, _, diag := runForTest([]string{"build", "--locked", "--cache", "--explain-cache"}, root)
 		var report cacheExplanation
 		if code != 0 || json.Unmarshal([]byte(diag), &report) != nil || report.MIR != want || report.Packages == nil || len(report.Packages.Specializations) != 2 || report.Packages.SpecializationsLowered+report.Packages.SpecializationsReused != 2 || want == "partial-hit" && report.Packages.SpecializationsReused != 1 {
 			t.Fatal(code, diag)
+		}
+		expectedReused := 0
+		for id := range expanded {
+			action := "lowered"
+			if original[id] || want == "all-hit" {
+				action = "reused"
+				expectedReused++
+			}
+			if got := report.Packages.Specializations[id]; got != action {
+				t.Fatalf("%s: specialization %s got %q, want %q", want, id, got, action)
+			}
+		}
+		if report.Packages.SpecializationsReused != expectedReused || report.Packages.SpecializationsLowered != len(expanded)-expectedReused {
+			t.Fatalf("%s: counts disagree with specialization identities: %+v", want, report.Packages)
 		}
 		image := filepath.Join(root, "build", "app")
 		if err := exec.Command(image).Run(); err != nil {
