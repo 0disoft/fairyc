@@ -27,11 +27,15 @@ func spanContains(container, nested hir.Span) bool {
 		container.StartByte <= nested.StartByte && container.EndByte >= nested.EndByte
 }
 
-func (l *functionLowerer) emitCleanup(live map[hir.SymbolID]bool) []CleanupAction {
+func (l *functionLowerer) emitCleanupDeclaredWithin(live map[hir.SymbolID]bool, scope hir.Span) []CleanupAction {
+	return l.emitDrops(live, &scope)
+}
+
+func (l *functionLowerer) emitDrops(live map[hir.SymbolID]bool, scope *hir.Span) []CleanupAction {
 	actions := make([]CleanupAction, 0)
 	for index := len(l.result.Resources) - 1; index >= 0; index-- {
 		resource := l.result.Resources[index]
-		if !live[resource.Symbol] {
+		if !live[resource.Symbol] || (scope != nil && !spanContains(*scope, resource.Binding)) {
 			continue
 		}
 		l.appendOperation(Operation{Kind: OperationDrop, Span: resource.Binding, Symbol: resource.Symbol, FlagClearedFirst: true})
@@ -41,52 +45,30 @@ func (l *functionLowerer) emitCleanup(live map[hir.SymbolID]bool) []CleanupActio
 	return actions
 }
 
-func (l *functionLowerer) emitCleanupDeclaredWithin(live map[hir.SymbolID]bool, scope hir.Span) []CleanupAction {
+func (l *functionLowerer) emitRegionResets(live map[hir.SymbolID]bool, retainedDepth int, exit hir.Span, exitKind string) []CleanupAction {
 	actions := make([]CleanupAction, 0)
-	for index := len(l.result.Resources) - 1; index >= 0; index-- {
-		resource := l.result.Resources[index]
-		if !sameSpanSource(resource.Binding, scope) || resource.Binding.StartByte < scope.StartByte || resource.Binding.EndByte > scope.EndByte || !live[resource.Symbol] {
-			continue
-		}
-		l.appendOperation(Operation{Kind: OperationDrop, Span: resource.Binding, Symbol: resource.Symbol, FlagClearedFirst: true})
-		live[resource.Symbol] = false
-		actions = append(actions, CleanupAction{Kind: "drop", Binding: resource.Binding})
+	for index := len(l.regionStack) - 1; index >= retainedDepth; index-- {
+		region := l.regionStack[index]
+		cleanup := l.emitCleanupDeclaredWithin(live, region.span)
+		actions = append(actions, cleanup...)
+		l.appendOperation(Operation{Kind: OperationRegionReset, Span: region.span, Symbol: region.symbol, DestinationLocal: NoLocal, ExitKind: exitKind})
+		actions = append(actions, CleanupAction{Kind: "region-reset", Binding: region.span})
+		fact := &l.result.RegionScopes[region.factIndex]
+		fact.EarlyResets = append(fact.EarlyResets, RegionResetFact{
+			Exit: exit, ExitKind: exitKind, CleanupBeforeReset: cleanup, Reset: region.span,
+		})
 	}
 	return actions
 }
 
 func (l *functionLowerer) emitFunctionExitCleanup(live map[hir.SymbolID]bool, exit hir.Span, exitKind string) []CleanupAction {
-	actions := make([]CleanupAction, 0)
-	for index := len(l.regionStack) - 1; index >= 0; index-- {
-		region := l.regionStack[index]
-		cleanup := l.emitCleanupDeclaredWithin(live, region.span)
-		actions = append(actions, cleanup...)
-		l.appendOperation(Operation{Kind: OperationRegionReset, Span: region.span, Symbol: region.symbol, DestinationLocal: NoLocal, ExitKind: exitKind})
-		actions = append(actions, CleanupAction{Kind: "region-reset", Binding: region.span})
-		fact := &l.result.RegionScopes[region.factIndex]
-		fact.EarlyResets = append(fact.EarlyResets, RegionResetFact{
-			Exit: exit, ExitKind: exitKind, CleanupBeforeReset: cleanup, Reset: region.span,
-		})
-	}
-	actions = append(actions, l.emitCleanup(live)...)
-	return actions
+	actions := l.emitRegionResets(live, 0, exit, exitKind)
+	return append(actions, l.emitDrops(live, nil)...)
 }
 
 func (l *functionLowerer) emitLoopControlCleanup(live map[hir.SymbolID]bool, loop activeLoop, exit hir.Span, exitKind string) []CleanupAction {
-	actions := make([]CleanupAction, 0)
-	for index := len(l.regionStack) - 1; index >= loop.regionDepth; index-- {
-		region := l.regionStack[index]
-		cleanup := l.emitCleanupDeclaredWithin(live, region.span)
-		actions = append(actions, cleanup...)
-		l.appendOperation(Operation{Kind: OperationRegionReset, Span: region.span, Symbol: region.symbol, DestinationLocal: NoLocal, ExitKind: exitKind})
-		actions = append(actions, CleanupAction{Kind: "region-reset", Binding: region.span})
-		fact := &l.result.RegionScopes[region.factIndex]
-		fact.EarlyResets = append(fact.EarlyResets, RegionResetFact{
-			Exit: exit, ExitKind: exitKind, CleanupBeforeReset: cleanup, Reset: region.span,
-		})
-	}
-	actions = append(actions, l.emitCleanupDeclaredWithin(live, loop.body)...)
-	return actions
+	actions := l.emitRegionResets(live, loop.regionDepth, exit, exitKind)
+	return append(actions, l.emitCleanupDeclaredWithin(live, loop.body)...)
 }
 
 func cleanupContainsDrop(actions []CleanupAction) bool {
