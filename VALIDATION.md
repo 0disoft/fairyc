@@ -815,3 +815,9 @@ tracing child processes to check the breakpoint, caller lines and output.
 Run `go test -count=1 ./internal/cli ./internal/cdriver -run '^TestFinal'`
 with GCC and GNU ld. Inspect the [development build comparison](docs/benchmarks/build-edit-baseline.md#locked-development-builds-of-file-search)
 on the same host. Keep Windows acceptance separate.
+
+## Incremental development builds
+
+Run `go test -count=1 ./internal/cbackend ./internal/cdriver ./internal/workspacecompiler ./internal/cli -run '^Test(Development.*|IncrementalPartitionRuntime|PersistentSelectivePublication|SmallBuildCachePolicy)$'`
+on Linux AMD64 with GCC. Run the [module comparison](docs/benchmarks/build-edit-baseline.md#development-builds-across-modules)
+to verify executable behavior after both body and interface changes.

@@ -167,6 +167,8 @@ def main():
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--development-file-search", action="store_true",
                           help="compare locked development builds of the file search example with timings")
+    scenario.add_argument("--development-multi-module", action="store_true",
+                          help="compare locked development builds across 12 modules with timings")
     scenario.add_argument("--partition-growth", action="store_true",
                           help="grow one function by 24 operations and collect --timings from both compilers")
     scenario.add_argument("--brownie-snapshot", type=Path, help="only measure a clean Brownie C 5ed5d651 export")
@@ -182,6 +184,9 @@ def main():
     workloads = (("file_search", file_search), ("multi_module", multi_module))
     if options.development_file_search:
         workloads = (("file_search", file_search),)
+    if options.development_multi_module:
+        workloads = (("multi_module", multi_module),)
+    development = options.development_file_search or options.development_multi_module
     if options.partition_growth:
         workloads = (("multi_module", partial(multi_module, extra_steps=24)),)
     if options.brownie_snapshot:
@@ -195,8 +200,8 @@ def main():
                     root = Path(directory) / f"{name}-{label}-{sample}"
                     samples[label].extend(measure(
                         root, binary, label, workload, sample, name != "multi_module",
-                        baseline_timings=options.partition_growth or options.development_file_search,
-                        development=options.development_file_search,
+                        baseline_timings=options.partition_growth or development,
+                        development=development,
                     ))
             if "baseline" in samples and [row["stdout_sha256"] for row in samples["baseline"]] != [
                 row["stdout_sha256"] for row in samples["candidate"]

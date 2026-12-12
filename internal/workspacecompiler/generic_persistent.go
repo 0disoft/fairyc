@@ -15,7 +15,7 @@ import (
 )
 
 func (session *GenericSession) checkGenericPersistent(ctx context.Context, analysis compiler.GenericAnalysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, owners []hir.PackageID, keys map[hir.PackageID]packagecache.GenericKey, report Report, capabilities admission.Capabilities) (Result, error) {
-	lookupOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.keys.skipIncomplete, &report)
+	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.keys.skipIncomplete, &report)
 	if err != nil {
 		return Result{}, err
 	}
@@ -75,7 +75,7 @@ func (session *GenericSession) checkGenericPersistent(ctx context.Context, analy
 	report.Lowered = true
 	batch := session.stableCache.BeginBatch()
 	defer batch.Close()
-	err = session.artifacts.visit(ctx, compiled.MIR, identities, coordinates, func(artifact packageartifact.Artifact) error {
+	err = session.artifacts.visit(ctx, compiled.MIR, identities, coordinates, publishOwners, func(artifact packageartifact.Artifact) error {
 		key, found := keys[artifact.PackageID]
 		if !found {
 			return fmt.Errorf("generic persistent artifact has no current key")

@@ -313,7 +313,7 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 	if err := verifyClosureValueSource(ctx, analysis.Semantic.HIR, compiled.MIR); err != nil {
 		return Result{}, err
 	}
-	err = visitOrdinaryArtifacts(ctx, compiled.MIR, identities, coordinates, owners, func(artifact packageartifact.Artifact) error {
+	err = packageartifact.VisitSelectedContext(ctx, compiled.MIR, identities, coordinates, owners, func(artifact packageartifact.Artifact) error {
 		packageID := artifact.PackageID
 		if err := session.cache.Put(keys[packageID], interfaces[packageID], artifact); err != nil {
 			if errors.Is(err, packageartifact.ErrProcessArtifactTooLarge) || errors.Is(err, packagecache.ErrRecordTooLarge) {
@@ -348,7 +348,7 @@ func (session *Session) PersistentStats() (packageartifact.StableCacheStats, err
 }
 
 func (session *Session) checkPersistent(ctx context.Context, analysis compiler.Analysis, identities map[hir.PackageID]packagegraph.InstanceID, coordinates map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, bodies map[hir.PackageID]contractstatemir.StateBodyHash, owners []hir.PackageID, keys map[hir.PackageID]packagecache.Key, report Report) (Result, error) {
-	lookupOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete, &report)
+	lookupOwners, publishOwners, err := persistentLookupOwners(ctx, owners, keys, session.stableCache.MayContain, session.skipIncomplete, &report)
 	if err != nil {
 		return Result{}, err
 	}
@@ -431,7 +431,10 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	batch := session.stableCache.BeginBatch()
 	defer batch.Close() // Early errors/cancellation still collect published generations.
-	err = visitOrdinaryArtifacts(ctx, compiled.MIR, identities, coordinates, owners, func(artifact packageartifact.Artifact) error {
+	if publishOwners != nil {
+		owners = publishOwners
+	}
+	err = packageartifact.VisitSelectedContext(ctx, compiled.MIR, identities, coordinates, owners, func(artifact packageartifact.Artifact) error {
 		packageID := artifact.PackageID
 		stateBody, found := stateBodies[packageID]
 		if !found || stateBody.Hash != bodies[packageID] {

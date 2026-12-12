@@ -142,3 +142,42 @@ func generatedContextDigest(snapshot, source string) ([32]byte, bool) {
 	prefix = strings.Replace(prefix, "\n# 1 "+quoted+"\n# 1 \"fy_bootstrap.h\" 1\n", "\n# 1 \"fy_bootstrap.h\" 1\n", 1)
 	return sourceDigest(prefix), true
 }
+
+// All generated bodies must include only fy_bootstrap.h. Under that
+// restriction one header dependency report covers every body. Probe the
+// independent runtime separately, and let the linker name its own inputs.
+type partitionEvidence struct {
+	done      chan struct{}
+	verbose   string
+	generated map[string]bool
+}
+
+func (c *FinalBuild) startPartitionEvidence(ctx context.Context, dir string, parts CPartitions, cache *linuxPartitionCache, objects []string) *partitionEvidence {
+	if !generatedPartitionHeader(parts.Header) {
+		return nil
+	}
+	for _, body := range parts.Sources {
+		if !generatedPartitionBody(body) {
+			return nil
+		}
+	}
+	runtime := "part_" + strconv.Itoa(len(parts.Sources)) + ".c"
+	e := &partitionEvidence{done: make(chan struct{}), generated: map[string]bool{"part_0.c": true, "fy_bootstrap.h": true, runtime: true}}
+	for _, object := range objects {
+		e.generated[object] = true
+	}
+	go func() {
+		defer close(e.done)
+		first := compilerArguments(LowProfile, nil)
+		for _, input := range []struct{ source, report string }{{"part_0.c", "unit.d"}, {runtime, "runtime.d"}} {
+			args := append(slices.Clone(first), "-M", "-MT", "fairy", "-v", input.source)
+			data, trace, err := capturePreprocessing(ctx, c.gcc, cache.environment, dir, args)
+			if err != nil || !strings.HasPrefix(trace, "Using built-in specs.\n") || os.WriteFile(filepath.Join(dir, input.report), []byte(data), 0600) != nil {
+				return
+			}
+			e.verbose = trace
+		}
+		c.probe(ctx)
+	}()
+	return e
+}

@@ -54,10 +54,13 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		partitionBytes = cbackend.DefaultPartitionBytes
 		privateFunctions = options.linux.PrivateFunctions
 	}
+	incremental := policy.build != nil && options.profile == cdriver.LowProfile && options.targetID == target.X8664LinuxGNU && policy.debugSources == nil && options.linux == nil
 	var build cbackend.BuildUnit
 	var err error
 	if partitionBytes != 0 {
 		build, err = cbackend.EmitPrivateApplicationBuild(ctx, program, entry, profile, sdkStorage, partitionBytes, privateFunctions)
+	} else if incremental {
+		build, err = cbackend.EmitDevelopmentBuild(ctx, program, entry, profile, sdkStorage)
 	} else {
 		build, err = emitNativeBuildUnitContext(ctx, program, entry, profile, sdkStorage)
 	}
@@ -92,6 +95,7 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 	buildOptions := nativeBuildOptions(build, options.profile, support, policy.runTrapReceipt)
 	if buildOptions.Partitions != nil {
 		buildOptions.Partitions.SourceDebug = policy.debugSources != nil
+		buildOptions.Partitions.Incremental = incremental
 	}
 	buildOptions.Control = options.control
 	buildOptions.Windows = options.windows

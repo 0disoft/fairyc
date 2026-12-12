@@ -15,7 +15,6 @@ import (
 const (
 	windowsPartitionStoreName = "native-windows-partitions-v1"
 	minCachedWindowsUnitBytes = 64 << 10
-	maxCachedWindowsUnits     = 128
 )
 
 type windowsPartitionCache struct {
@@ -35,7 +34,7 @@ type windowsPartitionObject struct {
 }
 
 func newWindowsPartitionCache(tc WindowsHostToolchain, profile Profile, directory, header string, units []string, timeout time.Duration) *windowsPartitionCache {
-	if profile != OptimizedProfile || len(units) > maxCachedWindowsUnits {
+	if profile != OptimizedProfile || len(units) > maxCachedPartitions {
 		return nil
 	}
 	large := false
@@ -65,9 +64,7 @@ func newWindowsPartitionCache(tc WindowsHostToolchain, profile Profile, director
 	for index, digest := range components {
 		copy(compiler[index*32:], digest[:])
 	}
-	limits := runtimeObjectLimits()
-	limits.MaxEntries = maxCachedWindowsUnits
-	store, err := openNativeObjectStore(windowsPartitionStoreName, limits)
+	store, err := openPartitionStore(windowsPartitionStoreName)
 	if err != nil {
 		return nil
 	}
@@ -107,10 +104,7 @@ func (cache *windowsPartitionCache) materialize(ctx context.Context, source wind
 		observeNativeObject(ctx, "partition", "snapshot_unavailable")
 		return windowsPartitionObject{}, false, nil
 	}
-	var inputs [64]byte
-	copy(inputs[:32], cache.headerHash[:])
-	digest := sourceDigest(source.Contents)
-	copy(inputs[32:], digest[:])
+	inputs := partitionInputs(cache.headerHash, source.Contents)
 	identity.Source = sha256.Sum256(inputs[:])
 	identity.Preprocessed = sourceDigest(snapshot)
 	key := identity.cacheKey("fairyc.native-windows-partition-object/1")

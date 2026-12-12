@@ -66,7 +66,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 	var probeDone chan struct{}
 	if final != nil {
 		probeDone = make(chan struct{})
-		go final.probe(ctx, probeDone)
+		go func(recorder *FinalBuild) { defer close(probeDone); recorder.probe(ctx) }(final)
 		defer func() { <-probeDone }()
 		args = append(args, "-v", "-MD", "-MT", "fairy", "-MF", "runtime.d")
 	}
@@ -128,7 +128,7 @@ func buildLinuxRuntimeCachedControlled(toolchain Toolchain, profile Profile, uni
 				err = runNativeGNUCommand(ctx, "compile/link", commandTimeout, toolchain.Path, instrumented...)
 				if err == nil {
 					<-probeDone
-					final.capture(directory, verbose)
+					final.capture(directory, verbose, nil)
 				} else if !buildInterrupted(err) {
 					// Older linkers may lack --dependency-file.
 					final = nil

@@ -50,6 +50,7 @@ func (report nativeBuildTimingsReport) write(stderr io.Writer, started time.Time
 
 // Wall times for the stable CLI, separate from overlapping native tool work.
 type buildPhases struct {
+	MIRPolicy string `json:"mir_policy,omitempty"`
 	Workspace int64  `json:"workspace_ns"`
 	Verify    int64  `json:"verification_ns"`
 	Frontend  int64  `json:"frontend_ns"`

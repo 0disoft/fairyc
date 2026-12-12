@@ -85,6 +85,24 @@ func canonicalRuntimeEnvironment(environment []string) []string {
 	return result
 }
 
+// Partition stores share admission limits and input encoding. Keep tool flags,
+// snapshot verification and cache domains specific to each native driver.
+const maxCachedPartitions = 128
+
+func openPartitionStore(name string) (*packagecache.DiskStore, error) {
+	limits := runtimeObjectLimits()
+	limits.MaxEntries = maxCachedPartitions
+	return openNativeObjectStore(name, limits)
+}
+
+func partitionInputs(header [32]byte, source string) [64]byte {
+	var inputs [64]byte
+	copy(inputs[:32], header[:])
+	digest := sourceDigest(source)
+	copy(inputs[32:], digest[:])
+	return inputs
+}
+
 func openRuntimeObjectStore() (*packagecache.DiskStore, error) {
 	return openNativeObjectStore("native-runtime-v1", runtimeObjectLimits())
 }

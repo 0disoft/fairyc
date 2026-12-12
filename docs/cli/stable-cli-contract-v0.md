@@ -148,7 +148,9 @@ with `build --debug` on Linux AMD64. The flag preserves the development
 profile and existing output schemas.
 
 On Linux AMD64 the Go CLI can [reuse a verified executable](../adr/0574-linux-final-build-reuse.md)
-for unchanged GCC development builds. The workspace lock rules still apply.
+for unchanged GCC development builds, including eligible
+[partitioned programs](../adr/0575-incremental-development-partitions.md).
+The workspace lock rules still apply.
 
 The Go CLI's optional `build --timings` report uses the separately versioned
 stderr format documented in the [command contract](command-contract.md).

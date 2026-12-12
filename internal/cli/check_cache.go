@@ -76,3 +76,26 @@ func checkCacheOverlapsSources(workspace workspaceloader.Workspace) bool {
 	}
 	return false
 }
+
+// Once final-image reuse has missed, small single-package edits seldom
+// amortize creating a second cache. Honor existing check cache sessions.
+func preferDirectCheck(w workspaceloader.Workspace) bool {
+	const maxBytes = 128 << 10
+	size := 0
+	for _, pkg := range w.Packages {
+		if pkg.SourceKind == workspaceloader.SourceKindSDK {
+			continue
+		}
+		if pkg.Path != "." {
+			return false
+		}
+		for _, file := range pkg.Sources {
+			size += len(file.Bytes)
+			if size > maxBytes {
+				return false
+			}
+		}
+	}
+	_, err := os.Lstat(filepath.Join(w.Root, checkCachePath))
+	return os.IsNotExist(err)
+}

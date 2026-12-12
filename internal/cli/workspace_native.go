@@ -507,6 +507,13 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		if state.hit {
 			return nativeBuildPlan{}, hit, ExitSuccess
 		}
+		if policy.reuseCheckedMIR {
+			state.phases.MIRPolicy = "persistent"
+			if state.cache != nil && preferDirectCheck(workspace) {
+				policy.reuseCheckedMIR = false
+				state.phases.MIRPolicy = "direct_small_workspace"
+			}
+		}
 		started = time.Now()
 	}
 	lowered, code := lowerFromSnapshot(workspace, lockState, lockHash, policy, native.Platform+" workspace C-emission", stderr)
@@ -534,7 +541,7 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
 	if state := policy.build; state != nil {
 		state.phases.Emission = time.Since(started).Nanoseconds()
-		if options.linux == nil && plan.options.Partitions == nil {
+		if options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
 			plan.options.Control.Final = state.cache
 		} else {
 			state.phases.Artifact = "ineligible"

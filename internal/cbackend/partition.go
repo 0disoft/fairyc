@@ -22,25 +22,37 @@ type BuildUnit struct {
 const DefaultPartitionBytes = 2 << 20
 
 func EmitBuild(program mir.Program, entry string, profile Profile, storageTransfers bool) (BuildUnit, error) {
-	return emitBuild(context.Background(), program, entry, profile, storageTransfers, DefaultPartitionBytes, false, nil)
+	return emitBuild(context.Background(), program, entry, profile, storageTransfers, DefaultPartitionBytes, partitionPolicy{})
 }
 
 func EmitBuildContext(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, partitionBytes int) (BuildUnit, error) {
-	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, false, nil)
+	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, partitionPolicy{})
 }
 
 // EmitPrivateApplicationBuild generates a shared header for project C and
 // keeps the verified Fairy functions it uses.
 func EmitPrivateApplicationBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, partitionBytes int, names []string) (BuildUnit, error) {
-	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, true, names)
+	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, partitionPolicy{application: true, privateFunctions: names})
 }
 
-func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int, application bool, privateFunctions []string) (BuildUnit, error) {
+// EmitDevelopmentBuild preserves the single-unit cutoff, but isolates edits
+// in large generated Linux builds. Application C owns a separate header contract.
+func EmitDevelopmentBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool) (BuildUnit, error) {
+	return emitBuild(ctx, program, entry, profile, storageTransfers, DefaultPartitionBytes, partitionPolicy{incremental: profile.Target == target.X8664LinuxGNU && profile.DebugSources == nil})
+}
+
+type partitionPolicy struct {
+	application      bool
+	privateFunctions []string
+	incremental      bool
+}
+
+func emitBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool, budget int, policy partitionPolicy) (BuildUnit, error) {
 	if budget <= 0 || budget > 2<<20 {
 		return BuildUnit{}, fmt.Errorf("invalid C partition budget")
 	}
 	plan, err := prepareEmission(ctx, program, profile, emissionRequest{
-		entry: entry, storageTransfers: storageTransfers, additionalRoots: privateFunctions,
+		entry: entry, storageTransfers: storageTransfers, additionalRoots: policy.privateFunctions,
 	})
 	if err != nil {
 		return BuildUnit{}, err
@@ -67,7 +79,7 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	}
 	// Debug builds use the partition driver even for small programs so
 	// generated sources get uniform DWARF flags and bypass native caches.
-	if total <= budget && !application && profile.DebugSources == nil {
+	if total <= budget && !policy.application && profile.DebugSources == nil {
 		e.partitioned = false
 		unit, err := e.emitUnitFromBodies(bodies)
 		return BuildUnit{Unit: unit}, err
@@ -85,9 +97,21 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 			return BuildUnit{}, err
 		}
 	}
+	var prototypes []string
+	if policy.incremental && len(inlineBodies) == 0 {
+		prototypes = make([]string, len(plan.functions))
+	}
 	for index := range plan.functions {
-		if err := e.emitPrototype(&header, index); err != nil {
+		var prototype strings.Builder
+		dst := &header
+		if prototypes != nil {
+			dst = &prototype
+		}
+		if err := e.emitPrototype(dst, index); err != nil {
 			return BuildUnit{}, err
+		}
+		if prototypes != nil {
+			prototypes[index] = prototype.String()
 		}
 	}
 	for _, index := range e.callbackTargets() {
@@ -120,13 +144,19 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	for _, body := range inlineBodies {
 		header.WriteString(body)
 	}
-	if len(privateFunctions) != 0 {
-		e.emitPrivateApplicationBindings(&header, entry, privateFunctions)
+	if len(policy.privateFunctions) != 0 {
+		e.emitPrivateApplicationBindings(&header, entry, policy.privateFunctions)
 	}
 	header.WriteString("#endif\n")
 	const include = "#include \"fy_bootstrap.h\"\n"
 	stableBodies := profile.Target == target.X8664LinuxGNU && budget == DefaultPartitionBytes
-	sources := appendPartitionGroups(nil, sourceBodies, include, budget, stableBodies)
+	var sources []string
+	if policy.incremental {
+		sources = developmentGroups(plan.functions, bodies, include)
+	}
+	if len(sources) == 0 {
+		sources = appendPartitionGroups(nil, sourceBodies, include, budget, stableBodies)
+	}
 	sources = appendPartitionGroups(sources, literals, include, budget, false)
 	var entrySource strings.Builder
 	e.emitClosureAdapters(&entrySource)
@@ -137,6 +167,19 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 		return BuildUnit{}, err
 	}
 	sources = append(sources, include+entrySource.String())
+	if prototypes != nil {
+		var names []string
+		if len(plan.structTypes) == 0 && len(plan.foreignFunctions) == 0 {
+			names = stableFunctionNames(plan.functions)
+		}
+		for i, source := range sources {
+			source = localPrototypes(source, include, prototypes)
+			if names != nil {
+				source = stableTokens(source, names)
+			}
+			sources[i] = source
+		}
+	}
 	unit, err := e.unitMetadata("")
 	if err := ctx.Err(); err != nil {
 		return BuildUnit{}, err

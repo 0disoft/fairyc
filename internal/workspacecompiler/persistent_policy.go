@@ -50,26 +50,26 @@ func readPersistentLookups[T any](ctx context.Context, owners []hir.PackageID, r
 	return results, nil
 }
 
-// If any directory is absent, none of the remaining artifact bodies can be
-// used. Opening and verifying each of them would only duplicate the compiler's
-// work below. Existing directories are hints and never count as cache hits.
-func persistentLookupOwners[K any](ctx context.Context, owners []hir.PackageID, keys map[hir.PackageID]K, mayContain func(K) bool, skipIncomplete bool, report *Report) ([]hir.PackageID, error) {
+// A directory probe can suppress redundant publication, never authorize
+// execution of cached MIR. An incomplete set still lowers the current program
+// and only prepares replacement records for definitely missing owners.
+func persistentLookupOwners[K any](ctx context.Context, owners []hir.PackageID, keys map[hir.PackageID]K, mayContain func(K) bool, skipIncomplete bool, report *Report) (lookup, publish []hir.PackageID, err error) {
 	if !skipIncomplete || len(owners) < 2 {
-		return owners, nil
+		return owners, nil, nil
 	}
-	missing := 0
+	var missing []hir.PackageID
 	for _, id := range owners {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !mayContain(keys[id]) {
-			missing++
+			missing = append(missing, id)
 		}
 	}
-	if missing == 0 {
-		return owners, nil
+	if len(missing) == 0 {
+		return owners, nil, nil
 	}
-	report.Misses = missing
-	report.Uninspected = len(owners) - missing
-	return nil, nil
+	report.Misses = len(missing)
+	report.Uninspected = len(owners) - len(missing)
+	return nil, missing, nil
 }

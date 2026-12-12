@@ -238,3 +238,18 @@ For eligible candidates inspect the unchanged rows for `build.artifact`
 equal to `hit` and empty tool steps. Record the separate 1 MiB generated
 workload using `fairyc-bench` for the unlocked case. Keep packaging size
 and runtime throughput separate from build wall time.
+
+## Development builds across modules
+
+```sh
+python3 -B tools/measure-native-rebuild.py --development-multi-module \
+  --baseline /path/to/previous/fairyc --candidate /path/to/new/fairyc --samples 3
+```
+
+This locked development comparison runs 12 provider modules and an entry
+module. Each sample starts with isolated caches, verifies the executable
+after each build and alternates compiler order. Compare wall-clock medians
+and the individual `steps.compile.calls` counts. Check both `partition`
+and `partition_snapshot` depending on GCC eligibility. A final hit has
+empty tool steps. Keep cold, unchanged, private edit and public API edit
+observations separate.

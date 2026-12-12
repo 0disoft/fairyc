@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	maxCachedLinuxPartitions = 128
 	// The shared probe runs before the parallel compiles. Small builds keep
 	// their direct per-partition lookups to avoid adding serial work.
 	minGeneratedSnapshotPartitions = 4
@@ -32,16 +31,14 @@ type linuxPartitionCache struct {
 }
 
 func newLinuxPartitionCache(ctx context.Context, toolchain Toolchain, profile Profile, flags []string, directory, header string, generatedCount int, generatedOnly bool) *linuxPartitionCache {
-	if generatedCount > maxCachedLinuxPartitions {
+	if generatedCount > maxCachedPartitions {
 		return nil
 	}
 	compiler, err := readArtifact(toolchain.Path)
 	if err != nil {
 		return nil
 	}
-	limits := runtimeObjectLimits()
-	limits.MaxEntries = maxCachedLinuxPartitions
-	store, err := openNativeObjectStore("native-linux-partitions-v2", limits)
+	store, err := openPartitionStore("native-linux-partitions-v2")
 	if err != nil {
 		return nil
 	}
@@ -70,15 +67,17 @@ func (cache *linuxPartitionCache) close() {
 
 // materialize returns the observed generation only for a reused object. A
 // failed snapshot or cache operation allows the ordinary C path to proceed.
-func (cache *linuxPartitionCache) materialize(ctx context.Context, directory, part, source, object string) (available bool, reused packagecache.Record, snapshotHit bool) {
+func (cache *linuxPartitionCache) materialize(ctx context.Context, directory, part, source, object string, runtimeUnit bool) (available bool, reused packagecache.Record, snapshotHit bool) {
 	identity := cache.identity
-	var inputs [64]byte
-	copy(inputs[:32], cache.header[:])
-	sourceHash := sourceDigest(source)
-	copy(inputs[32:], sourceHash[:])
+	inputs := partitionInputs(cache.header, source)
 	identity.Source = sha256.Sum256(inputs[:])
+	lane, domain := "partition", "fairyc.native-linux-partition-object/2"
+	if runtimeUnit {
+		lane, domain = "runtime", "fairyc.native-linux-partition-runtime/1"
+		identity.Source = sourceDigest(source)
+	}
 	objectPath := filepath.Join(directory, object)
-	if cache.context != ([32]byte{}) && generatedPartitionBody(source) {
+	if !runtimeUnit && cache.context != ([32]byte{}) && generatedPartitionBody(source) {
 		shortcut := identity
 		// The body may expand a source-location macro. Bind the exact relative
 		// filename as well as the bytes and the observed shared context.
@@ -104,13 +103,13 @@ func (cache *linuxPartitionCache) materialize(ctx context.Context, directory, pa
 	preprocessed, err := preprocessRuntimeContext(ctx, identity.CompilerPath, cache.environment, directory,
 		append(slices.Clone(cache.preprocess), part))
 	if err != nil {
-		observeNativeObject(ctx, "partition", "snapshot_unavailable")
+		observeNativeObject(ctx, lane, "snapshot_unavailable")
 		return false, packagecache.Record{}, false
 	}
 	identity.Preprocessed = sourceDigest(preprocessed)
-	key := identity.cacheKey("fairyc.native-linux-partition-object/2")
+	key := identity.cacheKey(domain)
 	record, reason := restoreNativeObject(cache.store, key, objectPath, validateLinuxRuntimeObject)
-	observeNativeObject(ctx, "partition", reason)
+	observeNativeObject(ctx, lane, reason)
 	if reason == "hit" {
 		return true, record, false
 	}

@@ -253,7 +253,7 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 		return Result{Compiler: compiled, Cache: report}, nil
 	}
 	report.Lowered = true
-	err = session.artifacts.visit(ctx, compiled.MIR, identities, coordinates, func(artifact packageartifact.Artifact) error {
+	err = session.artifacts.visit(ctx, compiled.MIR, identities, coordinates, nil, func(artifact packageartifact.Artifact) error {
 		key, found := keys[artifact.PackageID]
 		if !found {
 			return fmt.Errorf("generic artifact has no current cache key")

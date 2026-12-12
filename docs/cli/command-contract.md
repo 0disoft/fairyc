@@ -1251,6 +1251,9 @@ that may overlap native work on misses. `build.artifact` reports `hit`,
 `lock_updated`, `invalid_object` or a bypass such as `ineligible`,
 `toolchain_bypass`, `identity_unavailable` or `store_unavailable`.
 On a hit the native step and object maps are empty.
+When `--locked --cache` reaches the frontend, `build.mir_policy` reports
+`persistent` or `direct_small_workspace`. This describes the chosen check
+policy, not the number of verified cache hits.
 
 If preparation, the native build, or publication fails, `--timings` appends
 one JSON line with the same schema after the regular stderr diagnostics. It
@@ -1324,9 +1327,16 @@ two-entry generated-unit cache in [ADR 0486](../adr/0486-bounded-windows-generat
 verified package MIR from `build/fairyc-check-cache-v1`, the same bounded cache as
 `check --locked --cache`. A missing or unusable entry uses normal compilation. The option can
 populate the cache and preserves the lock, output format, exit codes and artifact publication
-rules. For eligible Linux AMD64 GCC development builds, both plain and
+rules. An eligible Linux development build with a single local package
+of at most 128 KiB and no existing check cache can check directly without
+creating a persistent MIR cache. An existing check cache remains eligible.
+
+For eligible Linux AMD64 GCC development builds, both plain and
 locked builds can [reuse the published executable](../adr/0574-linux-final-build-reuse.md)
-after workspace and lock validation. A hit skips semantic compilation,
+after workspace and lock validation. This includes [generated partitions](../adr/0575-incremental-development-partitions.md)
+with verified common header, runtime and link inputs. On edits, unaffected
+objects can be reused while the executable is linked again.
+A final executable hit skips semantic compilation,
 C emission, native commands and publication. Remove the executable to force
 a rebuild. On a miss the regular compilation path applies. The OS user cache is separate from workspace outputs and may be written with
 `--locked`. Failure of native object caching falls back to ordinary object compilation.

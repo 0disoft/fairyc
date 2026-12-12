@@ -21,6 +21,7 @@ import (
 // CPartitions is compiler-owned structured C, never an arbitrary input filename
 // list. Only fixed ASCII names are materialized in an exclusive temp directory.
 type CPartitions struct {
+	Incremental bool
 	SourceDebug bool
 	Header      string
 	Sources     []string
@@ -105,12 +106,25 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	} else if verified == nil && !arm64 {
 		cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, generatedCount, application == nil)
 	}
+	cacheCount := generatedCount
+	// Runtime support has no dependency on the private declarations.
+	// Its exact preprocessed snapshot has its own cache domain.
+	if parts.Incremental && application == nil && profile == LowProfile && generatedCount < maxCachedPartitions {
+		cacheCount++
+	}
 	var reused []packagecache.Record
 	var snapshotHits []bool
 	if cache != nil {
 		defer cache.close()
-		reused = make([]packagecache.Record, generatedCount)
-		snapshotHits = make([]bool, generatedCount)
+		reused = make([]packagecache.Record, cacheCount)
+		snapshotHits = make([]bool, cacheCount)
+	}
+	var evidence *partitionEvidence
+	if cache != nil && parts.Incremental && application == nil && profile == LowProfile && control.Final != nil && control.Final.gcc == toolchain.Path {
+		evidence = control.Final.startPartitionEvidence(ctx, directory, parts, cache, objects)
+		if evidence != nil {
+			defer func() { <-evidence.done }()
+		}
 	}
 	stats.GOMAXPROCS = runtime.GOMAXPROCS(0)
 	stats.AvailableMemoryBytes = availableCompileMemory()
@@ -159,8 +173,8 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		return validateLinuxRuntimeObject(object)
 	}
 	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
-		if cache != nil && index < generatedCount {
-			available, record, snapshotHit := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index])
+		if cache != nil && index < cacheCount {
+			available, record, snapshotHit := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index], index == generatedCount)
 			if available {
 				reused[index] = record
 				snapshotHits[index] = snapshotHit
@@ -182,12 +196,14 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	for index, record := range reused {
 		if len(record.Artifacts) != 0 {
 			reusedIndexes = append(reusedIndexes, index)
+			if index < generatedCount {
+				stats.GeneratedObjectHits++
+			}
 			if snapshotHits[index] {
 				stats.GeneratedSnapshotHits++
 			}
 		}
 	}
-	stats.GeneratedObjectHits = len(reusedIndexes)
 	stats.GeneratedObjectCompiles = generatedCount - stats.GeneratedObjectHits
 	if err := write("objects.rsp", strings.Join(objects, "\n")+"\n"); err != nil {
 		return Artifact{}, err
@@ -201,7 +217,17 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		linkCtx, finishLink = context.WithTimeout(control.context(), buildTimeout(control.LinkTimeout, commandTimeout))
 		defer finishLink()
 	}
-	linkErr := runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, args...)
+	var linkErr error
+	if evidence != nil {
+		linkErr = runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, append(args, "-Wl,--dependency-file=link.d")...)
+		if linkErr == nil {
+			<-evidence.done
+			control.Final.capture(directory, evidence.verbose, evidence.generated)
+		}
+	}
+	if evidence == nil || linkErr != nil && !buildInterrupted(linkErr) {
+		linkErr = runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, args...)
+	}
 	if linkErr != nil && !buildInterrupted(linkErr) && ctx.Err() == nil && len(reusedIndexes) != 0 {
 		// A bounded cache recovery uses the ordinary source build, preserving
 		// its diagnostics even when an otherwise valid ELF object cannot link.
@@ -212,7 +238,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		if err != nil {
 			return Artifact{}, err
 		}
-		stats.GeneratedObjectCompiles += len(reusedIndexes)
+		stats.GeneratedObjectCompiles += stats.GeneratedObjectHits
 		linkErr = runNativePartitionCommand(linkCtx, "link", toolchain.Path, directory, nil, args...)
 		if linkErr == nil {
 			for _, index := range reusedIndexes {

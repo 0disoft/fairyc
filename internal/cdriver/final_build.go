@@ -151,8 +151,7 @@ func (c *FinalBuild) Remember(artifact NativeArtifact) {
 
 // Overlap the image hash and subtool probes with native compilation on
 // misses. The caller joins this work on every exit, including cancellation.
-func (c *FinalBuild) probe(ctx context.Context, done chan<- struct{}) {
-	defer close(done)
+func (c *FinalBuild) probe(ctx context.Context) {
 	defer startNativeStep(ctx, "identity")()
 	identity, err := buildidentity.Current()
 	if err != nil {
@@ -179,7 +178,7 @@ func (c *FinalBuild) probe(ctx context.Context, done chan<- struct{}) {
 
 // Observe the exact headers and linker inputs used by this invocation.
 // Fail closed on unknown report syntax, custom specs or unresolved subtools.
-func (c *FinalBuild) capture(dir, verbose string) {
+func (c *FinalBuild) capture(dir, verbose string, generated map[string]bool) {
 	if !strings.HasPrefix(verbose, "Using built-in specs.\n") {
 		return
 	}
@@ -232,6 +231,10 @@ func (c *FinalBuild) capture(dir, verbose string) {
 			return
 		}
 	}
+	linkTarget := filepath.Join(dir, "program")
+	if generated != nil {
+		linkTarget = "program"
+	}
 	for _, file := range []string{"runtime.d", "unit.d", "link.d"} {
 		data, err := nativeDependencyReport(filepath.Join(dir, file))
 		if err != nil {
@@ -239,12 +242,12 @@ func (c *FinalBuild) capture(dir, verbose string) {
 		}
 		line, _, _ := strings.Cut(strings.ReplaceAll(string(data), "\\\n", " "), "\n")
 		target, deps, ok := strings.Cut(line, ": ")
-		if !ok || (file != "link.d" && target != "fairy") || (file == "link.d" && target != filepath.Join(dir, "program")) {
+		if !ok || (file != "link.d" && target != "fairy") || (file == "link.d" && target != linkTarget) {
 			return
 		}
 		count := 0
 		for _, path := range strings.Fields(deps) {
-			if path == "runtime.c" || path == filepath.Join(dir, "unit.c") || path == filepath.Join(dir, "runtime.o") {
+			if generated[path] || path == "runtime.c" || path == filepath.Join(dir, "unit.c") || path == filepath.Join(dir, "runtime.o") {
 				continue
 			}
 			// The combined compile/link command removes its temporary

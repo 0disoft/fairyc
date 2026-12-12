@@ -124,3 +124,28 @@ fn i32 main(){return unsafe{probe()};}`)
 		}
 	}
 }
+
+func TestSmallBuildCachePolicy(t *testing.T) {
+	root := t.TempDir()
+	writeWorkspaceFile(t, root, "fairy.toml", workspaceSessionMemberManifest)
+	writeWorkspaceFile(t, root, "src/main.fy", "module main; fn i32 main(){return 0;}")
+	w, _, err := loadWorkspaceWithLock(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preferDirectCheck(w) {
+		t.Fatal("unexpected persistent cache setup for a tiny root")
+	}
+	if err := os.MkdirAll(filepath.Join(root, checkCachePath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if preferDirectCheck(w) {
+		t.Fatal("existing check cache ignored")
+	}
+	multi := t.TempDir()
+	writeNativeWorkspace(t, multi, true)
+	w, _, err = loadWorkspaceWithLock(multi, false)
+	if err != nil || preferDirectCheck(w) {
+		t.Fatalf("multi-package workspace should keep MIR reuse: %v", err)
+	}
+}

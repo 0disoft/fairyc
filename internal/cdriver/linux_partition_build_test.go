@@ -225,7 +225,7 @@ func TestLinuxGeneratedSnapshotRejectsChangedPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		available, _, shortcut := cache.materialize(ctx, directory, "part_0.c", source, "part_0.o")
+		available, _, shortcut := cache.materialize(ctx, directory, "part_0.c", source, "part_0.o", false)
 		if !available || shortcut {
 			t.Fatalf("changed prefix must use ordinary preprocessing: available=%t shortcut=%t", available, shortcut)
 		}
@@ -301,4 +301,40 @@ func BenchmarkLinuxGeneratedPartitionPreprocessing(b *testing.B) {
 			}
 		}
 	}
+}
+
+func TestIncrementalPartitionRuntime(t *testing.T) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("Linux AMD64")
+	}
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	cc, err := Resolve(target.X8664LinuxGNU, "gcc")
+	if err != nil {
+		t.Skip(err)
+	}
+	parts := CPartitions{Incremental: true, Header: "int helper(void);\nint extra(void);\n", Sources: []string{
+		generatedPartitionInclude + "int helper(void){return 41;}\n",
+		generatedPartitionInclude + "int main(void){return helper()+extra();}\n",
+	}}
+	build := func(extra, want, compiles int) {
+		t.Helper()
+		ctx, metrics := ObserveNativeBuild(t.Context())
+		artifact, err := buildLinuxPartitionsControlled(cc, LowProfile, parts, fmt.Sprintf("int extra(void){return %d;}\n", extra), nil, NativeBuildControl{Context: ctx})
+		if err != nil {
+			t.Fatal(err)
+		}
+		obs := metrics.Observations()
+		if obs.Steps["compile"].Calls != compiles {
+			t.Fatalf("wrong compile count: %+v", obs)
+		}
+		result, err := ExecuteLinuxTarget(artifact)
+		if err != nil || int(result.ExitCode) != want {
+			t.Fatalf("got %+v %v", result, err)
+		}
+	}
+	build(1, 42, 3)
+	build(1, 42, 0)
+	parts.Sources[0] = strings.Replace(parts.Sources[0], "41", "42", 1)
+	build(1, 43, 1)
+	build(2, 44, 1)
 }

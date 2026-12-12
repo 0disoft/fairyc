@@ -107,3 +107,40 @@ func TestPersistentIdentityFailureUsesCurrentAnalysis(t *testing.T) {
 	}
 	assertWorkspaceResult(t, workspace, result.Compiler, 42)
 }
+
+func TestPersistentSelectivePublication(t *testing.T) {
+	for _, fixture := range []struct{ name, answer, main string }{
+		{"ordinary", testAnswer42, testRootSource}, {"generic", genericAnswer, genericMain},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			root := writeCacheWorkspace(t, fixture.answer)
+			path := filepath.Join(root, "src", "main.fy")
+			writeFile(t, path, fixture.main)
+			configuration := genericPersistentConfiguration(t, t.TempDir())
+			configuration.Persistent.SkipIncompleteLookups = true
+			session, err := NewSourceSession(configuration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer session.Close()
+			check := func() Report {
+				t.Helper()
+				result, err := session.Check(loadCacheWorkspace(t, root))
+				if err != nil || !result.Compiler.Verified {
+					t.Fatalf("%+v %v", result.Cache, err)
+				}
+				return result.Cache
+			}
+			if r := check(); r.Stored != 2 {
+				t.Fatalf("cold: %+v", r)
+			}
+			writeFile(t, path, fixture.main+"\n")
+			if r := check(); !r.Lowered || r.Misses != 1 || r.Stored != 1 || r.Uninspected != 1 {
+				t.Fatalf("partial: %+v", r)
+			}
+			if r := check(); r.Hits != 2 || r.Lowered || r.Stored != 0 {
+				t.Fatalf("warm: %+v", r)
+			}
+		})
+	}
+}
