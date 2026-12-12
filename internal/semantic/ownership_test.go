@@ -84,3 +84,22 @@ func TestFFIPathObligations(t *testing.T) {
 		})
 	}
 }
+
+func TestFFIReceiverPropagation(t *testing.T) {
+	const prefix = `module main;
+ @ffi_owned(Result) unsafe extern C fn ptr mut void acquire();
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+ struct Box {i32 x;}
+ fn i32 Box::get(Box this){return this.x;}
+ fn Result<Box,i32> step(){return .err(1);}
+ fn Result<i32,i32> work(){
+ let ptr mut void raw=unsafe{acquire()};`
+	const receiver = "let i32 n=(step()?).get();"
+	const consume = "unsafe{release(raw);};"
+	const end = "return .ok(n);}"
+	bad := analyzeText(t, map[string]string{"main.fy": prefix + receiver + consume + end})
+	if len(bad.Unsupported) != 1 || !strings.Contains(bad.Unsupported[0].Feature, "owned FFI output raw requires adoption or consumption on every exit: missing") {
+		t.Fatalf("missing error edge: %v %v", bad.Diagnostics, bad.Unsupported)
+	}
+	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": prefix + consume + receiver + end}))
+}

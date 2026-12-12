@@ -172,6 +172,11 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			f.unknown = true
 			return s
 		}
+		// A method receiver is evaluated before the arguments and may
+		// propagate an error before a later transfer is reached.
+		if f.a.methodCalls[e] != nil && len(c[0].Children) == 1 {
+			s = f.expr(c[0].Children[0], s)
+		}
 		fn := f.a.resolved[c[0]]
 		consumes := 0
 		for i, arg := range c[1:] {
