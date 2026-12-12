@@ -1,5 +1,12 @@
 # Command Contract
 
+## Generic ownership review (Go CLI, language 21)
+
+`fairyc ownership-diff --templates <baseline-directory> <candidate-directory>`
+opts into v2. Both workspaces must check successfully and share the same
+root package identity. See [ADR 0584](../adr/0584-generic-reuse-and-contract-review.md)
+for comparison rules and persistent generic cache eligibility.
+
 ## C header checks (Go CLI, language 21)
 
 [ADR 0582](../adr/0582-ffi-contract-and-header-checks.md) defines

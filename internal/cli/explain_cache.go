@@ -19,15 +19,18 @@ type cacheExplanation struct {
 }
 
 type packageDecisions struct {
-	ModulesReused      int  `json:"modules_reused,omitempty"`
-	Total              int  `json:"total"`
-	Hits               int  `json:"hits"`
-	Misses             int  `json:"misses"`
-	Rejected           int  `json:"rejected"`
-	Uninspected        int  `json:"uninspected"`
-	Stored             int  `json:"stored"`
-	Lowered            bool `json:"lowered"`
-	ReassemblyFallback bool `json:"reassembly_fallback"`
+	Specializations        map[string]string `json:"specializations,omitempty"`
+	SpecializationsReused  int               `json:"specializations_reused,omitempty"`
+	SpecializationsLowered int               `json:"specializations_lowered,omitempty"`
+	ModulesReused          int               `json:"modules_reused,omitempty"`
+	Total                  int               `json:"total"`
+	Hits                   int               `json:"hits"`
+	Misses                 int               `json:"misses"`
+	Rejected               int               `json:"rejected"`
+	Uninspected            int               `json:"uninspected"`
+	Stored                 int               `json:"stored"`
+	Lowered                bool              `json:"lowered"`
+	ReassemblyFallback     bool              `json:"reassembly_fallback"`
 }
 
 // Report observations only. A key miss does not identify which input changed.
@@ -47,6 +50,7 @@ func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMe
 		p := s.packages
 		r.MIR = p.Outcome
 		r.Packages = &packageDecisions{
+			Specializations: p.Specializations, SpecializationsReused: p.SpecializationsReused, SpecializationsLowered: p.SpecializationsLowered,
 			ModulesReused: p.ModulesReused, Total: p.Packages, Hits: p.Hits, Misses: p.Misses, Rejected: p.Rejected,
 			Uninspected: p.Uninspected, Stored: p.Stored, Lowered: p.Lowered, ReassemblyFallback: p.ReassemblyFallback,
 		}

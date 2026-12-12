@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/ownership-diff-v2.schema.json",
+  "title": "Fairy C ownership diff with public function templates",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "changes"],
+  "properties": {
+    "schema": {"const": "fairyc.ownership-diff/v2"},
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["symbol", "field", "before", "after"],
+        "properties": {
+          "symbol": {"type": "string", "minLength": 1},
+          "field": {"enum": ["ffi-ownership", "borrow-origin", "template-signature", "template-borrow-origin"]},
+          "before": {"type": "string"},
+          "after": {"type": "string"}
+        }
+      }
+    }
+  }
+}

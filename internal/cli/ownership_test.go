@@ -79,3 +79,39 @@ func TestOwnershipDiffDependentOrigin(t *testing.T) {
 		t.Fatalf("%d %s %s", code, out, diag)
 	}
 }
+
+func TestOwnershipDiffTemplates(t *testing.T) {
+	before := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	after := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	const path = "libs/answer/src/answer.fy"
+	writeWorkspaceFile(t, before, path, workspaceSessionMemberSource+" @returns_borrow(a) pub fn ref T pick<T>(ref T a,ref T b){return a;}")
+	args := []string{"ownership-diff", "--templates", before, after}
+	for _, tc := range []struct{ decl, field string }{
+		{"@returns_borrow(x) pub fn ref U pick<U>(ref U x,ref U y){return x;}", ""},
+		{"@returns_borrow(y) pub fn ref U pick<U>(ref U x,ref U y){return y;}", "template-borrow-origin"},
+		{"@returns_borrow(x) pub fn ref U pick<U>(ref U x,U y){return x;}", "template-signature"},
+	} {
+		writeWorkspaceFile(t, after, path, workspaceSessionMemberSource+" "+tc.decl)
+		code, out, diag := runForTest(args, before)
+		var r struct {
+			Schema  string
+			Changes []interfacereview.OwnershipChange
+		}
+		if json.Unmarshal([]byte(out), &r) != nil || r.Schema != "fairyc.ownership-diff/v2" || diag != "" || (tc.field == "" && (code != 0 || len(r.Changes) != 0)) || (tc.field != "" && (code != 1 || len(r.Changes) != 1 || r.Changes[0].Field != tc.field)) {
+			t.Fatalf("%s: %d %s %s", tc.decl, code, out, diag)
+		}
+	}
+	if code, _, _ := runForTest([]string{"ownership-diff", before, after}, before); code != ExitPackageFailure {
+		t.Fatal("v1 silently accepted templates")
+	}
+	const provider = "module answer; pub fn T value<T>(T x){return x;}"
+	for _, root := range []string{before, after} {
+		writeWorkspaceFile(t, root, path, provider)
+	}
+	const client = "module main;import answer as answer;fn i32 main(){return answer::value<i32>(0);}"
+	writeWorkspaceFile(t, before, "src/main.fy", client)
+	writeWorkspaceFile(t, after, "src/main.fy", strings.Replace(client, "return", "let b=answer::value<bool>(false);return", 1))
+	if code, out, diag := runForTest(args, before); code != 0 || !strings.Contains(out, `"changes":[]`) {
+		t.Fatalf("client choices leaked into public diff: %d %s %s", code, out, diag)
+	}
+}

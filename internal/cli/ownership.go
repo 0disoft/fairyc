@@ -26,14 +26,21 @@ func ownershipPath(root, name string) string {
 }
 
 func runOwnershipDiff(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	capture := interfacereview.CaptureOwnership
+	schema := "fairyc.ownership-diff/v1"
+	if len(args) > 0 && args[0] == "--templates" {
+		capture = interfacereview.CaptureTemplateOwnership
+		schema = "fairyc.ownership-diff/v2"
+		args = args[1:]
+	}
 	if len(args) != 2 || args[0] == "" || args[1] == "" || strings.HasPrefix(args[0], "-") || strings.HasPrefix(args[1], "-") {
 		return invocationError(stderr, "ownership-diff requires two workspace directories")
 	}
-	before, err := interfacereview.CaptureOwnership(ctx, ownershipPath(root, args[0]))
+	before, err := capture(ctx, ownershipPath(root, args[0]))
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("baseline: %w", err))
 	}
-	after, err := interfacereview.CaptureOwnership(ctx, ownershipPath(root, args[1]))
+	after, err := capture(ctx, ownershipPath(root, args[1]))
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("candidate: %w", err))
 	}
@@ -44,7 +51,7 @@ func runOwnershipDiff(ctx context.Context, args []string, root string, out, stde
 	report := struct {
 		Schema  string                            `json:"schema"`
 		Changes []interfacereview.OwnershipChange `json:"changes"`
-	}{"fairyc.ownership-diff/v1", changes}
+	}{schema, changes}
 	if json.NewEncoder(out).Encode(report) != nil {
 		return outputError(stderr)
 	}

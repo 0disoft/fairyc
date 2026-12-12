@@ -3,6 +3,15 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Ownership comparison
+
+`ownership-diff` writes a JSON line to stdout. The default remains
+`fairyc.ownership-diff/v1`. The leading `--templates` flag selects
+[fairyc.ownership-diff/v2](../../spec/cli/ownership-diff-v2.schema.json).
+A missing template has an empty signature. Return origins are reported
+separately. Exit 0 means no changes, 1 means differences, 2 means invalid
+arguments and 7 means the inputs could not be compared.
+
 ## C header checks
 
 `ffi-check` prints `ffi-check ok: <module> (<count> declarations)` with a
@@ -29,6 +38,10 @@ invocations emit no report.
   can still require full lowering if reassembly fails. Optional
   `packages.modules_reused` counts modules reused within package misses,
   excluding modules already covered by whole package hits.
+  Optional `packages.specializations` maps concrete generic function IDs
+  to `reused` or `lowered` after verification. The corresponding counts
+  `specializations_reused` and `specializations_lowered` include whole
+  package reuse and omit zeros.
 - `objects` groups native cache counters by kind and result. `calls` counts
   observed tool steps, including combined `compile/link`. Missing counts are
   zero. The report omits paths, arguments, environment values and durations.

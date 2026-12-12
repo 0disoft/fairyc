@@ -97,6 +97,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) on Linux AMD64 GCC |
 | `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |
+| `fairyc ownership-diff --templates <before> <after>` | Compare [generic signatures and return origins](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
 | `fairyc migrate --plan` | Preview the language 21 migration |
 | `fairyc build [--release] [--locked]` | Compile a native executable under `build/` |

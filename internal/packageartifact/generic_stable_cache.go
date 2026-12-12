@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/packagegraph"
@@ -21,11 +22,13 @@ type genericStableEnvelope struct {
 	Key       string          `json:"key"`
 	Interface string          `json:"interface"`
 	MIR       json.RawMessage `json:"mir"`
+	Orders    [][]int         `json:"orders,omitempty"`
 }
 
 type GenericStableLookup struct {
 	Status   string
 	Artifact StableArtifact
+	orders   [][]int
 	Reason   string
 	discard  func() bool
 }
@@ -91,10 +94,10 @@ func stableDiskInterface(schema string, hash moduleinterface.GenericHash) module
 }
 
 func (cache *GenericStableCache) Put(key packagecache.GenericKey, hash moduleinterface.GenericHash, artifact Artifact) error {
-	return cache.put(key, hash, artifact, nil)
+	return cache.put(key, hash, artifact, nil, nil, nil)
 }
 
-func (cache *GenericStableCache) put(key packagecache.GenericKey, hash moduleinterface.GenericHash, artifact Artifact, publish func(packagecache.Record) error) error {
+func (cache *GenericStableCache) put(key packagecache.GenericKey, hash moduleinterface.GenericHash, artifact Artifact, publish func(packagecache.Record) error, live map[hir.SymbolID]*hir.Function, keys map[string]packagecache.Key) error {
 	if cache == nil || cache.store == nil {
 		return fmt.Errorf("generic stable cache is not initialized")
 	}
@@ -110,7 +113,11 @@ func (cache *GenericStableCache) put(key packagecache.GenericKey, hash moduleint
 		return err
 	}
 	schema := cache.schema()
-	encoded, err := json.Marshal(genericStableEnvelope{schema, key.String(), hash.String(), payload})
+	var orders [][]int
+	if live != nil {
+		orders = sourceOrders(artifact, live)
+	}
+	encoded, err := json.Marshal(genericStableEnvelope{schema, key.String(), hash.String(), payload, orders})
 	if err != nil {
 		return err
 	}
@@ -126,7 +133,38 @@ func (cache *GenericStableCache) put(key packagecache.GenericKey, hash moduleint
 	}); err != nil {
 		return fmt.Errorf("%w: %w", ErrStableCacheStore, err)
 	}
+	if len(keys) > 0 && len(orders) == len(stable.Functions) {
+		remaining := cache.maxArtifactBytes * 2
+		for i, body := range stable.Functions {
+			f := live[artifact.Functions[i].Body.Symbol]
+			address, ok := keys[f.Name]
+			if !ok {
+				continue
+			}
+			data, e := json.Marshal(moduleRecord{stable.Context, []StableBodyArtifact{body}, orders[i : i+1]})
+			if e != nil || uint64(len(data)) > remaining || uint64(len(data)) > cache.maxArtifactBytes {
+				break
+			}
+			remaining -= uint64(len(data))
+			if publish(packagecache.Record{Key: address, PublicInterface: stableDiskInterface(schema, hash), Artifacts: []packagecache.Artifact{{Kind: packagecache.ArtifactMIR, Data: data}}}) != nil {
+				break
+			}
+		}
+	}
 	return nil
+}
+
+func (cache *GenericStableCache) Specialization(ctx context.Context, key packagecache.Key, hash moduleinterface.GenericHash, owner hir.PackageID, name string) (PartialBodies, bool) {
+	if !cache.store.MayContain(key) {
+		return PartialBodies{}, false
+	}
+	hit, ok := readProjection(ctx, cache.store, cache.maxArtifactBytes, key, stableDiskInterface(cache.schema(), hash), owner, "")
+	hit.function = name
+	return hit, ok
+}
+
+func (lookup GenericStableLookup) Retain(owner hir.PackageID) PartialBodies {
+	return PartialBodies{discard: lookup.discard, owner: owner, descriptor: lookup.Artifact.Context, bodies: lookup.Artifact.Functions, orders: lookup.orders}
 }
 
 // MayContain is an availability hint for callers that require every package.
@@ -180,7 +218,7 @@ func (cache *GenericStableCache) GetContext(ctx context.Context, key packagecach
 	if artifact.Package != expectedPackage || artifact.Coordinate != expectedCoordinate {
 		return reject("generic stable cache package ownership differs")
 	}
-	return cache.genericResult(GenericStableLookup{Status: LookupHit, Artifact: artifact, discard: func() bool {
+	return cache.genericResult(GenericStableLookup{Status: LookupHit, Artifact: artifact, orders: envelope.Orders, discard: func() bool {
 		if !cache.store.DeleteIfMatch(record) {
 			return false
 		}

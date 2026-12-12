@@ -11,8 +11,9 @@ import (
 )
 
 type OwnershipSnapshot struct {
-	root  string
-	items map[string]moduleinterface.Item
+	root      string
+	templates map[string]templateContract
+	items     map[string]moduleinterface.Item
 }
 
 type OwnershipChange struct {
@@ -25,6 +26,14 @@ type OwnershipChange struct {
 // CaptureOwnership projects every reachable local package in one checked
 // workspace. Reject incomplete coverage instead of reporting false removals.
 func CaptureOwnership(ctx context.Context, root string) (OwnershipSnapshot, error) {
+	return captureOwnership(ctx, root, false)
+}
+
+func CaptureTemplateOwnership(ctx context.Context, root string) (OwnershipSnapshot, error) {
+	return captureOwnership(ctx, root, true)
+}
+
+func captureOwnership(ctx context.Context, root string, templates bool) (OwnershipSnapshot, error) {
 	var result OwnershipSnapshot
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
@@ -50,6 +59,13 @@ func CaptureOwnership(ctx context.Context, root string) (OwnershipSnapshot, erro
 		return result, err
 	}
 	result.items = map[string]moduleinterface.Item{}
+	generated := map[string]bool{}
+	if templates {
+		result.templates = map[string]templateContract{}
+		for _, o := range checked.GenericProvenance.Specializations() {
+			generated[o.GeneratedName] = true
+		}
+	}
 	for _, pkg := range packages {
 		if pkg.SourceKind != workspaceloader.SourceKindLocal {
 			continue
@@ -68,7 +84,18 @@ func CaptureOwnership(ctx context.Context, root string) (OwnershipSnapshot, erro
 		for _, f := range loaded.Sources {
 			for _, fn := range f.Module.Functions {
 				if fn.Public && len(fn.TypeParameters) > 0 {
-					return result, fmt.Errorf("public template %s outside ordinary ownership review", fn.Name)
+					if !templates {
+						return result, fmt.Errorf("public template %s outside ordinary ownership review", fn.Name)
+					}
+					key := uid + "::" + f.Module.Path + "::" + fn.Name
+					if _, ok := result.templates[key]; ok {
+						return result, fmt.Errorf("ambiguous public template %s", key)
+					}
+					contract, e := projectTemplate(fn)
+					if e != nil {
+						return result, fmt.Errorf("%s: %w", key, e)
+					}
+					result.templates[key] = contract
 				}
 			}
 		}
@@ -78,6 +105,9 @@ func CaptureOwnership(ctx context.Context, root string) (OwnershipSnapshot, erro
 		}
 		for _, m := range d.Modules {
 			for _, item := range m.Items {
+				if generated[item.Name] {
+					continue
+				}
 				if item.Kind != "function" && item.Kind != "foreign-function" {
 					continue
 				}
@@ -106,6 +136,15 @@ func CompareOwnership(before, after OwnershipSnapshot) ([]OwnershipChange, error
 			case "borrow-origin":
 				changes = append(changes, OwnershipChange{key, field, a.BorrowOrigin, b.BorrowOrigin})
 			}
+		}
+	}
+	for _, key := range unionKeys(before.templates, after.templates) {
+		a, b := before.templates[key], after.templates[key]
+		if a.signature != b.signature {
+			changes = append(changes, OwnershipChange{key, "template-signature", a.signature, b.signature})
+		}
+		if a.origin != b.origin {
+			changes = append(changes, OwnershipChange{key, "template-borrow-origin", a.origin, b.origin})
 		}
 	}
 	return changes, nil

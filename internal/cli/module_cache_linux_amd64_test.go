@@ -68,3 +68,30 @@ func TestLockedModuleReuse(t *testing.T) {
 		})
 	}
 }
+
+func TestLockedSpecializationReuse(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const src = "module main; import answer as answer; fn i32 main(){ return answer::value<i32>(0); }"
+	root := writeWorkspaceSessionFixture(t, src)
+	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer; pub fn T value<T>(T x){return x;}")
+	prepareNativeProfile(t, root)
+	if code, _, diag := runForTest([]string{"check", "--locked", "--cache"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	writeWorkspaceFile(t, root, "src/main.fy", strings.Replace(src, "return", "let bool b=answer::value<bool>(true); return", 1))
+	prepareNativeProfile(t, root)
+	for _, want := range []string{"partial-hit", "all-hit"} {
+		code, _, diag := runForTest([]string{"build", "--locked", "--cache", "--explain-cache"}, root)
+		var report cacheExplanation
+		if code != 0 || json.Unmarshal([]byte(diag), &report) != nil || report.MIR != want || report.Packages == nil || len(report.Packages.Specializations) != 2 || report.Packages.SpecializationsLowered+report.Packages.SpecializationsReused != 2 || want == "partial-hit" && report.Packages.SpecializationsReused != 1 {
+			t.Fatal(code, diag)
+		}
+		image := filepath.Join(root, "build", "app")
+		if err := exec.Command(image).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(image); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

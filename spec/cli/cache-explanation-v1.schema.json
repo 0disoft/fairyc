@@ -18,6 +18,13 @@
       "additionalProperties": false,
       "required": ["total", "hits", "misses", "rejected", "uninspected", "stored", "lowered", "reassembly_fallback"],
       "properties": {
+        "specializations": {
+          "type": "object",
+          "propertyNames": {"pattern": "^g0_[0-9a-f]{64}$"},
+          "additionalProperties": {"enum": ["reused", "lowered"]}
+        },
+        "specializations_reused": {"$ref": "#/$defs/count"},
+        "specializations_lowered": {"$ref": "#/$defs/count"},
         "modules_reused": {"$ref": "#/$defs/count"},
         "total": {"$ref": "#/$defs/count"},
         "hits": {"$ref": "#/$defs/count"},

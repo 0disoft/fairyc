@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/0disoft/fairyc/internal/admission"
 	"github.com/0disoft/fairyc/internal/buildidentity"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/contractstatemir"
@@ -69,19 +70,22 @@ type Configuration struct {
 
 // Report describes one cache decision without treating raw byte-store hits as executable reuse.
 type Report struct {
-	Outcome            string
-	Storage            string
-	Packages           int
-	Hits               int
-	Misses             int
-	Rejected           int
-	Uninspected        int
-	Stored             int
-	StoreSkipped       int
-	StoreFailed        int
-	Lowered            bool
-	ReassemblyFallback bool
-	ModulesReused      int
+	Outcome                string
+	Storage                string
+	Packages               int
+	Hits                   int
+	Misses                 int
+	Rejected               int
+	Uninspected            int
+	Stored                 int
+	StoreSkipped           int
+	StoreFailed            int
+	Lowered                bool
+	ReassemblyFallback     bool
+	ModulesReused          int
+	Specializations        map[string]string `json:"-"`
+	SpecializationsReused  int
+	SpecializationsLowered int
 }
 
 // Result contains the unified compiler result plus the exact process-cache
@@ -382,16 +386,11 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	hits := make([]packageartifact.StableLookup, 0, len(lookups))
 	for _, lookup := range lookups {
-		switch lookup.Status {
-		case packageartifact.LookupHit:
-			report.Hits++
+		if err := report.observeLookup(lookup.Status); err != nil {
+			return Result{}, err
+		}
+		if lookup.Status == packageartifact.LookupHit {
 			hits = append(hits, lookup)
-		case packageartifact.LookupMiss:
-			report.Misses++
-		case packageartifact.LookupRejected:
-			report.Rejected++
-		default:
-			return Result{}, fmt.Errorf("workspace compiler persistent cache returned unknown status %q", lookup.Status)
 		}
 	}
 	useBodies := session.reusePartial && session.restore == nil && reusableModules(analysis.Semantic.HIR)
@@ -452,8 +451,11 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			}
 		}
 		if len(retained) > 0 {
-			candidate, e := compiler.LowerReusingContext(ctx, analysis, packageartifact.ReuseBodies(ctx, analysis.Semantic.HIR, retained, coordinates))
-			if e == nil && candidate.Verified && inlinebody.VerifyProgram(analysis.Semantic.HIR, candidate.MIR) == nil && verifyClosureValueSource(ctx, analysis.Semantic.HIR, candidate.MIR) == nil {
+			candidate, e := verifyRetained(ctx, analysis, retained, coordinates, admission.Capabilities{}, &report)
+			if e != nil {
+				return Result{}, e
+			}
+			if candidate.Verified {
 				if len(hits) == len(owners) {
 					report.Outcome = OutcomeAllHit
 					return Result{Compiler: candidate, Cache: report}, nil
@@ -462,14 +464,6 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 				publishOwners = missing
 				report.Outcome = OutcomePartialHit
 				report.ModulesReused = reused
-			} else {
-				if ctx.Err() != nil {
-					return Result{}, ctx.Err()
-				}
-				for _, group := range retained {
-					group.Discard()
-				}
-				report.ReassemblyFallback = true
 			}
 		}
 	}
@@ -492,13 +486,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	var live map[hir.SymbolID]*hir.Function
 	if session.reusePartial || session.collectKeys != nil {
-		live = map[hir.SymbolID]*hir.Function{}
-		for _, m := range analysis.Semantic.HIR.Modules {
-			for i := range m.Functions {
-				f := &m.Functions[i]
-				live[f.Symbol] = f
-			}
-		}
+		live = liveFunctions(analysis.Semantic.HIR)
 	}
 	batch := session.stableCache.BeginBatch()
 	defer batch.Close() // Early errors/cancellation still collect published generations.
@@ -511,29 +499,12 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		if !found || stateBody.Hash != bodies[packageID] {
 			return fmt.Errorf("stable contract-state body for package %d does not match the cache-key identity", packageID)
 		}
-		if err := batch.PutWithModules(keys[packageID], interfaces[packageID], artifact, stateBody, moduleIDs[packageID], live); err != nil {
-			if errors.Is(err, packageartifact.ErrStableCompilationTooLarge) || errors.Is(err, packageartifact.ErrStableArtifactTooLarge) || errors.Is(err, packageartifact.ErrBodyArtifactTooLarge) || errors.Is(err, contractstatemir.ErrStableStateBodyTooLarge) || errors.Is(err, packagecache.ErrRecordTooLarge) {
-				report.StoreSkipped++
-				return nil
-			}
-			if errors.Is(err, packageartifact.ErrStableCacheStore) {
-				report.StoreFailed++
-				return nil
-			}
-			return fmt.Errorf("store package %d stable compilation artifact: %w", packageID, err)
-		}
-		report.Stored++
-		return nil
+		return report.observeStore(artifact.PackageID, batch.PutWithModules(keys[packageID], interfaces[packageID], artifact, stateBody, moduleIDs[packageID], live))
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	if err := batch.Close(); err != nil {
-		// Publication may have succeeded, but uncollected records are not a
-		// successful cache store. Compilation remains independent of the cache.
-		report.StoreFailed += report.Stored
-		report.Stored = 0
-	}
+	report.finishPublication(batch.Close())
 	return Result{Compiler: compiled, Cache: report}, nil
 }
 
@@ -729,4 +700,69 @@ func abiProfile(spec target.Spec) string {
 		"fairyc.target-abi-profile/0", string(spec.ID), spec.DataModel, spec.CallingConvention,
 		spec.AggregateLayout, spec.ReturnClassifier, spec.ObjectFormat, spec.UnwindModel,
 	}, ";")
+}
+
+func liveFunctions(input hir.Package) map[hir.SymbolID]*hir.Function {
+	live := map[hir.SymbolID]*hir.Function{}
+	for _, m := range input.Modules {
+		for i := range m.Functions {
+			f := &m.Functions[i]
+			live[f.Symbol] = f
+		}
+	}
+	return live
+}
+
+// A disk hit is only a candidate. Both cache families rebind to current
+// declarations, lower missing bodies and verify the combined program.
+func verifyRetained(ctx context.Context, analysis compiler.Analysis, retained []packageartifact.PartialBodies, coordinates map[hir.PackageID]packagegraph.CoordinateID, capabilities admission.Capabilities, report *Report) (compiler.Result, error) {
+	live := analysis.Semantic.HIR
+	candidate, err := compiler.LowerReusingWithCapabilitiesContext(ctx, analysis, capabilities, packageartifact.ReuseBodies(ctx, live, retained, coordinates))
+	if err == nil && candidate.Verified && inlinebody.VerifyProgram(live, candidate.MIR) == nil && verifyClosureValueSource(ctx, live, candidate.MIR) == nil {
+		return candidate, nil
+	}
+	if ctx.Err() != nil {
+		return compiler.Result{}, ctx.Err()
+	}
+	for _, group := range retained {
+		group.Discard()
+	}
+	report.ReassemblyFallback = true
+	return compiler.Result{}, nil
+}
+
+func (r *Report) observeLookup(status string) error {
+	switch status {
+	case packageartifact.LookupHit:
+		r.Hits++
+	case packageartifact.LookupMiss:
+		r.Misses++
+	case packageartifact.LookupRejected:
+		r.Rejected++
+	default:
+		return fmt.Errorf("unknown persistent lookup status %q", status)
+	}
+	return nil
+}
+
+func (r *Report) observeStore(id hir.PackageID, err error) error {
+	switch {
+	case err == nil:
+		r.Stored++
+	case errors.Is(err, packageartifact.ErrStableCompilationTooLarge), errors.Is(err, packageartifact.ErrStableArtifactTooLarge), errors.Is(err, packageartifact.ErrContextArtifactTooLarge), errors.Is(err, packageartifact.ErrBodyArtifactTooLarge), errors.Is(err, contractstatemir.ErrStableStateBodyTooLarge), errors.Is(err, packagecache.ErrRecordTooLarge):
+		r.StoreSkipped++
+	case errors.Is(err, packageartifact.ErrStableCacheStore):
+		r.StoreFailed++
+	default:
+		return fmt.Errorf("store package %d stable compilation artifact: %w", id, err)
+	}
+	return nil
+}
+
+// Uncollected publications cannot be counted as successful cache stores.
+func (r *Report) finishPublication(err error) {
+	if err != nil {
+		r.StoreFailed += r.Stored
+		r.Stored = 0
+	}
 }

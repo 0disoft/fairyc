@@ -10,13 +10,14 @@ import (
 	"github.com/0disoft/fairyc/internal/packagegraph"
 )
 
-// PartialBodies is an opaque selection of package or module bodies.
+// PartialBodies is an opaque selection of package, module or specialization bodies.
 // Its callback runs after lowering current declarations, before lowering misses.
 type PartialBodies struct {
 	discard    func() bool
 	orders     [][]int
 	owner      hir.PackageID
 	source     string
+	function   string
 	descriptor ContextDescriptor
 	bodies     []StableBodyArtifact
 }
@@ -41,12 +42,15 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 			return nil, fmt.Errorf("state requires full lowering")
 		}
 		type group struct {
-			owner  hir.PackageID
-			source string
+			owner    hir.PackageID
+			source   string
+			function string
 		}
 		selected := map[group]bool{}
+		hasFunctions := false
 		for _, hit := range hits {
-			key := group{hit.owner, hit.source}
+			hasFunctions = hasFunctions || hit.function != ""
+			key := group{hit.owner, hit.source, hit.function}
 			if selected[key] || len(hit.bodies) == 0 {
 				return nil, fmt.Errorf("invalid cached group")
 			}
@@ -57,7 +61,7 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 		expected := map[FunctionID]group{}
 		liveFns := map[FunctionID]*hir.Function{}
 		for _, m := range live.Modules {
-			g := group{m.Package, ""}
+			g := group{owner: m.Package}
 			if !selected[g] {
 				g.source = m.SourcePath
 			}
@@ -86,8 +90,12 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 				}
 				symbols[id] = f.Symbol
 				bindings[f.Symbol] = id
-				if selected[g] {
-					expected[id] = g
+				target := g
+				if hasFunctions && !selected[target] {
+					target = group{owner: m.Package, function: f.Name}
+				}
+				if selected[target] {
+					expected[id] = target
 					liveFns[id] = f
 				}
 			}
@@ -125,7 +133,7 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				if g, ok := expected[body.ID]; !ok || g != (group{hit.owner, hit.source}) || body.Package != coords[hit.owner] {
+				if g, ok := expected[body.ID]; !ok || g != (group{hit.owner, hit.source, hit.function}) || body.Package != coords[hit.owner] {
 					return nil, fmt.Errorf("unexpected cached signature")
 				}
 				delete(expected, body.ID)

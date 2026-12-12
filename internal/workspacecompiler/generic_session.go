@@ -100,6 +100,7 @@ func NewGenericSessionWithCapabilities(configuration Configuration, limits gener
 			return nil, err
 		}
 		session.keys.skipIncomplete = persistent.SkipIncompleteLookups
+		session.keys.reusePartial = persistent.ReusePartial
 		session.storage = StorageDisk
 	}
 	if configuration.Persistent == nil && capabilities.SDKTemplates() {
@@ -191,6 +192,7 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 		interfaces[loaded.Coordinate] = analysis.Interfaces[loaded.ID]
 	}
 	keys := map[hir.PackageID]packagecache.GenericKey{}
+	inputs := map[hir.PackageID]packagecache.GenericInputs{}
 	for _, id := range owners {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
@@ -199,14 +201,15 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 		for _, dependency := range base[id].Dependencies {
 			dependencies = append(dependencies, packagecache.GenericDependency{Coordinate: dependency.Coordinate, Interface: interfaces[dependency.Coordinate]})
 		}
-		key, err := packagecache.ComputeGeneric(packagecache.GenericInputs{Base: base[id], CurrentInterface: analysis.Interfaces[id], Dependencies: dependencies, Specializations: analysis.Specializations[id]})
+		inputs[id] = packagecache.GenericInputs{Base: base[id], CurrentInterface: analysis.Interfaces[id], Dependencies: dependencies, Specializations: analysis.Specializations[id]}
+		key, err := packagecache.ComputeGeneric(inputs[id])
 		if err != nil {
 			return Result{}, err
 		}
 		keys[id] = key
 	}
 	if session.stableCache != nil {
-		return session.checkGenericPersistent(ctx, analysis, identities, coordinates, owners, keys, report, policy.Capabilities)
+		return session.checkGenericPersistent(ctx, analysis, identities, coordinates, owners, keys, inputs, report, policy.Capabilities)
 	}
 	var artifacts []packageartifact.Artifact
 	allHit := true

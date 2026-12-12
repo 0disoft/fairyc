@@ -58,20 +58,23 @@ func (batch *StableCacheBatch) PutWithModules(key packagecache.Key, public modul
 }
 
 func (cache *StableCache) Module(ctx context.Context, key packagecache.Key, public moduleinterface.Hash, owner hir.PackageID, path string) (PartialBodies, bool) {
-	record, found := cache.store.GetWithOptions(key, packagecache.DiskGetOptions{Context: ctx})
+	return readProjection(ctx, cache.store, cache.maxArtifactBytes, key, public, owner, path)
+}
+func readProjection(ctx context.Context, store *packagecache.DiskStore, limit uint64, key packagecache.Key, public moduleinterface.Hash, owner hir.PackageID, path string) (PartialBodies, bool) {
+	record, found := store.GetWithOptions(key, packagecache.DiskGetOptions{Context: ctx})
 	if !found {
 		return PartialBodies{}, false
 	}
 	var m moduleRecord
 	if record.PublicInterface == public && len(record.Artifacts) == 1 && record.Artifacts[0].Kind == packagecache.ArtifactMIR {
 		data := record.Artifacts[0].Data
-		if uint64(len(data)) <= cache.maxArtifactBytes && json.Unmarshal(data, &m) == nil && len(m.Functions) > 0 {
+		if uint64(len(data)) <= limit && json.Unmarshal(data, &m) == nil && len(m.Functions) > 0 {
 			canonical, err := json.Marshal(m)
 			if err == nil && bytes.Equal(data, canonical) {
-				return PartialBodies{discard: func() bool { return cache.store.DeleteIfMatch(record) }, owner: owner, source: path, descriptor: m.Context, bodies: m.Functions, orders: m.LocalOrder}, true
+				return PartialBodies{discard: func() bool { return store.DeleteIfMatch(record) }, owner: owner, source: path, descriptor: m.Context, bodies: m.Functions, orders: m.LocalOrder}, true
 			}
 		}
 	}
-	cache.store.DeleteIfMatch(record)
+	store.DeleteIfMatch(record)
 	return PartialBodies{}, false
 }

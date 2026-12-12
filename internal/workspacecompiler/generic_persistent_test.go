@@ -163,3 +163,28 @@ func TestGenericPersistentSessionBoundsAndPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestGenericSpecializationReuse(t *testing.T) {
+	root := writeCacheWorkspace(t, genericAnswer)
+	main := filepath.Join(root, "src", "main.fy")
+	writeFile(t, main, genericMain)
+	config := genericPersistentConfiguration(t, t.TempDir())
+	config.Persistent.ReusePartial = true
+	check := func(reused, lowered int, outcome string) {
+		t.Helper()
+		w := loadCacheWorkspace(t, root)
+		result, err := newGenericPersistentFixture(t, config).Check(w)
+		if err != nil || !result.Compiler.Verified || result.Cache.SpecializationsReused != reused || result.Cache.SpecializationsLowered != lowered || result.Cache.Outcome != outcome {
+			t.Fatalf("%+v %v", result.Cache, err)
+		}
+		assertWorkspaceResult(t, w, result.Compiler, 42)
+	}
+	check(0, 1, OutcomeFallback)
+	writeFile(t, main, "module main; import answer as answer; fn i32 main() { let bool extra = answer::value<bool>(true); return answer::value<i32>(42); }")
+	check(1, 1, OutcomePartialHit)
+	check(2, 0, OutcomeAllHit)
+	writeFile(t, main, genericMain+"\n")
+	check(1, 0, OutcomePartialHit)
+	writeFile(t, filepath.Join(root, "libs", "answer", "src", "answer.fy"), "module answer; pub fn T value<T>(T input){let T copy=input;return copy;}")
+	check(0, 1, OutcomeFallback)
+}

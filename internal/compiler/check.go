@@ -150,7 +150,11 @@ func lowerWithCapabilitiesContext(ctx context.Context, semanticResult semantic.R
 // LowerReusingContext keeps partial lowering on the same admission, MIR and
 // state verification path as ordinary source compilation.
 func LowerReusingContext(ctx context.Context, analysis Analysis, reuse mir.BodyReuse) (Result, error) {
-	result, err := lowerWithReuse(ctx, analysis.Semantic, admission.Capabilities{}, reuse)
+	return LowerReusingWithCapabilitiesContext(ctx, analysis, admission.Capabilities{}, reuse)
+}
+
+func LowerReusingWithCapabilitiesContext(ctx context.Context, analysis Analysis, capabilities admission.Capabilities, reuse mir.BodyReuse) (Result, error) {
+	result, err := lowerWithReuse(ctx, analysis.Semantic, capabilities, reuse)
 	if err == nil && result.Verified {
 		result.GenericProvenance = analysis.GenericProvenance
 	}
