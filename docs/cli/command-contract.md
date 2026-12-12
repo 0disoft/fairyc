@@ -244,11 +244,12 @@ UTF-8 JSON document with a trailing newline on every host for the same compiler
 sources. Bad arguments return exit 2. An internal or output error returns exit 4.
 Both `sdk --help` and `sdk info --help` show the Go CLI help.
 
-The Go-only experimental commands `sdk-contract <0.9.0|1.0.0-rc.1|1.0.0>` and
-`sdk-pin <0.9.0|1.0.0-rc.1|1.0.0>` inspect the SDK contract and explicitly
-change an existing verified workspace lock. See the
-[SDK 1.0 migration workflow](../runtime/sdk-1.0-candidate.md) for the report
-schema, verification and return to the baseline.
+The Go-only experimental command `sdk-contract <0.9.0|1.0.0-rc.1|1.0.0|2.0.0>`
+inspects the SDK contract. SDK 2.0.0 reports eight combinations of the
+optional allocator, JSON and vector modules. Dependent factories include
+`dependsOn` with the parent parameter name. Historical versions retain
+four combinations. See [ADR 0602](../adr/0602-allocator-owned-storage.md) for allocator selection.
+The language 21 pin command accepts `sdk-pin 2.0.0`.
 
 The report identifies the SDK, language, runtime ABI, and exact core and
 core-plus-vector source digests. Each module lists its portable source path,

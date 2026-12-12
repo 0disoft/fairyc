@@ -36,6 +36,7 @@ type sdkContractModule struct {
 
 type sdkContractExport struct {
 	sdkInfoExport
+	DependsOn     string               `json:"dependsOn,omitempty"`
 	ReturnsBorrow string               `json:"returnsBorrow,omitempty"`
 	Fields        []sdkContractField   `json:"fields,omitempty"`
 	Variants      []sdkContractVariant `json:"variants,omitempty"`
@@ -101,21 +102,28 @@ func makeSDKContractReport(version string) (sdkContractReport, error) {
 	if version != sdkstdlib.Version {
 		report.LanguageRevision = "fairyc-language/20"
 	}
-	for _, bundle := range []struct {
+	type bundleShape struct {
 		flags sdkstdlib.OptionalModules
 		names []string
-	}{
+	}
+	shapes := []bundleShape{
 		{0, []string{}},
 		{sdkstdlib.JSONModule, []string{"std::json"}},
 		{sdkstdlib.VectorModule, []string{"std::vec"}},
-		{sdkstdlib.AllOptionalModules, []string{"std::json", "std::vec"}},
-	} {
+		{sdkstdlib.JSONModule | sdkstdlib.VectorModule, []string{"std::json", "std::vec"}},
+	}
+	if version == sdkstdlib.Version {
+		for _, b := range shapes {
+			shapes = append(shapes, bundleShape{b.flags | sdkstdlib.AllocatorModule, append([]string{"std::allocator"}, b.names...)})
+		}
+	}
+	for _, bundle := range shapes {
 		definition, err := sdkstdlib.LoadWithModules(version, bundle.flags)
 		if err != nil {
 			return sdkContractReport{}, err
 		}
 		report.Bundles = append(report.Bundles, sdkContractBundle{bundle.names, definition.Digest.String()})
-		if bundle.flags == sdkstdlib.AllOptionalModules {
+		if bundle.flags == shapes[len(shapes)-1].flags {
 			for _, source := range definition.Sources {
 				name := source.Module.Path
 				report.Modules = append(report.Modules, sdkContractModule{
@@ -141,10 +149,15 @@ func sdkContractExports(source sdkstdlib.Source) []sdkContractExport {
 			continue
 		}
 		for _, attr := range fn.Attributes {
-			if attr.Name == "returns_borrow" && len(attr.Arguments) == 1 {
-				if index, ok := indexes[fn.Name]; ok {
-					exports[index].ReturnsBorrow = attr.Arguments[0].Raw
-				}
+			index, ok := indexes[fn.Name]
+			if !ok || len(attr.Arguments) != 1 {
+				continue
+			}
+			switch attr.Name {
+			case "returns_borrow":
+				exports[index].ReturnsBorrow = attr.Arguments[0].Raw
+			case "depends_on":
+				exports[index].DependsOn = attr.Arguments[0].Raw
 			}
 		}
 	}

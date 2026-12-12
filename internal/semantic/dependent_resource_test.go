@@ -21,6 +21,10 @@ func TestDependentResource(t *testing.T) {
  `
 	for _, test := range []struct{ body, want string }{
 		{"let s=prepare(ref db);use(ref s);", ""},
+		{"var s=prepare(ref db);use(ref s);", ""},
+		{"var s=prepare(ref db);s=Stmt{.value=2};", "cannot be replaced"},
+		{"var s=prepare(ref db);consume(s);", "cannot escape"},
+		{"var s=prepare(ref db);close(db);", "depends on"},
 		{"let ref DB a=ref db;let b=a;let s=prepare(b);close(db);", "depends on"},
 		{"let a=ref db;let s=prepare(a);let t=prepare(a);finish(s);close(db);", "depends on"},
 		{"let a=ref db;let s=prepare(a);let t=prepare(a);finish(s);finish(t);close(db);", ""},

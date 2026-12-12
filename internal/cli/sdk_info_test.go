@@ -49,13 +49,13 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if !slices.Equal(report.Targets, wantTargets) {
 		t.Fatalf("SDK target evidence: %+v", report.Targets)
 	}
-	wantModules := []string{"std::alloc", "std::bytes", "std::fs", "std::io", "std::json", "std::num", "std::process", "std::text", "std::vec"}
+	wantModules := []string{"std::alloc", "std::allocator", "std::bytes", "std::fs", "std::io", "std::json", "std::num", "std::process", "std::text", "std::vec"}
 	if len(report.Modules) != len(wantModules) {
 		t.Fatalf("SDK module count = %d", len(report.Modules))
 	}
 	for i, module := range report.Modules {
 		want := wantModules[i]
-		if module.Name != want || module.SourcePath != "std/"+strings.TrimPrefix(want, "std::")+".fy" || module.Optional != (want == "std::vec" || want == "std::json") {
+		if module.Name != want || module.SourcePath != "std/"+strings.TrimPrefix(want, "std::")+".fy" || module.Optional != (want == "std::allocator" || want == "std::vec" || want == "std::json") {
 			t.Fatalf("module %d: %s %s optional=%t", i, module.Name, module.SourcePath, module.Optional)
 		}
 		if len(module.Exports) == 0 || len(module.Targets) != len(wantTargets) {

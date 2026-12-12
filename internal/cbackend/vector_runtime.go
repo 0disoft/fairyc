@@ -31,6 +31,14 @@ func vectorRuntimeSignature(symbol string, targetID target.ID) (hir.Type, []hir.
 	result := hir.TypeU32
 	var parameters []hir.Type
 	switch symbol {
+	case "fy_private_vector_allocator_new_v1":
+		result, parameters = pointer, []hir.Type{hir.TypeU32, hir.TypeUSize, hir.TypeUSize, pointer}
+	case "fy_private_vector_allocator_drop_v1", "fy_private_vector_allocator_reset_v1":
+		parameters = []hir.Type{pointer}
+	case "fy_private_vector_allocator_resize_v1":
+		parameters = []hir.Type{pointer, hir.TypeUSize, hir.TypeU32}
+	case "fy_private_vector_allocator_length_v1":
+		parameters = []hir.Type{pointer, hir.TypeUSize}
 	case "fy_private_vector_initialize_v0":
 		parameters = []hir.Type{pointer, hir.TypeUSize, hir.TypeUSize}
 	case "fy_private_vector_release_empty_v0":

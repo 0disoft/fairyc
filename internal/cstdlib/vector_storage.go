@@ -50,3 +50,14 @@ func WindowsMSVCVectorStorageSource() (string, error) {
 	}
 	return heap + "\n" + storage, nil
 }
+
+//go:embed allocator_v1.h
+var allocatorHeader string
+
+//go:embed stage0_allocator.c
+var allocatorStorage string
+
+// AllocatorStorageSource requires the SystemHeap prelude.
+func AllocatorStorageSource() (string, error) {
+	return canonicalSource("allocator storage", allocatorHeader+"\n"+allocatorStorage)
+}

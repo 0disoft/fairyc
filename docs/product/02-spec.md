@@ -282,6 +282,7 @@ Whole-root `Live`, `Dead`, and rejected `MaybeLive` transitions, live replacemen
 - Borrowed byte slice operations and unsafe memory intrinsics follow [ADR 0599](../adr/0599-memory-intrinsics.md).
 - Unaligned access, byte swaps and checked endian reads follow [ADR 0600](../adr/0600-unaligned-memory-and-endian-reads.md).
 - Unsafe volatile access, MMIO and compiler barriers follow [ADR 0601](../adr/0601-volatile-and-mmio.md).
+- Mutable dependent children and allocator-owned buffers and vectors follow [ADR 0602](../adr/0602-allocator-owned-storage.md).
 - Nullable borrows use `Option<ref T>` rather than a nullable reference representation.
 
 The Stage 0 borrow model uses local last-use loans and whole-root overlap. It does not infer disjoint mutable field borrows or two-phase borrows. A returned safe borrow must have one unambiguous origin. Stored borrows, self-reference, and multiple-origin returns must use an index or generation handle, a redesigned API, a lexical region, or a narrow unsafe module.

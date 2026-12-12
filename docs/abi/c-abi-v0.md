@@ -1027,3 +1027,7 @@ The planned transport matrix uses Clang as the primary compiler and GCC as an in
 - musl reference manual: <https://musl.libc.org/doc/1.0.0/manual.txt>
 
 These sources constrain target profiles; they do not define Fairy C source semantics.
+
+## Allocator callbacks
+
+The optional native `std::allocator` callback table and ownership requirements follow [ADR 0602](../adr/0602-allocator-owned-storage.md).

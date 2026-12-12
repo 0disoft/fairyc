@@ -102,6 +102,16 @@ func Source(id target.ID, symbols []string, options Options) (string, error) {
 			return "", fmt.Errorf("private vector heap source boundary changed")
 		}
 		support += strings.TrimPrefix(storage, heap)
+		for _, symbol := range symbols {
+			if strings.HasPrefix(symbol, "fy_private_vector_allocator_") {
+				allocator, err := cstdlib.AllocatorStorageSource()
+				if err != nil {
+					return "", err
+				}
+				support += "\n" + allocator
+				break
+			}
+		}
 	}
 	renderRuntime := cruntime.ScalarSource
 	if options.TrapReceipt {
@@ -181,7 +191,8 @@ func splitVectorRuntimeSymbols(symbols []string) ([]string, bool, error) {
 			continue
 		}
 		switch symbol {
-		case "fy_private_vector_initialize_v0", "fy_private_vector_release_empty_v0", "fy_private_vector_reserve_v0",
+		case "fy_private_vector_allocator_length_v1", "fy_private_vector_allocator_new_v1", "fy_private_vector_allocator_drop_v1", "fy_private_vector_allocator_reset_v1", "fy_private_vector_allocator_resize_v1",
+			"fy_private_vector_initialize_v0", "fy_private_vector_release_empty_v0", "fy_private_vector_reserve_v0",
 			"fy_private_vector_prepare_push_v0", "fy_private_vector_commit_push_v0", "fy_private_vector_pop_slot_v0", "fy_private_vector_element_slot_v0", "fy_private_vector_element_slot_mut_v0":
 			vector = true
 		default:

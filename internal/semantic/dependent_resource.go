@@ -71,7 +71,7 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		return nil
 	}
 	_, _, fallible := hir.ResultElements(fn.typ)
-	if b.Mutable || b.Name == "_" || propagated != fallible {
+	if b.Name == "_" || propagated != fallible {
 		return nil
 	}
 	args := a.callArguments(e)

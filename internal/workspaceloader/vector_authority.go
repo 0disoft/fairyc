@@ -42,7 +42,7 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 				modules |= sdkstdlib.OptionalModuleForImport(module.Path)
 			}
 		}
-		if modules&sdkstdlib.VectorModule == 0 {
+		if modules&(sdkstdlib.VectorModule|sdkstdlib.AllocatorModule) == 0 {
 			return nil, nil
 		}
 		if version != sdkstdlib.Version || modules != sdkstdlib.VectorModule {

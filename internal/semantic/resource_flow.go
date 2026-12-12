@@ -272,6 +272,10 @@ func (a *analyzer) resourceAssignment(module *moduleScope, statement *ast.Statem
 	if !tracked {
 		return
 	}
+	if state.parent != nil {
+		a.addUnsupported(module.file.Path, statement.Target.Span, "dependent resource cannot be replaced")
+		return
+	}
 	at := span(module.file.Path, statement.Target.Span)
 	a.recordResourceStates(environment, at, "before")
 	if state.state == ResourceLive {
@@ -454,7 +458,7 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 		}
 	}
 	if callee != nil && callee.parentSlot != 0 && !a.dependentCalls[expression] {
-		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let and propagate a fallible acquisition with ?")
+		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let or var and propagate a fallible acquisition with ?")
 	}
 	if a.observeOwnership && callee != nil {
 		a.recordForeignUse(span(module.file.Path, expression.Children[0].Span), callee)

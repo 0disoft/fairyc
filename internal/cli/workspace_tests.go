@@ -214,7 +214,7 @@ func runLoadedStableTest(ctx context.Context, workspace workspaceloader.Workspac
 
 	var outcomes []workspaceTestOutcome
 	if sdkStorage && !options.native {
-		return invocationError(stderr, "workspace tests using std::vec require --native on Windows or Linux AMD64")
+		return invocationError(stderr, "workspace tests using std::vec or std::allocator require --native on Windows or Linux AMD64")
 	}
 	if options.native {
 		nativeInput := nativeWorkspaceTestInput{}

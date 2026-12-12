@@ -31,7 +31,8 @@ type OptionalModules uint8
 const (
 	VectorModule OptionalModules = 1 << iota
 	JSONModule
-	AllOptionalModules = VectorModule | JSONModule
+	AllocatorModule
+	AllOptionalModules = VectorModule | JSONModule | AllocatorModule
 )
 
 var optionalSources = [...]struct {
@@ -41,6 +42,7 @@ var optionalSources = [...]struct {
 }{
 	{"std::vec", vectorSourcePath, VectorModule},
 	{"std::json", jsonSourcePath, JSONModule},
+	{"std::allocator", "std/allocator.fy", AllocatorModule},
 }
 
 func OptionalModuleForImport(path string) OptionalModules {

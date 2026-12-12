@@ -68,7 +68,8 @@ func TestSDKJSONOptionalLocks(t *testing.T) {
 		modules        sdkstdlib.OptionalModules
 	}{
 		{"json", "import std::json as json;", sdkstdlib.JSONModule},
-		{"json-and-vector", "import std::json as json; import std::vec as vec;", sdkstdlib.AllOptionalModules},
+		{"all", "import std::allocator as alloc; import std::json as json; import std::vec as vec;", sdkstdlib.AllOptionalModules},
+		{"json-and-vector", "import std::json as json; import std::vec as vec;", sdkstdlib.JSONModule | sdkstdlib.VectorModule},
 	} {
 		t.Run(test.label, func(t *testing.T) {
 			root := t.TempDir()
