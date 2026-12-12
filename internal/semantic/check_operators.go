@@ -57,77 +57,8 @@ func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expres
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "bitwise not on "+childType.String())
 		}
 		return childType
-	case "&":
-		if borrowed, ok := c.indexedViewBorrow(expression.Children[0], child, false); ok {
-			*result = borrowed
-			result.Span = span(c.module.file.Path, expression.Span)
-			return borrowed.Type
-		}
-		if child != nil {
-			if field, ok := c.sharedFieldBorrow(expression.Children[0], *child); ok {
-				if _, indexed := hir.IndexedViewElement(expected); indexed && c.analyzer.inlineArrayField(childType) {
-					view, ok := c.arrayFieldView(expression.Children[0], *child, false)
-					if !ok {
-						c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "array field view requires a named plain struct owner")
-						return hir.TypeInvalid
-					}
-					view.Span = result.Span
-					*result = view
-					return view.Type
-				}
-				if _, _, array := hir.FixedArrayParts(childType); array && !hir.ScalarArrayField(childType) {
-					c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "nominal array field references require an unsized view")
-					return hir.TypeInvalid
-				}
-				*result = field
-				result.Span = span(c.module.file.Path, expression.Span)
-				return field.Type
-			}
-		}
-		if c.analyzer.resolved[expression.Children[0]] == nil {
-			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "borrow of a non-place expression")
-			return hir.TypeInvalid
-		}
-		if hir.ArrayViewBorrow(childType, expected, "&") {
-			result.Kind = hir.ExpressionArrayViewBorrow
-			return expected
-		}
-		return hir.SharedBorrow(childType)
-	case "&mut":
-		if borrowed, ok := c.indexedViewBorrow(expression.Children[0], child, true); ok {
-			*result = borrowed
-			result.Span = span(c.module.file.Path, expression.Span)
-			return borrowed.Type
-		}
-		if field, ok := c.mutableFieldBorrow(expression.Children[0], child); ok {
-			if _, indexed := hir.IndexedViewElement(expected); indexed && c.analyzer.inlineArrayField(childType) {
-				view, ok := c.arrayFieldView(expression.Children[0], *child, true)
-				if !ok {
-					c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "array field view requires a named plain struct owner")
-					return hir.TypeInvalid
-				}
-				view.Span = result.Span
-				*result = view
-				return view.Type
-			}
-			if _, _, array := hir.FixedArrayParts(childType); array && !hir.ScalarArrayField(childType) {
-				c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "nominal array field references require an unsized view")
-				return hir.TypeInvalid
-			}
-			*result = field
-			result.Span = span(c.module.file.Path, expression.Span)
-			return field.Type
-		}
-		target := c.analyzer.resolved[expression.Children[0]]
-		if target == nil || !target.mutable {
-			c.analyzer.addDiagnostic("E1008", span(c.module.file.Path, expression.Children[0].Span))
-			return hir.TypeInvalid
-		}
-		if hir.ArrayViewBorrow(childType, expected, "&mut") {
-			result.Kind = hir.ExpressionArrayViewBorrow
-			return expected
-		}
-		return hir.MutableBorrow(childType)
+	case "&", "&mut":
+		return c.checkBorrowPrefix(expression, result, child, childType, expected)
 	case "*":
 		element, _, ok := hir.BorrowElement(childType)
 		if !ok {
@@ -139,6 +70,59 @@ func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expres
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "prefix operator "+expression.Text)
 		return hir.TypeInvalid
 	}
+}
+
+func (c *typeChecker) checkBorrowPrefix(expression *ast.Expression, result, child *hir.Expression, childType, expected hir.Type) hir.Type {
+	source := expression.Children[0]
+	mutable := expression.Text == "&mut"
+	if borrowed, ok := c.indexedViewBorrow(source, child, mutable); ok {
+		*result = borrowed
+		result.Span = span(c.module.file.Path, expression.Span)
+		return borrowed.Type
+	}
+	var field hir.Expression
+	var ok bool
+	if mutable {
+		field, ok = c.mutableFieldBorrow(source, child)
+	} else if child != nil {
+		field, ok = c.sharedFieldBorrow(source, *child)
+	}
+	if ok {
+		if _, indexed := hir.IndexedViewElement(expected); indexed && c.analyzer.inlineArrayField(childType) {
+			view, ok := c.arrayFieldView(source, *child, mutable)
+			if !ok {
+				c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "array field view requires a named plain struct owner")
+				return hir.TypeInvalid
+			}
+			view.Span = result.Span
+			*result = view
+			return view.Type
+		}
+		if _, _, array := hir.FixedArrayParts(childType); array && !hir.ScalarArrayField(childType) {
+			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "nominal array field references require an unsized view")
+			return hir.TypeInvalid
+		}
+		*result = field
+		result.Span = span(c.module.file.Path, expression.Span)
+		return field.Type
+	}
+	target := c.analyzer.resolved[source]
+	if mutable && (target == nil || !target.mutable) {
+		c.analyzer.addDiagnostic("E1008", span(c.module.file.Path, source.Span))
+		return hir.TypeInvalid
+	}
+	if target == nil {
+		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "borrow of a non-place expression")
+		return hir.TypeInvalid
+	}
+	if hir.ArrayViewBorrow(childType, expected, expression.Text) {
+		result.Kind = hir.ExpressionArrayViewBorrow
+		return expected
+	}
+	if mutable {
+		return hir.MutableBorrow(childType)
+	}
+	return hir.SharedBorrow(childType)
 }
 
 func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expression, expected hir.Type) hir.Type {
