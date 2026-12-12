@@ -315,7 +315,31 @@ func WriteAtomic(path string, contents []byte) error {
 // UpdateAtomic serializes the final comparison and publication by cooperating
 // writers. A non-nil expected digest requires the previously verified lock,
 // even if another writer has already installed the requested version.
-func UpdateAtomic(path string, contents []byte, expected *[sha256.Size]byte) (changed bool, err error) {
+func UpdateAtomic(path string, contents []byte, expected *[sha256.Size]byte) (bool, error) {
+	return updateAtomic(path, contents, func(current []byte, readErr error) error {
+		if expected != nil && (readErr != nil || sha256.Sum256(current) != *expected) {
+			return fmt.Errorf("%s changed during SDK pin preparation", FileName)
+		}
+		return nil
+	})
+}
+
+// UpdateObserved preserves the initial state across native compilation.
+// A nil snapshot means the lock was absent. A successfully read but invalid
+// lock can still be repaired if its bytes have not changed.
+func UpdateObserved(path string, contents, observed []byte) (bool, error) {
+	return updateAtomic(path, contents, func(current []byte, readErr error) error {
+		if current == nil && readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+			return fmt.Errorf("recheck %s: %w", FileName, readErr)
+		}
+		if (observed == nil) != (current == nil) || !bytes.Equal(observed, current) {
+			return fmt.Errorf("%s changed during lock preparation", FileName)
+		}
+		return nil
+	})
+}
+
+func updateAtomic(path string, contents []byte, check func([]byte, error) error) (changed bool, err error) {
 	document, err := Parse(contents)
 	if err != nil {
 		return false, err
@@ -333,8 +357,8 @@ func UpdateAtomic(path string, contents []byte, expected *[sha256.Size]byte) (ch
 	}
 	defer func() { err = errors.Join(err, release()) }()
 	_, current, readErr := Read(path)
-	if expected != nil && (readErr != nil || sha256.Sum256(current) != *expected) {
-		return false, fmt.Errorf("%s changed during SDK pin preparation", FileName)
+	if err := check(current, readErr); err != nil {
+		return false, err
 	}
 	if readErr == nil && bytes.Equal(current, contents) {
 		return false, nil

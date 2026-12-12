@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -60,13 +62,12 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 		return packageFailure(stderr, err)
 	}
 	path := filepath.Join(root, lockfile.FileName)
-	var expected *[32]byte
-	if old, data, e := lockfile.Read(path); e == nil {
-		digest := sha256.Sum256(data)
-		expected = &digest
-		if lockfile.MatchesWorkspace(old, w) == nil {
-			doc.Native = old.Native
-		}
+	old, observed, readErr := lockfile.Read(path)
+	if readErr != nil && observed == nil && !errors.Is(readErr, os.ErrNotExist) {
+		return packageFailure(stderr, fmt.Errorf("read %s: %w", lockfile.FileName, readErr))
+	}
+	if readErr == nil && lockfile.MatchesWorkspace(old, w) == nil {
+		doc.Native = old.Native
 	}
 	if flags["--native"] {
 		opt, err := stableNativeTargetOptions(ctx, stableNativeOptions{release: flags["--release"], verifyNative: flags["--verify-native"]})
@@ -132,7 +133,7 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	changed, err := lockfile.UpdateAtomic(path, data, expected)
+	changed, err := lockfile.UpdateObserved(path, data, observed)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}

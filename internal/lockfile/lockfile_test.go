@@ -314,3 +314,48 @@ func TestUpdateAtomicWriterExclusionAndStalePin(t *testing.T) {
 		t.Fatalf("no-op: changed=%t err=%v", changed, err)
 	}
 }
+
+func TestUpdateObservedPreservesConcurrentNativeProfiles(t *testing.T) {
+	root := t.TempDir()
+	writeSDKWorkspace(t, root)
+	w, err := workspaceloader.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := FromWorkspace(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Native = map[string]string{"x86_64-linux-gnu/release": strings.Repeat("a", 64)}
+	other, err := Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, FileName)
+	// Two preparations both observed absence. The release profile wins.
+	if changed, err := UpdateObserved(path, other, nil); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if changed, err := UpdateObserved(path, base, nil); err == nil || changed {
+		t.Fatal("overwrote concurrent creation")
+	}
+	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, other) {
+		t.Fatal("lost release profile", err)
+	}
+	if changed, err := UpdateObserved(path, base, other); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	if err := os.WriteFile(path, []byte{}, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := UpdateObserved(path, base, nil); err == nil || changed {
+		t.Fatal("empty file treated as missing")
+	}
+	if changed, err := UpdateObserved(path, base, []byte{}); err != nil || !changed {
+		t.Fatal("failed to repair observed empty lock", err)
+	}
+}
