@@ -51,6 +51,9 @@ func TestZlibResource(t *testing.T) {
 			t.Fatalf("%v %d %s", args, code, diag)
 		}
 	}
+	if code, out, diag := runForTest([]string{"ffi-check", "stream", "--header", "native/zlib_adapter.h", "--ownership-report", "--strict"}, root); code != 0 || !strings.Contains(out, "cleanup Stream.handle verified") || diag != "" {
+		t.Fatal(code, out, diag)
+	}
 	if os.Getenv("FAIRYC_TEST_ZLIB") != "1" {
 		return
 	}
@@ -84,5 +87,71 @@ func TestFFICheckRejectsUnreviewedInput(t *testing.T) {
 	writeWorkspaceFile(t, root, "api.h", strings.Repeat(" ", (4<<20)+1))
 	if code, _, diag := runForTest(args, root); code != ExitPackageFailure || !strings.Contains(diag, "4 MiB") {
 		t.Fatal(code, diag)
+	}
+}
+
+func TestFFIOwnershipReport(t *testing.T) {
+	root := sqliteFixture(t)
+	args := []string{"ffi-check", "sqlite", "--header", "native/sqlite_adapter.h", "--ownership-report"}
+	code, out, diag := runForTest(args, root)
+	if code != 0 || diag != "" {
+		t.Fatal(code, diag)
+	}
+	for _, want := range []string{"signatures matched: sqlite (5 declarations)", "@ffi_out_owned(output)", "@ffi_consume_success(handle)", "acquisition raw verified", "cleanup Database.handle conditional", "cleanup Statement.handle verified", "child-before-parent", "raw aliases"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s in %s", want, out)
+		}
+	}
+	if code, report, diag := runForTest(append(args, "--strict"), root); code != ExitPackageFailure || report != out || !strings.Contains(diag, "incomplete") {
+		t.Fatal(code, report, diag)
+	}
+	src := string(readSourceFixture(t, root, "src/sqlite.fy"))
+	writeWorkspaceFile(t, root, "src/sqlite.fy", strings.Replace(src, "let Statement statement = Statement", "if(status != 0){return .err(20);} let Statement statement = Statement", 1))
+	if code, _, diag := runForTest(args, root); code != 0 {
+		t.Fatal(code, diag)
+	}
+	writeWorkspaceFile(t, root, "src/sqlite.fy", strings.Replace(src, "@ffi_borrow(statement)\n@ffi_borrow(output)", "@ffi_unchecked", 1))
+	if code, report, diag := runForTest(args, root); code != 0 || !strings.Contains(report, "demo_step @ffi_unchecked sqlite.fy@") {
+		t.Fatal(code, report, diag)
+	}
+	if code, _, _ := runForTest(append(args, "--strict"), root); code != ExitPackageFailure {
+		t.Fatal("unchecked declaration accepted in strict review")
+	}
+	writeWorkspaceFile(t, root, "native/sqlite_adapter.h", "int demo_step(void);")
+	if code, out, _ := runForTest(args, root); code != ExitBuildFailure || out != "" {
+		t.Fatal(code, out)
+	}
+}
+
+func TestFFICleanupPaths(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	writeWorkspaceFile(t, root, "api.h", "void release(void *h); int flag(void);")
+	const release = "unsafe{release(this.h);};"
+	for _, tc := range []struct{ name, body, want string }{
+		{"exclusive", "if(unsafe{flag()}==0){" + release + "}else{" + release + "}", "verified"},
+		{"missing", "if(unsafe{flag()}==0){" + release + "}", "missing"},
+		{"double", release + release, "duplicate"},
+		{"nullable", "if(this.h!=null){" + release + "}", "verified"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeWorkspaceFile(t, root, "src/main.fy", "module main; @ffi_consume(h) unsafe extern C fn void release(ptr mut void h); unsafe extern C fn i32 flag(); resource Handle{ptr mut void h;cleanup{"+tc.body+"}} fn i32 main(){return 0;}")
+			if tc.want == "duplicate" {
+				if code, _, diag := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics || !strings.Contains(diag, "duplicate") {
+					t.Fatal(code, diag)
+				}
+				return
+			}
+			args := []string{"ffi-check", "main", "--header", "api.h"}
+			if code, _, diag := runForTest(args, root); code != 0 {
+				t.Fatal(code, diag)
+			}
+			want := ExitSuccess
+			if tc.want != "verified" {
+				want = ExitPackageFailure
+			}
+			if code, report, diag := runForTest(append(args, "--ownership-report", "--strict"), root); code != want || !strings.Contains(report, "cleanup Handle.h "+tc.want) {
+				t.Fatal(code, report, diag)
+			}
+		})
 	}
 }

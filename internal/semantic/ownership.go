@@ -145,11 +145,12 @@ func rawSlot(value *symbol) bool {
 	return raw
 }
 
-// A fallible acquisition must put the nullable output under cleanup before
-// any branch. Restrict the accepted shape to a direct binding pair.
-type adoptionPair struct{ current, next *ast.Binding }
+type adoptionSite struct {
+	current *ast.Binding
+	rest    ast.Block
+}
 
-func (a *analyzer) indexAdoption(binding, next *ast.Binding) {
+func (a *analyzer) indexAdoption(binding *ast.Binding, rest ast.Block) {
 	expr := binding.Expression
 	for expr != nil {
 		switch expr.Kind {
@@ -170,10 +171,10 @@ func (a *analyzer) indexAdoption(binding, next *ast.Binding) {
 			fn := a.resolved[expr.Children[0]]
 			if fn != nil && fn.ownership.Acquires() {
 				if a.adoption == nil {
-					a.adoption = make(map[*ast.Expression]adoptionPair)
+					a.adoption = make(map[*ast.Expression]adoptionSite)
 					a.adopted = make(map[*ast.Expression]bool)
 				}
-				a.adoption[expr] = adoptionPair{binding, next}
+				a.adoption[expr] = adoptionSite{binding, rest}
 			}
 			return
 		default:
@@ -199,12 +200,22 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 				raw = a.resolved[e.Children[0]]
 			}
 		}
-		next := a.adoption[call].next
-		if raw != nil && next != nil && a.adoptsRaw(next.Expression, raw) {
-			a.adopted[next.Expression] = true
+		pair := a.adoption[call]
+		if raw != nil && pair.current != nil {
+			flow := ffiFlow{a: a, raw: raw}
+			if mode == hir.OutOwnedSuccess && !pair.current.Mutable {
+				flow.status = a.bindingSymbols[pair.current]
+			}
+			state := flow.block(&pair.rest, pendingFFI)
+			status := flow.result(state)
+			a.recordFFI(m, "acquisition", raw.name, status, span(m.file.Path, call.Span))
+			if status == "verified" {
+				continue
+			}
+			a.addUnsupported(m.file.Path, call.Span, "owned FFI output "+raw.name+" requires adoption or consumption on every exit: "+status)
 			continue
 		}
-		a.addUnsupported(m.file.Path, call.Span, "owned FFI output must be bound immediately into a resource field with consuming cleanup")
+		a.addUnsupported(m.file.Path, call.Span, "owned FFI output requires a direct acquisition binding")
 	}
 }
 

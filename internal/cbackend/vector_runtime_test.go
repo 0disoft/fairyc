@@ -20,12 +20,22 @@ func TestPrivateVectorRuntimeSymbolBoundary(t *testing.T) {
 		{"element_slot_mut", "ptr mut void", "ptr mut void storage, usize index, usize size", "null, 0, 0"},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
+			contract := "@ffi_borrow(storage)"
+			for _, slot := range []string{"output", "slot"} {
+				if strings.Contains(entry.parameters, "ptr mut void "+slot) {
+					contract += " @ffi_borrow(" + slot + ")"
+				}
+			}
+			if strings.HasPrefix(entry.result, "ptr ") {
+				contract += " @ffi_borrow(Result)"
+			}
 			text := fmt.Sprintf(`module main;
-@link_name("fy_private_vector_%s_v0") unsafe extern C fn %s operation(%s);
-fn i32 main() { let %s result = unsafe { operation(%s) }; return 42; }`, entry.name, entry.result, entry.parameters, entry.result, entry.arguments)
+@link_name("fy_private_vector_%s_v0") %s unsafe extern C fn %s operation(%s);
+fn i32 main() { let %s result = unsafe { operation(%s) }; return 42; }`, entry.name, contract, entry.result, entry.parameters, entry.result, entry.arguments)
 			program := lowerSource(t, text)
 			wrong := strings.Replace(text, "fn "+entry.result+" operation", "fn i32 operation", 1)
 			wrong = strings.Replace(wrong, "let "+entry.result+" result", "let i32 result", 1)
+			wrong = strings.Replace(wrong, " @ffi_borrow(Result)", "", 1)
 			wrongResult := lowerSource(t, wrong)
 			wrong = strings.ReplaceAll(text, "ptr mut void storage", "ptr void storage")
 			if wrong == text {

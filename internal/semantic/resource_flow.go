@@ -97,6 +97,20 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 	if reachable {
 		a.checkResourceEnvironmentEffects(environment, span(module.file.Path, function.Body.Span), nil)
 	}
+	owner := a.dropOwners[function]
+	for _, field := range owner.Fields {
+		count := a.consumedFields[field.Name]
+		if count == 0 || count == 1 && !a.observeFFI {
+			continue
+		}
+		flow := ffiFlow{a: a, receiver: receiver, field: field.Name}
+		end := flow.block(function.Body, pendingFFI)
+		status := flow.result(end)
+		a.recordFFI(module, "cleanup", owner.Name+"."+field.Name, status, span(module.file.Path, function.Body.Span))
+		if count > 1 && (flow.duplicate || flow.unknown) {
+			a.addUnsupported(module.file.Path, function.Body.Span, "multiple consuming sites for one cleanup field: "+status)
+		}
+	}
 	state := environment[receiver]
 	if state.state == ResourceLive {
 		return
@@ -130,9 +144,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		case statement.Binding != nil:
 			binding := statement.Binding
 			parent := a.dependentBinding(module, binding, environment)
-			if index+1 < len(block.Statements) && block.Statements[index+1].Binding != nil {
-				a.indexAdoption(binding, block.Statements[index+1].Binding)
-			}
+			a.indexAdoption(binding, ast.Block{Statements: block.Statements[index+1:], Tail: block.Tail})
 			value := a.bindingSymbols[binding]
 			mode := resourceRead
 			if value != nil && a.isResource(value.typ) {
@@ -450,10 +462,7 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			case argument.Kind == syntax.KindPath && rawSlot(a.resolved[argument]):
 				mode = resourceConsumePointer
 			case argument.Kind == syntax.KindFieldExpr && len(argument.Children) == 1 && a.resourceCleanupExempt != nil && a.resolved[argument.Children[0]] == a.resourceCleanupExempt:
-				if a.consumedFields[argument.Text] {
-					a.addUnsupported(module.file.Path, argument.Span, "multiple consuming sites for one cleanup field")
-				}
-				a.consumedFields[argument.Text] = true
+				a.consumedFields[argument.Text]++
 			default:
 				a.addUnsupported(module.file.Path, argument.Span, "consuming FFI requires a named raw pointer or its owner's cleanup field")
 			}
@@ -783,7 +792,7 @@ func (a *analyzer) beginResourceEffects(caller, exempt *symbol) {
 	a.adopted = nil
 	a.resourceCleanupExempt = exempt
 	if exempt != nil {
-		a.consumedFields = map[string]bool{}
+		a.consumedFields = map[string]int{}
 	}
 	a.resourceScopes = nil
 	a.resourcePending = nil

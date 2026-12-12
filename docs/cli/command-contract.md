@@ -54,6 +54,8 @@ for comparison rules and persistent generic cache eligibility.
 [ADR 0582](../adr/0582-ffi-contract-and-header-checks.md) defines
 `ffi-check <module> --header <header>`, supported C types and the
 distinction between signature checks and ownership review.
+[ADR 0588](../adr/0588-ffi-ownership-paths.md) adds
+`--ownership-report [--strict]` after the header path on Linux AMD64 GCC.
 
 ## Build cache explanation (Go CLI, language 21)
 

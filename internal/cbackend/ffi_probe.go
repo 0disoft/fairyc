@@ -11,6 +11,16 @@ import (
 // FFIProbe compares the header's declarations without introducing a fallback
 // declaration for a missing symbol. C types cannot prove ownership behavior.
 func FFIProbe(module hir.Module) (string, error) {
+	return ffiProbe(module, false)
+}
+
+// FFISignatureProbe also checks explicitly unchecked declarations. Callers
+// must report the unchecked boundary separately from the C signature.
+func FFISignatureProbe(module hir.Module) (string, error) {
+	return ffiProbe(module, true)
+}
+
+func ffiProbe(module hir.Module, allowUnchecked bool) (string, error) {
 	if len(module.ForeignFunctions) == 0 {
 		return "", fmt.Errorf("no foreign declarations in %s", module.Path)
 	}
@@ -50,7 +60,7 @@ func FFIProbe(module hir.Module) (string, error) {
 			types = append(types, p.Type)
 		}
 		contract, valid := hir.DecodeOwnership(fn.Ownership, types, fn.ResultType)
-		if !valid || contract.Unchecked {
+		if !valid || contract.Unchecked && !allowUnchecked {
 			return "", fmt.Errorf("%s requires reviewed pointer ownership", name)
 		}
 		if len(params) == 0 {

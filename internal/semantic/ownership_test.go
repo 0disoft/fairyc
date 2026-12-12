@@ -48,3 +48,39 @@ func TestMajorDistinctReturnSites(t *testing.T) {
 		t.Fatal("missing second source accepted")
 	}
 }
+
+func TestFFIPathObligations(t *testing.T) {
+	const prefix = `module main;
+ @ffi_owned(Result) unsafe extern C fn ptr mut void acquire();
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+ fn Result<i32,i32> step(){return .ok(1);}
+ resource Handle {ptr mut void h;cleanup{unsafe{release(this.h);};}}
+ fn Result<i32,i32> work(bool flag) {let ptr mut void raw=unsafe{acquire()};`
+	const adopt = "let Handle owner=Handle{.h=raw};"
+	const consume = "unsafe{release(raw);};"
+	for _, tc := range []struct{ name, body, want string }{
+		{"switch", "let i32 n=switch(step()){case .ok(v):{" + consume + "v} case .err(e):{" + adopt + "e}};", ""},
+		{"branches", "if(flag){" + consume + "}else{" + adopt + "}", ""},
+		{"early", "if(flag){" + consume + "return .err(2);}" + adopt, ""},
+		{"missing", "if(flag){return .err(2);}" + adopt, "missing"},
+		{"propagation", "let i32 n=step()?;" + adopt, "missing"},
+		{"handled", adopt + "let i32 n=step()?;", ""},
+		{"null", "if(raw==null){return .err(2);}" + adopt, ""},
+		{"alias", "let ptr mut void other=raw;" + consume, "unknown"},
+		{"empty", "", "missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := analyzeText(t, map[string]string{"main.fy": prefix + tc.body + "return .ok(1);}"})
+			if tc.want == "" {
+				assertCleanTypeResult(t, r)
+				return
+			}
+			for _, u := range r.Unsupported {
+				if strings.Contains(u.Feature, tc.want) {
+					return
+				}
+			}
+			t.Fatalf("want %s: %v %v", tc.want, r.Unsupported, r.Diagnostics)
+		})
+	}
+}

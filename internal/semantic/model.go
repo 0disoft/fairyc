@@ -70,6 +70,7 @@ type Result struct {
 	RegionOrigins       []RegionOriginFact
 	ResultHandling      []ResultHandlingFact
 	Effects             []EffectFact
+	FFIPaths            []FFIPath           `json:"-"`
 	OwnershipUses       []OwnershipUse      `json:"-"`
 	ResourceStates      []ResourceStateFact // Populated only by AnalyzeWithResourceStates.
 	Constants           []ConstantFact
@@ -286,6 +287,7 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	}
 	analyzer := newAnalyzer(ordered, bindings)
 	analyzer.ctx = ctx
+	analyzer.observeFFI, _ = ctx.Value(ffiPathKey{}).(bool)
 	analyzer.observeOwnership, _ = ctx.Value(ownershipKey{}).(bool)
 	analyzer.dynamicStateCodecs = options.dynamicStateCodecs
 	analyzer.observeResourceStates = options.resourceStates
@@ -337,6 +339,7 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	result.ResourceStates = analyzer.resourceStates
 	slices.SortFunc(analyzer.ownershipUses, func(l, r OwnershipUse) int { return compareSpan(l.At, r.At) })
 	result.OwnershipUses = analyzer.ownershipUses
+	result.FFIPaths = analyzer.ffiPaths
 	result.Constants = analyzer.constantFacts
 	result.Unsupported = analyzer.unsupported
 	if len(result.Diagnostics) > 0 {

@@ -120,9 +120,11 @@ type analyzer struct {
 	dependentCalls        map[*ast.Expression]bool
 	dependentChildren     map[*symbol][]*symbol
 	resourceCleanupExempt *symbol
-	adoption              map[*ast.Expression]adoptionPair
+	adoption              map[*ast.Expression]adoptionSite
 	adopted               map[*ast.Expression]bool
-	consumedFields        map[string]bool
+	consumedFields        map[string]int
+	observeFFI            bool
+	ffiPaths              []FFIPath
 	resourcePending       []resourcePendingValue
 	resultLoops           []resultLoopFrame
 	resultProducerIndex   map[hir.Span]struct{}

@@ -47,7 +47,7 @@ var commands = [...]usageLine{
 	goOnly(`build-lib --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--release] [--locked] [--abi-records] [--shared] [--cmake] [--bundle-name <name>] [--abi-nested-records] [--abi-byte-arrays] [--abi-integer-arrays] [--cxx23] [--abi-report] [--verify-bundle]`),
 	goOnly(`ownership-diff <baseline-directory> <candidate-directory>`),
 	goOnly(`ownership-diff --templates <baseline-directory> <candidate-directory>`),
-	goOnly(`ffi-check <module> --header <header>`),
+	goOnly(`ffi-check <module> --header <header> [--ownership-report [--strict]]`),
 	goOnly(`ffi-wrap <module> [--check <header>]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),
 	goOnly(`verify-library <bundle.zip> [--expected-sha256 <hex>]`),
