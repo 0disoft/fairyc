@@ -50,13 +50,8 @@ func (l *functionLowerer) lowerBuiltinMatch(expression *hir.Expression) (Operand
 		SwitchKind: family, SwitchOperands: []Operand{scrutinee},
 	})
 
-	destination := NoLocal
-	if expression.Type != hir.TypeVoid {
-		destination = l.newTemporary()
-	}
+	join := l.newMatchJoin(expression, family, joinBlock)
 	blocks := map[string]BlockID{firstVariant: firstBlock, secondVariant: secondBlock}
-	continuing := 0
-	var mergedLive map[hir.SymbolID]bool
 	seen := make(map[string]struct{}, 2)
 	for index := range expression.Arms {
 		arm := &expression.Arms[index]
@@ -92,50 +87,14 @@ func (l *functionLowerer) lowerBuiltinMatch(expression *hir.Expression) (Operand
 		} else if family != "option" || arm.Variant != "none" {
 			return Operand{}, fmt.Errorf("%s match variant %q is missing its payload binding", family, arm.Variant)
 		}
-		armValue, lowerErr := l.lowerExpression(&arm.Expression)
-		if lowerErr != nil {
-			return Operand{}, lowerErr
+		if err := l.lowerMatchArm(&join, arm, arm.Binding); err != nil {
+			return Operand{}, err
 		}
-		if l.blockTerminated(l.current) {
-			continue
-		}
-		if destination != NoLocal {
-			if armValue.Kind == OperandInvalid {
-				return Operand{}, fmt.Errorf("value-producing %s match arm %q has no value", family, arm.Variant)
-			}
-			if path := l.liveResourcePath(&arm.Expression); l.properties.NeedsDrop(expression.Type) && path != nil {
-				armValue = l.materializeMove(path, armValue, family+"-match-result", true)
-			}
-			l.appendOperation(Operation{Kind: OperationAssign, Span: arm.Expression.Span, DestinationLocal: destination, Operands: []Operand{armValue}})
-		}
-		if arm.Binding != hir.NoSymbol {
-			if l.live[arm.Binding] {
-				l.appendOperation(Operation{Kind: OperationDrop, Span: arm.BindingSpan, Symbol: arm.Binding, FlagClearedFirst: true})
-			}
-			delete(l.live, arm.Binding)
-		}
-		l.terminate(Terminator{Kind: TerminatorGoto, Span: arm.Expression.Span, Successors: []BlockID{joinBlock}, UnwindSuccessor: NoBlock})
-		if continuing == 0 {
-			mergedLive = cloneLive(l.live)
-		} else if !sameLiveState(mergedLive, l.live) {
-			return Operand{}, fmt.Errorf("%s match arms disagree on resource state after Flow validation", family)
-		}
-		continuing++
 	}
 	if len(seen) != 2 {
 		return Operand{}, fmt.Errorf("non-exhaustive %s match", family)
 	}
-	l.current = joinBlock
-	if continuing == 0 {
-		l.live = cloneLive(branchLive)
-		l.terminate(Terminator{Kind: TerminatorUnreachable, Span: expression.Span, UnwindSuccessor: NoBlock})
-		return Operand{}, nil
-	}
-	l.live = mergedLive
-	if destination == NoLocal {
-		return Operand{}, nil
-	}
-	return Operand{Kind: OperandLocal, Local: destination}, nil
+	return l.finishMatch(&join, branchLive)
 }
 
 func (l *functionLowerer) lowerEnumMatch(expression *hir.Expression) (Operand, error) {
@@ -168,12 +127,7 @@ func (l *functionLowerer) lowerEnumMatch(expression *hir.Expression) (Operand, e
 		Kind: TerminatorSwitch, Span: expression.Children[0].Span, Successors: successors, UnwindSuccessor: NoBlock,
 		SwitchKind: "enum", SwitchType: definition.Type, SwitchVariants: variants, SwitchOperands: []Operand{scrutinee},
 	})
-	destination := NoLocal
-	if expression.Type != hir.TypeVoid {
-		destination = l.newTemporary()
-	}
-	continuing := 0
-	var mergedLive map[hir.SymbolID]bool
+	join := l.newMatchJoin(expression, "enum", joinBlock)
 	seen := make(map[string]struct{}, len(definition.Variants))
 	for index := range expression.Arms {
 		arm := &expression.Arms[index]
@@ -207,44 +161,76 @@ func (l *functionLowerer) lowerEnumMatch(expression *hir.Expression) (Operand, e
 		if len(bound) != len(variant.Fields) {
 			return Operand{}, fmt.Errorf("enum match variant %q has incomplete payload bindings", arm.Variant)
 		}
-		armValue, lowerErr := l.lowerExpression(&arm.Expression)
-		if lowerErr != nil {
-			return Operand{}, lowerErr
+		if err := l.lowerMatchArm(&join, arm, hir.NoSymbol); err != nil {
+			return Operand{}, err
 		}
-		if l.blockTerminated(l.current) {
-			continue
-		}
-		if destination != NoLocal {
-			if armValue.Kind == OperandInvalid {
-				return Operand{}, fmt.Errorf("value-producing enum match arm %q has no value", arm.Variant)
-			}
-			if path := l.liveResourcePath(&arm.Expression); l.properties.NeedsDrop(expression.Type) && path != nil {
-				armValue = l.materializeMove(path, armValue, "enum-match-result", true)
-			}
-			l.appendOperation(Operation{Kind: OperationAssign, Span: arm.Expression.Span, DestinationLocal: destination, Operands: []Operand{armValue}})
-		}
-		l.terminate(Terminator{Kind: TerminatorGoto, Span: arm.Expression.Span, Successors: []BlockID{joinBlock}, UnwindSuccessor: NoBlock})
-		if continuing == 0 {
-			mergedLive = cloneLive(l.live)
-		} else if !sameLiveState(mergedLive, l.live) {
-			return Operand{}, fmt.Errorf("enum match arms disagree on resource state after Flow validation")
-		}
-		continuing++
 	}
 	if len(seen) != len(definition.Variants) {
 		return Operand{}, fmt.Errorf("non-exhaustive enum match")
 	}
-	l.current = joinBlock
-	if continuing == 0 {
+	return l.finishMatch(&join, branchLive)
+}
+
+type matchJoin struct {
+	expression  *hir.Expression
+	family      string
+	block       BlockID
+	destination LocalID
+	live        map[hir.SymbolID]bool // nil until the first arm reaches the join
+}
+
+func (l *functionLowerer) newMatchJoin(expression *hir.Expression, family string, block BlockID) matchJoin {
+	join := matchJoin{expression: expression, family: family, block: block, destination: NoLocal}
+	if expression.Type != hir.TypeVoid {
+		join.destination = l.newTemporary()
+	}
+	return join
+}
+
+func (l *functionLowerer) lowerMatchArm(join *matchJoin, arm *hir.MatchArm, payload hir.SymbolID) error {
+	armValue, lowerErr := l.lowerExpression(&arm.Expression)
+	if lowerErr != nil {
+		return lowerErr
+	}
+	if l.blockTerminated(l.current) {
+		return nil
+	}
+	if join.destination != NoLocal {
+		if armValue.Kind == OperandInvalid {
+			return fmt.Errorf("value-producing %s match arm %q has no value", join.family, arm.Variant)
+		}
+		if path := l.liveResourcePath(&arm.Expression); l.properties.NeedsDrop(join.expression.Type) && path != nil {
+			armValue = l.materializeMove(path, armValue, join.family+"-match-result", true)
+		}
+		l.appendOperation(Operation{Kind: OperationAssign, Span: arm.Expression.Span, DestinationLocal: join.destination, Operands: []Operand{armValue}})
+	}
+	if payload != hir.NoSymbol {
+		if l.live[payload] {
+			l.appendOperation(Operation{Kind: OperationDrop, Span: arm.BindingSpan, Symbol: payload, FlagClearedFirst: true})
+		}
+		delete(l.live, payload)
+	}
+	l.terminate(Terminator{Kind: TerminatorGoto, Span: arm.Expression.Span, Successors: []BlockID{join.block}, UnwindSuccessor: NoBlock})
+	if join.live == nil {
+		join.live = cloneLive(l.live)
+	} else if !sameLiveState(join.live, l.live) {
+		return fmt.Errorf("%s match arms disagree on resource state after Flow validation", join.family)
+	}
+	return nil
+}
+
+func (l *functionLowerer) finishMatch(join *matchJoin, branchLive map[hir.SymbolID]bool) (Operand, error) {
+	l.current = join.block
+	if join.live == nil {
 		l.live = cloneLive(branchLive)
-		l.terminate(Terminator{Kind: TerminatorUnreachable, Span: expression.Span, UnwindSuccessor: NoBlock})
+		l.terminate(Terminator{Kind: TerminatorUnreachable, Span: join.expression.Span, UnwindSuccessor: NoBlock})
 		return Operand{}, nil
 	}
-	l.live = mergedLive
-	if destination == NoLocal {
+	l.live = join.live
+	if join.destination == NoLocal {
 		return Operand{}, nil
 	}
-	return Operand{Kind: OperandLocal, Local: destination}, nil
+	return Operand{Kind: OperandLocal, Local: join.destination}, nil
 }
 
 func enumVariantDefinition(definition *EnumType, name string) (EnumVariant, bool) {
