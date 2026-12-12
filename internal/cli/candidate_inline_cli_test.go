@@ -29,13 +29,18 @@ const inlineCLIPick = `fn i32 pick(ref mut i32 n){*n+=1;return *n;}`
 
 func inlineCLIWorkspace(t *testing.T) string {
 	t.Helper()
+	return inlineCLIWorkspaceForLanguage(t, "fairyc-language/20")
+}
+
+func inlineCLIWorkspaceForLanguage(t *testing.T, language string) string {
+	t.Helper()
 	root := t.TempDir()
 	writeTestSource(t, root, "fairy.toml", `schema = "fairyc.manifest/v1"
 [package]
 uid = "test.inline-cli"
 name = "inline-cli"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "`+language+`"
 source = "src"
 [workspace]
 members = ["libs/answer"]
@@ -49,7 +54,7 @@ features = []
 uid = "test.inline-provider"
 name = "answer"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "`+language+`"
 source = "src"
 `)
 	writeTestSource(t, root, "libs/answer/src/answer.fy", inlineCLIProvider)

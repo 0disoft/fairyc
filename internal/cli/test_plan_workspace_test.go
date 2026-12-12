@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
 func TestExperimentalTestPlanAcrossPackages(t *testing.T) {
-	root := inlineCLIWorkspace(t)
+	root := inlineCLIWorkspaceForLanguage(t, sdkstdlib.LanguageRevision)
 	const provider = "libs/answer/src/answer.fy"
 	const source = `module answer;
 fn T target<T>(T value) { return value; }
@@ -58,7 +60,7 @@ import answer as a;
 }
 
 func TestExperimentalTestPlanCleanupAcrossPackages(t *testing.T) {
-	root := inlineCLIWorkspace(t)
+	root := inlineCLIWorkspaceForLanguage(t, sdkstdlib.LanguageRevision)
 	writeWorkspaceFile(t, root, "src/main.fy", `module main; fn i32 main() { return 0; }`)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", `module answer;
 fn void observe_plain(i32 value) { discard value; }

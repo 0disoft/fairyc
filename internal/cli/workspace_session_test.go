@@ -200,6 +200,13 @@ func TestExperimentalWorkspaceSessionStopsAtBoundAndClassifiesIOFailures(t *test
 	}
 }
 
+func lockTestWorkspace(t *testing.T, root string) {
+	t.Helper()
+	if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
+		t.Fatal(code, stderr)
+	}
+}
+
 func writeWorkspaceSessionFixture(t *testing.T, rootSource string) string {
 	t.Helper()
 	root := t.TempDir()

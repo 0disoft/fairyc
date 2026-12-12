@@ -101,6 +101,7 @@ func verifyAtlasSDKAggregateCleanupEditedOracle(t *testing.T, before, after prep
 
 func TestAtlasSDKAggregateCleanupEditOracle(t *testing.T) {
 	root, before := atlasSDKAggregateCleanupOracle(t)
+	lockTestWorkspace(t, root)
 	var symbol string
 	for _, p := range before.partitions {
 		for _, s := range p.Symbols() {

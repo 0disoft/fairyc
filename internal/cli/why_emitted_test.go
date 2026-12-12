@@ -32,9 +32,7 @@ func TestWhyEmittedExplicitSourceSet(t *testing.T) {
 
 func TestWhyEmittedWorkspace(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
-	if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-		t.Fatal(err)
-	}
+	lockTestWorkspace(t, root)
 	before := remoteTree(t, root)
 	args := []string{"experimental", "why-emitted", "--workspace", "--locked", "--target"}
 	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
@@ -73,9 +71,8 @@ fn i32 close_token() {
 }
 fn i32 main() { return close_token(); }
 `)
-	if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-		t.Fatal(err)
-	}
+	lockTestWorkspace(t, root)
+
 	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
 		t.Run(string(id), func(t *testing.T) {
 			args := []string{"experimental", "why-emitted", "--workspace", "--locked", "--target", string(id), "--symbol"}
@@ -105,9 +102,7 @@ language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)
-	if _, _, err := loadWorkspaceWithLock(root, false); err != nil {
-		t.Fatal(err)
-	}
+	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
 	lowered, code := lowerWorkspaceExecutable(root, true, workspaceCompilePolicy{}, "workspace C transport", &diagnostic)
 	if code != ExitSuccess || !lowered.sdkStorage {

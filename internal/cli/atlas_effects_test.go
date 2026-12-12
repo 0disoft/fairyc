@@ -39,6 +39,7 @@ import answer as answer;
 @effects(clock) fn i32 unrelated() { return 0; }
 `
 	root := writeWorkspaceSessionFixture(t, source)
+	lockTestWorkspace(t, root)
 	entry := atlasFunctionSymbolForPackage(t, root, effectReviewAppUID, "main")
 	args := effectReviewArgs(entry.Full)
 	before, out := readEffectReview(t, root, args)
@@ -56,6 +57,7 @@ import answer as answer;
 	if code, out, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
 		t.Fatalf("refresh lock = %d %q %q", code, out, stderr)
 	}
+	lockTestWorkspace(t, root)
 	after, out := readEffectReview(t, root, args)
 	if !slices.Equal(after.DeclaredEffects, before.DeclaredEffects) || !slices.Equal(after.ReachableEffects, []string{"filesystem"}) ||
 		after.State != "bounded" || len(after.EffectSources) != 3 {
@@ -91,6 +93,7 @@ fn i32 isolated() { return 1; }
 @effects(clock) fn i32 annotated() { return unsafe { native_clock() }; }
 fn i32 main() { return relay<i32>(42) + relay<bool>(true); }
 `)
+	lockTestWorkspace(t, root)
 	var stderr strings.Builder
 	prepared, code := prepareAtlasWorkspaceSchema(root, false, &stderr, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
@@ -154,6 +157,7 @@ fn i32 main() {
     return apply(copied);
 }
 `)
+	lockTestWorkspace(t, root)
 	entry := atlasFunctionSymbolForPackage(t, root, effectReviewAppUID, "main")
 	review, out := readEffectReview(t, root, effectReviewArgs(entry.Visible))
 	if review.State != "partial" || !slices.Contains(review.Omissions, "indirect-closure-call") || len(review.ExternalCalls) != 0 {
@@ -168,6 +172,7 @@ func TestAtlasEffectsCleanupEvidence(t *testing.T) {
 @effects(console) fn i32 main() { let Token token = Token { .value = 42 }; return token.value; }
 fn i32 unrelated() { return 1; }
 `)
+	lockTestWorkspace(t, root)
 	entry := atlasFunctionSymbolForPackage(t, root, effectReviewAppUID, "main")
 	review, raw := readEffectReview(t, root, effectReviewArgs(entry.Visible))
 	if review.State != "bounded" || !slices.Equal(review.ReachableEffects, []string{"console"}) || len(review.Calls) != 2 {

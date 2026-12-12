@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
 func TestExperimentalTestPlanClosuresAcrossPackages(t *testing.T) {
-	root := inlineCLIWorkspace(t)
+	root := inlineCLIWorkspaceForLanguage(t, sdkstdlib.LanguageRevision)
 	writeWorkspaceFile(t, root, "src/main.fy", `module main;
 pub fn fn i32(i32) make_second() {
     let fn i32(i32) action = fn [] i32(i32 x) { return 44 - x; };
