@@ -21,6 +21,7 @@ import (
 // FinalBuild is private to one stable build. Store evidence in
 // the user cache, never executable bytes or trust supplied by a workspace.
 type FinalBuild struct {
+	evidence   NativeEvidence
 	key        packagecache.Key
 	gcc        string
 	inputs     []string
@@ -30,6 +31,7 @@ type FinalBuild struct {
 }
 
 type finalRecord struct {
+	Evidence   NativeEvidence
 	Compiler   Toolchain
 	CompilerID buildidentity.Identity
 	Image      [32]byte
@@ -93,6 +95,7 @@ func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lock
 	if !ok || sha256.Sum256(image) != entry.Image {
 		return stale("output_changed")
 	}
+	cache.evidence = entry.Evidence
 	return cache, NativeArtifact{Artifact: Artifact{Toolchain: entry.Compiler, Profile: profile, ConsumerMode: C11ConsumerMode, Bytes: image}}, "hit"
 }
 
@@ -139,7 +142,7 @@ func (c *FinalBuild) Remember(artifact NativeArtifact) {
 	if !ok || signature != c.signature {
 		return
 	}
-	data, err := json.Marshal(finalRecord{Compiler: artifact.Toolchain, CompilerID: c.compilerID, Image: sha256.Sum256(artifact.Bytes), Inputs: c.inputs, Signature: signature})
+	data, err := json.Marshal(finalRecord{Evidence: c.evidence, Compiler: artifact.Toolchain, CompilerID: c.compilerID, Image: sha256.Sum256(artifact.Bytes), Inputs: c.inputs, Signature: signature})
 	if err != nil {
 		return
 	}

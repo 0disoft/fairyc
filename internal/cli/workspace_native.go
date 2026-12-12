@@ -49,6 +49,7 @@ type stableNativeOptions struct {
 	json         bool
 	timings      bool
 	explainCache bool
+	explainV2    bool
 	debug        bool
 }
 
@@ -98,7 +99,7 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	var metrics *cdriver.NativeBuildMetrics
 	var started time.Time
 	var report nativeBuildTimingsReport
-	state := &stableBuildState{}
+	state := &stableBuildState{detailed: options.explainV2}
 	state.phases.Artifact = "ineligible"
 	state.bypass = "before_lookup"
 	if options.explainCache {
@@ -168,6 +169,9 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 		state.cache.Remember(compiled.artifact)
 	}
 	report.Compiler = compiled.artifact.Toolchain.Name
+	if state.detailed && state.snapshot != nil {
+		state.comparison = state.snapshot.compare(sourceRoot, state.cache, compiled.artifact.Toolchain)
+	}
 	stage = ""
 	if options.explainCache {
 		if err := state.explain(stderr, metrics, ""); err != nil {
@@ -312,8 +316,12 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.json = true
 		case "--debug":
 			options.debug = true
-		case "--explain-cache":
+		case "--explain-cache", "--explain-cache=v2":
+			if options.explainCache {
+				return errors.New("choose only one cache explanation format")
+			}
 			options.explainCache = true
+			options.explainV2 = flag == "--explain-cache=v2"
 		case "--timings":
 			options.timings = true
 		case clihelp.CompileTimeoutFlag, clihelp.LinkTimeoutFlag:
@@ -578,14 +586,7 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	plan, code := prepareLoweredNative(lowered, options, policy, stderr)
 	if state := policy.build; state != nil {
 		state.phases.Emission = time.Since(started).Nanoseconds()
-		if options.control.Lock != nil && state.cache != nil || options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
-			plan.options.Control.Final = state.cache
-		} else {
-			if state.bypass == "" {
-				state.bypass = "partition_policy"
-			}
-			state.phases.Artifact = "ineligible"
-		}
+		state.attachRecorder(&plan, options)
 	}
 	return plan, compiledNativeWorkspace{
 		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,

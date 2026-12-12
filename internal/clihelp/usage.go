@@ -60,7 +60,7 @@ var commands = [...]usageLine{
 	shared(`targets`),
 	goOnly(`sdk info --json`),
 	goOnly(`doctor`),
-	goOnly(`doctor --workspace [--json]`),
+	goOnly(`doctor --workspace [--json] [--deep]`),
 	goOnly(`doctor --target <target-id> [--json]`),
 	shared(`experimental fetch-packages [--offline]`),
 	goOnly(`experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>`),
@@ -198,7 +198,7 @@ func renderUsage(candidate bool) string {
 // NativeFlags lists the stable build or run switches in display order.
 func NativeFlags(command string) []string {
 	if command == "build" {
-		return []string{"--release", "--locked", "--cache", "--verify-native", "--json", "--timings", "--debug", "--explain-cache"}
+		return []string{"--release", "--locked", "--cache", "--verify-native", "--json", "--timings", "--debug", "--explain-cache", "--explain-cache=v2"}
 	}
 	return []string{"--release", "--locked"}
 }
@@ -217,6 +217,7 @@ func nativeSynopsis(command string, goCLI bool) string {
 		flags = flags[:2]
 	}
 	line := command + " [" + strings.Join(flags, "] [") + "]"
+	line = strings.Replace(line, "[--explain-cache] [--explain-cache=v2]", "[--explain-cache | --explain-cache=v2]", 1)
 	if goCLI {
 		line += nativeDeadlineSynopsis
 	}

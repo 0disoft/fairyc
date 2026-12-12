@@ -16,6 +16,14 @@ would reproduce them. Cache status describes the directory, never a cache hit.
 digest. Use `review-bundle verify-build` with a separately trusted receipt
 digest to establish the review relationship.
 
+The opt-in `doctor --workspace --deep --json` emits
+[fairyc.doctor-workspace/v2](../../spec/cli/doctor-workspace-v2.schema.json).
+The native probe compares development and release, each with build and run
+settings. Missing or changed profiles produce `needs_prepare`, exit 7 and a
+suggested command. A stale source lock invalidates all profiles. A failed
+probe preserves the preparation failure code and reports no partial profile
+list. A blocked probe (for example an invalid lock) reports `not_run`.
+
 ## Workspace preparation
 
 Success (0) prints the status, source state and one line per requested key.
@@ -59,6 +67,11 @@ prints the same report, writes an error to stderr and exits 7. A failed
 signature probe emits no report.
 
 ## Build cache explanation
+
+`build --explain-cache=v2` emits [fairyc.cache-explanation/v2](../../spec/cli/cache-explanation-v2.schema.json)
+on the same stream as v1. The extra `comparison.changed` lists observed changes
+in sorted order. See [ADR 0590](../adr/0590-workspace-build-diagnostics.md)
+for the baseline, limits and interpretation.
 
 `build --explain-cache` writes one [fairyc.cache-explanation/v1](../../spec/cli/cache-explanation-v1.schema.json)
 JSON line on stderr on success. The ordinary output or `--json` receipt

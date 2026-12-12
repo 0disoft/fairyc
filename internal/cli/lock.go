@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
@@ -76,6 +77,30 @@ type preparationReport struct {
 	Native []preparationEntry `json:"native"`
 }
 
+func preparationSuggestion(entries []preparationEntry) string {
+	var development, release bool
+	for _, entry := range entries {
+		if entry.Reason == "matched" {
+			continue
+		}
+		if strings.HasSuffix(strings.TrimSuffix(entry.Key, "-run"), "/release") {
+			release = true
+		} else {
+			development = true
+		}
+	}
+	switch {
+	case development && release:
+		return "fairyc prepare --all"
+	case release:
+		return "fairyc prepare --release"
+	case development:
+		return "fairyc prepare"
+	default:
+		return ""
+	}
+}
+
 func runPrepare(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	flags, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--release"}, {Name: "--all"}, {Name: "--dry-run"}, {Name: "--json"}}}, func(string, string) error { return nil })
 	if err != nil {
@@ -85,6 +110,19 @@ func runPrepare(ctx context.Context, args []string, root string, out, stderr io.
 		return invocationError(stderr, "choose either --release or --all")
 	}
 	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
+}
+
+func sourceLockStatus(doc lockfile.Document, readErr error, w workspaceloader.Workspace) (string, error) {
+	if errors.Is(readErr, os.ErrNotExist) {
+		return "missing", readErr
+	}
+	if readErr != nil {
+		return "invalid", readErr
+	}
+	if err := lockfile.MatchesWorkspace(doc, w); err != nil {
+		return "stale", err
+	}
+	return "matched", nil
 }
 
 func prepareLock(ctx context.Context, root string, req lockRequest, out, stderr io.Writer) int {
@@ -102,15 +140,8 @@ func prepareLock(ctx context.Context, root string, req lockRequest, out, stderr 
 	if readErr != nil && observed == nil && !errors.Is(readErr, os.ErrNotExist) {
 		return packageFailure(stderr, fmt.Errorf("read %s: %w", lockfile.FileName, readErr))
 	}
-	switch {
-	case errors.Is(readErr, os.ErrNotExist):
-		report.Source = "missing"
-	case readErr != nil:
-		report.Source = "invalid"
-	case lockfile.MatchesWorkspace(old, w) != nil:
-		report.Source = "stale"
-	default:
-		report.Source = "matched"
+	report.Source, _ = sourceLockStatus(old, readErr, w)
+	if report.Source == "matched" {
 		doc.Native = old.Native
 	}
 	if req.native {

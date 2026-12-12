@@ -233,7 +233,7 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 			}
 			return workspaceloader.Workspace{}, "", err
 		}
-		if err := lockfile.MatchesWorkspace(existing, workspace); err != nil {
+		if _, err := sourceLockStatus(existing, nil, workspace); err != nil {
 			return workspaceloader.Workspace{}, "", workspaceLockError{err}
 		}
 		if verifiedLock != nil {

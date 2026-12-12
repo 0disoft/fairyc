@@ -8,6 +8,7 @@ import (
 )
 
 type cacheExplanation struct {
+	Comparison  *inputComparison          `json:"comparison,omitempty"`
 	Schema      string                    `json:"schema"`
 	Image       string                    `json:"image"`
 	Reason      string                    `json:"reason"`
@@ -58,6 +59,13 @@ func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMe
 		r.MIR = "cache_unavailable"
 	case s.phases.MIRPolicy != "":
 		r.MIR = s.phases.MIRPolicy
+	}
+	if s.detailed {
+		r.Schema = "fairyc.cache-explanation/v2"
+		r.Comparison = s.comparison
+		if r.Comparison == nil {
+			r.Comparison = &inputComparison{Status: "unknown", Changed: []string{}}
+		}
 	}
 	return json.NewEncoder(out).Encode(r)
 }

@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C workspace health v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "sdk",
+    "packages",
+    "lock",
+    "compiler",
+    "compilerVersion",
+    "target",
+    "nativeKeys",
+    "checkCache",
+    "offline",
+    "review",
+    "diagnostics",
+    "native"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.doctor-workspace/v2"
+    },
+    "source": {
+      "enum": [
+        "loaded",
+        "unavailable"
+      ]
+    },
+    "sdk": {
+      "type": "string"
+    },
+    "packages": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lock": {
+      "enum": [
+        "missing",
+        "invalid",
+        "unverified",
+        "matched",
+        "stale"
+      ]
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "compiler": {
+      "type": "string"
+    },
+    "compilerVersion": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "nativeKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "checkCache": {
+      "enum": [
+        "unknown",
+        "absent",
+        "blocked",
+        "source_overlap",
+        "present"
+      ]
+    },
+    "offline": {
+      "enum": [
+        "not_configured",
+        "unavailable",
+        "restore_needed",
+        "ready"
+      ]
+    },
+    "review": {
+      "enum": [
+        "absent",
+        "inconsistent",
+        "local_match_untrusted"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "native": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "profiles"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_run",
+            "failed",
+            "needs_prepare",
+            "matched"
+          ]
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "reason"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^x86_64-linux-gnu/(development|release)(-run)?$"
+              },
+              "reason": {
+                "enum": [
+                  "missing",
+                  "matched",
+                  "inputs_or_toolchain_changed"
+                ]
+              }
+            }
+          },
+          "uniqueItems": true,
+          "maxItems": 4
+        },
+        "suggestion": {
+          "enum": [
+            "fairyc prepare",
+            "fairyc prepare --all",
+            "fairyc prepare --release"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "matched",
+                  "needs_prepare"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "profiles": {
+                "minItems": 4
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "profiles": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "needs_prepare"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "suggestion"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "suggestion"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$id": "https://fairyc.dev/schema/doctor-workspace-v2.schema.json"
+}

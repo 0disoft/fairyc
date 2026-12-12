@@ -294,6 +294,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			return Artifact{}, err
 		}
 		if c := control.Final; c != nil && c.gcc == toolchain.Path {
+			c.evidence = control.Lock.evidence
 			c.captureLocked(ctx, directory, len(sources), application, control.Lock.tools.paths[1:])
 		}
 	}

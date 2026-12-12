@@ -15,6 +15,7 @@ import (
 // NativeLock is filled from current preprocessing and link reports before publication.
 // It covers link-time files, not the dynamic loader's future choices.
 type NativeLock struct {
+	evidence                 NativeEvidence
 	Inputs, Expected, Digest string
 	tools                    *lockTools
 	observed                 *sync.Map // clean header path -> SHA-256 during parallel preprocessing
@@ -27,6 +28,7 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 	h := sha256.New()
 	fmt.Fprintf(h, "native-v1 %q %q %q %q %q\n", tc, l.Inputs, strings.ReplaceAll(fmt.Sprint(flags), dir, "$build"), libraries, tc.Libc)
 	seen := map[string]bool{}
+	headers := sha256.New()
 	add := func(name string) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -50,7 +52,11 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 		if prior, ok := l.observed.Load(name); ok && prior != digest {
 			return fmt.Errorf("native dependency changed during compilation: %q", name)
 		}
-		fmt.Fprintf(h, "%q %x\n", strings.Replace(name, dir+"/", "$build/", 1), digest)
+		stableName := strings.Replace(name, dir+"/", "$build/", 1)
+		fmt.Fprintf(h, "%q %x\n", stableName, digest)
+		if strings.HasSuffix(name, ".h") {
+			fmt.Fprintf(headers, "%q %x\n", stableName, digest)
+		}
 		return nil
 	}
 	if !l.tools.unchanged() {
@@ -83,6 +89,8 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 			}
 		}
 	}
+	l.evidence.Tools = l.tools.key
+	copy(l.evidence.Headers[:], headers.Sum(nil))
 	l.Digest = fmt.Sprintf("%x", h.Sum(nil))
 	if l.Expected != "" && l.Expected != l.Digest {
 		return fmt.Errorf("native inputs differ from fairy.lock, review changes before running fairyc lock --native")

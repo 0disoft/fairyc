@@ -19,29 +19,37 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
+type nativeHealth struct {
+	Status     string             `json:"status"`
+	Profiles   []preparationEntry `json:"profiles"`
+	Suggestion string             `json:"suggestion,omitempty"`
+}
+
 type workspaceHealth struct {
-	Schema          string    `json:"schema"`
-	Source          string    `json:"source"`
-	SDK             string    `json:"sdk"`
-	Packages        int       `json:"packages"`
-	Lock            string    `json:"lock"`
-	SourceSHA256    string    `json:"sourceSha256,omitempty"`
-	Compiler        string    `json:"compiler"`
-	CompilerVersion string    `json:"compilerVersion"`
-	Target          target.ID `json:"target"`
-	NativeKeys      []string  `json:"nativeKeys"`
-	CheckCache      string    `json:"checkCache"`
-	Offline         string    `json:"offline"`
-	Review          string    `json:"review"`
-	Diagnostics     []string  `json:"diagnostics"`
+	Native          *nativeHealth `json:"native,omitempty"`
+	Schema          string        `json:"schema"`
+	Source          string        `json:"source"`
+	SDK             string        `json:"sdk"`
+	Packages        int           `json:"packages"`
+	Lock            string        `json:"lock"`
+	SourceSHA256    string        `json:"sourceSha256,omitempty"`
+	Compiler        string        `json:"compiler"`
+	CompilerVersion string        `json:"compilerVersion"`
+	Target          target.ID     `json:"target"`
+	NativeKeys      []string      `json:"nativeKeys"`
+	CheckCache      string        `json:"checkCache"`
+	Offline         string        `json:"offline"`
+	Review          string        `json:"review"`
+	Diagnostics     []string      `json:"diagnostics"`
 }
 
 func runWorkspaceDoctor(ctx context.Context, root string, args []string, out, stderr io.Writer) int {
-	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		return invocationError(stderr, "doctor --workspace accepts only optional --json")
+	flags, err := parseCommandFlags(args, flagSchema{Command: "doctor --workspace", Flags: []flagDefinition{{Name: "--json"}, {Name: "--deep"}}}, func(string, string) error { return nil })
+	if err != nil {
+		return invocationError(stderr, err.Error())
 	}
-	report, code := inspectWorkspace(ctx, root)
-	if len(args) == 1 {
+	report, code := inspectWorkspace(ctx, root, flags["--deep"])
+	if flags["--json"] {
 		if err := json.NewEncoder(out).Encode(report); err != nil {
 			return outputError(stderr)
 		}
@@ -51,7 +59,20 @@ func runWorkspaceDoctor(ctx context.Context, root string, args []string, out, st
 		if report.SourceSHA256 != "" {
 			fmt.Fprintf(&text, "source SHA-256: %s\n", report.SourceSHA256)
 		}
-		fmt.Fprintf(&text, "target: %s\ncompiler: %s %q\nnative keys (not probed): %s\ncheck cache: %s\noffline sources: %s\nreview receipt: %s\n", report.Target, report.Compiler, report.CompilerVersion, strings.Join(report.NativeKeys, ", "), report.CheckCache, report.Offline, report.Review)
+		label := " (not probed)"
+		if report.Native != nil {
+			label = ""
+		}
+		fmt.Fprintf(&text, "target: %s\ncompiler: %s %q\nnative keys%s: %s\ncheck cache: %s\noffline sources: %s\nreview receipt: %s\n", report.Target, report.Compiler, report.CompilerVersion, label, strings.Join(report.NativeKeys, ", "), report.CheckCache, report.Offline, report.Review)
+		if native := report.Native; native != nil {
+			fmt.Fprintf(&text, "native probe: %s\n", native.Status)
+			for _, entry := range native.Profiles {
+				fmt.Fprintf(&text, "%s: %s\n", entry.Key, entry.Reason)
+			}
+			if native.Suggestion != "" {
+				fmt.Fprintf(&text, "suggested command: %s\n", native.Suggestion)
+			}
+		}
 		for _, msg := range report.Diagnostics {
 			fmt.Fprintf(&text, "diagnostic: %s\n", msg)
 		}
@@ -62,8 +83,12 @@ func runWorkspaceDoctor(ctx context.Context, root string, args []string, out, st
 	return code
 }
 
-func inspectWorkspace(ctx context.Context, root string) (workspaceHealth, int) {
+func inspectWorkspace(ctx context.Context, root string, deep bool) (workspaceHealth, int) {
 	r := workspaceHealth{Schema: "fairyc.doctor-workspace/v1", SDK: sdkstdlib.Version, NativeKeys: []string{}, Diagnostics: []string{}, Lock: "missing", Source: "unavailable", CheckCache: "unknown", Offline: "not_configured", Review: "absent"}
+	if deep {
+		r.Schema = "fairyc.doctor-workspace/v2"
+		r.Native = &nativeHealth{Status: "not_run", Profiles: []preparationEntry{}}
+	}
 	code := ExitSuccess
 	issue := func(msg string) {
 		r.Diagnostics = append(r.Diagnostics, safeDisplayText(msg))
@@ -110,12 +135,30 @@ func inspectWorkspace(ctx context.Context, root string) (workspaceHealth, int) {
 		} else {
 			r.SourceSHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
 		}
-		if lockErr == nil {
-			if err := lockfile.MatchesWorkspace(doc, w); err != nil {
-				r.Lock = "stale"
-				issue(err.Error())
+		status, matchErr := sourceLockStatus(doc, lockErr, w)
+		r.Lock = status
+		if status == "stale" {
+			issue(matchErr.Error())
+		}
+		if deep && err == nil && status != "invalid" && r.Compiler != "" {
+			if status == "matched" {
+				source.Native = doc.Native
+			}
+			var probe preparationReport
+			req := lockRequest{native: true, all: true, dryRun: true, prepare: true}
+			result := prepareNativeLock(ctx, root, w, req, &source, &probe, io.Discard)
+			if result != ExitSuccess {
+				r.Native.Status = "failed"
+				issue("native probe failed; run fairyc prepare --all --dry-run for diagnostics")
+				code = result
 			} else {
-				r.Lock = "matched"
+				r.Native.Profiles = probe.Native
+				r.Native.Status = "matched"
+				if next := preparationSuggestion(probe.Native); next != "" {
+					r.Native.Status = "needs_prepare"
+					r.Native.Suggestion = next
+					code = ExitPackageFailure
+				}
 			}
 		}
 	}

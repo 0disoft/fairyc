@@ -9,6 +9,11 @@ install packages, fetch from the network or update files. Use
 `prepare --all --dry-run` to compare native inputs with a real toolchain probe.
 See [workspace health](output-and-exit-codes.md#workspace-health).
 
+Use `fairyc doctor --workspace --deep [--json]` for a trusted Linux AMD64 GCC
+application. This runs the native probes used by `prepare --all --dry-run`.
+It can compile and link temporary artifacts and populate user caches. It
+does not publish binaries, run the application or update the lock.
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable
@@ -61,7 +66,9 @@ distinction between signature checks and ownership review.
 
 `fairyc build --explain-cache` observes the normal build without enabling
 additional caches. Add `--locked --cache` for persistent MIR reuse.
-The flag works with `--json` and excludes `--timings`. It is invalid on
+Use `--explain-cache=v2` instead to compare input groups with the previous
+successful v2 observation for this workspace. Both forms work with `--json`
+and exclude `--timings`. Both forms are invalid on
 `run`. See [the output contract](output-and-exit-codes.md#build-cache-explanation).
 
 [ADR 0581](../adr/0581-module-and-nominal-mir-reuse.md) extends 1.5 persistent reuse to local modules, nominal declarations and FFI.
