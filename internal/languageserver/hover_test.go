@@ -128,6 +128,8 @@ func TestOwnershipHover(t *testing.T) {
 		check("inspect(raw)", "FFI ownership: handle=borrow")
 		if !invalid {
 			check("c);", "depends on db | close")
+			check("c);", "acquire main.fy:10")
+			check("c=make", "close main.fy:13")
 		} else {
 			check("db);", "blocked by c")
 		}

@@ -47,6 +47,8 @@ terminates the session.
 - Hover for resolved names and function declarations in a clean current analysis.
   It shows a plain-text function signature or symbol kind and name, with the
   checked value type when available. Unavailable or ambiguous facts yield no hover.
+  Ownership hover also shows up to 16 source events for the same binding.
+  Cleanup edges describe possible exits. See [ADR 0589](../adr/0589-ownership-traces-and-checked-edits.md).
 - Find references to a resolved name across the current project analysis, including
   unopened local files and unsaved source overlays. Clients can include the local
   declaration, including unused nominal types, variants, fields, import aliases
@@ -69,6 +71,9 @@ terminates the session.
   comments. For a missing semicolon, an empty client diagnostic list can use the
   server's single current diagnostic within the requested range. Clients need
   code action literals and versioned workspace edits.
+- Optional quick fixes for a shared reference, a missing call effect or a
+  dependent child close. The server checks the candidate against current
+  unsaved documents and returns a versioned edit only on a clean check.
 - Rename for local bindings, function and method parameters, plain functions,
   owner-qualified callables, plain struct/resource fields and plain enum
   variants and payload fields across the current checked workspace.

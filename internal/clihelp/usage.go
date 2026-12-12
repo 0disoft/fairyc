@@ -56,6 +56,7 @@ var commands = [...]usageLine{
 	variant(testNativeStart+" [--jobs <1|2>]"+testNativeEnd, testNativeStart+testNativeEnd),
 	shared(`test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]`),
 	shared(`explain <diagnostic-code>`),
+	goOnly(`explain ownership <file.fy>:<line>`),
 	shared(`targets`),
 	goOnly(`sdk info --json`),
 	goOnly(`doctor`),

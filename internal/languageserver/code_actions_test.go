@@ -126,3 +126,46 @@ func TestCodeActionRemovalRejectsMergedTokens(t *testing.T) {
 		t.Fatal("removing punctuation conflated two identifiers")
 	}
 }
+
+func TestRecheckedSemanticActions(t *testing.T) {
+	const child = "module main; resource DB {cleanup{}} resource Child {cleanup{}} @depends_on(db) fn Child make_child(ref DB db){return Child{};} @closes(c) fn void finish(Child c){} fn void close(DB db){} fn i32 main(){let DB db=DB{};let c=make_child(ref db);close(db);return 0;}"
+	for _, tc := range []struct{ name, text, code, insert string }{
+		{"borrow", "module main;resource R{cleanup{}} fn void look(ref R r){} fn i32 main(){let R r=R{};look(r);return 0;}", "E1006", "ref "},
+		{"effect", "module main;@effects(console) fn void log(){} fn i32 main(){log();return 0;}", "E7102", "@effects(console) "},
+		{"append", "module main;@effects(console) fn void log(){} @effects(filesystem) fn i32 main(){log();return 0;}", "E7102", ", console"},
+		{"close", child, "E1110", "finish(c); "},
+		{"unsafe-close", strings.Replace(child, "close(db);", "close(db);finish(c);", 1), "E1110", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, path := editorFixture(t)
+			uri := fileURI(path)
+			var out bytes.Buffer
+			s := server{out: &out, docs: map[string]*document{}}
+			send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+			s.versionedEdits = true
+			send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "version": 3, "languageId": "fairyc", "text": tc.text}})
+			d := s.docs[uri]
+			ds := d.View.diagnostics[path]
+			if len(ds) != 1 || ds[0].Code != tc.code {
+				t.Fatalf("%+v", ds)
+			}
+			actions, err := s.codeActions(d, 0, len(d.Text), codeActionContext{Diagnostics: ds})
+			if err != nil || string(d.Text) != tc.text {
+				t.Fatal(err)
+			}
+			if tc.insert == "" {
+				if len(actions) != 0 {
+					t.Fatal(actions)
+				}
+				return
+			}
+			if len(actions) != 1 {
+				t.Fatalf("actions %v diagnostics %+v", actions, d.View.result.Diagnostics)
+			}
+			edit := actions[0].Edit.DocumentChanges[0]
+			if *edit.TextDocument.Version != 3 || edit.Edits[0].NewText != tc.insert {
+				t.Fatal(edit)
+			}
+		})
+	}
+}

@@ -584,6 +584,12 @@ accept language /14 scalar generic functions across explicitly supplied modules 
 source closure remains manifest-free: no implicit source discovery, SDK injection, package cache,
 or package-coordinate claim is introduced. This does not enable generic source symbols in Atlas.
 
+## Workspace ownership explanation
+
+The Go CLI supports [ownership traces](../adr/0589-ownership-traces-and-checked-edits.md)
+with `fairyc explain ownership <file.fy>:<line>`. It checks the workspace
+without publishing artifacts and selects a one-based root source line.
+
 ## Stable diagnostic explanation v1
 
 `fairyc explain <diagnostic-code>` is a stable, source-independent lookup over
@@ -1667,6 +1673,7 @@ separators. Consumers must match both identities before treating a retained span
 | `fairyc run [--release] [--locked] [-- <program-args...>]` | Build and run the current workspace as one temporary host image, forwarding arguments after `--` to the program | Yes |
 | `fairyc test [--json] [--locations] [--native [--release] [--stdin | --stdin-file <portable-workspace-file>] [--timeout-seconds <1..60>] [--jobs <1..2>] [--capture-output] [-- <program-args>...]] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--exact <test-identity>]... [--locked]` | Run all, exact portable test directories, exact portable test files, or exact canonical root, selected-package, or root-reachable workspace `@test fn void` entries through the semantic interpreter or one temporary host image per selected test, with human or stable JSON output, optional exact-current source anchors, native process arguments after `--`, direct caller stdin for exactly one selected native test or bounded stdin-file replay for every selected native test, an optional bounded process timeout, and opt-in exact binary output attachments in native JSON v4 | Optional temporary native images |
 | `fairyc test --list [--json] [--locations] [--workspace | --package <package-uid>] [--dir <portable-test-directory>]... [--file <portable-test-path>]... [--locked]` | Compile-admit the complete selected test overlay and list all or exact-directory/file canonical identities as text or stable JSON, optionally with exact-current source anchors, without execution | No |
+| `fairyc explain ownership <file.fy>:<line>` | Show source ownership events | No |
 | `fairyc explain <diagnostic-code>` | Explain a stable diagnostic code | No |
 | `fairyc targets` | Report known target profiles, status, evidence, and unavailable requirements | No |
 | `fairyc doctor` | Check the current host and discover its native toolchain | No |

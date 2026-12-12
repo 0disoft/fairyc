@@ -94,8 +94,9 @@ type Diagnostic struct {
 	Primary hir.Span
 	Related []RelatedSpan
 	// Names enrich E1101 and E1110 without changing the structured fields.
-	DependentName string `json:"-"`
-	ResourceName  string `json:"-"`
+	DependentName  string       `json:"-"`
+	MissingEffects []hir.Effect `json:"-"`
+	ResourceName   string       `json:"-"`
 	// ExpectedType and ActualType describe direct-call and named-struct field-store mismatches.
 	// Canonical package qualifiers are build-local, not compatibility identities.
 	ExpectedType hir.Type
@@ -337,7 +338,12 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	result.ResultHandling = analyzer.resultHandling
 	result.Effects = analyzer.effectFacts
 	result.ResourceStates = analyzer.resourceStates
-	slices.SortFunc(analyzer.ownershipUses, func(l, r OwnershipUse) int { return compareSpan(l.At, r.At) })
+	slices.SortFunc(analyzer.ownershipUses, func(l, r OwnershipUse) int {
+		if n := compareSpan(l.At, r.At); n != 0 {
+			return n
+		}
+		return compareSpan(l.Declaration, r.Declaration)
+	})
 	result.OwnershipUses = analyzer.ownershipUses
 	result.FFIPaths = analyzer.ffiPaths
 	result.Constants = analyzer.constantFacts

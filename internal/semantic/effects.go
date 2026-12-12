@@ -132,15 +132,18 @@ func (c *typeChecker) checkCallEffects(expression *ast.Expression, result *hir.E
 	caller := c.analyzer.functions[c.function]
 	if caller == nil ||
 		!caller.effectsValid ||
-		!callee.effectsValid ||
-		len(hir.MissingEffects(caller.effects, callee.effects)) == 0 {
+		!callee.effectsValid {
+		return
+	}
+	missing := hir.MissingEffects(caller.effects, callee.effects)
+	if len(missing) == 0 {
 		return
 	}
 	relatedSpan := callee.declaration
 	if callee.effectSpan.EndByte > callee.effectSpan.StartByte {
 		relatedSpan = callee.effectSpan
 	}
-	c.analyzer.addDiagnostic("E7102", span(c.module.file.Path, expression.Span), RelatedSpan{
+	c.analyzer.addDiagnosticRecord(Diagnostic{Code: "E7102", Primary: span(c.module.file.Path, expression.Span), MissingEffects: missing, Related: []RelatedSpan{{
 		Role: "effect-declaration", Span: span(callee.source, relatedSpan),
-	})
+	}}})
 }

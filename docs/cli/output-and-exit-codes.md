@@ -37,6 +37,13 @@ A missing template has an empty signature. Return origins are reported
 separately. Exit 0 means no changes, 1 means differences, 2 means invalid
 arguments and 7 means the inputs could not be compared.
 
+## Ownership explanation
+
+`explain ownership` prints source events on stdout. A verified trace exits
+0. Available partial facts from a rejected program are printed with a
+warning on stderr and exit 3. Invalid locations use 2. Workspace errors,
+non-member files and lines without ownership facts use 7.
+
 ## C header checks
 
 `ffi-check` prints `ffi-check ok: <module> (<count> declarations)` with a

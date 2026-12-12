@@ -109,6 +109,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
 			return writeHelp(stdout, stderr)
 		}
+		if len(args) >= 3 && args[1] == "ownership" {
+			return runExplainOwnership(ctx, args[2:], sourceRoot, stdout, stderr)
+		}
 		return runExplain(args[1:], stdout, stderr)
 	}
 	if args[0] == "targets" {

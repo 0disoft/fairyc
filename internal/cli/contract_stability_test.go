@@ -52,6 +52,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc run [--release] [--locked] [--compile-timeout-seconds <1..600>] [--link-timeout-seconds <1..600>] [-- <program-args...>]",
 		"fairyc test [--json]",
 		"fairyc explain <diagnostic-code>",
+		"fairyc explain ownership <file.fy>:<line>",
 		"fairyc targets",
 		"fairyc doctor",
 		"fairyc doctor --workspace [--json]",

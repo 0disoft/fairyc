@@ -1,0 +1,8 @@
+schema = "fairyc.manifest/v1"
+
+[package]
+uid = "example.sqlite-index"
+name = "sqlite-index"
+version = "1.0.0"
+language = "fairyc-language/21"
+source = "src"

@@ -99,7 +99,10 @@ func (s *server) codeActions(d *document, start, end int, requested codeActionCo
 	if err := s.ensureAnalysis(d); err != nil {
 		return nil, err
 	}
-	if d.View == nil || d.View.repair == nil {
+	if d.View != nil && d.View.repair == nil {
+		return s.semanticActions(d, start, end, requested)
+	}
+	if d.View == nil {
 		return empty, nil
 	}
 	fix := d.View.repair

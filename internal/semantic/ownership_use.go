@@ -1,7 +1,9 @@
 package semantic
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
@@ -10,7 +12,7 @@ import (
 // OwnershipUse describes a single token before its operation, without
 // retaining snapshots of unrelated locals in the editor.
 type OwnershipUse struct {
-	At                   hir.Span
+	At, Declaration      hir.Span
 	Name, Parent, Action string
 	State                ResourceState
 }
@@ -25,12 +27,20 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 	if !a.observeOwnership {
 		return
 	}
-	fact := OwnershipUse{At: at, Name: value.name, State: state.state}
+	fact := OwnershipUse{At: at, Declaration: state.declaration, Name: value.name, State: state.state}
 	if state.parent != nil {
 		fact.Parent = state.parent.name
 	}
 	if state.state == ResourceLive {
 		switch mode {
+		case resourceRead:
+			if at == state.declaration {
+				fact.Action = "acquire"
+			}
+		case resourceBorrow:
+			fact.Action = "borrow"
+		case resourceCleanup:
+			fact.Action = "cleanup edge"
 		case resourceClose:
 			fact.Action = "close"
 		case resourceMove:
@@ -63,4 +73,28 @@ func (a *analyzer) recordForeignUse(at hir.Span, fn *symbol) {
 	if len(modes) > 0 {
 		a.ownershipUses = append(a.ownershipUses, OwnershipUse{At: at, Action: "FFI ownership: " + strings.Join(modes, ", ")})
 	}
+}
+
+// OwnershipTrace lists source sites for one binding, not a runtime execution
+// order. Cleanup edges include alternative returns and propagation failures.
+func OwnershipTrace(text []byte, uses []OwnershipUse, binding hir.Span, limit int) string {
+	if binding.EndByte <= binding.StartByte {
+		return ""
+	}
+	var out strings.Builder
+	line, offset, count := 1, 0, 0
+	for _, u := range uses {
+		if u.Declaration != binding || u.Action == "" || u.At.StartByte < offset || u.At.StartByte > len(text) {
+			continue
+		}
+		if limit > 0 && count >= limit {
+			out.WriteString("\n…")
+			break
+		}
+		line += bytes.Count(text[offset:u.At.StartByte], []byte{'\n'})
+		offset = u.At.StartByte
+		fmt.Fprintf(&out, "\n%s %s:%d", u.Action, binding.Source, line)
+		count++
+	}
+	return out.String()
 }

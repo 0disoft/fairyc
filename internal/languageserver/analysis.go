@@ -412,7 +412,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			continue
 		}
 		var related []diagnosticRelatedInfo
-		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101" || diag.Code == "E1110") {
+		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101" || diag.Code == "E1110" || diag.Code == "E7102") {
 			related = a.ownershipRelatedInfo(diag)
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
@@ -444,6 +444,8 @@ func (a *analysis) ownershipRelatedInfo(diag semantic.Diagnostic) []diagnosticRe
 		switch related.Role {
 		case "declaration", "owner":
 			message = "Owner declared here"
+		case "effect-declaration":
+			message = "Required effects declared here"
 		case "dependent":
 			message = "Dependent resource acquired here"
 		case "move":

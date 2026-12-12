@@ -145,14 +145,18 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 			return hir.Span{}, ""
 		}
 	}
+	if f.Action == "cleanup edge" {
+		return hir.Span{}, ""
+	}
 	if f.State == "" {
 		return f.At, f.Action
 	}
+	trace := semantic.OwnershipTrace(a.files[key].Text, facts, f.Declaration, 16)
 	text := "Ownership: " + f.Name + " " + string(f.State)
 	if !a.clean {
 		for _, diag := range a.result.Diagnostics {
 			if diag.Code == "E1110" && diag.Primary == f.At {
-				return f.At, text + " | blocked by " + diag.DependentName
+				return f.At, text + " | blocked by " + diag.DependentName + trace
 			}
 		}
 	}
@@ -162,5 +166,5 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 	if f.Action != "" {
 		text += " | " + f.Action
 	}
-	return f.At, text
+	return f.At, text + trace
 }

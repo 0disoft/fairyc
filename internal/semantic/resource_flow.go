@@ -13,6 +13,8 @@ type resourceUse uint8
 
 const (
 	resourceRead resourceUse = iota
+	resourceBorrow
+	resourceCleanup
 	resourceMove
 	resourceClose
 	resourceConsumePointer
@@ -64,6 +66,7 @@ func (a *analyzer) resourceFlowFunction(module *moduleScope, function *ast.Funct
 				state:       ResourceLive,
 				declaration: span(module.file.Path, parameter.NameSpan),
 			}
+			a.recordUse(environment[value].declaration, value, environment[value], resourceRead)
 		}
 	}
 	tailMode := resourceRead
@@ -302,6 +305,9 @@ func (a *analyzer) resourceExpression(module *moduleScope, expression *ast.Expre
 			a.checkDependentWrite(expression.Children[0], environment)
 		}
 		childMode := resourceRead
+		if expression.Text == "&" || expression.Text == "&mut" {
+			childMode = resourceBorrow
+		}
 		if expression.Text != "&" && expression.Text != "&mut" && expression.Text != "*" {
 			childMode = mode
 		}
@@ -398,7 +404,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 	if rawSlot(value) && mode != resourceConsumePointer {
 		return
 	}
-	if state.state != ResourceLive || mode == resourceRead {
+	if state.state != ResourceLive || mode == resourceRead || mode == resourceBorrow {
 		return
 	}
 	if state.parent != nil && mode != resourceClose {
@@ -518,6 +524,7 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 				}
 				bindings = append(bindings, binding)
 				branch[binding] = resourceValueState{state: ResourceLive, declaration: span(binding.source, binding.declaration)}
+				a.recordUse(branch[binding].declaration, binding, branch[binding], resourceRead)
 				// Loop exits inside this arm leave its payload scope.
 				if patternScope >= 0 {
 					a.resourceScopes[patternScope][binding] = struct{}{}
@@ -837,6 +844,11 @@ func (a *analyzer) checkResourceCleanupEffects(environment resourceEnvironment, 
 	collect := func(value *symbol, state ResourceState) {
 		if state != ResourceLive || value == a.resourceCleanupExempt || rawSlot(value) {
 			return
+		}
+		if a.observeOwnership && at.EndByte > at.StartByte {
+			exit := at
+			exit.StartByte = at.EndByte - 1
+			a.recordUse(exit, value, environment[value], resourceCleanup)
 		}
 		if i, found := firstByType[value.typ]; found {
 			if compareDeclaration(value, values[i]) < 0 {
