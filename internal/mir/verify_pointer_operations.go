@@ -3,11 +3,10 @@ package mir
 import "github.com/0disoft/fairyc/internal/hir"
 
 func (v *operationVerifier) verifyPointerOperation(state verificationState, operation Operation, entity string) []VerificationError {
-	unsafeByEntity := v.unsafeByEntity
-	var failures []VerificationError
+	var provenanceDetail string
+	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
 	case OperationRawAddress:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		element, mutable, pointer := hir.RawPointerElement(operation.Type)
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 1 &&
 			operation.Operands[0].Kind == OperandLocal && operation.OwnerType != hir.ParseType("") && operation.OwnerType != hir.TypeInvalid &&
@@ -16,19 +15,8 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "raw address shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity("raw-address", operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "raw address lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "raw address lacks matching unsafe provenance"
 	case OperationRawBorrowPointer:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		sourceElement, sourceMutable, sourceBorrow := hir.BorrowElement(operation.OwnerType)
 		targetElement, targetMutable, targetPointer := hir.RawPointerElement(operation.Type)
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 1 &&
@@ -38,36 +26,25 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "raw borrow pointer shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity("raw-borrow-pointer", operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "raw borrow pointer lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "raw borrow pointer lacks matching unsafe provenance"
 	case OperationStrFromRawParts, OperationCStrFromRawParts, OperationByteSliceFromRawParts, OperationMutByteSliceFromRawParts:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		_, ownerMutable, ownerBorrow := hir.BorrowElement(operation.OwnerType)
 		wantType := hir.SharedBorrow(hir.TypeStr)
 		wantOperator := "str::from_raw_parts"
-		entityKind := "str-from-raw-parts"
+
 		wantOwnerMutable := false
 		if operation.Kind == OperationCStrFromRawParts {
 			wantType = hir.SharedBorrow(hir.TypeCStr)
 			wantOperator = "CStr::from_raw_parts"
-			entityKind = "cstr-from-raw-parts"
+
 		} else if operation.Kind == OperationByteSliceFromRawParts {
 			wantType = hir.SharedBorrow(hir.TypeByteSlice)
 			wantOperator = "byte_slice::from_raw_parts"
-			entityKind = "byte-slice-from-raw-parts"
+
 		} else if operation.Kind == OperationMutByteSliceFromRawParts {
 			wantType = hir.MutableBorrow(hir.TypeByteSlice)
 			wantOperator = "byte_slice::from_raw_parts_mut"
-			entityKind = "mut-byte-slice-from-raw-parts"
+
 			wantOwnerMutable = true
 		}
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 3 &&
@@ -76,19 +53,8 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "borrowed-view raw-parts shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity(entityKind, operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "borrowed-view raw-parts construction lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "borrowed-view raw-parts construction lacks matching unsafe provenance"
 	case OperationStrDataAddress:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		element, mutable, pointer := hir.RawPointerElement(operation.Type)
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 1 &&
 			(operation.Operands[0].Kind == OperandString || operation.Operands[0].Kind == OperandLocal) &&
@@ -97,19 +63,8 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "string data address shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity("str-data-address", operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "string data address lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "string data address lacks matching unsafe provenance"
 	case OperationByteSliceDataAddress:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		element, mutable, pointer := hir.RawPointerElement(operation.Type)
 		ownerElement, ownerMutable, ownerBorrow := hir.BorrowElement(operation.OwnerType)
 		staticStorageValid := len(operation.Operands) == 1 &&
@@ -121,19 +76,8 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "byte-slice data address shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity("byte-slice-data-address", operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "byte-slice data address lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "byte-slice data address lacks matching unsafe provenance"
 	case OperationCStrDataAddress:
-		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		element, mutable, pointer := hir.RawPointerElement(operation.Type)
 		shapeValid := operation.DestinationLocal != NoLocal && len(operation.Operands) == 1 &&
 			(operation.Operands[0].Kind == OperandCString || operation.Operands[0].Kind == OperandLocal) &&
@@ -142,17 +86,20 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		if !shapeValid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "C string data address shape is invalid"})
 		}
-		provenance, hasProvenance := unsafeByEntity[operation.Entity]
-		expectedEntity := sourceEntity("cstr-data-address", operation.Span)
-		sourceSpanEntity := sourceEntity("span", operation.Span)
-		scopeEntity := sourceEntity("unsafe-scope", operation.UnsafeScope)
-		scopeContainsOperation := sameSpanSource(operation.UnsafeScope, operation.Span) &&
-			operation.UnsafeScope.StartByte <= operation.Span.StartByte && operation.UnsafeScope.EndByte >= operation.Span.EndByte
-		if operation.Entity != expectedEntity || !scopeContainsOperation || !hasProvenance ||
-			provenance.SourceSpanEntity != sourceSpanEntity || provenance.ScopeEntity != scopeEntity {
-			failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: "C string data address lacks matching unsafe provenance"})
-		}
-		state.live[hir.SymbolID(operation.DestinationLocal)] = true
+		provenanceDetail = "C string data address lacks matching unsafe provenance"
+	default:
+		return nil
 	}
+
+	provenance, found := v.unsafeByEntity[operation.Entity]
+	scope := operation.UnsafeScope
+	contains := sameSpanSource(scope, operation.Span) &&
+		scope.StartByte <= operation.Span.StartByte && scope.EndByte >= operation.Span.EndByte
+	if operation.Entity != sourceEntity(operation.Kind.String(), operation.Span) || !contains || !found ||
+		provenance.SourceSpanEntity != sourceEntity("span", operation.Span) ||
+		provenance.ScopeEntity != sourceEntity("unsafe-scope", scope) {
+		failures = appendVerificationErrors(failures, VerificationError{Code: "V1701", Entity: entity, Detail: provenanceDetail})
+	}
+	state.live[hir.SymbolID(operation.DestinationLocal)] = true
 	return failures
 }
