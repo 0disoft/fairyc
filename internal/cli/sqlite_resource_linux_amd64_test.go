@@ -144,4 +144,40 @@ func TestDependentSQLiteStatement(t *testing.T) {
 	if code, _, diag := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics || !strings.Contains(diag, "statement depends on it") {
 		t.Fatalf("%d %s", code, diag)
 	}
+	code, out, diag := runForTest([]string{"check", "--json"}, root)
+	var report struct {
+		Diagnostics []checkJSONDiagnostic `json:"diagnostics"`
+	}
+	if code != ExitSourceDiagnostics || json.Unmarshal([]byte(out), &report) != nil || len(report.Diagnostics) != 1 {
+		t.Fatal(out, diag)
+	}
+	d := report.Diagnostics[0]
+	if d.Code != "E1110" || len(d.Related) != 2 || d.Related[0].Role != "dependent" || d.Related[1].Role != "owner" || d.Related[0].Location == nil || d.Related[1].Location == nil {
+		t.Fatal(out)
+	}
+}
+
+func TestDependentSQLiteExplicitFinish(t *testing.T) {
+	if os.Getenv("FAIRYC_TEST_SQLITE") != "1" {
+		t.Skip("needs SQLite development files")
+	}
+	root := sqliteFixture(t)
+	src := string(readSourceFixture(t, root, "src/main.fy"))
+	src = strings.Replace(src, "@effects(filesystem)", `@closes(child)
+@effects(filesystem)
+fn void finish(sqlite::Statement child) {}
+
+@effects(filesystem)`, 1)
+	src = strings.Replace(src, "let i32 value =", `if (scenario == 5) {
+        let alias = ref db;
+        let statement = sqlite::prepare(alias, scenario)?;
+        finish(statement);
+        sqlite::close(db);
+        return .err(40);
+    }
+    let i32 value =`, 1)
+	writeWorkspaceFile(t, root, "src/main.fy", src)
+	if code, out, diag := runForTest([]string{"run"}, root); code != 0 || !strings.Contains(out, "early-return result=-40 events=OPFC ok") {
+		t.Fatalf("%d %s %s", code, out, diag)
+	}
 }

@@ -1,6 +1,7 @@
 package languageserver
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
@@ -21,10 +22,14 @@ const maxHoverBytes = 4096
 
 func (s *server) hover(d *document, offset int) *hoverResult {
 	view := d.View
-	if view == nil || !view.clean {
+	if view == nil {
 		return nil
 	}
 	s.touchAnalysis(view)
+	fact, detail := view.ownershipAt(d.Path, offset)
+	if !view.clean {
+		return newHover(d, fact.StartByte, fact.EndByte, detail)
+	}
 	var scratch [8]int
 	var selected *semantic.Resolution
 	for _, index := range view.definitionCandidates(d.Path, offset, scratch[:0]) {
@@ -42,7 +47,13 @@ func (s *server) hover(d *document, offset int) *hoverResult {
 		} else if typ := view.hoverType(selected.Use); typ != "" {
 			text += ": " + typ
 		}
+		if detail != "" {
+			text += "\n" + detail
+		}
 		return newHover(d, selected.Use.StartByte, selected.Use.EndByte, text)
+	}
+	if detail != "" {
+		return newHover(d, fact.StartByte, fact.EndByte, detail)
 	}
 	module, key := view.completionLocal(d.Path)
 	if module == nil {
@@ -109,4 +120,47 @@ func (a *analysis) hoverType(use hir.Span) string {
 		return ""
 	}
 	return typ.String()
+}
+
+func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
+	facts := a.result.ownership
+	if len(facts) == 0 {
+		return hir.Span{}, ""
+	}
+	_, key := a.completionLocal(path)
+	i := sort.Search(len(facts), func(i int) bool {
+		at := facts[i].At
+		n := compareSourceKey(spanSourceKey(at), key)
+		return n > 0 || n == 0 && at.StartByte > offset
+	}) - 1
+	if i < 0 {
+		return hir.Span{}, ""
+	}
+	f := facts[i]
+	if spanSourceKey(f.At) != key || offset >= f.At.EndByte {
+		return hir.Span{}, ""
+	}
+	for j := i - 1; j >= 0 && facts[j].At == f.At; j-- {
+		if facts[j] != f {
+			return hir.Span{}, ""
+		}
+	}
+	if f.State == "" {
+		return f.At, f.Action
+	}
+	text := "Ownership: " + f.Name + " " + string(f.State)
+	if !a.clean {
+		for _, diag := range a.result.Diagnostics {
+			if diag.Code == "E1110" && diag.Primary == f.At {
+				return f.At, text + " | blocked by " + diag.DependentName
+			}
+		}
+	}
+	if f.Parent != "" {
+		text += " | depends on " + f.Parent
+	}
+	if f.Action != "" {
+		text += " | " + f.Action
+	}
+	return f.At, text
 }

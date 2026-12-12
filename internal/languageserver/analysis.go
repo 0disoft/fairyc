@@ -208,6 +208,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			result, err = nil, canceled
 		}
 	}()
+	ctx = semantic.WithOwnershipUses(ctx)
 	if previous := d.View; !d.needsFullText && root == "" && previous != nil && previous.root == "" && previous.standaloneValid && previous.standalone == sha256.Sum256(d.Text) {
 		return previous, nil
 	}
@@ -410,7 +411,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			continue
 		}
 		var related []diagnosticRelatedInfo
-		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101") {
+		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101" || diag.Code == "E1110") {
 			related = a.ownershipRelatedInfo(diag)
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
@@ -442,6 +443,8 @@ func (a *analysis) ownershipRelatedInfo(diag semantic.Diagnostic) []diagnosticRe
 		switch related.Role {
 		case "declaration", "owner":
 			message = "Owner declared here"
+		case "dependent":
+			message = "Dependent resource acquired here"
 		case "move":
 			message = "Ownership transferred here"
 		case "loan":

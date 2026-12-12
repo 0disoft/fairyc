@@ -73,6 +73,7 @@ var catalogEntries = []CatalogEntry{
 	{Code: "E1107", Category: categoryResource, Meaning: "`@abilities` is empty, duplicated, malformed, names an unknown resource ability, or declares `key` without `store`."},
 	{Code: "E1108", Category: categoryResource, Meaning: "Compiler-scheduled implicit destruction reaches a resource whose explicit ability set omits `drop`."},
 	{Code: "E1109", Category: categoryResource, Meaning: "Explicit `burn` is not authorized for this value, resource declaration, or module."},
+	{Code: "E1110", Category: categoryResource, Meaning: "Parent resource moved or modified while a dependent resource is live."},
 	{Code: "E2101", Category: categoryBorrow, Meaning: "Access conflicts with an active shared or mutable loan."},
 	{Code: "E2102", Category: categoryBorrow, Meaning: "Returned borrow originates from a local value."},
 	{Code: "E2103", Category: categoryBorrow, Meaning: "Returned borrow has multiple possible input origins."},

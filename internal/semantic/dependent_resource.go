@@ -9,10 +9,25 @@ import (
 )
 
 // The source annotation is a promise by the factory. Its client must keep
-// the named owner alive until the child's lexical cleanup has run.
+// the named owner alive until the child's cleanup has run.
 func (c *typeChecker) dependentResult(fn *hir.Function, sym *symbol) {
 	a := c.analyzer
 	for _, attr := range c.function.Attributes {
+		if attr.Name == "closes" {
+			f := c.function
+			// The ordinary by-value parameter cleanup must be the only operation.
+			if !sym.closes && !f.Public && !f.Unsafe && f.Owner == "" && !f.SourceGeneric && len(f.TypeParameters) == 0 &&
+				f.Body != nil && len(f.Body.Statements) == 0 && f.Body.Tail == nil && fn.ResultType == hir.TypeVoid &&
+				len(attr.Arguments) == 1 && len(fn.Parameters) == 1 {
+				p := fn.Parameters[0]
+				if !p.Mutable && p.Name == attr.Arguments[0].Raw && a.resourceTypes[p.Type] != nil {
+					sym.closes = true
+					continue
+				}
+			}
+			a.addUnsupported(c.module.file.Path, attr.Span, "@closes requires an empty private safe non-generic void function with one named resource parameter by value")
+			continue
+		}
 		if attr.Name != "depends_on" {
 			continue
 		}
@@ -56,27 +71,9 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		return nil
 	}
 	arg := e.Children[fn.parentSlot]
-	var parent *symbol
-	if arg.Kind == syntax.KindPrefix && arg.Text == "&" && len(arg.Children) == 1 && arg.Children[0].Kind == syntax.KindPath {
-		parent = a.resolved[arg.Children[0]]
-		if env[parent].state != ResourceLive {
-			return nil
-		}
-	} else if arg.Kind == syntax.KindPath && a.resourceCaller != nil && a.resourceCaller.function != nil {
-		// A forwarded parameter outlives the callee. Local aliases can have
-		// shorter loans and are deliberately excluded.
-		caller := a.resourceCaller.function
-		for i := range caller.Parameters {
-			p := a.parameter[&caller.Parameters[i]]
-			if p != nil && p == a.resolved[arg] {
-				if _, mut, ok := hir.BorrowElement(p.typ); ok && !mut && !p.mutable {
-					parent = p
-				}
-			}
-		}
-	}
+	parent := a.sharedOwner(arg, env)
 	if parent == nil {
-		a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner or a shared resource parameter")
+		a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner, an immutable local alias or a shared resource parameter")
 		return nil
 	}
 	if a.dependentCalls == nil {
@@ -112,6 +109,48 @@ func (a *analyzer) protectParent(owner *symbol, e *ast.Expression, env resourceE
 		}
 	}
 	if first != nil {
-		a.addUnsupported(owner.source, e.Span, fmt.Sprintf("cannot move or modify %s while %s depends on it; end the child's scope first", owner.name, first.name))
+		a.addDiagnosticRecord(Diagnostic{Code: "E1110", Primary: span(owner.source, e.Span), ResourceName: owner.name, DependentName: first.name,
+			Related: []RelatedSpan{{Role: "owner", Span: span(owner.source, owner.declaration)}, {Role: "dependent", Span: env[first].declaration}}})
+	}
+}
+
+// Flatten only immutable, single-origin loans. Never infer provenance from calls.
+func (a *analyzer) sharedOwner(arg *ast.Expression, env resourceEnvironment) *symbol {
+	for arg != nil && arg.Kind == syntax.KindGroup && len(arg.Children) == 1 {
+		arg = arg.Children[0]
+	}
+	if arg == nil {
+		return nil
+	}
+	if arg.Kind == syntax.KindPrefix && arg.Text == "&" && len(arg.Children) == 1 && arg.Children[0].Kind == syntax.KindPath {
+		owner := a.resolved[arg.Children[0]]
+		if env[owner].state == ResourceLive {
+			return owner
+		}
+		return nil
+	}
+	p := a.resolved[arg]
+	if arg.Kind != syntax.KindPath || p == nil || p.mutable {
+		return nil
+	}
+	if p.aliasOwner != nil {
+		return p.aliasOwner
+	}
+	if _, mut, ok := hir.BorrowElement(p.typ); ok && !mut && a.resourceCaller != nil && a.resourceCaller.function != nil {
+		params := a.resourceCaller.function.Parameters
+		for i := range params {
+			if a.parameter[&params[i]] == p {
+				return p
+			}
+		}
+	}
+	return nil
+}
+
+func (a *analyzer) trackSharedBinding(binding *ast.Binding, value *symbol, environment resourceEnvironment) {
+	if value != nil && !binding.Mutable {
+		if elem, mut, ok := hir.BorrowElement(value.typ); ok && !mut && a.resourceTypes[elem] != nil {
+			value.aliasOwner = a.sharedOwner(binding.Expression, environment)
+		}
 	}
 }

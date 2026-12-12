@@ -11,6 +11,9 @@ func (value Diagnostic) SourceReport() diagnostic.SourceReport {
 		expected, actual = value.ExpectedType.String(), value.ActualType.String()
 	}
 	message := diagnostic.SemanticMessage(value.Code, expected, actual)
+	if value.Code == "E1110" {
+		message = "cannot move or modify " + value.ResourceName + " while " + value.DependentName + " depends on it. End all dependent scopes or close each child with @closes first."
+	}
 	if value.Code == "E1101" && value.ResourceName != "" {
 		message += " (" + value.ResourceName + "). Use it before the move or borrow with ref if the earlier call only needs access."
 	}

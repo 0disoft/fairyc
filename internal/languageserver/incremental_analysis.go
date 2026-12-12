@@ -70,6 +70,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		RequiresGenericProvenance: fresh.RequiresGenericProvenance,
 		Resolutions:               replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
 		SelectorResolutions:       replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
+		ownership:                 replaceEditorFileFacts(old.ownership, fresh.ownership, ordered, func(f semantic.OwnershipUse) sourceKey { return spanSourceKey(f.At) }),
 		Types: replaceEditorFileFacts(old.Types, fresh.Types, ordered, func(fact semantic.TypeFact) sourceKey {
 			return spanSourceKey(fact.Expression)
 		}),

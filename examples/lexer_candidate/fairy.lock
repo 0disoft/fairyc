@@ -3,8 +3,21 @@
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
   "language": "fairyc-language/21",
-  "root": "fypi1-sha256-c8a2503ce318ad3c4d3dbd8d65387b9ff2b1363b0260d211a2926d173395e8f9",
+  "root": "fypi1-sha256-45d7c28d7241f4570939fe3e5b760561fe2137e0d1294a34e198daa8d865e531",
   "packages": [
+    {
+      "id": "fypi1-sha256-45d7c28d7241f4570939fe3e5b760561fe2137e0d1294a34e198daa8d865e531",
+      "role": "root",
+      "packageUid": "example.lexer-candidate",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-149205003f4e96e2cfcd79cdba217b381ba702ec23cf4dd33f2ad6a88703ad2e",
+      "sourceDigest": "fysrc1-sha256-149205003f4e96e2cfcd79cdba217b381ba702ec23cf4dd33f2ad6a88703ad2e",
+      "version": "0.71.0",
+      "features": []
+    },
     {
       "id": "fypi1-sha256-85db9aa66bc144098de6b6f8385133fab47b03f686e27093156141bd74ab90af",
       "role": "standard-library",
@@ -17,24 +30,11 @@
       "sourceDigest": "fysrc1-sha256-2d3f03ef321455e554f241b62c25ca123e6540b0106142845b9887f5caa2781b",
       "version": "2.0.0",
       "features": []
-    },
-    {
-      "id": "fypi1-sha256-c8a2503ce318ad3c4d3dbd8d65387b9ff2b1363b0260d211a2926d173395e8f9",
-      "role": "root",
-      "packageUid": "example.lexer-candidate",
-      "sourceKind": "local",
-      "localPath": ".",
-      "sdkIdentity": "",
-      "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-2fd962dd44bb843e56a05c0eb2bb93800890cd68ce996502adbbc555fdfc509c",
-      "sourceDigest": "fysrc1-sha256-2fd962dd44bb843e56a05c0eb2bb93800890cd68ce996502adbbc555fdfc509c",
-      "version": "0.71.0",
-      "features": []
     }
   ],
   "dependencies": [
     {
-      "owner": "fypi1-sha256-c8a2503ce318ad3c4d3dbd8d65387b9ff2b1363b0260d211a2926d173395e8f9",
+      "owner": "fypi1-sha256-45d7c28d7241f4570939fe3e5b760561fe2137e0d1294a34e198daa8d865e531",
       "binding": "stdlib",
       "target": "fypi1-sha256-85db9aa66bc144098de6b6f8385133fab47b03f686e27093156141bd74ab90af"
     }

@@ -9,7 +9,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 	functionSymbol := c.analyzer.functions[c.function]
 	inlineRequested := false
 	for _, attribute := range c.function.Attributes {
-		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" {
+		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" || attribute.Name == "closes" {
 			continue
 		}
 		if attribute.Name == "inline" {

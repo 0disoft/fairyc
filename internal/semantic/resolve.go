@@ -11,6 +11,8 @@ import (
 )
 
 type symbol struct {
+	aliasOwner   *symbol
+	closes       bool
 	parentSlot   int
 	ownership    hir.OwnershipContract
 	id           hir.SymbolID
@@ -69,6 +71,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	directStatement       *ast.Expression
 	ctx                   context.Context
 	dynamicStateCodecs    bool
 	nominalBindings       map[string]NominalTypeBinding
@@ -104,6 +107,8 @@ type analyzer struct {
 	enumTypes             map[hir.Type]*enumInfo
 	resourceStates        []ResourceStateFact
 	observeResourceStates bool
+	observeOwnership      bool
+	ownershipUses         []OwnershipUse
 	expressionTypes       map[*ast.Expression]hir.Type
 	integerTrees          map[*ast.Expression]bool
 	regionOrigins         []RegionOriginFact

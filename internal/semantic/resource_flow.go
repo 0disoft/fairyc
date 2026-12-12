@@ -14,6 +14,7 @@ type resourceUse uint8
 const (
 	resourceRead resourceUse = iota
 	resourceMove
+	resourceClose
 	resourceConsumePointer
 )
 
@@ -148,11 +149,13 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			if !reachable {
 				continue
 			}
+			a.trackSharedBinding(binding, value, environment)
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
 				environment[value] = resourceValueState{parent: parent,
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
 				}
+				a.recordUse(environment[value].declaration, value, environment[value], resourceRead)
 				a.resourceScopes[scopeIndex][value] = struct{}{}
 			}
 		case statement.Kind == syntax.KindAssignment:
@@ -173,7 +176,12 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			a.captureResourceLoopEdge(environment, statement.Kind == syntax.KindContinue)
 			reachable = false
 		default:
+			previous := a.directStatement
+			if statement.Kind == syntax.KindExprStmt {
+				a.directStatement = statement.Expression
+			}
 			reachable = a.resourceExpression(module, statement.Expression, environment, resourceRead)
+			a.directStatement = previous
 			if reachable && (statement.Kind == syntax.KindExprStmt || statement.Kind == syntax.KindDiscard) {
 				a.checkDiscardedResourceCleanup(module, statement.Expression)
 			}
@@ -215,8 +223,10 @@ func (a *analyzer) resourceFor(module *moduleScope, loop *ast.ForLoop, environme
 				mode = resourceMove
 			}
 			a.resourceExpression(module, binding.Expression, environment, mode)
+			a.trackSharedBinding(binding, value, environment)
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
 				environment[value] = resourceValueState{state: ResourceLive, declaration: span(module.file.Path, binding.NameSpan)}
+				a.recordUse(environment[value].declaration, value, environment[value], resourceRead)
 				a.resourceScopes[scopeIndex][value] = struct{}{}
 			}
 		} else if initializer.Kind == syntax.KindAssignment {
@@ -373,6 +383,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 		return
 	}
 	use := span(value.source, expression.Span)
+	a.recordUse(use, value, state, mode)
 	if state.state == ResourceDead {
 		related := []RelatedSpan{{Role: "declaration", Span: state.declaration}}
 		if state.move != nil {
@@ -387,7 +398,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 	if state.state != ResourceLive || mode == resourceRead {
 		return
 	}
-	if state.parent != nil {
+	if state.parent != nil && mode != resourceClose {
 		a.addUnsupported(value.source, expression.Span, "dependent resource "+value.name+" cannot escape its cleanup scope; pass a shared reference")
 		return
 	}
@@ -433,6 +444,9 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 	if callee != nil && callee.parentSlot != 0 && !a.dependentCalls[expression] {
 		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let and propagate a fallible acquisition with ?")
 	}
+	if a.observeOwnership && callee != nil {
+		a.recordForeignUse(span(module.file.Path, expression.Children[0].Span), callee)
+	}
 	var ownership []hir.OwnershipMode
 	if callee != nil && len(callee.ownership.Slots) > 0 {
 		ownership = callee.ownership.Slots
@@ -458,6 +472,9 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			parameter := &callee.function.Parameters[parameterIndex]
 			if value := a.parameter[parameter]; value != nil && a.isResource(value.typ) {
 				mode = resourceMove
+				if callee.closes && expression == a.directStatement && argument.Kind == syntax.KindPath {
+					mode = resourceClose
+				}
 			}
 		} else if isBuiltinVariantPath(expression.Children[0].Text) && a.isResource(a.expressionTypes[argument]) {
 			mode = resourceMove

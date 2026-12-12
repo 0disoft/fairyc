@@ -81,3 +81,55 @@ func TestHoverUsesCurrentResolvedSnapshot(t *testing.T) {
 		t.Fatalf("stale hover = %+v", got)
 	}
 }
+
+func TestOwnershipHover(t *testing.T) {
+	const source = `module main;
+ resource DB {cleanup{}}
+ resource Child {cleanup{}}
+ @depends_on(db) fn Child make_child(ref DB db){return Child{};}
+ @closes(c) fn void finish(Child c){}
+ fn void close(DB db){}
+ @ffi_borrow(handle) unsafe extern C fn i32 inspect(ptr mut void handle);
+ fn i32 main(){
+ let DB db=DB{};
+ let c=make_child(ref db);
+ var ptr mut void raw=null;
+ let i32 _=unsafe {inspect(raw)};
+ finish(c);
+ close(db);
+ return 0;}`
+	for _, invalid := range []bool{false, true} {
+		root, filename := editorFixture(t)
+		uri := fileURI(filename)
+		text := source
+		if invalid {
+			text = strings.Replace(text, "finish(c);", "", 1)
+		}
+		var out bytes.Buffer
+		s := server{out: &out, docs: map[string]*document{}}
+		send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root), "capabilities": map[string]any{"textDocument": map[string]any{"publishDiagnostics": map[string]bool{"relatedInformation": true}}}})
+		out.Reset()
+		send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "version": 1, "languageId": "fairyc", "text": text}})
+		if invalid && (!strings.Contains(out.String(), "Dependent resource acquired here") || !strings.Contains(out.String(), "Owner declared here")) {
+			t.Fatal(out.String())
+		}
+		d := s.docs[uri]
+		if d.View == nil || d.View.clean == invalid {
+			t.Fatal(out.String())
+		}
+		check := func(token, want string) {
+			t.Helper()
+			got := s.hover(d, strings.LastIndex(text, token))
+			if got == nil || !strings.Contains(got.Contents.Value, want) {
+				t.Fatalf("%s: %+v %s", token, got, out.String())
+			}
+		}
+		check("c=make", "c Live | depends on db")
+		check("inspect(raw)", "FFI ownership: handle=borrow")
+		if !invalid {
+			check("c);", "depends on db | close")
+		} else {
+			check("db);", "blocked by c")
+		}
+	}
+}

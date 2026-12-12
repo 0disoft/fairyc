@@ -7,6 +7,8 @@ or public C ABI version changes.
 
 ## Dependent factories
 
+See [ADR 0583](0583-dependent-cleanup-and-editor-ownership.md) for the 1.7 extensions to local aliases and early cleanup.
+
 A non-generic free function can declare one `@depends_on(parent)`. The
 named input must be an immutable shared reference to a resource. The
 result must be a resource or a Result with a resource success payload and

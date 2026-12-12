@@ -70,6 +70,7 @@ type Result struct {
 	RegionOrigins       []RegionOriginFact
 	ResultHandling      []ResultHandlingFact
 	Effects             []EffectFact
+	OwnershipUses       []OwnershipUse      `json:"-"`
 	ResourceStates      []ResourceStateFact // Populated only by AnalyzeWithResourceStates.
 	Constants           []ConstantFact
 	Unsupported         []Unsupported
@@ -91,8 +92,9 @@ type Diagnostic struct {
 	Code    string
 	Primary hir.Span
 	Related []RelatedSpan
-	// ResourceName enriches E1101 text without changing structured reports.
-	ResourceName string `json:"-"`
+	// Names enrich E1101 and E1110 without changing the structured fields.
+	DependentName string `json:"-"`
+	ResourceName  string `json:"-"`
 	// ExpectedType and ActualType describe direct-call and named-struct field-store mismatches.
 	// Canonical package qualifiers are build-local, not compatibility identities.
 	ExpectedType hir.Type
@@ -284,6 +286,7 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	}
 	analyzer := newAnalyzer(ordered, bindings)
 	analyzer.ctx = ctx
+	analyzer.observeOwnership, _ = ctx.Value(ownershipKey{}).(bool)
 	analyzer.dynamicStateCodecs = options.dynamicStateCodecs
 	analyzer.observeResourceStates = options.resourceStates
 	analyzer.borrowWorkLimit = options.borrowWorkLimit
@@ -332,6 +335,8 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	result.ResultHandling = analyzer.resultHandling
 	result.Effects = analyzer.effectFacts
 	result.ResourceStates = analyzer.resourceStates
+	slices.SortFunc(analyzer.ownershipUses, func(l, r OwnershipUse) int { return compareSpan(l.At, r.At) })
+	result.OwnershipUses = analyzer.ownershipUses
 	result.Constants = analyzer.constantFacts
 	result.Unsupported = analyzer.unsupported
 	if len(result.Diagnostics) > 0 {
