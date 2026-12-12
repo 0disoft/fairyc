@@ -30,14 +30,17 @@ type reviewedBuildProof struct {
 	bundle   packagesource.ReviewBundle
 }
 
-func runVerifyReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runVerifyReviewedBuild(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 4 || args[2] != "--workspace" ||
 		!validSHA256Hex(args[1]) || strings.ToLower(args[1]) != args[1] ||
 		(args[3] != "." && !packageReviewPath(args[3])) {
 		return invocationError(stderr, "review-bundle verify-build requires a review ZIP, a lowercase receipt SHA-256 and --workspace <directory>")
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	if err := ctx.Err(); err != nil {
+		return packageFailure(stderr, err)
+	}
 	receipt, err := verifyReviewedBuild(ctx, sourceRoot, args[0], args[1], args[3])
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("review build verification: %w", err))

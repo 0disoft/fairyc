@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -508,6 +509,8 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 			t.Fatal(err)
 		}
 		if !installed {
+			requireCanceledPackageCommand(t, destination, "build/canceled-review", "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", "build/canceled-review", "--build", "--release")
+			requireCanceledPackageCommand(t, root, "build/canceled.zip", "review-bundle", "export", "trust.json", "catalog.json", "signature.json", "requests.json", "build/canceled.zip")
 			const retained = "build/retained-review"
 			requireRetainedPublication(t, destination, retained, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", retained)
 			if fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, destination, retained+"/fairy.lock"))) != baselineEvidence.Review.Lock.AfterSHA256 {
@@ -517,6 +520,7 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 				const built = "build/retained-build"
 				requireRetainedPublication(t, destination, built, "review-bundle", "replay", "trust.json", input, receipt.SHA256, "--workspace", built, "--build")
 				digest := fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, destination, built+"/"+registryReviewBuildPath)))
+				requireCanceledPackageCommand(t, destination, "build/canceled-handoff.zip", "review-bundle", "pack-build", input, digest, "build/canceled-handoff.zip", "--workspace", built)
 				const handoff = "build/retained-handoff.zip"
 				requireRetainedPublication(t, destination, handoff, "review-bundle", "pack-build", input, digest, handoff, "--workspace", built)
 				if got := runAt(destination, "review-bundle", "verify-handoff", handoff, digest); got.status != ExitSuccess {
@@ -595,5 +599,18 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 		if !strings.HasPrefix(name, packagesource.CachePath+"/") && !bytes.Equal(readSourceFixture(t, destination, name), contents) {
 			t.Fatalf("replay changed %s", name)
 		}
+	}
+}
+
+func requireCanceledPackageCommand(t *testing.T, root, output string, args ...string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var out, diag bytes.Buffer
+	if code := RunWithContext(ctx, args, root, strings.NewReader(""), &out, &diag); code != ExitPackageFailure || out.Len() != 0 || !strings.Contains(diag.String(), context.Canceled.Error()) {
+		t.Fatalf("canceled %v: code %d stdout %q stderr %q", args, code, out.String(), diag.String())
+	}
+	if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(output))); !os.IsNotExist(err) {
+		t.Fatalf("unexpected publication %s: %v", output, err)
 	}
 }

@@ -1,6 +1,9 @@
 package cli
 
-import "io"
+import (
+	"context"
+	"io"
+)
 
 type registryReviewReplayReceipt struct {
 	Effects      *registryEffectDelta `json:"effects,omitempty"`
@@ -13,17 +16,17 @@ type registryReviewReplayReceipt struct {
 	Check        string               `json:"check"`
 }
 
-func runStableReviewBundle(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runStableReviewBundle(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 0 {
 		switch args[0] {
 		case "verify-build":
-			return runVerifyReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+			return runVerifyReviewedBuild(ctx, args[1:], sourceRoot, stdout, stderr)
 		case "pack-build":
-			return runPackReviewedBuild(args[1:], sourceRoot, stdout, stderr)
+			return runPackReviewedBuild(ctx, args[1:], sourceRoot, stdout, stderr)
 		case "verify-handoff":
-			return runVerifyBuildHandoff(args[1:], sourceRoot, stdout, stderr)
+			return runVerifyBuildHandoff(ctx, args[1:], sourceRoot, stdout, stderr)
 		case "export", "replay":
-			return runRegistryReviewTransfer("registry-update-review-"+args[0], args[1:], sourceRoot, stdout, stderr, true)
+			return runRegistryReviewTransfer(ctx, "registry-update-review-"+args[0], args[1:], sourceRoot, stdout, stderr, true)
 		}
 	}
 	return invocationError(stderr, "review-bundle requires export, replay or verify-build, pack-build or verify-handoff")

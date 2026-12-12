@@ -39,7 +39,7 @@ func readPackageReview(root *os.Root, name string, limit int) ([]byte, error) {
 	return data, nil
 }
 
-func runPackageRegistry(command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runPackageRegistry(ctx context.Context, command string, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	review := command == "registry-update-review"
 	// Keep exactly four positional paths, including a trust file named --batch.
 	var batch bool
@@ -100,7 +100,7 @@ func runPackageRegistry(command string, args []string, sourceRoot string, stdout
 			return packageFailure(stderr, proposalErr)
 		}
 		if review {
-			return runRegistryUpdateReview(sourceRoot, root, data[3], data[4], proposal, batch, nil, effects, stdout, stderr)
+			return runRegistryUpdateReview(ctx, sourceRoot, root, data[3], data[4], proposal, batch, nil, effects, stdout, stderr)
 		}
 		result = proposal
 	} else {

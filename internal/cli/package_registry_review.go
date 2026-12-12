@@ -62,9 +62,12 @@ type registryReviewLockDiff struct {
 	RemovedDependencies []lockfile.DependencyRecord `json:"removedDependencies"`
 }
 
-func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, effectMode string, stdout, stderr io.Writer) (exitCode int) {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+func runRegistryUpdateReview(ctx context.Context, sourceRoot string, original *os.Root, requests, plan []byte, proposal packagesource.UpdateProposal, batch bool, transfer *registryReviewTransfer, effectMode string, stdout, stderr io.Writer) (exitCode int) {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	if err := ctx.Err(); err != nil {
+		return packageFailure(stderr, err)
+	}
 	fail := func(err error) int {
 		if code, handled := stableWorkspaceLoadFailure(stderr, err); handled {
 			return code

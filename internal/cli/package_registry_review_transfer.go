@@ -49,7 +49,7 @@ type registryReviewTransfer struct {
 	single          bool
 }
 
-func runRegistryReviewTransfer(command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
+func runRegistryReviewTransfer(ctx context.Context, command string, args []string, sourceRoot string, stdout, stderr io.Writer, stable bool) int {
 	var effects string
 	export := command == "registry-update-review-export"
 	transfer := registryReviewTransfer{stableReplay: stable && !export}
@@ -177,7 +177,7 @@ func runRegistryReviewTransfer(command string, args []string, sourceRoot string,
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	return runRegistryUpdateReview(sourceRoot, root, bundle.Requests, plan, proposal, true, &transfer, effects, stdout, stderr)
+	return runRegistryUpdateReview(ctx, sourceRoot, root, bundle.Requests, plan, proposal, true, &transfer, effects, stdout, stderr)
 }
 
 func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, stage *os.Root) error {

@@ -160,7 +160,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runStableReviewBundle(args[1:], sourceRoot, stdout, stderr)
+		return runStableReviewBundle(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {
@@ -284,9 +284,9 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 	case "fetch-packages":
 		return runPackageFetch(args[1:], sourceRoot, stdout, stderr)
 	case "registry-resolve", "registry-update", "registry-update-review":
-		return runPackageRegistry(command, args[1:], sourceRoot, stdout, stderr)
+		return runPackageRegistry(ctx, command, args[1:], sourceRoot, stdout, stderr)
 	case "registry-update-review-export", "registry-update-review-replay":
-		return runRegistryReviewTransfer(command, args[1:], sourceRoot, stdout, stderr, false)
+		return runRegistryReviewTransfer(ctx, command, args[1:], sourceRoot, stdout, stderr, false)
 	case "git-snapshot":
 		return runPackageGitSnapshot(args[1:], sourceRoot, stdout, stderr)
 	case "registry-prepare-release":

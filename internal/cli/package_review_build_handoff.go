@@ -20,7 +20,7 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-func runPackReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runPackReviewedBuild(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 5 || args[3] != "--workspace" || !reviewHandoffPath(args[0]) ||
 		!reviewHandoffDigest(args[1]) || (args[4] != "." && !reviewHandoffPath(args[4])) {
 		return invocationError(stderr, "review-bundle pack-build requires a review ZIP, a lowercase receipt SHA-256, an output ZIP and --workspace <directory>")
@@ -28,8 +28,11 @@ func runPackReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Wr
 	if _, err := validateBuildOutput(args[2]); err != nil || path.Ext(args[2]) != ".zip" {
 		return invocationError(stderr, "review-bundle pack-build output must be a portable .zip path under build/")
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	if err := ctx.Err(); err != nil {
+		return packageFailure(stderr, err)
+	}
 	encoded, err := packReviewedBuild(ctx, sourceRoot, args[0], args[1], args[4])
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("pack reviewed build: %w", err))
@@ -43,12 +46,15 @@ func runPackReviewedBuild(args []string, sourceRoot string, stdout, stderr io.Wr
 	return ExitSuccess
 }
 
-func runVerifyBuildHandoff(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runVerifyBuildHandoff(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 2 || !reviewHandoffPath(args[0]) || !reviewHandoffDigest(args[1]) {
 		return invocationError(stderr, "review-bundle verify-handoff requires a handoff ZIP and a lowercase receipt SHA-256")
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
+	if err := ctx.Err(); err != nil {
+		return packageFailure(stderr, err)
+	}
 	receipt, err := readAndVerifyBuildHandoff(ctx, sourceRoot, args[0], args[1])
 	if err != nil {
 		return packageFailure(stderr, fmt.Errorf("review build handoff verification: %w", err))
