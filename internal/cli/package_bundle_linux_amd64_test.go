@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -217,6 +218,32 @@ func TestSignedPackageBundleV2(t *testing.T) {
 			if !ok || hit.Cache.Outcome != workspacecompiler.OutcomeAllHit {
 				t.Fatal(hit.Cache)
 			}
+			// Both the producer and the imported executable return zero. Change
+			// only the consumer and distinguish its output from either stale image.
+			writeWorkspaceFile(t, consumer, "src/main.fy", strings.Replace(source, "-42", "-35", 1))
+			prepareNativeProfile(t, consumer)
+			current := run("build", 0)
+			if current.Operation != "build" || current.Build == nil || current.Lock == r.Lock || current.ProducerLock != b.Lock || current.Build.Artifact.Path != r.Build.Artifact.Path {
+				t.Fatalf("wrong consumer build evidence: %+v", current)
+			}
+			want := map[string]string{"example.session.app": "lowered", "example.session.answer": "reused"}
+			for _, pkg := range current.Packages {
+				action, ok := want[pkg.UID]
+				if !ok || pkg.Action != action {
+					t.Fatalf("unexpected package decision: %+v", pkg)
+				}
+				delete(want, pkg.UID)
+			}
+			updated := readSourceFixture(t, consumer, current.Build.Artifact.Path)
+			if current.Build.Artifact.SHA256 == r.Build.Artifact.SHA256 || fmt.Sprintf("%x", sha256.Sum256(updated)) != current.Build.Artifact.SHA256 {
+				t.Fatal("consumer artifact does not match the new receipt")
+			}
+			output, err := exec.Command(image).CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 7 || len(output) != 0 {
+				t.Fatalf("expected consumer exit 7, got %v %q", err, output)
+			}
+
 		})
 	}
 }
