@@ -25,6 +25,9 @@ func writeAtlasAggregateWorkspace(t *testing.T) string {
 	t.Helper()
 	root := writeWorkspaceSessionFixture(t, atlasAggregateSource)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer; pub fn T value<T>(T x) { return x; }")
+	if code, out, diag := runForTest([]string{"lock"}, root); code != ExitSuccess || out != "lock updated\n" || diag != "" {
+		t.Fatalf("prepare aggregate lock: %d %q %q", code, out, diag)
+	}
 	return root
 }
 

@@ -56,6 +56,7 @@ func TestCABIInstalledCXX23Bundle(t *testing.T) {
 	}
 	root := cABICopyExample(t, "c_integer_array_library", "records")
 	writeTestSource(t, root, "src/scalar.fy", "module scalar; fn i32 keep(i32 value) { return value; }\n")
+	requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "lock"), publicCLIObservation{stdout: "lock updated\n"})
 	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
 	}

@@ -51,6 +51,7 @@ func testCABIInstalledCMakeBundle(t *testing.T, example, mode, abi, passed strin
 		t.Fatal(err)
 	}
 	root := cABICopyExample(t, example, "records")
+	requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "lock"), publicCLIObservation{stdout: "lock updated\n"})
 	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
 	}
@@ -219,6 +220,7 @@ func TestCABIInstalledNamedCMakeBundles(t *testing.T) {
 			}
 			writeTestSource(t, root, "src/records.fy", strings.ReplaceAll(string(data), "u8[32]", "u8[17]"))
 		}
+		requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "lock"), publicCLIObservation{stdout: "lock updated\n"})
 		if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare %s lock: %+v", name, got)
 		}

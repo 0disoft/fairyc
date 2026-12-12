@@ -80,6 +80,7 @@ func proveCABILibraryBundle(t *testing.T, compiler string, records bool) {
 		code := Run(args, root, &out, &stderr)
 		return publicCLIObservation{status: code, stdout: out.String(), stderr: stderr.String()}
 	}
+	requirePublicCLIObservation(t, run("lock"), publicCLIObservation{stdout: "lock updated\n"})
 	if got := run("check"); got.status != ExitSuccess {
 		t.Fatalf("prepare lock: %+v", got)
 	}

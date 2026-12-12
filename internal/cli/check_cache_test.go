@@ -144,6 +144,7 @@ func TestReleaseInstalledCheckCache(t *testing.T) {
 		t.Fatal("FAIRYC_RELEASE_COMPILER must be an absolute executable path")
 	}
 	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, "lock"), publicCLIObservation{stdout: "lock updated\n"})
 	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
 	}

@@ -65,7 +65,7 @@ func proveLockedOfflineFetch(t *testing.T, compiler string) {
 	requireFetchFailure(fetch, ExitPackageFailure, "requires a valid fairy.lock")
 	requireUninstalled()
 
-	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
+	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}, {"lock"}} {
 		if got := run(args...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare locked cache %v: %+v", args, got)
 		}
@@ -80,6 +80,7 @@ func proveLockedOfflineFetch(t *testing.T, compiler string) {
 	if got := run("check"); got.status != ExitSuccess {
 		t.Fatalf("prepare a different valid lock: %+v", got)
 	}
+	requirePublicCLIObservation(t, run("lock"), publicCLIObservation{stdout: "lock updated\n"})
 	mismatch := read(lockPath)
 	if bytes.Equal(approved, mismatch) {
 		t.Fatal("fixture did not produce a different lock")
@@ -126,6 +127,7 @@ func TestLockedOfflineFetchPlan(t *testing.T) {
 	}
 	run(0, "experimental", "fetch-packages", "--offline")
 	run(0, "check")
+	run(0, "lock")
 	lock := readSourceFixture(t, root, "fairy.lock")
 	missing := filepath.Join(root, "vendor", "math")
 	if err := os.Rename(missing, filepath.Join(root, "backup")); err != nil {
@@ -174,7 +176,7 @@ func TestLockedOfflineFetchPlan(t *testing.T) {
 
 func TestLockedOfflineFetchPreviewReadOnly(t *testing.T) {
 	root := remoteCLIWorkspace(t)
-	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
+	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}, {"lock"}} {
 		if code, _, err := runForTest(args, root); code != 0 {
 			t.Fatal(err)
 		}

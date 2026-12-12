@@ -102,6 +102,7 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 
 	requireOK(root, "experimental", "fetch-packages", "--offline")
 	requireOK(root, "check")
+	requireOK(root, "lock")
 	requirePublicCLIObservation(t, run(root, "source-bundle", "export", "build/sources.zip"),
 		publicCLIObservation{stdout: "source bundle exported: build/sources.zip (2 archive(s))\n"})
 	good := readSourceFixture(t, root, "build/sources.zip")
@@ -176,6 +177,7 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 		}
 	}
 	if compiler != "" || os.Getenv("FAIRYC_RUN_SOURCE_BUNDLE_NATIVE") != "" {
+		requireOK(target, "lock", "--native")
 		requireOK(target, "build", "--locked")
 		host, err := cdriver.HostNativeTarget()
 		if err != nil {
