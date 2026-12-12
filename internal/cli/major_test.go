@@ -119,3 +119,56 @@ func TestMigrationOutputFailure(t *testing.T) {
 	fail("--rollback", "restored", "rollback completed")
 	unchanged()
 }
+
+func TestMigrationRollbackPreflightsAllPackages(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	manifests := map[string]string{
+		"fairy.toml":             workspaceSessionRootManifest,
+		"libs/answer/fairy.toml": workspaceSessionMemberManifest,
+	}
+	old := func(text string) string { return strings.Replace(text, "language/21", "language/20", 1) }
+	for file, current := range manifests {
+		writeWorkspaceFile(t, root, file, old(current))
+	}
+	if code, _, diag := runForTest([]string{"migrate", "--apply"}, root); code != ExitSuccess || diag != "" {
+		t.Fatal(code, diag)
+	}
+	backup := readSourceFixture(t, root, migrationBackup)
+	lock := readSourceFixture(t, root, "fairy.lock")
+	assertFile := func(name, want string) {
+		t.Helper()
+		if got := string(readSourceFixture(t, root, name)); got != want {
+			t.Fatalf("%s: got %q, want %q", name, got, want)
+		}
+	}
+	for file, current := range manifests {
+		assertFile(file, current)
+	}
+	// The lock is the last edit. A conflict here must leave BOTH manifests
+	// in their migrated state and retain the original recovery data.
+	const conflict = "another writer's lock"
+	writeWorkspaceFile(t, root, "fairy.lock", conflict)
+	if code, out, diag := runForTest([]string{"migrate", "--rollback"}, root); code != ExitPackageFailure || out != "" || !strings.Contains(diag, "migration conflict at fairy.lock") {
+		t.Fatal(code, out, diag)
+	}
+	for file, current := range manifests {
+		assertFile(file, current)
+	}
+	assertFile("fairy.lock", conflict)
+	assertFile(migrationBackup, string(backup))
+
+	// Recreate an interrupted rollback with one manifest already restored.
+	writeWorkspaceFile(t, root, "fairy.lock", string(lock))
+	writeWorkspaceFile(t, root, "fairy.toml", old(manifests["fairy.toml"]))
+	if code, _, diag := runForTest([]string{"migrate", "--rollback"}, root); code != ExitSuccess || diag != "" {
+		t.Fatal(code, diag)
+	}
+	for file, current := range manifests {
+		assertFile(file, old(current))
+	}
+	for _, file := range []string{"fairy.lock", migrationBackup} {
+		if _, err := os.Stat(filepath.Join(root, file)); !os.IsNotExist(err) {
+			t.Fatalf("%s after rollback: %v", file, err)
+		}
+	}
+}
