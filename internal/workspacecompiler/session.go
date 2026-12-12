@@ -104,6 +104,7 @@ type Session struct {
 	resolveBuild    func() (string, error)
 	skipIncomplete  bool
 	reusePartial    bool
+	bundle          bundleHook
 	collectKeys     func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
 	storage         string
 	target          target.Spec
@@ -268,6 +269,11 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 		return Result{}, err
 	}
 	if session.stableCache != nil {
+		if session.bundle != nil {
+			if err := session.bundle(".", metadata, analysis.Semantic.HIR, coordinates, interfaces, inputs, keys, nil); err != nil {
+				return Result{}, err
+			}
+		}
 		if session.collectKeys != nil {
 			session.collectKeys(owners, keys)
 		}

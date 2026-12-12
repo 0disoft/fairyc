@@ -56,6 +56,19 @@ The signer digest covers the raw public key. Invocation errors use
 ExitInvalidInvocation. Verification and transfer errors use ExitPackageFailure
 and diagnostics on stderr.
 
+With `export --v2` stdout contains one canonical `fairyc.package-bundle/v2`
+JSON line. The trust-based commands emit one `fairyc.package-bundle-report/v1`
+line with operation (`verify`, `dry-run`, `import` or `build`), compiler,
+target, profile, current and producer lock and native SHA-256 values,
+bundle and policy byte digests, key ID and raw signer key digest. Each
+local package has a UID, coordinate, source digest and action of `reused`,
+`lowered` or `interface-only`. Build adds the nested workspace build
+receipt v2 and `native_work` with per-step calls, nanoseconds and object
+cache observations. Success uses 0, usage errors 2, trust and transfer
+failures 7. Native build failures retain status 6. A successful verification
+can have zero reusable packages. Only build checks the actual C tool work
+against the native lock.
+
 ## Repository Type Contract
 
 This repository type owns command behavior, arguments, flags, config loading, exit codes, terminal output, JSON output, runtime compatibility, and shell integration contracts.

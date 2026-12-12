@@ -94,6 +94,7 @@ For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock`
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
 | `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
+| `fairyc package-bundle export --v2` / `verify` / `import` / `build` | [Check scoped signers, reuse matching packages and record build evidence](docs/adr/0585-signed-package-bundles-v2.md) |
 | `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) on Linux AMD64 GCC |
 | `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |

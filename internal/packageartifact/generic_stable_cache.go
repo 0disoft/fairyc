@@ -167,6 +167,11 @@ func (lookup GenericStableLookup) Retain(owner hir.PackageID) PartialBodies {
 	return PartialBodies{discard: lookup.discard, owner: owner, descriptor: lookup.Artifact.Context, bodies: lookup.Artifact.Functions, orders: lookup.orders}
 }
 
+// DiskAddress selects the same domain as GetContext for offline transfer.
+func (cache *GenericStableCache) DiskAddress(key packagecache.GenericKey) packagecache.Key {
+	return stableDiskAddress(cache.schema(), key)
+}
+
 // MayContain is an availability hint for callers that require every package.
 func (cache *GenericStableCache) MayContain(key packagecache.GenericKey) bool {
 	return cache.store.MayContain(stableDiskAddress(cache.schema(), key))

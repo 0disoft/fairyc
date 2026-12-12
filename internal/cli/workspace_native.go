@@ -705,6 +705,10 @@ func lowerLoadedWorkspaceExecutable(workspace workspaceloader.Workspace, lockSta
 	if code != ExitSuccess {
 		return loweredWorkspace{}, code
 	}
+	return lowerVerifiedExecutable(workspace, lockState, policy, subset, program, stderr)
+}
+
+func lowerVerifiedExecutable(workspace workspaceloader.Workspace, lockState string, policy workspaceCompilePolicy, subset string, program mir.Program, stderr io.Writer) (loweredWorkspace, int) {
 	sdkStorage, err := workspaceSDKStorage(workspace)
 	if err != nil {
 		return loweredWorkspace{}, workspaceSubsetCapabilityError(policy, stderr, subset, err)

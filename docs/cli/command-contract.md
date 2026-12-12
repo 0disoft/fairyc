@@ -1,5 +1,15 @@
 # Command Contract
 
+## Signed package bundles v2 (Go CLI, Linux AMD64 GNU)
+
+- `package-bundle export --v2` produces an unsigned canonical bundle.
+- `package-bundle verify <bundle> --trust <policy>` checks a detached signature at `<bundle>.sig` and verifies the combined program.
+- `package-bundle import <bundle> --trust <policy> [--dry-run]` stages matching package records and lowers local misses. Dry-run suppresses cache publication.
+- `package-bundle build <bundle> --trust <policy>` builds directly from the checked staging result and writes evidence to stdout.
+
+All four forms accept a final `--release`. See [ADR 0585](../adr/0585-signed-package-bundles-v2.md)
+for key rotation, package scopes, signing and recovery.
+
 ## Generic ownership review (Go CLI, language 21)
 
 `fairyc ownership-diff --templates <baseline-directory> <candidate-directory>`

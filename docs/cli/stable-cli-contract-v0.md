@@ -3,6 +3,8 @@
 For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.
 
 
+The [signed bundle v2 commands](../adr/0585-signed-package-bundles-v2.md) extend the Go CLI alongside the existing v1 export and import.
+
 The Go CLI supports [template ownership review](command-contract.md#generic-ownership-review-go-cli-language-21) as an opt-in v2 report.
 
 The Go CLI exposes [C header checks](../adr/0582-ffi-contract-and-header-checks.md) on Linux AMD64 GCC.

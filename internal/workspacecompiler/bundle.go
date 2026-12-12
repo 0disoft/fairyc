@@ -4,8 +4,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/0disoft/fairyc/internal/admission"
+	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/genericplan"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/packagecache"
+	"github.com/0disoft/fairyc/internal/packagegraph"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -43,4 +48,120 @@ func CheckBundle(ctx context.Context, w workspaceloader.Workspace, cfg Configura
 		return nil, fmt.Errorf("cannot verify complete package bundle against workspace")
 	}
 	return keys, nil
+}
+
+// BundlePlan is derived before disk lookup, exclusively from checked local
+// declarations. A signer cannot select the namespace, addresses or owners.
+type BundlePlan struct {
+	Namespace string          `json:"namespace"`
+	ABI       string          `json:"abi"`
+	SDK       string          `json:"sdk_instance"`
+	Runtime   string          `json:"runtime"`
+	Language  string          `json:"language"`
+	Packages  []BundlePackage `json:"packages"`
+}
+type BundlePackage struct {
+	UID             string                         `json:"uid"`
+	Coordinate      string                         `json:"coordinate"`
+	Source          string                         `json:"source"`
+	Dependencies    []string                       `json:"dependencies"`
+	Interface       string                         `json:"interface"`
+	Generic         string                         `json:"generic_interface,omitempty"`
+	Ownership       []BundleContract               `json:"ownership,omitempty"`
+	Specializations []genericplan.SpecializationID `json:"specializations,omitempty"`
+	SourceOnly      bool                           `json:"source_only,omitempty"`
+	Key             *packagecache.Key              `json:"key,omitempty"`
+}
+type BundleContract struct {
+	Symbol    string `json:"symbol"`
+	Ownership string `json:"ffi,omitempty"`
+	Origin    string `json:"origin,omitempty"`
+}
+
+type bundleHook func(string, []workspaceloader.SemanticPackage, hir.Package, map[hir.PackageID]packagegraph.CoordinateID, map[hir.PackageID]moduleinterface.Hash, map[hir.PackageID]packagecache.Inputs, map[hir.PackageID]packagecache.Key, *compiler.GenericAnalysis) error
+
+// CheckBundleV2 runs the normal source session against an isolated directory.
+// stage can seed exact records only after current keys have been calculated.
+func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configuration, stage func(BundlePlan) error) (Result, error) {
+	p, err := Prepare(w)
+	if err != nil {
+		return Result{}, err
+	}
+	storage, err := w.SDKStorageOwners()
+	if err != nil {
+		return Result{}, err
+	}
+	if cfg.Persistent == nil || !cfg.Persistent.ReusePartial || stage == nil {
+		return Result{}, fmt.Errorf("bundle requires a staging cache")
+	}
+	hook := func(ns string, meta []workspaceloader.SemanticPackage, live hir.Package, coords map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, inputs map[hir.PackageID]packagecache.Inputs, keys map[hir.PackageID]packagecache.Key, generic *compiler.GenericAnalysis) error {
+		if len(meta) > 256 || !reusableModules(live) {
+			return fmt.Errorf("workspace exceeds bundle limits or requires full lowering")
+		}
+		plan := BundlePlan{Namespace: ns}
+		for _, pkg := range meta {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			id := pkg.ID
+			item := BundlePackage{UID: pkg.PackageUID, Coordinate: pkg.Coordinate.String(), Source: pkg.Source.String(), Interface: interfaces[id].String(), Dependencies: []string{}}
+			for _, dep := range pkg.Dependencies {
+				item.Dependencies = append(item.Dependencies, coords[dep].String())
+			}
+			if key, ok := keys[id]; ok {
+				item.Key = &key
+				base := inputs[id]
+				plan.ABI, plan.SDK, plan.Language, plan.Runtime = base.ABIProfile, base.StandardLibrary.String(), base.LanguageRevision, base.RuntimeABI
+			}
+			if generic != nil {
+				item.Generic = generic.Interfaces[id].String()
+				item.Specializations = generic.Specializations[id]
+			}
+			descriptor, err := moduleinterface.Extract(live, id, coords)
+			if err != nil {
+				return err
+			}
+			for _, m := range descriptor.Modules {
+				for _, entry := range m.Items {
+					if entry.Ownership != "" || entry.BorrowOrigin != "" {
+						item.Ownership = append(item.Ownership, BundleContract{m.Path + "::" + entry.Name, entry.Ownership, entry.BorrowOrigin})
+					}
+				}
+			}
+			plan.Packages = append(plan.Packages, item)
+		}
+		return stage(plan)
+	}
+	var r Result
+	switch mode := classifySource(p.input, len(storage) != 0); mode {
+	case sourceOrdinary:
+		s, e := NewSession(cfg)
+		if e != nil {
+			return Result{}, e
+		}
+		defer s.Close()
+		s.bundle = hook
+		r, err = s.checkContext(ctx, w, &p.input)
+	case sourceGeneric, sourceSDKStorage:
+		caps := admission.Capabilities{}
+		if mode == sourceSDKStorage {
+			caps = sdkStorageCapabilities()
+		}
+		s, e := NewGenericSessionWithCapabilities(cfg, genericplan.DefaultPlanLimits(), caps)
+		if e != nil {
+			return Result{}, e
+		}
+		defer s.Close()
+		s.keys.bundle = hook
+		r, err = s.checkContext(ctx, w, &p.input)
+	default:
+		return Result{}, fmt.Errorf("unsupported bundle source family")
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if !r.Compiler.Verified || r.Cache.Packages == 0 || r.Cache.Rejected != 0 || r.Cache.ReassemblyFallback || r.Cache.Stored+r.Cache.Hits+r.Cache.StoreSkipped != r.Cache.Packages {
+		return Result{}, fmt.Errorf("bundle compilation or reassembly did not verify (verified=%t, owners=%d, hits=%d, rejected=%d, stored=%d, skipped=%d, failures=%d)", r.Compiler.Verified, r.Cache.Packages, r.Cache.Hits, r.Cache.Rejected, r.Cache.Stored, r.Cache.StoreSkipped, r.Cache.StoreFailed)
+	}
+	return r, nil
 }

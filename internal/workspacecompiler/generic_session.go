@@ -209,6 +209,19 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 		keys[id] = key
 	}
 	if session.stableCache != nil {
+		if session.keys.bundle != nil {
+			addresses := map[hir.PackageID]packagecache.Key{}
+			for id, key := range keys {
+				addresses[id] = session.stableCache.DiskAddress(key)
+			}
+			namespace := "generic-v0"
+			if policy.Capabilities.AllowsStorageTransfers() {
+				namespace = "storage-transfer-v0"
+			}
+			if err := session.keys.bundle(namespace, metadata, analysis.Analysis.Semantic.HIR, coordinates, analysis.OrdinaryInterfaces, base, addresses, &analysis); err != nil {
+				return Result{}, err
+			}
+		}
 		return session.checkGenericPersistent(ctx, analysis, identities, coordinates, owners, keys, inputs, report, policy.Capabilities)
 	}
 	var artifacts []packageartifact.Artifact

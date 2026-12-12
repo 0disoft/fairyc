@@ -61,6 +61,14 @@ func runPackageBundle(ctx context.Context, args []string, root string, out, stde
 	if release {
 		args = args[:len(args)-1]
 	}
+	if len(args) > 0 {
+		switch {
+		case args[0] == "verify", args[0] == "build",
+			args[0] == "export" && len(args) > 1,
+			args[0] == "import" && len(args) > 2 && args[2] == "--trust":
+			return runBundleV2(ctx, root, args, release, out, stderr)
+		}
+	}
 	importing := len(args) == 4 && args[0] == "import"
 	if !importing && (len(args) != 1 || args[0] != "export") {
 		return invocationError(stderr, "expected package-bundle export or import <bundle> <signature> <trusted-public-key-hex> [--release]")
@@ -108,7 +116,7 @@ func transferPackageBundle(ctx context.Context, root string, inputs []string, re
 		return err
 	}
 	defer os.RemoveAll(temp)
-	limits := packagecache.DiskLimits{MaxEntries: 256, MaxBytes: 64 << 20, MaxRecordBytes: 8 << 20, TempMaxAge: 24 * time.Hour}
+	limits := bundleLimits()
 	stage, err := packagecache.NewDiskStore(temp, limits)
 	if err != nil {
 		return err
@@ -150,26 +158,8 @@ func transferPackageBundle(ctx context.Context, root string, inputs []string, re
 			return fmt.Errorf("package key mismatch")
 		}
 	}
-	boundary, err := os.OpenRoot(w.Root)
-	if err != nil {
+	if err := publishBundleRecords(ctx, w.Root, ".", limits, bundle.Records); err != nil {
 		return err
-	}
-	defer boundary.Close()
-	if info, err := boundary.Lstat("build"); (err == nil && !info.IsDir()) || (err != nil && !os.IsNotExist(err)) {
-		return fmt.Errorf("invalid workspace build directory")
-	}
-	dest, err := packagecache.NewDiskStoreInRoot(boundary, filepath.FromSlash(checkCachePath), limits)
-	if err != nil {
-		return err
-	}
-	defer dest.Close()
-	for _, r := range bundle.Records {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := dest.Put(r); err != nil {
-			return err
-		}
 	}
 	return json.NewEncoder(out).Encode(struct {
 		Schema string `json:"schema"`
@@ -207,4 +197,33 @@ func readSignedBundle(root string, inputs []string, identity bundleIdentity) (co
 	}
 
 	return decoded, data, key, nil
+}
+
+func publishBundleRecords(ctx context.Context, root, namespace string, limits packagecache.DiskLimits, records []packagecache.Record) error {
+	boundary, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer boundary.Close()
+	if info, err := boundary.Lstat("build"); (err == nil && !info.IsDir()) || (err != nil && !os.IsNotExist(err)) {
+		return fmt.Errorf("invalid workspace build directory")
+	}
+	dest, err := packagecache.NewNamespacedDiskStoreInRoot(boundary, filepath.FromSlash(checkCachePath), namespace, limits)
+	if err != nil {
+		return err
+	}
+	defer dest.Close()
+	for _, r := range records {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := dest.Put(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func bundleLimits() packagecache.DiskLimits {
+	return packagecache.DiskLimits{MaxEntries: 256, MaxBytes: 64 << 20, MaxRecordBytes: 8 << 20, TempMaxAge: 24 * time.Hour}
 }
