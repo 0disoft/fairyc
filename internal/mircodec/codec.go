@@ -16,8 +16,9 @@ const (
 	MIRVersion = "fairyc-mir/3"
 	// ClosureMIRVersion admits copied closure records only in programs that
 	// contain the feature. Ordinary programs retain their original wire bytes.
-	ClosureMIRVersion   = "fairyc-mir-closure-values/2"
-	RawAccessMIRVersion = "fairyc-mir-raw-access/1"
+	ClosureMIRVersion           = "fairyc-mir-closure-values/2"
+	RawAccessMIRVersion         = "fairyc-mir-raw-access/1"
+	PointerArithmeticMIRVersion = "fairyc-mir-pointer-arithmetic/1"
 )
 
 var (
@@ -32,6 +33,7 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	raw := false
 	for _, fn := range program.Functions {
 		if len(fn.UnsafeOperations) == 0 {
 			continue
@@ -39,11 +41,17 @@ func programMIRVersion(program mir.Program) string {
 		for _, block := range fn.Blocks {
 			for i := range block.Operations {
 				kind := block.Operations[i].Kind
-				if kind == mir.OperationRawLoad || kind == mir.OperationRawStore {
-					return RawAccessMIRVersion
+				switch kind {
+				case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
+					return PointerArithmeticMIRVersion
+				case mir.OperationRawLoad, mir.OperationRawStore:
+					raw = true
 				}
 			}
 		}
+	}
+	if raw {
+		return RawAccessMIRVersion
 	}
 	if mir.HasCopiedClosureValues(program) {
 		return ClosureMIRVersion

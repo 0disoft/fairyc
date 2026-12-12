@@ -72,6 +72,9 @@ func (c *typeChecker) checkIndex(expression *ast.Expression, result *hir.Express
 		return hir.TypeInvalid
 	}
 	receiver, receiverType := c.checkExpression(expression.Children[0], hir.TypeInvalid)
+	if element, _, raw := hir.RawPointerElement(receiverType); raw {
+		return c.checkRawIndex(expression, result, receiver, element)
+	}
 	index, indexType := c.checkExpression(expression.Children[1], hir.TypeUSize)
 	result.Children = appendExpression(result.Children, receiver, index)
 	arrayElement, _, fixedArray := hir.FixedArrayParts(receiverType)

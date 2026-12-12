@@ -70,10 +70,14 @@ const (
 	OperationClosureCreate
 	OperationRawLoad
 	OperationRawStore
+	OperationPointerOffset
+	OperationPointerByteOffset
+	OperationPointerDistance
 	operationKindCount
 )
 
 var operationNames = [operationKindCount]string{
+	OperationPointerOffset: "pointer-offset", OperationPointerByteOffset: "pointer-byte-offset", OperationPointerDistance: "pointer-distance",
 	OperationRawLoad:                  "raw-load",
 	OperationRawStore:                 "raw-store",
 	OperationClosureCreate:            "closure-create",

@@ -198,10 +198,14 @@ func (e *analysisBuilder) inspectRawAccess(functionIndex int, op mir.Operation) 
 	if !mir.ValidRawAccessShape(op) {
 		return fmt.Errorf("invalid %s shape", op.Kind)
 	}
+	return e.inspectRawOperands(functionIndex, op, op.Type)
+}
+
+func (e *analysisBuilder) inspectRawOperands(functionIndex int, op mir.Operation, second hir.Type) error {
 	for i, operand := range op.Operands {
 		want := op.OwnerType
 		if i == 1 {
-			want = op.Type
+			want = second
 		}
 		typ, err := e.operandType(functionIndex, operand)
 		if err != nil || typ != want {

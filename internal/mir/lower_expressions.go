@@ -18,6 +18,8 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 		return Operand{}, nil
 	}
 	switch expression.Kind {
+	case hir.ExpressionPointerArithmetic:
+		return l.lowerPointerArithmetic(expression)
 	case hir.ExpressionClosureValue:
 		return l.lowerClosureValue(expression)
 	case hir.ExpressionClosureCall:
@@ -155,6 +157,9 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 			return Operand{}, err
 		}
 		if _, _, raw := hir.RawPointerElement(expression.Children[0].Type); raw && expression.Operator == "*" {
+			if l.blockTerminated(l.current) {
+				return Operand{}, nil
+			}
 			return l.lowerRawLoad(expression, operand)
 		}
 		if expression.Operator == "-" {

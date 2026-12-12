@@ -932,7 +932,7 @@ func mapFunctionEntities(function *mir.Function, transform func(string) (string,
 var sourceEntityKinds = []string{
 	"byte-slice-data-address", "byte-slice-from-raw-parts", "call", "cstr-data-address", "cstr-from-raw-parts", "foreign",
 	"mut-byte-slice-from-raw-parts",
-	"raw-address", "raw-borrow-pointer", "raw-load", "raw-store", "span", "storage-borrow", "storage-borrow-mut", "storage-element-address", "storage-put", "storage-take", "str-data-address", "str-from-raw-parts", "unsafe-scope",
+	"pointer-byte-offset", "pointer-distance", "pointer-offset", "raw-address", "raw-borrow-pointer", "raw-load", "raw-store", "span", "storage-borrow", "storage-borrow-mut", "storage-element-address", "storage-put", "storage-take", "str-data-address", "str-from-raw-parts", "unsafe-scope",
 }
 
 func stabilizeSourceEntity(value string, owner hir.PackageID) (string, error) {

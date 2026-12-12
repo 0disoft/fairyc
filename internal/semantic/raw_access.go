@@ -1,6 +1,8 @@
 package semantic
 
 import (
+	"strings"
+
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
@@ -9,8 +11,12 @@ import (
 // Raw addresses do not create safe loans. Remember direct local addresses
 // and copies so a later dereference still respects live safe loans.
 type rawOrigin struct {
-	owner *symbol
-	null  bool
+	owner       *symbol
+	literal     *ast.Expression
+	null        bool
+	knownOffset bool
+	byteOffset  int64
+	extent      int64
 }
 
 func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
@@ -33,9 +39,19 @@ func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
 				return s.raw
 			}
 			return rawOrigin{}
+		case syntax.KindCall:
+			return a.pointerResults[e]
 		case syntax.KindCast:
 			if len(e.Children) == 1 && isBorrowExpression(e.Children[0]) {
-				return rawOrigin{owner: a.resolved[e.Children[0].Children[0]]}
+				owner := a.resolved[e.Children[0].Children[0]]
+				if owner != nil {
+					size := rawScalarBytes(owner.typ)
+					return rawOrigin{owner: owner, knownOffset: size > 0, extent: size}
+				}
+			}
+			if len(e.Children) == 1 && e.Children[0].Kind == syntax.KindLiteral && strings.HasPrefix(e.Children[0].Text, `b"`) {
+				// Byte string literals carry hex-encoded cooked bytes.
+				return rawOrigin{literal: e.Children[0], knownOffset: true, extent: int64(len(e.Children[0].Cooked) / 2)}
 			}
 			return rawOrigin{}
 		default:
@@ -75,15 +91,22 @@ func (c *typeChecker) checkRawDeref(expression *ast.Expression, result *hir.Expr
 			}
 			c.analyzer.rawAccesses[path] = rawAccess{owner: pointer.raw.owner}
 		}
+		if !indexedAssignmentTarget(expression) {
+			c.checkRawPosition(pointer.raw, expression, false)
+		}
 		if pointer.raw.null {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "dereference of a known null pointer")
 		}
 	}
+	c.requireRawScope(expression, result)
+	return element
+}
+
+func (c *typeChecker) requireRawScope(expression *ast.Expression, result *hir.Expression) {
 	if len(c.unsafeScopes) == 0 {
 		c.analyzer.addDiagnostic("E5101", span(c.module.file.Path, expression.Span))
 	} else {
 		scope := c.unsafeScopes[len(c.unsafeScopes)-1]
 		result.UnsafeScope = &scope
 	}
-	return element
 }

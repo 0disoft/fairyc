@@ -39,6 +39,10 @@ func (c *typeChecker) mutableAssignmentTarget(source *ast.Expression, target *hi
 		}
 		return len(target.Children) == 2 && hir.MutableIndexedView(target.Children[0].Type)
 	case hir.ExpressionPrefix:
+		if indexedAssignmentTarget(source) && len(target.Children) == 1 && target.Children[0].Kind == hir.ExpressionPointerArithmetic {
+			element, mutable, raw := hir.RawPointerElement(target.Children[0].Type)
+			return raw && mutable && element == target.Type
+		}
 		if !derefAssignmentTarget(source) || target.Operator != "*" || len(target.Children) != 1 ||
 			(!hir.FixedArrayScalarElement(target.Type) && !c.analyzer.plainViewStruct(target.Type)) || !directDerefBorrowPath(source.Children[0]) {
 			return false

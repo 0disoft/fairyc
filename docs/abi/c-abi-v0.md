@@ -95,7 +95,8 @@ interpreter for its executable scalar subset, and generated C. Inside an explici
 an exact `ref T -> ptr T`, `ref mut T -> ptr T`, or `ref mut T -> ptr mut T` cast may take the address of a direct
 local place without inventing alias promises. The exact C-scalar pointees and the separate mutable
 pointer-slot borrow are defined in ADR 0489. [ADR 0595](../adr/0595-unsafe-raw-integer-access.md) permits native dereference of named
-Fairy integer pointers in unsafe code. Pointer arithmetic, pointer retyping,
+Fairy integer pointers in unsafe code. [ADR 0596](../adr/0596-native-pointer-arithmetic.md) permits offsets,
+distance and indexing on those pointers. General pointer retyping,
 integer-pointer conversion, mutability strengthening, safe-reference construction from a raw
 pointer, and other raw-pointer casts remain unsupported. ADR 0286
 adds only explicit `i32 <-> c::int` conversion when the selected target declares signed 32-bit
@@ -156,7 +157,7 @@ borrow variants remain closed.
 
 At a foreign call, borrow and local-address casts lend existing storage only for the synchronous call. They do not
 extend lifetime, transfer ownership, or guarantee retention; the C provider owns the validity
-contract for any pointer it writes or returns. Dereferencing C-scalar pointers, pointer arithmetic, pointer
+contract for any pointer it writes or returns. Dereferencing or moving C-scalar pointers, pointer
 retyping, integer-pointer conversion, mutability strengthening, safe-reference construction from a
 raw pointer, and new C-scalar literals or arithmetic remain closed.
 

@@ -1044,9 +1044,10 @@ first reject applicable C implementation-reserved forms, generated-header macros
 backend-owned names while retaining `_lowercase` members and the closed `fy_std_` paths. The same records may be
 foreign results by value; foreign aggregate parameters remain rejected. An exact direct-
 local `ref T -> ptr T`, `ref mut T -> ptr T`, or `ref mut T -> ptr mut T` cast inside `unsafe` lowers to verified
-raw-address MIR and generated C `&local`; the exact `ref mut ptr mut void` output slot is included. Nested
+raw-address MIR and generated C `&local`; the exact `ref mut ptr mut void` output slot is included. Native integer pointer
+access and arithmetic follow [ADR 0595](../adr/0595-unsafe-raw-integer-access.md) and [ADR 0596](../adr/0596-native-pointer-arithmetic.md). Nested
 tags, empty or non-`i32` resources, partial
-initialization, user drop effects, Region, retained safe borrows, raw dereference or arithmetic,
+initialization, user drop effects, Region, retained safe borrows, unsupported raw access,
 arbitrary casts, by-value aggregate parameters, complete runtime, and general standard-library lowering fail with the provisional capability
 code. The closed native fixture `drop-trace-v0` profile is not selectable through the CLI and its
 observer declaration, calls, site metadata, and stderr protocol never appear in this output. The

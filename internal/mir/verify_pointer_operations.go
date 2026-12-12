@@ -6,6 +6,12 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 	var provenanceDetail string
 	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
+	case OperationPointerOffset, OperationPointerByteOffset, OperationPointerDistance:
+		if !ValidPointerArithmetic(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
+			fieldStoreOperandType(operation.Operands[1], v.storeTypes) != operation.IndexType {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid raw pointer arithmetic"})
+		}
+		provenanceDetail = "pointer arithmetic lacks matching unsafe provenance"
 	case OperationRawLoad, OperationRawStore:
 		if !ValidRawAccessShape(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
 			operation.Kind == OperationRawStore && fieldStoreOperandType(operation.Operands[1], v.storeTypes) != operation.Type {

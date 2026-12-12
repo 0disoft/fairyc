@@ -72,6 +72,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	pointerResults        map[*ast.Expression]rawOrigin
 	rawAccesses           map[*ast.Expression]rawAccess
 	directStatement       *ast.Expression
 	ctx                   context.Context
@@ -656,6 +657,17 @@ func (a *analyzer) resolveExpression(module *moduleScope, scope *lexicalScope, e
 	if expression.Kind == syntax.KindRegion {
 		a.resolveRegion(module, scope, expression)
 		return
+	}
+	// Pointer builtins are a fallback only at a call site. Existing declarations win.
+	if expression.Kind == syntax.KindCall && len(expression.Children) > 0 {
+		callee := expression.Children[0]
+		if callee != nil && callee.Kind == syntax.KindPath && pointerBuiltin(callee.Text) &&
+			lookupLexical(scope, callee.Text) == nil && module.item(callee.Text) == nil {
+			for _, arg := range expression.Children[1:] {
+				a.resolveExpression(module, scope, arg)
+			}
+			return
+		}
 	}
 	if expression.Kind == syntax.KindPath && !strings.HasPrefix(expression.Text, ".") && !isCompilerBuiltinPath(expression.Text) {
 		a.resolvePath(module, scope, expression)

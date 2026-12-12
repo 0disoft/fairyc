@@ -133,7 +133,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 					rawWrites = append(rawWrites, current)
 				}
 			}
-			if derefAssignmentTarget(statement.Target) {
+			if derefAssignmentTarget(statement.Target) || indexedAssignmentTarget(statement.Target) && len(statement.Target.Children) == 2 {
 				path := assignmentRootPath(statement.Target.Children[0])
 				if access, ok := c.analyzer.rawAccesses[path]; ok {
 					access.write = true
@@ -156,7 +156,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				}
 			}
 			if hirStatement.Operator != "=" {
-				validPlace := target != nil && (target.Kind == hir.ExpressionPath || target.Kind == hir.ExpressionArrayIndex || target.Kind == hir.ExpressionViewIndex || target.Kind == hir.ExpressionFieldExpression || derefAssignmentTarget(statement.Target))
+				validPlace := target != nil && (target.Kind == hir.ExpressionPath || target.Kind == hir.ExpressionArrayIndex || target.Kind == hir.ExpressionViewIndex || target.Kind == hir.ExpressionFieldExpression || derefAssignmentTarget(statement.Target) || target.Kind == hir.ExpressionPrefix && indexedAssignmentTarget(statement.Target))
 				if !validPlace || !hir.CompoundAssignmentType(hirStatement.Operator, targetType) {
 					c.analyzer.addUnsupported(c.module.file.Path, statement.Span, "compound assignment "+hirStatement.Operator+" on "+targetType.String())
 				}

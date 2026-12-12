@@ -151,6 +151,8 @@ rules, and `null` never inhabits a safe borrow.
 
 Inside an unsafe boundary, `*p` reads a named raw pointer to `u8`, `i32`, `u32`, `i64` or
 `usize`. Simple and compound stores require `ptr mut T` and an exact element value.
+Raw pointer indexing requires a named pointer and a `usize` index. The unsafe builtins
+`ptr_offset`, `ptr_byte_offset` and `ptr_distance` follow [ADR 0596](../adr/0596-native-pointer-arithmetic.md).
 The programmer owns pointer validity and aliasing as specified by [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 
 `source_location()` is resolved before ordinary callable lookup and accepts no arguments. Its bare

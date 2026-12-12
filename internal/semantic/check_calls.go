@@ -26,6 +26,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		return c.checkMethodCall(expression, result)
 	}
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
+		if pointerBuiltin(calleeExpression.Text) && c.analyzer.resolved[calleeExpression] == nil {
+			return c.checkPointerBuiltin(expression, result, calleeExpression.Text)
+		}
 		if calleeExpression.Text == sourceLocationPath {
 			return c.checkSourceLocation(expression, result)
 		}

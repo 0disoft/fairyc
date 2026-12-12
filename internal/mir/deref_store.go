@@ -16,7 +16,7 @@ func (l *functionLowerer) lowerDerefStore(statement hir.Statement) error {
 		reference = &reference.Children[0]
 	}
 	raw := reference.Type == hir.RawPointer(target.Type, true)
-	if reference.Kind != hir.ExpressionPath || (!raw && reference.Type != hir.MutableBorrow(target.Type)) || raw && (target.UnsafeScope == nil || !hir.CheckedArithmeticType(target.Type)) {
+	if (reference.Kind != hir.ExpressionPath && !(raw && reference.Kind == hir.ExpressionPointerArithmetic)) || (!raw && reference.Type != hir.MutableBorrow(target.Type)) || raw && (target.UnsafeScope == nil || !hir.CheckedArithmeticType(target.Type)) {
 		return unsupported
 	}
 	receiver, err := l.lowerExpression(reference)
