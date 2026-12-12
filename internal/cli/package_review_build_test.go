@@ -90,17 +90,23 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 		if result.status != 0 || json.Unmarshal([]byte(result.stdout), &optimized) != nil || optimized.Schema != releaseReviewBuildSchema || optimized.Build.Profile != "release" || optimized.Build.NativeSHA256 == receipt.Build.NativeSHA256 || optimized.Build.LockSHA256 != receipt.Build.LockSHA256 {
 			t.Fatalf("release: %+v", result)
 		}
-		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(result.stdout)))
-		output := "build/optimized-" + path.Base(evidence.Schema) + ".zip"
-		for _, args := range [][]string{
-			{"verify-build", nativeReviewInputPath, digest, "--workspace", releaseDir},
-			{"pack-build", nativeReviewInputPath, digest, output, "--workspace", releaseDir},
-			{"verify-handoff", output, digest},
-		} {
-			if observed := runAt(producer, append([]string{"review-bundle"}, args...)...); observed.status != 0 || !strings.Contains(observed.stdout, digest) && args[0] == "pack-build" {
-				t.Fatal(args, observed)
-			}
+		releaseRoot := filepath.Join(producer, filepath.FromSlash(releaseDir))
+		if result.stderr != "" || string(readSourceFixture(t, releaseRoot, registryReviewBuildPath)) != result.stdout {
+			t.Fatalf("release receipt differs from published bytes: %+v", result)
 		}
+		artifact := optimized.Build.Artifact
+		image := readSourceFixture(t, releaseRoot, artifact.Path)
+		imageHash := fmt.Sprintf("%x", sha256.Sum256(image))
+		if len(image) == 0 || artifact.Path != receipt.Build.Artifact.Path || optimized.Build.Target != receipt.Build.Target || artifact.SHA256 != imageHash {
+			t.Fatalf("release image does not match receipt: %+v", artifact)
+		}
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(result.stdout)))
+		releaseVerified := publicCLIObservation{stdout: fmt.Sprintf("verified reviewed build: %s (%s)\nartifact SHA-256: %s\n", artifact.Path, optimized.Build.Target, imageHash)}
+		verifyRelease := func() publicCLIObservation {
+			return runAt(producer, "review-bundle", "verify-build", nativeReviewInputPath, digest, "--workspace", releaseDir)
+		}
+		requirePublicCLIObservation(t, verifyRelease(), releaseVerified)
+		proveReviewedBuildHandoff(t, runAt, producer, releaseDir, optimized, nativeFile, releaseVerified)
 		for _, mismatch := range []string{strings.Replace(result.stdout, releaseReviewBuildSchema, registryReviewBuildSchema, 1), strings.Replace(result.stdout, `"profile":"release"`, `"profile":"development"`, 1)} {
 			if _, err := decodeReviewedBuildReceipt([]byte(mismatch), fmt.Sprintf("%x", sha256.Sum256([]byte(mismatch)))); err == nil {
 				t.Fatal("accepted mismatched release schema/profile")
@@ -110,6 +116,20 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 		if evidence.Schema != registryReviewBundleSchema {
 			status = 50
 		}
+		releaseExecutable := filepath.Join(releaseRoot, filepath.FromSlash(artifact.Path))
+		requirePublicCLIObservation(t, observePublicCLI(t, releaseRoot, releaseExecutable), publicCLIObservation{status: status})
+		changed := bytes.Clone(image)
+		changed[len(changed)-1] ^= 1
+		if err := os.WriteFile(releaseExecutable, changed, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if got := verifyRelease(); got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "build artifact SHA-256 differs") {
+			t.Fatalf("modified release executable: %+v", got)
+		}
+		if err := os.WriteFile(releaseExecutable, image, 0700); err != nil {
+			t.Fatal(err)
+		}
+		requirePublicCLIObservation(t, verifyRelease(), releaseVerified)
 		executable := filepath.Join(copyRoot, filepath.FromSlash(receipt.Build.Artifact.Path))
 		requirePublicCLIObservation(t, observePublicCLI(t, copyRoot, executable), publicCLIObservation{status: status})
 		if nativeFile == "" {
@@ -157,6 +177,11 @@ func proveReviewedBuildHandoff(t *testing.T, runAt func(string, ...string) publi
 	receiptBytes := readSourceFixture(t, workspace, registryReviewBuildPath)
 	review := readSourceFixture(t, producer, nativeReviewInputPath)
 	output := "build/handoff-" + path.Base(receipt.BundleSchema) + ".zip"
+	repeat := "build/handoff-repeat.zip"
+	if receipt.Schema == releaseReviewBuildSchema {
+		output = "build/optimized-" + path.Base(receipt.BundleSchema) + ".zip"
+		repeat = "build/optimized-repeat.zip"
+	}
 	const incoming = "handoff.zip"
 	digest := fmt.Sprintf("%x", sha256.Sum256(receiptBytes))
 	ignored := []string{".git/config", ".env", "build/full-compiler.log"}
@@ -201,7 +226,7 @@ func proveReviewedBuildHandoff(t *testing.T, runAt func(string, ...string) publi
 	if receipt.BundleSchema != registryVerifiedReviewBundleSchema {
 		return
 	}
-	const repeat = "build/handoff-repeat.zip"
+
 	requirePublicCLIObservation(t, pack(repeat), publicCLIObservation{stdout: fmt.Sprintf("packed reviewed build: %s\nreceipt SHA-256: %s\n", repeat, digest)})
 	if !bytes.Equal(encoded, readSourceFixture(t, producer, repeat)) {
 		t.Fatal("packing the same reviewed build changed the ZIP")
