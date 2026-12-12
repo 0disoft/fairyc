@@ -587,12 +587,9 @@ func (a *analyzer) resourceField(module *moduleScope, expression *ast.Expression
 		return
 	}
 	receiver := expression.Children[0]
-	owner := a.resolved[receiver]
-	if owner == nil {
-		a.resourceExpression(module, receiver, environment, resourceRead)
-		return
-	}
-	ownerType := owner.typ
+	// A grouped or projected receiver has a checked type even when it
+	// has no symbol of its own. Only the diagnostic needs a root binding.
+	ownerType := a.expressionTypes[receiver]
 	if element, _, borrow := hir.BorrowElement(ownerType); borrow {
 		ownerType = element
 	}
@@ -604,9 +601,13 @@ func (a *analyzer) resourceField(module *moduleScope, expression *ast.Expression
 		field, found = structure.fields[expression.Text]
 	}
 	if found && mode == resourceMove && a.isResource(field.typ) {
+		ownerSpan := span(module.file.Path, receiver.Span)
+		if owner := a.resolved[borrowPlaceRoot(receiver)]; owner != nil {
+			ownerSpan = span(owner.source, owner.declaration)
+		}
 		a.addDiagnostic("E1103", span(module.file.Path, expression.Span),
 			RelatedSpan{Role: "field", Span: field.declaration},
-			RelatedSpan{Role: "owner", Span: span(owner.source, owner.declaration)},
+			RelatedSpan{Role: "owner", Span: ownerSpan},
 		)
 	}
 	a.resourceExpression(module, receiver, environment, resourceRead)
