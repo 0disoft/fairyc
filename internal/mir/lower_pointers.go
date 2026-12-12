@@ -40,23 +40,10 @@ func (l *functionLowerer) lowerRawAddressCast(expression *hir.Expression) (Opera
 		if value.Kind != OperandString && value.Kind != OperandLocal {
 			return Operand{}, fmt.Errorf("string data address source has invalid operand kind %q", value.Kind)
 		}
-		destination := l.newTemporary()
-		entity := sourceEntity("str-data-address", expression.Span)
-		l.appendOperation(Operation{
-			Kind: OperationStrDataAddress, Entity: entity, Span: expression.Span,
-			DestinationLocal: destination,
-			Operands:         []Operand{value},
-			Type:             expression.Type,
-			OwnerType:        borrow.Type,
-			Operator:         expression.Operator,
-			UnsafeScope:      *expression.UnsafeScope,
-		})
-		l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-			Entity:           entity,
-			SourceSpanEntity: sourceEntity("span", expression.Span),
-			ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
-		})
-		return Operand{Kind: OperandLocal, Local: destination}, nil
+		return l.appendPointerOperation(expression, Operation{
+			Kind: OperationStrDataAddress, Operands: []Operand{value},
+			OwnerType: borrow.Type, Operator: expression.Operator,
+		}), nil
 	}
 	byteSliceElement, byteSliceMutable, byteSliceBorrow := hir.BorrowElement(borrow.Type)
 	bytePointerElement, bytePointerMutable, bytePointer := hir.RawPointerElement(expression.Type)
@@ -69,23 +56,10 @@ func (l *functionLowerer) lowerRawAddressCast(expression *hir.Expression) (Opera
 		if value.Kind != OperandByteString && value.Kind != OperandLocal {
 			return Operand{}, fmt.Errorf("byte-slice data address source has invalid operand kind %q", value.Kind)
 		}
-		destination := l.newTemporary()
-		entity := sourceEntity("byte-slice-data-address", expression.Span)
-		l.appendOperation(Operation{
-			Kind: OperationByteSliceDataAddress, Entity: entity, Span: expression.Span,
-			DestinationLocal: destination,
-			Operands:         []Operand{value},
-			Type:             expression.Type,
-			OwnerType:        borrow.Type,
-			Operator:         expression.Operator,
-			UnsafeScope:      *expression.UnsafeScope,
-		})
-		l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-			Entity:           entity,
-			SourceSpanEntity: sourceEntity("span", expression.Span),
-			ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
-		})
-		return Operand{Kind: OperandLocal, Local: destination}, nil
+		return l.appendPointerOperation(expression, Operation{
+			Kind: OperationByteSliceDataAddress, Operands: []Operand{value},
+			OwnerType: borrow.Type, Operator: expression.Operator,
+		}), nil
 	}
 	if borrow.Type == hir.SharedBorrow(hir.TypeCStr) && expression.Type == hir.RawPointer(hir.TypeU8, false) {
 		value, err := l.lowerExpression(borrow)
@@ -95,23 +69,10 @@ func (l *functionLowerer) lowerRawAddressCast(expression *hir.Expression) (Opera
 		if value.Kind != OperandCString && value.Kind != OperandLocal {
 			return Operand{}, fmt.Errorf("C string data address source has invalid operand kind %q", value.Kind)
 		}
-		destination := l.newTemporary()
-		entity := sourceEntity("cstr-data-address", expression.Span)
-		l.appendOperation(Operation{
-			Kind: OperationCStrDataAddress, Entity: entity, Span: expression.Span,
-			DestinationLocal: destination,
-			Operands:         []Operand{value},
-			Type:             expression.Type,
-			OwnerType:        borrow.Type,
-			Operator:         expression.Operator,
-			UnsafeScope:      *expression.UnsafeScope,
-		})
-		l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-			Entity:           entity,
-			SourceSpanEntity: sourceEntity("span", expression.Span),
-			ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
-		})
-		return Operand{Kind: OperandLocal, Local: destination}, nil
+		return l.appendPointerOperation(expression, Operation{
+			Kind: OperationCStrDataAddress, Operands: []Operand{value},
+			OwnerType: borrow.Type, Operator: expression.Operator,
+		}), nil
 	}
 	if borrow.Kind == hir.ExpressionPath && borrow.Symbol != hir.NoSymbol {
 		sourceElement, sourceMutable, sourceBorrow := hir.BorrowElement(borrow.Type)
@@ -125,23 +86,10 @@ func (l *functionLowerer) lowerRawAddressCast(expression *hir.Expression) (Opera
 			if value.Kind != OperandLocal {
 				return Operand{}, fmt.Errorf("raw borrow pointer source has invalid operand kind %q", value.Kind)
 			}
-			destination := l.newTemporary()
-			entity := sourceEntity("raw-borrow-pointer", expression.Span)
-			l.appendOperation(Operation{
-				Kind: OperationRawBorrowPointer, Entity: entity, Span: expression.Span,
-				DestinationLocal: destination,
-				Operands:         []Operand{value},
-				Type:             expression.Type,
-				OwnerType:        borrow.Type,
-				Operator:         expression.Operator,
-				UnsafeScope:      *expression.UnsafeScope,
-			})
-			l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-				Entity:           entity,
-				SourceSpanEntity: sourceEntity("span", expression.Span),
-				ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
-			})
-			return Operand{Kind: OperandLocal, Local: destination}, nil
+			return l.appendPointerOperation(expression, Operation{
+				Kind: OperationRawBorrowPointer, Operands: []Operand{value},
+				OwnerType: borrow.Type, Operator: expression.Operator,
+			}), nil
 		}
 	}
 	if borrow.Kind != hir.ExpressionPrefix || (borrow.Operator != "&" && borrow.Operator != "&mut") || len(borrow.Children) != 1 {
@@ -155,23 +103,10 @@ func (l *functionLowerer) lowerRawAddressCast(expression *hir.Expression) (Opera
 	if !pointer || element != place.Type && element != hir.TypeVoid {
 		return Operand{}, fmt.Errorf("raw-address cast type %q does not match place type %q", expression.Type, place.Type)
 	}
-	destination := l.newTemporary()
-	entity := sourceEntity("raw-address", expression.Span)
-	l.appendOperation(Operation{
-		Kind: OperationRawAddress, Entity: entity, Span: expression.Span,
-		DestinationLocal: destination,
-		Operands:         []Operand{{Kind: OperandLocal, Local: LocalID(place.Symbol)}},
-		Type:             expression.Type,
-		OwnerType:        place.Type,
-		Operator:         borrow.Operator,
-		UnsafeScope:      *expression.UnsafeScope,
-	})
-	l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-		Entity:           entity,
-		SourceSpanEntity: sourceEntity("span", expression.Span),
-		ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
-	})
-	return Operand{Kind: OperandLocal, Local: destination}, nil
+	return l.appendPointerOperation(expression, Operation{
+		Kind: OperationRawAddress, Operands: []Operand{{Kind: OperandLocal, Local: LocalID(place.Symbol)}},
+		OwnerType: place.Type, Operator: borrow.Operator,
+	}), nil
 }
 
 func (l *functionLowerer) lowerBorrowedViewFromRawParts(expression *hir.Expression) (Operand, error) {
@@ -179,20 +114,20 @@ func (l *functionLowerer) lowerBorrowedViewFromRawParts(expression *hir.Expressi
 		return Operand{}, fmt.Errorf("malformed borrowed-view raw-parts construction")
 	}
 	operationKind := OperationInvalid
-	entityKind := ""
+
 	switch {
 	case expression.Operator == "str::from_raw_parts" && expression.Type == hir.SharedBorrow(hir.TypeStr):
 		operationKind = OperationStrFromRawParts
-		entityKind = "str-from-raw-parts"
+
 	case expression.Operator == "CStr::from_raw_parts" && expression.Type == hir.SharedBorrow(hir.TypeCStr):
 		operationKind = OperationCStrFromRawParts
-		entityKind = "cstr-from-raw-parts"
+
 	case expression.Operator == "byte_slice::from_raw_parts" && expression.Type == hir.SharedBorrow(hir.TypeByteSlice):
 		operationKind = OperationByteSliceFromRawParts
-		entityKind = "byte-slice-from-raw-parts"
+
 	case expression.Operator == "byte_slice::from_raw_parts_mut" && expression.Type == hir.MutableBorrow(hir.TypeByteSlice):
 		operationKind = OperationMutByteSliceFromRawParts
-		entityKind = "mut-byte-slice-from-raw-parts"
+
 	default:
 		return Operand{}, fmt.Errorf("unsupported borrowed-view raw-parts constructor %q with result %q", expression.Operator, expression.Type)
 	}
@@ -209,23 +144,23 @@ func (l *functionLowerer) lowerBorrowedViewFromRawParts(expression *hir.Expressi
 		operands = append(operands, operand)
 	}
 
-	destination := l.newTemporary()
-	entity := sourceEntity(entityKind, expression.Span)
-	l.appendOperation(Operation{
-		Kind:             operationKind,
-		Entity:           entity,
-		Span:             expression.Span,
-		DestinationLocal: destination,
-		Operands:         operands,
-		Type:             expression.Type,
-		OwnerType:        expression.Children[0].Type,
-		Operator:         expression.Operator,
-		UnsafeScope:      *expression.UnsafeScope,
-	})
+	return l.appendPointerOperation(expression, Operation{
+		Kind: operationKind, Operands: operands,
+		OwnerType: expression.Children[0].Type, Operator: expression.Operator,
+	}), nil
+}
+
+func (l *functionLowerer) appendPointerOperation(expression *hir.Expression, op Operation) Operand {
+	op.Entity = sourceEntity(op.Kind.String(), expression.Span)
+	op.Span = expression.Span
+	op.DestinationLocal = l.newTemporary()
+	op.Type = expression.Type
+	op.UnsafeScope = *expression.UnsafeScope
+	l.appendOperation(op)
 	l.result.UnsafeOperations = append(l.result.UnsafeOperations, UnsafeOperation{
-		Entity:           entity,
-		SourceSpanEntity: sourceEntity("span", expression.Span),
-		ScopeEntity:      sourceEntity("unsafe-scope", *expression.UnsafeScope),
+		Entity:           op.Entity,
+		SourceSpanEntity: sourceEntity("span", op.Span),
+		ScopeEntity:      sourceEntity("unsafe-scope", op.UnsafeScope),
 	})
-	return Operand{Kind: OperandLocal, Local: destination}, nil
+	return Operand{Kind: OperandLocal, Local: op.DestinationLocal}
 }
