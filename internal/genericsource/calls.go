@@ -10,8 +10,17 @@ import (
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
+// A user template named ptr_from_addr retains normal specialization.
+func (x *expander) addressSelector(e *ast.Expression) bool {
+	if e.Kind != syntax.KindSpecialize || len(e.Children) != 1 || e.Children[0] == nil || e.Children[0].Kind != syntax.KindPath || e.Children[0].Text != "ptr_from_addr" {
+		return false
+	}
+	_, found := x.lookup(e.Children[0].Text)
+	return !found
+}
+
 func (x *expander) registerFunctionCall(e *ast.Expression, parameters []string, declaration *genericplan.Declaration, dependencies *sourceDependencies, requests *[]genericplan.Request) error {
-	if e.Kind != syntax.KindSpecialize {
+	if e.Kind != syntax.KindSpecialize || x.addressSelector(e) {
 		return nil
 	}
 	if len(e.Children) == 1 && x.storageSelector(e.Children[0].Text) != "" {
@@ -75,7 +84,7 @@ func (x *expander) rewriteSpecialization(e *ast.Expression, names map[string]str
 	if e.Kind == syntax.KindRecord && len(e.TypeArguments) != 0 {
 		return x.rewriteAggregateRecord(e, names)
 	}
-	if e.Kind != syntax.KindSpecialize {
+	if e.Kind != syntax.KindSpecialize || x.addressSelector(e) {
 		return nil
 	}
 	target, err := x.target(e)

@@ -6,6 +6,12 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 	var provenanceDetail string
 	failures := appendVerificationErrors(nil, verifyOperands(state, operation.Operands, entity)...)
 	switch operation.Kind {
+	case OperationPointerToAddress, OperationAddressToPointer, OperationPointerWithAddress:
+		if !ValidPointerAddress(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
+			len(operation.Operands) == 2 && fieldStoreOperandType(operation.Operands[1], v.storeTypes) != hir.TypeUSize {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid pointer address conversion"})
+		}
+		provenanceDetail = "pointer conversion lacks matching unsafe provenance"
 	case OperationPointerOffset, OperationPointerByteOffset, OperationPointerDistance:
 		if !ValidPointerArithmetic(operation) || fieldStoreOperandType(operation.Operands[0], v.storeTypes) != operation.OwnerType ||
 			fieldStoreOperandType(operation.Operands[1], v.storeTypes) != operation.IndexType {

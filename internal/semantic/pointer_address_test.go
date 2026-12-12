@@ -1,0 +1,46 @@
+package semantic_test
+
+import "testing"
+
+func TestPointerAddressBoundaries(t *testing.T) {
+	const pointer = "let p=unsafe{ref mut x as ptr mut i32};"
+	for _, tc := range []struct{ name, body, code string }{
+		{"to outside", "discard ptr_to_addr(p);", "E5101"},
+		{"from outside", "let ptr i32 q=ptr_from_addr(0);", "E5101"},
+		{"with outside", "discard ptr_with_addr(p,1);", "E5101"},
+		{"width", "unsafe{let i32 a=1;let ptr i32 q=ptr_from_addr(a);}", "E1006"},
+		{"arity", "unsafe{discard ptr_with_addr(p);}", "E1010"},
+		{"safe ref", "unsafe{discard ptr_to_addr(ref x);}", "reject"},
+		{"readonly", "unsafe{let q=ptr_from_addr<i32>(ptr_to_addr(p));*q=1;}", "E1008"},
+		{"strengthening", "unsafe{let r=ref x as ptr i32;let a=ptr_to_addr(r);let b=a;let ptr mut i32 q=ptr_from_addr(b);}", "reject"},
+		{"retype", "unsafe{let ptr u8 q=ptr_from_addr(ptr_to_addr(p));}", "reject"},
+		{"unrelated", "unsafe{var i32 y=0;let r=ref mut y as ptr mut i32;discard ptr_with_addr(p,ptr_to_addr(r));}", "reject"},
+		{"zero", "unsafe{let ptr i32 q=ptr_from_addr(0);discard *q;}", "reject"},
+		{"with zero", "unsafe{discard ptr_with_addr(p,0);}", "reject"},
+		{"one past", "unsafe{let end=ptr_from_addr(p,1);let ptr i32 q=ptr_from_addr(ptr_to_addr(end));discard *q;}", "reject"},
+		{"loan", "unsafe{let a=ptr_to_addr(p);let b=a;let ptr mut i32 q=ptr_from_addr(b);let s=ref x;*q=5;discard *s;}", "E2101"},
+		{"with loan", "unsafe{let q=ptr_with_addr(p,ptr_to_addr(p));let s=ref x;*q=5;discard *s;}", "E2101"},
+		{"compare null", "unsafe{let ptr i32 q=ptr_from_addr(0);assert(q==null);}", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := analyzeText(t, map[string]string{"main.fy": "module main;fn void f(){var i32 x=1;" + pointer + tc.body + "}"})
+			switch tc.code {
+			case "":
+				assertCleanTypeResult(t, r)
+			case "reject":
+				if len(r.Unsupported) == 0 {
+					t.Fatalf("expected unsupported: %+v", r.Diagnostics)
+				}
+			default:
+				if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != tc.code || len(r.Unsupported) != 0 {
+					t.Fatalf("diagnostics=%+v unsupported=%+v", r.Diagnostics, r.Unsupported)
+				}
+			}
+		})
+	}
+}
+
+func TestPointerAddressUserFunctionWins(t *testing.T) {
+	r := analyzeText(t, map[string]string{"main.fy": "module main;fn i32 ptr_from_addr(i32 n){return n;}fn i32 main(){return ptr_from_addr(0);}"})
+	assertCleanTypeResult(t, r)
+}

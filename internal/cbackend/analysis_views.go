@@ -12,7 +12,8 @@ import (
 func validateOperationShape(function string, operation mir.Operation) error {
 	switch operation.Kind {
 	case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary,
-		mir.OperationRawAddress, mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance, mir.OperationRawBorrowPointer, mir.OperationStrFromRawParts, mir.OperationCStrFromRawParts,
+		mir.OperationRawAddress, mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance,
+		mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress, mir.OperationRawBorrowPointer, mir.OperationStrFromRawParts, mir.OperationCStrFromRawParts,
 		mir.OperationByteSliceFromRawParts, mir.OperationMutByteSliceFromRawParts,
 		mir.OperationStrDataAddress, mir.OperationByteSliceDataAddress, mir.OperationCStrDataAddress,
 		mir.OperationStructConstruct, mir.OperationEnumConstruct, mir.OperationEnumPayload,

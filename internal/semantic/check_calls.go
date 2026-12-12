@@ -14,6 +14,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		return hir.TypeInvalid
 	}
 	calleeExpression := expression.Children[0]
+	if addressSelector(calleeExpression) && c.analyzer.resolved[calleeExpression.Children[0]] == nil {
+		return c.checkAddressBuiltin(expression, result, "ptr_from_addr", expected)
+	}
 	if !c.checkInlineCallPath(calleeExpression) {
 		return hir.TypeInvalid
 	}
@@ -26,6 +29,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		return c.checkMethodCall(expression, result)
 	}
 	if calleeExpression != nil && calleeExpression.Kind == syntax.KindPath {
+		if addressBuiltin(calleeExpression.Text) && c.analyzer.resolved[calleeExpression] == nil {
+			return c.checkAddressBuiltin(expression, result, calleeExpression.Text, expected)
+		}
 		if pointerBuiltin(calleeExpression.Text) && c.analyzer.resolved[calleeExpression] == nil {
 			return c.checkPointerBuiltin(expression, result, calleeExpression.Text)
 		}

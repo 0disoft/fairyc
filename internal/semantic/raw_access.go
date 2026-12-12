@@ -11,6 +11,7 @@ import (
 // Raw addresses do not create safe loans. Remember direct local addresses
 // and copies so a later dereference still respects live safe loans.
 type rawOrigin struct {
+	addressType hir.Type
 	owner       *symbol
 	literal     *ast.Expression
 	null        bool
@@ -33,6 +34,10 @@ func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
 			}
 			e = e.Block.Tail
 		case syntax.KindLiteral:
+			if a.expressionTypes[e] == hir.TypeUSize && isIntegerLiteral(e.Text) {
+				cmp, ok := compareIntegerLiteralMagnitude(e.Text, 1)
+				return rawOrigin{null: ok && cmp < 0}
+			}
 			return rawOrigin{null: e.Text == "null"}
 		case syntax.KindPath:
 			if s := a.resolved[e]; s != nil {

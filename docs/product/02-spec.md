@@ -277,6 +277,7 @@ Whole-root `Live`, `Dead`, and rejected `MaybeLive` transitions, live replacemen
   arithmetic, every other pointee-changing cast, and dereference remain outside safe code.
 - Native unsafe code can read and write named raw integer pointers under [ADR 0595](../adr/0595-unsafe-raw-integer-access.md).
 - Element and byte offsets, signed distance and raw indexing follow [ADR 0596](../adr/0596-native-pointer-arithmetic.md).
+- Unsafe `ptr_to_addr`, `ptr_from_addr` and `ptr_with_addr` follow [ADR 0597](../adr/0597-native-pointer-addresses.md).
 - Nullable borrows use `Option<ref T>` rather than a nullable reference representation.
 
 The Stage 0 borrow model uses local last-use loans and whole-root overlap. It does not infer disjoint mutable field borrows or two-phase borrows. A returned safe borrow must have one unambiguous origin. Stored borrows, self-reference, and multiple-origin returns must use an index or generation handle, a redesigned API, a lexical region, or a narrow unsafe module.

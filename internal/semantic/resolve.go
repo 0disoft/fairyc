@@ -661,7 +661,10 @@ func (a *analyzer) resolveExpression(module *moduleScope, scope *lexicalScope, e
 	// Pointer builtins are a fallback only at a call site. Existing declarations win.
 	if expression.Kind == syntax.KindCall && len(expression.Children) > 0 {
 		callee := expression.Children[0]
-		if callee != nil && callee.Kind == syntax.KindPath && pointerBuiltin(callee.Text) &&
+		if addressSelector(callee) {
+			callee = callee.Children[0]
+		}
+		if callee != nil && callee.Kind == syntax.KindPath && (pointerBuiltin(callee.Text) || addressBuiltin(callee.Text)) &&
 			lookupLexical(scope, callee.Text) == nil && module.item(callee.Text) == nil {
 			for _, arg := range expression.Children[1:] {
 				a.resolveExpression(module, scope, arg)

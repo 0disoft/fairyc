@@ -34,6 +34,8 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 			return fmt.Errorf("assign in %s: %w", function, err)
 		}
 		fmt.Fprintf(output, "    fy_l_%d = %s;\n", operation.DestinationLocal, value)
+	case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+		return e.emitPointerAddress(output, operation)
 	case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
 		return e.emitPointerArithmetic(output, operation)
 	case mir.OperationRawLoad:

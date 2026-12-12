@@ -1045,7 +1045,8 @@ backend-owned names while retaining `_lowercase` members and the closed `fy_std_
 foreign results by value; foreign aggregate parameters remain rejected. An exact direct-
 local `ref T -> ptr T`, `ref mut T -> ptr T`, or `ref mut T -> ptr mut T` cast inside `unsafe` lowers to verified
 raw-address MIR and generated C `&local`; the exact `ref mut ptr mut void` output slot is included. Native integer pointer
-access and arithmetic follow [ADR 0595](../adr/0595-unsafe-raw-integer-access.md) and [ADR 0596](../adr/0596-native-pointer-arithmetic.md). Nested
+access and arithmetic follow [ADR 0595](../adr/0595-unsafe-raw-integer-access.md) and [ADR 0596](../adr/0596-native-pointer-arithmetic.md).
+Unsafe `ptr_to_addr`, `ptr_from_addr` and `ptr_with_addr` follow [ADR 0597](../adr/0597-native-pointer-addresses.md). Nested
 tags, empty or non-`i32` resources, partial
 initialization, user drop effects, Region, retained safe borrows, unsupported raw access,
 arbitrary casts, by-value aggregate parameters, complete runtime, and general standard-library lowering fail with the provisional capability

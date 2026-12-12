@@ -19,6 +19,7 @@ const (
 	ClosureMIRVersion           = "fairyc-mir-closure-values/2"
 	RawAccessMIRVersion         = "fairyc-mir-raw-access/1"
 	PointerArithmeticMIRVersion = "fairyc-mir-pointer-arithmetic/1"
+	PointerAddressMIRVersion    = "fairyc-mir-pointer-address/1"
 )
 
 var (
@@ -33,7 +34,7 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
-	raw := false
+	raw, arithmetic := false, false
 	for _, fn := range program.Functions {
 		if len(fn.UnsafeOperations) == 0 {
 			continue
@@ -43,12 +44,17 @@ func programMIRVersion(program mir.Program) string {
 				kind := block.Operations[i].Kind
 				switch kind {
 				case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
-					return PointerArithmeticMIRVersion
+					arithmetic = true
+				case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+					return PointerAddressMIRVersion
 				case mir.OperationRawLoad, mir.OperationRawStore:
 					raw = true
 				}
 			}
 		}
+	}
+	if arithmetic {
+		return PointerArithmeticMIRVersion
 	}
 	if raw {
 		return RawAccessMIRVersion

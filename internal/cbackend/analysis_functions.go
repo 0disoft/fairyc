@@ -89,6 +89,12 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 				if err := e.inspectResourceDischarge(functionIndex, *operation); err != nil {
 					return err
 				}
+			case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+				if err := e.inspectPointerAddress(functionIndex, *operation); err != nil {
+					return err
+				}
+				allowedUnsafeEntities[operation.Entity] = struct{}{}
+				e.features[operation.Kind.String()] = struct{}{}
 			case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
 				if err := e.inspectPointerArithmetic(functionIndex, *operation); err != nil {
 					return err

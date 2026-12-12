@@ -73,11 +73,17 @@ const (
 	OperationPointerOffset
 	OperationPointerByteOffset
 	OperationPointerDistance
+	OperationPointerToAddress
+	OperationAddressToPointer
+	OperationPointerWithAddress
 	operationKindCount
 )
 
 var operationNames = [operationKindCount]string{
-	OperationPointerOffset: "pointer-offset", OperationPointerByteOffset: "pointer-byte-offset", OperationPointerDistance: "pointer-distance",
+	OperationPointerToAddress:   "pointer-to-address",
+	OperationAddressToPointer:   "address-to-pointer",
+	OperationPointerWithAddress: "pointer-with-address",
+	OperationPointerOffset:      "pointer-offset", OperationPointerByteOffset: "pointer-byte-offset", OperationPointerDistance: "pointer-distance",
 	OperationRawLoad:                  "raw-load",
 	OperationRawStore:                 "raw-store",
 	OperationClosureCreate:            "closure-create",

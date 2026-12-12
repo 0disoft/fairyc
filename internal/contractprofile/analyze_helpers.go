@@ -210,7 +210,8 @@ func anyFloatType(values []hir.Type) bool {
 func rawPointerOperation(operation mir.Operation) bool {
 	switch operation.Kind {
 	case mir.OperationRawAddress,
-		mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance, mir.OperationRawStore,
+		mir.OperationRawLoad, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance,
+		mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress, mir.OperationRawStore,
 		mir.OperationRawBorrowPointer,
 		mir.OperationStrFromRawParts,
 		mir.OperationCStrFromRawParts,
