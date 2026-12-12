@@ -197,7 +197,7 @@ func runFFICheck(ctx context.Context, args []string, root string, out, stderr io
 				return code
 			}
 		} else {
-			report := ffiOwnershipReport(module, review.Paths)
+			report := review.text()
 			if _, err := io.WriteString(out, report); err != nil {
 				return outputError(stderr)
 			}
@@ -229,15 +229,15 @@ func readFFIHeader(root, name string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, limit+1))
 }
 
-func ffiOwnershipReport(m hir.Module, paths []reviewPath) string {
+func (r ownershipReview) text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "signatures matched: %s (%d declarations)\n", m.Path, len(m.ForeignFunctions))
-	for _, fn := range m.ForeignFunctions {
-		fmt.Fprintf(&b, "contract %s", fn.LinkName)
+	fmt.Fprintf(&b, "signatures matched: %s (%d declarations)\n", r.Module, len(r.Contracts))
+	for _, fn := range r.Contracts {
+		fmt.Fprintf(&b, "contract %s", fn.Name)
 		switch fn.Ownership {
 		case "unchecked":
-			fmt.Fprintf(&b, " @ffi_unchecked %s@%d", fn.Span.Source, fn.Span.StartByte)
-		case "":
+			fmt.Fprintf(&b, " @ffi_unchecked %s@%d", fn.source, fn.At.Start)
+		case "scalar":
 			b.WriteString(" scalar")
 		default:
 			for i, slot := range strings.Split(fn.Ownership, ",") {
@@ -245,21 +245,19 @@ func ffiOwnershipReport(m hir.Module, paths []reviewPath) string {
 					continue
 				}
 				name := "Result"
-				if i < len(fn.Parameters) {
-					name = fn.Parameters[i].Name
+				if i < len(fn.parameters) {
+					name = fn.parameters[i].Name
 				}
 				fmt.Fprintf(&b, " @ffi_%s(%s)", slot, name)
 			}
 		}
 		b.WriteByte('\n')
 	}
-	for _, p := range paths {
+	for _, p := range r.Paths {
 		fmt.Fprintf(&b, "%s %s %s %s@%d\n", p.Kind, p.Name, p.Status, p.At.File, p.At.Start)
 	}
-	for _, fn := range m.Functions {
-		if strings.HasPrefix(fn.BorrowOrigin, "DependsOn(") {
-			fmt.Fprintf(&b, "dependency %s %s child-before-parent\n", fn.Name, fn.BorrowOrigin)
-		}
+	for _, dep := range r.Dependencies {
+		fmt.Fprintf(&b, "dependency %s %s child-before-parent\n", dep.Name, dep.Ownership)
 	}
 	b.WriteString("Scope: source paths in this module for non-null owned handles. Success means status zero.\nAssumptions: C honors the declared contracts. External behavior, raw aliases and retention lifetimes are unverified.\n")
 	return b.String()

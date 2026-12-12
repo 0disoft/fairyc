@@ -34,9 +34,11 @@ type reviewPath struct {
 	Truncated bool          `json:"truncated"`
 }
 type reviewContract struct {
-	Name      string         `json:"name"`
-	Ownership string         `json:"ownership"`
-	At        reviewLocation `json:"at"`
+	source     string
+	parameters []hir.ForeignParameter
+	Name       string         `json:"name"`
+	Ownership  string         `json:"ownership"`
+	At         reviewLocation `json:"at"`
 }
 type reviewUse struct {
 	Name        string                 `json:"name"`
@@ -84,11 +86,14 @@ func (r *ownershipReview) addModule(m hir.Module) {
 		if mode == "unchecked" && r.Status == "verified" {
 			r.Status = "unchecked"
 		}
-		r.Contracts = append(r.Contracts, reviewContract{fn.LinkName, mode, reviewAt(fn.Span)})
+		r.Contracts = append(r.Contracts, reviewContract{
+			Name: fn.LinkName, Ownership: mode, At: reviewAt(fn.Span),
+			source: fn.Span.Source, parameters: fn.Parameters,
+		})
 	}
 	for _, fn := range m.Functions {
 		if strings.HasPrefix(fn.BorrowOrigin, "DependsOn(") {
-			r.Dependencies = append(r.Dependencies, reviewContract{fn.Name, fn.BorrowOrigin, reviewAt(fn.Span)})
+			r.Dependencies = append(r.Dependencies, reviewContract{Name: fn.Name, Ownership: fn.BorrowOrigin, At: reviewAt(fn.Span)})
 		}
 	}
 	if len(r.Paths) == 0 && len(r.Contracts) == 0 && len(r.Dependencies) == 0 {
