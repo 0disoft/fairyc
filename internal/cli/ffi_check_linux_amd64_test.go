@@ -171,3 +171,63 @@ func TestFFICleanupPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestFFIOwnershipJSON(t *testing.T) {
+	const release = "unsafe{release(this.h);};"
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	writeWorkspaceFile(t, root, "api.h", "void release(void *h); int flag(void);")
+	for _, tc := range []struct {
+		body, status, last string
+		code               int
+	}{
+		{release, "verified", "consume", 0},
+		{"if(unsafe{flag()}==0){" + release + "}", "partial", "fallthrough", ExitPackageFailure},
+		{release + release, "partial", "consume", ExitSourceDiagnostics},
+	} {
+		writeWorkspaceFile(t, root, "src/main.fy", "module main; @ffi_consume(h) unsafe extern C fn void release(ptr mut void h); unsafe extern C fn i32 flag(); resource Handle{ptr mut void h;cleanup{"+tc.body+"}} fn i32 main(){return 0;}")
+		r := readOwnershipReview(t, root, tc.code, "ffi-check", "main", "--header", "api.h", "--ownership-report", "--strict", "--json")
+		if r.Status != tc.status || len(r.Paths) != 1 {
+			t.Fatal(r)
+		}
+		steps := r.Paths[0].Steps
+		if len(steps) == 0 || steps[len(steps)-1].Kind != tc.last {
+			t.Fatal(r)
+		}
+		if tc.code == ExitSourceDiagnostics {
+			if r.Header != "not_checked" || r.Paths[0].Status != "duplicate" || len(steps) != 2 || steps[0].At.Start >= steps[1].At.Start {
+				t.Fatal(r)
+			}
+		} else if r.Header != "matched" || len(r.Contracts) != 2 {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestFFISQLiteReviewEvidence(t *testing.T) {
+	root := sqliteFixture(t)
+	args := []string{"ffi-check", "sqlite", "--header", "native/sqlite_adapter.h", "--ownership-report", "--json"}
+	r := readOwnershipReview(t, root, 0, args...)
+	if r.Header != "matched" || r.Status != "partial" || !r.SourceVerified || len(r.Dependencies) == 0 {
+		t.Fatal(r)
+	}
+	var adopted, conditional bool
+	for _, p := range r.Paths {
+		if len(p.Steps) == 0 {
+			t.Fatal(p)
+		}
+		last := p.Steps[len(p.Steps)-1].Kind
+		if p.Kind == "acquisition" && last == "adopt" {
+			adopted = true
+		}
+		if p.Name == "Database.handle" && p.Status == "conditional" && last == "consume-on-success" {
+			conditional = true
+		}
+	}
+	if !adopted || !conditional {
+		t.Fatal(r)
+	}
+	writeWorkspaceFile(t, root, "native/sqlite_adapter.h", "int demo_step(void);")
+	if code, out, _ := runForTest(args, root); code != ExitBuildFailure || out != "" {
+		t.Fatal(code, out)
+	}
+}

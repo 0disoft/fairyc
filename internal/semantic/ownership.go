@@ -205,6 +205,7 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 		if raw != nil && pair.current != nil {
 			// A single later transfer cannot discharge two writes to the same slot.
 			if outputs[raw] {
+				a.recordFFI(m, "acquisition", raw.name, "duplicate", span(m.file.Path, call.Span), nil)
 				a.addUnsupported(m.file.Path, call.Span, "owned FFI outputs require distinct bindings; repeated "+raw.name)
 				continue
 			}
@@ -213,9 +214,7 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 			if mode == hir.OutOwnedSuccess && !pair.current.Mutable {
 				flow.status = a.bindingSymbols[pair.current]
 			}
-			state := flow.block(&pair.rest, pendingFFI)
-			status := flow.result(state)
-			a.recordFFI(m, "acquisition", raw.name, status, span(m.file.Path, call.Span))
+			status := flow.analyze(m, "acquisition", raw.name, call.Span, &pair.rest)
 			if status == "verified" {
 				continue
 			}

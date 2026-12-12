@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/ownership-review-v1.schema.json",
+  "title": "Fairy C source ownership review v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "status", "sourceVerified", "header", "paths"],
+  "properties": {
+    "schema": {"const": "fairyc.ownership-review/v1"},
+    "module": {"type": "string", "minLength": 1},
+    "status": {"enum": ["verified", "partial", "unchecked"]},
+    "sourceVerified": {"type": "boolean"},
+    "header": {"enum": ["matched", "not_checked"]},
+    "contracts": {"type": "array", "items": {"$ref": "#/$defs/contract"}},
+    "dependencies": {"type": "array", "items": {"$ref": "#/$defs/contract"}},
+    "paths": {"type": "array", "items": {"$ref": "#/$defs/path"}},
+    "uses": {"type": "array", "items": {"$ref": "#/$defs/use"}}
+  },
+  "if": {"properties": {"sourceVerified": {"const": false}}},
+  "then": {"properties": {"status": {"const": "partial"}, "header": {"const": "not_checked"}}},
+  "$defs": {
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "startByte", "endByte"],
+      "properties": {
+        "file": {"type": "string"},
+        "startByte": {"type": "integer", "minimum": 0},
+        "endByte": {"type": "integer", "minimum": 0}
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "ownership", "at"],
+      "properties": {
+        "name": {"type": "string"},
+        "ownership": {"type": "string"},
+        "at": {"$ref": "#/$defs/location"}
+      }
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "status", "at", "steps", "truncated"],
+      "properties": {
+        "kind": {"enum": ["acquisition", "cleanup"]},
+        "name": {"type": "string"},
+        "status": {"enum": ["verified", "missing", "duplicate", "conditional", "unknown"]},
+        "at": {"$ref": "#/$defs/location"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 16},
+        "truncated": {"type": "boolean"}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "at"],
+      "properties": {
+        "kind": {"enum": ["then", "else", "case", "short-circuit", "evaluate-right", "consume", "consume-on-success", "adopt", "return", "fallthrough", "propagate", "unknown"]},
+        "at": {"$ref": "#/$defs/location"}
+      }
+    },
+    "use": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "state", "action", "at"],
+      "properties": {
+        "name": {"type": "string"},
+        "state": {"type": "string"},
+        "action": {"type": "string"},
+        "parent": {"type": "string"},
+        "at": {"$ref": "#/$defs/location"},
+        "declaration": {"$ref": "#/$defs/location"}
+      }
+    }
+  }
+}

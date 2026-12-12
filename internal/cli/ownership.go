@@ -92,7 +92,7 @@ func runFFIWrap(ctx context.Context, args []string, root string, out, stderr io.
 	return ExitSuccess
 }
 
-func checkedFFIModule(ctx context.Context, root, name string, paths *[]semantic.FFIPath) (hir.Module, error) {
+func checkedFFIModule(ctx context.Context, root, name string, review *ownershipReview) (hir.Module, error) {
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
 		return hir.Module{}, err
@@ -101,12 +101,24 @@ func checkedFFIModule(ctx context.Context, root, name string, paths *[]semantic.
 	if err != nil {
 		return hir.Module{}, err
 	}
-	if paths != nil {
+	if review != nil {
 		ctx = semantic.WithFFIPaths(ctx)
 	}
 	checked, err := workspacecompiler.CheckContext(ctx, w)
 	if err != nil {
 		return hir.Module{}, err
+	}
+	if review != nil {
+		for _, path := range checked.Semantic.FFIPaths {
+			if path.Package == id && path.Module == name {
+				review.addPath(path)
+			}
+		}
+		if !checked.Verified && len(review.Paths) > 0 {
+			review.SourceVerified = false
+			review.Status = "partial"
+			return hir.Module{}, nil
+		}
 	}
 	if !checked.Verified {
 		return hir.Module{}, fmt.Errorf("FFI review requires a verified workspace, run fairyc check")
@@ -115,12 +127,8 @@ func checkedFFIModule(ctx context.Context, root, name string, paths *[]semantic.
 		if m.Package != id || m.Path != name {
 			continue
 		}
-		if paths != nil {
-			for _, path := range checked.Semantic.FFIPaths {
-				if path.Package == id && path.Module == name {
-					*paths = append(*paths, path)
-				}
-			}
+		if review != nil {
+			review.addModule(m)
 		}
 		return m, nil
 	}
@@ -128,20 +136,31 @@ func checkedFFIModule(ctx context.Context, root, name string, paths *[]semantic.
 }
 
 func runFFICheck(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	asJSON := (len(args) == 5 || len(args) == 6 && args[4] == "--strict") && args[3] == "--ownership-report" && args[len(args)-1] == "--json"
+	if asJSON {
+		args = args[:len(args)-1]
+	}
 	strict := len(args) == 5 && args[4] == "--strict"
-	var paths *[]semantic.FFIPath
+	var review *ownershipReview
 	probeFor := cbackend.FFIProbe
 	if (len(args) == 4 || strict) && args[3] == "--ownership-report" {
 		args = args[:3]
-		paths = new([]semantic.FFIPath)
+		r := newReview(args[0], true)
+		review = &r
 		probeFor = cbackend.FFISignatureProbe
 	}
 	if len(args) != 3 || args[1] != "--header" || args[0] == "" || args[2] == "" || strings.HasPrefix(args[0], "-") || strings.HasPrefix(args[2], "-") {
 		return invocationError(stderr, "ffi-check <module> --header <header>")
 	}
-	module, err := checkedFFIModule(ctx, root, args[0], paths)
+	module, err := checkedFFIModule(ctx, root, args[0], review)
 	if err != nil {
 		return packageFailure(stderr, err)
+	}
+	if review != nil && !review.SourceVerified {
+		if asJSON {
+			return review.write(out, stderr)
+		}
+		return packageFailure(stderr, fmt.Errorf("FFI review requires a verified workspace, run fairyc check"))
 	}
 	probe, err := probeFor(module)
 	if err != nil {
@@ -162,12 +181,19 @@ func runFFICheck(ctx context.Context, args []string, root string, out, stderr io
 	if err := cdriver.CheckFFIHeader(ctx, data, filepath.Dir(path), probe); err != nil {
 		return buildFailure(stderr, err)
 	}
-	if paths != nil {
-		report, complete := ffiOwnershipReport(module, *paths)
-		if _, err := io.WriteString(out, report); err != nil {
-			return outputError(stderr)
+	if review != nil {
+		review.Header = "matched"
+		if asJSON {
+			if code := review.write(out, stderr); code != ExitSuccess {
+				return code
+			}
+		} else {
+			report := ffiOwnershipReport(module, review.Paths)
+			if _, err := io.WriteString(out, report); err != nil {
+				return outputError(stderr)
+			}
 		}
-		if strict && !complete {
+		if strict && review.Status != "verified" {
 			return packageFailure(stderr, fmt.Errorf("FFI ownership review incomplete"))
 		}
 		return ExitSuccess
@@ -194,15 +220,13 @@ func readFFIHeader(path string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, limit+1))
 }
 
-func ffiOwnershipReport(m hir.Module, paths []semantic.FFIPath) (string, bool) {
+func ffiOwnershipReport(m hir.Module, paths []reviewPath) string {
 	var b strings.Builder
-	complete := true
 	fmt.Fprintf(&b, "signatures matched: %s (%d declarations)\n", m.Path, len(m.ForeignFunctions))
 	for _, fn := range m.ForeignFunctions {
 		fmt.Fprintf(&b, "contract %s", fn.LinkName)
 		switch fn.Ownership {
 		case "unchecked":
-			complete = false
 			fmt.Fprintf(&b, " @ffi_unchecked %s@%d", fn.Span.Source, fn.Span.StartByte)
 		case "":
 			b.WriteString(" scalar")
@@ -221,8 +245,7 @@ func ffiOwnershipReport(m hir.Module, paths []semantic.FFIPath) (string, bool) {
 		b.WriteByte('\n')
 	}
 	for _, p := range paths {
-		fmt.Fprintf(&b, "%s %s %s %s@%d\n", p.Kind, p.Name, p.Status, p.At.Source, p.At.StartByte)
-		complete = complete && p.Status == "verified"
+		fmt.Fprintf(&b, "%s %s %s %s@%d\n", p.Kind, p.Name, p.Status, p.At.File, p.At.Start)
 	}
 	for _, fn := range m.Functions {
 		if strings.HasPrefix(fn.BorrowOrigin, "DependsOn(") {
@@ -230,5 +253,5 @@ func ffiOwnershipReport(m hir.Module, paths []semantic.FFIPath) (string, bool) {
 		}
 	}
 	b.WriteString("Scope: source paths in this module for non-null owned handles. Success means status zero.\nAssumptions: C honors the declared contracts. External behavior, raw aliases and retention lifetimes are unverified.\n")
-	return b.String(), complete
+	return b.String()
 }

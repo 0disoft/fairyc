@@ -16,7 +16,18 @@ import (
 )
 
 func runExplainOwnership(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	const usage = "explain ownership <file.fy>:<line>"
+	const usage = "explain ownership <file.fy>:<line> [--paths] [--json]"
+	asJSON := len(args) > 1 && args[len(args)-1] == "--json"
+	if asJSON {
+		args = args[:len(args)-1]
+	}
+	paths := len(args) == 2 && args[1] == "--paths"
+	if paths {
+		args = args[:1]
+	}
+	if paths || asJSON {
+		ctx = semantic.WithFFIPaths(ctx)
+	}
 	if len(args) != 1 {
 		return invocationError(stderr, usage)
 	}
@@ -80,11 +91,58 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 			}
 			selected = append(selected, u)
 		}
+		var b strings.Builder
+		if paths || asJSON {
+			review := newReview("", result.Verified)
+			onLine := func(at hir.Span) bool {
+				owner, src := at.SourceFile()
+				return owner == id && src == file.Path && at.StartByte >= start && at.StartByte < start+end
+			}
+			for _, p := range result.Semantic.FFIPaths {
+				if p.Package != id {
+					continue
+				}
+				match := onLine(p.At)
+				for _, step := range p.Steps {
+					match = match || onLine(step.At)
+				}
+				if !match {
+					continue
+				}
+				review.addPath(p)
+				if !asJSON {
+					line := func(at hir.Span) int { return 1 + bytes.Count(file.Bytes[:at.StartByte], []byte{'\n'}) }
+					fmt.Fprintf(&b, "%s %s %s %s:%d\n", p.Kind, p.Name, p.Status, file.Path, line(p.At))
+					for i, step := range p.Steps {
+						if p.Truncated && i == len(p.Steps)-1 {
+							fmt.Fprintln(&b, "  …")
+						}
+						fmt.Fprintf(&b, "  %s %s:%d\n", step.Kind, file.Path, line(step.At))
+					}
+				}
+			}
+			if asJSON && (len(selected) > 0 || len(review.Paths) > 0) {
+				for _, u := range uses {
+					if u.State != "" && !seen[u.Declaration] || u.State == "" && !onLine(u.At) {
+						continue
+					}
+					if u.Unchecked && review.Status == "verified" {
+						review.Status = "unchecked"
+					}
+					event := reviewUse{Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
+					if u.State != "" {
+						at := reviewAt(u.Declaration)
+						event.Declaration = &at
+					}
+					review.Uses = append(review.Uses, event)
+				}
+				return review.write(out, stderr)
+			}
+		}
 		var traces map[hir.Span]string
 		if len(bindings) > 1 {
 			traces = semantic.OwnershipTraces(file.Bytes, uses, bindings)
 		}
-		var b strings.Builder
 		for _, u := range selected {
 			if u.State == "" {
 				fmt.Fprintln(&b, u.Action)

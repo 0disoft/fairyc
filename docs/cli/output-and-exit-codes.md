@@ -66,6 +66,18 @@ the success line. With an additional `--strict`, incomplete evidence
 prints the same report, writes an error to stderr and exits 7. A failed
 signature probe emits no report.
 
+## Ownership review JSON
+
+The [v1 report](../../spec/cli/ownership-review-v1.schema.json) is a
+single JSON object on stdout. Line and Atlas reviews leave the header
+unchecked. With source diagnostics and recoverable facts, JSON review
+commands print partial evidence, skip the C probe, warn on stderr and
+exit 3. Missing module evidence in an invalid workspace exits 7 without
+a report. A verified workspace can have partial or unchecked evidence.
+That review exits 0 unless `ffi-check --ownership-report --strict --json`
+requires complete evidence, in which case the report accompanies exit 7.
+Header failures retain the usual exit codes and emit no report.
+
 ## Build cache explanation
 
 `build --explain-cache=v2` emits [fairyc.cache-explanation/v2](../../spec/cli/cache-explanation-v2.schema.json)

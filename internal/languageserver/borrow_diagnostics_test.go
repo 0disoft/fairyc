@@ -149,3 +149,30 @@ func TestResourceMoveRelatedLocations(t *testing.T) {
 		}
 	}
 }
+
+func TestFFIExitRelatedInformation(t *testing.T) {
+	const text = "module main;\n@ffi_owned(Result) unsafe extern C fn ptr mut void acquire();\nfn i32 main(){\nlet ptr mut void raw=unsafe{acquire()};\nreturn 0;}"
+	for _, enabled := range []bool{false, true} {
+		root, filename := editorFixture(t)
+		uri := fileURI(filename)
+		var output bytes.Buffer
+		s := server{out: &output, docs: map[string]*document{}}
+		send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root), "capabilities": map[string]any{"textDocument": map[string]any{"publishDiagnostics": map[string]bool{"relatedInformation": enabled}}}})
+		output.Reset()
+		send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "fairyc", "version": 1, "text": text}})
+		published, err := readMessage(bufio.NewReader(&output))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var params struct {
+			Diagnostics []lspDiagnostic `json:"diagnostics"`
+		}
+		if json.Unmarshal(published.Params, &params) != nil || len(params.Diagnostics) != 1 || !strings.Contains(params.Diagnostics[0].Message, "missing") {
+			t.Fatal(string(published.Params))
+		}
+		related := params.Diagnostics[0].RelatedInformation
+		if !enabled && len(related) != 0 || enabled && (len(related) != 1 || related[0].Message != "FFI raw (missing): return" || related[0].Location.Range.Start.Line != 4) {
+			t.Fatal(string(published.Params))
+		}
+	}
+}

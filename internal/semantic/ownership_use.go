@@ -15,6 +15,7 @@ type OwnershipUse struct {
 	At, Declaration      hir.Span
 	Name, Parent, Action string
 	State                ResourceState
+	Unchecked            bool
 }
 
 type ownershipKey struct{}
@@ -76,7 +77,7 @@ func (a *analyzer) recordForeignUse(at hir.Span, fn *symbol) {
 		modes = append(modes, name+"="+string(mode))
 	}
 	if len(modes) > 0 {
-		a.ownershipUses = append(a.ownershipUses, OwnershipUse{At: at, Action: "FFI ownership: " + strings.Join(modes, ", ")})
+		a.ownershipUses = append(a.ownershipUses, OwnershipUse{At: at, Unchecked: fn.ownership.Unchecked, Action: "FFI ownership: " + strings.Join(modes, ", ")})
 	}
 }
 

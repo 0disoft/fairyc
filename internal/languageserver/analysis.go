@@ -210,6 +210,9 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		}
 	}()
 	ctx = semantic.WithOwnershipUses(ctx)
+	if options.diagnosticRelatedInfo {
+		ctx = semantic.WithFFIPaths(ctx)
+	}
 	if previous := d.View; !d.needsFullText && root == "" && previous != nil && previous.root == "" && previous.standaloneValid && previous.standalone == sha256.Sum256(d.Text) {
 		return previous, nil
 	}
@@ -417,9 +420,23 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
 	}
+	var evidence map[hir.Span][]diagnosticRelatedInfo
+	if options.diagnosticRelatedInfo && len(a.result.Unsupported) > 0 {
+		evidence = map[hir.Span][]diagnosticRelatedInfo{}
+		for _, p := range a.result.ffiPaths {
+			if p.Status == "verified" {
+				continue
+			}
+			for _, step := range p.Steps {
+				if location, ok := a.sourceLocation(step.At); ok {
+					evidence[p.At] = append(evidence[p.At], diagnosticRelatedInfo{Location: location, Message: fmt.Sprintf("FFI %s (%s): %s", p.Name, p.Status, step.Kind)})
+				}
+			}
+		}
+	}
 	for _, u := range a.result.Unsupported {
 		if f, ok := a.file(u.Span); ok && f.Path != "" {
-			a.addSourceReport(f.Path, f.Text, u.SourceReport())
+			a.addSourceReport(f.Path, f.Text, u.SourceReport(), evidence[u.Span]...)
 		}
 	}
 	for _, diags := range a.diagnostics {

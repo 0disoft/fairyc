@@ -16,6 +16,7 @@ type editorSemanticFacts struct {
 	RequiresGenericProvenance bool
 	Resolutions               []semantic.Resolution
 	SelectorResolutions       []semantic.Resolution
+	ffiPaths                  []semantic.FFIPath
 	ownership                 []semantic.OwnershipUse
 	Types                     []semantic.TypeFact
 	Diagnostics               []semantic.Diagnostic
@@ -38,7 +39,7 @@ func projectEditorFacts(compiled compiler.Result) editorSemanticFacts {
 		verified:                  compiled.Verified,
 		RequiresGenericProvenance: result.RequiresGenericProvenance,
 		Resolutions:               result.Resolutions, SelectorResolutions: result.SelectorResolutions,
-		ownership: result.OwnershipUses, Types: result.Types, Diagnostics: result.Diagnostics, Unsupported: result.Unsupported,
+		ffiPaths: result.FFIPaths, ownership: result.OwnershipUses, Types: result.Types, Diagnostics: result.Diagnostics, Unsupported: result.Unsupported,
 	}
 	for _, module := range result.HIR.Modules {
 		source := sourceKey{module.Package, module.SourcePath}

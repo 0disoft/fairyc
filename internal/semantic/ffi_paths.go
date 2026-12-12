@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/0disoft/fairyc/internal/ast"
+	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
 )
@@ -21,12 +22,8 @@ type FFIPath struct {
 	Package            hir.PackageID
 	Kind, Name, Status string
 	At                 hir.Span
-}
-
-func (a *analyzer) recordFFI(m *moduleScope, kind, name, status string, at hir.Span) {
-	if a.observeFFI {
-		a.ffiPaths = append(a.ffiPaths, FFIPath{m.file.Module.Path, m.file.Package, kind, name, status, at})
-	}
+	Steps              []FFIStep
+	Truncated          bool
 }
 
 // A union represents alternatives at a join. Zero means no continuing edge.
@@ -40,6 +37,7 @@ const (
 )
 
 type ffiFlow struct {
+	proof                                    *ffiEvidence
 	a                                        *analyzer
 	raw, status, receiver                    *symbol
 	field                                    string
@@ -71,7 +69,14 @@ func (f *ffiFlow) target(e *ast.Expression) bool {
 	return f.receiver != nil && e.Kind == syntax.KindFieldExpr && e.Text == f.field && len(e.Children) == 1 && f.a.resolved[e.Children[0]] == f.receiver
 }
 
-func (f *ffiFlow) consume(s ffiState) ffiState {
+func (f *ffiFlow) consume(s ffiState, kind string, at diagnostic.Span) ffiState {
+	if f.proof != nil {
+		if s&finishedFFI != 0 {
+			f.remember("duplicate", kind, at, finishedFFI)
+		}
+		f.remember("verified", kind, at, s)
+		f.proof.routes.finished = f.proof.routes.pick(s).push(kind, at)
+	}
 	if s&finishedFFI != 0 {
 		f.duplicate = true
 	}
@@ -95,7 +100,7 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 			e := st.Binding.Expression
 			if f.raw != nil && f.a.adoptsRaw(e, f.raw) {
 				f.a.adopted[e] = true
-				s = f.consume(s)
+				s = f.consume(s, "adopt", e.Span)
 			} else {
 				s = f.expr(e, s)
 			}
@@ -104,10 +109,12 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 		switch st.Kind {
 		case syntax.KindWhile, syntax.KindFor, syntax.KindByteFor, syntax.KindBreak, syntax.KindContinue, syntax.KindDefer, syntax.KindAssignment:
 			f.unknown = true
+			f.remember("unknown", "unknown", st.Span, s)
 		case syntax.KindReturn:
 			s = f.expr(st.Expression, s)
 			if s&pendingFFI != 0 {
 				f.missing = true
+				f.remember("missing", "return", st.Span, s)
 			}
 			return 0
 		default:
@@ -128,6 +135,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 	case syntax.KindIf:
 		if len(c) < 2 {
 			f.unknown = true
+			f.remember("unknown", "unknown", e.Span, s)
 			return s
 		}
 		cond := c[0]
@@ -142,34 +150,60 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			yes = f.expr(cond, s)
 			no = yes
 		}
+		base := f.routes()
+		f.branch(base, yes, "then", cond.Span)
 		yes = f.expr(c[1], yes)
+		taken := f.routes()
+		f.branch(base, no, "else", cond.Span)
 		if len(c) > 2 {
 			no = f.expr(c[2], no)
+		}
+		if f.proof != nil {
+			f.proof.routes.merge(taken, yes)
 		}
 		return yes | no
 	case syntax.KindSwitch:
 		if len(c) < 2 {
 			f.unknown = true
+			f.remember("unknown", "unknown", e.Span, s)
 			return s
 		}
 		s = f.expr(c[0], s)
 		var joined ffiState
+		base := f.routes()
+		var routes ffiRoutes
 		for _, arm := range c[1:] {
 			if arm == nil || len(arm.Children) != 2 {
 				f.unknown = true
+				f.remember("unknown", "unknown", e.Span, s)
 				return s
 			}
-			joined |= f.expr(arm.Children[1], s)
+			f.branch(base, s, "case", arm.Span)
+			state := f.expr(arm.Children[1], s)
+			routes.merge(f.routes(), state)
+			joined |= state
+		}
+		if f.proof != nil {
+			f.proof.routes = routes
 		}
 		return joined
 	case syntax.KindBinary:
 		if len(c) == 2 && (e.Text == "&&" || e.Text == "||") {
 			s = f.expr(c[0], s)
-			return s | f.expr(c[1], s)
+			base := f.routes()
+			f.branch(base, s, "evaluate-right", c[0].Span)
+			right := f.expr(c[1], s)
+			taken := f.routes()
+			f.branch(base, s, "short-circuit", c[0].Span)
+			if f.proof != nil {
+				f.proof.routes.merge(taken, right)
+			}
+			return s | right
 		}
 	case syntax.KindCall:
 		if len(c) == 0 {
 			f.unknown = true
+			f.remember("unknown", "unknown", e.Span, s)
 			return s
 		}
 		// A method receiver is evaluated before the arguments and may
@@ -184,7 +218,10 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 				mode := fn.ownership.Slots[i]
 				if mode.Consumes() {
 					consumes++
-					f.conditional = f.conditional || mode.OnSuccess()
+					if mode.OnSuccess() {
+						f.conditional = true
+						f.remember("conditional", "consume-on-success", e.Span, s)
+					}
 					continue
 				}
 				if mode == hir.Borrow && s == pendingFFI {
@@ -196,20 +233,23 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 		// Evaluate every argument before transferring ownership at the call.
 		// A later argument may propagate an error before C runs.
 		for ; consumes > 0 && s != 0; consumes-- {
-			s = f.consume(s)
+			s = f.consume(s, "consume", e.Span)
 		}
 		return s
 	case syntax.KindWhile, syntax.KindRegion:
 		f.unknown = true
+		f.remember("unknown", "unknown", e.Span, s)
 	}
 	if f.target(e) || e.Closure != nil || e.ClosureValue != nil {
 		f.unknown = true
+		f.remember("unknown", "unknown", e.Span, s)
 	}
 	for _, child := range c {
 		s = f.expr(child, s)
 	}
 	if e.Kind == syntax.KindPropagate && s&pendingFFI != 0 {
 		f.missing = true
+		f.remember("missing", "propagate", e.Span, s)
 	}
 	return s
 }

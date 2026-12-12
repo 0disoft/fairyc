@@ -271,6 +271,8 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 		return runAtlasDiff(args[1:], sourceRoot, stdout, stderr)
 	case "atlas-impact":
 		return runAtlasImpact(args[1:], sourceRoot, stdout, stderr)
+	case "atlas-ownership":
+		return runAtlasOwnership(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "atlas-effects":
 		return runAtlasEffects(args[1:], sourceRoot, stdout, stderr)
 	case "sdk-contract":

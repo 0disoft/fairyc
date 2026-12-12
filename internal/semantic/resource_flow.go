@@ -108,9 +108,7 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 			continue
 		}
 		flow := ffiFlow{a: a, receiver: receiver, field: field.Name}
-		end := flow.block(function.Body, pendingFFI)
-		status := flow.result(end)
-		a.recordFFI(module, "cleanup", owner.Name+"."+field.Name, status, span(module.file.Path, function.Body.Span))
+		status := flow.analyze(module, "cleanup", owner.Name+"."+field.Name, function.Body.Span, function.Body)
 		if count > 1 && (flow.duplicate || flow.unknown) {
 			a.addUnsupported(module.file.Path, function.Body.Span, "multiple consuming sites for one cleanup field: "+status)
 		}
@@ -148,7 +146,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		case statement.Binding != nil:
 			binding := statement.Binding
 			parent := a.dependentBinding(module, binding, environment)
-			a.indexAdoption(binding, ast.Block{Statements: block.Statements[index+1:], Tail: block.Tail})
+			a.indexAdoption(binding, ast.Block{Span: block.Span, Statements: block.Statements[index+1:], Tail: block.Tail})
 			value := a.bindingSymbols[binding]
 			mode := resourceRead
 			if value != nil && a.isResource(value.typ) {
