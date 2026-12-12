@@ -34,7 +34,9 @@ terminates the session.
   For `E2105` owner moves, the main location marks the move. Clients that
   advertise `textDocument.publishDiagnostics.relatedInformation` also receive
   navigable owner declarations, borrow origins and known last uses from the
-  current analysis, in UTF-16 coordinates.
+  current analysis, in UTF-16 coordinates. For `E1101` the primary range
+  marks the invalid use. The same capability enables links to the resource
+  declaration and the earlier ownership transfer when available.
 - Definition locations from current compiler resolution facts.
 - Read-only embedded SDK navigation for clients that set
   `initializationOptions.fairycSdkSourceNavigation`. The server returns

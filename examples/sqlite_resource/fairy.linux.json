@@ -1,0 +1,5 @@
+{
+  "schema": "fairyc.linux-build/v1",
+  "sources": ["native/sqlite_adapter.c"],
+  "libraries": ["sqlite3"]
+}

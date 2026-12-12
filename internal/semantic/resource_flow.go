@@ -368,7 +368,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 		if state.move != nil {
 			related = append(related, RelatedSpan{Role: "move", Span: *state.move})
 		}
-		a.addDiagnostic("E1101", use, related...)
+		a.addDiagnosticRecord(Diagnostic{Code: "E1101", Primary: use, Related: related, ResourceName: value.name})
 		return
 	}
 	if state.state != ResourceLive || mode != resourceMove {

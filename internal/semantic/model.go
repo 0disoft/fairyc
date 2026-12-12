@@ -91,6 +91,8 @@ type Diagnostic struct {
 	Code    string
 	Primary hir.Span
 	Related []RelatedSpan
+	// ResourceName enriches E1101 text without changing structured reports.
+	ResourceName string `json:"-"`
 	// ExpectedType and ActualType describe direct-call and named-struct field-store mismatches.
 	// Canonical package qualifiers are build-local, not compatibility identities.
 	ExpectedType hir.Type

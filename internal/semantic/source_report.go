@@ -10,8 +10,12 @@ func (value Diagnostic) SourceReport() diagnostic.SourceReport {
 	if value.Code == "E1006" && value.ExpectedType != (hir.Type{}) && value.ActualType != (hir.Type{}) {
 		expected, actual = value.ExpectedType.String(), value.ActualType.String()
 	}
+	message := diagnostic.SemanticMessage(value.Code, expected, actual)
+	if value.Code == "E1101" && value.ResourceName != "" {
+		message += " (" + value.ResourceName + "). Use it before the move or borrow with ref if the earlier call only needs access."
+	}
 	return diagnostic.SourceReport{
-		Code: value.Code, Message: diagnostic.SemanticMessage(value.Code, expected, actual),
+		Code: value.Code, Message: message,
 		Span: diagnostic.Span{StartByte: value.Primary.StartByte, EndByte: value.Primary.EndByte},
 	}
 }

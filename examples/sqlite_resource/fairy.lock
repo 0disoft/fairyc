@@ -1,0 +1,23 @@
+{
+  "schema": "fairyc.lock/v1",
+  "packageInstanceAlgorithm": "fairyc.package-instance/v1",
+  "sourceDigestAlgorithm": "fairyc.package-source/v1",
+  "language": "fairyc-language/20",
+  "root": "fypi1-sha256-4a74d70c9dd904d4a822d589b5ac8b29500975c7b6b59063dbed374390121b7a",
+  "packages": [
+    {
+      "id": "fypi1-sha256-4a74d70c9dd904d4a822d589b5ac8b29500975c7b6b59063dbed374390121b7a",
+      "role": "root",
+      "packageUid": "example.sqlite-resource",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-3af65f87c5cbc504e3df5d660d9cbba4d34573cd0720d3b412e2fccf2a6b117e",
+      "sourceDigest": "fysrc1-sha256-3af65f87c5cbc504e3df5d660d9cbba4d34573cd0720d3b412e2fccf2a6b117e",
+      "version": "1.0.0",
+      "features": []
+    }
+  ],
+  "dependencies": []
+}

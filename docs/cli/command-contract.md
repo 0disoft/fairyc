@@ -1315,7 +1315,12 @@ no raw linker flags or public Fairy callback export contract.
 On Linux, [ADR 0562](../adr/0562-linux-native-application-c-inputs.md) defines
 the optional `fairy.linux.json` for declared project C sources and same-build
 Fairy bindings. The Go CLI resolves these inputs only in native workspace
-builds and runs.
+builds and runs. On Linux AMD64 an optional [library list](../adr/0576-linux-library-linkage.md)
+such as `"libraries": ["sqlite3", "m"]` adds ordered host libraries after
+the objects. Supply at most 16 unique names matching `^[a-z][a-z0-9_]{0,63}$`.
+The manifest still requires one to 16 C sources. The existing build receipt
+covers the manifest bytes. System library files remain outside the source
+lock and local verification. These builds link on every invocation.
 
 Default success output is `built: <path> (<x86_64-windows-msvc|x86_64-linux-gnu>, <development|release>, lock
 <updated|unchanged|verified>)`. The command freezes codes 0, 2, 3, 4, 6, and 7. This command

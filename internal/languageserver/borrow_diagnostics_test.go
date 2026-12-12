@@ -100,7 +100,7 @@ func TestBorrowMoveRelatedInformationSkipsUnavailableSpans(t *testing.T) {
 	a := analysis{files: map[sourceKey]sourceView{
 		{1, "main.fy"}: {Path: path, Text: []byte("abcdef")},
 	}}
-	got := a.borrowMoveRelatedInfo(semantic.Diagnostic{
+	got := a.ownershipRelatedInfo(semantic.Diagnostic{
 		Code: "E2105", Primary: move,
 		Related: []semantic.RelatedSpan{
 			{Role: "owner", Span: hir.Span{Package: 2, Source: "main.fy", StartByte: 1, EndByte: 2}},
@@ -110,5 +110,42 @@ func TestBorrowMoveRelatedInformationSkipsUnavailableSpans(t *testing.T) {
 	})
 	if len(got) != 0 {
 		t.Fatalf("unavailable or synthetic positions became links: %+v", got)
+	}
+}
+
+func TestResourceMoveRelatedLocations(t *testing.T) {
+	const text = "module main;\nresource R { cleanup {} }\nfn void consume(R v) {}\nfn i32 main() {\n    let R db = R {};\n    consume(db);\n    consume(db);\n    return 0;\n}\n"
+	for _, enabled := range []bool{false, true} {
+		root, filename := editorFixture(t)
+		uri := fileURI(filename)
+		var output bytes.Buffer
+		s := server{out: &output, docs: map[string]*document{}}
+		send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root), "capabilities": map[string]any{"textDocument": map[string]any{"publishDiagnostics": map[string]bool{"relatedInformation": enabled}}}})
+		output.Reset()
+		send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "fairyc", "version": 1, "text": text}})
+		published, err := readMessage(bufio.NewReader(&output))
+		if err != nil || published.Method != "textDocument/publishDiagnostics" {
+			t.Fatal(err)
+		}
+		var params struct {
+			Diagnostics []lspDiagnostic `json:"diagnostics"`
+		}
+		if err := json.Unmarshal(published.Params, &params); err != nil || len(params.Diagnostics) != 1 {
+			t.Fatal(string(published.Params))
+		}
+		diag := params.Diagnostics[0]
+		if diag.Code != "E1101" || diag.Range.Start.Line != 6 || !strings.Contains(diag.Message, "(db)") {
+			t.Fatalf("%+v", diag)
+		}
+		var want []diagnosticRelatedInfo
+		if enabled {
+			want = []diagnosticRelatedInfo{
+				{Location{uri, Range{Position{4, 10}, Position{4, 12}}}, "Owner declared here"},
+				{Location{uri, Range{Position{5, 12}, Position{5, 14}}}, "Ownership transferred here"},
+			}
+		}
+		if !slices.Equal(diag.RelatedInformation, want) {
+			t.Fatalf("enabled=%t: %+v", enabled, diag.RelatedInformation)
+		}
 	}
 }

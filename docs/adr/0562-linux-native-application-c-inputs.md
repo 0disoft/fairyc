@@ -17,7 +17,8 @@ and symlink components, checks opened identity and file metadata, and reads
 at most 4 MiB per C file and 32 MiB in total. It compiles the captured UTF-8
 source bytes. Declared C code and its transitive includes are trusted native
 inputs. The original source directory and workspace root are available to
-the preprocessor. There are no manifest-defined compiler flags or libraries.
+the preprocessor. [ADR 0576](0576-linux-library-linkage.md)
+extends this contract with ordered library names. Raw flags stay excluded.
 
 The private function list uses the same qualified names and alias spelling
 as [Windows same-build C bindings](0552-minimal-windows-gui-build.md#same-build-c-bindings).

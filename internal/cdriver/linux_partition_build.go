@@ -46,6 +46,13 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	if arm64 && (toolchain.Name != "gcc" || application != nil) {
 		return Artifact{}, fmt.Errorf("ARM64 preview partitions require GCC and generated C inputs")
 	}
+	var libraries []string
+	if application != nil {
+		libraries, err = application.LibraryArguments()
+		if err != nil {
+			return Artifact{}, err
+		}
+	}
 	generatedCount := len(parts.Sources)
 	if application != nil {
 		parts.Sources = append([]string(nil), parts.Sources...)
@@ -210,7 +217,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	// These are already strict-compiled objects. C-only flags at link time can
 	// trigger Clang's unused-command-line-argument diagnostic.
-	args := []string{"@objects.rsp", "-o", "program"}
+	args := append([]string{"@objects.rsp", "-o", "program"}, libraries...)
 	linkCtx := ctx
 	if control.explicitLimits() {
 		var finishLink context.CancelFunc

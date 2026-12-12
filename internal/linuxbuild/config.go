@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/0disoft/fairyc/internal/nativeinput"
 )
@@ -15,6 +16,7 @@ const Schema = "fairyc.linux-build/v1"
 
 type Config struct {
 	Schema           string   `json:"schema"`
+	Libraries        []string `json:"libraries,omitempty"`
 	Sources          []string `json:"sources"`
 	PrivateFunctions []string `json:"privateFunctions,omitempty"`
 }
@@ -26,15 +28,39 @@ type Project struct {
 	Verified *nativeinput.Closure
 }
 
+var libraryName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+// LibraryArguments preserves declaration order after all application objects.
+// Check at both the JSON boundary and the driver boundary for callers which
+// construct Project values directly.
+func (c Config) LibraryArguments() ([]string, error) {
+	if len(c.Libraries) > 16 {
+		return nil, fmt.Errorf("Linux build permits at most 16 libraries")
+	}
+	seen := make(map[string]bool, len(c.Libraries))
+	var args []string
+	for _, name := range c.Libraries {
+		if !libraryName.MatchString(name) || seen[name] {
+			return nil, fmt.Errorf("invalid/duplicate Linux library %q", name)
+		}
+		seen[name] = true
+		args = append(args, "-l"+name)
+	}
+	return args, nil
+}
+
 func Parse(data []byte) (Config, error) {
 	var config Config
 	if err := nativeinput.DecodeConfig(data, FileName, "Linux", map[string]any{
-		"schema": &config.Schema, "sources": &config.Sources, "privateFunctions": &config.PrivateFunctions,
+		"schema": &config.Schema, "sources": &config.Sources, "libraries": &config.Libraries, "privateFunctions": &config.PrivateFunctions,
 	}); err != nil {
 		return config, err
 	}
 	if config.Schema != Schema || len(config.Sources) == 0 || len(config.Sources) > 16 {
 		return config, fmt.Errorf("Linux build requires schema %s and one to 16 C sources", Schema)
+	}
+	if _, err := config.LibraryArguments(); err != nil {
+		return config, err
 	}
 	if err := nativeinput.ValidatePrivateFunctions("Linux", config.PrivateFunctions, true); err != nil {
 		return config, err

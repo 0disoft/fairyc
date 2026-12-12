@@ -44,3 +44,23 @@ func TestLinuxBuildConfig(t *testing.T) {
 		t.Fatalf("load: %v %v", p, err)
 	}
 }
+
+func TestLinuxLibraryArguments(t *testing.T) {
+	const prefix = `{"schema":"fairyc.linux-build/v1","sources":["native/db.c"],"libraries":`
+	config, err := Parse([]byte(prefix + `["sqlite3","m","local_support_2"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err := config.LibraryArguments()
+	if err != nil || strings.Join(args, " ") != "-lsqlite3 -lm -llocal_support_2" {
+		t.Fatalf("link order: %q %v", args, err)
+	}
+	for _, invalid := range []string{`null`, `[null]`, `["sqlite3","sqlite3"]`, `[""]`, `["-lsqlite3"]`, `["../../lib"]`, `["m -Wl,x"]`, `["m.so"]`, `["SQLITE3"]`, `["a"],"libraries":[]`, `["` + strings.Repeat("z", 65) + `"]`} {
+		if _, err := Parse([]byte(prefix + invalid + "}")); err == nil {
+			t.Fatalf("accepted %s", invalid)
+		}
+	}
+	if _, err := (Config{Libraries: make([]string, 17)}).LibraryArguments(); err == nil || !strings.Contains(err.Error(), "at most 16") {
+		t.Fatal(err)
+	}
+}

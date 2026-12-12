@@ -821,3 +821,12 @@ on the same host. Keep Windows acceptance separate.
 Run `go test -count=1 ./internal/cbackend ./internal/cdriver ./internal/workspacecompiler ./internal/cli -run '^Test(Development.*|IncrementalPartitionRuntime|PersistentSelectivePublication|SmallBuildCachePolicy)$'`
 on Linux AMD64 with GCC. Run the [module comparison](docs/benchmarks/build-edit-baseline.md#development-builds-across-modules)
 to verify executable behavior after both body and interface changes.
+
+## SQLite ownership example
+
+With the Ubuntu SQLite development package installed, run
+`FAIRYC_TEST_SQLITE=1 go test -count=1 ./internal/cli -run '^TestSQLiteResource'`.
+The native case checks seven traces in development and release, receipt
+inputs, and preservation of the previous executable on a failed link.
+The after-move case needs no SQLite installation. Check the manifest and
+editor contracts with `go test -count=1 ./internal/linuxbuild ./internal/languageserver -run '^Test(LinuxLibraryArguments|ResourceMoveRelatedLocations)$'`.

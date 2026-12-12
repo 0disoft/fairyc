@@ -410,8 +410,8 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			continue
 		}
 		var related []diagnosticRelatedInfo
-		if options.diagnosticRelatedInfo && diag.Code == "E2105" {
-			related = a.borrowMoveRelatedInfo(diag)
+		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101") {
+			related = a.ownershipRelatedInfo(diag)
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
 	}
@@ -435,13 +435,15 @@ func (a *analysis) file(span hir.Span) (sourceView, bool) {
 	f, ok := a.files[sourceKey{pkg, path}]
 	return f, ok
 }
-func (a *analysis) borrowMoveRelatedInfo(diag semantic.Diagnostic) []diagnosticRelatedInfo {
+func (a *analysis) ownershipRelatedInfo(diag semantic.Diagnostic) []diagnosticRelatedInfo {
 	var locations []diagnosticRelatedInfo
 	for _, related := range diag.Related {
 		var message string
 		switch related.Role {
-		case "owner":
+		case "declaration", "owner":
 			message = "Owner declared here"
+		case "move":
+			message = "Ownership transferred here"
 		case "loan":
 			message = "Borrow created here"
 		case "last-use":
