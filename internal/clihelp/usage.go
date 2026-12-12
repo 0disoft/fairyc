@@ -59,6 +59,7 @@ var commands = [...]usageLine{
 	shared(`targets`),
 	goOnly(`sdk info --json`),
 	goOnly(`doctor`),
+	goOnly(`doctor --workspace [--json]`),
 	goOnly(`doctor --target <target-id> [--json]`),
 	shared(`experimental fetch-packages [--offline]`),
 	goOnly(`experimental registry-resolve <trust.json> <catalog.json> <signature.json> <requests.json>`),

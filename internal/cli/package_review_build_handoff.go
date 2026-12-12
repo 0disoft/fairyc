@@ -255,10 +255,24 @@ func (proof reviewedBuildProof) verifyHandoff(ctx context.Context, files map[str
 			return fmt.Errorf("stage handoff input %q: %w", name, err)
 		}
 	}
-	if _, err := packagesource.ImportSourceBundleBytes(ctx, stage, proof.bundle.Sources); err != nil {
+	if _, err := packagesource.ImportReviewedSources(ctx, stage, proof.bundle.Sources); err != nil {
 		return fmt.Errorf("import reviewed registry sources: %w", err)
 	}
-	if _, err := (packagesource.Fetcher{}).FetchLockedOffline(ctx, directory); err != nil {
+	if receipt.Build.Schema == "fairyc.workspace-build-receipt/v1" {
+		// No registry paths are accepted from the handoff. Restore only the
+		// archives authenticated against the historical lock in the private stage.
+		manifest, err := projectmanifest.Parse(files[projectmanifest.FileName])
+		if err != nil {
+			return err
+		}
+		restore := make(map[string]bool, len(plan.Packages))
+		for _, pin := range plan.Packages {
+			restore[pin.Path] = true
+		}
+		if err := packagesource.StageCachedReviewSources(ctx, stage, stage, stage, plan, manifest, restore, false); err != nil {
+			return err
+		}
+	} else if _, err := (packagesource.Fetcher{}).FetchLockedOffline(ctx, directory); err != nil {
 		return fmt.Errorf("restore reviewed registry sources offline: %w", err)
 	}
 	return proof.verifyFiles(ctx, stage, func(candidate workspaceloader.Workspace, native []registryReviewNativeFile) error {

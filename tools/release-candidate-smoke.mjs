@@ -176,6 +176,27 @@ if (releaseTarget.optIn) {
   for (const name of ['fairy.toml', 'fairy.lock', 'src', 'verify.py']) {
     cpSync(join(repo, 'examples', 'packet_ledger', name), join(packet, name), { recursive: true });
   }
+  if (!windows) {
+    // Only the temporary copy may acquire host-specific profiles.
+    const lock = join(packet, 'fairy.lock');
+    const source = readFileSync(lock);
+    const prepared = spawnSync(exe, ['prepare', '--all', '--json'], {
+      cwd: packet, env, encoding: 'utf8', timeout: 180_000,
+    });
+    if (prepared.error) throw prepared.error;
+    assert.equal(prepared.status, 0, prepared.stderr);
+    const report = JSON.parse(prepared.stdout);
+    assert.equal(report.source, 'matched');
+    assert.equal(report.native.length, 4);
+    const doctor = spawnSync(exe, ['doctor', '--workspace', '--json'], {
+      cwd: packet, env, encoding: 'utf8', timeout: 60_000,
+    });
+    if (doctor.error) throw doctor.error;
+    assert.equal(doctor.status, 0, doctor.stderr);
+    const health = JSON.parse(doctor.stdout);
+    assert.equal(health.lock, 'matched');
+    assert.equal(health.sourceSha256, createHash('sha256').update(source).digest('hex'));
+  }
   const corpus = run('packet-ledger', windows ? 'python' : 'python3', ['-B', 'verify.py', '--full', '--fairyc', exe], {
     cwd: packet, timeout: 480_000,
   });

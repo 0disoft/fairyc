@@ -76,7 +76,7 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 		return publicCLIObservation{status: code, stdout: stdout, stderr: stderr}
 	}
 	run := func(args ...string) publicCLIObservation { return runAt(root, args...) }
-	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}} {
+	for _, args := range [][]string{{"experimental", "fetch-packages", "--offline"}, {"check"}, {"lock"}} {
 		if got := run(args...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare workspace %v: %+v", args, got)
 		}
@@ -340,6 +340,7 @@ func proveRegistryUpdateReview(t *testing.T, compiler string) {
 			if got := run("check"); got.status != ExitSuccess {
 				t.Fatal(got.stderr)
 			}
+			requirePublicCLIObservation(t, run("lock"), publicCLIObservation{stdout: "lock updated\n"})
 			got := run(policyArgs...)
 			if got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "after:"+reason) {
 				t.Fatalf("%s: %d %s", reason, got.status, got.stderr)
@@ -403,6 +404,24 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 	writeWorkspaceFile(t, destination, "trust.json", string(trustBytes))
 	replay := []string{"experimental", "registry-update-review-replay", "trust.json", input, receipt.SHA256}
 	requirePublicCLIObservation(t, runAt(destination, replay...), batch)
+	t.Run("host profiles do not change signed review", func(t *testing.T) {
+		raw := readSourceFixture(t, destination, lockfile.FileName)
+		defer writeWorkspaceFile(t, destination, lockfile.FileName, string(raw))
+		doc, err := lockfile.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc.Native = map[string]string{"x86_64-linux-gnu/development": strings.Repeat("a", 64)}
+		prepared, err := lockfile.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeWorkspaceFile(t, destination, lockfile.FileName, string(prepared))
+		requirePublicCLIObservation(t, runAt(destination, replay...), batch)
+		if !bytes.Equal(prepared, readSourceFixture(t, destination, lockfile.FileName)) {
+			t.Fatal("replay changed local profiles")
+		}
+	})
 	var baselineEvidence registryReviewEvidence
 	bundle, err := packagesource.ParseReviewBundle(data)
 	if err != nil {
@@ -527,6 +546,10 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 			stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
 		})
 		if installed {
+			if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
+				t.Fatal("offline fetch modified the reviewed lock")
+			}
+			lock = prepareReviewedBuild(t, runAt, candidate, lock)
 			if got := runAt(candidate, "build", "--locked"); got.status != ExitSuccess || got.stderr != "" {
 				t.Fatalf("build candidate: %+v", got)
 			}

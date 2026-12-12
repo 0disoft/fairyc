@@ -179,11 +179,11 @@ func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, s
 	// The claimed lock binds the archives during import. The review independently
 	// generates the candidate lock from the staged workspace afterwards.
 	claimed := transfer.replay.Review.Lock
-	document, err := lockfile.Parse(claimed.After)
+	document, err := lockfile.ParseReview(claimed.After)
 	if err != nil {
 		return err
 	}
-	lock, err := lockfile.Marshal(document)
+	lock, err := lockfile.MarshalReview(document)
 	if err != nil {
 		return err
 	}
@@ -193,13 +193,7 @@ func (transfer registryReviewTransfer) stageReplaySources(ctx context.Context, s
 	if err := stage.WriteFile(lockfile.FileName, lock, 0o600); err != nil {
 		return err
 	}
-	if err := stage.WriteFile(packagesource.ReviewBundleSources, transfer.bundle.Sources, 0o600); err != nil {
-		return err
-	}
-	_, err = packagesource.ImportSourceBundle(ctx, stage, packagesource.ReviewBundleSources)
-	if err == nil && transfer.workspaceOutput != "" {
-		err = stage.Remove(packagesource.ReviewBundleSources)
-	}
+	_, err = packagesource.ImportReviewedSources(ctx, stage, transfer.bundle.Sources)
 	return err
 }
 
@@ -210,6 +204,27 @@ func (transfer registryReviewTransfer) finish(ctx context.Context, sourceRoot st
 	}
 	if transfer.verifyNative {
 		schema = registryVerifiedReviewBundleSchema
+	}
+	if transfer.replay != nil {
+		doc, err := lockfile.ParseReview(review.Lock.After)
+		if err != nil {
+			return nil, err
+		}
+		if doc.Schema != lockfile.SchemaVersion {
+			// Only the old SDK's MIR function count is historical. Keep the current
+			// independently checked summary in the public replay result.
+			const format = "check ok: %d instance(s), %d source file(s), %d MIR function(s), lock verified"
+			var instances, files, functions int
+			archived := transfer.replay.Review.Check
+			if n, err := fmt.Sscanf(archived, format, &instances, &files, &functions); err != nil || n != 3 || functions < 0 || fmt.Sprintf(format, instances, files, functions) != archived {
+				return nil, fmt.Errorf("invalid historical review summary")
+			}
+			var current int
+			if n, err := fmt.Sscanf(review.Check, format, &instances, &files, &current); err != nil || n != 3 || fmt.Sprintf(format, instances, files, functions) != archived {
+				return nil, fmt.Errorf("archived source counts differ from migrated review")
+			}
+			review.Check = archived
+		}
 	}
 	evidence, err := json.Marshal(registryReviewEvidence{
 		Schema: schema, SourcePlanSHA256: fmt.Sprintf("%x", sha256.Sum256(plan)), Review: review, NativeInputs: native,

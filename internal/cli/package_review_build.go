@@ -10,13 +10,16 @@ import (
 	"path"
 	"slices"
 
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 const (
-	registryReviewBuildSchema = "fairyc.registry-review-build/v1"
+	legacyReviewBuildSchema   = "fairyc.registry-review-build/v1"
+	registryReviewBuildSchema = "fairyc.registry-review-build/v2"
 	registryReviewBuildPath   = "build/review-build.json"
 )
 
@@ -31,13 +34,7 @@ type registryReviewBuildReceipt struct {
 }
 
 func (transfer registryReviewTransfer) buildReviewedWorkspace(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, plan []byte, review registryBatchUpdateReview, stderr io.Writer) ([]byte, int, error) {
-	options, err := stableNativeTargetOptions(ctx, stableNativeOptions{locked: true, verifyNative: transfer.verifyNative})
-	if err != nil {
-		return nil, ExitSuccess, err
-	}
-	compiled, code := compileWorkspace(stage.Name(), options, workspaceCompilePolicy{
-		stableDiagnostics: true, captureBuildInputs: true,
-	}, stderr)
+	compiled, code := compileReviewStage(ctx, stage, candidate, transfer.verifyNative, stderr)
 	if code != ExitSuccess {
 		return nil, code, nil
 	}
@@ -147,4 +144,69 @@ func sameReviewedSDK(a, b *workspaceBuildSDK) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// The stage already has a canonical source-only lock. Collect host evidence
+// during the actual link, without updating the approved workspace or lock.
+func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspaceloader.Workspace, verified bool, stderr io.Writer) (compiledNativeWorkspace, int) {
+	var result compiledNativeWorkspace
+	options, err := stableNativeTargetOptions(ctx, stableNativeOptions{verifyNative: verified})
+	if err != nil {
+		return result, buildFailure(stderr, err)
+	}
+	if options.targetID != target.X8664LinuxGNU {
+		return result, buildFailure(stderr, fmt.Errorf("reviewed native evidence requires Linux AMD64 GCC"))
+	}
+	doc, err := lockfile.FromWorkspace(candidate)
+	if err != nil {
+		return result, packageFailure(stderr, err)
+	}
+	data, err := lockfile.Marshal(doc)
+	if err != nil {
+		return result, packageFailure(stderr, err)
+	}
+	digest := sha256.Sum256(data)
+	snapshot := workspaceloader.NewLockedFileSnapshot(candidate, digest)
+	check := func() error {
+		match, err := snapshot.Matches(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if !match {
+			return fmt.Errorf("reviewed workspace changed during build")
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		return result, packageFailure(stderr, err)
+	}
+	policy := workspaceCompilePolicy{stableDiagnostics: true, captureBuildInputs: true}
+	lowered, code := lowerFromSnapshot(candidate, "verified", &digest, policy, "linux workspace C-emission", stderr)
+	if code != ExitSuccess {
+		return result, code
+	}
+	options, err = loadWorkspaceNativeInputs(stage.Name(), options)
+	if err != nil {
+		return result, buildFailure(stderr, err)
+	}
+	options.control.Lock = new(cdriver.NativeLock)
+	plan, code := prepareLoweredNative(lowered, options, policy, stderr)
+	if code != ExitSuccess {
+		return result, code
+	}
+	result.nativeCompilation, code = plan.compile(stderr)
+	if code != ExitSuccess {
+		return result, code
+	}
+	if err := check(); err != nil {
+		return result, packageFailure(stderr, err)
+	}
+	if !reviewHandoffDigest(options.control.Lock.Digest) {
+		return result, buildFailure(stderr, fmt.Errorf("missing reviewed native evidence"))
+	}
+	result.inputs = lowered.inputs
+	result.rootPackageName = lowered.rootPackageName
+	result.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
+	result.inputs.NativeSHA256 = options.control.Lock.Digest
+	return result, ExitSuccess
 }

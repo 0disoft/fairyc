@@ -260,6 +260,12 @@ source="src"
 	}
 	verify(baseline)
 	verify(candidate)
+	receiptDigest := fmt.Sprintf("%x", sha256.Sum256(oldReceipt))
+	requireUpgradeSuccess(t, sender, candidate, "review-bundle", "pack-build", archive, receiptDigest, "build/legacy-handoff.zip", "--workspace", oldWorkspace)
+	requirePublicCLIObservation(t, observePublicCLI(t, sender, candidate, "review-bundle", "verify-handoff", "build/legacy-handoff.zip", receiptDigest), publicCLIObservation{stdout: want})
+	if got := observePublicCLI(t, oldRoot, candidate, "check", "--locked"); got.status != ExitPackageFailure {
+		t.Fatalf("archived lock admitted as current: %+v", got)
+	}
 	recipient := t.TempDir()
 	files := []string{"fairy.toml", lockfile.FileName, packagesource.FileName, "src/main.fy", "trust.json",
 		"vendor/math/fairy.toml", "vendor/math/src/math.fy", "vendor/offset/fairy.toml", "vendor/offset/src/offset.fy", archive}
@@ -272,9 +278,16 @@ source="src"
 	if !bytes.Equal(readSourceFixture(t, newRoot, lockfile.FileName), readSourceFixture(t, oldRoot, lockfile.FileName)) {
 		t.Fatal("candidate replay changed the reviewed lock")
 	}
+	// Preserve the signed workspace exactly. Only the working copy is migrated.
+	archived := newRoot
+	newRoot = migrateInstalledCopy(t, archived, candidate)
+	requireUpgradeSuccess(t, newRoot, candidate, "prepare")
 	requireUpgradeSuccess(t, newRoot, candidate, "build", "--locked")
 	requirePublicCLIObservation(t, observePublicCLI(t, newRoot, filepath.Join(newRoot, "build", "math"+executableSuffix)),
 		publicCLIObservation{stdout: "48"})
+	rollbackInstalledCopy(t, archived, newRoot, candidate)
+	verify(baseline)
+	verify(candidate)
 	for _, name := range files {
 		if !bytes.Equal(readSourceFixture(t, recipient, name), readSourceFixture(t, sender, name)) {
 			t.Fatalf("offline replay changed %s", name)

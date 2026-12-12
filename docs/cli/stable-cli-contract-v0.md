@@ -1,5 +1,8 @@
 # Stable CLI contract v0
 
+The v1.11 Go CLI adds [workspace diagnosis](command-contract.md#workspace-diagnosis)
+and [reviewed build evidence v2](../adr/0586-reviewed-build-evidence.md).
+
 The Go CLI adds [workspace preparation](command-contract.md#workspace-preparation) in v1.10. The lock v2 format is unchanged.
 
 For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.

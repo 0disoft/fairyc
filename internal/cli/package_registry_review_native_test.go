@@ -129,6 +129,7 @@ int32_t bridge(void) { return fy_private_fn_%x(); }
 		for name, data := range native {
 			writeWorkspaceFile(t, root, name, data)
 		}
+		requirePublicCLIObservation(t, runAt(root, "lock"), publicCLIObservation{stdout: "lock updated\n"})
 		if got := runAt(root, "check"); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("lock native baseline: %+v", got)
 		}
@@ -284,6 +285,22 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 	proveReviewBuildTransfer(t, runAt, recipient, receipt, evidence, nested)
 }
 
+func prepareReviewedBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, reviewed []byte, flags ...string) []byte {
+	t.Helper()
+	requirePublicCLIObservation(t, runAt(root, append([]string{"lock", "--native"}, flags...)...), publicCLIObservation{stdout: "lock updated\n"})
+	prepared := readSourceFixture(t, root, lockfile.FileName)
+	doc, err := lockfile.Parse(prepared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Native = nil
+	source, err := lockfile.Marshal(doc)
+	if err != nil || !bytes.Equal(source, reviewed) {
+		t.Fatalf("native preparation changed reviewed source lock: %v", err)
+	}
+	return prepared
+}
+
 func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, candidate, lockSHA, compiler string, flags ...string) {
 	t.Helper()
 	if err := os.Rename(filepath.Join(candidate, "vendor"), filepath.Join(candidate, "saved-vendor")); err != nil {
@@ -292,7 +309,12 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 	requirePublicCLIObservation(t, runAt(candidate, "fetch", "--locked", "--offline"), publicCLIObservation{
 		stdout: "packages fetched: 2 package(s), 0 downloaded, 2 cache hit(s), 2 installed, 0 reused\n",
 	})
+	lock := readSourceFixture(t, candidate, lockfile.FileName)
+	if fmt.Sprintf("%x", sha256.Sum256(lock)) != lockSHA {
+		t.Fatal("published workspace does not retain the reviewed lock")
+	}
 	if compiler != "" {
+		lock = prepareReviewedBuild(t, runAt, candidate, lock, flags...)
 		if got := runAt(candidate, append([]string{"build", "--locked"}, flags...)...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build native reviewed candidate: %+v", got)
 		}
@@ -306,7 +328,7 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 		}
 		requirePublicCLIObservation(t, observePublicCLI(t, candidate, executable), publicCLIObservation{status: 50})
 	}
-	if lock := readSourceFixture(t, candidate, lockfile.FileName); fmt.Sprintf("%x", sha256.Sum256(lock)) != lockSHA {
+	if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
 		t.Fatal("published workspace does not retain the reviewed lock")
 	}
 }

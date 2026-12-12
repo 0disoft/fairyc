@@ -124,6 +124,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
+		if len(args) > 1 && args[1] == "--workspace" {
+			return runWorkspaceDoctor(ctx, sourceRoot, args[2:], stdout, stderr)
+		}
 		return runDoctor(args[1:], stdout, stderr)
 	}
 	if args[0] == "check" {

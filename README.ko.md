@@ -92,6 +92,7 @@ fairyc run
 | `fairyc new <name> --uid <uid> [--template <console\|win32>]` | 콘솔 또는 Win32 데스크톱 시작 패키지 생성 |
 | `fairyc check [--locked]` | 잠금 파일 변경 없이 구문, 타입, 빌림, 효과 검사 |
 | `fairyc lock` | 소스와 SDK 잠금 정보 갱신 |
+| `fairyc doctor --workspace --json` | 소스·SDK·도구 체인·잠금·캐시 및 오프라인 복원 상태 확인 |
 | `fairyc prepare --all` | Linux AMD64 GCC에서 개발·릴리스 잠금 정보 준비 |
 | `fairyc build [--release] [--locked]` | `build/` 아래에 네이티브 실행 파일 컴파일 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 임시 네이티브 바이너리를 빌드·실행하고 표준 입력과 종료 코드 전달 |

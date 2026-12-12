@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C workspace build receipt v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "profile", "artifact", "toolchain", "nativeSha256", "lockSha256", "sdk", "nativeInputs"],
+  "properties": {
+    "schema": {"const": "fairyc.workspace-build-receipt/v2"},
+    "target": {"enum": ["x86_64-windows-msvc", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-apple-darwin"]},
+    "profile": {"enum": ["development", "release"]},
+    "artifact": {"$ref": "#/$defs/file"},
+    "nativeSha256": {"type":"string","pattern":"^([a-f0-9]{64})?$"},
+    "lockSha256": {"$ref": "#/$defs/sha256"},
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"enum": ["msvc", "gcc", "clang"]},
+        "version": {"type": "string", "minLength": 1},
+        "libc": {"type": "string", "minLength": 1}
+      }
+    },
+    "sdk": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["identity", "version", "runtimeAbi", "sourceDigest"],
+      "properties": {
+        "identity": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "runtimeAbi": {"type": "string", "minLength": 1},
+        "sourceDigest": {"type": "string", "pattern": "^fysrc1-sha256-[a-f0-9]{64}$"}
+      }
+    },
+    "nativeInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "files"],
+      "properties": {
+        "scope": {"enum": ["declared", "verified-local"]},
+        "files": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/file"}}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

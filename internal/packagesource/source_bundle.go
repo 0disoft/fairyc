@@ -35,6 +35,10 @@ type lockedSourceBundle struct {
 }
 
 func readLockedSourceBundle(root *os.Root) (lockedSourceBundle, error) {
+	return readBundleInputs(root, lockfile.Parse)
+}
+
+func readBundleInputs(root *os.Root, parse func([]byte) (lockfile.Document, error)) (lockedSourceBundle, error) {
 	planBytes, err := readRegular(root, FileName, MaxPlanBytes)
 	if err != nil {
 		return lockedSourceBundle{}, err
@@ -54,7 +58,7 @@ func readLockedSourceBundle(root *os.Root) (lockedSourceBundle, error) {
 	if err := Bind(plan, manifest); err != nil {
 		return lockedSourceBundle{}, err
 	}
-	lock, lockBytes, err := readFetchLockBytes(root, manifest)
+	lock, lockBytes, err := readSourceLock(root, manifest, parse)
 	if err != nil {
 		return lockedSourceBundle{}, err
 	}
@@ -142,13 +146,22 @@ func ImportSourceBundle(ctx context.Context, root *os.Root, filename string) (co
 // ImportSourceBundleBytes applies the same locked cache admission to a source
 // bundle carried inside a review ZIP, without staging the nested ZIP as a file.
 func ImportSourceBundleBytes(ctx context.Context, root *os.Root, data []byte) (int, error) {
+	return importBundleBytes(ctx, root, data, lockfile.Parse)
+}
+
+// ImportReviewedSources accepts historical source evidence only in a private replay stage.
+func ImportReviewedSources(ctx context.Context, root *os.Root, data []byte) (int, error) {
+	return importBundleBytes(ctx, root, data, lockfile.ParseReview)
+}
+
+func importBundleBytes(ctx context.Context, root *os.Root, data []byte, parse func([]byte) (lockfile.Document, error)) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	if len(data) > MaxSourceBundleBytes {
 		return 0, fmt.Errorf("source bundle ZIP byte bound")
 	}
-	inputs, err := readLockedSourceBundle(root)
+	inputs, err := readBundleInputs(root, parse)
 	if err != nil {
 		return 0, err
 	}

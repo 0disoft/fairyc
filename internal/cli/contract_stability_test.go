@@ -53,6 +53,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc explain <diagnostic-code>",
 		"fairyc targets",
 		"fairyc doctor",
+		"fairyc doctor --workspace [--json]",
 		"fairyc experimental parse <file.fy>",
 	} {
 		if !strings.Contains(usage, command) {

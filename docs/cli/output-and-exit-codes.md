@@ -3,6 +3,19 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Workspace health
+
+`doctor --workspace --json` writes [fairyc.doctor-workspace/v1](../../spec/cli/doctor-workspace-v1.schema.json)
+even when inspection detects errors. Exit 7 indicates workspace, lock, offline
+source or receipt errors. Exit 6 indicates toolchain failure alone. Missing
+locks on ordinary source projects and absent caches are informational.
+`sourceSha256` hashes the canonical source lock without native profiles.
+`nativeKeys` lists recorded keys, without proving that the current compiler
+would reproduce them. Cache status describes the directory, never a cache hit.
+`local_match_untrusted` compares local files to a local receipt without a trusted
+digest. Use `review-bundle verify-build` with a separately trusted receipt
+digest to establish the review relationship.
+
 ## Workspace preparation
 
 Success (0) prints the status, source state and one line per requested key.

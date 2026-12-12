@@ -1,5 +1,14 @@
 # Command Contract
 
+## Workspace diagnosis
+
+`fairyc doctor --workspace [--json]` inspects the current source graph, SDK,
+host compiler, source lock, native profile keys, check-cache directory,
+offline source availability and local review receipt. It does not compile,
+install packages, fetch from the network or update files. Use
+`prepare --all --dry-run` to compare native inputs with a real toolchain probe.
+See [workspace health](output-and-exit-codes.md#workspace-health).
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable
@@ -487,8 +496,11 @@ Replay with `--workspace <build/directory> --build` builds the locked candidate
 in the offline staging directory for the current host with the development
 profile. Replay publishes the workspace, executable and
 `build/review-build.json` together and prints the exact bytes of the receipt.
-The `fairyc.registry-review-build/v1` receipt links the review ZIP, source plans
-and lockfiles to the existing workspace build receipt.
+On Linux AMD64 GCC the [v2 receipt](../../spec/cli/stable-registry-review-build-v2.schema.json)
+records the exact source-only lock, native dependency digest and executable
+digest independently. The reviewed lock never acquires host profiles.
+See [reviewed builds](../adr/0586-reviewed-build-evidence.md) for v1 replay
+and migration. Standalone locked builds still require a matching native lock.
 
 `fairyc review-bundle verify-build <review.zip> <receipt-sha256> --workspace <directory>`
 verifies a copy of the published workspace against the received ZIP and a
@@ -496,7 +508,7 @@ trusted digest of the receipt. It needs the pinned SDK when the lock names one.
 It verifies the locked sources, reviewed native input files and executable
 offline without invoking a compiler. Success prints the target, executable
 path and digest. Verification failures use exit code 7 with empty stdout.
-[Review build receipt schema](../../spec/cli/stable-registry-review-build-v1.schema.json)
+[Historical v1 receipt schema](../../spec/cli/stable-registry-review-build-v1.schema.json)
 
 Use the offline handoff when the recipient does not have the reviewed workspace.
 

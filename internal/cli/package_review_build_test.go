@@ -40,6 +40,24 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 			receipt.Build.Schema != workspaceBuildReceiptSchema || receipt.Build.LockSHA256 != evidence.Review.Lock.AfterSHA256 {
 			t.Fatalf("unexpected connection between review and build: %+v", receipt)
 		}
+		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.NativeSHA256 == receipt.Build.Artifact.SHA256 || receipt.Build.NativeSHA256 == receipt.Build.LockSHA256 {
+			t.Fatal("missing independent native digest")
+		}
+		doc, raw, err := lockfile.Read(filepath.Join(workspace, lockfile.FileName))
+		if err != nil || doc.Native != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != receipt.Build.LockSHA256 {
+			t.Fatalf("reviewed lock changed: %v", err)
+		}
+		health := runAt(workspace, "doctor", "--workspace", "--json")
+		var report workspaceHealth
+		if health.status != 0 || json.Unmarshal([]byte(health.stdout), &report) != nil || report.Review != "local_match_untrusted" || report.SourceSHA256 != receipt.Build.LockSHA256 {
+			t.Fatalf("review health: %+v", health)
+		}
+		bad := receipt
+		bad.Build.NativeSHA256 = ""
+		invalid := append(preparationJSON(t, bad), '\n')
+		if _, err := decodeReviewedBuildReceipt(invalid, fmt.Sprintf("%x", sha256.Sum256(invalid))); err == nil {
+			t.Fatal("missing native digest accepted")
+		}
 		recipient := t.TempDir()
 		copyRoot := filepath.Join(recipient, "reviewed")
 		if err := os.CopyFS(copyRoot, os.DirFS(workspace)); err != nil {

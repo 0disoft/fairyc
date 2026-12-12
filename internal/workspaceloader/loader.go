@@ -184,16 +184,29 @@ func loadWorkspaceOverlaysContext(ctx context.Context, root string, vectorCandid
 }
 
 func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error)) (result Workspace, err error) {
-	return loadVersionedInputs(ctx, root, vectorCandidate, overlays, reuse, readPin, false)
+	return loadVersionedInputs(ctx, root, vectorCandidate, overlays, reuse, readPin, currentInputs)
 }
 
 // LoadMigration projects only language 20 manifests into the current graph.
 // Ordinary loading still rejects every earlier language.
 func LoadMigration(root string) (Workspace, error) {
-	return loadVersionedInputs(context.Background(), root, false, nil, nil, nil, true)
+	return loadVersionedInputs(context.Background(), root, false, nil, nil, nil, migrationInputs)
 }
 
-func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error), migrate bool) (result Workspace, err error) {
+type inputMode uint8
+
+const (
+	currentInputs inputMode = iota
+	migrationInputs
+	archivedInputs
+)
+
+// LoadArchivedReview is restricted to checking source identities in language 20 review bundles.
+func LoadArchivedReview(ctx context.Context, root string, readPin func() (*sdkstdlib.Pin, error)) (Workspace, error) {
+	return loadVersionedInputs(ctx, root, false, nil, nil, readPin, archivedInputs)
+}
+
+func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error), mode inputMode) (result Workspace, err error) {
 	if err := ctx.Err(); err != nil {
 		return Workspace{}, err
 	}
@@ -263,7 +276,7 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 		if err != nil {
 			return Workspace{}, &LoadError{Reason: ReasonSourceRoot, Path: packagePath + "/" + manifest.Package.Source, Cause: err, Detail: err.Error()}
 		}
-		if migrate && manifest.Package.Language == "fairyc-language/20" {
+		if mode == migrationInputs && manifest.Package.Language == "fairyc-language/20" {
 			manifest.Package.Language = sdkstdlib.LanguageRevision
 		}
 		loaded, err := loadPackageOverlays(packagePath, directory, sourceRoot, manifest, &budget, overlays)
@@ -274,7 +287,11 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 		pathIndexes[packagePath] = len(packages)
 		packages = append(packages, loaded)
 	}
-	if err := validateDependencyDeclarations(packages, pathIndexes); err != nil {
+	language := sdkstdlib.LanguageRevision
+	if mode == archivedInputs {
+		language = "fairyc-language/20"
+	}
+	if err := validateDeclarationsForLanguage(packages, pathIndexes, language); err != nil {
 		return Workspace{}, err
 	}
 	var pin *sdkstdlib.Pin
@@ -539,9 +556,13 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 }
 
 func validateDependencyDeclarations(packages []Package, pathIndexes map[string]int) error {
+	return validateDeclarationsForLanguage(packages, pathIndexes, sdkstdlib.LanguageRevision)
+}
+
+func validateDeclarationsForLanguage(packages []Package, pathIndexes map[string]int, language string) error {
 	rootLanguage := packages[0].Manifest.Package.Language
-	if rootLanguage != sdkstdlib.LanguageRevision {
-		detail := fmt.Sprintf("got %q, compiler requires %q", rootLanguage, sdkstdlib.LanguageRevision)
+	if rootLanguage != language {
+		detail := fmt.Sprintf("got %q, compiler requires %q", rootLanguage, language)
 		if rootLanguage == "fairyc-language/20" {
 			detail += ", run fairyc migrate --plan"
 		}

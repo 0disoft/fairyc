@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C registry review build receipt v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "bundleSchema", "bundleSha256", "baselineSourcePlanSha256",
+    "candidateSourcePlanSha256", "baselineLockSha256", "build"
+  ],
+  "properties": {
+    "schema": {"const": "fairyc.registry-review-build/v2"},
+    "bundleSchema": {
+      "enum": [
+        "fairyc.registry-review-bundle/v1",
+        "fairyc.registry-review-bundle/v2",
+        "fairyc.registry-review-bundle/v3"
+      ]
+    },
+    "bundleSha256": {"$ref": "#/$defs/sha256"},
+    "baselineSourcePlanSha256": {"$ref": "#/$defs/sha256"},
+    "candidateSourcePlanSha256": {"$ref": "#/$defs/sha256"},
+    "baselineLockSha256": {"$ref": "#/$defs/sha256"},
+    "build": {
+      "allOf": [
+        {"$ref": "stable-workspace-build-receipt-v2.schema.json"},
+        {"properties": {
+          "profile": {"const": "development"},
+          "target": {"const": "x86_64-linux-gnu"},
+          "toolchain": {"properties": {"name": {"const": "gcc"}}},
+          "nativeSha256": {"$ref": "#/$defs/sha256"}
+        }}
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  }
+}

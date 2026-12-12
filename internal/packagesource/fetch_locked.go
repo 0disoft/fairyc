@@ -20,11 +20,15 @@ func readFetchLock(root *os.Root, manifest projectmanifest.Manifest) (lockfile.D
 }
 
 func readFetchLockBytes(root *os.Root, manifest projectmanifest.Manifest) (lockfile.Document, []byte, error) {
+	return readSourceLock(root, manifest, lockfile.Parse)
+}
+
+func readSourceLock(root *os.Root, manifest projectmanifest.Manifest, parse func([]byte) (lockfile.Document, error)) (lockfile.Document, []byte, error) {
 	data, err := readRegular(root, lockfile.FileName, lockfile.MaxBytes)
 	if err != nil {
 		return lockfile.Document{}, nil, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
 	}
-	lock, err := lockfile.Parse(data)
+	lock, err := parse(data)
 	if err != nil {
 		return lockfile.Document{}, nil, fmt.Errorf("locked fetch requires a valid %s: %w", lockfile.FileName, err)
 	}

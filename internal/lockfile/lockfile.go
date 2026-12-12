@@ -59,6 +59,15 @@ type DependencyRecord struct {
 
 // FromWorkspace projects a validated workspace into a host-path-free lock document.
 func FromWorkspace(workspace workspaceloader.Workspace) (Document, error) {
+	return projectWorkspace(workspace, false)
+}
+
+// FromReviewWorkspace reproduces a historical lock only for archived review evidence.
+func FromReviewWorkspace(workspace workspaceloader.Workspace) (Document, error) {
+	return projectWorkspace(workspace, len(workspace.Packages) > 0 && workspace.Packages[0].Manifest.Package.Language == "fairyc-language/20")
+}
+
+func projectWorkspace(workspace workspaceloader.Workspace, historical bool) (Document, error) {
 	if len(workspace.Graph.Nodes) != len(workspace.Instances) {
 		return Document{}, fmt.Errorf("workspace graph and instance map differ")
 	}
@@ -111,14 +120,25 @@ func FromWorkspace(workspace workspaceloader.Workspace) (Document, error) {
 		document.Dependencies = append(document.Dependencies, DependencyRecord{Owner: ids[edge.Owner], Binding: edge.Binding, Target: ids[edge.Target]})
 	}
 	slices.SortFunc(document.Dependencies, compareDependencies)
-	if err := Validate(document); err != nil {
+	if historical {
+		document.Schema = "fairyc.lock/v1"
+	}
+	if err := validate(document, historical); err != nil {
 		return Document{}, err
 	}
 	return document, nil
 }
 
 func Marshal(document Document) ([]byte, error) {
-	if err := Validate(document); err != nil {
+	return marshal(document, false)
+}
+
+func MarshalReview(document Document) ([]byte, error) {
+	return marshal(document, document.Schema == "fairyc.lock/v1")
+}
+
+func marshal(document Document, historical bool) ([]byte, error) {
+	if err := validate(document, historical); err != nil {
 		return nil, err
 	}
 	encoded, err := json.MarshalIndent(document, "", "  ")
@@ -129,6 +149,15 @@ func Marshal(document Document) ([]byte, error) {
 }
 
 func Parse(contents []byte) (Document, error) {
+	return parse(contents, false)
+}
+
+// ParseReview also accepts language 20 evidence. It must not select an SDK for ordinary builds.
+func ParseReview(contents []byte) (Document, error) {
+	return parse(contents, true)
+}
+
+func parse(contents []byte, review bool) (Document, error) {
 	if len(contents) > MaxBytes {
 		return Document{}, fmt.Errorf("lockfile exceeds %d bytes", MaxBytes)
 	}
@@ -146,7 +175,7 @@ func Parse(contents []byte) (Document, error) {
 	if len(bytes.TrimLeft(contents[decoder.InputOffset():], " \t\r\n")) != 0 {
 		return Document{}, fmt.Errorf("decode lockfile: trailing JSON value")
 	}
-	if err := Validate(document); err != nil {
+	if err := validate(document, review && document.Schema == "fairyc.lock/v1"); err != nil {
 		return Document{}, err
 	}
 	return document, nil
@@ -172,7 +201,8 @@ func (document Document) SDKPin() (*sdkstdlib.Pin, error) {
 	return nil, nil
 }
 
-func Validate(document Document) error {
+func Validate(document Document) error { return validate(document, false) }
+func validate(document Document, historical bool) error {
 	for key, value := range document.Native {
 		switch key {
 		case "x86_64-linux-gnu/development", "x86_64-linux-gnu/release", "x86_64-linux-gnu/debug", "x86_64-linux-gnu/development-run", "x86_64-linux-gnu/release-run":
@@ -183,10 +213,16 @@ func Validate(document Document) error {
 			return fmt.Errorf("invalid native lock digest")
 		}
 	}
-	if document.Schema == "fairyc.lock/v1" && document.Language == "fairyc-language/20" {
+	schema, language := SchemaVersion, sdkstdlib.LanguageRevision
+	if historical {
+		schema, language = "fairyc.lock/v1", "fairyc-language/20"
+		if document.Native != nil {
+			return fmt.Errorf("historical lock cannot contain native profiles")
+		}
+	} else if document.Schema == "fairyc.lock/v1" && document.Language == "fairyc-language/20" {
 		return fmt.Errorf("invalid lockfile header: language 20 requires migration, run fairyc migrate --plan")
 	}
-	if document.Schema != SchemaVersion || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language != sdkstdlib.LanguageRevision {
+	if document.Schema != schema || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language != language {
 		return fmt.Errorf("invalid lockfile header")
 	}
 	if document.Dependencies == nil {
@@ -235,7 +271,7 @@ func Validate(document Document) error {
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||
 				record.PackageUID != sdkstdlib.PackageUID || !projectmanifest.ValidExactVersion(record.Version) ||
 				record.SDKIdentity != sdkstdlib.SDKIdentity || record.RuntimeABI != sdkstdlib.RuntimeABI ||
-				record.Version != sdkstdlib.Version || len(record.Features) != 0 ||
+				(!historical && record.Version != sdkstdlib.Version) || len(record.Features) != 0 ||
 				record.SourceIdentity != sdkstdlib.SourceIdentity(record.SDKIdentity, record.RuntimeABI, digest) {
 				return fmt.Errorf("lock package %q has contradictory SDK source origin", record.ID)
 			}

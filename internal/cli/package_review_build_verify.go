@@ -16,6 +16,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/durablefile"
+	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -93,12 +94,31 @@ func decodeReviewedBuildReceipt(data []byte, expectedReceiptSHA256 string) (regi
 	if err := json.Unmarshal(data, &receipt); err != nil {
 		return registryReviewBuildReceipt{}, fmt.Errorf("decode reviewed build receipt: %w", err)
 	}
-	canonical, err := json.Marshal(receipt)
+	var canonical []byte
+	var err error
+	switch {
+	case receipt.Schema == registryReviewBuildSchema && receipt.Build.Schema == workspaceBuildReceiptSchema:
+		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.Target != string(target.X8664LinuxGNU) || receipt.Build.Toolchain.Name != "gcc" {
+			return registryReviewBuildReceipt{}, fmt.Errorf("invalid reviewed native evidence")
+		}
+		canonical, err = json.Marshal(receipt)
+	case receipt.Schema == legacyReviewBuildSchema && receipt.Build.Schema == workspaceBuildReceiptSchema:
+		canonical, err = json.Marshal(receipt)
+	case receipt.Schema == legacyReviewBuildSchema && receipt.Build.Schema == "fairyc.workspace-build-receipt/v1":
+		// V1 predates nativeSha256. Preserve its exact field order and byte checks.
+		type historicalBuild struct {
+			workspaceBuildReceipt
+			OmitNative *string `json:"nativeSha256,omitempty"`
+		}
+		canonical, err = json.Marshal(struct {
+			registryReviewBuildReceipt
+			Original historicalBuild `json:"build"`
+		}{receipt, historicalBuild{workspaceBuildReceipt: receipt.Build}})
+	default:
+		return registryReviewBuildReceipt{}, fmt.Errorf("unsupported reviewed build receipt schema")
+	}
 	if err != nil || !bytes.Equal(data, append(canonical, '\n')) {
 		return registryReviewBuildReceipt{}, fmt.Errorf("reviewed build receipt is not canonical JSON")
-	}
-	if receipt.Schema != registryReviewBuildSchema || receipt.Build.Schema != workspaceBuildReceiptSchema {
-		return registryReviewBuildReceipt{}, fmt.Errorf("unsupported reviewed build receipt schema")
 	}
 	return receipt, nil
 }
@@ -165,13 +185,19 @@ func (proof reviewedBuildProof) verifyFiles(ctx context.Context, workspace *os.R
 	if err != nil {
 		return err
 	}
-	var loadedDigest [sha256.Size]byte
-	candidate, _, err := loadWorkspaceWithLockDigest(workspace.Name(), true, &loadedDigest)
+	raw, err := readPackageReview(workspace, lockfile.FileName, lockfile.MaxBytes)
+	if err != nil {
+		return err
+	}
+	if sha256.Sum256(raw) != digest {
+		return fmt.Errorf("candidate lock changed during verification")
+	}
+	candidate, doc, err := loadReviewWorkspace(ctx, workspace.Name(), raw, receipt.Schema == legacyReviewBuildSchema)
 	if err != nil {
 		return fmt.Errorf("candidate sources or SDK do not match the lock: %w", err)
 	}
-	if digest != loadedDigest {
-		return fmt.Errorf("candidate lock changed during verification")
+	if receipt.Schema == registryReviewBuildSchema && doc.Native != nil {
+		return fmt.Errorf("reviewed source lock contains host native evidence")
 	}
 	if err := checkReviewedBuildCandidate(ctx, candidate, digest, receipt); err != nil {
 		return err

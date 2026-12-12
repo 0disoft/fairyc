@@ -71,27 +71,33 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 		return packageFailure(stderr, fmt.Errorf("registry update review: %w", err))
 	}
-	var lockHash [sha256.Size]byte
-	workspace, _, err := loadWorkspaceWithLockDigest(sourceRoot, true, &lockHash)
-	if err != nil {
-		return fail(err)
-	}
 	originalLock, err := readPackageReview(original, lockfile.FileName, lockfile.MaxBytes)
 	if err != nil {
 		return fail(err)
 	}
-	if sha256.Sum256(originalLock) != lockHash {
-		return fail(fmt.Errorf("%s changed during review preparation", lockfile.FileName))
-	}
-	if transfer != nil && transfer.replay != nil {
-		if transfer.replay.SourcePlanSHA256 != fmt.Sprintf("%x", sha256.Sum256(plan)) ||
-			transfer.replay.Review.Lock.BeforeSHA256 != fmt.Sprintf("%x", lockHash) {
-			return fail(fmt.Errorf("review bundle baseline differs from the local source plan or lock"))
-		}
-	}
-	currentLock, err := lockfile.Parse(originalLock)
+	lockHash := sha256.Sum256(originalLock)
+	replay := transfer != nil && transfer.replay != nil
+	workspace, currentLock, err := loadReviewWorkspace(ctx, sourceRoot, originalLock, replay)
 	if err != nil {
 		return fail(err)
+	}
+	historical := currentLock.Schema != lockfile.SchemaVersion
+	if historical && (transfer.build || transfer.verifyNative || effectMode != "") {
+		return fail(fmt.Errorf("migrate archived sources before requesting a new native build or effect review"))
+	}
+	// Preserve the physical digest for the end-of-review race check. Bind
+	// portable reviews to the source graph, retaining pre-v2 exact matches.
+	baselineDigest := fmt.Sprintf("%x", lockHash)
+	if transfer != nil && currentLock.Native != nil && (!replay || transfer.replay.Review.Lock.BeforeSHA256 != baselineDigest) {
+		currentLock.Native = nil
+		originalLock, err = lockfile.Marshal(currentLock)
+		if err != nil {
+			return fail(err)
+		}
+		baselineDigest = fmt.Sprintf("%x", sha256.Sum256(originalLock))
+	}
+	if replay && (transfer.replay.SourcePlanSHA256 != fmt.Sprintf("%x", sha256.Sum256(plan)) || transfer.replay.Review.Lock.BeforeSHA256 != baselineDigest) {
+		return fail(fmt.Errorf("review bundle baseline differs from the local source plan or lock"))
 	}
 	rootPackage, found := workspace.Package(".")
 	if !found {
@@ -189,26 +195,38 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 	if err := stageRegistryReviewNativeInputs(ctx, stage, native, proposal.Resolution.SourcePlan); err != nil {
 		return fail(err)
 	}
-	candidate, err := workspaceloader.LoadWithSDKPin(stage.Name(), currentLock.SDKPin)
+	var candidate workspaceloader.Workspace
+	if historical {
+		candidate, err = workspaceloader.LoadArchivedReview(ctx, stage.Name(), currentLock.SDKPin)
+	} else {
+		candidate, err = workspaceloader.LoadWithSDKPin(stage.Name(), currentLock.SDKPin)
+	}
 	if err != nil {
 		return fail(err)
 	}
-	candidateLock, err := lockfile.FromWorkspace(candidate)
+	candidateLock, err := lockfile.FromReviewWorkspace(candidate)
 	if err != nil {
 		return fail(err)
 	}
-	newLock, err := lockfile.Marshal(candidateLock)
+	newLock, err := lockfile.MarshalReview(candidateLock)
 	if err != nil {
 		return fail(err)
 	}
 	if err := stage.WriteFile(lockfile.FileName, newLock, 0600); err != nil {
 		return fail(err)
 	}
-	if err := lockfile.MatchesWorkspace(candidateLock, candidate); err != nil {
-		return fail(err)
+
+	// Validate archived identities against their pinned SDK above. Analyze a
+	// migration view with today's ownership rules, never compile the legacy SDK.
+	checked := candidate
+	if historical {
+		checked, err = workspaceloader.LoadMigration(stage.Name())
+		if err != nil {
+			return fail(err)
+		}
 	}
 	var check bytes.Buffer
-	if code := checkLoadedWorkspace(candidate, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
+	if code := checkLoadedWorkspace(checked, "verified", workspaceCheckOptions{stable: true}, &check, stderr); code != ExitSuccess {
 		return code
 	}
 	var effects *registryEffectDelta
@@ -223,11 +241,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 	}
 	if transfer != nil && transfer.verifyNative && !transfer.build {
-		options, err := stableNativeTargetOptions(ctx, stableNativeOptions{locked: true, verifyNative: true})
-		if err != nil {
-			return fail(err)
-		}
-		if _, code := compileWorkspace(stage.Name(), options, workspaceCompilePolicy{stableDiagnostics: true}, stderr); code != ExitSuccess {
+		if _, code := compileReviewStage(ctx, stage, candidate, true, stderr); code != ExitSuccess {
 			return code
 		}
 	}
@@ -256,7 +270,7 @@ func runRegistryUpdateReview(sourceRoot string, original *os.Root, requests, pla
 		}
 	}
 	lock := registryReviewLock{
-		BeforeSHA256: fmt.Sprintf("%x", lockHash), AfterSHA256: fmt.Sprintf("%x", sha256.Sum256(newLock)),
+		BeforeSHA256: baselineDigest, AfterSHA256: fmt.Sprintf("%x", sha256.Sum256(newLock)),
 		Before: originalLock, After: newLock,
 	}
 	checkSummary := strings.TrimSuffix(check.String(), "\n")
@@ -462,4 +476,38 @@ func visitLocalReviewPackages(ctx context.Context, original *os.Root, workspace 
 		}
 	}
 	return nil
+}
+
+// Archived language 20 inputs are scoped to offline reproduction. Normal
+// workspace commands continue to require a current lock and language.
+func loadReviewWorkspace(ctx context.Context, root string, raw []byte, allowArchive bool) (workspaceloader.Workspace, lockfile.Document, error) {
+	var w workspaceloader.Workspace
+	parse := lockfile.Parse
+	if allowArchive {
+		parse = lockfile.ParseReview
+	}
+	doc, err := parse(raw)
+	if err != nil {
+		return w, doc, err
+	}
+	if doc.Schema == lockfile.SchemaVersion {
+		w, err = workspaceloader.LoadWithSDKPin(root, doc.SDKPin)
+		if err == nil {
+			err = lockfile.MatchesWorkspace(doc, w)
+		}
+		return w, doc, err
+	}
+	w, err = workspaceloader.LoadArchivedReview(ctx, root, doc.SDKPin)
+	if err != nil {
+		return w, doc, err
+	}
+	expected, err := lockfile.FromReviewWorkspace(w)
+	if err != nil {
+		return w, doc, err
+	}
+	encoded, err := lockfile.MarshalReview(expected)
+	if err == nil && !bytes.Equal(encoded, raw) {
+		err = fmt.Errorf("archived lock does not match the reviewed workspace")
+	}
+	return w, doc, err
 }

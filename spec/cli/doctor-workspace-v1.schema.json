@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C workspace health v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "sdk",
+    "packages",
+    "lock",
+    "compiler",
+    "compilerVersion",
+    "target",
+    "nativeKeys",
+    "checkCache",
+    "offline",
+    "review",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.doctor-workspace/v1"
+    },
+    "source": {
+      "enum": [
+        "loaded",
+        "unavailable"
+      ]
+    },
+    "sdk": {
+      "type": "string"
+    },
+    "packages": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lock": {
+      "enum": [
+        "missing",
+        "invalid",
+        "unverified",
+        "matched",
+        "stale"
+      ]
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "compiler": {
+      "type": "string"
+    },
+    "compilerVersion": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "nativeKeys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "checkCache": {
+      "enum": [
+        "unknown",
+        "absent",
+        "blocked",
+        "source_overlap",
+        "present"
+      ]
+    },
+    "offline": {
+      "enum": [
+        "not_configured",
+        "unavailable",
+        "restore_needed",
+        "ready"
+      ]
+    },
+    "review": {
+      "enum": [
+        "absent",
+        "inconsistent",
+        "local_match_untrusted"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
