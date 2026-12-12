@@ -39,7 +39,7 @@ def bundle():
                 entry=zipfile.ZipInfo(name,date_time=(1980,1,1,0,0,0)); entry.create_system=3
                 entry.external_attr=0o100644<<16; entry.compress_type=zipfile.ZIP_DEFLATED
                 package.writestr(entry,data,compresslevel=9)
-    receipt=dict(version='0.1.0',language='fairyc-language/20',bundleSha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+    receipt=dict(version='0.1.0',language='fairyc-language/21',bundleSha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
         inputs={p.relative_to(ROOT).as_posix():hashlib.sha256(normalized(p)).hexdigest() for p in sorted(set(inputs))})
     (OUTPUT/'win32.inputs.json').write_text(json.dumps(receipt,indent=2,ensure_ascii=False)+'\n',encoding='utf-8',newline='\n')
     return dict(ok=True,archive=str(archive),bytes=archive.stat().st_size,sourceInputs=len(receipt['inputs']))

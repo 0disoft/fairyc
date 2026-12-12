@@ -5,6 +5,7 @@ import std::bytes as bytes;
 @link_name("retention_probe_mode") unsafe extern C fn void mode(u32 value);
 @link_name("retention_probe_mask") unsafe extern C fn u32 mask();
 @link_name("retention_probe_counts") unsafe extern C fn u32 counts();
+@ffi_unchecked
 @link_name("retention_probe_name") unsafe extern C fn void native_name(ptr mut u8 data,u32 index);
 @effects(filesystem) fn rooted::Directory opened() { return switch(rooted::open(b"/work")) { case .ok(p): { p } case .err(_): { assert(false);return opened(); } }; }
 fn bytes::Buffer name(u32 index) {

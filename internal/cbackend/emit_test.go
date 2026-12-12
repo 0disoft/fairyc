@@ -319,7 +319,7 @@ func TestEmitCStringLiteralDataAddressForForeignCall(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy")
-unsafe extern C fn u32 is_fairy(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy(ptr u8 value) ;
 fn i32 main() {
     return if (unsafe { is_fairy(c"fairy" as ptr u8) } == 1) { 42 } else { 1 };
 }
@@ -518,7 +518,7 @@ fn i32 main() {
 func TestEmitMutableFixedArrayByteViewDataAddress(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
-unsafe extern C fn u32 fill(ptr mut u8 data, usize length) ;
+@ffi_unchecked unsafe extern C fn u32 fill(ptr mut u8 data, usize length) ;
 fn u32 fill_safe(ref mut u8[] bytes) {
     return unsafe { fill(bytes as ptr mut u8, bytes.len) };
 }
@@ -1035,7 +1035,7 @@ func TestEmitByteStringLiteralDataAddressForForeignCall(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy_bytes")
-unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
 fn i32 main() {
     let ref u8[] bytes = b"fairy";
     return if (unsafe { is_fairy_bytes(bytes as ptr u8) } == 1) { 42 } else { 1 };
@@ -1265,7 +1265,7 @@ func TestEmitExactCScalarPointerTransport(t *testing.T) {
 	for _, cScalar := range hir.CScalarTypes() {
 		typeRef := cScalar.String()
 		t.Run(typeRef, func(t *testing.T) {
-			program := lowerSource(t, "module main;\nunsafe extern C fn i32 consume_pointer(ptr "+typeRef+" value);\nfn i32 main() { return unsafe { consume_pointer(null) }; }\n")
+			program := lowerSource(t, "module main;\n@ffi_unchecked unsafe extern C fn i32 consume_pointer(ptr "+typeRef+" value);\nfn i32 main() { return unsafe { consume_pointer(null) }; }\n")
 			unit, err := cbackend.Emit(program, "main::main", cbackend.Stage0Profile())
 			if err != nil {
 				t.Fatal(err)
@@ -1279,7 +1279,7 @@ func TestEmitExactCScalarPointerTransport(t *testing.T) {
 
 func TestEmitRawPointerAndTargetScalarForeignCall(t *testing.T) {
 	t.Parallel()
-	program := lowerSource(t, "module main;\nunsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n")
+	program := lowerSource(t, "module main;\n@ffi_unchecked unsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n")
 	unit, err := cbackend.Emit(program, "main::main", cbackend.Stage0Profile())
 	if err != nil {
 		t.Fatalf("Emit() error = %v", err)
@@ -1298,7 +1298,7 @@ func TestEmitRawPointerAndTargetScalarForeignCall(t *testing.T) {
 func TestEmitMutableVoidPointerOutputSlot(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
-unsafe extern C fn u32 fill(ptr mut ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 fill(ptr mut ptr mut void output) ;
 fn i32 main() {
     var ptr mut void output = null;
     return if (unsafe { fill(ref mut output as ptr mut ptr mut void) } == 0) { 42 } else { 1 };
@@ -1326,7 +1326,7 @@ func TestEmitOpaqueAddressOfMutableLocal(t *testing.T) {
 	program := lowerSource(t, `module main;
 @repr(C)
 struct Packet { u32 code; }
-unsafe extern C fn u32 sink(ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut void output) ;
 fn i32 main() {
     var Packet output = Packet { .code = 0 };
     return if (unsafe { sink(ref mut output as ptr mut void) } == 0) { 42 } else { 1 };
@@ -1351,7 +1351,7 @@ fn i32 main() {
 func TestEmitCStrParameterDataAddress(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
-unsafe extern C fn u32 inspect_raw(ptr u8 path) ;
+@ffi_unchecked unsafe extern C fn u32 inspect_raw(ptr u8 path) ;
 fn u32 inspect(ref CStr path) { return unsafe { inspect_raw(path as ptr u8) }; }
 fn i32 main() { return if (inspect(c"fairy") == 0) { 42 } else { 1 }; }
 `)
@@ -1378,7 +1378,7 @@ func TestEmitResourceAndArraySafeBorrowsToOpaquePointers(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
 resource Token { u32 value; cleanup {} }
-unsafe extern C fn u32 inspect_raw(ptr mut void token, ptr mut void bytes) ;
+@ffi_unchecked unsafe extern C fn u32 inspect_raw(ptr mut void token, ptr mut void bytes) ;
 fn u32 inspect(ref mut Token token, ref mut u8[4] bytes) {
     return unsafe { inspect_raw(token as ptr mut void, bytes as ptr mut void) };
 }
@@ -1734,7 +1734,7 @@ func TestEmitReprCStructPreservesPublicTagFieldsAndLayout(t *testing.T) {
 	program := lowerSource(t, `module main;
 @repr(C)
 struct fy_std_text_view_v0 { ptr u8 data; usize length; }
-unsafe extern C fn u32 foreign_take(ptr mut fy_std_text_view_v0 output) ;
+@ffi_unchecked unsafe extern C fn u32 foreign_take(ptr mut fy_std_text_view_v0 output) ;
 fn i32 main() {
     var fy_std_text_view_v0 view = fy_std_text_view_v0 { .data = null, .length = 0 };
     return if (unsafe { foreign_take(ref mut view as ptr mut fy_std_text_view_v0) } == 0) { 0 } else { 1 };
@@ -3138,7 +3138,7 @@ func TestEmitUTF8StringLocalDataAddressForForeignCall(t *testing.T) {
 	t.Parallel()
 	program := lowerSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy_text")
-unsafe extern C fn u32 is_fairy_text(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy_text(ptr u8 value) ;
 fn i32 main() {
     let ref str text = "fairy";
     return if (unsafe { is_fairy_text(text as ptr u8) } == 1) { 42 } else { 1 };

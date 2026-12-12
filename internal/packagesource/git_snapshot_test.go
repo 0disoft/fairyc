@@ -18,7 +18,7 @@ const gitSnapshotFixtureManifest = `schema="fairyc.manifest/v1"
 uid="example.math"
 name="math"
 version="1.0.0"
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 `
 

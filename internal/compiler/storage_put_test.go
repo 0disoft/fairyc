@@ -15,9 +15,9 @@ import (
 )
 
 const storagePutSource = `module main;
-@link_name("fairyc_fixture_put_slot") unsafe extern C fn ptr mut void slot_raw();
-@link_name("fairyc_fixture_put_new") unsafe extern C fn ptr mut void new_raw();
-@link_name("fairyc_fixture_put_drop") unsafe extern C fn u32 drop_raw(ptr mut void handle);
+@link_name("fairyc_fixture_put_slot") @ffi_unchecked unsafe extern C fn ptr mut void slot_raw();
+@link_name("fairyc_fixture_put_new") @ffi_unchecked unsafe extern C fn ptr mut void new_raw();
+@link_name("fairyc_fixture_put_drop") @ffi_unchecked unsafe extern C fn u32 drop_raw(ptr mut void handle);
 @link_name("fairyc_fixture_put_consume") unsafe extern C fn i32 consume_raw();
 @link_name("fairyc_fixture_put_finished") unsafe extern C fn i32 finished();
 resource Item { ptr mut void handle; cleanup { let u32 status = unsafe { drop_raw(this.handle) }; } }

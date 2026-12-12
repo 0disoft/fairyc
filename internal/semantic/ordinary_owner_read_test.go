@@ -32,8 +32,8 @@ func TestOrdinaryOwnerReadBorrowLifetime(t *testing.T) {
 		{"array length metadata", "", "var u8[2] x=[1,2];let ref mut u8 item=ref mut x[x.len-1];discard *item;", ""},
 		{"constructor owner metadata", "resource R{ptr mut void data;usize length;cleanup{}}", "var R x=R{.data=null,.length=0};let p=unsafe{byte_slice::from_raw_parts_mut(ref mut x,x.data,x.length)};discard p;", ""},
 		{"constructor effectful read", "resource R{ptr mut void data;usize length;cleanup{}}", "var R x=R{.data=null,.length=0};let p=unsafe{byte_slice::from_raw_parts_mut(ref mut x,x.data,{discard x.length;0})};discard p;", "E2101"},
-		{"raw cast is not a safe call loan", "resource R{usize length;cleanup{}}unsafe extern C fn u32 probe(ptr mut void data,usize length);", "var R x=R{.length=0};discard unsafe{probe(ref mut x as ptr mut void,x.length)};", ""},
-		{"raw cast checks borrow creation", "resource R{usize length;cleanup{}}unsafe extern C fn u32 probe(ptr mut void data,usize length);", "var R x=R{.length=0};let ref R p=ref x;discard unsafe{probe(ref mut x as ptr mut void,x.length)};discard p;", "E2101"},
+		{"raw cast is not a safe call loan", "resource R{usize length;cleanup{}}@ffi_unchecked unsafe extern C fn u32 probe(ptr mut void data,usize length);", "var R x=R{.length=0};discard unsafe{probe(ref mut x as ptr mut void,x.length)};", ""},
+		{"raw cast checks borrow creation", "resource R{usize length;cleanup{}}@ffi_unchecked unsafe extern C fn u32 probe(ptr mut void data,usize length);", "var R x=R{.length=0};let ref R p=ref x;discard unsafe{probe(ref mut x as ptr mut void,x.length)};discard p;", "E2101"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := "module main;" + tc.declarations + "fn void f(){" + tc.body + "}"

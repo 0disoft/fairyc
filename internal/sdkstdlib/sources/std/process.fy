@@ -16,6 +16,7 @@ pub struct ProcessArgError {
 unsafe extern C fn usize process_arg_count_raw() ;
 
 @link_name("fy_std_process_arg_v0")
+@ffi_unchecked
 unsafe extern C fn raw_process_args_result process_arg_raw(usize index, ptr mut u8 data, usize capacity) ;
 
 fn Result<usize, ProcessArgError> checked_arg_result(u32 status, usize needed) {

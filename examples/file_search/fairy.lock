@@ -1,10 +1,23 @@
 {
-  "schema": "fairyc.lock/v1",
+  "schema": "fairyc.lock/v2",
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
-  "language": "fairyc-language/20",
+  "language": "fairyc-language/21",
   "root": "fypi1-sha256-45bf0caf2619de4a592edc29141d086762b146806b687d0f548e976468f49b5e",
   "packages": [
+    {
+      "id": "fypi1-sha256-1c7f404268956a8026d4266ddf1d53ce957e69925dd0bc1d889f7e593de2f34d",
+      "role": "standard-library",
+      "packageUid": "fairyc.std",
+      "sourceKind": "sdk",
+      "localPath": "",
+      "sdkIdentity": "fairyc-sdk-stdlib/0",
+      "runtimeAbi": "fairyc-runtime/0",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-8e7c9d4285c1cce2ae664364931b9e36a0d5f9b7a1f39a987e5428ff11dfeb0e",
+      "sourceDigest": "fysrc1-sha256-8e7c9d4285c1cce2ae664364931b9e36a0d5f9b7a1f39a987e5428ff11dfeb0e",
+      "version": "2.0.0",
+      "features": []
+    },
     {
       "id": "fypi1-sha256-45bf0caf2619de4a592edc29141d086762b146806b687d0f548e976468f49b5e",
       "role": "root",
@@ -17,26 +30,13 @@
       "sourceDigest": "fysrc1-sha256-9236d53b6816fe76120ab272816b667eefe3e85d0f324f4cafcf7f56dfd97ca2",
       "version": "1.0.0",
       "features": []
-    },
-    {
-      "id": "fypi1-sha256-4c7958e27aa1be5d5050ada23c51ccc4d4656dc82d8b75f38215a9ddaea386af",
-      "role": "standard-library",
-      "packageUid": "fairyc.std",
-      "sourceKind": "sdk",
-      "localPath": "",
-      "sdkIdentity": "fairyc-sdk-stdlib/0",
-      "runtimeAbi": "fairyc-runtime/0",
-      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb",
-      "sourceDigest": "fysrc1-sha256-347997e5738457c6b418309da97de16ed97f443c8e307eff1a959adaf092c5bb",
-      "version": "0.0.0-stage0.88",
-      "features": []
     }
   ],
   "dependencies": [
     {
       "owner": "fypi1-sha256-45bf0caf2619de4a592edc29141d086762b146806b687d0f548e976468f49b5e",
       "binding": "stdlib",
-      "target": "fypi1-sha256-4c7958e27aa1be5d5050ada23c51ccc4d4656dc82d8b75f38215a9ddaea386af"
+      "target": "fypi1-sha256-1c7f404268956a8026d4266ddf1d53ce957e69925dd0bc1d889f7e593de2f34d"
     }
   ]
 }

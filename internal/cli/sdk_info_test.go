@@ -34,10 +34,10 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if err := decoder.Decode(&report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "1.0.0" ||
-		report.LanguageRevision != "fairyc-language/20" || report.RuntimeABI != "fairyc-runtime/0" ||
-		report.CoreDigest != "fysrc1-sha256-8cbec996c599ae19997a5411cc0053ec3bc39012e0b88c8b65a1d5ee3cb22cf9" ||
-		report.WithVectorDigest != "fysrc1-sha256-f8aaa7779950f0460a8f2e06f4d9fbf2d92ff755cf36e4c5407f5837885a1db4" {
+	if report.Schema != "fairyc.sdk-info/v1" || report.SDKIdentity != "fairyc-sdk-stdlib/0" || report.Version != "2.0.0" ||
+		report.LanguageRevision != "fairyc-language/21" || report.RuntimeABI != "fairyc-runtime/0" ||
+		report.CoreDigest != "fysrc1-sha256-8e7c9d4285c1cce2ae664364931b9e36a0d5f9b7a1f39a987e5428ff11dfeb0e" ||
+		report.WithVectorDigest != "fysrc1-sha256-2d3f03ef321455e554f241b62c25ca123e6540b0106142845b9887f5caa2781b" {
 		t.Fatalf("SDK report identity differs: %.450s", stdout)
 	}
 	wantTargets := []sdkInfoTarget{

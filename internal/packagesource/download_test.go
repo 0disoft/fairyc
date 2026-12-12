@@ -19,7 +19,7 @@ const packageManifest = `schema="fairyc.manifest/v1"
 uid="example.math"
 name="math"
 version="1.0.0"
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 `
 
@@ -64,7 +64,7 @@ func TestRemoteSourcesHTTPSCacheAndOffline(t *testing.T) {
 	pin.URL = server.URL + "/math.zip"
 	pin.SHA256 = hash(data)
 	f := Fetcher{Client: server.Client()}
-	b, raw, hit, err := f.prepare(context.Background(), root, pin, "fairyc-language/20", false)
+	b, raw, hit, err := f.prepare(context.Background(), root, pin, "fairyc-language/21", false)
 	if err != nil || hit || len(b.files) != 3 || !bytes.Equal(raw, data) {
 		t.Fatalf("cold: hit=%v err=%v", hit, err)
 	}
@@ -72,7 +72,7 @@ func TestRemoteSourcesHTTPSCacheAndOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, offline := range []bool{false, true} {
-		if _, _, hit, err := f.prepare(context.Background(), root, pin, "fairyc-language/20", offline); err != nil || !hit {
+		if _, _, hit, err := f.prepare(context.Background(), root, pin, "fairyc-language/21", offline); err != nil || !hit {
 			t.Fatalf("warm/offline: %v %v", hit, err)
 		}
 	}
@@ -83,12 +83,12 @@ func TestRemoteSourcesHTTPSCacheAndOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, offline := range []bool{false, true} {
-		if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/20", offline); err == nil {
+		if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/21", offline); err == nil {
 			t.Fatal("corrupt cache accepted")
 		}
 	}
 	pin.SHA256 = strings.Repeat("0", 64)
-	if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/20", true); err == nil {
+	if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/21", true); err == nil {
 		t.Fatal("offline miss accepted")
 	}
 	if calls.Load() != 1 {
@@ -137,7 +137,7 @@ func TestRemoteSourcesRedirectTLSHashAndBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/20", false); err == nil {
+	if _, _, _, err := f.prepare(context.Background(), root, pin, "fairyc-language/21", false); err == nil {
 		t.Fatal("bad hash accepted")
 	}
 	if _, err := root.Lstat(CachePath); !os.IsNotExist(err) {
@@ -159,7 +159,7 @@ func TestRemoteSourcesArchiveContainment(t *testing.T) {
 		{"src/link/", "", os.ModeSymlink | 0777}, {"src/too-big", strings.Repeat("x", MaxFileBytes+1), 0644},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
-			if _, err := unpack(context.Background(), archiveBytes(t, entry), testPin(), "fairyc-language/20"); err == nil {
+			if _, err := unpack(context.Background(), archiveBytes(t, entry), testPin(), "fairyc-language/21"); err == nil {
 				t.Fatal("unsafe archive accepted")
 			}
 		})
@@ -167,21 +167,21 @@ func TestRemoteSourcesArchiveContainment(t *testing.T) {
 	data := archiveBytes(t)
 	pin := testPin()
 	pin.PackageUID = "example.other"
-	if _, err := unpack(context.Background(), data, pin, "fairyc-language/20"); err == nil {
+	if _, err := unpack(context.Background(), data, pin, "fairyc-language/21"); err == nil {
 		t.Fatal("UID mismatch accepted")
 	}
 	pin = testPin()
 	pin.Version = "2.0.0"
-	if _, err := unpack(context.Background(), data, pin, "fairyc-language/20"); err == nil {
+	if _, err := unpack(context.Background(), data, pin, "fairyc-language/21"); err == nil {
 		t.Fatal("version mismatch accepted")
 	}
 	if _, err := unpack(context.Background(), data, testPin(), "fairyc-language/999"); err == nil {
 		t.Fatal("language mismatch accepted")
 	}
-	if _, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/20", 8, MaxFiles); err == nil {
+	if _, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/21", 8, MaxFiles); err == nil {
 		t.Fatal("remaining expanded budget ignored")
 	}
-	if _, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/20", MaxTotalBytes, 1); err == nil {
+	if _, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/21", MaxTotalBytes, 1); err == nil {
 		t.Fatal("remaining file budget ignored")
 	}
 }

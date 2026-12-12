@@ -7,12 +7,13 @@ import (
 	"path/filepath"
 
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 func runSDKPin(args []string, sourceRoot string, stdout, stderr io.Writer) int {
-	if len(args) != 1 || !sdkContractVersion(args[0]) {
-		return invocationError(stderr, sdkContractVersionUsage("sdk-pin"))
+	if len(args) != 1 || args[0] != sdkstdlib.Version {
+		return invocationError(stderr, "language 21 requires SDK "+sdkstdlib.Version+"; inspect historical bundles with sdk-contract")
 	}
 	var before [sha256.Size]byte
 	workspace, _, err := loadWorkspaceWithLockDigest(sourceRoot, true, &before)
@@ -29,24 +30,13 @@ func runSDKPin(args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if code := checkLoadedWorkspace(candidate, "", workspaceCheckOptions{stable: true}, io.Discard, stderr); code != ExitSuccess {
 		return code
 	}
-	document, err := lockfile.FromWorkspace(candidate)
-	if err != nil {
-		return packageFailure(stderr, err)
+	// Language 21 accepts only the current SDK. Re-pinning must keep
+	// any host profiles recorded by an explicit native lock.
+	_, data, err := lockfile.Read(filepath.Join(candidate.Root, lockfile.FileName))
+	if err != nil || sha256.Sum256(data) != before {
+		return packageFailure(stderr, fmt.Errorf("lock changed during SDK verification"))
 	}
-	contents, err := lockfile.Marshal(document)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	path := filepath.Join(candidate.Root, lockfile.FileName)
-	changed, err := lockfile.UpdateAtomic(path, contents, &before)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	state := "unchanged"
-	if changed {
-		state = "updated"
-	}
-	if _, err := fmt.Fprintf(stdout, "SDK %s: lock %s\n", args[0], state); err != nil {
+	if _, err := fmt.Fprintf(stdout, "SDK %s: lock unchanged\n", args[0]); err != nil {
 		return outputError(stderr)
 	}
 	return ExitSuccess

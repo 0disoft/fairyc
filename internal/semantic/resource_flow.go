@@ -3,6 +3,7 @@ package semantic
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -14,6 +15,7 @@ type resourceUse uint8
 const (
 	resourceRead resourceUse = iota
 	resourceMove
+	resourceConsumePointer
 )
 
 type dropEffectRequirement struct {
@@ -56,7 +58,7 @@ func (a *analyzer) resourceFlowFunction(module *moduleScope, function *ast.Funct
 	for index := range function.Parameters {
 		parameter := &function.Parameters[index]
 		value := a.parameter[parameter]
-		if value != nil && a.isResource(value.typ) {
+		if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
 			environment[value] = resourceValueState{
 				state:       ResourceLive,
 				declaration: span(module.file.Path, parameter.NameSpan),
@@ -133,6 +135,9 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		switch {
 		case statement.Binding != nil:
 			binding := statement.Binding
+			if index+1 < len(block.Statements) && block.Statements[index+1].Binding != nil {
+				a.indexAdoption(binding, block.Statements[index+1].Binding)
+			}
 			value := a.bindingSymbols[binding]
 			mode := resourceRead
 			if value != nil && a.isResource(value.typ) {
@@ -142,7 +147,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			if !reachable {
 				continue
 			}
-			if value != nil && a.isResource(value.typ) {
+			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
 				environment[value] = resourceValueState{
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
@@ -209,7 +214,7 @@ func (a *analyzer) resourceFor(module *moduleScope, loop *ast.ForLoop, environme
 				mode = resourceMove
 			}
 			a.resourceExpression(module, binding.Expression, environment, mode)
-			if value != nil && a.isResource(value.typ) {
+			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
 				environment[value] = resourceValueState{state: ResourceLive, declaration: span(module.file.Path, binding.NameSpan)}
 				a.resourceScopes[scopeIndex][value] = struct{}{}
 			}
@@ -371,7 +376,10 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 		a.addDiagnosticRecord(Diagnostic{Code: "E1101", Primary: use, Related: related, ResourceName: value.name})
 		return
 	}
-	if state.state != ResourceLive || mode != resourceMove {
+	if rawSlot(value) && mode != resourceConsumePointer {
+		return
+	}
+	if state.state != ResourceLive || mode == resourceRead {
 		return
 	}
 	move := use
@@ -405,8 +413,26 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			a.retainResourcePending(a.expressionTypes[field.Children[0]], mode)
 		}
 	}
+	var ownership []string
+	if callee != nil && callee.ownership != "" && callee.ownership != "unchecked" {
+		ownership = strings.Split(callee.ownership, ",")
+		a.checkAdoption(module, expression, ownership)
+	}
 	for index, argument := range expression.Children[1:] {
 		mode := resourceRead
+		if index < len(ownership) && (ownership[index] == "consume" || ownership[index] == "consume_success") {
+			switch {
+			case argument.Kind == syntax.KindPath && rawSlot(a.resolved[argument]):
+				mode = resourceConsumePointer
+			case argument.Kind == syntax.KindFieldExpr && len(argument.Children) == 1 && a.resourceCleanupExempt != nil && a.resolved[argument.Children[0]] == a.resourceCleanupExempt:
+				if a.consumedFields[argument.Text] {
+					a.addUnsupported(module.file.Path, argument.Span, "multiple consuming sites for one cleanup field")
+				}
+				a.consumedFields[argument.Text] = true
+			default:
+				a.addUnsupported(module.file.Path, argument.Span, "consuming FFI requires a named raw pointer or its owner's cleanup field")
+			}
+		}
 		parameterIndex := index + parameterOffset
 		if callee != nil && callee.function != nil && parameterIndex < len(callee.function.Parameters) {
 			parameter := &callee.function.Parameters[parameterIndex]
@@ -507,6 +533,9 @@ func (a *analyzer) resourceRecord(module *moduleScope, expression *ast.Expressio
 		mode := resourceRead
 		if field, found := info.fields[fieldExpression.Text]; found && a.isResource(field.typ) {
 			mode = resourceMove
+		}
+		if a.adopted[expression] {
+			mode = resourceConsumePointer
 		}
 		if !a.resourceExpression(module, fieldExpression.Children[0], environment, mode) {
 			return false
@@ -678,7 +707,10 @@ func (a *analyzer) recordResourceStates(environment resourceEnvironment, at hir.
 	if !a.observeResourceStates {
 		return
 	}
-	for _, value := range environment {
+	for sym, value := range environment {
+		if rawSlot(sym) {
+			continue
+		}
 		fact := ResourceStateFact{
 			Binding:     value.declaration,
 			At:          at,
@@ -717,7 +749,12 @@ func (a *analyzer) isResource(value hir.Type) bool {
 
 func (a *analyzer) beginResourceEffects(caller, exempt *symbol) {
 	a.resourceCaller = caller
+	a.adoption = nil
+	a.adopted = nil
 	a.resourceCleanupExempt = exempt
+	if exempt != nil {
+		a.consumedFields = map[string]bool{}
+	}
 	a.resourceScopes = nil
 	a.resourcePending = nil
 }
@@ -754,7 +791,7 @@ func (a *analyzer) checkResourceEnvironmentEffects(environment resourceEnvironme
 func (a *analyzer) checkResourceCleanupEffects(environment resourceEnvironment, at hir.Span, only map[*symbol]struct{}, pendingScope int) {
 	values := make([]*symbol, 0, len(environment))
 	for value, state := range environment {
-		if state.state != ResourceLive || value == a.resourceCleanupExempt {
+		if state.state != ResourceLive || value == a.resourceCleanupExempt || rawSlot(value) {
 			continue
 		}
 		if only != nil {

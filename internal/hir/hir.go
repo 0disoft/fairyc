@@ -423,6 +423,7 @@ type StructField struct {
 
 // ForeignFunction is one typed raw C declaration with an exact external symbol name.
 type ForeignFunction struct {
+	Ownership         string
 	Symbol            SymbolID
 	Name              string
 	Public            bool
@@ -487,6 +488,7 @@ type ResourceField struct {
 
 // Function is one typed function body.
 type Function struct {
+	BorrowOrigin      string
 	ClosureTarget     *ClosureTarget `json:",omitempty"`
 	InlineBody        string         `json:",omitempty"`
 	Symbol            SymbolID

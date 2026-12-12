@@ -17,9 +17,13 @@ struct Snapshot{u32[8] key;usize start;usize end;}
 // borrow the entire resource, avoiding mutable resource-field projections.
 // Tables and values share one private allocation and retain offsets only.
 // Reserve runs before any view is made; every view ends before another reserve.
+@ffi_unchecked
 @link_name("fy_std_buffer_reserve_v0") unsafe extern C fn u32 reserve_raw(ptr mut void out,usize capacity);
+@ffi_unchecked
 @link_name("fy_std_buffer_append_v0") unsafe extern C fn u32 append_raw(ptr mut void out,ptr u8 data,usize size);
+@ffi_unchecked
 @link_name("fy_std_buffer_resize_zeroed_v0") unsafe extern C fn u32 resize_raw(ptr mut void out,usize size);
+@ffi_unchecked
 @link_name("fy_std_buffer_drop_v0") unsafe extern C fn u32 drop_raw(ptr mut void out);
 pub resource Evidence{ptr mut void data;usize capacity;usize alignment;usize length;usize request_size;Limits limits;v::Vec<Snapshot> snapshot;usize read_rows;usize read_size;usize read_capacity;usize write_rows;usize write_size;usize write_capacity;usize value_bytes;usize write_bytes;u32 error;
     cleanup{discard unsafe{drop_raw(ref mut this as ptr mut void)};}}

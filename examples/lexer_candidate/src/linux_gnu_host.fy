@@ -3,12 +3,18 @@ import linux_command as command;
 import std::bytes as bytes;
 import std::vec as v;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_gnu_stage_v1") unsafe extern C fn u32 stage_raw(ptr u8 path,usize size,ptr mut u32 output);
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_close_v1") unsafe extern C fn u32 close_raw(u32 file);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_gnu_write_v1") unsafe extern C fn u32 write_raw(u32 root,ptr u8 name,usize size,ptr u8 data,usize length);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_gnu_read_v1") unsafe extern C fn u32 read_raw(u32 root,ptr u8 name,usize size,ptr mut u8 data,usize capacity,ptr mut usize length);
+@ffi_unchecked
 @effects(filesystem,environment) @link_name("fairyc_private_linux_gnu_find_v1") unsafe extern C fn u32 find_raw(ptr u8 name,usize size,ptr mut u8 output,usize capacity,ptr mut usize length);
+@ffi_unchecked
 @effects(filesystem,environment,console,clock) @link_name("fairyc_private_linux_gnu_run_v1") unsafe extern C fn u32 run_raw(ptr u8 argv,usize size,usize count,ptr u8 cwd,usize cwd_size,u32 timeout_ms,ptr mut u8 output,ptr mut usize output_length,ptr mut u8 error,ptr mut usize error_length,ptr mut u32 kind,ptr mut u32 value);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_gnu_publish_v1") unsafe extern C fn u32 publish_raw(ptr u8 root,usize root_size,ptr u8 path,usize size,ptr u8 data,usize length);
 @effects(filesystem) pub resource Stage{u32 raw;cleanup{unsafe{discard close_raw(this.raw);};}}
 pub resource Captured{u32 kind;u32 value;bytes::Buffer output;bytes::Buffer error;cleanup{}}

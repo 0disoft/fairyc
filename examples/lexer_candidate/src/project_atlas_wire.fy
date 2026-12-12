@@ -77,6 +77,7 @@ fn u32 child(u32 id,usize index){
  return 0;
 }
 pub fn usize field(ref json::Tree t,usize at,ref u8[] name){if(at>=json::count(t) || json::token(t,at).kind!=1){return json::count(t);}var usize i=at+1;while(json::token(t,i).kind!=2){if(bytes::equal(json::value(t,i),name)){return i+2;}i=json::next(t,i+2);if(json::token(t,i).kind==6){i+=1;}}return json::count(t);}
+@returns_borrow(t)
 pub fn ref u8[] string(ref json::Tree t,usize at,ref u8[] name){let i=field(t,at,name);return if(i<json::count(t)){json::value(t,i)}else{json::source(t)[..0]};}
 pub fn usize count(ref json::Tree t,usize at){if(at>=json::count(t) || json::token(t,at).kind!=3){return 0;}var usize n=0;var usize i=at+1;while(json::token(t,i).kind!=4){n+=1;i=json::next(t,i);if(json::token(t,i).kind==6){i+=1;}}return n;}
 pub fn usize item(ref json::Tree t,usize at,usize index){var usize left=index;var usize i=at+1;while(left>0 && json::token(t,i).kind!=4){i=json::next(t,i);if(json::token(t,i).kind==6){i+=1;}left-=1;}return i;}

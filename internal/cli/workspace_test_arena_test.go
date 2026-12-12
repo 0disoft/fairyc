@@ -83,6 +83,9 @@ func TestStableWorkspaceTestAbstractArena(t *testing.T) {
 	if report.Tests[3].TrapCategory == nil || *report.Tests[3].TrapCategory != "assertion-failed" || report.Tests[4].Outcome != "passed" {
 		t.Fatalf("trap isolation: %+v", report.Tests)
 	}
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
+	}
 	lock := filepath.Join(root, "fairy.lock")
 	before, err := os.ReadFile(lock)
 	if err != nil {
@@ -170,7 +173,7 @@ func TestStableWorkspaceTestAbstractArenaRejectsForeignCalls(t *testing.T) {
 	writeWorkspaceFile(t, root, "tests/foreign.fy", `module tests::foreign;
 import std::alloc as alloc;
 @link_name("fy_std_arena_initialize_v0")
-unsafe extern C fn u32 fake(ptr mut void value);
+@ffi_unchecked unsafe extern C fn u32 fake(ptr mut void value);
 @test fn void rejected() {
     discard alloc::create();
     let u32 status = unsafe { fake(null) };

@@ -24,7 +24,7 @@ func TestLinuxHostPathsEmissionAndPolicy(t *testing.T) {
 uid = "test.linux-host-paths"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	paths, err := os.ReadFile(filepath.Join("..", "..", "examples", "lexer_candidate", "src", "linux_host_paths.fy"))

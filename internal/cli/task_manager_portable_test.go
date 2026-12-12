@@ -30,9 +30,12 @@ func TestTaskManagerInstalledNativeSmoke(t *testing.T) {
 	native, _ := cdriver.LookupNativeTarget(id)
 	output := "build/task-manager-cli" + native.ExecutableSuffix
 	workspace := taskManagerWorkspace(t)
-	initial := observePublicCLI(t, workspace, compiler, "check")
+	initial := observePublicCLI(t, workspace, compiler, "lock", "--native")
 	if initial.status != ExitSuccess || initial.stderr != "" || !strings.HasSuffix(initial.stdout, "lock updated\n") {
 		t.Fatalf("initial check did not generate a lock: %+v", initial)
+	}
+	if got := observePublicCLI(t, workspace, compiler, "lock", "--native", "--release"); got.status != 0 {
+		t.Fatal(got)
 	}
 	lockPath := filepath.Join(workspace, lockfile.FileName)
 	before, err := os.ReadFile(lockPath)

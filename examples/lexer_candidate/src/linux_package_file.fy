@@ -3,7 +3,9 @@ import linux_rooted_file as rooted;
 import linux_command as command;
 import std::bytes as bytes;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_file_info_v1") unsafe extern C fn u32 native_info(u32 file,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_erase_if_v1") unsafe extern C fn u32 native_erase(u32 root,ptr u8 leaf,usize size,ptr void expected,ptr mut u32 removed,ptr mut u32 closed);
 // 1 input, 2 allocation, 3 native, 4 close, 5 ABI, 6 hard-link refusal.
 pub struct Problem {u32 kind;u32 os_code;u32 close_code;bool removed;}

@@ -1,6 +1,7 @@
 module cpp;
 import main as callback;
 
+@ffi_unchecked
 unsafe extern C fn i32 legacy_cpp_filter(
     i32 force_exception, ptr mut i32 releases,
     unsafe extern C fn i32(i32, ptr mut void) predicate, ptr mut void data);

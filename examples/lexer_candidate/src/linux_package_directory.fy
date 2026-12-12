@@ -3,10 +3,15 @@ import linux_rooted_file as rooted;
 import linux_command as command;
 import std::bytes as bytes;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_directory_create_v1") unsafe extern C fn u32 native_create(u32 root,ptr u8 leaf,usize size,ptr mut u32 child,ptr mut u32 parent,ptr mut u32 cleanup_code);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_directory_edit_v1") unsafe extern C fn u32 native_edit(u32 root,ptr u8 leaf,usize size,ptr mut u32 child,ptr mut u32 parent,ptr mut u32 cleanup_code);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_directory_publish_v1") unsafe extern C fn u32 native_publish(u32 child,u32 parent,ptr u8 from,usize from_size,u32 root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_directory_erase_v1") unsafe extern C fn u32 native_erase(u32 child,u32 parent,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_package_directory_clone_v1") unsafe extern C fn u32 native_clone(u32 root,ptr mut u32 output,ptr mut u32 cleanup_code);
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_close_v1") unsafe extern C fn u32 native_close(u32 raw);
 

@@ -141,7 +141,11 @@ func appendKey(encoded []byte, inputs Inputs, inline bool) (result []byte, err e
 	encoded = appendString(encoded, packagegraph.CoordinateIDAlgorithm)
 	encoded = appendString(encoded, packagecontent.DigestEncoding)
 	encoded = appendString(encoded, packagecontent.DigestAlgorithm)
-	encoded = appendString(encoded, moduleinterface.HashEncoding)
+	if inline {
+		encoded = appendString(encoded, moduleinterface.HashEncoding)
+	} else {
+		encoded = appendString(encoded, "fairyc.public-interface/v5")
+	}
 	encoded = appendString(encoded, moduleinterface.HashAlgorithm)
 	encoded = appendString(encoded, contractstatemir.StateBodyHashEncoding)
 	encoded = appendString(encoded, contractstatemir.StateBodyHashAlgorithm)

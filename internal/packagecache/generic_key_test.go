@@ -19,7 +19,7 @@ func TestGenericKeyCoversEnvironmentInterfacesAndSpecializations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const original = "fycacheg0-sha256-144ef77fd8f42b95c55157a3326aa91b4c3c1a843cdcce69ddda8818e39e0299"
+	const original = "fycacheg0-sha256-5efcd9a962d5ff1503233b2ce23d9f63075f682ec01fdd54c417b171a7eb7622"
 	if first.String() != original {
 		t.Fatalf("generic key = %s, want %s", first, original)
 	}
@@ -58,12 +58,12 @@ func TestKeyEncodingPreservesLargeTuple(t *testing.T) {
 	input := genericInputs(t)
 	input.Base.CompilerBuild = strings.Repeat("c", 1800)
 	ordinary, err := Compute(input.Base)
-	const original = "fycache5-sha256-5720e2aa81a3edd66448d248bb4cef5504e2b0d51972d86994ba11e5b8486498"
+	const original = "fycache5-sha256-e06e3abf8cb3d90df23331edd5420b8689c9cab7bc5d9f6718f44324aac8f13b"
 	if err != nil || ordinary.String() != original {
 		t.Fatalf("ordinary key = %s, %v; want %s", ordinary, err, original)
 	}
 	generic, err := ComputeGeneric(input)
-	const originalGeneric = "fycacheg0-sha256-79ade1771e7fd8914e497cb02d2007c6bb824ada0e5c8039366563e6c1406260"
+	const originalGeneric = "fycacheg0-sha256-c566541488189bf704bdc2dc340e60fee43b54638d883a8200fc160f047884d2"
 	if err != nil || generic.String() != originalGeneric {
 		t.Fatalf("generic key = %s, %v; want %s", generic, err, originalGeneric)
 	}

@@ -4,10 +4,13 @@ import std::bytes as bytes;
 import std::vec as v;
 
 @effects(filesystem,environment,console) @link_name("fairyc_private_linux_process_start_v1")
+@ffi_unchecked
 unsafe extern C fn u32 start(ptr u8 data,usize size,usize argc,ptr u8 cwd,usize cwd_size,ptr mut u32 pid);
 @effects(filesystem) @link_name("fairyc_private_linux_process_wait_v1")
+@ffi_unchecked
 unsafe extern C fn u32 wait(u32 pid,ptr mut u32 kind,ptr mut u32 value);
 @effects(filesystem) @link_name("fairyc_private_linux_process_wait_for_v1")
+@ffi_unchecked
 unsafe extern C fn u32 wait_for(u32 pid,u32 timeout_ms,ptr mut u32 kind,ptr mut u32 value);
 @effects(filesystem) @link_name("fairyc_private_linux_process_discard_v1")
 unsafe extern C fn u32 discard_child(u32 pid);

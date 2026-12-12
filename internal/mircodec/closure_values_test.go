@@ -83,7 +83,7 @@ func TestClosureValueCodecRoundTrip(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				prefix := fmt.Sprintf(`{"schema":%q,"mirVersion":"fairyc-mir-closure-values/1","program":`, codec.schema)
+				prefix := fmt.Sprintf(`{"schema":%q,"mirVersion":"fairyc-mir-closure-values/2","program":`, codec.schema)
 				if !bytes.HasPrefix(encoded, []byte(prefix)) {
 					t.Fatalf("closure version prefix: %s", encoded)
 				}

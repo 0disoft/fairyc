@@ -161,18 +161,22 @@ pub resource File {
 
 @effects(filesystem)
 @link_name("fy_std_file_open_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_open_raw(ptr u8 path, ptr raw_open_options options, ptr mut void output) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_open_utf8_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_open_utf8_raw(ptr u8 path, usize length, ptr raw_open_options options, ptr mut void output) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_remove_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_remove_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_remove_utf8_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_remove_utf8_raw(ptr u8 path, usize length) ;
 
 @link_name("fy_std_file_classify_os_error_v0")
@@ -180,126 +184,157 @@ unsafe extern C fn u32 classify_os_error_raw(u32 os_code) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_directory_create_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result directory_create_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_directory_ensure_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result directory_create_all_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_directory_remove_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result directory_remove_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_dir_remove_all_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result directory_remove_all_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_directory_rename_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result directory_rename_raw(ptr u8 source, ptr u8 destination) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_rename_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_rename_raw(ptr u8 source, ptr u8 destination) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_replace_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_replace_raw(ptr u8 replacement, ptr u8 replaced) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_replace_utf8_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_replace_utf8_raw(ptr u8 replacement, usize replacement_length, ptr u8 replaced, usize replaced_length) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_hard_link_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_hard_link_raw(ptr u8 source, ptr u8 destination) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_copy_bytes_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_copy_bytes_raw(ptr u8 source, ptr u8 destination) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_read_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_read_raw(ptr mut void file, ptr mut u8 buffer, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_read_exact_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_read_exact_raw(ptr mut void file, ptr mut u8 buffer, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_read_append_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_buffer_result file_read_append_raw(ptr mut void file, ptr mut void buffer, usize maximum) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_position_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_position_result file_position_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_size_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_size_result file_size_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_kind_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_kind_result file_kind_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_read_only_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_attribute_result file_read_only_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_set_readonly_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_attribute_result file_set_read_only_raw(ptr mut void file, u32 enabled) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_link_count_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_size_result file_hard_link_count_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_alloc_size_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_size_result file_allocated_size_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_path_kind_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_kind_result file_path_kind_raw(ptr u8 path) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_id_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_id_raw(ptr void file, ptr mut raw_file_id output) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_set_len_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_size_result file_set_len_raw(ptr mut void file, usize size) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_seek_start_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_position_result file_seek_start_raw(ptr mut void file, usize offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_seek_current_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_position_result file_seek_current_raw(ptr mut void file, i32 offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_seek_end_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_position_result file_seek_end_raw(ptr mut void file, i32 offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_write_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_write_raw(ptr mut void file, ptr u8 data, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_write_all_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_write_all_raw(ptr mut void file, ptr u8 data, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_sync_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_sync_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_close_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result file_close_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_file_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 file_drop_raw(ptr mut void file) ;
 
 fn FileError file_error(raw_file_result result) {
@@ -1342,18 +1377,22 @@ pub struct DirEntry {
 
 @effects(filesystem)
 @link_name("fy_std_windows_read_dir_open_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result read_dir_open_raw(ptr u8 path, usize length, ptr mut void output) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_read_dir_next_v0")
+@ffi_unchecked
 unsafe extern C fn raw_directory_entry_result read_dir_next_raw(ptr mut void directory, ptr mut u8 name, usize capacity) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_read_dir_close_v0")
+@ffi_unchecked
 unsafe extern C fn raw_file_result read_dir_close_raw(ptr mut void directory) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_read_dir_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 read_dir_drop_raw(ptr mut void directory) ;
 
 @effects(filesystem)

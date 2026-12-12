@@ -1491,7 +1491,7 @@ fn i32 main() { return load(); }
 func TestAnalyzeTypesRawPointerAndTargetScalarForeignCall(t *testing.T) {
 	t.Parallel()
 	result := analyzeText(t, map[string]string{
-		"main.fy": "module main;\nunsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n",
+		"main.fy": "module main;\n@ffi_unchecked unsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n",
 	})
 	assertCleanTypeResult(t, result)
 	foreign := result.HIR.Modules[0].ForeignFunctions[0]
@@ -1538,7 +1538,7 @@ func TestAnalyzeTypesRawPointerAndTargetScalarForeignCall(t *testing.T) {
 func TestAnalyzeTypesRawVoidPointerForeignCall(t *testing.T) {
 	t.Parallel()
 	result := analyzeText(t, map[string]string{
-		"main.fy": "module main;\nunsafe extern C fn u32 foreign_probe(ptr void input, ptr mut void output) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null) } == 0) { 0 } else { 1 }; }\n",
+		"main.fy": "module main;\n@ffi_unchecked unsafe extern C fn u32 foreign_probe(ptr void input, ptr mut void output) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null) } == 0) { 0 } else { 1 }; }\n",
 	})
 	assertCleanTypeResult(t, result)
 	foreign := result.HIR.Modules[0].ForeignFunctions[0]
@@ -1572,7 +1572,7 @@ func TestAnalyzeTypesBorrowToRawPointerCastInsideUnsafeBoundary(t *testing.T) {
 		"main.fy": `module main;
 @repr(C)
 struct Packet { u32 code; }
-unsafe extern C fn u32 sink(ptr mut Packet output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut Packet output) ;
 fn i32 main() {
     var Packet output = Packet { .code = 0 };
     return if (unsafe { sink(ref mut output as ptr mut Packet) } == 0) { 0 } else { 1 };
@@ -1627,7 +1627,7 @@ func TestAnalyzeAllowsMigratedMutableParameterLocalBorrowToOpaquePointer(t *test
 		"main.fy": `module main;
 @repr(C)
 struct Packet { u32 code; }
-unsafe extern C fn u32 sink(ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut void output) ;
 fn u32 call(Packet input) {
     var Packet packet = input; return unsafe { sink(ref mut packet as ptr mut void) }; }
 fn i32 main() { return if (call(Packet { .code = 0 }) == 0) { 42 } else { 1 }; }
@@ -1659,7 +1659,7 @@ func TestAnalyzeAllowsBorrowValueToOpaquePointer(t *testing.T) {
 	result := analyzeText(t, map[string]string{
 		"main.fy": `module main;
 resource Token { u32 value; cleanup {} }
-unsafe extern C fn u32 sink(ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut void output) ;
 fn u32 inspect(ref mut Token token) { return unsafe { sink(token as ptr mut void) }; }
 fn i32 main() {
     var Token token = Token { .value = 42 };

@@ -11,6 +11,7 @@ import (
 )
 
 type symbol struct {
+	ownership    string
 	id           hir.SymbolID
 	packageID    hir.PackageID
 	kind         string
@@ -111,6 +112,9 @@ type analyzer struct {
 	resourceScopes        []map[*symbol]struct{}
 	resourceCaller        *symbol
 	resourceCleanupExempt *symbol
+	adoption              map[*ast.Expression]adoptionPair
+	adopted               map[*ast.Expression]bool
+	consumedFields        map[string]bool
 	resourcePending       []resourcePendingValue
 	resultLoops           []resultLoopFrame
 	resultProducerIndex   map[hir.Span]struct{}

@@ -3,15 +3,23 @@ import linux_command as command;
 import std::bytes as bytes;
 import std::text as text;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_directory_open_v1") unsafe extern C fn u32 open_directory(ptr u8 path,usize size,ptr mut u32 output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_directory_open_v1") unsafe extern C fn u32 open_child_directory(u32 root,ptr u8 leaf,usize size,ptr mut u32 output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_open_v1") unsafe extern C fn u32 open_file(u32 root,ptr u8 leaf,usize size,ptr mut u32 output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_info_v1") unsafe extern C fn u32 file_info(u32 file,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_read_v1") unsafe extern C fn u32 file_read(u32 file,ptr mut u8 data,usize size,ptr mut usize copied);
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_close_v1") unsafe extern C fn u32 close_handle(u32 handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_create_v1") unsafe extern C fn u32 create_file(u32 root,ptr mut u32 output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_write_v1") unsafe extern C fn u32 file_write(u32 file,ptr u8 data,usize size,ptr mut usize copied);
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_sync_v1") unsafe extern C fn u32 file_sync(u32 file);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_publish_new_v1") unsafe extern C fn u32 file_publish_new(u32 file,u32 root,ptr u8 leaf,usize size);
 
 // raw is fd+1; zero means no owned descriptor, including after consuming close.

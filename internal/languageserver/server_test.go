@@ -42,7 +42,7 @@ func TestUTF16PositionsAndLocalURIs(t *testing.T) {
 func editorFixture(t *testing.T) (string, string) {
 	t.Helper()
 	root := t.TempDir()
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"lsp.test\"\nname = \"lsp-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"lsp.test\"\nname = \"lsp-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	if err := os.WriteFile(filepath.Join(root, "fairy.toml"), []byte(manifest), 0644); err != nil {
 		t.Fatal(err)
 	}

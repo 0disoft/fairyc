@@ -132,7 +132,7 @@ func TestLoadRefreshesDirectoryListings(t *testing.T) {
 	if _, err := Load(root); err != nil {
 		t.Fatal(err)
 	}
-	writePackage(t, root, "libs/net", memberManifest("example.net", "net", "1.0.0", "fairyc-language/20", ""), validMemberSource("net"))
+	writePackage(t, root, "libs/net", memberManifest("example.net", "net", "1.0.0", "fairyc-language/21", ""), validMemberSource("net"))
 	writePackage(t, root, ".", rootManifest("\n[workspace]\nmembers = [\"libs/net\"]\n"), validRootSource())
 	workspace, err := Load(root)
 	if err != nil || len(workspace.Packages) != 2 {

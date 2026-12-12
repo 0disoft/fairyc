@@ -26,8 +26,8 @@ func TestGenericConflictLookupPreservesHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Captured from the pre-index implementation; this identity must not change.
-	const want = "fygif0-sha256-50bc24a5bb0c8bb68f03672e21c9a1b0dfea520d94e09baf62940ae03a89b8ae"
+	// Fixed generic v1 identity, including the ordinary v6 descriptor.
+	const want = "fygif1-sha256-fe39b94a8a87ffc8b7b634cabb55cc4fc0fe6958f5371342ffc838eb8346d213"
 	if got.String() != want {
 		t.Fatalf("generic interface hash=%s, want=%s", got.String(), want)
 	}

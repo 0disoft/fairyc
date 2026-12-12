@@ -3,8 +3,11 @@ import project_source_url as url;
 import windows_command as command;
 import std::bytes as bytes;
 
+@ffi_unchecked
 @effects(network,clock) @link_name("fairyc_private_windows_https_open_v1") unsafe extern C fn usize open(ptr u8 address,usize size,usize timeout);
+@ffi_unchecked
 @effects(network) @link_name("fairyc_private_windows_https_headers_v1") unsafe extern C fn i32 headers(usize raw,ptr mut u32 status,ptr mut u8 encoding,usize capacity,ptr mut usize length,ptr mut usize declared);
+@ffi_unchecked
 @effects(network,clock) @link_name("fairyc_private_windows_https_read_v1") unsafe extern C fn i32 read(usize raw,ptr mut u8 data,usize capacity,ptr mut usize copied);
 @effects(network) @link_name("fairyc_private_windows_https_close_v1") unsafe extern C fn i32 close(usize raw);
 @effects(network) resource Request{usize raw;cleanup{if(this.raw!=0){unsafe{discard close(this.raw);};}}}

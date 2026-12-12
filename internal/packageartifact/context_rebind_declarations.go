@@ -165,7 +165,7 @@ func rebindContextForeignFunctions(items []ContextForeignFunction, resolve packa
 
 func rebindContextForeign(item ContextForeignFunction, owner hir.PackageID, symbol hir.SymbolID, resolve packageResolver) (mir.ForeignFunction, error) {
 	foreign := mir.ForeignFunction{
-		Symbol: symbol, Name: hir.QualifiedModulePath(owner, item.Name), LinkName: item.LinkName,
+		Symbol: symbol, Name: hir.QualifiedModulePath(owner, item.Name), LinkName: item.LinkName, Ownership: item.Ownership,
 		ABI: item.ABI, Span: hir.Span{Package: owner}, ResultType: hir.TypeInvalid,
 	}
 	for _, parameterType := range item.ParameterTypes {
@@ -180,5 +180,8 @@ func rebindContextForeign(item ContextForeignFunction, owner hir.PackageID, symb
 		return mir.ForeignFunction{}, fmt.Errorf("rebind foreign function %q result: %w", item.Name, err)
 	}
 	foreign.ResultType = result
+	if !hir.ValidOwnership(item.Ownership, foreign.ParameterTypes, result) {
+		return mir.ForeignFunction{}, fmt.Errorf("invalid FFI ownership for %q", item.Name)
+	}
 	return foreign, nil
 }

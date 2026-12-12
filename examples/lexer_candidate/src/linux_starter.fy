@@ -5,6 +5,7 @@ import linux_rooted_file as rooted;
 import linux_command as command;
 import std::bytes as bytes;
 @effects(filesystem) @link_name("fairyc_private_linux_starter_create_v1")
+@ffi_unchecked
 unsafe extern C fn u32 create_raw(u32 parent,ptr u8 name,usize name_size,ptr u8 data,usize size,ptr void lengths,ptr mut u32 slot,ptr mut u32 rollback);
 @repr(C) struct Sizes{usize a;usize b;usize c;usize d;usize e;}
 // Same product failure categories as the existing starter: parent/existing/permission/I/O/rollback/internal.

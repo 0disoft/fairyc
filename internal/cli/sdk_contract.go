@@ -36,8 +36,9 @@ type sdkContractModule struct {
 
 type sdkContractExport struct {
 	sdkInfoExport
-	Fields   []sdkContractField   `json:"fields,omitempty"`
-	Variants []sdkContractVariant `json:"variants,omitempty"`
+	ReturnsBorrow string               `json:"returnsBorrow,omitempty"`
+	Fields        []sdkContractField   `json:"fields,omitempty"`
+	Variants      []sdkContractVariant `json:"variants,omitempty"`
 }
 
 type sdkContractField struct {
@@ -71,11 +72,11 @@ var sdkContractBehaviors = []sdkContractBehavior{
 }
 
 func sdkContractVersion(version string) bool {
-	return version == sdkstdlib.Version || version == sdkstdlib.ContractBaselineVersion || version == sdkstdlib.CandidateVersion
+	return version == sdkstdlib.PreviousVersion || version == sdkstdlib.Version || version == sdkstdlib.ContractBaselineVersion || version == sdkstdlib.CandidateVersion
 }
 
 func sdkContractVersionUsage(command string) string {
-	return fmt.Sprintf("%s requires SDK version %s, %s or %s", command, sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.Version)
+	return fmt.Sprintf("%s requires SDK version %s, %s, 1.0.0 or %s", command, sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.Version)
 }
 
 func runSDKContract(args []string, stdout, stderr io.Writer) int {
@@ -96,6 +97,9 @@ func makeSDKContractReport(version string) (sdkContractReport, error) {
 	report := sdkContractReport{
 		Schema: "fairyc.sdk-contract/v1", Version: version, SDKIdentity: sdkstdlib.SDKIdentity,
 		LanguageRevision: sdkstdlib.LanguageRevision, RuntimeABI: sdkstdlib.RuntimeABI, Behavior: sdkContractBehaviors,
+	}
+	if version != sdkstdlib.Version {
+		report.LanguageRevision = "fairyc-language/20"
 	}
 	for _, bundle := range []struct {
 		flags sdkstdlib.OptionalModules
@@ -131,6 +135,18 @@ func sdkContractExports(source sdkstdlib.Source) []sdkContractExport {
 	for i, item := range public {
 		exports[i].sdkInfoExport = item
 		indexes[item.Name] = i
+	}
+	for _, fn := range source.Module.Functions {
+		if !fn.Public {
+			continue
+		}
+		for _, attr := range fn.Attributes {
+			if attr.Name == "returns_borrow" && len(attr.Arguments) == 1 {
+				if index, ok := indexes[fn.Name]; ok {
+					exports[index].ReturnsBorrow = attr.Arguments[0].Raw
+				}
+			}
+		}
 	}
 	for _, record := range source.Module.Structs {
 		if record.Public {

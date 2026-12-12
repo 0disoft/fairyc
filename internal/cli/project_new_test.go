@@ -16,8 +16,11 @@ func TestStableNewCreatesAWorkspaceThatChecksAndTests(t *testing.T) {
 	root := filepath.Join(parent, "hello-fairy")
 
 	code, stdout, stderr = runForTest([]string{"check"}, root)
-	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: ") || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: ") || !strings.HasSuffix(stdout, "lock unlocked\n") || stderr != "" {
 		t.Fatalf("generated check = code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); err != nil {
 		t.Fatalf("generated check did not publish fairy.lock: %v", err)
@@ -49,7 +52,7 @@ func TestStableNewCreatesAWorkspaceThatChecksAndTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, stdout, stderr = runForTest([]string{"check"}, root)
-	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: ") || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: ") || !strings.HasSuffix(stdout, "lock unlocked\n") || stderr != "" {
 		t.Fatalf("generated README console example check = code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }

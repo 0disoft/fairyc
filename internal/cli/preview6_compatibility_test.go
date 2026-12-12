@@ -75,7 +75,7 @@ type lockedWorkspaceExpectations struct {
 func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []byte, expected lockedWorkspaceExpectations) {
 	t.Helper()
 	t.Run("check", func(t *testing.T) {
-		root := copyLockedFileSearch(t, fixture, pinnedLock)
+		root := migratedWorkspace(t, fixture, pinnedLock)
 		code, stdout, stderr := runForTest([]string{"check", "--locked"}, root)
 		if code != ExitSuccess || !strings.HasSuffix(stdout, "lock verified\n") || stderr != "" {
 			t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
@@ -92,7 +92,7 @@ func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []
 		if code != ExitSuccess || !strings.HasSuffix(stdout, want) || stderr != "" {
 			t.Fatalf("locked test: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 		}
-		requireFileSearchSourcesUnchanged(t, root, fixture)
+		verifyMigratedSources(t, root, fixture)
 	})
 
 	t.Run("native", func(t *testing.T) {
@@ -104,11 +104,12 @@ func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []
 		output := path.Join("build", expected.name+native.ExecutableSuffix)
 		for _, profile := range []string{"development", "release"} {
 			t.Run(profile, func(t *testing.T) {
-				root := copyLockedFileSearch(t, fixture, pinnedLock)
+				root := migratedWorkspace(t, fixture, pinnedLock)
 				args := []string{"build", "--locked"}
 				if profile == "release" {
 					args = append(args, "--release")
 				}
+				prepareNativeProfile(t, root, args[2:]...)
 				code, stdout, stderr := runForTest(args, root)
 				want := fmt.Sprintf("built: %s (%s, %s, lock verified)\n", output, id, profile)
 				if code != ExitSuccess || stdout != want || stderr != "" {
@@ -124,12 +125,12 @@ func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []
 				if err := command.Run(); err != nil || programOutput.String() != expected.stdout || programError.Len() != 0 {
 					t.Fatalf("built executable: err=%v stdout=%q stderr=%q", err, &programOutput, &programError)
 				}
-				requireFileSearchSourcesUnchanged(t, root, fixture)
+				verifyMigratedSources(t, root, fixture)
 			})
 		}
 
 		t.Run("stale-source", func(t *testing.T) {
-			root := copyLockedFileSearch(t, fixture, pinnedLock)
+			root := migratedWorkspace(t, fixture, pinnedLock)
 			// A valid source edit must still invalidate the historical lock.
 			source := "src/main.fy"
 			original, err := fs.ReadFile(fixture, source)
@@ -146,6 +147,65 @@ func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []
 			}
 		})
 	})
+}
+
+func prepareNativeProfile(t *testing.T, root string, flags ...string) {
+	t.Helper()
+	if code, _, diag := runForTest(append([]string{"lock", "--native"}, flags...), root); code != 0 {
+		t.Fatal(diag)
+	}
+}
+
+func migratedWorkspace(t *testing.T, fixture fs.FS, pin []byte) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.CopyFS(root, fixture); err != nil {
+		t.Fatal(err)
+	}
+	if pin != nil {
+		writeTestSource(t, root, lockfile.FileName, string(pin))
+	}
+	before := readSourceFixture(t, root, lockfile.FileName)
+	if code, _, _ := runForTest([]string{"check", "--locked"}, root); code != ExitPackageFailure {
+		t.Fatal("old lock admitted")
+	}
+	if code, _, diag := runForTest([]string{"migrate", "--apply"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	t.Cleanup(func() {
+		if code, _, diag := runForTest([]string{"migrate", "--rollback"}, root); code != 0 {
+			t.Error(diag)
+		}
+		if !bytes.Equal(before, readSourceFixture(t, root, lockfile.FileName)) {
+			t.Error("rollback lost historical SDK lock")
+		}
+	})
+	return root
+}
+
+func verifyMigratedSources(t *testing.T, root string, fixture fs.FS) {
+	t.Helper()
+	if code, _, diag := runForTest([]string{"check", "--locked"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	if err := fs.WalkDir(fixture, ".", func(name string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || name == lockfile.FileName {
+			return err
+		}
+		want, err := fs.ReadFile(fixture, name)
+		if err != nil {
+			return err
+		}
+		if name == "fairy.toml" {
+			want = bytes.ReplaceAll(want, []byte("fairyc-language/20"), []byte("fairyc-language/21"))
+		}
+		if !bytes.Equal(want, readSourceFixture(t, root, name)) {
+			return fmt.Errorf("changed %s", name)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func copyLockedFileSearch(t *testing.T, fixture fs.FS, pinnedLock []byte) string {

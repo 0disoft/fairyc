@@ -211,7 +211,7 @@ func TestPrivateVectorStorageBorrowSourceMutableNativeMSVC(t *testing.T) {
 }
 
 const storageBorrowNativeSource = `module main;
-@link_name("fairyc_borrow_slot") unsafe extern C fn ptr mut void slot();
+@link_name("fairyc_borrow_slot") @ffi_unchecked unsafe extern C fn ptr mut void slot();
 @link_name("fairyc_borrow_owner_drop") unsafe extern C fn void owner_drop();
 @link_name("fairyc_borrow_item_drop") unsafe extern C fn void item_drop();
 @link_name("fairyc_borrow_finished") unsafe extern C fn i32 finished();

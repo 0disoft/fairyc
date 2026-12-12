@@ -19,8 +19,8 @@ func cScalarPointerSource(typ string) string {
 unsafe extern C fn %[1]s produce();
 unsafe extern C fn ptr mut %[1]s address();
 unsafe extern C fn ptr %[1]s shared_address();
-unsafe extern C fn i32 fill(ptr mut ptr mut %[1]s output);
-unsafe extern C fn i32 observe(ptr %[1]s shared,ptr mut %[1]s writable,Pointers packet);
+@ffi_unchecked unsafe extern C fn i32 fill(ptr mut ptr mut %[1]s output);
+@ffi_unchecked unsafe extern C fn i32 observe(ptr %[1]s shared,ptr mut %[1]s writable,Pointers packet);
 fn ptr mut %[1]s identity(ptr mut %[1]s p){return p;}
 fn ptr mut ptr mut %[1]s slot_identity(ptr mut ptr mut %[1]s p){return p;}
 fn i32 shared_borrow(ref %[1]s value){

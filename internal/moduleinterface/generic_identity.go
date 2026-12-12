@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-const GenericHashEncoding = "fairyc.generic-public-interface/v0"
-const GenericHashPrefix = "fygif0-sha256-"
+const GenericHashEncoding = "fairyc.generic-public-interface/v1"
+const GenericHashPrefix = "fygif1-sha256-"
 
 // ParseGenericHash accepts only the canonical full-width source-interface digest.
 func ParseGenericHash(value string) (GenericHash, error) {

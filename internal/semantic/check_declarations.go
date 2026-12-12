@@ -1,9 +1,11 @@
 package semantic
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
-	"slices"
 )
 
 func (a *analyzer) checkEnum(module *moduleScope, enumeration *ast.Enum) hir.Enum {
@@ -66,6 +68,9 @@ func (a *analyzer) checkForeignFunction(module *moduleScope, function *ast.Forei
 		if attribute.Name == effectsAttribute || attribute.Name == mustUseAttribute {
 			continue
 		}
+		if strings.HasPrefix(attribute.Name, "ffi_") {
+			continue
+		}
 		if attribute.Name != "link_name" {
 			a.addUnsupported(module.file.Path, attribute.Span, "foreign function attribute @"+attribute.Name)
 			continue
@@ -106,6 +111,8 @@ func (a *analyzer) checkForeignFunction(module *moduleScope, function *ast.Forei
 	for index, parameter := range result.Parameters {
 		parameterTypes[index] = parameter.Type
 	}
+	result.Ownership = a.foreignOwnership(module, function, result, parameterTypes)
+	symbol.ownership = result.Ownership
 	if !hir.ValidBoundedCallbackParameters(parameterTypes) {
 		a.addUnsupported(module.file.Path, function.Span, "callback must precede the final user-data pointer of exactly the callback's last parameter type")
 	}

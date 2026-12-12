@@ -1,4 +1,5 @@
 module linux_fetch_deadline;
+@ffi_unchecked
 @effects(clock) @link_name("fairyc_private_linux_monotonic_ms_v1") unsafe extern C fn u32 now(ptr mut usize output);
 pub struct Deadline{usize started;}
 pub fn usize duration(){return 120000;}

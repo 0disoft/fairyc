@@ -13,6 +13,7 @@ pub struct ConsoleError {
 
 @effects(console)
 @link_name("fy_std_windows_stdout_write_all_v0")
+@ffi_unchecked
 unsafe extern C fn write_result stdout_write_all(ptr u8 data, usize length) ;
 
 @effects(console)

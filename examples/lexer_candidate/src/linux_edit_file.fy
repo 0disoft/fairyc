@@ -4,6 +4,7 @@ import linux_command as command;
 import std::bytes as bytes;
 
 @effects(filesystem) @link_name("fairyc_private_linux_edit_file_prepare_v1") unsafe extern C fn u32 native_prepare(u32 file,u32 mode);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_edit_file_publish_v1") unsafe extern C fn u32 native_publish(u32 file,u32 stage,u32 root,ptr u8 leaf,usize size,ptr void metadata,ptr mut u32 cleanup_code);
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_close_v1") unsafe extern C fn u32 native_close(u32 file);
 

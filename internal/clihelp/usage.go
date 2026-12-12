@@ -21,6 +21,8 @@ const nativeDeadlineSynopsis = " [" + CompileTimeoutFlag + " <1..600>] [" + Link
 
 var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
+	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
+	goOnly(`migrate --check | --plan | --apply | --rollback`),
 	shared(`check [--locked]`),
 	goOnly(`check --locked --cache`),
 	goOnly(`check --json [--locked [--cache]]`),
@@ -61,8 +63,8 @@ var commands = [...]usageLine{
 	shared(`experimental atlas-mcp --allow-impact --max-packages <n> --max-calls <n> --max-depth <n> --max-symbols <n> --max-output-bytes <n> --max-requests <n>`),
 	shared(`experimental atlas-impact --package-uid <uid> --symbol <symbol-id> --max-packages <n> --max-calls <n> --max-depth <0..64> --max-symbols <n> --max-output-bytes <n> [--locked]`),
 	goOnly(`experimental atlas-effects --package-uid <uid> [--symbol <symbol-id[#specialization]>]`),
-	goOnly(`experimental sdk-contract <0.9.0|1.0.0-rc.1|1.0.0>`),
-	goOnly(`experimental sdk-pin <0.9.0|1.0.0-rc.1|1.0.0>`),
+	goOnly(`experimental sdk-contract <0.9.0|1.0.0-rc.1|1.0.0|2.0.0>`),
+	goOnly(`experimental sdk-pin <2.0.0>`),
 	goOnly(`experimental atlas-diff --baseline <workspace-directory> --package-uid <uid> --max-declarations <n> --max-output-bytes <n> [--symbol <module::function> --deny-new-effect filesystem]`),
 	goOnly(`experimental atlas-diff --baseline <workspace-directory> --workspace [--affected] --max-packages <n> --max-declarations <n> --max-output-bytes <n>`),
 	goOnly(`experimental test-plan --symbol <module::function|module::Resource::cleanup|symbol-id> [--package <package-uid>] [--symbol-package <package-uid>]`),
@@ -144,7 +146,8 @@ The default is one C build at a time.
 const finalNotes = `"fairyc experimental emit-workspace-c" writes one private, explicitly targeted C11 bootstrap unit
 to stdout without invoking a toolchain. Its generated source is compiler-internal transport, not a
 cross-release C API or standalone product artifact. Pass --release to build, run, or native test for
-optimization. Stable workspace commands read fairy.toml and refresh fairy.lock unless
+optimization.`
+const candidateLockNotes = ` Stable workspace commands read fairy.toml and refresh fairy.lock unless
 --locked is supplied.
 `
 
@@ -171,7 +174,11 @@ func renderUsage(candidate bool) string {
 	if !candidate {
 		out.WriteString(goNativeTestNotes)
 	}
-	out.WriteString(finalNotes)
+	if candidate {
+		out.WriteString(finalNotes + candidateLockNotes)
+	} else {
+		out.WriteString(finalNotes + " Run fairyc lock explicitly. Locked Linux AMD64 builds and runs require\nfairyc lock --native with matching options.\n")
+	}
 	return out.String()
 }
 

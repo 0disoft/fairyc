@@ -96,7 +96,7 @@ fn i32 main() {
 
 func TestSmallBuildMatchesStreamingUnit(t *testing.T) {
 	program := lowerSource(t, `module main;
-unsafe extern C fn i32 visit(i32 value, unsafe extern C fn i32(i32,ptr mut void) callback, ptr mut void data);
+@ffi_unchecked unsafe extern C fn i32 visit(i32 value, unsafe extern C fn i32(i32,ptr mut void) callback, ptr mut void data);
 @inline pub fn i32 combine(i32 a, i32 b) { return (a * 3 + b) / 2; }
 unsafe fn i32 handle(i32 value, ptr mut void data) { return value + 1; }
 resource Leaf { i32 value; cleanup { assert(this.value == 7); } }
@@ -164,7 +164,7 @@ fn i32 main() {
 
 func TestPartitionedCallbackIdentity(t *testing.T) {
 	program := lowerSource(t, `module main;
-unsafe extern C fn i32 visit(i32 value, unsafe extern C fn i32(i32,ptr mut void) callback, ptr mut void data);
+@ffi_unchecked unsafe extern C fn i32 visit(i32 value, unsafe extern C fn i32(i32,ptr mut void) callback, ptr mut void data);
 unsafe fn i32 handle(i32 value, ptr mut void data) { return value + 1; }
 fn i32 first() { return unsafe { visit(21, handle, null) }; }
 fn i32 second() { return unsafe { visit(19, handle, null) }; }
@@ -349,7 +349,7 @@ func compileSplitForTest(t *testing.T, parts cbackend.BuildUnit, profile, extra 
 
 func TestPartitionedOrdinaryCallback(t *testing.T) {
 	program := lowerSource(t, `module main;
-unsafe extern C fn i32 ordinary_visit(unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
+@ffi_unchecked unsafe extern C fn i32 ordinary_visit(unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
 unsafe fn i32 ordinary_handle(i32 a,i32 b,ptr mut void data){return a+b;}
 fn i32 first(){return unsafe{ordinary_visit(ordinary_handle,null)};}
 fn i32 second(){return unsafe{ordinary_visit(ordinary_handle,null)};}

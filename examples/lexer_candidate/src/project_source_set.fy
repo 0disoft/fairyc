@@ -26,6 +26,7 @@ pub fn ref u8[] error_path(ref Error error){return bytes::view(ref error.path);}
 pub fn usize count(ref Sources sources){return v::len<Span>(ref sources.spans);}
 pub fn ref u8[] path(ref Sources sources,usize index){let at=if(v::len<usize>(ref sources.order)==0){index}else{*v::at<usize>(ref sources.order,index)};return raw_path(sources,at);}
 pub fn ref u8[] source(ref Sources sources,usize index){if(index>=count(sources)){return bytes::view(ref sources.contents)[..0];}let at=if(v::len<usize>(ref sources.order)==0){index}else{*v::at<usize>(ref sources.order,index)};let Span span=*v::at<Span>(ref sources.spans,at);return bytes::view(ref sources.contents)[span.start..span.end];}
+@returns_borrow(sources)
 pub fn ref u8[] package_value(ref Sources sources,ref u8[] key){return roots::package_value(ref sources.root,key);}
 pub fn ref u8[] source_root_path(ref Sources sources){return roots::path(ref sources.root);}
 pub fn ref manifest::Manifest typed_manifest(ref Sources sources){return roots::typed_manifest(ref sources.root);}

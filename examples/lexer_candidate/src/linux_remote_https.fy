@@ -5,8 +5,11 @@ import std::bytes as bytes;
 
 // Private pull ABI. Native code owns its request and one overall timeout, and
 // consumes close even on error. No operation retains output pointers on return.
+@ffi_unchecked
 @effects(network,clock) @link_name("fairyc_private_linux_https_open_v1") unsafe extern C fn u32 open(ptr u8 address,usize size,usize maximum,usize timeout,ptr mut usize output);
+@ffi_unchecked
 @effects(network,clock) @link_name("fairyc_private_linux_https_headers_v1") unsafe extern C fn u32 headers(usize raw,ptr mut u32 status,ptr mut u8 encoding,usize capacity,ptr mut usize length,ptr mut usize declared);
+@ffi_unchecked
 @effects(network,clock) @link_name("fairyc_private_linux_https_read_v1") unsafe extern C fn u32 read(usize raw,ptr mut u8 data,usize capacity,ptr mut usize copied);
 @effects(network) @link_name("fairyc_private_linux_https_close_v1") unsafe extern C fn u32 close(usize raw);
 @effects(network) resource Request{usize raw;cleanup{if(this.raw!=0){unsafe{discard close(this.raw);};}}}

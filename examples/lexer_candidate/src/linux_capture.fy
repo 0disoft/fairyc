@@ -4,10 +4,13 @@ import std::bytes as bytes;
 import std::vec as v;
 
 @effects(filesystem,environment,console) @link_name("fairyc_private_linux_capture_open_v1")
+@ffi_unchecked
 unsafe extern C fn u32 open(ptr u8 data,usize size,usize argc,ptr u8 cwd,usize cwd_size,ptr mut ptr mut void output);
 @effects(filesystem,clock) @link_name("fairyc_private_linux_capture_collect_v1")
+@ffi_unchecked
 unsafe extern C fn u32 collect(ptr mut void raw,u32 timeout_ms,ptr mut u8 output,usize output_limit,ptr mut usize output_len,ptr mut u8 error,usize error_limit,ptr mut usize error_len,ptr mut u32 kind,ptr mut u32 value,ptr mut u32 pid);
 @effects(filesystem) @link_name("fairyc_private_linux_capture_drop_v1")
+@ffi_unchecked
 unsafe extern C fn u32 drop(ptr mut void raw);
 
 pub struct Problem { u32 kind; u32 os_code; usize argument; usize offset; }

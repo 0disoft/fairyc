@@ -35,7 +35,7 @@ func TestWorkspaceLockRoundTripAndAtomicReplacement(t *testing.T) {
 	if err := MatchesWorkspace(parsed, workspace); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasSuffix(contents, []byte("\n")) || !bytes.Contains(contents, []byte(`"schema": "fairyc.lock/v1"`)) {
+	if !bytes.HasSuffix(contents, []byte("\n")) || !bytes.Contains(contents, []byte(`"schema": "fairyc.lock/v2"`)) {
 		t.Fatalf("noncanonical lock bytes: %q", contents)
 	}
 	if bytes.Contains(contents, []byte(`"features": null`)) || bytes.Contains(contents, []byte(`"dependencies": null`)) {
@@ -141,7 +141,7 @@ func TestLockRejectsContradictionsAndStaleness(t *testing.T) {
 	t.Run("stale", func(t *testing.T) {
 		mutated := document
 		mutated.Language = "fairyc-language/119"
-		if err := MatchesWorkspace(mutated, workspace); err == nil || !strings.Contains(err.Error(), "stale") {
+		if err := MatchesWorkspace(mutated, workspace); err == nil || !strings.Contains(err.Error(), "invalid lockfile header") {
 			t.Fatalf("MatchesWorkspace() error = %v", err)
 		}
 	})
@@ -150,7 +150,7 @@ func TestLockRejectsContradictionsAndStaleness(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		duplicate := bytes.Replace(contents, []byte(`"schema": "fairyc.lock/v1"`), []byte(`"schema": "fairyc.lock/v1", "schema": "fairyc.lock/v1"`), 1)
+		duplicate := bytes.Replace(contents, []byte(`"schema": "fairyc.lock/v2"`), []byte(`"schema": "fairyc.lock/v2", "schema": "fairyc.lock/v2"`), 1)
 		if _, err := Parse(duplicate); err == nil || !strings.Contains(err.Error(), "duplicate JSON key") {
 			t.Fatalf("Parse() error = %v", err)
 		}
@@ -235,7 +235,7 @@ func writeSDKWorkspace(t *testing.T, root string) {
 uid = "example.app"
 name = "app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `
 	source := `module main;

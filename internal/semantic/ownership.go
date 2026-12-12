@@ -1,0 +1,241 @@
+package semantic
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/ast"
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/syntax"
+)
+
+// Publish only facts recovered from the checked body. Parameter spelling
+// never enters the public identity.
+func (a *analyzer) publishOrigins(pkg *hir.Package) {
+	if len(a.diagnostics) != 0 || a.canceled() {
+		return
+	}
+	origins := map[hir.SymbolID]string{}
+	for _, m := range a.moduleOrder {
+		for i := range m.file.Module.Functions {
+			f := &m.file.Module.Functions[i]
+			sym := a.functions[f]
+			if sym == nil {
+				continue
+			}
+			var declared []string
+			for _, attr := range f.Attributes {
+				if attr.Name != "returns_borrow" {
+					continue
+				}
+				if declared != nil || len(attr.Arguments) == 0 || !containsSafeBorrow(sym.typ) {
+					a.addUnsupported(m.file.Path, attr.Span, "expected one @returns_borrow(parameter) on a borrowed result")
+					continue
+				}
+				for _, arg := range attr.Arguments {
+					declared = append(declared, arg.Raw)
+				}
+			}
+			if !containsSafeBorrow(sym.typ) || !f.Public && declared == nil {
+				continue
+			}
+			inputs := 0
+			for j := range f.Parameters {
+				p := a.parameter[&f.Parameters[j]]
+				if p != nil && (containsSafeBorrow(p.typ) || p.typ == hir.TypeRegion) {
+					inputs++
+				}
+			}
+			sum := a.borrowReturns[sym]
+			if !sum.known || inputs > 1 && declared == nil {
+				a.addUnsupported(m.file.Path, f.NameSpan, "public borrowed result requires proven origins and @returns_borrow(parameter) for multiple inputs")
+				continue
+			}
+			// Equal static origins at different literal spans describe one
+			// interface fact. Distinct return sites may protect different inputs.
+			var names, labels []string
+			for _, src := range sum.sources {
+				if len(labels) > 0 && labels[len(labels)-1] == src.origin.name {
+					continue
+				}
+				labels = append(labels, src.origin.name)
+				if src.kind == borrowReturnStatic {
+					continue
+				}
+				if src.parameter < 0 || src.parameter >= len(f.Parameters) {
+					a.addUnsupported(m.file.Path, f.NameSpan, "invalid borrow origin")
+					continue
+				}
+				names = append(names, f.Parameters[src.parameter].Name)
+			}
+			if len(names) == 0 && len(labels) > 0 {
+				names = []string{"Static"}
+			}
+			if declared != nil && !slices.Equal(declared, names) {
+				a.addUnsupported(m.file.Path, f.NameSpan, "@returns_borrow does not match the proven return origins in parameter order")
+				continue
+			}
+			origin := strings.Join(labels, "|")
+			if origin == "" {
+				origin = "none"
+			}
+			_, mutable, _ := safeBorrowLeaf(sym.typ)
+			origins[sym.id] = fmt.Sprintf("%s/mutable=%t/subview=%t", origin, mutable, sum.subview)
+		}
+	}
+	for _, m := range pkg.Modules {
+		for i := range m.Functions {
+			f := &m.Functions[i]
+			f.BorrowOrigin = origins[f.Symbol]
+		}
+	}
+}
+
+func (a *analyzer) foreignOwnership(m *moduleScope, f *ast.ForeignFunction, fn hir.ForeignFunction, types []hir.Type) string {
+	slots := make([]string, len(types)+1)
+	unchecked, annotated := false, false
+	for _, attr := range f.Attributes {
+		mode, ok := strings.CutPrefix(attr.Name, "ffi_")
+		if !ok {
+			continue
+		}
+		if mode == "unchecked" && !unchecked && len(attr.Arguments) == 0 {
+			unchecked = true
+			continue
+		}
+		annotated = true
+		if mode != "unchecked" && len(attr.Arguments) == 1 {
+			name := attr.Arguments[0].Raw
+			index := -1
+			if name == "Result" {
+				index = len(types)
+			} else {
+				for i, p := range fn.Parameters {
+					if p.Name == name {
+						index = i
+						break
+					}
+				}
+			}
+			if index >= 0 && slots[index] == "" && mode != "" {
+				slots[index] = mode
+				continue
+			}
+		}
+		a.addUnsupported(m.file.Path, attr.Span, "unknown or duplicate FFI ownership slot @"+attr.Name)
+	}
+	contract := ""
+	if annotated {
+		contract = strings.Join(slots, ",")
+	} else if unchecked {
+		contract = "unchecked"
+	}
+	if unchecked && annotated || !hir.ValidOwnership(contract, types, fn.ResultType) {
+		a.addUnsupported(m.file.Path, f.NameSpan, "declare each raw pointer with @ffi_borrow, @ffi_consume, @ffi_retain, @ffi_out_owned or @ffi_owned(Result), or mark the boundary @ffi_unchecked")
+	}
+	return contract
+}
+
+func rawSlot(value *symbol) bool {
+	if value == nil {
+		return false
+	}
+	_, _, raw := hir.RawPointerElement(value.typ)
+	return raw
+}
+
+// A fallible acquisition must put the nullable output under cleanup before
+// any branch. Restrict the accepted shape to a direct binding pair.
+type adoptionPair struct{ current, next *ast.Binding }
+
+func (a *analyzer) indexAdoption(binding, next *ast.Binding) {
+	expr := binding.Expression
+	for expr != nil {
+		switch expr.Kind {
+		case syntax.KindUnsafe, syntax.KindGroup:
+			if len(expr.Children) != 1 {
+				return
+			}
+			expr = expr.Children[0]
+		case syntax.KindBlock:
+			if expr.Block == nil || len(expr.Block.Statements) != 0 {
+				return
+			}
+			expr = expr.Block.Tail
+		case syntax.KindCall:
+			if len(expr.Children) == 0 {
+				return
+			}
+			fn := a.resolved[expr.Children[0]]
+			if fn != nil && strings.Contains(fn.ownership, "owned") {
+				if a.adoption == nil {
+					a.adoption = make(map[*ast.Expression]adoptionPair)
+					a.adopted = make(map[*ast.Expression]bool)
+				}
+				a.adoption[expr] = adoptionPair{binding, next}
+			}
+			return
+		default:
+			return
+		}
+	}
+}
+
+func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []string) {
+	for i, mode := range modes {
+		if mode != "out_owned" && mode != "out_owned_success" && mode != "owned" {
+			continue
+		}
+		var raw *symbol
+		if mode == "owned" {
+			raw = a.bindingSymbols[a.adoption[call].current]
+		} else if i+1 < len(call.Children) {
+			e := call.Children[i+1]
+			if e.Kind == syntax.KindCast && len(e.Children) == 1 {
+				e = e.Children[0]
+			}
+			if e.Kind == syntax.KindPrefix && e.Text == "&mut" && len(e.Children) == 1 {
+				raw = a.resolved[e.Children[0]]
+			}
+		}
+		next := a.adoption[call].next
+		if raw != nil && next != nil && a.adoptsRaw(next.Expression, raw) {
+			a.adopted[next.Expression] = true
+			continue
+		}
+		a.addUnsupported(m.file.Path, call.Span, "owned FFI output must be bound immediately into a resource field with consuming cleanup")
+	}
+}
+
+func (a *analyzer) adoptsRaw(record *ast.Expression, raw *symbol) bool {
+	if record == nil || record.Kind != syntax.KindRecord || len(record.Children) != 2 {
+		return false
+	}
+	field := record.Children[1]
+	if len(field.Children) != 1 || a.resolved[field.Children[0]] != raw {
+		return false
+	}
+	owner := a.resolved[record.Children[0]]
+	if owner == nil || owner.resource == nil || owner.resource.Cleanup == nil {
+		return false
+	}
+	var inv flowInventory
+	inv.collectBlock(owner.resource.Cleanup.Body)
+	for _, expr := range inv.expressions {
+		if expr.Kind != syntax.KindCall || len(expr.Children) < 2 {
+			continue
+		}
+		fn := a.resolved[expr.Children[0]]
+		if fn == nil || fn.ownership == "" {
+			continue
+		}
+		modes := strings.Split(fn.ownership, ",")
+		for i, arg := range expr.Children[1:] {
+			if i < len(modes) && (modes[i] == "consume" || modes[i] == "consume_success") && arg.Kind == syntax.KindFieldExpr && arg.Text == field.Text && len(arg.Children) == 1 && arg.Children[0].Text == owner.resource.Cleanup.ReceiverName {
+				return true
+			}
+		}
+	}
+	return false
+}

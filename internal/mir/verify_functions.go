@@ -96,7 +96,7 @@ func verifyForeignFunctions(definitions []ForeignFunction) (map[hir.SymbolID]*Fo
 		}
 		definition := &definitions[index]
 		entity := fallbackEntity(definition.Entity, fmt.Sprintf("foreign:%d", definition.Symbol))
-		if definition.Symbol == hir.NoSymbol || definition.Name == "" || definition.LinkName == "" || definition.ABI != "C" || definition.ResultType == hir.ParseType("") || definition.ResultType == hir.TypeInvalid {
+		if !hir.ValidOwnership(definition.Ownership, definition.ParameterTypes, definition.ResultType) || definition.Symbol == hir.NoSymbol || definition.Name == "" || definition.LinkName == "" || definition.ABI != "C" || definition.ResultType == hir.ParseType("") || definition.ResultType == hir.TypeInvalid {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeForeignDeclaration, Entity: entity, Detail: "foreign declaration is incomplete or has an unsupported ABI"})
 			continue
 		}

@@ -128,6 +128,7 @@ type StructField struct {
 
 // ForeignFunction is one verified raw external declaration consumed by a backend, not the interpreter.
 type ForeignFunction struct {
+	Ownership      string
 	Symbol         hir.SymbolID
 	Name           string
 	LinkName       string
@@ -140,7 +141,7 @@ type ForeignFunction struct {
 
 // CompatibleForeignSignature reports whether two declarations can name one external ABI symbol.
 func CompatibleForeignSignature(left, right ForeignFunction) bool {
-	return left.ABI == right.ABI && left.ResultType == right.ResultType && slices.Equal(left.ParameterTypes, right.ParameterTypes)
+	return left.Ownership == right.Ownership && left.ABI == right.ABI && left.ResultType == right.ResultType && slices.Equal(left.ParameterTypes, right.ParameterTypes)
 }
 
 // ResourceType is one verified move-only aggregate definition used by executable MIR.

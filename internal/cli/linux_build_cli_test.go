@@ -49,7 +49,7 @@ func checkLinuxBuild(t *testing.T, artifact cdriver.NativeArtifact, backend []by
 uid = "test.linux-build"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	source := `module main;

@@ -8,7 +8,7 @@ import (
 	"github.com/0disoft/fairyc/internal/mircodec"
 )
 
-// The golden bytes were measured from b22396e6, before Type became an interned
+// The vectors use MIR 3 and interface 6 with an interned type
 // handle. Changing an in-memory representation must not change artifact schemas.
 func TestTypeRepresentationPreservesArtifactEncoding(t *testing.T) {
 	_, program, identities, coordinates := checkedWorkspaceProgram(t)
@@ -20,9 +20,9 @@ func TestTypeRepresentationPreservesArtifactEncoding(t *testing.T) {
 		bytes int
 		hash  string
 	}{
-		"whole-mir": {7441, "b13bc264b1ebf6a101d36ce7cc3c5a64a43972b15236303e57569c6ea817bfeb"},
-		"package-1": {2772, "bf1ed839cca485af8e6f7903b21b7165103d30be302b80d324419817554c9eac"},
-		"package-2": {6088, "7cb67cc6bf1506314c073f6f63e9de7a9ddfdf173b9097d76f8e935362b44ee0"},
+		"whole-mir": {7441, "1fed385af54169eb37546418526dbdb57cbcb10fcab1fea3fc55daf3bb59659d"},
+		"package-1": {2772, "7cd9edbdcf5981d7a1b3ac168946178f9056a86f2d5e96ad5d681d64c7ec02fb"},
+		"package-2": {6088, "4477b44b4e6d9bd45e05b263baf2bad2a522c4612103660dcb3add9393f9f48a"},
 	}
 	check := func(name string, data []byte) {
 		expected, ok := want[name]

@@ -20,9 +20,9 @@ import (
 func storageTakeMIR(t *testing.T) mir.Program {
 	t.Helper()
 	file := parseCompilerFile(t, hir.DefaultPackage, "main.fy", `module main;
-@link_name("fairyc_fixture_take_slot") unsafe extern C fn ptr mut void slot_raw();
-@link_name("fairyc_fixture_take_drop") unsafe extern C fn u32 drop_raw(ptr mut void handle);
-@link_name("fairyc_fixture_take_id") unsafe extern C fn i32 id_raw(ptr mut void handle);
+@link_name("fairyc_fixture_take_slot") @ffi_unchecked unsafe extern C fn ptr mut void slot_raw();
+@link_name("fairyc_fixture_take_drop") @ffi_unchecked unsafe extern C fn u32 drop_raw(ptr mut void handle);
+@link_name("fairyc_fixture_take_id") @ffi_unchecked unsafe extern C fn i32 id_raw(ptr mut void handle);
 @link_name("fairyc_fixture_take_finished") unsafe extern C fn i32 finished();
 resource Item { ptr mut void handle; cleanup { let u32 status = unsafe { drop_raw(this.handle) }; } }
 fn Item take(ptr mut void slot, i32 distractor) { return unsafe { Item { .handle = slot } }; }

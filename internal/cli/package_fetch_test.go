@@ -24,7 +24,7 @@ func remoteCLIWorkspace(t *testing.T) string {
 uid="example.math"
 name="math"
 version="1.0.0"
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 `
 	manifest := strings.Replace(member, `uid="example.math"`, `uid="example.app"`, 1) + "[workspace]\nmembers=[\"vendor/math\"]\n[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.0.0\"\nfeatures=[]\n"

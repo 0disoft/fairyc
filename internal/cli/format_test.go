@@ -88,7 +88,7 @@ func TestStableFormatCheck(t *testing.T) {
 }
 
 func TestStableWorkspaceFormatCheck(t *testing.T) {
-	const manifest = "schema = 'fairyc.manifest/v1'\n[package]\nuid = 'example.%s'\nname = '%s'\nversion = '1.0.0'\nlanguage = 'fairyc-language/20'\nsource = '%s'\n"
+	const manifest = "schema = 'fairyc.manifest/v1'\n[package]\nuid = 'example.%s'\nname = '%s'\nversion = '1.0.0'\nlanguage = 'fairyc-language/21'\nsource = '%s'\n"
 	const canonical = "module example;\n// 한글 🙂\nfn i32 main() { return 0; }\n"
 	const malformed = "module example\n"
 	root := t.TempDir()

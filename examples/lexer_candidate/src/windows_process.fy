@@ -5,17 +5,29 @@ import std::vec as v;
 
 @repr(C) struct Startup{u32 size;ptr mut void reserved;ptr mut void desktop;ptr mut void title;u32 x;u32 y;u32 width;u32 height;u32 columns;u32 rows;u32 fill;u32 flags;u32 show_reserved;ptr mut void reserved_bytes;ptr mut void input;ptr mut void output;ptr mut void error;}
 @repr(C) struct Information{ptr mut void process;ptr mut void thread;u32 pid;u32 tid;}
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_job_v1") unsafe extern C fn ptr mut void create_job();
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_job_info_v1") unsafe extern C fn i32 set_job(ptr mut void job,u32 kind,ptr u8 data,u32 size);
+@ffi_unchecked
 @effects(filesystem,console) @link_name("fairyc_private_windows_create_v1") unsafe extern C fn i32 create(ptr u8 app,ptr mut u8 line,ptr u8 cwd,i32 inherit,u32 flags,ptr mut void startup,ptr mut void information);
+@ffi_unchecked
 @effects(filesystem,console) @link_name("fairyc_private_windows_create_env_v1") unsafe extern C fn i32 create_environment(ptr u8 app,ptr mut u8 line,ptr u8 cwd,i32 inherit,u32 flags,ptr mut void startup,ptr mut void information,ptr u8 environment);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_assign_v1") unsafe extern C fn i32 assign(ptr mut void job,ptr mut void process);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_resume_v1") unsafe extern C fn u32 resume(ptr mut void thread);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_wait_v1") unsafe extern C fn u32 wait(ptr mut void process,u32 timeout);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_exit_v1") unsafe extern C fn i32 get_exit(ptr mut void process,ptr mut u32 result);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_kill_job_v1") unsafe extern C fn i32 kill_job(ptr mut void job,u32 code);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_kill_process_v1") unsafe extern C fn i32 kill_process(ptr mut void process,u32 code);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_close_v1") unsafe extern C fn i32 close(ptr mut void handle);
+@ffi_unchecked
 @effects(console) @link_name("fairyc_private_windows_std_handle_v1") unsafe extern C fn ptr mut void std_handle(u32 kind);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 @link_name("fairyc_private_windows_startup_size_v1") unsafe extern C fn usize startup_size();

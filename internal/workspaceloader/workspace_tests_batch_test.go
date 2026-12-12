@@ -30,7 +30,7 @@ func batchTestWorkspace(t testing.TB, count int) Workspace {
 		directory := "libs/" + name
 		members = append(members, fmt.Sprintf("%q", directory))
 		fmt.Fprintf(&dependencies, "\n[dependencies.%s]\npath = %q\nversion = \"1.0.0\"\nfeatures = []\n", name, directory)
-		write(directory+"/fairy.toml", memberManifest("example."+name, name, "1.0.0", "fairyc-language/20", ""))
+		write(directory+"/fairy.toml", memberManifest("example."+name, name, "1.0.0", "fairyc-language/21", ""))
 		write(directory+"/src/main.fy", "module main;\n")
 		write(directory+"/tests/main.fy", "module tests::main;\n@test\nfn void works() {}\n")
 	}

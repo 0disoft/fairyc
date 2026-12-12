@@ -30,7 +30,7 @@ func TestArchiveValidationOrder(t *testing.T) {
 		{"budget before identity", context.Background(), archiveBytes(t), badPin, 1, "ZIP file limit exceeded"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := unpackWithin(test.ctx, test.data, test.pin, "fairyc-language/20", MaxTotalBytes, test.files)
+			_, err := unpackWithin(test.ctx, test.data, test.pin, "fairyc-language/21", MaxTotalBytes, test.files)
 			if err == nil || err.Error() != test.want {
 				t.Fatalf("error=%v, want %q", err, test.want)
 			}
@@ -46,7 +46,7 @@ func TestArchiveInputIsolation(t *testing.T) {
 		}
 		original := bytes.Clone(data)
 		pin := testPin()
-		result, err := unpack(context.Background(), data, pin, "fairyc-language/20")
+		result, err := unpack(context.Background(), data, pin, "fairyc-language/21")
 		if (err != nil) != invalid {
 			t.Fatalf("invalid=%v error=%v", invalid, err)
 		}
@@ -61,12 +61,12 @@ func TestArchiveInputIsolation(t *testing.T) {
 
 func TestArchiveRemainingBudgetBoundary(t *testing.T) {
 	data := archiveBytes(t)
-	baseline, err := unpack(context.Background(), data, testPin(), "fairyc-language/20")
+	baseline, err := unpack(context.Background(), data, testPin(), "fairyc-language/21")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, delta := range []int{-1, 0, 1} {
-		_, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/20", baseline.bytes+delta, MaxFiles)
+		_, err := unpackWithin(context.Background(), data, testPin(), "fairyc-language/21", baseline.bytes+delta, MaxFiles)
 		if delta < 0 {
 			if err == nil || err.Error() != "ZIP file limit exceeded" {
 				t.Fatalf("byte delta=%d error=%v", delta, err)
@@ -74,7 +74,7 @@ func TestArchiveRemainingBudgetBoundary(t *testing.T) {
 		} else if err != nil {
 			t.Fatalf("byte delta=%d error=%v", delta, err)
 		}
-		_, err = unpackWithin(context.Background(), data, testPin(), "fairyc-language/20", MaxTotalBytes, len(baseline.files)+delta)
+		_, err = unpackWithin(context.Background(), data, testPin(), "fairyc-language/21", MaxTotalBytes, len(baseline.files)+delta)
 		if (err != nil) != (delta < 0) {
 			t.Fatalf("file delta=%d error=%v", delta, err)
 		}

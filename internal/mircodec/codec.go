@@ -13,10 +13,10 @@ import (
 
 const (
 	Schema     = "fairyc.mir-artifact/v0"
-	MIRVersion = "fairyc-mir/2"
+	MIRVersion = "fairyc-mir/3"
 	// ClosureMIRVersion admits copied closure records only in programs that
 	// contain the feature. Ordinary programs retain their original wire bytes.
-	ClosureMIRVersion = "fairyc-mir-closure-values/1"
+	ClosureMIRVersion = "fairyc-mir-closure-values/2"
 )
 
 var (

@@ -22,24 +22,31 @@ pub struct BufferError {
 }
 
 @link_name("fy_std_buffer_initialize_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_initialize_raw(usize capacity, ptr mut void output) ;
 
 @link_name("fy_std_buffer_reserve_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_reserve_raw(ptr mut void buffer, usize minimum_capacity) ;
 
 @link_name("fy_std_buffer_append_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_append_raw(ptr mut void buffer, ptr u8 source, usize count) ;
 
 @link_name("fy_std_buffer_resize_zeroed_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_resize_zeroed_raw(ptr mut void buffer, usize new_length) ;
 
 @link_name("fy_std_buffer_truncate_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_truncate_raw(ptr mut void buffer, usize new_length) ;
 
 @link_name("fy_std_buffer_clear_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_clear_raw(ptr mut void buffer) ;
 
 @link_name("fy_std_buffer_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 buffer_drop_raw(ptr mut void buffer) ;
 
 fn Buffer empty_buffer() {
@@ -227,6 +234,7 @@ pub fn Result<usize, HexAppendError> append_lower_hex(
 }
 
 /// Borrows the initialized prefix for read-only access.
+@returns_borrow(buffer)
 pub fn ref u8[] view(ref Buffer buffer) {
     return unsafe {
         byte_slice::from_raw_parts(buffer, buffer.data, buffer.length)
@@ -234,6 +242,7 @@ pub fn ref u8[] view(ref Buffer buffer) {
 }
 
 /// Borrows the initialized prefix for exclusive mutation without changing its length.
+@returns_borrow(buffer)
 pub fn ref mut u8[] view_mut(ref mut Buffer buffer) {
     return unsafe {
         byte_slice::from_raw_parts_mut(buffer, buffer.data, buffer.length)

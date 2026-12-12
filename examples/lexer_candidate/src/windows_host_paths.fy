@@ -1,8 +1,11 @@
 module windows_host_paths;
 import std::bytes as bytes;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_current_path_v1") unsafe extern C fn u32 current_path(ptr mut u8 data,u32 capacity);
+@ffi_unchecked
 @effects(environment) @link_name("fairyc_private_windows_temp_path_v1") unsafe extern C fn u32 temp_path(ptr mut u8 data,u32 capacity);
+@ffi_unchecked
 @link_name("fairyc_private_windows_image_path_v1") unsafe extern C fn u32 image_path(ptr mut u8 data,u32 capacity);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 // 1 malformed UTF-16/path, 2 allocation, 3 native path query, 4 host path bound.

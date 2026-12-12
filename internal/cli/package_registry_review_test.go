@@ -43,7 +43,7 @@ func twoPackageWorkspace(t *testing.T) (string, packagesource.Plan) {
 	manifest += "\n[dependencies.offset]\npath=\"vendor/offset\"\nversion=\"1.0.0\"\nfeatures=[]\n"
 	writeWorkspaceFile(t, root, "fairy.toml", "# Keep this comment and the exact original bytes.\n"+manifest)
 	writeWorkspaceFile(t, root, "libs/local/fairy.toml",
-		"schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.local\"\nname=\"local\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"nested/src\"\n")
+		"schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.local\"\nname=\"local\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/21\"\nsource=\"nested/src\"\n")
 	writeWorkspaceFile(t, root, "libs/local/nested/src/local.fy", "module local; pub fn i32 value(){return 0;}\n")
 	writeWorkspaceFile(t, root, "src/main.fy", "module main; import math as m; import local as local; import offset as offset; fn i32 main(){return m::value() + local::value() + offset::value();}\n")
 	plan, err := packagesource.Parse(readSourceFixture(t, root, packagesource.FileName))
@@ -51,7 +51,7 @@ func twoPackageWorkspace(t *testing.T) (string, packagesource.Plan) {
 		t.Fatal(err)
 	}
 	offset := packageFixtureArchive(t, map[string]string{
-		"fairy.toml":    "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.offset\"\nname=\"offset\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"src\"\n",
+		"fairy.toml":    "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.offset\"\nname=\"offset\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/21\"\nsource=\"src\"\n",
 		"src/offset.fy": "module offset;pub fn i32 value(){return 0;}\n",
 	})
 	offsetDigest := sha256.Sum256(offset)

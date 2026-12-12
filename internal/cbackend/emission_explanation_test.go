@@ -9,7 +9,7 @@ import (
 
 func TestEmissionExplanationPreservesCAndExplainsReachability(t *testing.T) {
 	program := lowerSource(t, `module main;
-unsafe extern C fn i32 visit(unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
+@ffi_unchecked unsafe extern C fn i32 visit(unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
 unsafe fn i32 handler(i32 a,i32 b,ptr mut void data){return a+b;}
 fn i32 invoke(){return unsafe{visit(handler,null)};}
 resource Token { i32 value; cleanup { let i32 observed = this.value; } }

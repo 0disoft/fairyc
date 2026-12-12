@@ -114,7 +114,7 @@ import std::process as process;
 func checkLinuxCEmission(t *testing.T, tc cdriver.NativeToolchain, artifact cdriver.NativeArtifact) {
 	t.Helper()
 	root := t.TempDir()
-	writeTestSource(t, root, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.linux-c-emission\"\nname = \"client\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n")
+	writeTestSource(t, root, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.linux-c-emission\"\nname = \"client\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n")
 	source := "module main; fn i32 main(){return 23;}\n"
 	writeTestSource(t, root, "src/main.fy", source)
 	run := func(args []string, code int32) cdriver.NativeOutcome {

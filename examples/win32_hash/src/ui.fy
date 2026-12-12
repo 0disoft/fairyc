@@ -3,31 +3,55 @@ import window_metrics as metrics;
 import std::bytes as bytes;
 import progress as measure;
 import comparison as comparison;
+@ffi_unchecked
 unsafe extern C fn usize hash_ui_expected(ptr mut void window,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn usize hash_ui_dropped(ptr mut void window,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_compare_tone(ptr mut void window,u32 tone);
 @effects(clock) unsafe extern C fn usize hash_ui_ticks();
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_progress(ptr mut void window,usize value);
 unsafe extern C fn i32 hash_ui_system_dpi();
+@ffi_unchecked
 unsafe extern C fn ptr mut void hash_ui_open(i32 width,i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_poll(ptr mut void window,i32 wait);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_focus_id(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_next_focus(ptr mut void window,u32 reverse);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_text(ptr mut void window,u32 id,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_name(ptr mut void window,u32 id,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_enable(ptr mut void window,u32 id,u32 enabled);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_visible(ptr mut void window,u32 id,u32 shown);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_focus(ptr mut void window,u32 id);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_extent(ptr mut void window,u32 axis);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_move(ptr mut void window,u32 id,i32 x,i32 y,i32 width,i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_redraw(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_layout(ptr mut void window,i32 width,i32 height,i32 font);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_accept_dpi(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_tone(ptr mut void window,u32 tone);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_live(ptr mut void window,u32 setting,u32 notify);
+@ffi_unchecked
 unsafe extern C fn i32 hash_ui_copy(ptr mut void window,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn usize hash_ui_dialog(ptr mut void window,u32 save,ptr u8 initial,usize length,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn void hash_ui_show(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn void hash_ui_destroy(ptr mut void window);
 
 pub fn i32 scale(i32 value,i32 dpi){return metrics::scale(value,dpi);}

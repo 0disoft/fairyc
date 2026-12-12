@@ -94,17 +94,17 @@ func TestPrivateVectorStorageTakeSourceRejections(t *testing.T) {
 }
 
 const vectorResourceProgram = `module main;
-@link_name("fairyc_fixture_vector_initialize") unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
-@link_name("fairyc_fixture_vector_drop") unsafe extern C fn u32 release(ptr mut void storage);
-@link_name("fairyc_fixture_resource_new") unsafe extern C fn ptr mut void new_raw(i32 id);
-@link_name("fairyc_fixture_resource_drop") unsafe extern C fn u32 drop_raw(ptr mut void handle);
-@link_name("fairyc_fixture_resource_id") unsafe extern C fn i32 id_raw(ptr mut void handle);
-@link_name("fairyc_fixture_resource_prepare") unsafe extern C fn u32 prepare_raw(ptr mut void storage, usize size, ptr mut void output);
-@link_name("fairyc_fixture_resource_commit") unsafe extern C fn u32 commit_raw(ptr mut void storage, ptr mut void slot, usize size);
-@link_name("fairyc_fixture_resource_pop_slot") unsafe extern C fn ptr mut void pop_slot_raw(ptr mut void storage, usize size);
+@link_name("fairyc_fixture_vector_initialize") @ffi_unchecked unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
+@link_name("fairyc_fixture_vector_drop") @ffi_unchecked unsafe extern C fn u32 release(ptr mut void storage);
+@link_name("fairyc_fixture_resource_new") @ffi_unchecked unsafe extern C fn ptr mut void new_raw(i32 id);
+@link_name("fairyc_fixture_resource_drop") @ffi_unchecked unsafe extern C fn u32 drop_raw(ptr mut void handle);
+@link_name("fairyc_fixture_resource_id") @ffi_unchecked unsafe extern C fn i32 id_raw(ptr mut void handle);
+@link_name("fairyc_fixture_resource_prepare") @ffi_unchecked unsafe extern C fn u32 prepare_raw(ptr mut void storage, usize size, ptr mut void output);
+@link_name("fairyc_fixture_resource_commit") @ffi_unchecked unsafe extern C fn u32 commit_raw(ptr mut void storage, ptr mut void slot, usize size);
+@link_name("fairyc_fixture_resource_pop_slot") @ffi_unchecked unsafe extern C fn ptr mut void pop_slot_raw(ptr mut void storage, usize size);
 @link_name("fairyc_fixture_resource_fail") unsafe extern C fn i32 fail_next();
 @link_name("fairyc_fixture_resource_finished") unsafe extern C fn i32 finished();
-@link_name("fairyc_fixture_resource_empty") unsafe extern C fn i32 empty_valid(ptr void storage);
+@link_name("fairyc_fixture_resource_empty") @ffi_unchecked unsafe extern C fn i32 empty_valid(ptr void storage);
 resource Item {
     ptr mut void handle;
     cleanup { let u32 status = unsafe { drop_raw(this.handle) }; }

@@ -44,18 +44,23 @@ pub resource CString {
 }
 
 @link_name("fy_std_string_copy_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_copy_storage_raw(ptr raw_text_view input, ptr mut void output) ;
 
 @link_name("fy_std_string_append_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_append_storage_raw(ptr mut void value, ptr raw_text_view suffix) ;
 
 @link_name("fy_std_string_drop_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_drop_storage_raw(ptr mut void value) ;
 
 @link_name("fy_std_cstring_from_text_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result cstring_from_text_storage_raw(ptr raw_text_view input, ptr mut void output) ;
 
 @link_name("fy_std_cstring_drop_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result cstring_drop_storage_raw(ptr mut void value) ;
 
 fn raw_text_view raw_view(ref str value) {

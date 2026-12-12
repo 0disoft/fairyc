@@ -25,7 +25,7 @@ func TestWindowsVectorStableCLI(t *testing.T) {
 uid = "test.cli.stable-vector"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)
@@ -125,7 +125,7 @@ func TestWindowsVectorCandidateNativeTests(t *testing.T) {
 uid = "test.cli.vector-tests"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", "module main; fn i32 main() { return 0; }")
@@ -212,7 +212,7 @@ func TestWindowsVectorCandidateNativeBuild(t *testing.T) {
 uid = "test.cli.vector"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 		client := nativeVectorClient

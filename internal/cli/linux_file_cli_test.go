@@ -282,7 +282,7 @@ func checkLinuxWorkspace(t *testing.T, toolchain cdriver.NativeToolchain, artifa
 uid = "test.linux-workspace-check"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", "module main; fn i32 main(){return 0;}\n")

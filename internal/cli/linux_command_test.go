@@ -38,7 +38,7 @@ func runLinuxCandidateFixtureSources(t *testing.T, modules []string, fixturePath
 uid = "test.linux-command"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	for _, name := range modules {

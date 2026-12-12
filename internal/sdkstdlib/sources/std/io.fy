@@ -28,6 +28,7 @@ pub struct ConsoleReadError {
 
 @effects(console)
 @link_name("fy_std_stdout_write_all_v0")
+@ffi_unchecked
 unsafe extern C fn raw_console_write_result stdout_write_all_raw(ptr u8 data, usize length) ;
 
 @effects(console)
@@ -44,6 +45,7 @@ unsafe extern C fn raw_console_write_result stdout_write_usize_raw(usize value) 
 
 @effects(console)
 @link_name("fy_std_stderr_write_all_v0")
+@ffi_unchecked
 unsafe extern C fn raw_console_write_result stderr_write_all_raw(ptr u8 data, usize length) ;
 
 @effects(console)
@@ -60,6 +62,7 @@ unsafe extern C fn raw_console_write_result stderr_write_usize_raw(usize value) 
 
 @effects(console)
 @link_name("fy_std_stdin_read_v0")
+@ffi_unchecked
 unsafe extern C fn raw_console_read_result stdin_read_raw(ptr mut u8 data, usize length) ;
 
 fn Result<usize, ConsoleError> checked_write_result(u32 status, usize written) {

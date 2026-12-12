@@ -184,6 +184,16 @@ func loadWorkspaceOverlaysContext(ctx context.Context, root string, vectorCandid
 }
 
 func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error)) (result Workspace, err error) {
+	return loadVersionedInputs(ctx, root, vectorCandidate, overlays, reuse, readPin, false)
+}
+
+// LoadMigration projects only language 20 manifests into the current graph.
+// Ordinary loading still rejects every earlier language.
+func LoadMigration(root string) (Workspace, error) {
+	return loadVersionedInputs(context.Background(), root, false, nil, nil, nil, true)
+}
+
+func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool, overlays map[string][]byte, reuse *editorSyntaxReuse, readPin func() (*sdkstdlib.Pin, error), migrate bool) (result Workspace, err error) {
 	if err := ctx.Err(); err != nil {
 		return Workspace{}, err
 	}
@@ -252,6 +262,9 @@ func loadWorkspaceInputs(ctx context.Context, root string, vectorCandidate bool,
 		sourceRoot, err := directories.resolve(directory, manifest.Package.Source)
 		if err != nil {
 			return Workspace{}, &LoadError{Reason: ReasonSourceRoot, Path: packagePath + "/" + manifest.Package.Source, Cause: err, Detail: err.Error()}
+		}
+		if migrate && manifest.Package.Language == "fairyc-language/20" {
+			manifest.Package.Language = sdkstdlib.LanguageRevision
 		}
 		loaded, err := loadPackageOverlays(packagePath, directory, sourceRoot, manifest, &budget, overlays)
 		if err != nil {

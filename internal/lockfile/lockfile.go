@@ -1,9 +1,10 @@
-// Package lockfile defines the deterministic generated Fairy C lockfile v1.
+// Package lockfile defines the deterministic generated Fairy C lockfile v2.
 package lockfile
 
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,11 +22,12 @@ import (
 
 const (
 	FileName      = "fairy.lock"
-	SchemaVersion = "fairyc.lock/v1"
+	SchemaVersion = "fairyc.lock/v2"
 	MaxBytes      = 8 << 20
 )
 
 type Document struct {
+	Native                   map[string]string  `json:"native,omitempty"`
 	Schema                   string             `json:"schema"`
 	PackageInstanceAlgorithm string             `json:"packageInstanceAlgorithm"`
 	SourceDigestAlgorithm    string             `json:"sourceDigestAlgorithm"`
@@ -171,7 +173,17 @@ func (document Document) SDKPin() (*sdkstdlib.Pin, error) {
 }
 
 func Validate(document Document) error {
-	if document.Schema != SchemaVersion || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language == "" {
+	for key, value := range document.Native {
+		switch key {
+		case "x86_64-linux-gnu/development", "x86_64-linux-gnu/release", "x86_64-linux-gnu/debug", "x86_64-linux-gnu/development-run", "x86_64-linux-gnu/release-run":
+		default:
+			return fmt.Errorf("unsupported lock target/profile %q", key)
+		}
+		if _, err := hex.DecodeString(value); err != nil || len(value) != 64 || strings.ToLower(value) != value {
+			return fmt.Errorf("invalid native lock digest")
+		}
+	}
+	if document.Schema != SchemaVersion || document.PackageInstanceAlgorithm != packagegraph.InstanceIDEncoding || document.SourceDigestAlgorithm != packagecontent.DigestEncoding || document.Language != sdkstdlib.LanguageRevision {
 		return fmt.Errorf("invalid lockfile header")
 	}
 	if document.Dependencies == nil {
@@ -220,7 +232,7 @@ func Validate(document Document) error {
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||
 				record.PackageUID != sdkstdlib.PackageUID || !projectmanifest.ValidExactVersion(record.Version) ||
 				record.SDKIdentity != sdkstdlib.SDKIdentity || record.RuntimeABI != sdkstdlib.RuntimeABI ||
-				document.Language != sdkstdlib.LanguageRevision || len(record.Features) != 0 ||
+				record.Version != sdkstdlib.Version || len(record.Features) != 0 ||
 				record.SourceIdentity != sdkstdlib.SourceIdentity(record.SDKIdentity, record.RuntimeABI, digest) {
 				return fmt.Errorf("lock package %q has contradictory SDK source origin", record.ID)
 			}
@@ -280,6 +292,7 @@ func MatchesWorkspace(document Document, workspace workspaceloader.Workspace) er
 	if err != nil {
 		return err
 	}
+	expected.Native = document.Native
 	actualBytes, err := Marshal(document)
 	if err != nil {
 		return err

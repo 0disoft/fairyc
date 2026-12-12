@@ -101,7 +101,7 @@ func TestWhyEmittedWorkspaceStorageMatchesC(t *testing.T) {
 uid = "test.cli.why-emitted"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)

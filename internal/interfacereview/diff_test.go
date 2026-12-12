@@ -17,7 +17,7 @@ import (
 func reviewWorkspace(t *testing.T, sources map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.review-test\"\nname = \"review-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.review-test\"\nname = \"review-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	if err := os.WriteFile(filepath.Join(root, "fairy.toml"), []byte(manifest), 0600); err != nil {
 		t.Fatal(err)
 	}

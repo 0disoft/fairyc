@@ -13,7 +13,7 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-const workspaceBuildReceiptSchema = "fairyc.workspace-build-receipt/v1"
+const workspaceBuildReceiptSchema = "fairyc.workspace-build-receipt/v2"
 
 type nativeInputDigest struct {
 	Path   string `json:"path"`
@@ -34,6 +34,7 @@ type workspaceBuildReceipt struct {
 }
 
 type workspaceBuildInputs struct {
+	NativeSHA256 string                `json:"nativeSha256"`
 	LockSHA256   string                `json:"lockSha256"`
 	SDK          *workspaceBuildSDK    `json:"sdk"`
 	NativeInputs workspaceNativeInputs `json:"nativeInputs"`

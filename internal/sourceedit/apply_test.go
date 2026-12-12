@@ -23,7 +23,7 @@ func editApplyFixture(t *testing.T) Plan {
 uid = "example.edit"
 name = "edit"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	const original = "module main;fn i32 helper(){return 0;}fn i32 main(){return helper();}\n"

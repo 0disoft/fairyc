@@ -153,7 +153,7 @@ import std::io as io;
 uid="example.offset"
 name="offset"
 version="1.0.0"
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 `
 	offset := packageFixtureArchive(t, map[string]string{

@@ -1,5 +1,8 @@
 # Command Contract
 
+For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.
+
+
 - Status: Draft
 - Repository type: cli-tool
 - Runtime implementation: Go Stage 0

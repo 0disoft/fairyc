@@ -148,7 +148,7 @@ func scannerWithNativeByteMatcher(t *testing.T, scanner string) string {
 	const imports = "import budget as budget;\n\n"
 	const declaration = `// Candidate-only bounded comparison; the target C helper checks both lengths before reading.
 @link_name("fy_std_bytes_match_at_v0")
-unsafe extern C fn u32 byte_match_raw(ptr u8 input, usize input_length, usize position, ptr u8 word, usize word_length);
+@ffi_unchecked unsafe extern C fn u32 byte_match_raw(ptr u8 input, usize input_length, usize position, ptr u8 word, usize word_length);
 
 `
 	const native = `fn bool matches(ref u8[] input, usize position, ref u8[] word) {

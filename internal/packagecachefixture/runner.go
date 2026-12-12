@@ -14,7 +14,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagegraph"
 )
 
-const schemaVersion = "fairyc.package-cache-fixtures/v8"
+const schemaVersion = "fairyc.package-cache-fixtures/v9"
 
 // Run decodes and compares all whole-package cache-key fixtures.
 func Run(path string) (Report, error) {

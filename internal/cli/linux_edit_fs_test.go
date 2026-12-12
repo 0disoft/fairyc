@@ -63,7 +63,7 @@ func TestLinuxEditSourceGoReference(t *testing.T) {
 
 func TestLinuxEditSourceNative(t *testing.T) {
 	project := t.TempDir()
-	writeTestSource(t, project, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.edit-source-native\"\nname = \"client\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n")
+	writeTestSource(t, project, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.edit-source-native\"\nname = \"client\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n")
 	for _, name := range []string{"linux_command", "linux_rooted_file", "linux_directory", "project_manifest_values", "linux_edit_fs"} {
 		source, err := os.ReadFile(filepath.Join("..", "..", "examples", "lexer_candidate", "src", name+".fy"))
 		if err != nil {

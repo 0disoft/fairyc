@@ -875,7 +875,7 @@ func TestRepositoryRegionExampleStaysRunnable(t *testing.T) {
 		writeWorkspaceFile(t, root, path, string(content))
 	}
 	code, stdout, stderr := runForTest([]string{"check"}, root)
-	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: 2 instance(s), ") || !strings.HasSuffix(stdout, " lock updated\n") || stderr != "" {
+	if code != ExitSuccess || !strings.HasPrefix(stdout, "check ok: 2 instance(s), ") || !strings.HasSuffix(stdout, " lock unlocked\n") || stderr != "" {
 		t.Fatalf("Run() = code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }

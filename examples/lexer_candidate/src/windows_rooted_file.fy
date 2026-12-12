@@ -4,25 +4,38 @@ import std::bytes as bytes;
 import std::vec as v;
 import windows_host_paths as paths;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_directory_open_v1") unsafe extern C fn usize open_directory(ptr u8 path,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_directory_open_v1") unsafe extern C fn usize open_child_directory(usize root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_directory_create_v1") unsafe extern C fn usize create_child_directory(usize root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_directory_edit_v1") unsafe extern C fn usize edit_child_directory(usize root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_open_v1") unsafe extern C fn usize open_file(usize root,ptr u8 leaf,usize size,u32 mode);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_state_open_v1") unsafe extern C fn usize state_open(usize root,u32 mode);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_state_same_v1") unsafe extern C fn i32 state_same(usize file,usize authority);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_state_lock_v1") unsafe extern C fn i32 state_lock(usize file);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_size_v1") unsafe extern C fn i32 file_size(usize file,ptr mut usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_read_v1") unsafe extern C fn i32 file_read(usize file,ptr mut u8 data,usize size,ptr mut usize copied);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_write_v1") unsafe extern C fn i32 file_write(usize file,ptr u8 data,usize size,ptr mut usize written);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_sync_v1") unsafe extern C fn i32 file_sync(usize file);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_delete_v1") unsafe extern C fn i32 file_delete(usize file);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_rename_v1") unsafe extern C fn i32 file_rename(usize file,usize root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_publish_new_v1") unsafe extern C fn i32 file_publish_new(usize file,usize root,ptr u8 leaf,usize size);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_link_new_v1") unsafe extern C fn i32 file_link_new(usize file,usize root,ptr u8 leaf,usize size);
 @effects(clock) @link_name("fairyc_private_windows_root_file_time_v1") unsafe extern C fn usize file_time();
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_close_v1") unsafe extern C fn i32 close_handle(usize handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_info_v1") unsafe extern C fn i32 file_info(usize handle,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_directory_query_v1") unsafe extern C fn i32 directory_query(usize handle,ptr mut u8 output,usize size,u32 restart);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 

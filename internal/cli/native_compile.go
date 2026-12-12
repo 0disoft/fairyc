@@ -53,6 +53,8 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 	case options.linux != nil:
 		partitionBytes = cbackend.DefaultPartitionBytes
 		privateFunctions = options.linux.PrivateFunctions
+	case options.control.Lock != nil:
+		partitionBytes = cbackend.DefaultPartitionBytes
 	}
 	incremental := policy.build != nil && options.profile == cdriver.LowProfile && options.targetID == target.X8664LinuxGNU && policy.debugSources == nil && options.linux == nil
 	var build cbackend.BuildUnit

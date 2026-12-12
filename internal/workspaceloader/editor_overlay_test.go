@@ -8,7 +8,7 @@ import (
 
 func TestEditorOverlayPreservesDiskAndLoadsNewSources(t *testing.T) {
 	root := t.TempDir()
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"editor.test\"\nname = \"editor-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"editor.test\"\nname = \"editor-test\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	if err := os.WriteFile(filepath.Join(root, "fairy.toml"), []byte(manifest), 0644); err != nil {
 		t.Fatal(err)
 	}

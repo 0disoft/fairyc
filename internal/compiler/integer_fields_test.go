@@ -47,7 +47,7 @@ func TestIntegerTransportEmissionBoundaries(t *testing.T) {
 			"private-field": `struct P{%[1]s x;} unsafe extern C fn P produce(); fn i32 main(){let P p=unsafe{produce()};return 0;}`,
 			"bare-result":   `unsafe extern C fn %[1]s produce(); fn i32 main(){let %[1]s x=unsafe{produce()};return 0;}`,
 			"bare-argument": `@repr(C) struct P{%[1]s x;} unsafe extern C fn P produce(); unsafe extern C fn i32 consume(%[1]s x); fn i32 main(){let P p=unsafe{produce()};return unsafe{consume(p.x)};}`,
-			"raw-pointer":   `unsafe extern C fn i32 consume(ptr %[1]s x); fn i32 main(){return unsafe{consume(null)};}`,
+			"raw-pointer":   `@ffi_unchecked unsafe extern C fn i32 consume(ptr %[1]s x); fn i32 main(){return unsafe{consume(null)};}`,
 		} {
 			t.Run(typ+"/"+name, func(t *testing.T) {
 				checked, err := compiler.Check([]semantic.File{parseCompilerFile(t, hir.DefaultPackage, "main.fy", "module main;"+fmt.Sprintf(text, typ))})

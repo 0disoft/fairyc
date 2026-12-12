@@ -292,7 +292,7 @@ func runCheckedByteCodecPolicy(t *testing.T, source string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := map[string][]byte{"fairy.toml": []byte("schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.byte-codec-policy\"\nname = \"byte-codec-policy\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"), "src/codec.fy": codec, "src/main.fy": []byte(source)}
+	files := map[string][]byte{"fairy.toml": []byte("schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.byte-codec-policy\"\nname = \"byte-codec-policy\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"), "src/codec.fy": codec, "src/main.fy": []byte(source)}
 	for p, data := range files {
 		if err := os.WriteFile(filepath.Join(root, p), data, 0600); err != nil {
 			t.Fatal(err)

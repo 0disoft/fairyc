@@ -123,7 +123,7 @@ func planInputsFromPartitions(tb testing.TB, plans []Partition) Input {
 func planInputsFixture(tb testing.TB, count int, schema string) (semanticsnapshot.Snapshot, []Partition) {
 	tb.Helper()
 	root := tb.TempDir()
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.plan-inputs\"\nname = \"plan-inputs\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.plan-inputs\"\nname = \"plan-inputs\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	var declarations, body strings.Builder
 	body.WriteString("fn i32 main() {")
 	for i := 0; i < count; i++ {

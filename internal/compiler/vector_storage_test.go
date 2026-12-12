@@ -167,12 +167,12 @@ func runVectorStorageMIRNativeExit(t *testing.T, program mir.Program, entry, pro
 }
 
 const vectorStorageProgram = `module main;
-@link_name("fairyc_fixture_vector_initialize") unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
-@link_name("fairyc_fixture_vector_reserve") unsafe extern C fn u32 reserve(ptr mut void storage, usize capacity);
-@link_name("fairyc_fixture_vector_seed") unsafe extern C fn i32 seed(ptr mut void storage);
-@link_name("fairyc_fixture_vector_failure") unsafe extern C fn i32 failure(ptr mut void storage);
-@link_name("fairyc_fixture_vector_grown") unsafe extern C fn i32 grown(ptr mut void storage);
-@link_name("fairyc_fixture_vector_drop") unsafe extern C fn u32 release(ptr mut void storage);
+@link_name("fairyc_fixture_vector_initialize") @ffi_unchecked unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
+@link_name("fairyc_fixture_vector_reserve") @ffi_unchecked unsafe extern C fn u32 reserve(ptr mut void storage, usize capacity);
+@link_name("fairyc_fixture_vector_seed") @ffi_unchecked unsafe extern C fn i32 seed(ptr mut void storage);
+@link_name("fairyc_fixture_vector_failure") @ffi_unchecked unsafe extern C fn i32 failure(ptr mut void storage);
+@link_name("fairyc_fixture_vector_grown") @ffi_unchecked unsafe extern C fn i32 grown(ptr mut void storage);
+@link_name("fairyc_fixture_vector_drop") @ffi_unchecked unsafe extern C fn u32 release(ptr mut void storage);
 @link_name("fairyc_fixture_vector_finished") unsafe extern C fn i32 finished();
 resource Storage<T> {
     ptr mut void data; usize bytes; usize alignment; usize length; usize element_size; usize element_alignment;

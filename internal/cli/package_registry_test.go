@@ -216,7 +216,7 @@ func TestPackagePreparationCLIProcess(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(repository, "src"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	writeWorkspaceFile(t, repository, "fairy.toml", "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.math\"\nname=\"math\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"src\"\n")
+	writeWorkspaceFile(t, repository, "fairy.toml", "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.math\"\nname=\"math\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/21\"\nsource=\"src\"\n")
 	writeWorkspaceFile(t, repository, "src/main.fy", "module main;pub fn i32 main(){return 42;}\n")
 	git("add", ".")
 	git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "core.hooksPath="+filepath.Join(repository, ".git", "empty-hooks"), "commit", "-qm", "fixture")
@@ -239,7 +239,7 @@ func TestPackagePreparationCLIProcess(t *testing.T) {
 		t.Fatal("snapshot digest mismatch")
 	}
 	// Replay the generated archive through the existing exact-pin offline fetcher.
-	writeWorkspaceFile(t, root, "fairy.toml", "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.app\"\nname=\"app\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"src\"\n[workspace]\nmembers=[\"vendor/math\"]\n[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.0.0\"\nfeatures=[]\n")
+	writeWorkspaceFile(t, root, "fairy.toml", "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.app\"\nname=\"app\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/21\"\nsource=\"src\"\n[workspace]\nmembers=[\"vendor/math\"]\n[dependencies.math]\npath=\"vendor/math\"\nversion=\"1.0.0\"\nfeatures=[]\n")
 	plan := packagesource.Plan{Schema: packagesource.Schema, Packages: []packagesource.Pin{{Path: "vendor/math", PackageUID: receipt.PackageUID, Version: receipt.Version, URL: "https://packages.example/math.zip", SHA256: receipt.SHA256}}}
 	writeWorkspaceFile(t, root, "fairy.sources.json", string(preparationJSON(t, plan)))
 	if err := os.MkdirAll(filepath.Join(root, "build", "package-sources"), 0700); err != nil {

@@ -23,7 +23,7 @@ fn i32 apply(fn i32(i32) action,i32 x){return action(x);}
 fn i32 main(){let Box box=Box{.action=make(40)};let fn i32(i32) action=box.action;return apply(action,2);}`
 
 const callbackFormatSource = `module main;
-unsafe extern C fn i32 visit(i32 value,unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
+@ffi_borrow(data) unsafe extern C fn i32 visit(i32 value,unsafe extern C fn i32(i32,i32,ptr mut void) cb,ptr mut void data);
 unsafe fn i32 handle(i32 value,i32 extra,ptr mut void data){return value+1;}
 fn i32 main(){return unsafe{visit(41,handle,null)};}`
 

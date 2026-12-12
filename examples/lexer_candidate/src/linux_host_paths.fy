@@ -3,6 +3,7 @@ import std::bytes as bytes;
 import std::text as text;
 
 @effects(filesystem,environment) @link_name("fairyc_private_linux_host_path_v1")
+@ffi_unchecked
 unsafe extern C fn u32 query(u32 kind,ptr mut u8 data,u32 capacity,ptr mut u32 length);
 
 // 1 empty/NUL/non-UTF-8 path, 2 allocation, 3 native errno, 4 private path bound.

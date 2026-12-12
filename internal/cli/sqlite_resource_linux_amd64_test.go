@@ -54,6 +54,11 @@ func TestSQLiteResourceNative(t *testing.T) {
 		t.Skip("set FAIRYC_TEST_SQLITE=1 with SQLite development files")
 	}
 	root := sqliteFixture(t)
+	for _, args := range [][]string{{"lock", "--native"}, {"lock", "--native", "--release"}} {
+		if code, _, diag := runForTest(args, root); code != 0 {
+			t.Fatal(diag)
+		}
+	}
 	const want = `success result=42 events=OPSFC ok
 open-error result=-10 events=OC ok
 no-handle result=-10 events=- ok
@@ -88,5 +93,44 @@ explicit-close result=42 events=OPSFCX ok
 	}
 	if !bytes.Equal(before, readSourceFixture(t, root, image)) {
 		t.Fatal("failed link replaced prior image")
+	}
+}
+
+func TestMajorSQLiteAdoption(t *testing.T) {
+	root := sqliteFixture(t)
+	src := string(readSourceFixture(t, root, "src/sqlite.fy"))
+	for _, change := range []struct{ old, new, want string }{
+		{"let Database db =", "if (status != 0) { return .err(10); }\n let Database db =", "owned FFI output"},
+		{"db.handle == null", "raw == null", "E1101"},
+		{"@ffi_consume(statement)", "@ffi_borrow(statement)", "owned FFI output"},
+	} {
+		writeWorkspaceFile(t, root, "src/sqlite.fy", strings.Replace(src, change.old, change.new, 1))
+		if code, _, diag := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics || !strings.Contains(diag, change.want) {
+			t.Fatalf("%s: %d %s", change.old, code, diag)
+		}
+	}
+}
+
+func TestMajorNativeLockHeader(t *testing.T) {
+	if os.Getenv("FAIRYC_TEST_SQLITE") != "1" {
+		t.Skip("needs SQLite development files")
+	}
+	root := sqliteFixture(t)
+	src := readSourceFixture(t, root, "native/sqlite_adapter.c")
+	writeWorkspaceFile(t, root, "native/sqlite_adapter.c", "#include \"local.h\"\n"+string(src))
+	writeWorkspaceFile(t, root, "native/local.h", "#define LOCAL_VERSION 1\n")
+	if code, _, diag := runForTest([]string{"lock", "--native"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	if code, _, diag := runForTest([]string{"build", "--locked"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+	image := readSourceFixture(t, root, "build/sqlite-resource")
+	writeWorkspaceFile(t, root, "native/local.h", "#define LOCAL_VERSION 2\n")
+	if code, _, diag := runForTest([]string{"build", "--locked"}, root); code != ExitBuildFailure || !strings.Contains(diag, "native inputs differ") {
+		t.Fatalf("%d %s", code, diag)
+	}
+	if !bytes.Equal(image, readSourceFixture(t, root, "build/sqlite-resource")) {
+		t.Fatal("mismatch published image")
 	}
 }

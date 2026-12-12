@@ -18,7 +18,7 @@ func TestClosureValueCodecExactVersionGate(t *testing.T) {
 	legacy := verifiedProgram(t)
 	for _, codec := range closureCodecs() {
 		t.Run(codec.name, func(t *testing.T) {
-			for _, version := range []string{mircodec.MIRVersion, "fairyc-mir/1", "fairyc-mir-closure-values/0", "fairyc-mir-closure-values/2", "fairyc-mir-closure-values/1 "} {
+			for _, version := range []string{mircodec.MIRVersion, "fairyc-mir/1", "fairyc-mir-closure-values/0", "fairyc-mir-closure-values/3", "fairyc-mir-closure-values/2 "} {
 				wire := closureCodecWire(t, codec.schema, version, closureCodecProgram(0))
 				if decoded, err := codec.decode(wire, artifactLimit); err == nil || !reflect.DeepEqual(decoded, mir.Program{}) || !strings.Contains(err.Error(), "version") {
 					t.Fatalf("closure under version %q: %+v %v", version, decoded, err)
@@ -38,7 +38,7 @@ func TestClosureValueCodecExactVersionGate(t *testing.T) {
 				if err != nil {
 					t.Fatalf("dormant closure feature: %v", err)
 				}
-				if !bytes.Contains(encoded, []byte(`"mirVersion":"fairyc-mir-closure-values/1"`)) {
+				if !bytes.Contains(encoded, []byte(`"mirVersion":"fairyc-mir-closure-values/2"`)) {
 					t.Fatal("dormant feature used legacy version")
 				}
 				if _, err := codec.decode(encoded, artifactLimit); err != nil {
@@ -183,7 +183,7 @@ func TestClosureValueCodecLegacyBytesStayExact(t *testing.T) {
 			// The existing callback contract permits this final foreign callback /
 			// user-data pair, not a general internal callback parameter.
 			program.Functions[0].ParameterTypes[0] = hir.TypeI32
-			program.ForeignFunctions = []mir.ForeignFunction{{Symbol: 2, Name: "ffi::apply", LinkName: "apply", ABI: "C", ParameterTypes: []hir.Type{parameter, hir.RawPointer(hir.TypeVoid, true)}, ResultType: hir.TypeVoid}}
+			program.ForeignFunctions = []mir.ForeignFunction{{Symbol: 2, Ownership: ",borrow,", Name: "ffi::apply", LinkName: "apply", ABI: "C", ParameterTypes: []hir.Type{parameter, hir.RawPointer(hir.TypeVoid, true)}, ResultType: hir.TypeVoid}}
 		}
 		legacy := oldProgram{Program: &program, Functions: []oldFunction{{Function: &program.Functions[0]}}}
 		for _, codec := range closureCodecs() {
@@ -192,7 +192,7 @@ func TestClosureValueCodecLegacyBytesStayExact(t *testing.T) {
 					Schema  string     `json:"schema"`
 					Version string     `json:"mirVersion"`
 					Program oldProgram `json:"program"`
-				}{codec.schema, "fairyc-mir/2", legacy})
+				}{codec.schema, "fairyc-mir/3", legacy})
 				if err != nil {
 					t.Fatal(err)
 				}

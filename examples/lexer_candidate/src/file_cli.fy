@@ -111,8 +111,11 @@ pub fn i32 run() {
 
 // Pin each directory prefix without delete sharing. The SDK path APIs below
 // then resolve through these retained, non-reparse directories. No new C glue.
+@ffi_unchecked
 @effects(filesystem) @link_name("CreateFileW") unsafe extern C fn usize scaffold_open_pin(ptr u8 path,u32 access,u32 share,ptr void security,u32 disposition,u32 flags,usize template_handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("GetFileInformationByHandleEx") unsafe extern C fn i32 scaffold_pin_info(usize handle,u32 kind,ptr mut void out,u32 size);
+@ffi_unchecked
 @effects(filesystem) @link_name("GetFinalPathNameByHandleW") unsafe extern C fn u32 scaffold_final_path(usize handle,ptr mut u8 data,u32 count,u32 flags);
 @effects(filesystem) @link_name("CloseHandle") unsafe extern C fn i32 scaffold_close_pin(usize handle);
 @link_name("GetLastError") unsafe extern C fn u32 scaffold_last_error();

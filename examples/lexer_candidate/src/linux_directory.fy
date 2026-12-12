@@ -3,7 +3,9 @@ import linux_rooted_file as rooted;
 import std::bytes as bytes;
 import std::vec as v;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_directory_scan_open_v1") unsafe extern C fn u32 native_open(u32 root,ptr mut usize output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_directory_scan_next_v1") unsafe extern C fn u32 native_next(usize cursor,ptr mut u8 name,usize capacity,ptr mut u32 length,ptr mut u32 state,ptr mut void metadata);
 @effects(filesystem) @link_name("fairyc_private_linux_directory_scan_close_v1") unsafe extern C fn u32 native_close(usize cursor);
 

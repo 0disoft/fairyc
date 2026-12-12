@@ -16,18 +16,18 @@ pub struct Holder{fn i32(i32) action;}
 pub fn fn i32(i32) make(i32 seed){let fn i32(i32) action=fn [i32 seed] i32(i32 x){return seed+x;};return action;}
 pub fn i32 apply(fn i32(i32) action,i32 x){return action(x);}`
 
-// Fixed v5 wire vectors, assembled independently with big-endian uint64 length
+// Fixed v6 wire vectors, assembled independently with big-endian uint64 length
 // prefixes, three false item flags, and empty legacy ABI/effect/ability fields.
 // Do not compute expected bytes through Encode or update them for a body edit.
-const closurePublicBytes = "ZmFpcnljLnB1YmxpYy1pbnRlcmZhY2UABQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAA2FwaQAAAAAAAAADAAAAAAAAAAhmdW5jdGlvbgAAAAAAAAAFYXBwbHkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAC2ZuIGkzMihpMzIpAAAAAAAAAANpMzIAAAAAAAAAA2kzMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACGZ1bmN0aW9uAAAAAAAAAARtYWtlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAANpMzIAAAAAAAAAC2ZuIGkzMihpMzIpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGc3RydWN0AAAAAAAAAAZIb2xkZXIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAZhY3Rpb24AAAAAAAAAC2ZuIGkzMihpMzIpAAAAAAAAAAA="
-const legacyClosureFreePublicBytes = "ZmFpcnljLnB1YmxpYy1pbnRlcmZhY2UABQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAA2FwaQAAAAAAAAABAAAAAAAAAAhmdW5jdGlvbgAAAAAAAAAFdmFsdWUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2kzMgAAAAAAAAAAAAAAAAAAAAA="
+const closurePublicBytes = "ZmFpcnljLnB1YmxpYy1pbnRlcmZhY2UABgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAA2FwaQAAAAAAAAADAAAAAAAAAAhmdW5jdGlvbgAAAAAAAAAFYXBwbHkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAtmbiBpMzIoaTMyKQAAAAAAAAADaTMyAAAAAAAAAANpMzIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhmdW5jdGlvbgAAAAAAAAAEbWFrZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAA2kzMgAAAAAAAAALZm4gaTMyKGkzMikAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZzdHJ1Y3QAAAAAAAAABkhvbGRlcgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAZhY3Rpb24AAAAAAAAAC2ZuIGkzMihpMzIpAAAAAAAAAAA="
+const legacyClosureFreePublicBytes = "ZmFpcnljLnB1YmxpYy1pbnRlcmZhY2UABgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAA2FwaQAAAAAAAAABAAAAAAAAAAhmdW5jdGlvbgAAAAAAAAAFdmFsdWUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANpMzIAAAAAAAAAAAAAAAAAAAAA"
 
 func TestClosureValuePublicInterfaceExactBytesAndImmutability(t *testing.T) {
 	coordinates := map[hir.PackageID]packagegraph.CoordinateID{hir.DefaultPackage: testCoordinateID(t, "closure-public")}
 	for _, tc := range []struct{ name, source, bytes, hash string }{
-		{"closure", closurePublicSource, closurePublicBytes, "fyif5-sha256-bde0c1544468f3fe6d0150dde8c0d14068d65225e1ab9b6d14c3524a6e5aded5"},
-		{"closure-body-edit", strings.Replace(closurePublicSource, "return seed+x;", "return seed+x+1;", 1), closurePublicBytes, "fyif5-sha256-bde0c1544468f3fe6d0150dde8c0d14068d65225e1ab9b6d14c3524a6e5aded5"},
-		{"legacy", `module api;pub fn i32 value(){return 42;}`, legacyClosureFreePublicBytes, "fyif5-sha256-2a5358d58cba908ccc28bb1758e764a2b13ad69ebd6d713ff4f03eccf738f41f"},
+		{"closure", closurePublicSource, closurePublicBytes, "fyif6-sha256-433442a46dfd4eaaa85763869f9b776dd21b0b084ddf5690c87423dcd654eb73"},
+		{"closure-body-edit", strings.Replace(closurePublicSource, "return seed+x;", "return seed+x+1;", 1), closurePublicBytes, "fyif6-sha256-433442a46dfd4eaaa85763869f9b776dd21b0b084ddf5690c87423dcd654eb73"},
+		{"legacy", `module api;pub fn i32 value(){return 42;}`, legacyClosureFreePublicBytes, "fyif6-sha256-ae2fe34bdd2816448f5389b8c7cca6415502afd42ece90e4cc2fb0c595063965"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			value := analyzeSource(t, tc.source)

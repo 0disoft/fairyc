@@ -79,6 +79,7 @@ pub fn Result<Manifest,Error> validate(m::Tree tree){
 pub fn Result<Manifest,Error> parse(ref u8[] source){
     return switch(document::parse(source)){case .ok(tree):{validate(tree)}case .err(e):{var u32 reason=1;if(e.code==2){reason=12;}if(e.code==3){reason=13;}if(e.code==4){reason=11;};.err(Error{.reason,.field=0,.start=e.start,.end=e.end})}};
 }
+@returns_borrow(manifest)
 pub fn ref u8[] package_value(ref Manifest manifest,ref u8[] key){return m::value(ref manifest.tree,m::lookup(ref manifest.tree,manifest.package,key));}
 pub fn bool workspace_present(ref Manifest manifest){return manifest.workspace!=0;}
 pub fn usize member_first(ref Manifest manifest){return m::node(ref manifest.tree,m::lookup(ref manifest.tree,manifest.workspace,b"members")).first;}
@@ -87,6 +88,7 @@ pub fn ref u8[] value(ref Manifest manifest,usize id){return m::value(ref manife
 pub fn usize dependency_count(ref Manifest manifest){return v::len<usize>(ref manifest.dependencies);}
 fn usize dependency(ref Manifest manifest,usize index){return if(index<dependency_count(manifest)){*v::at<usize>(ref manifest.dependencies,index)}else{0};}
 pub fn ref u8[] dependency_name(ref Manifest manifest,usize index){return m::name(ref manifest.tree,dependency(manifest,index));}
+@returns_borrow(manifest)
 pub fn ref u8[] dependency_value(ref Manifest manifest,usize index,ref u8[] key){return m::value(ref manifest.tree,m::lookup(ref manifest.tree,dependency(manifest,index),key));}
 pub fn usize feature_first(ref Manifest manifest,usize index){return m::node(ref manifest.tree,m::lookup(ref manifest.tree,dependency(manifest,index),b"features")).first;}
 pub fn Span package_span(ref Manifest manifest,ref u8[] key){let n=m::node(ref manifest.tree,m::lookup(ref manifest.tree,manifest.package,key));return Span{.start=n.start,.end=n.end};}

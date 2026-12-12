@@ -19,7 +19,7 @@ func callBudgetFixture(tb testing.TB, calls int) ([]Partition, map[string]LoadEx
 	if err := os.Mkdir(filepath.Join(root, "src"), 0o700); err != nil {
 		tb.Fatal(err)
 	}
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.call-budget\"\nname = \"call-budget\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.call-budget\"\nname = \"call-budget\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	source := "module main;fn i32 leaf(){return 0;}fn i32 main(){" + strings.Repeat("discard leaf();", calls) + "return 0;}"
 	for name, contents := range map[string]string{"fairy.toml": manifest, "src/main.fy": source} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(contents), 0o600); err != nil {

@@ -13,7 +13,7 @@ import (
 )
 
 const ordinaryCallbackSource = `module main;
-unsafe extern C fn i32 visit(unsafe extern C fn c::double(c::double, c::int, ptr c::int) callback,ptr c::int data);
+@ffi_unchecked unsafe extern C fn i32 visit(unsafe extern C fn c::double(c::double, c::int, ptr c::int) callback,ptr c::int data);
 unsafe fn c::double handle(c::double value,c::int other,ptr c::int data){return value;}
 fn i32 main(){return unsafe{visit(handle,null)};}`
 
@@ -96,10 +96,10 @@ func TestOrdinaryCallbackRejectsClosedShapes(t *testing.T) {
 		"context-qualifier":   strings.Replace(ordinaryCallbackSource, "callback,ptr c::int data", "callback,ptr mut c::int data", 1),
 		"null":                strings.Replace(ordinaryCallbackSource, "visit(handle,null)", "visit(null,null)", 1),
 		"effectful":           strings.Replace(ordinaryCallbackSource, "unsafe fn c::double handle", "@effects(console) unsafe fn c::double handle", 1),
-		"aggregate":           `module main;@repr(C) struct P{i32 x;} unsafe extern C fn i32 bad(unsafe extern C fn P(P,ptr mut void) cb,ptr mut void data);`,
+		"aggregate":           `module main;@repr(C) struct P{i32 x;} @ffi_unchecked unsafe extern C fn i32 bad(unsafe extern C fn P(P,ptr mut void) cb,ptr mut void data);`,
 		"indirect-expression": strings.Replace(ordinaryCallbackSource, "visit(handle,null)", "visit({handle},null)", 1),
-		"no-user-data":        `module main;unsafe extern C fn i32 bad(unsafe extern C fn i32(i32) cb,ptr mut void data);`,
-		"too-many":            `module main;unsafe extern C fn i32 bad(unsafe extern C fn i32(i32,i32,i32,i32,i32,i32,i32,i32,i32,ptr mut void) cb,ptr mut void data);`,
+		"no-user-data":        `module main;@ffi_unchecked unsafe extern C fn i32 bad(unsafe extern C fn i32(i32) cb,ptr mut void data);`,
+		"too-many":            `module main;@ffi_unchecked unsafe extern C fn i32 bad(unsafe extern C fn i32(i32,i32,i32,i32,i32,i32,i32,i32,i32,ptr mut void) cb,ptr mut void data);`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			checked, err := compiler.Check([]semantic.File{parseCompilerFile(t, hir.DefaultPackage, "main.fy", text)})

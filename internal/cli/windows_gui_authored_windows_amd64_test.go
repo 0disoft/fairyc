@@ -171,7 +171,7 @@ finally:
 func windowsGUIAuthoredDriver(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	writeWorkspaceFile(t, root, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.gui-driver\"\nname = \"gui-driver\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n")
+	writeWorkspaceFile(t, root, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.gui-driver\"\nname = \"gui-driver\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n")
 	writeWorkspaceFile(t, root, "src/main.fy", "module main;import native_build_cli as cli;@effects(filesystem,console,environment,clock) fn i32 main(){return cli::run();}")
 	moduleRE := regexp.MustCompile(`(?m)^module\s+([\w:]+);`)
 	importRE := regexp.MustCompile(`(?m)^import\s+([\w:]+)`)

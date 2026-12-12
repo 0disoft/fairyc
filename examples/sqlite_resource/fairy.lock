@@ -1,20 +1,20 @@
 {
-  "schema": "fairyc.lock/v1",
+  "schema": "fairyc.lock/v2",
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
-  "language": "fairyc-language/20",
-  "root": "fypi1-sha256-4a74d70c9dd904d4a822d589b5ac8b29500975c7b6b59063dbed374390121b7a",
+  "language": "fairyc-language/21",
+  "root": "fypi1-sha256-63c0e3b7df4ac3aef532a2e55b1c140d7cfc663cc1a04fe0c1f679ba845c1019",
   "packages": [
     {
-      "id": "fypi1-sha256-4a74d70c9dd904d4a822d589b5ac8b29500975c7b6b59063dbed374390121b7a",
+      "id": "fypi1-sha256-63c0e3b7df4ac3aef532a2e55b1c140d7cfc663cc1a04fe0c1f679ba845c1019",
       "role": "root",
       "packageUid": "example.sqlite-resource",
       "sourceKind": "local",
       "localPath": ".",
       "sdkIdentity": "",
       "runtimeAbi": "",
-      "sourceIdentity": "fysrc1-sha256-3af65f87c5cbc504e3df5d660d9cbba4d34573cd0720d3b412e2fccf2a6b117e",
-      "sourceDigest": "fysrc1-sha256-3af65f87c5cbc504e3df5d660d9cbba4d34573cd0720d3b412e2fccf2a6b117e",
+      "sourceIdentity": "fysrc1-sha256-c04efb7acf214e3df3f39b55b81d698d1a3e74965b0df3ba9d8510aa5a3c4df7",
+      "sourceDigest": "fysrc1-sha256-c04efb7acf214e3df3f39b55b81d698d1a3e74965b0df3ba9d8510aa5a3c4df7",
       "version": "1.0.0",
       "features": []
     }

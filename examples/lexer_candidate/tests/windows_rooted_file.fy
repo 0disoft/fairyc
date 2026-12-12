@@ -8,8 +8,11 @@ import std::process as process;
 import std::io as io;
 import windows_command as command;
 
+@ffi_unchecked
 @link_name("fairyc_private_windows_handle_count_v1") unsafe extern C fn i32 handle_count(ptr mut u32 count);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_directory_open_v1") unsafe extern C fn usize raw_directory(ptr u8 name,usize count);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_open_v1") unsafe extern C fn usize raw_file(usize root,ptr u8 name,usize count,u32 mode);
 @effects(filesystem) @link_name("fairyc_private_windows_root_file_close_v1") unsafe extern C fn i32 raw_close(usize handle);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 raw_error();

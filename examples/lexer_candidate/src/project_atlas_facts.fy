@@ -16,7 +16,9 @@ import std::vec as v;
 
 pub resource Facts{json::Tree expected;bytes::Buffer modules;usize files;cleanup{}}
 pub fn ref json::Tree expected(ref Facts p){return ref p.expected;}
+@returns_borrow(p)
 pub fn ref u8[] value(ref Facts p,ref u8[] name){return wire::string(ref p.expected,0,name);}
+@returns_borrow(p)
 pub fn ref u8[] array(ref Facts p,ref u8[] name){return model::raw(ref p.expected,wire::field(ref p.expected,0,name));}
 pub fn ref u8[] modules(ref Facts p){return bytes::view(ref p.modules);}
 pub fn usize files(ref Facts p){return p.files;}

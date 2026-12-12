@@ -164,7 +164,7 @@ func changedFields(a, b moduleinterface.Item) []string {
 		different bool
 	}{
 		{"c-enum-base", a.CBase != b.CBase}, {"repr-c", a.ReprC != b.ReprC}, {"unsafe", a.Unsafe != b.Unsafe},
-		{"must-use", a.MustUse != b.MustUse}, {"abi", a.ABI != b.ABI}, {"link-name", a.LinkName != b.LinkName},
+		{"borrow-origin", a.BorrowOrigin != b.BorrowOrigin}, {"ffi-ownership", a.Ownership != b.Ownership}, {"must-use", a.MustUse != b.MustUse}, {"abi", a.ABI != b.ABI}, {"link-name", a.LinkName != b.LinkName},
 		{"owner-type", a.OwnerType != b.OwnerType}, {"effects", !slices.Equal(a.Effects, b.Effects)},
 		{"abilities", !slices.Equal(a.Abilities, b.Abilities)}, {"parameters", !slices.Equal(a.Parameters, b.Parameters)},
 		{"result-type", a.ResultType != b.ResultType}, {"fields", !slices.Equal(a.Fields, b.Fields)},

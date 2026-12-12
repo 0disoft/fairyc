@@ -30,7 +30,7 @@ def create(destination,name,uid,title,company='',icon=None):
         for filename in ('ime.c','ime.h'): shutil.copy2(ROOT/'examples/win32_minimal/native'/filename,stage/'native'/filename)
         shutil.copy2(Path(icon).resolve() if icon else ROOT/'examples/win32_hash/native/app.ico',stage/'native/app.ico')
         shutil.copy2(ROOT/'LICENSE',stage/'LICENSE')
-        manifest=f'schema = "fairyc.manifest/v1"\n[package]\nuid = {json.dumps(uid)}\nname = {json.dumps(name)}\nversion = "0.1.0"\nlanguage = "fairyc-language/20"\nsource = "src"\n'
+        manifest=f'schema = "fairyc.manifest/v1"\n[package]\nuid = {json.dumps(uid)}\nname = {json.dumps(name)}\nversion = "0.1.0"\nlanguage = "fairyc-language/21"\nsource = "src"\n'
         (stage/'fairy.toml').write_text(manifest,encoding='utf-8',newline='\n')
         values=dict(product_name=title,company_name=company,description=title+' desktop app',
             executable_name=name+'.exe',package_name=name,assembly_name=uid,icon='native/app.ico')

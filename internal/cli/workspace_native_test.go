@@ -204,7 +204,7 @@ func TestStableNativeCommandsPreserveWorkspaceFailureCategories(t *testing.T) {
 uid = "example.stable-build.invalid"
 name = "invalid"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main;\nfn i32 broken( { return 0; }\n")
@@ -477,7 +477,7 @@ fn i32 main() {
 uid = "test.native-record-tag"
 name = "native-record-tag"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 			writeTestSource(t, root, "src/main.fy", test.source)
@@ -544,7 +544,7 @@ func writeNativeWorkspace(t *testing.T, root string, withEntry bool) {
 uid = "example.native.app"
 name = "app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 [workspace]
 members = ["libs/answer"]
@@ -563,7 +563,7 @@ features = []
 uid = "example.native.answer"
 name = "answer"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer;\n\npub fn i32 value() { return 42; }\n")

@@ -35,9 +35,16 @@ func TestSDKJSONRetainedLocks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			root := copyLockedFileSearch(t, os.DirFS(fixture), lock)
+			root := t.TempDir()
+			if err := os.CopyFS(root, os.DirFS(fixture)); err != nil {
+				t.Fatal(err)
+			}
+			writeTestSource(t, root, "fairy.lock", string(lock))
 			if variant.vector {
 				writeTestSource(t, root, "src/vector.fy", "module vector; import std::vec as vec;\n")
+			}
+			if code, _, diag := runForTest([]string{"migrate", "--apply"}, root); code != 0 {
+				t.Fatal(diag)
 			}
 			if code, output, err := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess || !strings.HasSuffix(output, "lock verified\n") || err != "" {
 				t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, output, err)
@@ -46,6 +53,7 @@ func TestSDKJSONRetainedLocks(t *testing.T) {
 				t.Skip(err)
 			}
 			for _, args := range [][]string{{"run", "--locked"}, {"run", "--locked", "--release"}} {
+				prepareNativeProfile(t, root, args[2:]...)
 				if code, output, err := runForTest(args, root); code != ExitSuccess || output != "" || err != "" {
 					t.Fatalf("%v: exit=%d stdout=%q stderr=%q", args, code, output, err)
 				}
@@ -69,7 +77,7 @@ func TestSDKJSONOptionalLocks(t *testing.T) {
 			}
 			source := "module main; " + test.imports + " fn i32 main() {return 0;}"
 			writeTestSource(t, root, "src/main.fy", source)
-			if code, _, err := runForTest([]string{"check"}, root); code != ExitSuccess {
+			if code, _, err := runForTest([]string{"migrate", "--apply"}, root); code != ExitSuccess {
 				t.Fatal(err)
 			}
 			document, locked, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
@@ -113,17 +121,16 @@ func TestSDKJSONOptionalLocks(t *testing.T) {
 	}
 	writeTestSource(t, root, lockfile.FileName, string(fileSearchLock(t, "sdk-0.7.0")))
 	writeTestSource(t, root, "tests/json.fy", "module tests::json; import std::json as json;")
+	if _, _, err := loadWorkspaceWithLock(root, true); err == nil {
+		t.Fatal("old lock must be migrated")
+	}
+	if _, err := sdkstdlib.LoadWithModules("0.7.0", sdkstdlib.JSONModule); err == nil || !strings.Contains(err.Error(), "does not bundle std::json") {
+		t.Fatal("retained SDK offered JSON", err)
+	}
+	if code, _, err := runForTest([]string{"migrate", "--apply"}, root); code != ExitSuccess {
+		t.Fatal(err)
+	}
 	workspace, _, err := loadWorkspaceWithLock(root, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := workspaceloader.WithRootTests(workspace); err == nil || !strings.Contains(err.Error(), "does not bundle std::json") {
-		t.Fatalf("retained SDK offered the new optional module: %v", err)
-	}
-	if code, _, err := runForTest([]string{"check"}, root); code != ExitSuccess {
-		t.Fatal(err)
-	}
-	workspace, _, err = loadWorkspaceWithLock(root, true)
 	if err != nil {
 		t.Fatal(err)
 	}

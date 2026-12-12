@@ -638,7 +638,7 @@ func TestClosureValueCachePrivateFormats(t *testing.T) {
 		data, err = packageartifact.EncodeStableArtifact(stable, 8<<20)
 		check(data, err, "fairyc.stable-package-closure-mir/v0", "fairyc-stable-package-closure-mir/1", "fairyc.stable-package-mir/v1", "fairyc-stable-package-mir/5", func(data []byte) error { _, err := packageartifact.DecodeStableArtifact(data, 8<<20); return err })
 		data, err = packageartifact.EncodeContextDescriptor(stable.Context, 8<<20)
-		check(data, err, "fairyc.package-type-closure-context/v0", "fairyc-package-type-closure-context/1", "fairyc.package-type-context/v2", "fairyc-package-type-context/2", func(data []byte) error { _, err := packageartifact.DecodeContextDescriptor(data, 8<<20); return err })
+		check(data, err, "fairyc.package-type-closure-context/v0", "fairyc-package-type-closure-context/1", "fairyc.package-type-context/v2", "fairyc-package-type-context/3", func(data []byte) error { _, err := packageartifact.DecodeContextDescriptor(data, 8<<20); return err })
 		for _, body := range stable.Functions {
 			if !body.Function.ClosureTarget {
 				continue
@@ -651,9 +651,9 @@ func TestClosureValueCachePrivateFormats(t *testing.T) {
 	if targets != 3 {
 		t.Fatalf("format gate did not exercise all real helper targets: %d", targets)
 	}
-	// A fixed, feature-free legacy vector stays byte-for-byte unchanged.
+	// Freeze the feature-free language 21 context.
 	legacy, err := packageartifact.EncodeContextDescriptor(packageartifact.ContextDescriptor{}, 8<<20)
-	const want = `{"schema":"fairyc.package-type-context/v2","version":"fairyc-package-type-context/2","context":{"structs":null,"enums":null,"resources":null,"foreignFunctions":null}}`
+	const want = `{"schema":"fairyc.package-type-context/v2","version":"fairyc-package-type-context/3","context":{"structs":null,"enums":null,"resources":null,"foreignFunctions":null}}`
 	if err != nil || string(legacy) != want {
 		t.Fatalf("feature-free legacy bytes changed: %v %s", err, legacy)
 	}

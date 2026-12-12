@@ -1,10 +1,17 @@
 module native_ui;
+@ffi_unchecked
 unsafe extern C fn ptr mut void fairy_ui_child(ptr mut void window,u32 id);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_ui_text(ptr mut void control,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn usize fairy_ui_read(ptr mut void control,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_ui_enable(ptr mut void control,u32 enabled);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_ui_focus(ptr mut void control);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_ui_move(ptr mut void control,i32 x,i32 y,i32 width,i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_ui_extent(ptr mut void window,u32 axis);
 pub fn ptr mut void child(ptr mut void window,u32 id){return unsafe{fairy_ui_child(window,id)};}
 pub fn bool text(ptr mut void control,ref u8[] value){return unsafe{fairy_ui_text(control,value as ptr u8,value.len)}==0;}

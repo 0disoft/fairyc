@@ -6,9 +6,13 @@ import std::vec as v;
 import std::process as process;
 import std::io as io;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_open_v1") unsafe extern C fn ptr mut void open_process(u32 access,i32 inherit,u32 pid);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_wait_v1") unsafe extern C fn u32 wait_process(ptr mut void handle,u32 timeout);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_close_v1") unsafe extern C fn i32 close_handle(ptr mut void handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_handle_count_v1") unsafe extern C fn i32 handle_count(ptr mut u32 count);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 

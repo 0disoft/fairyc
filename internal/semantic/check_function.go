@@ -9,6 +9,9 @@ func (c *typeChecker) checkFunction() hir.Function {
 	functionSymbol := c.analyzer.functions[c.function]
 	inlineRequested := false
 	for _, attribute := range c.function.Attributes {
+		if attribute.Name == "returns_borrow" {
+			continue
+		}
 		if attribute.Name == "inline" {
 			if inlineRequested || len(attribute.Arguments) != 0 || len(c.function.TypeParameters) != 0 {
 				c.analyzer.addUnsupported(c.module.file.Path, attribute.Span, "@inline must occur once without arguments on a nongeneric function")

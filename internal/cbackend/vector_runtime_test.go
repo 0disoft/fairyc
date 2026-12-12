@@ -51,7 +51,7 @@ fn i32 main() { let %s result = unsafe { operation(%s) }; return 42; }`, entry.n
 		})
 	}
 	program := lowerSource(t, `module main;
-@link_name("fy_private_vector_unknown_v0") unsafe extern C fn u32 operation(ptr mut void storage);
+@link_name("fy_private_vector_unknown_v0") @ffi_unchecked unsafe extern C fn u32 operation(ptr mut void storage);
 fn i32 main() { let u32 status = unsafe { operation(null) }; return 42; }`)
 	for _, profile := range []cbackend.Profile{cbackend.Stage0WindowsMSVCProfile(), cbackend.Stage0Profile()} {
 		if _, err := cbackend.EmitStorageTransfers(program, "main::main", profile); err == nil {

@@ -4,6 +4,7 @@ module examples::windows_target::main;
 unsafe extern C fn c::long unused_windows_long(c::long value) ;
 
 @link_name("fy_std_text_utf8_valid_v0")
+@ffi_unchecked
 unsafe extern C fn u32 utf8_valid(ptr u8 data, usize length) ;
 
 resource native_handle {
@@ -78,57 +79,75 @@ struct owned_text_result {
 }
 
 @link_name("fy_std_system_heap_allocate_v0")
+@ffi_unchecked
 unsafe extern C fn u32 allocate(usize size, usize alignment, ptr mut system_heap_block output) ;
 
 @link_name("fy_std_system_heap_deallocate_v0")
+@ffi_unchecked
 unsafe extern C fn u32 deallocate(ptr mut system_heap_block block) ;
 
 @link_name("fy_std_buffer_initialize_v0")
+@ffi_unchecked
 unsafe extern C fn u32 initialize_buffer(usize capacity, ptr mut buffer output) ;
 
 @link_name("fy_std_buffer_resize_zeroed_v0")
+@ffi_unchecked
 unsafe extern C fn u32 resize_buffer_zeroed(ptr mut buffer value, usize new_length) ;
 
 @link_name("fy_std_buffer_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 drop_buffer(ptr mut buffer value) ;
 
 @link_name("fy_std_arena_initialize_v0")
+@ffi_unchecked
 unsafe extern C fn u32 initialize_arena(ptr mut arena output) ;
 
 @link_name("fy_std_region_begin_v0")
+@ffi_unchecked
 unsafe extern C fn u32 begin_region(ptr mut arena owner, ptr mut arena_region output) ;
 
 @link_name("fy_std_region_allocate_zeroed_v0")
+@ffi_unchecked
 unsafe extern C fn u32 allocate_region_zeroed(ptr mut arena_region scope, usize size, usize alignment, ptr mut ptr mut void output) ;
 
 @link_name("fy_std_region_reset_v0")
+@ffi_unchecked
 unsafe extern C fn u32 reset_region(ptr mut arena_region scope) ;
 
 @link_name("fy_std_arena_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 drop_arena(ptr mut arena value) ;
 
 @link_name("fy_std_cstr_validate_v0")
+@ffi_unchecked
 unsafe extern C fn u32 validate_cstr(ptr u8 storage, usize storage_length, ptr mut cstr_view output) ;
 
 @link_name("fy_std_string_copy_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result copy_string(ptr text_view input, ptr mut owned_string output) ;
 
 @link_name("fy_std_string_as_view_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result view_string(ptr owned_string input, ptr mut text_view output) ;
 
 @link_name("fy_std_string_append_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result append_string(ptr mut owned_string value, ptr text_view suffix) ;
 
 @link_name("fy_std_string_drop_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result drop_string(ptr mut owned_string value) ;
 
 @link_name("fy_std_cstring_from_text_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result create_cstring(ptr text_view input, ptr mut owned_cstring output) ;
 
 @link_name("fy_std_cstring_as_view_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result view_cstring(ptr owned_cstring input, ptr mut cstr_view output) ;
 
 @link_name("fy_std_cstring_drop_v0")
+@ffi_unchecked
 unsafe extern C fn owned_text_result drop_cstring(ptr mut owned_cstring value) ;
 
 fn i32 main() {

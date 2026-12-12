@@ -1,28 +1,51 @@
 module ui;
 import window_metrics as metrics;
 unsafe extern C fn i32 desktop_system_dpi();
+@ffi_unchecked
 unsafe extern C fn ptr mut void desktop_open(i32 width,i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_control(ptr mut void window,u32 kind,u32 id);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_text(ptr mut void window,u32 id,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn usize desktop_read(ptr mut void window,u32 id,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_name(ptr mut void window,u32 id,ptr u8 text,usize length);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_announce(ptr mut void window,u32 id);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_live(ptr mut void window,u32 id,u32 setting,u32 notify);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_poll(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_poll_now(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_enable(ptr mut void window,u32 id,u32 enabled);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_focus_to(ptr mut void window,u32 id);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_progress(ptr mut void window,usize percent);
+@ffi_unchecked
 unsafe extern C fn usize desktop_choose(ptr mut void window,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn usize desktop_choose_save(ptr mut void window,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_field(ptr mut void window,u32 axis);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_extent(ptr mut void window,u32 axis);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_apply_dpi(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_frame(ptr mut void window,i32 width,i32 height,i32 font_height);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_move(ptr mut void window,u32 id,i32 x,i32 y,i32 width,i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_redraw(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 desktop_focus_next(ptr mut void window,u32 reverse);
+@ffi_unchecked
 unsafe extern C fn void desktop_show(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn void desktop_destroy(ptr mut void window);
 
 pub fn i32 scale(i32 value,i32 dpi){return metrics::scale(value,dpi);}

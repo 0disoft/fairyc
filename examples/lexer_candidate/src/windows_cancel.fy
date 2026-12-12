@@ -2,13 +2,21 @@ module windows_cancel;
 import windows_command as command;
 import std::bytes as bytes;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_create_v1") unsafe extern C fn ptr mut void create_event(ptr u8 name);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_open_v1") unsafe extern C fn ptr mut void open_event(ptr u8 name);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_signal_v1") unsafe extern C fn i32 set_event(ptr mut void handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_local_v1") unsafe extern C fn ptr mut void local_event();
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_console_bind_v1") unsafe extern C fn ptr mut void bind_console(ptr mut void event);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_cancel_console_close_v1") unsafe extern C fn i32 unbind_console(ptr mut void registration);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_wait_v1") unsafe extern C fn u32 wait_event(ptr mut void handle,u32 timeout);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_close_v1") unsafe extern C fn i32 close_handle(ptr mut void handle);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 

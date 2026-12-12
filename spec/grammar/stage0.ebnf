@@ -36,6 +36,8 @@ item_body = const_decl
           | foreign_function_decl
           ;
 
+(* Language 21 uses this form for returns_borrow and ffi_* ownership modes.
+   ADR 0577 defines their argument and placement checks. *)
 attribute = "@" path attribute_arguments? ;
 attribute_arguments = "(" attribute_argument_list? ")" ;
 attribute_argument_list = attribute_argument ("," attribute_argument)* ","? ;

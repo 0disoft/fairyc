@@ -21,7 +21,7 @@ type stableBuildState struct {
 // Resolve and validate the workspace and lock on every invocation. Only
 // generated-only development builds may skip lowering and native publication.
 func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string, lock *[sha256.Size]byte, native cdriver.NativeTarget, opt workspaceTargetOptions, policy workspaceCompilePolicy) compiledNativeWorkspace {
-	if opt.targetID != target.X8664LinuxGNU || opt.profile != cdriver.LowProfile || policy.debugSources != nil || opt.verifyNative || opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0 {
+	if opt.control.Lock != nil || opt.targetID != target.X8664LinuxGNU || opt.profile != cdriver.LowProfile || policy.debugSources != nil || opt.verifyNative || opt.control.CompileTimeout != 0 || opt.control.LinkTimeout != 0 {
 		return compiledNativeWorkspace{}
 	}
 	if _, err := os.Lstat(filepath.Join(w.Root, linuxbuild.FileName)); !os.IsNotExist(err) {

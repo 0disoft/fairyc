@@ -601,7 +601,7 @@ func TestVerifyRejectsEmptyForeignLinkName(t *testing.T) {
 
 func TestLowerPreservesRawPointerAndTargetScalarForeignOperands(t *testing.T) {
 	t.Parallel()
-	program := lowerTestSource(t, "module main;\nunsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n")
+	program := lowerTestSource(t, "module main;\n@ffi_unchecked unsafe extern C fn u32 foreign_probe(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;\nfn i32 main() { return if (unsafe { foreign_probe(null, null, 0, 7) } == 42) { 0 } else { 1 }; }\n")
 	foreign := program.ForeignFunctions[0]
 	wantParameters := []hir.Type{
 		hir.RawPointer(hir.TypeU8, false),
@@ -653,7 +653,7 @@ func TestLowerPreservesRawAddressUnsafeProvenance(t *testing.T) {
 	program := lowerTestSource(t, `module main;
 @repr(C)
 struct Packet { u32 code; }
-unsafe extern C fn u32 sink(ptr mut Packet output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut Packet output) ;
 fn i32 main() {
     var Packet output = Packet { .code = 0 };
     return if (unsafe { sink(ref mut output as ptr mut Packet) } == 0) { 0 } else { 1 };
@@ -710,7 +710,7 @@ func TestLowerPreservesOpaqueRawAddressOwnerType(t *testing.T) {
 	program := lowerTestSource(t, `module main;
 @repr(C)
 struct Packet { u32 code; }
-unsafe extern C fn u32 sink(ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut void output) ;
 fn i32 main() {
     var Packet output = Packet { .code = 0 };
     return if (unsafe { sink(ref mut output as ptr mut void) } == 0) { 42 } else { 1 };
@@ -750,7 +750,7 @@ func TestLowerPreservesSafeBorrowToOpaquePointer(t *testing.T) {
 	t.Parallel()
 	program := lowerTestSource(t, `module main;
 resource Token { u32 value; cleanup {} }
-unsafe extern C fn u32 sink(ptr mut void output) ;
+@ffi_unchecked unsafe extern C fn u32 sink(ptr mut void output) ;
 fn u32 inspect(ref mut Token token) { return unsafe { sink(token as ptr mut void) }; }
 fn i32 main() {
     var Token token = Token { .value = 42 };
@@ -868,7 +868,7 @@ func TestLowerPreservesCStringDataAddressUnsafeProvenance(t *testing.T) {
 	t.Parallel()
 	program := lowerTestSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy")
-unsafe extern C fn u32 is_fairy(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy(ptr u8 value) ;
 fn i32 main() {
     return if (unsafe { is_fairy(c"fairy" as ptr u8) } == 1) { 42 } else { 1 };
 }
@@ -1519,7 +1519,7 @@ func TestLowerPreservesByteStringDataAddressUnsafeProvenance(t *testing.T) {
 	t.Parallel()
 	program := lowerTestSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy_bytes")
-unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
 fn i32 main() {
     return if (unsafe { is_fairy_bytes(b"fairy" as ptr u8) } == 1) { 42 } else { 1 };
 }
@@ -1821,7 +1821,7 @@ func TestLowerPreservesUTF8StringDataAddressUnsafeProvenance(t *testing.T) {
 	t.Parallel()
 	program := lowerTestSource(t, `module main;
 @link_name("fairyc_fixture_is_fairy_text")
-unsafe extern C fn u32 is_fairy_text(ptr u8 value) ;
+@ffi_unchecked unsafe extern C fn u32 is_fairy_text(ptr u8 value) ;
 fn i32 main() {
     let ref str text = "fairy";
     return if (unsafe { is_fairy_text(text as ptr u8) } == 1) { 42 } else { 1 };

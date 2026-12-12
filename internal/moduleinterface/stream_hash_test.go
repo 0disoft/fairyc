@@ -8,7 +8,7 @@ import (
 	"github.com/0disoft/fairyc/internal/contractstate"
 )
 
-func TestComputeMatchesV5Encoding(t *testing.T) {
+func TestComputeMatchesV6Encoding(t *testing.T) {
 	t.Parallel()
 	descriptor := Descriptor{
 		StateLayouts: []StateLayout{{ContractUID: "example.stream", Hash: contractstate.LayoutHash{1}}},
@@ -26,10 +26,10 @@ func TestComputeMatchesV5Encoding(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Hash(sha256.Sum256(encoded))
-	// Captured from the v5 encoder before incremental hashing was introduced.
-	const golden = "9d374d69f864549b83ba1d4f6450637bf1f8827b37b98af70493a7df93bd806d"
-	if len(encoded) != 1024 || fmt.Sprintf("%x", [32]byte(want)) != golden {
-		t.Fatalf("v5 encoding changed: bytes=%d hash=%x", len(encoded), [32]byte(want))
+	// Version 6 adds two length-prefixed strings per item.
+	const golden = "8c2d69b66b01154c8b1b8036f5f98758a7723c17fa86a803db072a9c71075c65"
+	if len(encoded) != 1120 || fmt.Sprintf("%x", [32]byte(want)) != golden {
+		t.Fatalf("v6 encoding changed: bytes=%d hash=%x", len(encoded), [32]byte(want))
 	}
 	for range 2 {
 		got, err := Compute(descriptor)

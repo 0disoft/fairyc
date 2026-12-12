@@ -36,7 +36,7 @@ fn void first() {
 	code, stdout, stderr := runForTest([]string{"test"}, root)
 	want := "test tests::alpha::first ... ok\n" +
 		"test tests::zeta::second ... ok\n" +
-		"test result: ok. 2 passed; 0 failed; lock updated\n"
+		"test result: ok. 2 passed; 0 failed; lock unlocked\n"
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
 	}
@@ -44,6 +44,9 @@ fn void first() {
 		t.Fatalf("test build artifacts = %v, %v", matches, err)
 	}
 
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
+	}
 	lockPath := filepath.Join(root, lockfile.FileName)
 	lockBytes, err := os.ReadFile(lockPath)
 	if err != nil {
@@ -54,7 +57,7 @@ fn void first() {
 		t.Fatal(err)
 	}
 	code, stdout, stderr = runForTest([]string{"test", "--locked"}, root)
-	want = strings.Replace(want, "lock updated", "lock verified", 1)
+	want = strings.Replace(want, "lock unlocked", "lock verified", 1)
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("locked test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
 	}
@@ -85,7 +88,7 @@ fn void second_passes() { assert(true); }
 	code, stdout, stderr := runForTest([]string{"test"}, root)
 	want := "test tests::outcomes::first_fails ... FAILED (assertion-failed)\n" +
 		"test tests::outcomes::second_passes ... ok\n" +
-		"test result: FAILED. 1 passed; 1 failed; lock updated\n"
+		"test result: FAILED. 1 passed; 1 failed; lock unlocked\n"
 	if code != ExitProgramTrap || stdout != want || stderr != "" {
 		t.Fatalf("test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
 	}
@@ -99,7 +102,7 @@ func TestStableWorkspaceTestSelectsOneReachableMemberByPackageUID(t *testing.T) 
 uid = "example.member-test.app"
 name = "member-test-app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 [workspace]
 members = ["libs/answer", "libs/unused"]
@@ -114,7 +117,7 @@ features = []
 uid = "example.member-test.answer"
 name = "answer"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer;\npub fn i32 value() { return 42; }\n")
@@ -123,7 +126,7 @@ source = "src"
 uid = "example.member-test.unused"
 name = "unused"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "libs/unused/src/unused.fy", "module unused;\npub fn i32 value() { return 7; }\n")
@@ -136,8 +139,12 @@ fn void member_passes() { assert(answer::value() == 42); }
 `)
 
 	code, stdout, stderr := runForTest([]string{"test"}, root)
-	if code != ExitSuccess || stdout != "test tests::root::root_passes ... ok\ntest result: ok. 1 passed; 0 failed; lock updated\n" || stderr != "" {
+	if code != ExitSuccess || stdout != "test tests::root::root_passes ... ok\ntest result: ok. 1 passed; 0 failed; lock unlocked\n" || stderr != "" {
 		t.Fatalf("default root test = (%d, %q, %q)", code, stdout, stderr)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	code, stdout, stderr = runForTest([]string{"test", "--package", "example.member-test.answer", "--json", "--locked"}, root)
 	want := `{"schemaVersion":"fairyc.test-report/v1","engine":"interpreter","target":null,"profile":null,"tests":[{"identity":"tests::member::member_passes","outcome":"passed","trapCategory":null}],"count":1,"passed":1,"failed":0,"status":"ok","lock":"verified"}` + "\n"
@@ -257,7 +264,7 @@ fn void second_passes() { assert(true); }
 `)
 
 	code, stdout, stderr := runForTest([]string{"test", "--json"}, root)
-	want := `{"schemaVersion":"fairyc.test-report/v1","engine":"interpreter","target":null,"profile":null,"tests":[{"identity":"tests::outcomes::first_fails","outcome":"failed","trapCategory":"assertion-failed"},{"identity":"tests::outcomes::second_passes","outcome":"passed","trapCategory":null}],"count":2,"passed":1,"failed":1,"status":"failed","lock":"updated"}` + "\n"
+	want := `{"schemaVersion":"fairyc.test-report/v1","engine":"interpreter","target":null,"profile":null,"tests":[{"identity":"tests::outcomes::first_fails","outcome":"failed","trapCategory":"assertion-failed"},{"identity":"tests::outcomes::second_passes","outcome":"passed","trapCategory":null}],"count":2,"passed":1,"failed":1,"status":"failed","lock":"unlocked"}` + "\n"
 	if code != ExitProgramTrap || stdout != want || stderr != "" {
 		t.Fatalf("JSON test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
 	}
@@ -298,6 +305,10 @@ fn void passes() { assert(true); }
 		location.Source.StartByte != wantStart || location.Source.EndByte != wantStart+len("passes") ||
 		location.Source.FileIdentity != wantFile.String() || location.Source.LineMapIdentity != wantLineMap.String() {
 		t.Fatalf("located list source = %+v", location)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 
 	code, stdout, stderr = runForTest([]string{"test", "--locations", "--json", "--locked"}, root)
@@ -346,9 +357,13 @@ fn bool helper() { return true; }
 	code, stdout, stderr := runForTest([]string{"test", "--file", "tests/alpha.fy"}, root)
 	want := "test tests::alpha::first ... ok\n" +
 		"test tests::alpha::second ... ok\n" +
-		"test result: ok. 2 passed; 0 failed; lock updated\n"
+		"test result: ok. 2 passed; 0 failed; lock unlocked\n"
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("file-selected test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 
 	code, stdout, stderr = runForTest([]string{"test", "--list", "--json", "--locations", "--file", "tests/beta.fy", "--locked"}, root)
@@ -434,9 +449,13 @@ fn bool helper() { return true; }
 	code, stdout, stderr := runForTest([]string{"test", "--dir", "tests/unit"}, root)
 	want := "test tests::unit::alpha::first ... ok\n" +
 		"test tests::unit::nested::beta::second ... ok\n" +
-		"test result: ok. 2 passed; 0 failed; lock updated\n"
+		"test result: ok. 2 passed; 0 failed; lock unlocked\n"
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("directory-selected test = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 
 	code, stdout, stderr = runForTest([]string{"test", "--list", "--json", "--locations", "--dir", "tests/unit/nested", "--locked"}, root)
@@ -537,8 +556,12 @@ func TestStableWorkspaceTestKeepsProductionAndTestSourceFailuresSeparate(t *test
 	writeWorkspaceFile(t, root, "tests/broken.fy", "module tests::broken;\n@test\nfn void broken( {\n")
 
 	code, stdout, stderr := runForTest([]string{"check"}, root)
-	if code != ExitSuccess || stdout != "check ok: 1 instance(s), 1 source file(s), 1 MIR function(s), lock updated\n" || stderr != "" {
+	if code != ExitSuccess || stdout != "check ok: 1 instance(s), 1 source file(s), 1 MIR function(s), lock unlocked\n" || stderr != "" {
 		t.Fatalf("stable check read tests/ = (%d, %q, %q)", code, stdout, stderr)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	code, stdout, stderr = runForTest([]string{"test", "--locked"}, root)
 	if code != ExitSourceDiagnostics || stdout != "" || !strings.Contains(stderr, "tests/broken.fy") {
@@ -552,8 +575,12 @@ func TestStableWorkspaceTestHandlesZeroTestsInvocationAndOutputFailure(t *testin
 	writeStableTestWorkspace(t, root)
 
 	code, stdout, stderr := runForTest([]string{"test"}, root)
-	if code != ExitSuccess || stdout != "test result: ok. 0 passed; 0 failed; lock updated\n" || stderr != "" {
+	if code != ExitSuccess || stdout != "test result: ok. 0 passed; 0 failed; lock unlocked\n" || stderr != "" {
 		t.Fatalf("zero tests = (%d, %q, %q)", code, stdout, stderr)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	code, stdout, stderr = runForTest([]string{"test", "--list", "--locked"}, root)
 	if code != ExitSuccess || stdout != "test list: 0 discovered; lock verified\n" || stderr != "" {
@@ -647,9 +674,13 @@ fn void alpha_passes() { assert(true); }
 	code, stdout, stderr := runForTest([]string{"test", "--list"}, root)
 	want := "test tests::list::alpha_passes\n" +
 		"test tests::list::zeta_traps_if_run\n" +
-		"test list: 2 discovered; lock updated\n"
+		"test list: 2 discovered; lock unlocked\n"
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("test list = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	code, stdout, stderr = runForTest([]string{"test", "--json", "--list", "--locked"}, root)
 	want = `{"schemaVersion":"fairyc.test-list/v1","tests":["tests::list::alpha_passes","tests::list::zeta_traps_if_run"],"count":2,"lock":"verified"}` + "\n"
@@ -763,9 +794,13 @@ fn void zeta() { assert(true); }
 	}, root)
 	want := "test tests::selection::alpha ... ok\n" +
 		"test tests::selection::zeta ... ok\n" +
-		"test result: ok. 2 passed; 0 failed; lock updated\n"
+		"test result: ok. 2 passed; 0 failed; lock unlocked\n"
 	if code != ExitSuccess || stdout != want || stderr != "" {
 		t.Fatalf("exact test selection = (%d, %q, %q), want stdout %q", code, stdout, stderr, want)
+	}
+
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 
 	code, stdout, stderr = runForTest([]string{"test", "--exact", "tests::selection::missing", "--locked"}, root)
@@ -803,7 +838,7 @@ func writeStableTestWorkspace(t *testing.T, root string) {
 uid = "example.stable-test.app"
 name = "stable-test-app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "src/library.fy", "module library;\npub fn i32 answer() { return 42; }\n")

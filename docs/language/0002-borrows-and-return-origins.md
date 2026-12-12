@@ -1,5 +1,8 @@
 # Borrows and Return Origins
 
+For language 21, [ADR 0577](../adr/0577-language-21-ownership-and-explicit-locks.md) takes precedence over the earlier ownership, SDK and lock rules below.
+
+
 - Status: Draft Stage 0 contract
 - Product source: `docs/product/02-spec.md`
 - Decision source: `docs/adr/0003-stage-0-safety-boundary.md`
@@ -344,7 +347,7 @@ A function may return a safe borrow only when every successful return derives fr
 - one declared region parameter; or
 - static storage.
 
-Selecting between borrows from two parameters and returning the selected value is rejected even when each branch is individually safe. The caller must split the function, return an index or tag, copy a value, or use another explicit ownership design.
+Each return expression must have a single origin. Language 21 allows separate returns with different proven sources. Public functions with multiple possible inputs must enumerate the contributing parameters in declaration order with `@returns_borrow(first, second)`. A caller protects all listed inputs. Returning one merged expression with multiple origins remains E2103. The caller must split the function, return an index or tag, copy a value, or use another explicit ownership design.
 
 In Stage 0, a complete return type contains at most one safe-borrow leaf. This applies through `Option` and `Result` payloads.
 

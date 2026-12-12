@@ -51,50 +51,62 @@ pub resource File {
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_open_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_result_v0 file_open_raw(ptr u8 path, ptr fy_std_windows_open_options_v0 options, ptr mut void output) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_read_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_result_v0 file_read_raw(ptr mut void file, ptr mut u8 buffer, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_position_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_position_result_v0 file_position_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_size_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_size_result_v0 file_size_raw(ptr void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_set_len_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_size_result_v0 file_set_len_raw(ptr mut void file, usize size) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_seek_start_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_position_result_v0 file_seek_start_raw(ptr mut void file, usize offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_seek_current_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_position_result_v0 file_seek_current_raw(ptr mut void file, i32 offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_seek_end_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_position_result_v0 file_seek_end_raw(ptr mut void file, i32 offset) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_write_all_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_result_v0 file_write_all_raw(ptr mut void file, ptr u8 data, usize length) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_sync_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_result_v0 file_sync_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_close_v0")
+@ffi_unchecked
 unsafe extern C fn fy_std_windows_file_result_v0 file_close_raw(ptr mut void file) ;
 
 @effects(filesystem)
 @link_name("fy_std_windows_file_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 file_drop_raw(ptr mut void file) ;
 
 fn FileError to_error(fy_std_windows_file_result_v0 result) {

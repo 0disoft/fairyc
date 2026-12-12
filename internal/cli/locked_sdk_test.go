@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ func TestLockedSDKSurvivesTestOnlyVectorImport(t *testing.T) {
 
 func testLockedSDKTestOnlyVectorImport(t *testing.T, fixture, version string) {
 	t.Helper()
-	root := copyLockedFileSearch(t, preview6FileSearch(), fileSearchLock(t, fixture))
+	root := migratedWorkspace(t, preview6FileSearch(), fileSearchLock(t, fixture))
 	writeTestSource(t, root, "tests/vector.fy", "module tests::vector; import std::vec as vec;")
 	workspace, _, err := loadWorkspaceWithLock(root, true)
 	if err != nil {
@@ -56,7 +57,7 @@ func testLockedSDKTestOnlyVectorImport(t *testing.T, fixture, version string) {
 		t.Fatal(err)
 	}
 	sdk, found := tests.Package(sdkstdlib.PackagePath)
-	if !found || sdk.Manifest.Package.Version != version {
+	if !found || sdk.Manifest.Package.Version != sdkstdlib.Version || sdk.Manifest.Package.Version == version {
 		t.Fatalf("test overlay selected SDK %q", sdk.Manifest.Package.Version)
 	}
 	owners, err := tests.SDKStorageOwners()
@@ -91,12 +92,13 @@ func TestUnlockedWorkspaceRefreshesSDKVersionAndSources(t *testing.T) {
 
 func testUnlockedSDKRefresh(t *testing.T, root string, oldLock []byte) {
 	t.Helper()
-	oldDocument, err := lockfile.Parse(oldLock)
+	var oldDocument lockfile.Document
+	err := json.Unmarshal(oldLock, &oldDocument)
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr := runForTest([]string{"check"}, root)
-	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	code, stdout, stderr := runForTest([]string{"migrate", "--apply"}, root)
+	if code != ExitSuccess || !strings.Contains(stdout, "applied") || stderr != "" {
 		t.Fatalf("unlocked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 	newDocument, _, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
@@ -134,8 +136,8 @@ func TestUnlockedWorkspaceRefreshesRetainedSDK(t *testing.T) {
 	}
 	retained := retainedFileSearchLock(t)
 	writeTestSource(t, root, lockfile.FileName, string(retained))
-	code, stdout, stderr := runForTest([]string{"check"}, root)
-	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	code, stdout, stderr := runForTest([]string{"migrate", "--apply"}, root)
+	if code != ExitSuccess || !strings.Contains(stdout, "applied") || stderr != "" {
 		t.Fatalf("unlocked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 	document, lock, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
@@ -152,7 +154,7 @@ func TestUnlockedWorkspaceRefreshesRetainedSDK(t *testing.T) {
 }
 
 func TestLockedSDKRejectsUnavailableSource(t *testing.T) {
-	current, err := sdkstdlib.Load()
+	current, err := sdkstdlib.LoadVersion(sdkstdlib.PreviousVersion, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +168,8 @@ func TestLockedSDKRejectsUnavailableSource(t *testing.T) {
 		{name: "wrong source digest", digest: current.Digest.String(), wantError: "source digest does not match"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			document, err := lockfile.Parse(retainedFileSearchLock(t))
+			root := migratedWorkspace(t, preview6FileSearch(), retainedFileSearchLock(t))
+			document, _, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -199,11 +202,19 @@ func TestLockedSDKRejectsUnavailableSource(t *testing.T) {
 				}
 			}
 			slices.SortFunc(document.Packages, func(a, b lockfile.PackageRecord) int { return strings.Compare(a.ID, b.ID) })
+			if test.version != "" {
+				if err := lockfile.Validate(document); err == nil {
+					t.Fatal("admitted retired SDK")
+				}
+				return
+			}
 			lock, err := lockfile.Marshal(document)
 			if err != nil {
 				t.Fatalf("test lock must be structurally valid: %v", err)
 			}
-			root := copyLockedFileSearch(t, preview6FileSearch(), lock)
+			original := readSourceFixture(t, root, lockfile.FileName)
+			defer writeTestSource(t, root, lockfile.FileName, string(original))
+			writeTestSource(t, root, lockfile.FileName, string(lock))
 			code, stdout, stderr := runForTest([]string{"check", "--locked"}, root)
 			if code != ExitPackageFailure || stdout != "" || !strings.Contains(stderr, test.wantError) {
 				t.Fatalf("locked check: exit=%d stdout=%q stderr=%q", code, stdout, stderr)

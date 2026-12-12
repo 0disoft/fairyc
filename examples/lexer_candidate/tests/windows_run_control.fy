@@ -8,6 +8,7 @@ import std::vec as v;
 import std::process as process;
 import std::io as io;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_handle_count_v1") unsafe extern C fn i32 handle_count(ptr mut u32 count);
 fn void add(ref mut v::Vec<bytes::Buffer> args,ref u8[] value){let data=switch(bytes::copy(value)){case .ok(p):{p}case .err(_):{assert(false);return;}};assert(v::push<bytes::Buffer>(args,data).is_ok);}
 fn bytes::Buffer joined(ref u8[] root,ref u8[] file){var bytes::Buffer out=bytes::empty();assert(bytes::append(ref mut out,root).is_ok && bytes::append_byte(ref mut out,47).is_ok && bytes::append(ref mut out,file).is_ok);return out;}

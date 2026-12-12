@@ -1,8 +1,8 @@
 {
-  "schema": "fairyc.lock/v1",
+  "schema": "fairyc.lock/v2",
   "packageInstanceAlgorithm": "fairyc.package-instance/v1",
   "sourceDigestAlgorithm": "fairyc.package-source/v1",
-  "language": "fairyc-language/20",
+  "language": "fairyc-language/21",
   "root": "fypi1-sha256-9f63ebd3e7f78346bcdbebb0b295924c9d946efa832a05837ae830d475e923ab",
   "packages": [
     {

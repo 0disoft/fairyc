@@ -5,6 +5,7 @@ import linux_command as command;
 import std::bytes as bytes;
 import std::vec as v;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_erase_if_v1") unsafe extern C fn u32 native_erase(u32 root,ptr u8 leaf,usize size,ptr void expected,ptr mut u32 removed,ptr mut u32 close_code);
 pub struct Limits { usize entries; usize bytes; usize record; }
 pub struct Stats { usize entries; usize bytes; usize evicted; }

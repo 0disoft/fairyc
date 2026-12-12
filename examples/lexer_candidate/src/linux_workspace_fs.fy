@@ -12,7 +12,9 @@ pub enum WorkspacePathKind { File; Directory; Other; }
 pub enum WorkspaceFileKind { Disk; }
 pub struct WorkspaceFileId { usize device; usize identity; }
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_close_v1") unsafe extern C fn u32 close_raw(u32 file);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_info_v1") unsafe extern C fn u32 info_raw(u32 file,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_root_file_read_v1") unsafe extern C fn u32 read_raw(u32 file,ptr mut u8 output,usize capacity,ptr mut usize count);
 @effects(filesystem) pub resource WorkspaceFile { u32 raw; cleanup{unsafe { discard close_raw(this.raw); };} }
 struct Row { usize start; usize length; usize size; u32 mode; }
@@ -99,6 +101,7 @@ pub fn Result<i32,WorkspaceFileError> close_dir(WorkspaceReadDir directory) { re
     return if(code==0){.ok(0)}else{.err(fail(1,code))};
 }
 @effects(filesystem) @link_name("fairyc_private_linux_workspace_path_kind_v1")
+@ffi_unchecked
 unsafe extern C fn u32 path_kind_raw(ptr u8 path,ptr mut u32 kind);
 @effects(filesystem) pub fn Result<WorkspacePathKind,WorkspaceFileError> path_kind(ref CStr path) {
     var u32 mode=0; let code=unsafe { path_kind_raw(path as ptr u8,ref mut mode as ptr mut u32) };

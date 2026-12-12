@@ -240,6 +240,9 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
 	}
+	if verifiedLock == nil {
+		return workspace, "unlocked", nil
+	}
 	document, err := lockfile.FromWorkspace(workspace)
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
@@ -248,17 +251,8 @@ func loadWorkspaceWithLockDigest(sourceRoot string, locked bool, verifiedLock *[
 	if err != nil {
 		return workspaceloader.Workspace{}, "", err
 	}
-	changed, err := lockfile.UpdateAtomic(lockPath, canonical, nil)
-	if err != nil {
-		return workspaceloader.Workspace{}, "", workspaceLockError{err}
-	}
-	if verifiedLock != nil {
-		*verifiedLock = sha256.Sum256(canonical)
-	}
-	if !changed {
-		return workspace, "unchanged", nil
-	}
-	return workspace, "updated", nil
+	*verifiedLock = sha256.Sum256(canonical)
+	return workspace, "unlocked", nil
 }
 
 func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Workspace, diagnostics []semantic.Diagnostic) error {

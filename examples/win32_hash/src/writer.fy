@@ -3,11 +3,17 @@ module writer;
     u32 phase;u32 error;u32 exists;
     u32 volume_low;u32 volume_high;u32 file_low_0;u32 file_low_1;u32 file_high_0;u32 file_high_1;
 }
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn ptr mut void job_writer_open(ptr u8 path,usize length,ptr u8 data,usize count);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn i32 job_writer_submit(ptr mut void context,u32 operation,ptr u8 path,usize length);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_writer_snapshot(ptr mut void context,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_writer_finish(ptr mut void context,u32 cancel);
+@ffi_unchecked
 @effects(filesystem,clock) unsafe extern C fn void job_writer_wait(ptr mut void context);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_writer_drop(ptr mut void context);
 @effects(filesystem) pub resource Writer {
     ptr mut void handle;

@@ -19,7 +19,7 @@ import (
 
 const (
 	ContextSchema    = "fairyc.package-type-context/v2"
-	ContextVersion   = "fairyc-package-type-context/2"
+	ContextVersion   = "fairyc-package-type-context/3"
 	ContextIDPrefix  = "fyctx2-sha256-"
 	ContextAlgorithm = "sha256"
 )
@@ -104,6 +104,7 @@ type ContextResource struct {
 }
 
 type ContextForeignFunction struct {
+	Ownership      string                    `json:"ownership,omitempty"`
 	Package        packagegraph.CoordinateID `json:"package"`
 	Name           string                    `json:"name"`
 	LinkName       string                    `json:"linkName"`
@@ -198,7 +199,7 @@ func DescribeContext(context mir.Program, coordinates map[hir.PackageID]packageg
 		if err != nil {
 			return ContextDescriptor{}, err
 		}
-		item := ContextForeignFunction{Package: coordinate, Name: name, LinkName: value.LinkName, ABI: value.ABI}
+		item := ContextForeignFunction{Package: coordinate, Name: name, Ownership: value.Ownership, LinkName: value.LinkName, ABI: value.ABI}
 		for _, parameterType := range value.ParameterTypes {
 			stable, stableErr := stableType(parameterType, coordinates)
 			if stableErr != nil {
@@ -395,7 +396,7 @@ func ValidateContextDescriptor(value ContextDescriptor) error {
 			}
 		}
 		if previous, duplicate := foreignByLinkName[item.LinkName]; duplicate &&
-			(previous.ABI != item.ABI || previous.ResultType != item.ResultType || !slices.Equal(previous.ParameterTypes, item.ParameterTypes)) {
+			(previous.Ownership != item.Ownership || previous.ABI != item.ABI || previous.ResultType != item.ResultType || !slices.Equal(previous.ParameterTypes, item.ParameterTypes)) {
 			return fmt.Errorf("stable foreign declarations for link name %q have conflicting signatures", item.LinkName)
 		}
 		foreignByLinkName[item.LinkName] = item

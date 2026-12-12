@@ -1,6 +1,7 @@
 module linux_build_scratch;
 import linux_command as command;
 import std::bytes as bytes;
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_build_scratch_open_v1") unsafe extern C fn u32 open_raw(ptr u8 root,usize size,ptr mut u8 path,usize capacity,ptr mut usize length,ptr mut usize output);
 @effects(filesystem) @link_name("fairyc_private_linux_build_scratch_drop_v1") unsafe extern C fn u32 drop_raw(usize directory);
 @effects(filesystem) pub resource Directory { usize raw; bytes::Buffer location; usize length; cleanup {unsafe{discard drop_raw(this.raw);};} }

@@ -14,6 +14,10 @@ func TestStableNativeBuildFailurePreservesImage(t *testing.T) {
 	}
 	root := t.TempDir()
 	writeNativeWorkspace(t, root, true)
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+
 	if code, _, diag := runForTest([]string{"build"}, root); code != ExitSuccess {
 		t.Fatalf("prepare valid image: %d %s", code, diag)
 	}
@@ -30,6 +34,10 @@ func TestStableNativeRunUsesCurrentLockedSourcesWithRetainedImage(t *testing.T) 
 	}
 	root := t.TempDir()
 	writeNativeWorkspace(t, root, true)
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
+	}
+
 	if code, _, stderr := runForTest([]string{"build"}, root); code != ExitSuccess || stderr != "" {
 		t.Fatalf("prepare retained image: %d %q", code, stderr)
 	}
@@ -51,7 +59,7 @@ func TestStableNativeRunUsesCurrentLockedSourcesWithRetainedImage(t *testing.T) 
 	practicalFileEquals(t, lockPath, string(lock))
 	practicalFileEquals(t, imagePath, string(image))
 
-	if code, stdout, stderr := runForTest([]string{"check"}, root); code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	if code, stdout, stderr := runForTest([]string{"lock", "--native"}, root); code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
 		t.Fatalf("refresh lock: %d %q %q", code, stdout, stderr)
 	}
 	refreshedLock := readSourceFixture(t, root, "fairy.lock")
@@ -63,7 +71,7 @@ func TestStableNativeRunUsesCurrentLockedSourcesWithRetainedImage(t *testing.T) 
 }
 
 // Source digests are lock inputs: stale --locked fails before semantic analysis.
-// Unlocked mode refreshes the lock and reports the actual source diagnostic.
+// Unlocked mode leaves the lock alone and reports the actual source diagnostic.
 // Neither failure may replace an already valid executable.
 func assertStableInvalidBuildPreservesImage(t *testing.T, root, image string) {
 	t.Helper()

@@ -14,7 +14,7 @@ import (
 )
 
 const boundedCallbackSource = `module main;
-unsafe extern C fn i32 visit(i32 value,unsafe extern C fn i32(i32,ptr mut void) callback,ptr mut void data);
+@ffi_unchecked unsafe extern C fn i32 visit(i32 value,unsafe extern C fn i32(i32,ptr mut void) callback,ptr mut void data);
 unsafe fn i32 handle(i32 value,ptr mut void data){return value+1;}
 fn i32 main(){return unsafe{visit(41,handle,null)};}`
 

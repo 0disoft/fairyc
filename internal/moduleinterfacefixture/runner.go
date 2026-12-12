@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	schemaVersion = "fairyc.module-interface-fixtures/v5"
+	schemaVersion = "fairyc.module-interface-fixtures/v6"
 	maximumSource = 1 << 20
 )
 

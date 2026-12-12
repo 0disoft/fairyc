@@ -16,7 +16,7 @@ func TestWindowsSharedFieldBorrow(t *testing.T) {
 uid = "test.cli.field-borrow"
 name = "fields"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", `module main;
@@ -51,7 +51,7 @@ func TestFieldBorrowAssignmentFailsClosed(t *testing.T) {
 uid = "test.cli.field-assignment"
 name = "fields"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", `module main;
@@ -78,7 +78,7 @@ func TestWindowsOneWordStructFieldStore(t *testing.T) {
 uid = "test.cli.one-word-field-store"
 name = "fields"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", `module main;

@@ -22,6 +22,7 @@ pub fn Result<SourceRoot,Error> load(ref u8[] root,ref u8[] source,ref mut usize
     return .ok(SourceRoot{.package,.path,.document});
 }
 pub fn ref u8[] path(ref SourceRoot root){return bytes::view(ref root.path);}
+@returns_borrow(root)
 pub fn ref u8[] package_value(ref SourceRoot root,ref u8[] key){return manifest::package_value(ref root.package,key);}
 pub fn ref manifest::Manifest typed_manifest(ref SourceRoot root){return ref root.package;}
 pub fn ref u8[] manifest_input(ref SourceRoot root){return bytes::view(ref root.document);}

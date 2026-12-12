@@ -21,6 +21,7 @@ pub fn usize owner_count(ref Inputs p){return v::len<Owner>(ref p.owners);}
 pub fn usize expression_count(ref Inputs p){return p.expressions;}
 pub fn usize provider_count(ref Inputs p){return v::len<values::Plan>(ref p.providers);}
 pub fn usize work(ref Inputs p){return p.work;}
+@returns_borrow(p,primary)
 pub fn ref m::Values body(ref Inputs p,ref values::Plan primary,usize id){let f=frame(p,id);if(f.unit==0){return values::at(primary,f.context);}return values::at(v::at<values::Plan>(ref p.providers,f.unit-1),f.context);}
 pub fn types::Type type_at(ref Inputs p,ref values::Plan primary,usize id,usize type){let f=frame(p,id);return if(f.unit==0){values::type_at(primary,type)}else{values::type_at(v::at<values::Plan>(ref p.providers,f.unit-1),type)};}
 pub fn Result<u32,m::Problem> borrow_leaves(ref Inputs p,ref values::Plan primary,usize id,usize type,ref mut usize work){let f=frame(p,id);return if(f.unit==0){shape::leaves(primary,type,f.value,work,0)}else{shape::leaves(v::at<values::Plan>(ref p.providers,f.unit-1),type,f.value,work,0)};}

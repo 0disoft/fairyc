@@ -4,7 +4,9 @@ import linux_command as command;
 import std::bytes as bytes;
 import std::vec as v;
 @effects(filesystem,environment,console) @link_name("fairyc_private_linux_test_capture_open_v1")
+@ffi_unchecked
 unsafe extern C fn u32 open(ptr u8 data,usize size,usize argc,ptr u8 cwd,usize cwd_size,u32 mode,ptr u8 path,usize path_size,ptr mut ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_linux_capture_drop_v1") unsafe extern C fn u32 drop(ptr mut void raw);
 fn capture::Problem fail(u32 kind,u32 code){return capture::Problem{.kind,.os_code=code,.argument=0,.offset=0};}
 // 0 inherits caller stdin, 1 supplies EOF, 2 reopens the bounded private replay file.

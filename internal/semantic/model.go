@@ -317,6 +317,7 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	result := analyzer.typeCheck()
 	if len(analyzer.diagnostics) == 0 && len(analyzer.unsupported) == 0 {
 		analyzer.flowCheck()
+		analyzer.publishOrigins(&result.HIR)
 	}
 	if ctx.Err() != nil {
 		return Result{}

@@ -1,7 +1,9 @@
 module main;
 
+@ffi_unchecked
 unsafe extern C fn i32 legacy_filter(
     unsafe extern C fn i32(i32, ptr mut void) predicate, ptr mut void data);
+@ffi_unchecked
 unsafe extern C fn i32 legacy_note_visit(ptr mut void data);
 pub unsafe extern C fn i32 legacy_report(i32 accepted, i32 visits);
 

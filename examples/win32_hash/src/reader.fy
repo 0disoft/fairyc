@@ -5,11 +5,17 @@ module reader;
     u32 volume_low;u32 volume_high;u32 file_low_0;u32 file_low_1;u32 file_high_0;u32 file_high_1;
     usize created;usize written;usize changed;
 }
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn ptr mut void job_reader_open(ptr u8 path,usize length);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_reader_snapshot(ptr mut void context,ptr mut void output);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn i32 job_reader_copy(ptr mut void context,ptr mut u8 output,usize capacity);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn i32 job_reader_next(ptr mut void context);
+@ffi_unchecked
 @effects(filesystem,clock) unsafe extern C fn void job_reader_wait(ptr mut void context);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_reader_drop(ptr mut void context);
 @effects(filesystem) unsafe extern C fn i32 job_reader_available();
 @effects(clock) unsafe extern C fn usize job_reader_ticks();
@@ -36,8 +42,11 @@ pub fn Observation empty(){return Observation{.phase=0,.error=0,.kind=0,.directo
 @effects(filesystem) pub fn bool next(ref Reader value){return unsafe{job_reader_next(value.handle)}==0;}
 @effects(filesystem,clock) pub fn void wait(ref Reader value){unsafe{job_reader_wait(value.handle)};}
 
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn ptr mut void job_source_open(ptr u8 path,usize length);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_source_snapshot(ptr mut void context,ptr mut void output,u32 refresh);
+@ffi_unchecked
 @effects(filesystem) unsafe extern C fn void job_source_drop(ptr mut void context);
 @effects(filesystem) pub resource Guard {
     ptr mut void handle;

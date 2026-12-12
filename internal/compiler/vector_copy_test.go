@@ -33,16 +33,16 @@ func TestPrivateVectorCopyRejectsWrongScalar(t *testing.T) {
 }
 
 const vectorCopyProgram = `module main;
-@link_name("fairyc_fixture_vector_initialize") unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
-@link_name("fairyc_fixture_vector_drop") unsafe extern C fn u32 release(ptr mut void storage);
+@link_name("fairyc_fixture_vector_initialize") @ffi_unchecked unsafe extern C fn u32 initialize(ptr mut void storage, usize size, usize alignment);
+@link_name("fairyc_fixture_vector_drop") @ffi_unchecked unsafe extern C fn u32 release(ptr mut void storage);
 @link_name("fairyc_fixture_vector_finished") unsafe extern C fn i32 finished();
-@link_name("fairyc_fixture_vector_push") unsafe extern C fn u32 push_raw(ptr mut void storage, ptr void value, usize size);
-@link_name("fairyc_fixture_vector_read") unsafe extern C fn u32 read_raw(ptr void storage, usize index, ptr mut void output, usize size);
-@link_name("fairyc_fixture_vector_pop") unsafe extern C fn u32 pop_raw(ptr mut void storage, ptr mut void output, usize size);
+@link_name("fairyc_fixture_vector_push") @ffi_unchecked unsafe extern C fn u32 push_raw(ptr mut void storage, ptr void value, usize size);
+@link_name("fairyc_fixture_vector_read") @ffi_unchecked unsafe extern C fn u32 read_raw(ptr void storage, usize index, ptr mut void output, usize size);
+@link_name("fairyc_fixture_vector_pop") @ffi_unchecked unsafe extern C fn u32 pop_raw(ptr mut void storage, ptr mut void output, usize size);
 @link_name("fairyc_fixture_vector_fail_next") unsafe extern C fn i32 fail_next();
-@link_name("fairyc_fixture_vector_wrong_size") unsafe extern C fn i32 wrong_size(ptr mut void storage);
-@link_name("fairyc_fixture_vector_empty") unsafe extern C fn i32 empty_valid(ptr void storage);
-@link_name("fairyc_fixture_vector_clear") unsafe extern C fn u32 clear_raw(ptr mut void storage, usize size);
+@link_name("fairyc_fixture_vector_wrong_size") @ffi_unchecked unsafe extern C fn i32 wrong_size(ptr mut void storage);
+@link_name("fairyc_fixture_vector_empty") @ffi_unchecked unsafe extern C fn i32 empty_valid(ptr void storage);
+@link_name("fairyc_fixture_vector_clear") @ffi_unchecked unsafe extern C fn u32 clear_raw(ptr mut void storage, usize size);
 resource Storage<T> {
     ptr mut void data; usize bytes; usize alignment; usize length; usize element_size; usize element_alignment;
     cleanup {

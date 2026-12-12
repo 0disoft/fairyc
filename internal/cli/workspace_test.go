@@ -22,7 +22,7 @@ func TestExperimentalWorkspaceCheckUpdatesAndVerifiesLock(t *testing.T) {
 uid = "example.workspace.app"
 name = "app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 [workspace]
 members = ["libs/net"]
@@ -37,14 +37,17 @@ features = []
 uid = "example.workspace.net"
 name = "net"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "libs/net/src/net.fy", "module net;\npub fn i32 value() { return 1; }\n")
 
 	code, stdout, stderr := runForTest([]string{"experimental", "check-workspace"}, root)
-	if code != ExitSuccess || stdout != "workspace check ok: 2 instance(s), 2 source file(s), 2 MIR function(s), lock updated\n" || stderr != "" {
+	if code != ExitSuccess || stdout != "workspace check ok: 2 instance(s), 2 source file(s), 2 MIR function(s), lock unlocked\n" || stderr != "" {
 		t.Fatalf("ordinary check = (%d, %q, %q)", code, stdout, stderr)
+	}
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); err != nil {
 		t.Fatalf("lockfile was not written: %v", err)
@@ -60,7 +63,7 @@ source = "src"
 		t.Fatalf("stale locked check = (%d, %q, %q)", code, stdout, stderr)
 	}
 	code, stdout, stderr = runForTest([]string{"experimental", "check-workspace"}, root)
-	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	if code != ExitSuccess || !strings.HasSuffix(stdout, "lock unlocked\n") || stderr != "" {
 		t.Fatalf("refresh check = (%d, %q, %q)", code, stdout, stderr)
 	}
 }
@@ -73,14 +76,17 @@ func TestStableCheckOwnsTheCurrentWorkspaceAndLockContract(t *testing.T) {
 uid = "example.stable-check.app"
 name = "app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main;\nfn i32 answer() { return 42; }\n")
 
 	code, stdout, stderr := runForTest([]string{"check"}, root)
-	if code != ExitSuccess || stdout != "check ok: 1 instance(s), 1 source file(s), 1 MIR function(s), lock updated\n" || stderr != "" {
+	if code != ExitSuccess || stdout != "check ok: 1 instance(s), 1 source file(s), 1 MIR function(s), lock unlocked\n" || stderr != "" {
 		t.Fatalf("stable check = (%d, %q, %q)", code, stdout, stderr)
+	}
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	lockPath := filepath.Join(root, lockfile.FileName)
 	lockBytes, err := os.ReadFile(lockPath)
@@ -130,7 +136,7 @@ func TestStableCheckPreservesPackageAndSourceFailureCategories(t *testing.T) {
 uid = "example.stable-check.invalid"
 name = "invalid"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main;\nfn i32 broken( { return 0; }\n")
@@ -168,7 +174,7 @@ func TestExperimentalWorkspaceCheckLocksBundledStandardLibrary(t *testing.T) {
 uid = "example.workspace.app"
 name = "app"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeWorkspaceFile(t, root, "src/main.fy", "module main;\n\nimport std::alloc as alloc;\n\nfn i32 inspect(ref mut alloc::Arena arena) {\n    return 1;\n}\n")
@@ -179,8 +185,11 @@ source = "src"
 	expectedSources := fmt.Sprintf("2 instance(s), %d source file(s)", 1+len(library.Sources))
 
 	code, stdout, stderr := runForTest([]string{"experimental", "check-workspace"}, root)
-	if code != ExitSuccess || !strings.Contains(stdout, expectedSources) || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	if code != ExitSuccess || !strings.Contains(stdout, expectedSources) || !strings.HasSuffix(stdout, "lock unlocked\n") || stderr != "" {
 		t.Fatalf("workspace check = (%d, %q, %q)", code, stdout, stderr)
+	}
+	if code, _, diag := runForTest([]string{"lock"}, root); code != 0 {
+		t.Fatal(diag)
 	}
 	document, _, err := lockfile.Read(filepath.Join(root, lockfile.FileName))
 	if err != nil {

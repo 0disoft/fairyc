@@ -2,6 +2,7 @@ package cdriver
 
 import (
 	"context"
+	"crypto/sha256"
 	"debug/elf"
 	"errors"
 	"fmt"
@@ -110,7 +111,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			return Artifact{}, fmt.Errorf("source debugging requires Linux AMD64 development profile")
 		}
 		flags = append(flags, "-g", "-fno-omit-frame-pointer", "-fdebug-prefix-map="+directory+"=.")
-	} else if verified == nil && !arm64 {
+	} else if verified == nil && !arm64 && control.Lock == nil {
 		cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, generatedCount, application == nil)
 	}
 	cacheCount := generatedCount
@@ -158,7 +159,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			sourceName += " (runtime)"
 		}
 		report := partName + ".d"
-		if verified != nil {
+		if verified != nil || control.Lock != nil {
 			args = append(args, "-MD", "-MF", report, "-MT", "fairy")
 		}
 		args = append(args, "-c", partName, "-o", objects[index])
@@ -218,6 +219,9 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	// These are already strict-compiled objects. C-only flags at link time can
 	// trigger Clang's unused-command-line-argument diagnostic.
 	args := append([]string{"@objects.rsp", "-o", "program"}, libraries...)
+	if control.Lock != nil {
+		args = append(args, "-Wl,--dependency-file=link.d")
+	}
 	linkCtx := ctx
 	if control.explicitLimits() {
 		var finishLink context.CancelFunc
@@ -255,6 +259,16 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	if linkErr != nil {
 		return Artifact{}, buildStep("link", "partitions", directory, linkErr)
+	}
+	if control.Lock != nil {
+		generated := sha256.New()
+		for _, src := range sources {
+			fmt.Fprintf(generated, "%x", sha256.Sum256([]byte(src)))
+		}
+		control.Lock.Inputs += fmt.Sprintf(" header=%x units=%x", sha256.Sum256([]byte(parts.Header)), generated.Sum(nil))
+		if err := control.Lock.capture(ctx, toolchain, directory, flags, libraries, len(sources)); err != nil {
+			return Artifact{}, err
+		}
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))
 	if err != nil {

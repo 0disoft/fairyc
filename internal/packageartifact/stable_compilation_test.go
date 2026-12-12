@@ -74,7 +74,7 @@ func TestStableCompilationArtifactRoundTripsAcrossStatePackageRenumbering(t *tes
 	}
 
 	digest := sha256.Sum256(encoded)
-	const wantDigest = "b4c1f2f8cd965b11ae8d1e3552913ca79a783b8a926fb4b6ab3184894fed1dea"
+	const wantDigest = "3fc3b782cb44536553623772c739413a7a4cd30d2db8e2afec20539228bee147"
 	if got := hex.EncodeToString(digest[:]); got != wantDigest {
 		t.Fatalf("stable compilation digest = %s, want %s", got, wantDigest)
 	}

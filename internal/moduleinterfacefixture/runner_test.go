@@ -9,7 +9,7 @@ import (
 
 func TestRunModuleInterfaceManifest(t *testing.T) {
 	t.Parallel()
-	report, err := Run(filepath.Join("..", "..", "spec", "fixtures", "module-interface", "manifest-v5.json"))
+	report, err := Run(filepath.Join("..", "..", "spec", "fixtures", "module-interface", "manifest-v6.json"))
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
@@ -21,7 +21,7 @@ func TestRunModuleInterfaceManifest(t *testing.T) {
 func TestRunRejectsMissingStateLayoutHeader(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "manifest.json")
-	body := `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v5","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[{"id":"baseline","source":"cases/baseline/api.fy","relation":"baseline","expectHash":"fyif5-sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}`
+	body := `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v6","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[{"id":"baseline","source":"cases/baseline/api.fy","relation":"baseline","expectHash":"fyif6-sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -38,8 +38,8 @@ func TestManifestDecodeRejectsUnknownAndTrailingData(t *testing.T) {
 		name string
 		body string
 	}{
-		{name: "unknown", body: `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v5","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[],"unknown":true}`},
-		{name: "trailing", body: `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v5","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[]} {}`},
+		{name: "unknown", body: `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v6","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[],"unknown":true}`},
+		{name: "trailing", body: `{"$schema":"schema","schemaVersion":"fairyc.module-interface-fixtures/v6","contracts":["contract"],"identity":{"packageUid":"p","sourceIdentity":"s","versionIdentity":"v","features":[]},"cases":[]} {}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

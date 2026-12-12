@@ -1,21 +1,37 @@
 module main;
 
+@ffi_unchecked
 unsafe extern C fn ptr mut void fairy_win32_open(i32 width, i32 height);
 unsafe extern C fn i32 fairy_win32_initialize_dpi();
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_dpi(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_font(ptr mut void window, i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_accept_dpi(ptr mut void window, u32 changes, i32 min_width, i32 min_height);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_next(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_key(ptr mut void window, u32 axis);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_key_done(ptr mut void window, u32 keys, i32 action);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_focus(ptr mut void window, i32 control_id);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_changed(ptr mut void window, u32 edits, u32 status_id);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_resolve_close(ptr mut void window, u32 allow);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_client_extent(ptr mut void window, u32 axis);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_move(ptr mut void window, u32 control_id, i32 x, i32 y, i32 width, i32 height);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_layout_done(ptr mut void window, i32 min_width, i32 min_height, u32 resizes);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_close(ptr mut void window);
+@ffi_unchecked
 unsafe extern C fn usize fairy_win32_read_input(ptr mut void window, ptr mut u8 output, usize capacity);
+@ffi_unchecked
 unsafe extern C fn i32 fairy_win32_present(ptr mut void window, ptr u8 text, usize length, u32 clicks, u32 status_id);
 
 unsafe fn i32 on_change(ptr mut void window, u32 edits) {

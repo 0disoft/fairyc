@@ -86,7 +86,7 @@ func genericFilesFixture(tb testing.TB, count int) (compiler.Result, semanticsna
 	contents := make([]packagecontent.File, 0, count)
 	input := semanticsnapshot.PackageInput{
 		BuildID: hir.DefaultPackage, UID: "example.generic.files", Name: "generic-files", Version: "1.0.0",
-		Language: "fairyc-language/20", SourceKind: "local", Role: "root",
+		Language: "fairyc-language/21", SourceKind: "local", Role: "root",
 	}
 	for i := range count {
 		module := fmt.Sprintf("m%06d", i)

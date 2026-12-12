@@ -11,7 +11,9 @@ native GCC toolchain. From this directory run the Go CLI.
 
 ```sh
 fairyc check --locked
+fairyc lock --native
 fairyc run --locked
+fairyc lock --native --release
 fairyc run --locked --release
 ```
 

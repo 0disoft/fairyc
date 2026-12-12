@@ -17,7 +17,7 @@ func TestKeyRoundTripAndInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compute() error = %v", err)
 	}
-	if got, want := key.String(), "fycache5-sha256-60fab9c4d5139cb6a2d5f855a056649a827a001029a1f8e9e3a3cdfd5c7f7240"; got != want {
+	if got, want := key.String(), "fycache5-sha256-d13ed1910ca2d899fa2cbfed7b4975e2b38a23100ca62777ce00e96e3c916ddf"; got != want {
 		t.Fatalf("key = %q, want %q", got, want)
 	}
 	parsed, err := ParseKey(key.String())
@@ -128,11 +128,11 @@ func testInputs(t *testing.T) Inputs {
 		StandardLibrary:      mustInstance(t, "fypi1-sha256-e8756812ba7956f1f997a35a522b7f1735d8679c99c48b140570f4cd690c1a91"),
 		Package:              mustInstance(t, "fypi1-sha256-04fc4400f5e875c5c22ab2d50765d721df38a12a19ef3508deb432c7f4da92f3"),
 		Source:               mustSource(t, "fysrc1-sha256-dd19fc7a8f93795ca7bf1abb70fa2f7bbbb0a8849fe410f6b4c080b55817e9a3"),
-		CurrentInterface:     mustInterface(t, "fyif5-sha256-c5e79db9b105ffac6d57d0ff054b75813344fdf4e9f9a5c1873da8907ae281b9"),
+		CurrentInterface:     mustInterface(t, "fyif6-sha256-c5e79db9b105ffac6d57d0ff054b75813344fdf4e9f9a5c1873da8907ae281b9"),
 		CurrentBody:          mustStateBody(t, "fycsbody1-sha256-e17e8bd4062f7a371bbb888927f12918ba77c9d03f31e60367baea8fea136a07"),
 		Dependencies: []Dependency{{
 			Coordinate: mustCoordinate(t, "fypc1-sha256-903a7b9974986cccf6166e8978ca9cb26273d4776af6d1a5dd3b04e7060e2f41"),
-			Interface:  mustInterface(t, "fyif5-sha256-a5e79db9b105ffac6d57d0ff054b75813344fdf4e9f9a5c1873da8907ae281b9"),
+			Interface:  mustInterface(t, "fyif6-sha256-a5e79db9b105ffac6d57d0ff054b75813344fdf4e9f9a5c1873da8907ae281b9"),
 		}},
 		Features: []string{"base", "tls"},
 	}

@@ -499,6 +499,11 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	if code != ExitSuccess {
 		return nativeBuildPlan{}, compiledNativeWorkspace{}, code
 	}
+	if options.locked && policy.stableDiagnostics {
+		if err := bindNativeLock(sourceRoot, &options, policy, lockHash); err != nil {
+			return nativeBuildPlan{}, compiledNativeWorkspace{}, packageFailure(stderr, err)
+		}
+	}
 	if state := policy.build; state != nil {
 		state.phases.Workspace = time.Since(started).Nanoseconds()
 		started = time.Now()
@@ -533,9 +538,15 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		_, err := os.Lstat(output)
 		policy.overlapRuntimePreprocessing = os.IsNotExist(err)
 	}
+	if lock := options.control.Lock; lock != nil {
+		lock.Inputs = fmt.Sprintf("%q %q", nativeKey(options, policy), describeWorkspaceNativeInputs(options))
+	}
 	policy.packageTrapSources = policy.runTrapReceipt
 	if lowered.inputs != nil {
 		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
+		if options.control.Lock != nil {
+			lowered.inputs.NativeSHA256 = options.control.Lock.Expected
+		}
 	}
 	started = time.Now()
 	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
@@ -628,7 +639,7 @@ func lowerWorkspaceExecutable(sourceRoot string, locked bool, policy workspaceCo
 
 func loadForLowering(sourceRoot string, locked bool, policy workspaceCompilePolicy, stderr io.Writer) (workspaceloader.Workspace, string, *[sha256.Size]byte, int) {
 	var lockHash *[sha256.Size]byte
-	if policy.captureBuildInputs || policy.build != nil {
+	if policy.captureBuildInputs || policy.build != nil || locked {
 		lockHash = new([sha256.Size]byte)
 	}
 	workspace, lockState, err := loadWorkspaceWithLockDigest(sourceRoot, locked, lockHash)

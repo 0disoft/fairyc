@@ -58,7 +58,7 @@ func TestArchiveDirectoryAdmissionBoundaries(t *testing.T) {
 	}); allocs != 0 {
 		t.Fatalf("preflight made %g allocations", allocs)
 	}
-	if _, err := unpack(context.Background(), data, testPin(), "fairyc-language/20"); err != errArchiveEntryLimit {
+	if _, err := unpack(context.Background(), data, testPin(), "fairyc-language/21"); err != errArchiveEntryLimit {
 		t.Fatalf("unpack did not use admission: %v", err)
 	}
 }
@@ -111,7 +111,7 @@ func zip64Archive(data []byte) []byte {
 
 func TestArchiveDirectoryPreservesZIPLayouts(t *testing.T) {
 	original := archiveBytes(t)
-	baseline, err := unpack(context.Background(), original, testPin(), "fairyc-language/20")
+	baseline, err := unpack(context.Background(), original, testPin(), "fairyc-language/21")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestArchiveDirectoryPreservesZIPLayouts(t *testing.T) {
 		"unadjusted directory": misleadingSize,
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := unpack(context.Background(), data, testPin(), "fairyc-language/20")
+			got, err := unpack(context.Background(), data, testPin(), "fairyc-language/21")
 			if err != nil || !reflect.DeepEqual(baseline, got) {
 				t.Fatalf("layout changed bundle: %v", err)
 			}

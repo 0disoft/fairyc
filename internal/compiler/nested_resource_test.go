@@ -11,7 +11,7 @@ import (
 func TestPrivateVectorNestedResourceDrops(t *testing.T) {
 	runNestedResourceCleanupNative(t, `module main;
 @link_name("nested_record") unsafe extern C fn i32 record(i32 value);
-@link_name("nested_mutate") unsafe extern C fn i32 mutate(ptr mut void value);
+@link_name("nested_mutate") @ffi_unchecked unsafe extern C fn i32 mutate(ptr mut void value);
 @link_name("nested_finished") unsafe extern C fn i32 finished();
 resource Leaf { i32 value; cleanup { assert(unsafe { record(this.value) } == 1); } }
 resource Box {

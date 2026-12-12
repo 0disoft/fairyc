@@ -19,8 +19,8 @@ import (
 
 const (
 	HashAlgorithm = "sha256"
-	HashEncoding  = "fairyc.public-interface/v5"
-	HashPrefix    = "fyif5-sha256-"
+	HashEncoding  = "fairyc.public-interface/v6"
+	HashPrefix    = "fyif6-sha256-"
 )
 
 const interfaceDomain = "fairyc.public-interface"
@@ -85,21 +85,22 @@ type Module struct {
 
 // Item contains only source-visible facts that can affect another package.
 type Item struct {
-	CBase      string `json:",omitempty"`
-	Kind       string
-	Name       string
-	ReprC      bool
-	Unsafe     bool
-	MustUse    bool
-	ABI        string
-	LinkName   string
-	OwnerType  string
-	Effects    []string
-	Abilities  []string
-	Parameters []string
-	ResultType string
-	Fields     []Field
-	Variants   []Variant
+	BorrowOrigin, Ownership string
+	CBase                   string `json:",omitempty"`
+	Kind                    string
+	Name                    string
+	ReprC                   bool
+	Unsafe                  bool
+	MustUse                 bool
+	ABI                     string
+	LinkName                string
+	OwnerType               string
+	Effects                 []string
+	Abilities               []string
+	Parameters              []string
+	ResultType              string
+	Fields                  []Field
+	Variants                []Variant
 }
 
 // Field is one ordered public aggregate or enum-payload field.
@@ -238,7 +239,7 @@ func extractModule(source hir.Module, packageID hir.PackageID, coordinates map[h
 		}
 		item := Item{
 			Kind: "foreign-function", Name: foreign.Name, Unsafe: true, ABI: foreign.ABI,
-			LinkName: foreign.LinkName, Effects: effects, MustUse: foreign.MustUse,
+			Ownership: foreign.Ownership, LinkName: foreign.LinkName, Effects: effects, MustUse: foreign.MustUse,
 		}
 		for _, parameter := range foreign.Parameters {
 			stable, err := stableType(parameter.Type, packageID, coordinates, publicTypes)
@@ -262,7 +263,7 @@ func extractModule(source hir.Module, packageID hir.PackageID, coordinates map[h
 		if err != nil {
 			return Module{}, fmt.Errorf("public function %q: %w", function.Name, err)
 		}
-		item := Item{Kind: "function", Name: function.Name, Unsafe: function.Unsafe, MustUse: function.MustUse, Effects: effects}
+		item := Item{Kind: "function", BorrowOrigin: function.BorrowOrigin, Name: function.Name, Unsafe: function.Unsafe, MustUse: function.MustUse, Effects: effects}
 		if function.OwnerType != hir.ParseType("") {
 			stable, err := stableType(function.OwnerType, packageID, coordinates, publicTypes)
 			if err != nil {
@@ -450,7 +451,7 @@ func Encode(value Descriptor) ([]byte, error) {
 func writeDescriptor(encoded *bytes.Buffer, value Descriptor, drain func()) {
 	encoded.WriteString(interfaceDomain)
 	encoded.WriteByte(0)
-	encoded.WriteByte(5)
+	encoded.WriteByte(6)
 	writeUint64(encoded, uint64(len(value.StateLayouts)))
 	for _, layout := range value.StateLayouts {
 		writeString(encoded, layout.ContractUID)
@@ -621,6 +622,8 @@ func writeItem(buffer *bytes.Buffer, item Item) {
 	writeBool(buffer, item.ReprC)
 	writeBool(buffer, item.Unsafe)
 	writeBool(buffer, item.MustUse)
+	writeString(buffer, item.BorrowOrigin)
+	writeString(buffer, item.Ownership)
 	writeString(buffer, item.ABI)
 	writeString(buffer, item.LinkName)
 	writeString(buffer, item.OwnerType)

@@ -45,7 +45,7 @@ func TestCreateWritesExactGuideManifestSourceTestAndIgnoreFiles(t *testing.T) {
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `
 	if manifest != wantManifest {
@@ -74,11 +74,12 @@ A Fairy C starter package.
 
 ## Check and test
 
-Run these commands manually from this directory. The first check validates the workspace and
+Run these commands manually from this directory. The check validates the workspace. The lock command
 creates ` + "`fairy.lock`" + `.
 
 ` + "```text" + `
 fairyc check
+fairyc lock
 fairyc test --locked
 ` + "```" + `
 
@@ -90,8 +91,8 @@ With x64 MSVC and a Windows SDK installed:
 
 ` + "```text" + `
 fairyc test --native --locked
-fairyc run --locked
-fairyc build --release --locked
+fairyc run
+fairyc build --release
 .\build\hello-fairy.exe
 ` + "```" + `
 
@@ -101,11 +102,13 @@ The generated starter returns zero after checking that ` + "`answer()`" + ` is 7
 
 ## Run on Linux
 
-With Linux GNU amd64, glibc and GCC or Clang on PATH:
+With Linux GNU amd64, glibc and GCC on PATH:
 
 ` + "```sh" + `
 fairyc test --native --locked
+fairyc lock --native
 fairyc run --locked
+fairyc lock --native --release
 fairyc build --release --locked
 ` + "```" + `
 
@@ -148,7 +151,8 @@ Then refresh the lock and run the program directly:
 
 ` + "```text" + `
 fairyc check
-fairyc run --release --locked
+fairyc lock
+fairyc run --release
 ` + "```" + `
 `
 	if got := readScaffoldFile(t, root, "README.md"); got != wantReadme {

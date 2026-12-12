@@ -22,7 +22,7 @@ func writeProjectRootFile(t testing.TB, path, contents string) {
 
 func projectRootManifest(uid, name, source, extra string) string {
 	return "schema = \"fairyc.manifest/v1\"\n\n[package]\nuid = \"" + uid +
-		"\"\nname = \"" + name + "\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"" + source + "\"\n\n" + extra
+		"\"\nname = \"" + name + "\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"" + source + "\"\n\n" + extra
 }
 
 func siblingWorkspaceFixture(t testing.TB) (root, app, library string) {

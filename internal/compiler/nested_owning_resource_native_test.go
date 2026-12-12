@@ -15,7 +15,7 @@ import (
 
 const nestedOwningNativeSource = `module main;
 unsafe extern C fn i32 owned_record(i32 value);
-unsafe extern C fn i32 owned_mutate(ptr mut void value);
+@ffi_unchecked unsafe extern C fn i32 owned_mutate(ptr mut void value);
 unsafe extern C fn i32 owned_finished();
 resource Leaf{i32 value;cleanup{assert(unsafe{owned_record(this.value)}==1);}}
 resource Empty{cleanup{assert(unsafe{owned_record(7)}==1);}}

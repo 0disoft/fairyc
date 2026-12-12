@@ -175,7 +175,7 @@ func linuxOfflineFixtures(t *testing.T) []*linuxOfflineFixture {
 			t.Fatal(err)
 		}
 		cache := "build/package-sources/" + digest + ".zip"
-		tree := map[string][]byte{"fairy.toml": []byte("schema='fairyc.manifest/v1'\n[package]\nuid='example.app'\nname='app'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['vendor/math']\n[dependencies.math]\npath='vendor/math'\nversion='1.0.0'\nfeatures=[]\n"), "fairy.sources.json": plan, "fairy.lock": []byte("unchanged lock\n"), "build": nil, "build/package-sources": nil, cache: bytes.Clone(archive)}
+		tree := map[string][]byte{"fairy.toml": []byte("schema='fairyc.manifest/v1'\n[package]\nuid='example.app'\nname='app'\nversion='1.0.0'\nlanguage='fairyc-language/21'\nsource='src'\n[workspace]\nmembers=['vendor/math']\n[dependencies.math]\npath='vendor/math'\nversion='1.0.0'\nfeatures=[]\n"), "fairy.sources.json": plan, "fairy.lock": []byte("unchanged lock\n"), "build": nil, "build/package-sources": nil, cache: bytes.Clone(archive)}
 		if alter != nil {
 			alter(tree, cache)
 		}

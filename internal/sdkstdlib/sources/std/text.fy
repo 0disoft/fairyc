@@ -55,30 +55,39 @@ pub resource CString {
 }
 
 @link_name("fy_std_string_copy_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_copy_storage_raw(ptr raw_text_view input, ptr mut void output) ;
 
 @link_name("fy_std_text_utf8_valid_v0")
+@ffi_unchecked
 unsafe extern C fn u32 utf8_valid_raw(ptr u8 data, usize length) ;
 
 @link_name("fy_std_text_scan_utf8_v0")
+@ffi_unchecked
 unsafe extern C fn u32 scan_utf8_raw(ptr u8 data, usize length, ptr mut usize valid_prefix_len) ;
 
 @link_name("fy_std_string_append_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_append_storage_raw(ptr mut void value, ptr raw_text_view suffix) ;
 
 @link_name("fy_std_string_drop_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_drop_storage_raw(ptr mut void value) ;
 
 @link_name("fy_std_string_from_buffer_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_from_buffer_storage_raw(ptr mut void input, ptr mut void output) ;
 
 @link_name("fy_std_string_into_buffer_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result string_into_buffer_storage_raw(ptr mut void input, ptr mut void output) ;
 
 @link_name("fy_std_cstring_from_text_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result cstring_from_text_storage_raw(ptr raw_text_view input, ptr mut void output) ;
 
 @link_name("fy_std_cstring_drop_storage_v0")
+@ffi_unchecked
 unsafe extern C fn raw_text_result cstring_drop_storage_raw(ptr mut void value) ;
 
 fn raw_text_view raw_view(ref str value) {
@@ -133,6 +142,7 @@ fn i32 discard_bytes_buffer(bytes::Buffer value) {
 }
 
 /// Validates bytes as UTF-8 and returns an allocation-free view with the source borrow origin.
+@returns_borrow(value)
 pub fn Result<ref str, TextError> validate_utf8(ref u8[] value) {
     let u32 valid = unsafe {
         utf8_valid_raw(value as ptr u8, value.len)
@@ -149,6 +159,7 @@ pub fn Result<ref str, TextError> validate_utf8(ref u8[] value) {
 /// Validates bytes in one pass and returns a borrowed view without allocation.
 /// On failure, the prefix length is measured in bytes from the start of this view.
 /// The truncated flag means the final sequence could be completed by more bytes.
+@returns_borrow(value)
 pub fn Result<ref str, UTF8Error> validate_utf8_detailed(ref u8[] value) {
     var usize valid_prefix_len = 0;
     let u32 status = unsafe {
@@ -167,6 +178,7 @@ pub fn Result<ref str, UTF8Error> validate_utf8_detailed(ref u8[] value) {
 }
 
 /// Borrows valid UTF-8 text as the same immutable bytes without allocation or copying.
+@returns_borrow(value)
 pub fn ref u8[] as_bytes(ref str value) {
     return unsafe {
         byte_slice::from_raw_parts(value, value as ptr u8, value.len)
@@ -240,6 +252,7 @@ pub fn bool string_is_empty(ref String value) {
 }
 
 /// Borrows the owned UTF-8 bytes as immutable text.
+@returns_borrow(value)
 pub fn ref str string_as_str(ref String value) {
     return unsafe {
         str::from_raw_parts(value, value.data, value.length)
@@ -272,6 +285,7 @@ pub fn bool cstring_is_empty(ref CString value) {
 }
 
 /// Borrows the owned NUL-terminated bytes as an immutable CStr.
+@returns_borrow(value)
 pub fn ref CStr cstring_as_cstr(ref CString value) {
     return unsafe {
         CStr::from_raw_parts(value, value.data, value.storage_length)

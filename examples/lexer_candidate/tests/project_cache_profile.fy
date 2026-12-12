@@ -7,6 +7,7 @@ import std::bytes as bytes;
 @effects(filesystem)
 pub fn bytes::Buffer fixture(){var u8[4096] data=[0;4096];let n=switch(process::arg(1,ref mut data)){case .ok(n):{n}case .err(_):{assert(false);0}};let ref u8[] path=ref data;return switch(files::manifest(path[..n])){case .ok(p):{p}case .err(_):{assert(false);bytes::empty()}};}
 pub fn usize number(ref u8[] raw,ref mut usize at){assert(*at<=raw.len && raw.len-*at>=8);var usize n=0;var usize i=0;while(i<8){n=n*256+(raw[*at+i] as usize);i+=1;}*at+=8;return n;}
+@returns_borrow(raw)
 pub fn ref u8[] field(ref u8[] raw,ref mut usize at){let n=number(raw,at);assert(*at<=raw.len && n<=raw.len-*at);let start=*at;*at+=n;return raw[start..*at];}
 fn bool matches(usize i,ref u8[] expected){return if(i==0){bytes::equal(profile::language(),expected)}else if(i==1){bytes::equal(profile::mir_version(),expected)}else if(i==2){bytes::equal(profile::target_schema(),expected)}else if(i==3){bytes::equal(profile::abi_profile(),expected)}else if(i==4){bytes::equal(profile::toolchain(),expected)}else if(i==5){bytes::equal(profile::backend(),expected)}else if(i==6){bytes::equal(profile::runtime_abi(),expected)}else{bytes::equal(profile::target(),expected)};}
 @test @effects(filesystem)

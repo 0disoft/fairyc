@@ -45,8 +45,11 @@ func proveStableCheckJSON(t *testing.T, observe func(*testing.T, string, ...stri
 	}
 	t.Run("lock and cache", func(t *testing.T) {
 		root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
-		requireJSON(t, root, ExitSuccess, okReport("updated"), "--json")
-		requireJSON(t, root, ExitSuccess, okReport("unchanged"), "--json")
+		requireJSON(t, root, ExitSuccess, okReport("unlocked"), "--json")
+		requireJSON(t, root, ExitSuccess, okReport("unlocked"), "--json")
+		if got := observe(t, root, "lock"); got.status != 0 {
+			t.Fatal(got)
+		}
 		lockPath := filepath.Join(root, "fairy.lock")
 		original, err := os.ReadFile(lockPath)
 		if err != nil {
@@ -102,8 +105,8 @@ func proveStableCheckJSON(t *testing.T, observe func(*testing.T, string, ...stri
 		writeWorkspaceFile(t, root, memberPath, member)
 		got := observe(t, root, "check", "--json")
 		report := parseCheckJSONFixture(t, got, root, ExitSourceDiagnostics)
-		if report.Lock == nil || *report.Lock != "updated" || len(report.Diagnostics) != 1 {
-			t.Fatalf("expected one semantic diagnostic after lock update: %s", got.stdout)
+		if report.Lock == nil || *report.Lock != "unlocked" || len(report.Diagnostics) != 1 {
+			t.Fatalf("expected one semantic diagnostic without a lock update: %s", got.stdout)
 		}
 		item := report.Diagnostics[0]
 		offset := strings.Index(source, "42")
@@ -117,9 +120,12 @@ func proveStableCheckJSON(t *testing.T, observe func(*testing.T, string, ...stri
 			!strings.Contains(member[related.StartByte:related.EndByte], "bool") {
 			t.Fatalf("related span did not identify the parameter type: %s", got.stdout)
 		}
+		if got := observe(t, root, "lock"); got.status != 0 {
+			t.Fatal(got)
+		}
 		locked := observe(t, root, "check", "--locked", "--cache", "--json")
 		requirePublicCLIObservation(t, locked, publicCLIObservation{
-			status: ExitSourceDiagnostics, stdout: strings.Replace(got.stdout, `"lock":"updated"`, `"lock":"verified"`, 1),
+			status: ExitSourceDiagnostics, stdout: strings.Replace(got.stdout, `"lock":"unlocked"`, `"lock":"verified"`, 1),
 		})
 	})
 
@@ -130,7 +136,10 @@ func proveStableCheckJSON(t *testing.T, observe func(*testing.T, string, ...stri
 				code + `","location":null}]}`
 		}
 		requireJSON(t, root, ExitPackageFailure, failure("lock-failure"), "--json", "--locked")
-		requireJSON(t, root, ExitSuccess, okReport("updated"), "--json")
+		requireJSON(t, root, ExitSuccess, okReport("unlocked"), "--json")
+		if got := observe(t, root, "lock"); got.status != 0 {
+			t.Fatal(got)
+		}
 		writeWorkspaceFile(t, root, "src/main.fy", workspaceSessionRootSource+"// changed\n")
 		requireJSON(t, root, ExitPackageFailure, failure("lock-failure"), "--json", "--locked", "--cache")
 		writeWorkspaceFile(t, root, "fairy.lock", "private_source_marker")

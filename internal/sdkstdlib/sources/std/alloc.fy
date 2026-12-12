@@ -19,9 +19,11 @@ pub struct AllocError {
 }
 
 @link_name("fy_std_arena_initialize_v0")
+@ffi_unchecked
 unsafe extern C fn u32 arena_initialize_raw(ptr mut void output) ;
 
 @link_name("fy_std_arena_drop_v0")
+@ffi_unchecked
 unsafe extern C fn u32 arena_drop_raw(ptr mut void arena) ;
 
 fn Arena empty_arena() {

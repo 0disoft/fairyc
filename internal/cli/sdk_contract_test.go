@@ -18,7 +18,7 @@ import (
 func TestSDKContractCandidateMatchesBaseline(t *testing.T) {
 	root := t.TempDir()
 	writeWorkspaceFile(t, root, lockfile.FileName, "invalid workspace lock\n")
-	for _, version := range []string{sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.Version} {
+	for _, version := range []string{sdkstdlib.ContractBaselineVersion, sdkstdlib.CandidateVersion, sdkstdlib.PreviousVersion} {
 		t.Run(version, func(t *testing.T) {
 			code, out, stderr := runForTest([]string{"experimental", "sdk-contract", version}, root)
 			var report sdkContractReport
@@ -100,10 +100,10 @@ func TestSDKCandidateMigratesFourLockedBundles(t *testing.T) {
     assert(vec::len<i32>(ref values) == 1);
 `
 	for _, row := range []struct{ name, imports, probe, digest string }{
-		{"core", "", core, "8cbec996c599ae19997a5411cc0053ec3bc39012e0b88c8b65a1d5ee3cb22cf9"},
-		{"json", "import std::json as json;", core + jsonStep, "0f80d3b87ba4e85aa9cc3e66072bbfc779d3742c4ec58ececc3f6cc65075de82"},
-		{"vector", "import std::vec as vec;", core + vectorStep, "f8aaa7779950f0460a8f2e06f4d9fbf2d92ff755cf36e4c5407f5837885a1db4"},
-		{"json-vector", "import std::json as json; import std::vec as vec;", core + jsonStep + vectorStep, "3c5ca8f7ecf03a1d4a4c765e5abab78e2730005d7650db52877964fc372ef880"},
+		{"core", "", core, "8e7c9d4285c1cce2ae664364931b9e36a0d5f9b7a1f39a987e5428ff11dfeb0e"},
+		{"json", "import std::json as json;", core + jsonStep, "15c6711b8541ec6ae166a72d43690aa12363f408bf18c6897bd37d2cf2d5a52a"},
+		{"vector", "import std::vec as vec;", core + vectorStep, "2d3f03ef321455e554f241b62c25ca123e6540b0106142845b9887f5caa2781b"},
+		{"json-vector", "import std::json as json; import std::vec as vec;", core + jsonStep + vectorStep, "b579b7dd5dcfb8304e996ad81106eaf108f707d66093b8f43702331994c7faa7"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			source := "module main; import std::bytes as bytes; " + row.imports + "\nfn i32 main() {\n" + row.probe + "return 0;}\n"
@@ -135,42 +135,23 @@ func TestSDKCandidateMigratesFourLockedBundles(t *testing.T) {
 				return lockfile.PackageRecord{}, nil
 			}
 			run("check")
-			stable, defaultLock := readSDK(sdkstdlib.Version)
-			run("experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
-			baseline, oldLock := readSDK(sdkstdlib.ContractBaselineVersion)
-			run("check", "--locked")
-			if !bytes.Equal(oldLock, readSourceFixture(t, root, lockfile.FileName)) {
-				t.Fatal("locked baseline check rewrote the input lock")
-			}
-			run("experimental", "sdk-pin", sdkstdlib.CandidateVersion)
-			candidate, newLock := readSDK(sdkstdlib.CandidateVersion)
-			if candidate.ID == baseline.ID || candidate.SourceIdentity != baseline.SourceIdentity {
-				t.Fatalf("candidate should have a new instance with the same content identity: %+v", candidate)
+			run("lock")
+			_, defaultLock := readSDK(sdkstdlib.Version)
+			for _, older := range []string{sdkstdlib.PreviousVersion, sdkstdlib.CandidateVersion, sdkstdlib.ContractBaselineVersion} {
+				if code, _, _ := runForTest([]string{"experimental", "sdk-pin", older}, root); code != ExitInvalidInvocation {
+					t.Fatalf("admitted historical SDK %s", older)
+				}
 			}
 			run("check", "--locked")
-			if out := run("experimental", "sdk-pin", sdkstdlib.CandidateVersion); !strings.Contains(out, "lock unchanged") {
-				t.Fatalf("pin should be idempotent: %s", out)
+			if out := run("experimental", "sdk-pin", sdkstdlib.Version); !strings.Contains(out, "lock unchanged") {
+				t.Fatal(out)
 			}
-			if !bytes.Equal(newLock, readSourceFixture(t, root, lockfile.FileName)) {
-				t.Fatal("locked candidate commands rewrote the candidate lock")
-			}
-			run("experimental", "sdk-pin", sdkstdlib.Version)
-			if stable.ID == baseline.ID || stable.ID == candidate.ID || stable.SourceIdentity != baseline.SourceIdentity ||
-				!bytes.Equal(defaultLock, readSourceFixture(t, root, lockfile.FileName)) {
-				t.Fatal("migration did not reproduce the default SDK lock")
-			}
-			run("check", "--locked")
 			if _, err := cdriver.HostNativeTarget(); err == nil {
-				run("run", "--locked")
-				run("run", "--release", "--locked")
+				run("run")
+				run("run", "--release")
 			}
-			if !bytes.Equal(defaultLock, readSourceFixture(t, root, lockfile.FileName)) {
-				t.Fatal("locked commands rewrote the stable SDK lock")
-			}
-			run("experimental", "sdk-pin", sdkstdlib.ContractBaselineVersion)
-			if !bytes.Equal(oldLock, readSourceFixture(t, root, lockfile.FileName)) ||
-				string(readSourceFixture(t, root, "src/main.fy")) != source {
-				t.Fatal("return to SDK 0.9.0 did not reproduce the original inputs")
+			if !bytes.Equal(defaultLock, readSourceFixture(t, root, lockfile.FileName)) || string(readSourceFixture(t, root, "src/main.fy")) != source {
+				t.Fatal("SDK pin changed source or lock")
 			}
 		})
 	}
@@ -179,11 +160,11 @@ func TestSDKCandidateMigratesFourLockedBundles(t *testing.T) {
 func TestSDKCandidateRejectsStaleOrInvalidBaseline(t *testing.T) {
 	const original = "module main; import std::bytes as bytes; fn i32 main() { return 0; }\n"
 	root := checkedIntegerConversionWorkspace(t, original).Root
-	if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
+	if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
 		t.Fatal(stderr)
 	}
 	writeWorkspaceFile(t, root, "src/main.fy", strings.Replace(original, "return 0", "return true", 1))
-	pin := []string{"experimental", "sdk-pin", sdkstdlib.CandidateVersion}
+	pin := []string{"experimental", "sdk-pin", sdkstdlib.Version}
 	for _, tc := range []int{ExitPackageFailure, ExitSourceDiagnostics} {
 		lock := readSourceFixture(t, root, lockfile.FileName)
 		code, out, stderr := runForTest(pin, root)
@@ -191,7 +172,7 @@ func TestSDKCandidateRejectsStaleOrInvalidBaseline(t *testing.T) {
 			t.Fatalf("pin failure did not preserve the lock: %d %q %q", code, out, stderr)
 		}
 		if tc == ExitPackageFailure {
-			if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSourceDiagnostics {
+			if code, _, stderr := runForTest([]string{"lock"}, root); code != ExitSuccess {
 				t.Fatalf("expected a fresh graph lock with a source error: %d %s", code, stderr)
 			}
 		}

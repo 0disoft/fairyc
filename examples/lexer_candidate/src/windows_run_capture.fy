@@ -6,12 +6,19 @@ import windows_cancel as cancellation;
 import std::bytes as bytes;
 import std::vec as v;
 
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_pipe_v1") unsafe extern C fn i32 create_pipe(ptr mut void reader,ptr mut void writer);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_inherit_v1") unsafe extern C fn i32 inherit(ptr mut void handle,u32 flags);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_peek_v1") unsafe extern C fn i32 peek(ptr mut void handle,ptr mut u32 available);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_read_v1") unsafe extern C fn i32 read(ptr mut void handle,ptr mut u8 data,u32 size,ptr mut u32 count);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_close_v1") unsafe extern C fn i32 close(ptr mut void handle);
+@ffi_unchecked
 @effects(filesystem) @link_name("fairyc_private_windows_input_file_v1") unsafe extern C fn ptr mut void input_file(ptr u8 path);
+@ffi_unchecked
 @link_name("fairyc_private_windows_handle_value_v1") unsafe extern C fn usize handle_value(ptr mut void handle);
 @link_name("fairyc_private_windows_error_v1") unsafe extern C fn u32 last_error();
 @effects(clock) @link_name("fairyc_private_windows_ticks_v1") unsafe extern C fn usize ticks();

@@ -27,7 +27,7 @@ func linuxGNUCompanionUnit(t *testing.T) cbackend.BuildUnit {
 uid = "test.gnu-companion"
 name = "companion"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	for _, name := range linuxGNUCompanionModules {

@@ -78,7 +78,7 @@ func TestRegistryPublishedReleaseOffline(t *testing.T) {
 uid=%q
 name="math"
 version=%q
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 `, publishedReleaseUID, version))
 		writeWorkspaceFile(t, publisher, "src/math.fy", source)
@@ -184,7 +184,7 @@ source="src"
 uid="example.consumer"
 name="consumer"
 version="1.0.0"
-language="fairyc-language/20"
+language="fairyc-language/21"
 source="src"
 [workspace]
 members=["vendor/math"]

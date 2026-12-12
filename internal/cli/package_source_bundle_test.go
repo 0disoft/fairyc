@@ -91,7 +91,7 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 	manifest += "\n[dependencies.offset]\npath=\"vendor/offset\"\nversion=\"1.0.0\"\nfeatures=[]\n"
 	writeWorkspaceFile(t, root, "fairy.toml", manifest)
 	offset := packageFixtureArchive(t, map[string]string{
-		"fairy.toml":    "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.offset\"\nname=\"offset\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/20\"\nsource=\"src\"\n",
+		"fairy.toml":    "schema=\"fairyc.manifest/v1\"\n[package]\nuid=\"example.offset\"\nname=\"offset\"\nversion=\"1.0.0\"\nlanguage=\"fairyc-language/21\"\nsource=\"src\"\n",
 		"src/offset.fy": "module offset;pub fn i32 value(){return 0;}\n",
 	})
 	digest := sha256.Sum256(offset)
