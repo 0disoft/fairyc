@@ -21,8 +21,9 @@ import (
 // CPartitions is compiler-owned structured C, never an arbitrary input filename
 // list. Only fixed ASCII names are materialized in an exclusive temp directory.
 type CPartitions struct {
-	Header  string
-	Sources []string
+	SourceDebug bool
+	Header      string
+	Sources     []string
 }
 
 func BuildLinuxPartitions(toolchain Toolchain, profile Profile, parts CPartitions, support string) (Artifact, error) {
@@ -96,7 +97,12 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	flags := compilerArguments(profile, nil)
 	var cache *linuxPartitionCache
-	if verified == nil && !arm64 {
+	if parts.SourceDebug {
+		if arm64 || profile != LowProfile {
+			return Artifact{}, fmt.Errorf("source debugging requires Linux AMD64 development profile")
+		}
+		flags = append(flags, "-g", "-fno-omit-frame-pointer", "-fdebug-prefix-map="+directory+"=.")
+	} else if verified == nil && !arm64 {
 		cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, generatedCount, application == nil)
 	}
 	var reused []packagecache.Record

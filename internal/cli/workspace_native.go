@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/clihelp"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -47,6 +48,7 @@ type stableNativeOptions struct {
 	verifyNative bool
 	json         bool
 	timings      bool
+	debug        bool
 }
 
 type compiledNativeWorkspace struct {
@@ -68,6 +70,7 @@ type loweredWorkspace struct {
 }
 
 type workspaceCompilePolicy struct {
+	debugSources                *cbackend.DebugSources
 	stableDiagnostics           bool
 	reuseCheckedMIR             bool
 	runTrapReceipt              bool
@@ -121,7 +124,12 @@ func buildStableNative(ctx context.Context, options stableNativeOptions, sourceR
 	if buildErr = prepareDesktopBuildContext(ctx, sourceRoot); buildErr != nil {
 		return "", desktopPackageFailure(stderr, buildErr.Error(), ExitBuildFailure)
 	}
+	var debugSources *cbackend.DebugSources
+	if options.debug {
+		debugSources = new(cbackend.DebugSources)
+	}
 	plan, compiled, code := prepareWorkspaceNativeBuild(sourceRoot, native, workspaceCompilePolicy{
+		debugSources:      debugSources,
 		stableDiagnostics: true, reuseCheckedMIR: options.cache, overlapRuntimePreprocessing: true,
 		captureBuildInputs: options.json,
 	}, stderr)
@@ -280,6 +288,8 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 			options.verifyNative = true
 		case "--json":
 			options.json = true
+		case "--debug":
+			options.debug = true
 		case "--timings":
 			options.timings = true
 		case clihelp.CompileTimeoutFlag, clihelp.LinkTimeoutFlag:
@@ -289,6 +299,9 @@ func parseStableNativeOptions(command string, arguments []string) (stableNativeO
 	})
 	if err != nil {
 		return stableNativeOptions{}, err
+	}
+	if options.debug && (options.release || runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {
+		return stableNativeOptions{}, fmt.Errorf("build --debug requires a Linux AMD64 development build without --release")
 	}
 	if options.cache && !options.locked {
 		return stableNativeOptions{}, fmt.Errorf(`command %q requires --locked with --cache`, command)
@@ -606,8 +619,18 @@ func lowerLoadedWorkspaceExecutable(workspace workspaceloader.Workspace, lockSta
 		return loweredWorkspace{}, packageFailure(stderr, fmt.Errorf("workspace root package is missing"))
 	}
 	var trapSources map[string]trapSource
-	if policy.runTrapReceipt {
-		trapSources = workspaceTrapSources(workspace)
+	if policy.runTrapReceipt || policy.debugSources != nil {
+		sources := workspaceTrapSources(workspace)
+		if policy.runTrapReceipt {
+			trapSources = sources
+		}
+		if policy.debugSources != nil {
+			for key, file := range sources {
+				if file.local {
+					policy.debugSources.Add(key, file.display, file.bytes)
+				}
+			}
+		}
 	}
 	return loweredWorkspace{
 		program: program, entryName: entryName, lockState: lockState,

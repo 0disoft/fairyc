@@ -143,6 +143,10 @@ timeouts to the Go CLI's stable build, run and package commands. It preserves
 the existing success formats, exit categories and default deadlines. The
 execution timeout of the launched program remains separate.
 
+The Go CLI supports [source line debugging](../adr/0573-source-debugging.md)
+with `build --debug` on Linux AMD64. The flag preserves the development
+profile and existing output schemas.
+
 The Go CLI's optional `build --timings` report uses the separately versioned
 stderr format documented in the [command contract](command-contract.md).
 

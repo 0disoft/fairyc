@@ -802,3 +802,10 @@ edits, corrupted entries, and rejected provider code. The Linux replay is opt-in
 ## Repository Shape
 
 cli-tool and monorepo validation must stay focused on repository shape and must not imply generated application source code.
+
+## Linux AMD64 source debugging
+
+Run `go test -count=1 ./internal/cli ./internal/cbackend -run '^TestSourceDebug'`
+to check directives and Packet Ledger ELF line tables. Set
+`FAIRYC_GDB=/usr/bin/gdb` for the same command on a host that permits
+tracing child processes to check the breakpoint, caller lines and output.

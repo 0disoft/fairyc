@@ -65,7 +65,9 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 		}
 		total += len(body)
 	}
-	if total <= budget && !application {
+	// Debug builds use the partition driver even for small programs so
+	// generated sources get uniform DWARF flags and bypass native caches.
+	if total <= budget && !application && profile.DebugSources == nil {
 		e.partitioned = false
 		unit, err := e.emitUnitFromBodies(bodies)
 		return BuildUnit{Unit: unit}, err

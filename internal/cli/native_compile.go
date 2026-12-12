@@ -43,7 +43,7 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 	if !found {
 		return nativeBuildPlan{}, invocationError(stderr, fmt.Sprintf("unsupported native target %q", options.targetID))
 	}
-	profile := cbackend.Profile{Target: options.targetID, Dialect: cbackend.DialectC11, PackageTrapSources: policy.packageTrapSources}
+	profile := cbackend.Profile{Target: options.targetID, Dialect: cbackend.DialectC11, PackageTrapSources: policy.packageTrapSources, DebugSources: policy.debugSources}
 	var partitionBytes int
 	var privateFunctions []string
 	switch {
@@ -90,6 +90,9 @@ func prepareNativeProgram(program mir.Program, entry string, options workspaceTa
 		return nativeBuildPlan{}, buildFailure(stderr, err)
 	}
 	buildOptions := nativeBuildOptions(build, options.profile, support, policy.runTrapReceipt)
+	if buildOptions.Partitions != nil {
+		buildOptions.Partitions.SourceDebug = policy.debugSources != nil
+	}
 	buildOptions.Control = options.control
 	buildOptions.Windows = options.windows
 	buildOptions.Linux = options.linux

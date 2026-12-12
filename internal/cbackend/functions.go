@@ -15,12 +15,23 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 	if err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}
+	debug := e.analysis.profile.DebugSources
+	if debug != nil {
+		directive := debug.directive(function.Span)
+		output.WriteString(directive)
+		if directive == generatedLine {
+			debug = nil
+		}
+	}
 	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
 	if err := e.emitParameters(output, function.Parameters, function.ParameterTypes); err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}
 	output.WriteString(") {\n")
+	if debug != nil {
+		output.WriteString(generatedLine)
+	}
 	parameters := make(map[mir.LocalID]struct{}, len(function.Parameters))
 	for _, parameter := range function.Parameters {
 		parameters[parameter] = struct{}{}
@@ -117,6 +128,10 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 			groupedTrapBlocks[id] = struct{}{}
 		}
 	}
+	dst := output
+	if debug != nil {
+		dst = new(strings.Builder)
+	}
 	slices.Sort(groupedCategories)
 	for blockIndex := range blocks {
 		block := &blocks[blockIndex]
@@ -128,12 +143,21 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 		}
 		fmt.Fprintf(output, "fy_b_%d:\n", block.ID)
 		for operationIndex := range block.Operations {
-			if err := e.emitOperation(output, functionIndex, block.Operations[operationIndex]); err != nil {
+			op := block.Operations[operationIndex]
+			if err := e.emitOperation(dst, functionIndex, op); err != nil {
 				return err
 			}
+			if debug != nil {
+				debug.write(output, op.Span, dst.String())
+				dst.Reset()
+			}
 		}
-		if err := e.emitTerminator(output, functionIndex, block.ID, block.Terminator); err != nil {
+		if err := e.emitTerminator(dst, functionIndex, block.ID, block.Terminator); err != nil {
 			return err
+		}
+		if debug != nil {
+			debug.write(output, block.Terminator.Span, dst.String())
+			dst.Reset()
 		}
 	}
 	for _, category := range groupedCategories {
@@ -144,7 +168,14 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 		for _, id := range fixedTrapGroups[category] {
 			fmt.Fprintf(output, "fy_b_%d:\n", id)
 		}
-		fmt.Fprintf(output, "    %s;\n", e.trapCall(name, function.Blocks[int(fixedTrapGroups[category][0])].Terminator.Span))
+		span := function.Blocks[int(fixedTrapGroups[category][0])].Terminator.Span
+		if debug != nil {
+			output.WriteString(debug.directive(span))
+		}
+		fmt.Fprintf(output, "    %s;\n", e.trapCall(name, span))
+	}
+	if debug != nil {
+		output.WriteString(generatedLine)
 	}
 	output.WriteString("}\n\n")
 	return nil

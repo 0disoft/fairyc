@@ -24,6 +24,7 @@ type Profile struct {
 	Instrumentation string
 	// PackageTrapSources qualifies private trap source names with build-local package IDs.
 	PackageTrapSources bool
+	DebugSources       *DebugSources
 }
 
 // Stage0Profile returns the Linux GNU Stage 0 C emission profile.

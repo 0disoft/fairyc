@@ -1213,8 +1213,22 @@ reports or arguments, and 4 when writing the result fails.
 
 ## Stable workspace build v1
 
-`fairyc build [--release] [--locked [--cache] [--verify-native] [--json]]` is the stable native build for the current workspace.
+`fairyc build [--release | --debug] [--locked [--cache] [--verify-native] [--json]] [--timings]` is the stable native build for the current workspace.
 The Go CLI takes `--cache`, `--verify-native` and `--json` only with `--locked`.
+
+On Linux AMD64 the Go CLI accepts `build --debug` for development builds.
+It rejects `--release` together with `--debug` and rejects `run --debug`.
+The executable contains DWARF line information for mapped local Fairy
+functions and statements. Run GDB from the workspace root with the same
+sources used for the build. See the
+[Packet Ledger walkthrough](../../examples/packet_ledger/README.md#debug-a-checksum-mismatch).
+
+Debug builds can reuse checked MIR with `--locked --cache` and bypass
+the generated native object cache. They keep the development profile,
+output path and receipt format. The executable can be larger and include
+source paths. Unmapped operations, runtime code and adapters may show
+generated C locations. Function and variable names use C backend symbols.
+
 The Go CLI also accepts `--timings` with either profile and lock mode. A
 successful build writes one `fairyc.native-build-timings/v1` JSON line to
 stderr. The regular text or `--json` result on stdout retains its format.

@@ -54,3 +54,26 @@ result and EOF before the header, record or checksum is complete.
 The default run checks 128 distinct inputs per profile. Add `--full` to
 check 1,024. Both runs use seed `20261205`. Each process has eight seconds
 to complete. A failure prints the profile, case and exact input bytes in hex.
+
+## Debug a checksum mismatch
+
+On Linux AMD64, build with the Go CLI and start GDB from this directory.
+The five bytes below encode an empty ledger with an incorrect checksum.
+
+```sh
+fairyc build --debug --locked
+printf '\106\102\001\000\000' > build/bad.bin
+gdb -q ./build/packet-ledger
+```
+
+```gdb
+break src/ledger.fy:8
+run < build/bad.bin
+bt
+continue
+```
+
+The breakpoint stops on the checksum comparison. The next two frames
+show the call from the parser at `src/ledger.fy:35` and its caller at
+`src/main.fy:19`. Continuing prints `-3` and exits normally. GDB displays
+generated function names such as `fy_fn_0`. Use source lines for breakpoints.

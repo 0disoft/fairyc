@@ -12,6 +12,7 @@ import (
 )
 
 type trapSource struct {
+	local   bool
 	display string
 	bytes   []byte
 }
@@ -46,7 +47,7 @@ func workspaceTrapSources(workspace workspaceloader.Workspace) map[string]trapSo
 				display = path.Join(pkg.Path, pkg.Manifest.Package.Source, file.Path)
 			}
 			key := cbackend.PackageTrapSource(hir.PackageID(index+1), file.Path)
-			sources[key] = trapSource{display: display, bytes: file.Bytes}
+			sources[key] = trapSource{display: display, bytes: file.Bytes, local: pkg.SourceKind == workspaceloader.SourceKindLocal}
 		}
 	}
 	return sources
