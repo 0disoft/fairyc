@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -160,20 +159,9 @@ func (c *FinalBuild) probe(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	var tools []string
-	for _, tool := range []string{"cc1", "as", "collect2", "ld", "liblto_plugin.so"} {
-		path, err := runBoundedContext(ctx, commandTimeout, c.gcc, "-print-prog-name="+tool)
-		path = strings.TrimSpace(path)
-		if err != nil {
-			return
-		}
-		if path == tool {
-			path, err = exec.LookPath(tool)
-			if err != nil {
-				return
-			}
-		}
-		tools = append(tools, path)
+	tools, err := gccSubtools(ctx, c.gcc)
+	if err != nil {
+		return
 	}
 	c.compilerID = identity
 	c.tools = tools
@@ -185,15 +173,8 @@ func (c *FinalBuild) capture(dir, verbose string, generated map[string]bool) {
 	c.captureReports(dir, verbose, generated, []string{"runtime.d", "unit.d", "link.d"}, nil)
 }
 
-func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *linuxbuild.Project) {
-	generated := map[string]bool{"fy_bootstrap.h": true}
-	reports := []string{"link.d"}
-	for i := 0; i < n; i++ {
-		base := fmt.Sprintf("part_%d", i)
-		generated[base+".c"] = true
-		generated[base+".o"] = true
-		reports = append(reports, base+".c.d")
-	}
+func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *linuxbuild.Project, tools []string) {
+	generated, reports := partitionReports(n)
 	var extra []string
 	if app != nil {
 		// Publication creates build/ on the first build. Prepare it after
@@ -213,7 +194,12 @@ func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *
 	if err != nil {
 		return
 	}
-	c.probe(ctx)
+	id, err := buildidentity.Current()
+	if err != nil {
+		return
+	}
+	c.compilerID = id
+	c.tools = tools
 	c.captureReports(dir, trace, generated, reports, extra)
 }
 
@@ -291,17 +277,16 @@ func (c *FinalBuild) captureReports(dir, verbose string, generated map[string]bo
 		}
 	}
 	for _, file := range reports {
-		data, err := nativeDependencyReport(filepath.Join(dir, file))
+		target := "fairy"
+		if file == "link.d" {
+			target = linkTarget
+		}
+		deps, err := readGNUDependencies(dir, file, target)
 		if err != nil {
 			return
 		}
-		line, _, _ := strings.Cut(strings.ReplaceAll(string(data), "\\\n", " "), "\n")
-		target, deps, ok := strings.Cut(line, ": ")
-		if !ok || (file != "link.d" && target != "fairy") || (file == "link.d" && target != linkTarget) {
-			return
-		}
 		count := 0
-		for _, path := range strings.Fields(deps) {
+		for _, path := range deps {
 			if generated[path] || path == "runtime.c" || path == filepath.Join(dir, "unit.c") || path == filepath.Join(dir, "runtime.o") {
 				continue
 			}

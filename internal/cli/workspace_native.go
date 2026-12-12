@@ -568,10 +568,6 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		_, err := os.Lstat(output)
 		policy.overlapRuntimePreprocessing = os.IsNotExist(err)
 	}
-	if lock := options.control.Lock; lock != nil {
-		lock.Inputs = fmt.Sprintf("%q %q", nativeKey(options, policy), describeWorkspaceNativeInputs(options))
-	}
-	policy.packageTrapSources = policy.runTrapReceipt
 	if lowered.inputs != nil {
 		lowered.inputs.NativeInputs = describeWorkspaceNativeInputs(options)
 		if options.control.Lock != nil {
@@ -579,7 +575,7 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		}
 	}
 	started = time.Now()
-	plan, code := prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
+	plan, code := prepareLoweredNative(lowered, options, policy, stderr)
 	if state := policy.build; state != nil {
 		state.phases.Emission = time.Since(started).Nanoseconds()
 		if options.control.Lock != nil && state.cache != nil || options.linux == nil && (plan.options.Partitions == nil || plan.options.Partitions.Incremental) {
@@ -594,6 +590,15 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	return plan, compiledNativeWorkspace{
 		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
 	}, code
+}
+
+func prepareLoweredNative(lowered loweredWorkspace, options workspaceTargetOptions, policy workspaceCompilePolicy, stderr io.Writer) (nativeBuildPlan, int) {
+	if lock := options.control.Lock; lock != nil {
+		lock.Digest = ""
+		lock.Inputs = fmt.Sprintf("%q %q", nativeKey(options, policy), describeWorkspaceNativeInputs(options))
+	}
+	policy.packageTrapSources = policy.runTrapReceipt
+	return prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)
 }
 
 func loadWorkspaceNativeInputs(sourceRoot string, options workspaceTargetOptions) (workspaceTargetOptions, error) {

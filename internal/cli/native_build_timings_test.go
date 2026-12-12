@@ -23,7 +23,7 @@ func TestStableBuildTimingsStream(t *testing.T) {
 	var report nativeBuildTimingsReport
 	if code != ExitSuccess || json.Unmarshal([]byte(diag), &report) != nil ||
 		report.Schema != "fairyc.native-build-timings/v1" || report.ElapsedNS <= 0 || report.Failure != nil ||
-		report.Steps["compile"].Calls == 0 || report.Steps["link"].Calls+report.Steps["compile/link"].Calls == 0 {
+		(report.Steps["compile"].Calls == 0 && report.Objects["partition"]["hit"] == 0) || report.Steps["link"].Calls+report.Steps["compile/link"].Calls == 0 {
 		t.Fatalf("timed build: %d, output %q, report %q", code, timedOut, diag)
 	}
 	const receipt = "fairyc.workspace-build-receipt/v2"

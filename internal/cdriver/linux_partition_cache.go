@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -136,4 +137,60 @@ func (cache *linuxPartitionCache) compileSnapshot(ctx context.Context, key packa
 	_ = cache.batch.Put(nativeObjectRecord(key, contents))
 	cache.publish.Unlock()
 	return true
+}
+
+// materializeLocked regenerates the dependency report even for hits. The
+// preprocessed bytes used for lookup are also the compiler input on a miss.
+// Return false to rerun the normal command with original diagnostics.
+func (cache *linuxPartitionCache) materializeLocked(ctx context.Context, dir, part, source, object, lane string, args []string, lock *NativeLock) (bool, packagecache.Record) {
+	var empty packagecache.Record
+	if volatileCInput(source) {
+		observeNativeObject(ctx, lane, "volatile_input")
+		return false, empty
+	}
+	preprocess := append(slices.Clone(args), "-E", "-Werror=date-time", part)
+	text, err := preprocessRuntimeContext(ctx, cache.identity.CompilerPath, cache.environment, dir, preprocess)
+	if err != nil || strings.Contains(text, ".incbin") || strings.Contains(text, ".include") {
+		observeNativeObject(ctx, lane, "snapshot_unavailable")
+		return false, empty
+	}
+	deps, err := readGNUDependencies(dir, part+".d", "fairy")
+	if err != nil {
+		observeNativeObject(ctx, lane, "dependency_unavailable")
+		return false, empty
+	}
+	identity := cache.identity
+	identity.CompilerDigest = lock.tools.key
+	identity.Preprocessed = sourceDigest(text)
+	h := sha256.New()
+	fmt.Fprintf(h, "%q %q %x", part, args, sourceDigest(source))
+	for _, path := range deps {
+		switch path {
+		case part:
+			continue
+		case "fy_bootstrap.h":
+			fmt.Fprintf(h, " header=%x", cache.header)
+		default:
+			if !filepath.IsAbs(path) {
+				return false, empty
+			}
+			hash, err := nativeFileHash(path)
+			if err != nil {
+				return false, empty
+			}
+			if prior, loaded := lock.observed.LoadOrStore(filepath.Clean(path), hash); loaded && prior != hash {
+				observeNativeObject(ctx, lane, "dependency_changed")
+				return false, empty
+			}
+			fmt.Fprintf(h, " %q %x", path, hash)
+		}
+	}
+	copy(identity.Source[:], h.Sum(nil))
+	key := identity.cacheKey("fairyc.native-locked-partition/1")
+	record, reason := restoreNativeObject(cache.store, key, filepath.Join(dir, object), validateLinuxRuntimeObject)
+	observeNativeObject(ctx, lane, reason)
+	if reason == "hit" {
+		return true, record
+	}
+	return cache.compileSnapshot(ctx, key, dir, part, object, text), empty
 }

@@ -27,7 +27,7 @@ func TestExplainBuildCache(t *testing.T) {
 	}
 	prepareNativeProfile(t, root)
 	cold, receipt := build()
-	if cold.Packages == nil || cold.Packages.Stored != 2 || cold.Calls["compile"] == 0 || cold.Calls["link"] == 0 {
+	if cold.Packages == nil || cold.Packages.Stored != 2 || (cold.Calls["compile"] == 0 && cold.Objects["partition"]["hit"] == 0) || cold.Calls["link"] == 0 {
 		t.Fatal(cold)
 	}
 	warm, next := build()

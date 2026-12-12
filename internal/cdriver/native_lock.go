@@ -9,12 +9,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
-// NativeLock is filled by an uncached compile and link before publication.
+// NativeLock is filled from current preprocessing and link reports before publication.
 // It covers link-time files, not the dynamic loader's future choices.
 type NativeLock struct {
 	Inputs, Expected, Digest string
+	tools                    *lockTools
+	observed                 *sync.Map // clean header path -> SHA-256 during parallel preprocessing
 }
 
 func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flags, libraries []string, units int) error {
@@ -36,64 +39,39 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 			return nil
 		}
 		seen[name] = true
-		info, err := os.Stat(name)
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() || info.Size() > 512<<20 {
-			return fmt.Errorf("invalid native lock input %q", name)
-		}
-		f, err := os.Open(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		digest := sha256.New()
-		if _, err = io.CopyN(digest, f, info.Size()); err != nil {
-			return err
-		}
-		fmt.Fprintf(h, "%q %x\n", strings.Replace(name, dir+"/", "$build/", 1), digest.Sum(nil))
-		return nil
-	}
-	if err := add(tc.Path); err != nil {
-		return err
-	}
-	for _, tool := range []string{"cc1", "as", "collect2", "ld", "liblto_plugin.so"} {
-		path, err := runBoundedContext(ctx, commandTimeout, tc.Path, "-print-prog-name="+tool)
-		if err != nil {
-			return err
-		}
-		path = strings.TrimSpace(path)
-		if path == tool {
-			path, err = exec.LookPath(tool)
+		digest, ok := l.tools.hashes[name]
+		if !ok {
+			var err error
+			digest, err = nativeFileHash(name)
 			if err != nil {
 				return err
 			}
 		}
-		if err := add(path); err != nil {
+		if prior, ok := l.observed.Load(name); ok && prior != digest {
+			return fmt.Errorf("native dependency changed during compilation: %q", name)
+		}
+		fmt.Fprintf(h, "%q %x\n", strings.Replace(name, dir+"/", "$build/", 1), digest)
+		return nil
+	}
+	if !l.tools.unchanged() {
+		return fmt.Errorf("native toolchain changed during build")
+	}
+	for _, name := range l.tools.paths {
+		if err := add(name); err != nil {
 			return err
 		}
 	}
-	generated := map[string]bool{"fy_bootstrap.h": true}
-	for i := 0; i < units; i++ {
-		generated[fmt.Sprintf("part_%d.c", i)] = true
-		generated[fmt.Sprintf("part_%d.o", i)] = true
-	}
-	for i := 0; i <= units; i++ {
-		report, target := fmt.Sprintf("part_%d.c.d", i), "fairy"
-		if i == units {
-			report, target = "link.d", "program"
+	generated, reports := partitionReports(units)
+	for _, report := range reports {
+		target := "fairy"
+		if report == "link.d" {
+			target = "program"
 		}
-		data, err := nativeDependencyReport(filepath.Join(dir, report))
+		deps, err := readGNUDependencies(dir, report, target)
 		if err != nil {
 			return err
 		}
-		line, _, _ := strings.Cut(strings.ReplaceAll(string(data), "\\\n", " "), "\n")
-		deps, ok := strings.CutPrefix(line, target+":")
-		if !ok || strings.ContainsAny(deps, "\\$") || len(strings.Fields(deps)) == 0 {
-			return fmt.Errorf("unsupported native lock dependency report %q", report)
-		}
-		for _, path := range strings.Fields(deps) {
+		for _, path := range deps {
 			if generated[path] {
 				continue
 			}
@@ -109,5 +87,131 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 	if l.Expected != "" && l.Expected != l.Digest {
 		return fmt.Errorf("native inputs differ from fairy.lock, review changes before running fairyc lock --native")
 	}
+	return nil
+}
+
+// Keep dependency order identical to native-v1, including the final link.
+func partitionReports(units int) (map[string]bool, []string) {
+	generated := map[string]bool{"fy_bootstrap.h": true}
+	reports := make([]string, 0, units+1)
+	for i := 0; i < units; i++ {
+		base := fmt.Sprintf("part_%d", i)
+		generated[base+".c"] = true
+		generated[base+".o"] = true
+		reports = append(reports, base+".c.d")
+	}
+	return generated, append(reports, "link.d")
+}
+
+func readGNUDependencies(dir, report, target string) ([]string, error) {
+	data, err := nativeDependencyReport(filepath.Join(dir, report))
+	if err != nil {
+		return nil, err
+	}
+	line, _, _ := strings.Cut(strings.ReplaceAll(string(data), "\\\n", " "), "\n")
+	deps, ok := strings.CutPrefix(line, target+":")
+	fields := strings.Fields(deps)
+	if !ok || strings.ContainsAny(deps, "\\$") || len(fields) == 0 {
+		return nil, fmt.Errorf("unsupported native dependency report %q", report)
+	}
+	return fields, nil
+}
+
+func nativeFileHash(name string) ([32]byte, error) {
+	var sum [32]byte
+	info, err := os.Stat(name)
+	if err != nil {
+		return sum, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 512<<20 {
+		return sum, fmt.Errorf("invalid native lock input %q", name)
+	}
+	f, err := os.Open(name)
+	if err != nil {
+		return sum, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err = io.CopyN(h, f, info.Size()); err != nil {
+		return sum, err
+	}
+	copy(sum[:], h.Sum(nil))
+	return sum, nil
+}
+
+func gccSubtools(ctx context.Context, gcc string) ([]string, error) {
+	var tools []string
+	for _, tool := range []string{"cc1", "as", "collect2", "ld", "liblto_plugin.so"} {
+		path, err := runBoundedContext(ctx, commandTimeout, gcc, "-print-prog-name="+tool)
+		if err != nil {
+			return nil, err
+		}
+		path = strings.TrimSpace(path)
+		if path == tool {
+			path, err = exec.LookPath(tool)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if !filepath.IsAbs(path) {
+			return nil, fmt.Errorf("unresolved native tool %q", tool)
+		}
+		tools = append(tools, path)
+	}
+	return tools, nil
+}
+
+// Only shared by sequential variants of one lock command. Never persist
+// a filesystem stamp in place of the file digests in the lock.
+type lockTools struct {
+	paths      []string
+	hashes     map[string][32]byte
+	stamp, key [32]byte
+}
+
+func (t *lockTools) unchanged() bool {
+	stamp, ok := finalSignature(t.paths)
+	return ok && stamp == t.stamp
+}
+
+func (l *NativeLock) prepareTools(ctx context.Context, tc Toolchain) error {
+	if tc.Name != "gcc" {
+		return fmt.Errorf("native lock requires GCC")
+	}
+	if l.observed == nil {
+		l.observed = new(sync.Map)
+	}
+	if l.tools != nil {
+		if l.tools.paths[0] != tc.Path || !l.tools.unchanged() {
+			return fmt.Errorf("native toolchain changed between builds")
+		}
+		return nil
+	}
+	defer startNativeStep(ctx, "identity")()
+	paths, err := gccSubtools(ctx, tc.Path)
+	if err != nil {
+		return err
+	}
+	t := &lockTools{paths: append([]string{tc.Path}, paths...), hashes: map[string][32]byte{}}
+	stamp, ok := finalSignature(t.paths)
+	if !ok {
+		return fmt.Errorf("cannot identify native toolchain")
+	}
+	t.stamp = stamp
+	h := sha256.New()
+	for _, path := range t.paths {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		name := filepath.Clean(path)
+		hash, err := nativeFileHash(name)
+		if err != nil {
+			return err
+		}
+		t.hashes[name] = hash
+		fmt.Fprintf(h, "%q %x\n", name, hash)
+	}
+	copy(t.key[:], h.Sum(nil))
+	l.tools = t
 	return nil
 }

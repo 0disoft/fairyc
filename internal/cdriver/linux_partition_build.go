@@ -106,12 +106,21 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	flags := compilerArguments(profile, nil)
 	var cache *linuxPartitionCache
+	if control.Lock != nil {
+		if err := control.Lock.prepareTools(ctx, toolchain); err != nil {
+			return Artifact{}, err
+		}
+	}
 	if parts.SourceDebug {
 		if arm64 || profile != LowProfile {
 			return Artifact{}, fmt.Errorf("source debugging requires Linux AMD64 development profile")
 		}
 		flags = append(flags, "-g", "-fno-omit-frame-pointer", "-fdebug-prefix-map="+directory+"=.")
-	} else if verified == nil && !arm64 && control.Lock == nil {
+	} else if control.Lock != nil {
+		if verified == nil && !arm64 && !control.explicitLimits() && len(sources) <= maxCachedPartitions && eligibleFinalGCC(toolchain.Path) {
+			cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, len(sources), false)
+		}
+	} else if verified == nil && !arm64 {
 		cache = newLinuxPartitionCache(ctx, toolchain, profile, flags, directory, parts.Header, generatedCount, application == nil)
 	}
 	cacheCount := generatedCount
@@ -119,6 +128,9 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	// Its exact preprocessed snapshot has its own cache domain.
 	if parts.Incremental && application == nil && profile == LowProfile && generatedCount < maxCachedPartitions {
 		cacheCount++
+	}
+	if control.Lock != nil {
+		cacheCount = len(sources)
 	}
 	var reused []packagecache.Record
 	var snapshotHits []bool
@@ -128,7 +140,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		snapshotHits = make([]bool, cacheCount)
 	}
 	var evidence *partitionEvidence
-	if cache != nil && parts.Incremental && application == nil && profile == LowProfile && control.Final != nil && control.Final.gcc == toolchain.Path {
+	if control.Lock == nil && cache != nil && parts.Incremental && application == nil && profile == LowProfile && control.Final != nil && control.Final.gcc == toolchain.Path {
 		evidence = control.Final.startPartitionEvidence(ctx, directory, parts, cache, objects)
 		if evidence != nil {
 			defer func() { <-evidence.done }()
@@ -142,7 +154,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			err = &PartitionBuildError{Stats: stats, Err: err}
 		}
 	}()
-	compile := func(ctx context.Context, index int) error {
+	compile := func(ctx context.Context, index int, allowReuse bool) error {
 		partName := fmt.Sprintf("part_%d.c", index)
 		sourceName := partName
 		args := append([]string(nil), flags...)
@@ -161,6 +173,18 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		report := partName + ".d"
 		if verified != nil || control.Lock != nil {
 			args = append(args, "-MD", "-MF", report, "-MT", "fairy")
+		}
+		if allowReuse && cache != nil && control.Lock != nil {
+			lane := "partition"
+			if index == len(parts.Sources) {
+				lane = "runtime"
+			} else if index >= generatedCount {
+				lane = "application"
+			}
+			if available, record := cache.materializeLocked(ctx, directory, partName, sources[index], objects[index], lane, args, control.Lock); available {
+				reused[index] = record
+				return nil
+			}
 		}
 		args = append(args, "-c", partName, "-o", objects[index])
 		if err := runNativePartitionCommand(ctx, "compile", toolchain.Path, directory, environment, args...); err != nil {
@@ -181,17 +205,17 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		return validateLinuxRuntimeObject(object)
 	}
 	err = compileParallel(ctx, stats.Workers, len(sources), func(ctx context.Context, index int) error {
-		if cache != nil && index < cacheCount {
+		if cache != nil && control.Lock == nil && index < cacheCount {
 			available, record, snapshotHit := cache.materialize(ctx, directory, fmt.Sprintf("part_%d.c", index), sources[index], objects[index], index == generatedCount)
 			if available {
 				reused[index] = record
 				snapshotHits[index] = snapshotHit
 				return nil
 			}
-		} else if index < generatedCount {
+		} else if cache == nil && index < generatedCount {
 			observeNativeObject(ctx, "partition", "ineligible")
 		}
-		return compile(ctx, index)
+		return compile(ctx, index, true)
 	})
 	if err != nil {
 		var step *BuildStepError
@@ -244,7 +268,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 		// its diagnostics even when an otherwise valid ELF object cannot link.
 		err = compileParallel(ctx, stats.Workers, len(reusedIndexes), func(ctx context.Context, index int) error {
 			observeNativeObject(ctx, "partition", "link_rejected")
-			return compile(ctx, reusedIndexes[index])
+			return compile(ctx, reusedIndexes[index], false)
 		})
 		if err != nil {
 			return Artifact{}, err
@@ -270,7 +294,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			return Artifact{}, err
 		}
 		if c := control.Final; c != nil && c.gcc == toolchain.Path {
-			c.captureLocked(ctx, directory, len(sources), application)
+			c.captureLocked(ctx, directory, len(sources), application, control.Lock.tools.paths[1:])
 		}
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))

@@ -235,6 +235,11 @@ median of the seven p95 values in each configuration.
 The timings varied between runs, with other local validation active during
 the Windows probe. The WSL2 single-root median increased in this sample.
 
+Starting with [1.4](../adr/0580-locked-native-object-reuse.md), the native
+lock step may populate the local object cache. A cold sample begins before
+locking. Its build-only timer can include object hits. Use the median of
+paired totals when comparing the edit cycle across versions.
+
 ## Locked development builds of File Search
 
 Run both compilers on the same host. Use versions that support `--timings`.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -184,4 +185,48 @@ func TestSmallBuildCachePolicy(t *testing.T) {
 	if err != nil || preferDirectCheck(w) {
 		t.Fatalf("multi-package workspace should keep MIR reuse: %v", err)
 	}
+}
+
+func TestLockedPartitionReuse(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := writeWorkspaceSessionFixture(t, `module main;
+unsafe extern C fn i32 probe();
+fn i32 main(){return unsafe{probe()};}`)
+	writeWorkspaceFile(t, root, "fairy.linux.json", `{"schema":"fairyc.linux-build/v1","sources":["a.c","b.c"]}`)
+	writeWorkspaceFile(t, root, "a.c", "#include \"nested.h\"\nint probe(void){return VALUE;}\n")
+	writeWorkspaceFile(t, root, "nested.h", "#include \"value.h\"\n")
+	writeWorkspaceFile(t, root, "value.h", "#define VALUE 42\n")
+	writeWorkspaceFile(t, root, "b.c", "int unrelated(void){return 7;}\n")
+	prepareNativeProfile(t, root)
+	check := func(wantCode, compiled, hits int) {
+		t.Helper()
+		code, _, diag := runForTest([]string{"build", "--locked", "--explain-cache"}, root)
+		lines := strings.Split(strings.TrimSpace(diag), "\n")
+		var r cacheExplanation
+		if code != wantCode || json.Unmarshal([]byte(lines[len(lines)-1]), &r) != nil {
+			t.Fatalf("%d %s", code, diag)
+		}
+		if r.Reason == "toolchain_bypass" {
+			t.Skip("unsupported GCC environment")
+		}
+		if r.Calls["compile"] != compiled || r.Objects["application"]["hit"] != hits || r.Objects["runtime"]["hit"] != 1 || r.Calls["link"] != 1 {
+			t.Fatal(diag)
+		}
+	}
+	check(0, 0, 2)
+	before := string(readSourceFixture(t, root, "build/app"))
+	writeWorkspaceFile(t, root, "value.h", "#define VALUE 43\n")
+	check(ExitBuildFailure, 1, 1)
+	if string(readSourceFixture(t, root, "build/app")) != before {
+		t.Fatal("published stale input")
+	}
+	prepareNativeProfile(t, root)
+	check(0, 0, 2)
+	cmd := exec.Command(filepath.Join(root, "build/app"))
+	_ = cmd.Run()
+	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 43 {
+		t.Fatal("wrong rebuilt value")
+	}
+	writeWorkspaceFile(t, root, "b.c", "int unrelated(void){return 8;}\n")
+	check(ExitBuildFailure, 1, 1)
 }

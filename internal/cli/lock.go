@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
@@ -79,13 +80,27 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 		if flags["--debug"] {
 			policy.debugSources = new(cbackend.DebugSources)
 		}
+		// Both variants share the exact workspace, checked MIR and application snapshot.
+		// Re-emit with independent trap settings and validate each link separately.
+		lowered, code := lowerLoadedWorkspaceExecutable(w, "unlocked", policy, "linux workspace C-emission", stderr)
+		if code != ExitSuccess {
+			return code
+		}
+		opt, err = loadWorkspaceNativeInputs(root, opt)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		opt.control.Lock = new(cdriver.NativeLock)
 		for _, run := range []bool{false, true} {
 			if run && (flags["--debug"] || flags["--verify-native"]) {
 				continue
 			}
 			policy.runTrapReceipt = run
-			opt.control.Lock = new(cdriver.NativeLock)
-			if _, code := compileWorkspace(root, opt, policy, stderr); code != ExitSuccess {
+			plan, code := prepareLoweredNative(lowered, opt, policy, stderr)
+			if code != ExitSuccess {
+				return code
+			}
+			if _, code := plan.compile(stderr); code != ExitSuccess {
 				return code
 			}
 			if opt.control.Lock.Digest == "" {
@@ -99,6 +114,15 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 		current, err := workspaceloader.LoadContext(ctx, root)
 		if err != nil {
 			return packageFailure(stderr, err)
+		}
+
+		latest, err := loadWorkspaceNativeInputs(root, opt)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		before, after := describeWorkspaceNativeInputs(opt), describeWorkspaceNativeInputs(latest)
+		if before.Scope != after.Scope || !slices.Equal(before.Files, after.Files) {
+			return buildFailure(stderr, fmt.Errorf("native inputs changed while preparing lock"))
 		}
 		if err := lockfile.MatchesWorkspace(doc, current); err != nil {
 			return packageFailure(stderr, err)
