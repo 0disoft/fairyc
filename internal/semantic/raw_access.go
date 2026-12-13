@@ -22,6 +22,9 @@ type rawOrigin struct {
 
 func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
 	for e != nil {
+		if origin, ok := a.pointerResults[e]; ok {
+			return origin
+		}
 		switch e.Kind {
 		case syntax.KindGroup, syntax.KindUnsafe:
 			if len(e.Children) != 1 {
@@ -44,8 +47,6 @@ func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
 				return s.raw
 			}
 			return rawOrigin{}
-		case syntax.KindCall:
-			return a.pointerResults[e]
 		case syntax.KindCast:
 			if len(e.Children) == 1 && isBorrowExpression(e.Children[0]) {
 				owner := a.resolved[e.Children[0].Children[0]]

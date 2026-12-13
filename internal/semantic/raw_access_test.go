@@ -18,6 +18,10 @@ func TestRawAccessBoundaries(t *testing.T) {
 		{"assigned null", "unsafe {var ptr mut i32 p=ref mut x as ptr mut i32;p=null;discard *p;}", "unsupported"},
 		{"assigned address", "unsafe {var ptr mut i32 p=null;p=ref mut x as ptr mut i32;*p=4;}", ""},
 		{"reassigned shared conflict", "unsafe {var ptr mut i32 p=null;p=ref mut x as ptr mut i32;let r=ref x;*p=4;discard *r;}", "E2101"},
+		{"block null", "unsafe {var ptr mut i32 p=ref mut x as ptr mut i32;let q={p=null;p};discard *q;}", "unsupported"},
+		{"block shared conflict", "unsafe {var ptr mut i32 p=null;let q={p=ref mut x as ptr mut i32;(p)};let r=ref x;*q=4;discard *r;}", "E2101"},
+		{"block address", "unsafe {var usize a=1;let b={a=0;a};let q=ptr_from_addr<i32>(b);discard *q;}", "unsupported"},
+		{"block live", "unsafe {var ptr mut i32 p=null;let q={p=ref mut x as ptr mut i32;p};*q=4;}", ""},
 		{"opaque", "unsafe {let ptr void p=ref x as ptr void;discard *p;}", "unsupported"},
 		{"temporary", "unsafe {discard *(ref x as ptr i32);}", "unsupported"},
 	} {

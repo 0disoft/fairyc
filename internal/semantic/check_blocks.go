@@ -218,6 +218,11 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 	resultType := hir.TypeVoid
 	if block.Tail != nil {
 		result.Tail, resultType = c.checkExpression(block.Tail, expectedTail)
+		// The tail value has already been evaluated, even if a reassigned
+		// binding must lose its facts at the control-flow boundary below.
+		if _, _, raw := hir.RawPointerElement(resultType); len(rawWrites) != 0 && (raw || resultType == hir.TypeUSize) {
+			c.recordPointerResult(block.Tail, c.analyzer.rawInitializer(block.Tail), resultType)
+		}
 	}
 	// A branch or loop assignment need not reach a use in the parent block.
 	for _, value := range rawWrites {
