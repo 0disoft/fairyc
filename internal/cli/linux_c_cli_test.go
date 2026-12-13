@@ -171,7 +171,7 @@ func checkLinuxCEmission(t *testing.T, tc cdriver.NativeToolchain, artifact cdri
 		if err != nil || outcome.ExitCode != 23 || outcome.Stdout != "" || outcome.Stderr != "" {
 			t.Fatalf("packet program: %+v %v", outcome, err)
 		}
-		code, reference, stderr := runForTest([]string{"experimental", "emit-workspace-c", "--target", "x86_64-linux-gnu", "--locked"}, root)
+		code, reference, stderr := runForTest([]string{"experimental", "emit-workspace-c", "--target", "x86_64-linux-gnu", "--locked"}, linuxGoReference(t, root))
 		if code != 0 || stderr != "" {
 			t.Fatalf("Go reference emission: %d %s", code, stderr)
 		}

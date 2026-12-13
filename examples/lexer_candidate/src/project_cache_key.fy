@@ -43,7 +43,7 @@ fn u32 validate(ref Inputs p,ref mut usize work){
         if(at!=0){let previous=v::at<Dependency>(ref p.dependencies,at-1);if(!enc::charge(work,65)){return 5;}if(!enc::before(ref previous.coordinate,ref current.coordinate)){return 3;}}at+=1;}
     return 0;
 }
-fn ref u8[] marker(usize at){if(at==0){return b"fairyc.package-instance/v1";}if(at==2){return b"fairyc.package-coordinate/v1";}if(at==4){return b"fairyc.package-source/v1";}if(at==6){return b"fairyc.public-interface/v5";}if(at==8){return b"fairyc.contract-state-package-body/v1";}return b"sha256";}
+fn ref u8[] marker(usize at){if(at==0){return b"fairyc.package-instance/v1";}if(at==2){return b"fairyc.package-coordinate/v1";}if(at==4){return b"fairyc.package-source/v1";}if(at==6){return b"fairyc.public-interface/v6";}if(at==8){return b"fairyc.contract-state-package-body/v1";}return b"sha256";}
 fn u32 environment(ref mut bytes::Buffer out,ref Environment e,ref mut usize work){
     var u32 code=enc::string(out,bytes::view(ref e.compiler_build),work);if(code!=0){return code;}
     code=enc::string(out,bytes::view(ref e.language_revision),work);if(code!=0){return code;}

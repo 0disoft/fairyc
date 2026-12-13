@@ -1,0 +1,44 @@
+{
+  "project_workspace_catalog": {
+    "fairyc-language/20": "fairyc-language/21"
+  },
+  "project_sdk_bundle": {
+    "fairyc-language/20": "fairyc-language/21"
+  },
+  "project_lock_document": {
+    "fairyc.lock/v1": "fairyc.lock/v2"
+  },
+  "project_lock_validate": {
+    "fairyc.lock/v1": "fairyc.lock/v2"
+  },
+  "module_generic_interface": {
+    "fairyc.public-interface/v5": "fairyc.public-interface/v6",
+    "fygif0-sha256-": "fygif1-sha256-",
+    "fairyc.generic-public-interface/v0": "fairyc.generic-public-interface/v1"
+  },
+  "module_public_interface": {
+    "fyif5-sha256-": "fyif6-sha256-",
+    "fn bool ownership_fields(){return false;}": "fn bool ownership_fields(){return true;}"
+  },
+  "module_state_interface": {
+    "fairyc.public-interface\\x00\\x05": "fairyc.public-interface\\x00\\x06"
+  },
+  "project_atlas_header": {
+    "fairyc.public-interface/v5": "fairyc.public-interface/v6",
+    "fairyc.generic-public-interface/v0": "fairyc.generic-public-interface/v1"
+  },
+  "project_atlas_validate": {
+    "fairyc.public-interface/v5": "fairyc.public-interface/v6",
+    "fyif5-sha256-": "fyif6-sha256-",
+    "fygif0-sha256-": "fygif1-sha256-",
+    "fairyc.generic-public-interface/v0": "fairyc.generic-public-interface/v1"
+  },
+  "project_cache_keys": {
+    "fyif5-sha256-": "fyif6-sha256-",
+    "fygif0-sha256-": "fygif1-sha256-"
+  },
+  "project_state_graph_cache_key": {
+    "fyif5-sha256-": "fyif6-sha256-",
+    "fygif0-sha256-": "fygif1-sha256-"
+  }
+}

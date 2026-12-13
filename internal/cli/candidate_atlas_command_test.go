@@ -25,7 +25,7 @@ func verifyCandidateAtlasCommand(t *testing.T, image string) {
 	root := writeWorkspaceSessionFixture(t, `module main;import answer as answer;fn i32 leaf(){return answer::value();}fn i32 left(){return right()+leaf();}fn i32 right(){return left()+leaf()+leaf();}fn i32 add(i32 a,i32 b){return a+b;}fn i32 main(){return add(left(),right());}`)
 
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("prepare: %d %s", code, &diagnostic)
 	}

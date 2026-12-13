@@ -75,6 +75,7 @@ source = "src"
 	// Listing and semantic execution must work without a native companion.
 	run([]string{"test", "--locked"}, "", 7)
 	run([]string{"test", "--list"}, "", 0)
+	reference := linuxGoReference(t, root)
 	for _, args := range [][]string{
 		{"test", "--list", "--json", "--locations", "--locked"},
 		{"test", "--json", "--locked"},
@@ -89,7 +90,7 @@ source = "src"
 			want = 5
 		}
 		out, err := run(args, "", want)
-		code, refOut, refErr := runForTest(args, root)
+		code, refOut, refErr := runForTest(args, reference)
 		if code != want || out != refOut || err != refErr {
 			t.Fatalf("semantic/list reference %v: (%d,%q,%q) vs (%d,%q,%q)", args, want, out, err, code, refOut, refErr)
 		}
@@ -115,7 +116,7 @@ source = "src"
 	for _, args := range [][]string{{"test", "--native", "--json", "--locked"}, {"test", "--native", "--release", "--json", "--locked"}} {
 		cachedArgs := append(append([]string{}, args...), "--cache-root", "cache", "--cache-status")
 		out, err := run(cachedArgs, "", 5)
-		code, refOut, refErr := runForTest(args, root)
+		code, refOut, refErr := runForTest(args, reference)
 		if code != 5 || out != refOut || err != refErr+"cache: units hit\n" {
 			t.Fatalf("native reference %v: %q %q vs (%d,%q,%q)", args, out, err, code, refOut, refErr)
 		}

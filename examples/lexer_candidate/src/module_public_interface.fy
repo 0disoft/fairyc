@@ -8,9 +8,16 @@ import std::bytes as bytes;
 
 fn Result<i32,u32> order(ref model::Descriptor p,model::Text a,model::Text b,ref mut usize work){if(!model::valid_text(p,a) || !model::valid_text(p,b)){return .err(9);}let left=model::text(p,a);let right=model::text(p,b);var usize i=0;while(i<left.len && i<right.len){if(!state::charge(work,1)){return .err(10);}if(left[i]!=right[i]){return .ok(if(left[i]<right[i]){-1}else{1});}i+=1;}return .ok(if(left.len<right.len){-1}else if(left.len>right.len){1}else{0});}
 fn u32 abilities(ref model::Descriptor p,model::Item item,ref mut usize work){if(!model::valid_range(item.abilities,model::list_count(p)) || !model::valid_text(p,item.kind)){return 9;}if(!state::charge(work,item.kind.end-item.kind.start+1)){return 10;}if(!bytes::equal(model::text(p,item.kind),b"resource")){return if(item.abilities.count==0){0}else{9};}if(item.abilities.count==0 || item.abilities.count>3){return 9;}var u32 previous=0;var bool store=false;var usize i=0;while(i<item.abilities.count){if(!state::charge(work,1)){return 10;}let t=model::list_at(p,item.abilities.first+i);if(!model::valid_text(p,t)){return 9;}let value=model::text(p,t);if(!state::charge(work,value.len+1)){return 10;}let u32 id=if(bytes::equal(value,b"drop")){1}else if(bytes::equal(value,b"store")){2}else if(bytes::equal(value,b"key")){3}else{0};if(id<=previous || id==3 && !store){return 9;}if(id==2){store=true;}previous=id;i+=1;}return 0;}
+// The restricted descriptor has neither borrow origins nor ownership annotations.
+// Language 21 encodes both absent strings explicitly in public interface v6.
+fn bool ownership_fields(){return false;}
 fn u32 item(ref model::Descriptor p,model::Item i,ref mut bytes::Buffer out,ref mut usize work){
     let kind=write::text(p,i.kind,out,work);if(kind!=0){return kind;}let name=write::text(p,i.name,out,work);if(name!=0){return name;}
     let repr=write::flag(out,i.repr_c,work);if(repr!=0){return repr;}let unsafe_call=write::flag(out,i.unsafe_call,work);if(unsafe_call!=0){return unsafe_call;}let must=write::flag(out,i.must_use,work);if(must!=0){return must;}
+    if(ownership_fields()){
+        let origin=write::number(out,0,work);if(origin!=0){return origin;}
+        let ownership=write::number(out,0,work);if(ownership!=0){return ownership;}
+    }
     let abi=write::text(p,i.abi,out,work);if(abi!=0){return abi;}let link=write::text(p,i.link,out,work);if(link!=0){return link;}let owner=write::text(p,i.owner,out,work);if(owner!=0){return owner;}
     let effects=write::strings(p,i.effects,out,work);if(effects!=0){return effects;}let abilities=write::strings(p,i.abilities,out,work);if(abilities!=0){return abilities;}let parameters=write::strings(p,i.parameters,out,work);if(parameters!=0){return parameters;}let result=write::text(p,i.result,out,work);if(result!=0){return result;}
     let fields=write::fields(p,i.fields,out,work);return if(fields!=0){fields}else{write::variants(p,i.variants,out,work)};

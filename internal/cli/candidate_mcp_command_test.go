@@ -62,7 +62,7 @@ func verifyCandidateMCPCommandWithHelp(t *testing.T, image, help string) {
 	const source = `module main;import answer as answer;fn i32 leaf(){return answer::value();}fn i32 main(){return leaf();}`
 	root := writeWorkspaceSessionFixture(t, source)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatal(code, &diagnostic)
 	}
@@ -155,7 +155,7 @@ func verifyCandidateMCPConcrete(t *testing.T, image string) {
 	const uid = "example.session.app"
 	root := candidateAtlasGenericProductionWorkspace(t, atlasGenericProductionUsedSource)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("concrete MCP oracle: %d %s", code, &diagnostic)
 	}

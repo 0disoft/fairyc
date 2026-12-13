@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,7 @@ func TestLinuxFileCLI(t *testing.T) {
 	root := t.TempDir()
 	copyLexerFileCLIExample(t, root)
 	selectLinuxWorkspaceReaders(t, root)
+	selectLinuxWorkspaceContracts(t, root)
 	selectLinuxCEmission(t, root)
 	selectLinuxTestExecutor(t, root)
 	selectLinuxCache(t, root)
@@ -293,8 +295,13 @@ source = "src"
 			t.Fatalf("workspace %v: %+v %v", args, result, err)
 		}
 		if len(args) == 2 && args[1] == "--locked" && want == 0 {
-			code, stdout, stderr := runForTest(args, root)
-			if code != 0 || result.Stdout != stdout || result.Stderr != stderr {
+			code, stdout, stderr := runForTest(args, linuxGoReference(t, root))
+			// Embedded stage0.90 and the current SDK have different MIR counts.
+			if strings.Contains(string(readSourceFixture(t, root, "src/main.fy")), "import std::bytes") {
+				if code != 0 || result.Stderr != "" || stderr != "" || result.Stdout != "check ok: 2 instance(s), 8 source file(s), 161 MIR function(s), lock verified\n" || stdout != "check ok: 2 instance(s), 8 source file(s), 169 MIR function(s), lock verified\n" {
+					t.Fatalf("SDK workspace checks: %+v vs (%d, %q, %q)", result, code, stdout, stderr)
+				}
+			} else if code != 0 || result.Stdout != stdout || result.Stderr != stderr {
 				t.Fatalf("locked check differs from Go: %+v vs (%d, %q, %q)", result, code, stdout, stderr)
 			}
 		}
@@ -353,4 +360,55 @@ func selectLinuxTestExecutor(t *testing.T, root string) {
 		t.Fatal("test executor boundary changed")
 	}
 	writeTestSource(t, root, "src/project_test_cli.fy", strings.Replace(string(source), old, "import linux_test_cli as native;", 1))
+}
+
+// The candidate writes its own lock format. Give the current Go compiler
+// the same inputs with an independently prepared lock, leaving that file intact.
+func linuxGoReference(t *testing.T, root string) string {
+	t.Helper()
+	reference := t.TempDir()
+	for _, path := range []string{"fairy.toml", "src", "libs", "tests"} {
+		src := filepath.Join(root, path)
+		info, err := os.Stat(src)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.IsDir() {
+			if err := os.CopyFS(filepath.Join(reference, path), os.DirFS(src)); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			writeTestSource(t, reference, path, string(readSourceFixture(t, root, path)))
+		}
+	}
+	lockTestWorkspace(t, reference)
+	return reference
+}
+
+// Select current wire versions for the Linux command corpus. Historical
+// candidate probes still consume the original language 20 modules.
+func selectLinuxWorkspaceContracts(t *testing.T, root string) {
+	t.Helper()
+	var contracts map[string]map[string]string
+	data, err := os.ReadFile("../../tools/linux-candidate-contracts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &contracts); err != nil {
+		t.Fatal(err)
+	}
+	for module, changes := range contracts {
+		name := "src/" + module + ".fy"
+		raw := string(readSourceFixture(t, root, name))
+		for old, current := range changes {
+			if !strings.Contains(raw, old) {
+				t.Fatalf("%s missing contract marker %q", module, old)
+			}
+			raw = strings.ReplaceAll(raw, old, current)
+		}
+		writeTestSource(t, root, name, raw)
+	}
 }

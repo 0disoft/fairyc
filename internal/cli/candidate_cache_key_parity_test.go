@@ -43,6 +43,7 @@ func TestCandidateCacheKeyV5Parity(t *testing.T) {
 			program = strings.ReplaceAll(program, "@test\n", "")
 			program += "\n@effects(filesystem,environment) fn i32 main(){" + family.calls + "return 0;}\n"
 			writeTestSource(t, root, "src/main.fy", program)
+			prepareLockedBuildFixture(t, root, "--release")
 			for _, args := range [][]string{{"run", "--", fixture}, {"run", "--release", "--locked", "--", fixture}} {
 				code, out, diagnostics := runForTest(args, root)
 				if code != ExitSuccess || out != "" || diagnostics != "" {

@@ -147,7 +147,7 @@ func verifyCandidateCatalogCommand(t *testing.T, image string) {
 	// source-family verifier covers the complete declaration family in each schema.
 	root := writeWorkspaceSessionFixture(t, `module main;import answer as a;pub fn i32 leaf(){return a::value();}pub fn i32 other(){return leaf();}fn i32 main(){return other();}`)
 	var diagnostic bytes.Buffer
-	if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
+	if _, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
 		t.Fatalf("source setup: %d %s", code, &diagnostic)
 	}
 	before := remoteTree(t, root)

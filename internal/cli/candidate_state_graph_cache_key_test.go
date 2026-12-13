@@ -6,12 +6,20 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/moduleinterface"
+	"github.com/0disoft/fairyc/internal/nativesupport"
 	"github.com/0disoft/fairyc/internal/packagegraph"
+	"github.com/0disoft/fairyc/internal/target"
+	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
 // The packet contains only source, selected coordinate and detached compatibility
@@ -57,14 +65,31 @@ func graphCacheKeyOracle(t *testing.T, p graphCacheKeyTrial) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	public, err := moduleinterface.Compute(descriptor)
+	// The retained graph candidate uses interface v5. These sources export
+	// only state layouts, so the v6 item ownership fields are absent.
+	for _, m := range descriptor.Modules {
+		if len(m.Items) != 0 {
+			t.Fatal("expected a state-only interface")
+		}
+	}
+	encoded, err := moduleinterface.Encode(descriptor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	original, err := moduleinterface.ComputeGeneric(descriptor, nil)
-	if err != nil {
-		t.Fatal(err)
+	const prefix = "fairyc.public-interface\x00"
+	if !bytes.HasPrefix(encoded, []byte(prefix+"\x06")) {
+		t.Fatal("unexpected public interface encoding")
 	}
+	encoded[len(prefix)] = 5
+	public := sha256.Sum256(encoded)
+	var generic bytes.Buffer
+	for _, label := range []string{"fairyc.generic-public-interface/v0", "fairyc.public-interface/v5"} {
+		_ = binary.Write(&generic, binary.BigEndian, uint64(len(label)))
+		generic.WriteString(label)
+	}
+	generic.Write(public[:])
+	_ = binary.Write(&generic, binary.BigEndian, uint64(0))
+	original := sha256.Sum256(generic.Bytes())
 	var b bytes.Buffer
 	b.WriteString("fairyc.state-graph-cache-key\x00\x01")
 	for _, value := range p.environment {
@@ -83,8 +108,8 @@ func graphCacheKeyOracle(t *testing.T, p graphCacheKeyTrial) []byte {
 	source := sha256.Sum256([]byte(p.source))
 	b.Write(source[:])
 	decoded(f.hash, "fycsbody1-sha256-")
-	decoded(public.String(), "fyif5-sha256-")
-	decoded(original.String(), "fygif0-sha256-")
+	b.Write(public[:])
+	b.Write(original[:])
 	hash := sha256.Sum256(b.Bytes())
 	return append(bytes.Clone(b.Bytes()), []byte("\nfysgraphcache1-sha256-"+hex.EncodeToString(hash[:]))...)
 }
@@ -185,7 +210,7 @@ func TestCandidateStateGraphCacheKey(t *testing.T) {
 	if !bytes.Equal(wants[0], wants[1]) {
 		t.Fatal("numeric owner changed portable key")
 	}
-	candidateAtlasProbeSize(t, "project_state_graph_cache_key", graphCacheKeyProbe, 512<<10, func(t *testing.T, image string) {
+	verify := func(t *testing.T, image string) {
 		for i, p := range trials {
 			t.Run(p.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, graphCacheKeyPacket(p))
@@ -194,5 +219,49 @@ func TestCandidateStateGraphCacheKey(t *testing.T) {
 				}
 			})
 		}
-	}, "module_state_graph_source_artifact")
+	}
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		root := t.TempDir()
+		copyLexerExample(t, root)
+		copyCandidateParityModules(t, root, "project_state_graph_cache_key", "module_state_graph_source_artifact", "linux_host_paths", "linux_workspace_fs", "linux_rooted_file", "linux_cache_file", "project_cache_disk", "project_lock_write")
+		selectLinuxCache(t, root)
+		selectLinuxWorkspaceReaders(t, root)
+		writeTestSource(t, root, "src/main.fy", graphCacheKeyProbe)
+		workspace, err := workspaceloader.LoadVectorCandidate(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var diagnostics bytes.Buffer
+		lowered, code := lowerLoadedWorkspaceExecutable(workspace, "missing", workspaceCompilePolicy{}, "graph cache key", &diagnostics)
+		if code != ExitSuccess {
+			t.Fatal(code, diagnostics.String())
+		}
+		build, err := emitNativeBuildUnit(lowered.program, lowered.entryName, cbackend.Stage0Profile(), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		support, err := nativesupport.Source(target.X8664LinuxGNU, build.Unit.ForeignSymbols, nativesupport.Options{SDKStorage: true, CandidateHost: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tc, err := cdriver.ResolveNativeToolchain(target.X8664LinuxGNU, "gcc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
+			t.Run(profile.Name, func(t *testing.T) {
+				image, err := tc.Build(nativeBuildOptions(build, profile, support, false))
+				if err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(t.TempDir(), "graph")
+				if err := os.WriteFile(path, image.Bytes, 0700); err != nil {
+					t.Fatal(err)
+				}
+				verify(t, path)
+			})
+		}
+		return
+	}
+	candidateAtlasProbeSize(t, "project_state_graph_cache_key", graphCacheKeyProbe, 512<<10, verify, "module_state_graph_source_artifact")
 }

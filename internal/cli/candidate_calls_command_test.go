@@ -61,7 +61,7 @@ func candidateCallsCommandArgs(version int, uid, symbol string, direction atlasm
 func candidateCallsCommandSetup(t *testing.T, root string) {
 	t.Helper()
 	var diagnostic bytes.Buffer
-	if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
+	if _, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
 		t.Fatalf("calls source setup: %d %s", code, &diagnostic)
 	}
 }

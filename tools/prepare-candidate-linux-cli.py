@@ -1,5 +1,6 @@
 """Prepare an isolated Linux candidate workspace; never overwrite authored sources."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 import re
@@ -9,6 +10,18 @@ SOURCE = ROOT / 'examples/lexer_candidate'
 WORKSPACE_READERS = ('project_directory', 'project_source_catalog',
                      'project_source_file', 'project_source_set',
                      'project_compiler_image_hash')
+
+
+def select_workspace_contracts(output):
+    contracts = ROOT / 'tools/linux-candidate-contracts.json'
+    for name, changes in json.loads(contracts.read_text(encoding='utf-8')).items():
+        path = output / 'src' / (name + '.fy')
+        source = path.read_text(encoding='utf-8')
+        for old, current in changes.items():
+            if old not in source:
+                raise ValueError(f'{name} missing contract marker {old!r}')
+            source = source.replace(old, current)
+        path.write_text(source, encoding='utf-8', newline='\n')
 
 
 def select_workspace_io(output):
@@ -126,6 +139,7 @@ def prepare(output, companion=False):
         source = source.replace(old, 'import linux_file_cli as file_cli;')
     main.write_text(source, encoding='utf-8', newline='\n')
     if not companion:
+        select_workspace_contracts(output)
         select_workspace_io(output)
         select_linux_emission(output)
         select_linux_tests(output)
