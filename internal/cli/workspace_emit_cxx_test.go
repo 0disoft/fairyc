@@ -39,7 +39,7 @@ const cxxForeignWorkspace = `module main;
 unsafe extern C fn u8 fairy_probe_octet(u8 value);
 unsafe extern C fn i64 fairy_probe_wide(i64 wide, i32 signed_value, u32 mask, u8 octet);
 unsafe extern C fn i32 fairy_probe_finish(i64 value);
-unsafe extern C fn i32 unused_pointer_call(ptr u8 address);
+@ffi_borrow(address) unsafe extern C fn i32 unused_pointer_call(ptr u8 address);
 fn i32 main() {
     let u32 mask = unsafe { read_mask() };
     let u32 copy = unsafe { again_mask() };
@@ -73,6 +73,7 @@ func TestExperimentalWorkspaceEmitCXXContract(t *testing.T) {
 	root := t.TempDir()
 	writeEmitWorkspace(t, root, true)
 	writeWorkspaceFile(t, root, "src/main.fy", cxxWorkspace)
+	lockTestWorkspace(t, root)
 	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
 		args := []string{"experimental", experimentalWorkspaceCXXCommand, "--target", string(id)}
 		code, cpp, stderr := runForTest(args, root)
@@ -121,6 +122,7 @@ func TestExperimentalWorkspaceEmitCXXForeignContract(t *testing.T) {
 	root := t.TempDir()
 	writeEmitWorkspace(t, root, true)
 	writeWorkspaceFile(t, root, "src/main.fy", cxxForeignWorkspace)
+	lockTestWorkspace(t, root)
 	for _, id := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
 		args := []string{"experimental", experimentalWorkspaceCXXCommand, "--target", string(id)}
 		code, cpp, stderr := runForTest(args, root)
@@ -158,7 +160,7 @@ func TestExperimentalWorkspaceEmitCXXRejectsUnsupportedFeatures(t *testing.T) {
 	tests := []struct {
 		name, source, diagnostic string
 	}{
-		{"foreign-pointer", "unsafe extern C fn i32 other(ptr u8 address); fn i32 main() { return unsafe { other(null) }; }", "foreign C parameter type"},
+		{"foreign-pointer", "@ffi_borrow(address) unsafe extern C fn i32 other(ptr u8 address); fn i32 main() { return unsafe { other(null) }; }", "foreign C parameter type"},
 		{"foreign-target-scalar", "unsafe extern C fn c::int other(); fn i32 main() { return unsafe { other() } as i32; }", "foreign C result type"},
 		{"foreign-void", "unsafe extern C fn void other(); fn i32 main() { unsafe { other(); }; return 0; }", `foreign C result type "void"`},
 		{"foreign-keyword", `@link_name("template") unsafe extern C fn i32 other(); fn i32 main() { return unsafe { other() }; }`, "reserved identifier"},

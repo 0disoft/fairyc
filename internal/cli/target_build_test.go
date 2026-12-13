@@ -139,7 +139,7 @@ func TestExperimentalBuildTargetRejectsUnprovenWindowsStandardLibrarySymbolBefor
 	root := t.TempDir()
 	writeTestSource(t, root, "main.fy", `module main;
 @link_name("fy_std_linux_file_open_v0")
-unsafe extern C fn u32 open(ptr void path, ptr void options, ptr mut void output) ;
+@ffi_borrow(path) @ffi_borrow(options) @ffi_borrow(output) unsafe extern C fn u32 open(ptr void path, ptr void options, ptr mut void output) ;
 fn i32 main() { return if (unsafe { open(null, null, null) } == 0) { 42 } else { 1 }; }
 `)
 	code, stdout, stderr := runForTest([]string{

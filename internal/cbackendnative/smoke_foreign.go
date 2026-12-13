@@ -184,7 +184,7 @@ var foreignCScalarFamilyExpectedCFragments = []string{
 }
 
 const foreignPointerCallSmokeSource = `module main;
-unsafe extern C fn u32 fairyc_fixture_pointer_scalars(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;
+@ffi_borrow(data) @ffi_borrow(output) unsafe extern C fn u32 fairyc_fixture_pointer_scalars(ptr u8 data, ptr mut u32 output, usize length, u8 marker) ;
 fn i32 main() {
     return if (unsafe { fairyc_fixture_pointer_scalars(null, null, 0, 7) } == 42) { 42 } else { 1 };
 }

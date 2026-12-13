@@ -13,13 +13,13 @@ unsafe extern C fn c::size_t zero_size_t() ;
 @link_name("fairyc_fixture_eight_size_t")
 unsafe extern C fn c::size_t eight_size_t() ;
 @link_name("fy_std_system_heap_allocate_v0")
-unsafe extern C fn u32 allocate(c::size_t size, c::size_t alignment, ptr mut fy_std_system_heap_block_v0 output) ;
+@ffi_borrow(output) unsafe extern C fn u32 allocate(c::size_t size, c::size_t alignment, ptr mut fy_std_system_heap_block_v0 output) ;
 @link_name("fairyc_fixture_block_is_allocated")
-unsafe extern C fn u32 block_is_allocated(ptr fy_std_system_heap_block_v0 block) ;
+@ffi_borrow(block) unsafe extern C fn u32 block_is_allocated(ptr fy_std_system_heap_block_v0 block) ;
 @link_name("fy_std_system_heap_deallocate_v0")
-unsafe extern C fn u32 deallocate(ptr mut fy_std_system_heap_block_v0 block) ;
+@ffi_borrow(block) unsafe extern C fn u32 deallocate(ptr mut fy_std_system_heap_block_v0 block) ;
 @link_name("fairyc_fixture_block_is_empty")
-unsafe extern C fn u32 block_is_empty(ptr fy_std_system_heap_block_v0 block) ;
+@ffi_borrow(block) unsafe extern C fn u32 block_is_empty(ptr fy_std_system_heap_block_v0 block) ;
 
 fn i32 main() {
     let c::size_t zero = unsafe { zero_size_t() };

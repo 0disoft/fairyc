@@ -8,21 +8,21 @@ struct fy_std_cstr_view_v0 {
 }
 
 @link_name("fairyc_fixture_cstr_valid_storage")
-unsafe extern C fn ptr u8 valid_storage() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 valid_storage() ;
 @link_name("fairyc_fixture_cstr_valid_storage_length")
 unsafe extern C fn c::size_t valid_storage_length() ;
 @link_name("fairyc_fixture_cstr_interior_nul_storage")
-unsafe extern C fn ptr u8 interior_nul_storage() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 interior_nul_storage() ;
 @link_name("fairyc_fixture_cstr_interior_nul_storage_length")
 unsafe extern C fn c::size_t interior_nul_storage_length() ;
 @link_name("fairyc_fixture_cstr_unterminated_storage")
-unsafe extern C fn ptr u8 unterminated_storage() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 unterminated_storage() ;
 @link_name("fairyc_fixture_cstr_unterminated_storage_length")
 unsafe extern C fn c::size_t unterminated_storage_length() ;
 @link_name("fy_std_cstr_validate_v0")
-unsafe extern C fn u32 validate_cstr(ptr u8 storage, c::size_t storage_length, ptr mut fy_std_cstr_view_v0 output) ;
+@ffi_borrow(storage) @ffi_borrow(output) unsafe extern C fn u32 validate_cstr(ptr u8 storage, c::size_t storage_length, ptr mut fy_std_cstr_view_v0 output) ;
 @link_name("fairyc_fixture_cstr_view_is_valid")
-unsafe extern C fn u32 view_is_valid(ptr fy_std_cstr_view_v0 view) ;
+@ffi_borrow(view) unsafe extern C fn u32 view_is_valid(ptr fy_std_cstr_view_v0 view) ;
 
 fn i32 main() {
     let ptr u8 valid = unsafe { valid_storage() };

@@ -32,7 +32,7 @@ func GenerateOrdinaryCallbacks(posix bool) Unit {
 		}
 		ordinaryScalarCallback(&f, &c, typ.name, typ.name, typ.c, values, &calls)
 	}
-	f.WriteString("unsafe extern C fn i32 ordinary_bump(ptr mut i32 data);\n")
+	f.WriteString("@ffi_borrow(data) unsafe extern C fn i32 ordinary_bump(ptr mut i32 data);\n")
 	c.WriteString("int32_t ordinary_bump(int32_t *data){return ++*data;}\n")
 	for n := 0; n <= 8; n++ {
 		var signature, parameters, args, terms []string
@@ -50,7 +50,7 @@ func GenerateOrdinaryCallbacks(posix bool) Unit {
 			cresult = "void"
 			body = ""
 		}
-		fmt.Fprintf(&f, "unsafe extern C fn i32 ordinary_arity_%[1]d(unsafe extern C fn %[2]s(%[3]s) cb,ptr mut i32 data);\nunsafe fn %[2]s ordinary_handle_%[1]d(%[4]s){let i32 count=ordinary_bump(data);%[5]s}\n", n, result, strings.Join(append(signature, "ptr mut i32"), ","), strings.Join(append(parameters, "ptr mut i32 data"), ","), body)
+		fmt.Fprintf(&f, "@ffi_borrow(data) unsafe extern C fn i32 ordinary_arity_%[1]d(unsafe extern C fn %[2]s(%[3]s) cb,ptr mut i32 data);\nunsafe fn %[2]s ordinary_handle_%[1]d(%[4]s){let i32 count=ordinary_bump(data);%[5]s}\n", n, result, strings.Join(append(signature, "ptr mut i32"), ","), strings.Join(append(parameters, "ptr mut i32 data"), ","), body)
 		cparams := strings.Repeat("int32_t, ", n) + "int32_t *"
 		invoke := fmt.Sprintf("cb(%s)", strings.Join(append(args, "data"), ","))
 		check := invoke + ";"
@@ -63,8 +63,8 @@ func GenerateOrdinaryCallbacks(posix bool) Unit {
 	}
 
 	f.WriteString(`
-unsafe extern C fn i32 ordinary_mixed(unsafe extern C fn c::double(c::double,c::float,c::int,c::double,i64,c::float,c::int,c::double,ptr mut i32) cb,ptr mut i32 data);
-unsafe extern C fn c::double ordinary_mixed_helper(c::double a,c::float b,c::int n,c::double d,i64 e,c::float f,c::int g,c::double h,ptr mut i32 data);
+@ffi_borrow(data) unsafe extern C fn i32 ordinary_mixed(unsafe extern C fn c::double(c::double,c::float,c::int,c::double,i64,c::float,c::int,c::double,ptr mut i32) cb,ptr mut i32 data);
+@ffi_borrow(data) unsafe extern C fn c::double ordinary_mixed_helper(c::double a,c::float b,c::int n,c::double d,i64 e,c::float f,c::int g,c::double h,ptr mut i32 data);
 unsafe fn c::double ordinary_mixed_handler(c::double a,c::float b,c::int n,c::double d,i64 e,c::float f,c::int g,c::double h,ptr mut i32 data){return ordinary_mixed_helper(a,b,n,d,e,f,g,h,data);}
 `)
 	c.WriteString(`
@@ -74,10 +74,10 @@ int32_t ordinary_mixed(double (*cb)(double,float,int,double,int64_t,float,int,do
 	calls = append(calls, "{var i32 count=0;unsafe{ordinary_mixed(ordinary_mixed_handler,ref mut count as ptr mut i32)}==42&&count==3}")
 	// Exact pointer parameters/results, nested output slots, and const typed user data.
 	f.WriteString(`
-unsafe extern C fn i32 ordinary_pointers(unsafe extern C fn ptr mut c::int(ptr c::int,ptr mut c::int,ptr mut ptr mut c::int,ptr c::int) cb,ptr c::int data);
-unsafe extern C fn ptr mut c::int ordinary_pointer_helper(ptr c::int a,ptr mut c::int b,ptr mut ptr mut c::int out,ptr c::int data);
+@ffi_borrow(data) unsafe extern C fn i32 ordinary_pointers(unsafe extern C fn ptr mut c::int(ptr c::int,ptr mut c::int,ptr mut ptr mut c::int,ptr c::int) cb,ptr c::int data);
+@ffi_borrow(Result) @ffi_borrow(a) @ffi_borrow(b) @ffi_borrow(out) @ffi_borrow(data) unsafe extern C fn ptr mut c::int ordinary_pointer_helper(ptr c::int a,ptr mut c::int b,ptr mut ptr mut c::int out,ptr c::int data);
 unsafe fn ptr mut c::int ordinary_pointer_handler(ptr c::int a,ptr mut c::int b,ptr mut ptr mut c::int out,ptr c::int data){return ordinary_pointer_helper(a,b,out,data);}
-unsafe extern C fn ptr c::int ordinary_pointer_context();
+@ffi_borrow(Result) unsafe extern C fn ptr c::int ordinary_pointer_context();
 `)
 	c.WriteString(`
 static int ordinary_context=11;
@@ -91,7 +91,7 @@ int32_t ordinary_pointers(int *(*cb)(const int *,int *,int **,const int *),const
 }
 
 func ordinaryScalarCallback(f, c *strings.Builder, name, typ, ctype string, values []string, calls *[]string) {
-	fmt.Fprintf(f, "unsafe extern C fn i32 ordinary_%[1]s(unsafe extern C fn %[2]s(%[2]s,ptr mut void) cb,ptr mut void data);\nunsafe fn %[2]s ordinary_id_%[1]s(%[2]s value,ptr mut void data){return value;}\n", name, typ)
+	fmt.Fprintf(f, "@ffi_borrow(data) unsafe extern C fn i32 ordinary_%[1]s(unsafe extern C fn %[2]s(%[2]s,ptr mut void) cb,ptr mut void data);\nunsafe fn %[2]s ordinary_id_%[1]s(%[2]s value,ptr mut void data){return value;}\n", name, typ)
 	// Compare object representations, observing signed zero and finite floats exactly.
 	if ctype == "float" || ctype == "double" {
 		values = []string{"-0.0", "1.5", "42.25"}

@@ -2,11 +2,11 @@ package foreignstructprobe
 
 const callbackFairySource = `
 @link_name("fairyc_fixture_callback_twice_v0")
-unsafe extern C fn i32 callback_twice(i32 value, unsafe extern C fn i32(i32, ptr mut void) callback, ptr mut void data);
+@ffi_borrow(data) unsafe extern C fn i32 callback_twice(i32 value, unsafe extern C fn i32(i32, ptr mut void) callback, ptr mut void data);
 @link_name("fairyc_fixture_callback_bump_v0")
-unsafe extern C fn i32 callback_bump(i32 value, ptr mut void data);
+@ffi_borrow(data) unsafe extern C fn i32 callback_bump(i32 value, ptr mut void data);
 @link_name("fairyc_fixture_callback_context_v0")
-unsafe extern C fn ptr mut void callback_context();
+@ffi_borrow(Result) unsafe extern C fn ptr mut void callback_context();
 @link_name("fairyc_fixture_callback_observe_v0")
 unsafe extern C fn i32 callback_observe();
 unsafe fn i32 callback_pure(i32 value, ptr mut void data){return value+1;}

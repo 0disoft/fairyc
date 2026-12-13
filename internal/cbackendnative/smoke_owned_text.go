@@ -39,36 +39,36 @@ struct fy_std_owned_text_result_v0 {
 @link_name("fairyc_fixture_owned_text_zero_size_t")
 unsafe extern C fn c::size_t zero_size_t() ;
 @link_name("fairyc_fixture_owned_text_storage")
-unsafe extern C fn ptr u8 text_storage() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 text_storage() ;
 @link_name("fairyc_fixture_owned_text_storage_length")
 unsafe extern C fn c::size_t text_storage_length() ;
 
 @link_name("fy_std_string_copy_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 string_copy(ptr fy_std_text_view_v0 input, ptr mut fy_std_string_v0 output) ;
+@ffi_borrow(input) @ffi_borrow(output) unsafe extern C fn fy_std_owned_text_result_v0 string_copy(ptr fy_std_text_view_v0 input, ptr mut fy_std_string_v0 output) ;
 @link_name("fy_std_string_as_view_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 string_as_view(ptr fy_std_string_v0 input, ptr mut fy_std_text_view_v0 output) ;
+@ffi_borrow(input) @ffi_borrow(output) unsafe extern C fn fy_std_owned_text_result_v0 string_as_view(ptr fy_std_string_v0 input, ptr mut fy_std_text_view_v0 output) ;
 @link_name("fy_std_string_append_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 string_append(ptr mut fy_std_string_v0 value, ptr fy_std_text_view_v0 suffix) ;
+@ffi_borrow(value) @ffi_borrow(suffix) unsafe extern C fn fy_std_owned_text_result_v0 string_append(ptr mut fy_std_string_v0 value, ptr fy_std_text_view_v0 suffix) ;
 @link_name("fy_std_string_drop_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 string_drop(ptr mut fy_std_string_v0 value) ;
+@ffi_borrow(value) unsafe extern C fn fy_std_owned_text_result_v0 string_drop(ptr mut fy_std_string_v0 value) ;
 
 @link_name("fy_std_cstring_from_text_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 cstring_from_text(ptr fy_std_text_view_v0 input, ptr mut fy_std_cstring_v0 output) ;
+@ffi_borrow(input) @ffi_borrow(output) unsafe extern C fn fy_std_owned_text_result_v0 cstring_from_text(ptr fy_std_text_view_v0 input, ptr mut fy_std_cstring_v0 output) ;
 @link_name("fy_std_cstring_as_view_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 cstring_as_view(ptr fy_std_cstring_v0 input, ptr mut fy_std_cstr_view_v0 output) ;
+@ffi_borrow(input) @ffi_borrow(output) unsafe extern C fn fy_std_owned_text_result_v0 cstring_as_view(ptr fy_std_cstring_v0 input, ptr mut fy_std_cstr_view_v0 output) ;
 @link_name("fy_std_cstring_drop_v0")
-unsafe extern C fn fy_std_owned_text_result_v0 cstring_drop(ptr mut fy_std_cstring_v0 value) ;
+@ffi_borrow(value) unsafe extern C fn fy_std_owned_text_result_v0 cstring_drop(ptr mut fy_std_cstring_v0 value) ;
 
 @link_name("fairyc_fixture_string_view_is_fairy")
-unsafe extern C fn u32 string_view_is_fairy(ptr fy_std_text_view_v0 view) ;
+@ffi_borrow(view) unsafe extern C fn u32 string_view_is_fairy(ptr fy_std_text_view_v0 view) ;
 @link_name("fairyc_fixture_string_view_is_fairy_twice")
-unsafe extern C fn u32 string_view_is_fairy_twice(ptr fy_std_text_view_v0 view) ;
+@ffi_borrow(view) unsafe extern C fn u32 string_view_is_fairy_twice(ptr fy_std_text_view_v0 view) ;
 @link_name("fairyc_fixture_string_is_empty")
-unsafe extern C fn u32 string_is_empty(ptr fy_std_string_v0 value) ;
+@ffi_borrow(value) unsafe extern C fn u32 string_is_empty(ptr fy_std_string_v0 value) ;
 @link_name("fairyc_fixture_cstr_view_is_fairy")
-unsafe extern C fn u32 cstr_view_is_fairy(ptr fy_std_cstr_view_v0 view) ;
+@ffi_borrow(view) unsafe extern C fn u32 cstr_view_is_fairy(ptr fy_std_cstr_view_v0 view) ;
 @link_name("fairyc_fixture_cstring_is_empty")
-unsafe extern C fn u32 cstring_is_empty(ptr fy_std_cstring_v0 value) ;
+@ffi_borrow(value) unsafe extern C fn u32 cstring_is_empty(ptr fy_std_cstring_v0 value) ;
 
 fn i32 main() {
     let c::size_t zero = unsafe { zero_size_t() };

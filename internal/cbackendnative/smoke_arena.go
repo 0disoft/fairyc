@@ -31,21 +31,21 @@ unsafe extern C fn c::ulong zero_c_ulong() ;
 @link_name("fairyc_fixture_eight_size_t")
 unsafe extern C fn c::size_t eight_size_t() ;
 @link_name("fy_std_arena_initialize_v0")
-unsafe extern C fn u32 initialize_arena(ptr mut fy_std_arena_v0 output) ;
+@ffi_borrow(output) unsafe extern C fn u32 initialize_arena(ptr mut fy_std_arena_v0 output) ;
 @link_name("fy_std_region_begin_v0")
-unsafe extern C fn u32 begin_region(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 output) ;
+@ffi_borrow(arena) @ffi_borrow(output) unsafe extern C fn u32 begin_region(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 output) ;
 @link_name("fy_std_region_allocate_zeroed_v0")
-unsafe extern C fn u32 allocate_zeroed(ptr mut fy_std_region_v0 scope, c::size_t size, c::size_t alignment, ptr mut ptr mut void output) ;
+@ffi_borrow(scope) @ffi_borrow(output) unsafe extern C fn u32 allocate_zeroed(ptr mut fy_std_region_v0 scope, c::size_t size, c::size_t alignment, ptr mut ptr mut void output) ;
 @link_name("fairyc_fixture_arena_allocation_is_zeroed")
-unsafe extern C fn u32 allocation_is_zeroed(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 scope, ptr mut void data) ;
+@ffi_borrow(arena) @ffi_borrow(scope) @ffi_borrow(data) unsafe extern C fn u32 allocation_is_zeroed(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 scope, ptr mut void data) ;
 @link_name("fy_std_region_reset_v0")
-unsafe extern C fn u32 reset_region(ptr mut fy_std_region_v0 scope) ;
+@ffi_borrow(scope) unsafe extern C fn u32 reset_region(ptr mut fy_std_region_v0 scope) ;
 @link_name("fairyc_fixture_arena_region_is_reset")
-unsafe extern C fn u32 region_is_reset(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 scope) ;
+@ffi_borrow(arena) @ffi_borrow(scope) unsafe extern C fn u32 region_is_reset(ptr mut fy_std_arena_v0 arena, ptr mut fy_std_region_v0 scope) ;
 @link_name("fy_std_arena_drop_v0")
-unsafe extern C fn u32 drop_arena(ptr mut fy_std_arena_v0 arena) ;
+@ffi_borrow(arena) unsafe extern C fn u32 drop_arena(ptr mut fy_std_arena_v0 arena) ;
 @link_name("fairyc_fixture_arena_is_dropped")
-unsafe extern C fn u32 arena_is_dropped(ptr mut fy_std_arena_v0 arena) ;
+@ffi_borrow(arena) unsafe extern C fn u32 arena_is_dropped(ptr mut fy_std_arena_v0 arena) ;
 
 fn i32 main() {
     let c::ulong zero_generation = unsafe { zero_c_ulong() };

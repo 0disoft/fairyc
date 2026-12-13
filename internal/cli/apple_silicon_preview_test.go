@@ -24,6 +24,7 @@ func TestAppleSiliconPreviewCommandContract(t *testing.T) {
 	if code, _, stderr := runForTest([]string{"check"}, root); code != ExitSuccess {
 		t.Fatalf("write lock: %d %s", code, stderr)
 	}
+	lockTestWorkspace(t, root)
 	lock := readSourceFixture(t, root, "fairy.lock")
 	code, out, stderr = runForTest([]string{"experimental", "emit-workspace-c", "--target", id, "--locked"}, root)
 	if code != ExitSuccess || stderr != "" || !strings.Contains(out, "defined(__arm64__)") || !strings.Contains(out, "defined(__MACH__)") {

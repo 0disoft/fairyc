@@ -24,7 +24,7 @@ fn i32 main() {
 
 const utf8StringLiteralSourceCallSmokeSource = `module main;
 @link_name("fairyc_fixture_is_fairy_utf8")
-unsafe extern C fn u32 is_fairy_utf8(ptr u8 value) ;
+@ffi_borrow(value) unsafe extern C fn u32 is_fairy_utf8(ptr u8 value) ;
 fn i32 main() {
     let ref str text = "Fairy λ";
     return if (unsafe { is_fairy_utf8(text as ptr u8) } == 1) { 42 } else { 1 };
@@ -62,7 +62,7 @@ var utf8StringLiteralSourceCallExpectedCFragments = []string{
 
 const byteStringLiteralSourceCallSmokeSource = `module main;
 @link_name("fairyc_fixture_is_fairy_bytes")
-unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
+@ffi_borrow(value) unsafe extern C fn u32 is_fairy_bytes(ptr u8 value) ;
 fn i32 main() {
     let ref u8[] bytes = b"fairy";
     return if (unsafe { is_fairy_bytes(bytes as ptr u8) } == 1) { 42 } else { 1 };
@@ -99,7 +99,7 @@ var byteStringLiteralSourceCallExpectedCFragments = []string{
 
 const cStringLiteralSourceCallSmokeSource = `module main;
 @link_name("fairyc_fixture_is_fairy")
-unsafe extern C fn u32 is_fairy(ptr u8 value) ;
+@ffi_borrow(value) unsafe extern C fn u32 is_fairy(ptr u8 value) ;
 fn i32 main() {
     return if (unsafe { is_fairy(c"fairy" as ptr u8) } == 1) { 42 } else { 1 };
 }

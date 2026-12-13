@@ -24,11 +24,11 @@ struct fy_std_linux_open_options_v0 {
 @link_name("fairyc_fixture_file_prepare_path")
 unsafe extern C fn u32 prepare_path() ;
 @link_name("fairyc_fixture_file_path")
-unsafe extern C fn ptr u8 file_path() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 file_path() ;
 @link_name("fairyc_fixture_file_path_storage_length")
 unsafe extern C fn c::size_t file_path_storage_length() ;
 @link_name("fairyc_fixture_file_payload")
-unsafe extern C fn ptr u8 file_payload() ;
+@ffi_borrow(Result) unsafe extern C fn ptr u8 file_payload() ;
 @link_name("fairyc_fixture_file_payload_length")
 unsafe extern C fn c::size_t file_payload_length() ;
 @link_name("fairyc_fixture_file_three_size_t")
@@ -38,27 +38,27 @@ unsafe extern C fn c::size_t zero_size_t() ;
 @link_name("fairyc_fixture_file_closed_descriptor")
 unsafe extern C fn c::int closed_descriptor() ;
 @link_name("fairyc_fixture_file_read_segment_one")
-unsafe extern C fn ptr mut u8 read_segment_one() ;
+@ffi_borrow(Result) unsafe extern C fn ptr mut u8 read_segment_one() ;
 @link_name("fairyc_fixture_file_read_segment_two")
-unsafe extern C fn ptr mut u8 read_segment_two() ;
+@ffi_borrow(Result) unsafe extern C fn ptr mut u8 read_segment_two() ;
 @link_name("fairyc_fixture_file_read_segment_three")
-unsafe extern C fn ptr mut u8 read_segment_three() ;
+@ffi_borrow(Result) unsafe extern C fn ptr mut u8 read_segment_three() ;
 
 @link_name("fy_std_linux_file_open_v0")
-unsafe extern C fn fy_std_file_result_v0 linux_file_open(ptr u8 path, c::size_t path_storage_length, ptr fy_std_linux_open_options_v0 options, ptr mut fy_std_linux_file_v0 output) ;
+@ffi_borrow(path) @ffi_borrow(options) @ffi_borrow(output) unsafe extern C fn fy_std_file_result_v0 linux_file_open(ptr u8 path, c::size_t path_storage_length, ptr fy_std_linux_open_options_v0 options, ptr mut fy_std_linux_file_v0 output) ;
 @link_name("fy_std_linux_file_read_v0")
-unsafe extern C fn fy_std_file_result_v0 linux_file_read(ptr mut fy_std_linux_file_v0 file, ptr mut u8 buffer, c::size_t length) ;
+@ffi_borrow(file) @ffi_borrow(buffer) unsafe extern C fn fy_std_file_result_v0 linux_file_read(ptr mut fy_std_linux_file_v0 file, ptr mut u8 buffer, c::size_t length) ;
 @link_name("fy_std_linux_file_write_all_v0")
-unsafe extern C fn fy_std_file_result_v0 linux_file_write_all(ptr mut fy_std_linux_file_v0 file, ptr u8 buffer, c::size_t length) ;
+@ffi_borrow(file) @ffi_borrow(buffer) unsafe extern C fn fy_std_file_result_v0 linux_file_write_all(ptr mut fy_std_linux_file_v0 file, ptr u8 buffer, c::size_t length) ;
 @link_name("fy_std_linux_file_sync_v0")
-unsafe extern C fn fy_std_file_result_v0 linux_file_sync(ptr mut fy_std_linux_file_v0 file) ;
+@ffi_borrow(file) unsafe extern C fn fy_std_file_result_v0 linux_file_sync(ptr mut fy_std_linux_file_v0 file) ;
 @link_name("fy_std_linux_file_close_v0")
-unsafe extern C fn fy_std_file_result_v0 linux_file_close(ptr mut fy_std_linux_file_v0 file) ;
+@ffi_borrow(file) unsafe extern C fn fy_std_file_result_v0 linux_file_close(ptr mut fy_std_linux_file_v0 file) ;
 
 @link_name("fairyc_fixture_file_result_matches")
-unsafe extern C fn u32 result_matches(ptr fy_std_file_result_v0 result, u32 status, i32 error_number, c::size_t count) ;
+@ffi_borrow(result) unsafe extern C fn u32 result_matches(ptr fy_std_file_result_v0 result, u32 status, i32 error_number, c::size_t count) ;
 @link_name("fairyc_fixture_file_is_closed")
-unsafe extern C fn u32 file_is_closed(ptr fy_std_linux_file_v0 file) ;
+@ffi_borrow(file) unsafe extern C fn u32 file_is_closed(ptr fy_std_linux_file_v0 file) ;
 @link_name("fairyc_fixture_file_buffers_match_and_cleanup")
 unsafe extern C fn u32 buffers_match_and_cleanup() ;
 

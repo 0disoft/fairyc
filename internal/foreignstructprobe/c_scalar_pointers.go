@@ -53,16 +53,16 @@ func (p PointerUnit) Bind(emitted string, functions []string) (string, error) {
 const cScalarPointerFairy = `
 @repr(C) struct Pointer_%[1]s{ptr c::%[1]s shared;ptr mut c::%[1]s writable;ptr mut ptr mut c::%[1]s slot;}
 unsafe extern C fn c::%[1]s pointer_value_%[1]s(i32 choice);
-unsafe extern C fn ptr c::%[1]s pointer_shared_%[1]s(i32 choice);
-unsafe extern C fn ptr mut c::%[1]s pointer_mut_%[1]s(i32 choice);
-unsafe extern C fn ptr mut ptr mut c::%[1]s pointer_slot_%[1]s(i32 choice);
-unsafe extern C fn i32 pointer_fill_%[1]s(i32 choice,ptr mut ptr mut c::%[1]s output);
-unsafe extern C fn i32 pointer_clear_%[1]s(ptr mut ptr mut c::%[1]s output);
+@ffi_borrow(Result) unsafe extern C fn ptr c::%[1]s pointer_shared_%[1]s(i32 choice);
+@ffi_borrow(Result) unsafe extern C fn ptr mut c::%[1]s pointer_mut_%[1]s(i32 choice);
+@ffi_borrow(Result) unsafe extern C fn ptr mut ptr mut c::%[1]s pointer_slot_%[1]s(i32 choice);
+@ffi_borrow(output) unsafe extern C fn i32 pointer_fill_%[1]s(i32 choice,ptr mut ptr mut c::%[1]s output);
+@ffi_borrow(output) unsafe extern C fn i32 pointer_clear_%[1]s(ptr mut ptr mut c::%[1]s output);
 unsafe extern C fn i32 pointer_observe_%[1]s(i32 choice,Pointer_%[1]s packet);
-unsafe extern C fn i32 pointer_mutate_%[1]s(i32 choice,ptr c::%[1]s shared,ptr mut c::%[1]s writable);
+@ffi_borrow(shared) @ffi_borrow(writable) unsafe extern C fn i32 pointer_mutate_%[1]s(i32 choice,ptr c::%[1]s shared,ptr mut c::%[1]s writable);
 unsafe extern C fn i32 pointer_check_value_%[1]s(i32 choice,c::%[1]s value);
-unsafe extern C fn i32 pointer_read_%[1]s(i32 choice,ptr c::%[1]s value);
-unsafe extern C fn i32 pointer_reverse_%[1]s(i32 choice,ptr c::%[1]s shared,ptr mut c::%[1]s writable,ptr mut ptr mut c::%[1]s slot);
+@ffi_borrow(value) unsafe extern C fn i32 pointer_read_%[1]s(i32 choice,ptr c::%[1]s value);
+@ffi_borrow(shared) @ffi_borrow(writable) @ffi_borrow(slot) unsafe extern C fn i32 pointer_reverse_%[1]s(i32 choice,ptr c::%[1]s shared,ptr mut c::%[1]s writable,ptr mut ptr mut c::%[1]s slot);
 fn ptr c::%[1]s id_pointer_shared_%[1]s(ptr c::%[1]s p){return p;}
 fn ptr mut c::%[1]s id_pointer_mut_%[1]s(ptr mut c::%[1]s p){return p;}
 fn ptr mut ptr mut c::%[1]s id_pointer_slot_%[1]s(ptr mut ptr mut c::%[1]s p){return p;}

@@ -20,15 +20,15 @@ unsafe extern C fn c::size_t four_size_t() ;
 @link_name("fairyc_fixture_eight_size_t")
 unsafe extern C fn c::size_t eight_size_t() ;
 @link_name("fy_std_buffer_initialize_v0")
-unsafe extern C fn u32 initialize(c::size_t capacity, ptr mut fy_std_buffer_v0 output) ;
+@ffi_borrow(output) unsafe extern C fn u32 initialize(c::size_t capacity, ptr mut fy_std_buffer_v0 output) ;
 @link_name("fy_std_buffer_resize_zeroed_v0")
-unsafe extern C fn u32 resize_zeroed(ptr mut fy_std_buffer_v0 buffer, c::size_t new_length) ;
+@ffi_borrow(buffer) unsafe extern C fn u32 resize_zeroed(ptr mut fy_std_buffer_v0 buffer, c::size_t new_length) ;
 @link_name("fairyc_fixture_buffer_is_zeroed")
-unsafe extern C fn u32 buffer_is_zeroed(ptr fy_std_buffer_v0 buffer) ;
+@ffi_borrow(buffer) unsafe extern C fn u32 buffer_is_zeroed(ptr fy_std_buffer_v0 buffer) ;
 @link_name("fy_std_buffer_drop_v0")
-unsafe extern C fn u32 drop_buffer(ptr mut fy_std_buffer_v0 buffer) ;
+@ffi_borrow(buffer) unsafe extern C fn u32 drop_buffer(ptr mut fy_std_buffer_v0 buffer) ;
 @link_name("fairyc_fixture_buffer_is_empty")
-unsafe extern C fn u32 buffer_is_empty(ptr fy_std_buffer_v0 buffer) ;
+@ffi_borrow(buffer) unsafe extern C fn u32 buffer_is_empty(ptr fy_std_buffer_v0 buffer) ;
 
 fn i32 main() {
     let c::size_t zero = unsafe { zero_size_t() };
