@@ -23,6 +23,7 @@ Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가�
 - **검사된 산술과 명시적 오류 처리**: 정수 오버플로, 0으로 나누기, 범위 초과 접근은 조용히 래핑되지 않고 트랩되며, `Result<T, E>`는 명시적으로 처리하거나 `?`로 전파해야 합니다.
 - **명시적 기능 효과 태그**: 함수 시그니처에 `@effects(console)` 또는 `@effects(filesystem)` 같은 부수 효과를 명시합니다.
 - **좁은 C ABI 경계**: `unsafe extern C fn`으로 기존 C API를 호출하거나, `fairyc build-lib`으로 Fairy C 함수를 정적 라이브러리와 C 헤더로 내보낼 수 있습니다.
+- [네이티브 메모리 연산](docs/language/0005-surface-syntax-v0.md#native-memory-operations)에서 원시 포인터, SIMD, Linux x86-64 인라인 어셈블리 예제를 볼 수 있습니다. `unsafe`에서도 소유권과 대여 검사는 유지되며 원시 포인터의 접근 범위와 수명은 개발자가 보장해야 합니다.
 
 ```c
 module main;

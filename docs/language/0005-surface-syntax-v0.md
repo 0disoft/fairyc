@@ -468,9 +468,9 @@ local `ref T` may become `ptr void`, and `ref mut T` may become `ptr void` or `p
 the concrete owner type in verified MIR and never strengthens mutability. Exact typed
 borrow-to-pointer casts and immutable `ref CStr` parameter data extraction use the same explicit unsafe
 boundary. An existing safe resource or fixed-array borrow may likewise erase only its referent type
-to `void`; it forwards the referent pointer and never takes the address of the borrow carrier. Raw
-dereference, arithmetic, integer conversion, and every other pointee-changing cast remain
-unavailable.
+to `void`; it forwards the referent pointer and never takes the address of the borrow carrier. An
+opaque pointer cannot be dereferenced or offset directly. Use [native memory operations](#native-memory-operations)
+to recover a supported typed pointer when the underlying storage permits that access.
 The executable foreign slice additionally admits one pointer-to-opaque-pointer output shape such as
 `ptr mut ptr mut void`; both layers must be mutable, and pointer nesting does not generalize to C scalars,
 arbitrary pointees, or the other mutability combinations.
@@ -615,6 +615,31 @@ region scratch in arena {
 
 `Region` values cannot be constructed with a literal. A function may accept a `Region` parameter and return its single-origin borrow.
 
+## Native memory operations
+
+Prefer borrowed slices for copying and decoding bytes. Use raw pointers when the operation
+requires a native address. The following examples use the native backend. Each linked decision
+includes a complete program.
+
+| Task | Source forms and limits |
+| --- | --- |
+| [Read or write an integer](../adr/0595-unsafe-raw-integer-access.md) | Use `*p` on a named `ptr T` or `ptr mut T` for `u8`, `i32`, `u32`, `i64` or `usize`. Stores require `ptr mut T`, even when the binding is a `let`. |
+| [Index or move a pointer](../adr/0596-native-pointer-arithmetic.md) | `p[i]` takes a `usize`. `ptr_offset` counts elements and `ptr_byte_offset` returns a byte pointer. `ptr_distance(a, b)` measures a minus b in elements of the same array. Never access the one-past position. |
+| [Work with addresses](../adr/0597-native-pointer-addresses.md) | `ptr_to_addr` and `ptr_from_addr<T>` use `usize`. `ptr_with_addr` requires a non-null address on an element boundary within the same array or one past it. |
+| [Change the pointee](../adr/0598-native-pointer-casts.md) | `ptr_cast<T>(p)` accepts the five integer pointees above and `void`. It preserves the address and cannot add write permission. |
+| [Copy or fill bytes](../adr/0599-memory-intrinsics.md) | Safe `mem::copy` copies the shorter slice length and `mem::fill` fills the destination. Raw `mem_copy` requires disjoint ranges. Use `mem_move` for overlap. Counts for these raw operations are bytes. |
+| [Decode a scalar](../adr/0600-unaligned-memory-and-endian-reads.md) | Use checked `std::bytes` reads for little- or big-endian input. `read_unaligned<T>` and `write_unaligned<T>` use native byte order through byte pointers. |
+| [Access registers](../adr/0601-volatile-and-mmio.md) | `volatile_read<T>`, `volatile_write<T>` and `mmio` accesses provide no atomicity. `compiler_barrier()` constrains the compiler without emitting a CPU fence. |
+| [Choose storage](../adr/0602-allocator-owned-storage.md) | `std::allocator` buffers and vectors depend on their allocator. Keep it alive until the children are released. Installing custom native hooks requires unsafe code. |
+| [Process vectors](../adr/0603-simd-intrinsics.md) | Safe SIMD lane addition and subtraction wrap. Raw loads and stores transfer 16 bytes. Aligned forms require 16-byte alignment. |
+| [Issue an instruction](../adr/0604-inline-assembly.md) | Each `asm` statement accepts one supported template inside an explicit `unsafe { ... }` block, even in an `unsafe fn`. Native emission requires `x86_64-linux-gnu` with GCC or Clang. |
+
+Raw accesses require an unsafe block or unsafe function. The interpreter cannot execute native
+address operations or inline assembly. A pointer or numeric address does not keep storage alive.
+The caller must establish lifetime, accessible extent, alignment, initialization for reads and
+compatible aliasing. See [raw origin tracking](0007-name-resolution-and-typing-v0.md#raw-pointer-origins)
+for the limits of static checks.
+
 ## Unsafe and C syntax
 
 Raw operations occur in `unsafe {}` or an `unsafe fn`. Each C declaration is independent:
@@ -638,8 +663,8 @@ dereferences require unsafe code. Safe integer `as` currently admits exactly `u8
 `usize`, plus `u32` to `usize`; all four preserve every source value on every admitted target. It
 also admits the exact representation-preserving pairs `i32 -> c::int` and `c::int -> i32` when the
 target declares `c.int` as signed 32-bit. Narrowing, signedness-changing, other C-scalar,
-pointer/integer, and other numeric conversions remain rejected and require a later explicit
-fallible conversion contract.
+pointer/integer, and other numeric conversions remain rejected by `as`. The address builtins
+above provide the explicit unsafe pointer/integer conversions.
 
 Binary `+`, `-`, and `*` accept exactly matching `i32`, `u8`, `u32`, or `usize` operands and return
 that same type. Their ordinary source meaning is checked: overflow and unsigned underflow trap as
@@ -662,7 +687,10 @@ side that rebinds the reference still stores to the original address. Bounds, ov
 remainder, and shift traps therefore skip the final compound write; the right-hand side's own
 effects persist, so a destination the right-hand side wrote keeps that value. The right-hand side
 must have exactly the target type; there are no promotions, wrapping shortcuts, resource compound
-assignments, `bool`, raw-pointer, or aggregate compound assignments, or returned assignment value.
+assignments, compound assignments to booleans, pointer values or aggregates, or returned assignment
+value. In unsafe code, `*p += n` and `p[i] += n` update the integer through a named mutable raw
+pointer. They capture the destination address and old value before evaluating the right-hand
+side. The pointer itself does not support `p += n`.
 
 The first `defer` surface accepts only resolved internal calls returning `void`. Explicit arguments
 are limited to `bool`, `i32`, `u8`, `u32`, and `usize`; each is evaluated once at registration and

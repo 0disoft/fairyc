@@ -198,6 +198,19 @@ each internal borrow-returning function. The summary maps one formal borrow or r
 one static source, to the corresponding actual call argument. Unknown recursive results remain
 fail-closed and summaries never become part of source-visible function types.
 
+## Raw pointer origins
+
+The checker tracks known local origins through simple copies. Rebinding a pointer in a
+sequential block updates its origin after the block. A previously copied pointer retains
+its own origin. For example, if `q` copies `p` while it points to `x`, rebinding `p` to
+`y` still leaves a write through `q` in conflict with a live shared borrow of `x` (`E2101`).
+
+Each alternative of an `if` or `switch` starts with the same incoming facts. An unchanged
+path contributes its incoming value. The checker keeps matching facts at the join and
+discards conflicting facts. A loop body or a short-circuit operand may never execute.
+An unknown origin gives no guarantee of validity. The [safe borrow rules](0002-borrows-and-return-origins.md)
+still apply inside unsafe code.
+
 ## Borrow facts exposed to fixtures
 
 Semantic pass fixtures may assert:

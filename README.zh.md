@@ -23,6 +23,7 @@ Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可�
 - **受检算术与显式错误处理**：整数溢出、除零和越界访问会触发陷阱（trap）而不会静默回绕；`Result<T, E>` 必须显式处理或使用 `?` 传播。
 - **显式能力标签**：函数签名需显式声明副作用，例如 `@effects(console)` 或 `@effects(filesystem)`。
 - **受控的 C ABI 边界**：通过 `unsafe extern C fn` 调用现有 C API，或通过 `fairyc build-lib` 将 Fairy C 函数导出为静态库和 C 头文件。
+- [原生内存操作](docs/language/0005-surface-syntax-v0.md#native-memory-operations)涵盖裸指针、SIMD 和 Linux x86-64 内联汇编。在 `unsafe` 中，开发者须保证裸指针的访问范围和生命周期。所有权和借用检查仍然有效。
 
 ```c
 module main;

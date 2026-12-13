@@ -23,6 +23,7 @@ Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ej
 - **Aritmética verificada y errores explícitos**: el desbordamiento de enteros, la división por cero y los accesos fuera de límites provocan trampas en lugar de envolver en silencio, y `Result<T, E>` exige manejo explícito o propagación con `?`.
 - **Etiquetas explícitas de capacidades**: las funciones declaran efectos secundarios como `@effects(console)` o `@effects(filesystem)` en su firma.
 - **Frontera ABI de C acotada**: llama a APIs de C existentes con `unsafe extern C fn`, o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
+- Las [operaciones de memoria nativa](docs/language/0005-surface-syntax-v0.md#native-memory-operations) incluyen punteros sin procesar, SIMD y ensamblador en línea para Linux x86-64. En código `unsafe`, debes garantizar los límites y la vida útil de los punteros. Se mantienen las comprobaciones de propiedad y préstamos.
 
 ```c
 module main;
