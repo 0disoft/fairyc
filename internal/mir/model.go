@@ -168,6 +168,7 @@ type ResourceField struct {
 
 // Function is one mutable-local control-flow graph and its source-linked facts.
 type Function struct {
+	CPU                string `json:",omitempty"`
 	InlineBody         string `json:",omitempty"`
 	ClosureTarget      bool   `json:",omitempty"`
 	ClosureCaptures    uint8  `json:",omitempty"`

@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
@@ -10,6 +11,9 @@ import (
 func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	if !strings.HasPrefix(name, "simd::") || m.imports["simd"] != nil || m.functions[name] != nil {
 		return "", hir.TypeInvalid
+	}
+	if m.file.Module.V2 && name == "simd::mul" {
+		return name, hir.TypeInvalid
 	}
 	switch name {
 	case "simd::add", "simd::sub", "simd::and", "simd::or", "simd::xor", "simd::equal", "simd::greater", "simd::select", "simd::shuffle", "simd::extract", "simd::splat":
@@ -22,6 +26,10 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	switch name[:i] {
 	case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned", "simd::splat":
 		switch name[i+1:] {
+		case "u8x32", "i32x8", "u32x8":
+			if m.file.Module.V2 {
+				return name[:i], hir.ParseType(name[i+1:])
+			}
 		case "u8x16":
 			return name[:i], hir.TypeU8x16
 		case "i32x4":
@@ -77,8 +85,8 @@ func (c *typeChecker) checkSIMD(e *ast.Expression, result *hir.Expression, name 
 			return hir.TypeInvalid
 		}
 		if !safe && i == 0 {
-			if _, ok := c.checkFixedMemoryAccess(arg, 16, typ == hir.TypeVoid); !ok {
-				c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "SIMD access requires 16 live bytes")
+			if _, ok := c.checkFixedMemoryAccess(arg, int64(hir.SIMDBytes(v)), typ == hir.TypeVoid); !ok {
+				c.analyzer.addUnsupported(c.module.file.Path, arg.Span, fmt.Sprintf("SIMD access requires %d live bytes", hir.SIMDBytes(v)))
 				return hir.TypeInvalid
 			}
 		}

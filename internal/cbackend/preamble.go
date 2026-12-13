@@ -77,6 +77,15 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if _, ok := e.analysis.features["simd128"]; ok {
 		output.WriteString(simdPreamble)
 	}
+	if _, ok := e.analysis.features["cpu-hardware"]; ok {
+		output.WriteString(cpuSupport)
+	}
+	if _, ok := e.analysis.features["cpu-sum"]; ok {
+		output.WriteString(sumSupport)
+	}
+	if _, ok := e.analysis.features["cpu-thread"]; ok {
+		output.WriteString(threadSupport)
+	}
 	e.emitClosureValueType(output)
 	if err := e.emitCallbackType(output); err != nil {
 		return err

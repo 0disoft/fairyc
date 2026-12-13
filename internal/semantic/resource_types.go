@@ -508,6 +508,8 @@ func (a *analyzer) canonicalNamedType(module *moduleScope, reference ast.TypeRef
 		return hir.TypeI32, true
 	case "i64":
 		return hir.TypeI64, true
+	case "u8x32", "i32x8", "u32x8":
+		return hir.ParseType(reference.Path), module.file.Module.V2
 	case "u8x16", "i32x4", "u32x4":
 		return hir.ParseType(reference.Path), true
 	case "u32":

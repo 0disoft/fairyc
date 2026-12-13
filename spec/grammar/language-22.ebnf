@@ -1,4 +1,4 @@
-(* Fairy C 2.2 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.3 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;
@@ -24,6 +24,7 @@ field = "export"? IDENT ":" type END ;
 enumeration = "enum" IDENT "{" (IDENT END)* "}" ;
 type = ("view" | "edit" | "*" "const"?) type
      | "[" const_expression? "]" type
+     | "vec" "[" decimal_integer "," ("u8" | "i32" | "u32") "]"
      | path type_arguments? ;
 type_arguments = "[" argument ("," argument)* ","? "]" ;
 argument = type | decimal_integer ;
@@ -40,3 +41,12 @@ record = path type_arguments? "{" (initializer ("," initializer)* ","?)? "}" ;
 initializer = IDENT ":" expression ;
 assembly = "asm" IDENT "{" string_literal END (asm_clause END)* "}" ;
 asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;
+(* Contextual forms of attributes and calls. See docs/language/0013-hardware.md. *)
+cpu_attribute = "@" "cpu" "(" ("avx2" | "rvv") ")" ;
+cpu_query = "cpu" "." "has" "(" ("avx2" | "rvv" | "sse2" | "neon") ")" ;
+memory_order = "relaxed" | "acquire" | "release" | "acq_rel" | "seq_cst" ;
+atomic_call = "atomic" "." ("fence" "(" memory_order ")"
+            | "load" "(" expression "," memory_order ")"
+            | ("store" | "exchange" | "fetch_add" | "fetch_sub" | "fetch_and" | "fetch_or" | "fetch_xor")
+              "(" expression "," expression "," memory_order ")"
+            | "compare_exchange" "(" expression "," expression "," expression "," memory_order "," memory_order ")") ;

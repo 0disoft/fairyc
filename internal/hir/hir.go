@@ -500,6 +500,7 @@ type ResourceField struct {
 
 // Function is one typed function body.
 type Function struct {
+	CPU               string `json:",omitempty"`
 	BorrowOrigin      string
 	ClosureTarget     *ClosureTarget `json:",omitempty"`
 	InlineBody        string         `json:",omitempty"`

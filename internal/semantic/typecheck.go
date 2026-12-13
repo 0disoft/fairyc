@@ -12,6 +12,7 @@ type typeChecker struct {
 	hir          *hir.Function
 	resultType   hir.Type
 	loopDepth    int
+	cpuGuard     string
 	unsafeScopes []hir.Span
 	rawScope     *rawScope
 }

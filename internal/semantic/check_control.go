@@ -15,7 +15,12 @@ func (c *typeChecker) checkIf(expression *ast.Expression, result *hir.Expression
 		c.analyzer.addDiagnostic("E1007", span(c.module.file.Path, expression.Children[0].Span))
 	}
 	var join rawJoin
+	old := c.cpuGuard
+	if condition != nil && condition.Kind == hir.ExpressionMemory && (condition.Operator == "cpu::has.avx2" || condition.Operator == "cpu::has.rvv") {
+		c.cpuGuard = condition.Operator
+	}
 	thenExpression, thenType := c.checkRawArm(&join, expression.Children[1], expected)
+	c.cpuGuard = old
 	result.Children = appendExpression(result.Children, thenExpression)
 	if len(expression.Children) == 2 {
 		c.joinRaw(join, 2, expression)

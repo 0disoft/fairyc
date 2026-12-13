@@ -118,6 +118,9 @@ func VerifyWithCapabilitiesContext(ctx context.Context, program Program, capabil
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if f := &program.Functions[index]; f.CPU != "" && (f.CPU != "avx2" && f.CPU != "rvv" || f.InlineBody != "" || f.ClosureTarget) {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: f.Name, Detail: "invalid CPU specialization"})
+		}
 		failures = appendVerificationErrors(failures, verifyInlineFunction(&program.Functions[index], functions)...)
 		if verificationReportsFull(failures) {
 			return canonicalVerificationErrors(failures), nil

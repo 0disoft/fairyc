@@ -8,7 +8,7 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
-// The same 16-byte C representation crosses internal function boundaries on
+// The same fixed-width C representation crosses internal function boundaries on
 // every backend. Only local temporaries depend on the target instruction set.
 const simdPreamble = `
 #if defined(__SSE2__) || defined(_M_X64)
@@ -21,9 +21,11 @@ const simdPreamble = `
 #include <immintrin.h>
 #endif
 typedef struct { uint8_t bytes[16]; } fy_simd128;
+typedef struct { uint8_t bytes[32]; } fy_simd256;
 `
 
 func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
+	width := hir.SIMDBytes(op.OwnerType)
 	lane, count := hir.SIMDShape(op.OwnerType)
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
 	a, b := args[0], args[1]
@@ -32,17 +34,17 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		if strings.HasSuffix(op.Operator, "_unaligned") {
 			fmt.Fprintf(out, "    if (!%s) abort();\n", a)
 		} else {
-			fmt.Fprintf(out, "    if (!%s || ((uintptr_t)%s & 15u)) abort();\n", a, a)
+			fmt.Fprintf(out, "    if (!%s || ((uintptr_t)%s & %du)) abort();\n", a, a, width-1)
 		}
 		if op.Type == hir.TypeVoid {
-			fmt.Fprintf(out, "    memcpy(%s, &%s, 16);\n", a, b)
+			fmt.Fprintf(out, "    memcpy(%s, &%s, %d);\n", a, b, width)
 		} else {
-			fmt.Fprintf(out, "    memcpy(&%s, %s, 16);\n", dst, a)
+			fmt.Fprintf(out, "    memcpy(&%s, %s, %d);\n", dst, a, width)
 		}
 		return nil
 	}
 	scalar := "uint32_t"
-	if count == 16 {
+	if lane == hir.TypeU8 {
 		scalar = "uint8_t"
 	}
 	out.WriteString("    {\n")
@@ -64,6 +66,8 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	var native, scalarExpr string
 	guard := "FY_SIMD_SSE2"
 	switch op.Operator {
+	case "simd::mul":
+		scalarExpr = "a[i]*b[i]"
 	case "simd::add":
 		native = "_mm_add_epi" + suffix + "(a,b)"
 		scalarExpr = "a[i]+b[i]"
@@ -102,6 +106,10 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	default:
 		return fmt.Errorf("unsupported SIMD operation %s", op.Operator)
 	}
+	// Let the target-specific compiler vectorize the full lane loop.
+	if width == 32 {
+		native = ""
+	}
 	if native != "" {
 		fmt.Fprintf(out, "#if %s\n", guard)
 		for i := range op.Operands {
@@ -110,9 +118,9 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		fmt.Fprintf(out, "        __m128i r = %s; memcpy(&%s, &r, 16);\n#else\n", native, dst)
 	}
 	for i := range op.Operands {
-		fmt.Fprintf(out, "        %s %c[%d]; memcpy(%c, &%s, 16);\n", scalar, 'a'+i, count, 'a'+i, args[i])
+		fmt.Fprintf(out, "        %s %c[%d]; memcpy(%c, &%s, %d);\n", scalar, 'a'+i, count, 'a'+i, args[i], width)
 	}
-	fmt.Fprintf(out, "        %s r[%d];\n        for (unsigned i=0; i<%d; ++i) r[i] = (%s)(%s);\n        memcpy(&%s, r, 16);\n", scalar, count, count, scalar, scalarExpr, dst)
+	fmt.Fprintf(out, "        %s r[%d];\n        for (unsigned i=0; i<%d; ++i) r[i] = (%s)(%s);\n        memcpy(&%s, r, %d);\n", scalar, count, count, scalar, scalarExpr, dst, width)
 	if native != "" {
 		out.WriteString("#endif\n")
 	}

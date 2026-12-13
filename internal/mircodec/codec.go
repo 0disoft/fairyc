@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	HardwareMIRVersion  = "fairyc-mir-hardware/1"
 	LayoutMIRVersion    = "fairyc-mir-layout/1"
 	AssemblyMIRVersion  = "fairyc-mir-asm/1"
 	SIMDMIRVersion      = "fairyc-mir-simd/1"
@@ -42,6 +43,24 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	for _, f := range program.Functions {
+		if f.CPU != "" || hir.SIMDBytes(f.ResultType) == 32 {
+			return HardwareMIRVersion
+		}
+		for _, p := range f.ParameterTypes {
+			if hir.SIMDBytes(p) == 32 {
+				return HardwareMIRVersion
+			}
+		}
+		for _, b := range f.Blocks {
+			for i := range b.Operations {
+				op := &b.Operations[i]
+				if op.Kind == mir.OperationMemory && (hir.HardwareOp(op.Operator) || op.Operator == "simd::mul" || hir.SIMDBytes(op.OwnerType) == 32) {
+					return HardwareMIRVersion
+				}
+			}
+		}
+	}
 	for _, s := range program.StructTypes {
 		if s.Alignment != 0 || s.Packed {
 			return LayoutMIRVersion

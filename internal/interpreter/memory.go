@@ -11,6 +11,46 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 	if _, _, safe := hir.TypedMemorySignature(op.Operator, op.OwnerType); !safe {
 		return capabilityErrorKind("raw-address", "%s requires a native backend", op.Operator)
 	}
+	if hir.HardwareOp(op.Operator) {
+		switch op.Operator {
+		case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+			locals[op.DestinationLocal] = boolRuntimeValue(false)
+		case "cpu::cache_line":
+			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, 0)
+		case "cpu::aligned":
+			if _, _, err := evaluateTwo(locals, op.Operands); err != nil {
+				return err
+			}
+			locals[op.DestinationLocal] = boolRuntimeValue(false)
+		case "cpu::prefetch":
+			if _, _, err := evaluateTwo(locals, op.Operands); err != nil {
+				return err
+			}
+		case "simd::sum", "thread::sum":
+			v, err := evaluateOne(locals, op.Operands)
+			if err != nil {
+				return err
+			}
+			if v.kind != valueView || v.view() == nil || !mir.ValidMemory(op, []hir.Type{v.typ}) {
+				return capabilityError("invalid byte sum")
+			}
+			var sum uint64
+			for i := uint64(0); i < v.view().length; i++ {
+				if err := r.consumeStep(); err != nil {
+					return err
+				}
+				b, err := v.byteAt(i)
+				if err != nil {
+					return err
+				}
+				sum += uint64(b)
+			}
+			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, sum)
+		default:
+			return capabilityError("unknown hardware operation")
+		}
+		return nil
+	}
 	if hir.IsSIMD(op.OwnerType) {
 		return executeSIMD(locals, op)
 	}

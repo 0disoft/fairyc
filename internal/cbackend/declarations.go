@@ -22,6 +22,7 @@ func (e *emitter) emitPrototype(output *strings.Builder, functionIndex int) erro
 	if err != nil {
 		return fmt.Errorf("prototype for %s: %w", function.Name, err)
 	}
+	emitCPUAttribute(output, function.CPU)
 	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
 	// Shared prototypes need types only. Keeping definition-local names in every

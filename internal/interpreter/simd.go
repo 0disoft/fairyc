@@ -6,7 +6,7 @@ import (
 )
 
 // A vector payload is immutable after construction, including across value copies.
-type simdLanes [16]uint32
+type simdLanes [32]uint32
 
 func (*simdLanes) runtimeValuePayload() {}
 
@@ -49,7 +49,7 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 	}
 	var result simdLanes
 	mask := ^uint32(0)
-	if n == 16 {
+	if lane == hir.TypeU8 {
 		mask = 255
 	}
 	for i := 0; i < n; i++ {
@@ -57,6 +57,8 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		switch op.Operator {
 		case "simd::splat":
 			x = uint32(args[0].scalar)
+		case "simd::mul":
+			x = a[i] * b[i]
 		case "simd::add":
 			x = a[i] + b[i]
 		case "simd::sub":

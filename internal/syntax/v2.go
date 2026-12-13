@@ -44,7 +44,7 @@ func (p *parser) sourceV2() NodeID {
 			return NoNode
 		}
 	}
-	p.v2 = &surface{namespaces: map[string]bool{"mem": true, "simd": true, "atomic": true, "cpu": true, "mmio": true}}
+	p.v2 = &surface{namespaces: map[string]bool{"mem": true, "simd": true, "atomic": true, "cpu": true, "thread": true, "mmio": true}}
 	start := p.currentFullIndex()
 	module, err := p.file.ExpectedModule()
 	if err != nil {
@@ -272,6 +272,22 @@ func (p *parser) namedV2(start int, name string) NodeID {
 }
 
 func (p *parser) typeV2(start int) NodeID {
+	if p.at("vec") && p.peekText(1) == "[" {
+		p.advance()
+		p.advance()
+		width := p.currentText()
+		p.advance()
+		p.expect(",")
+		lane := p.parseName()
+		p.expect("]")
+		name := lane + "x" + width
+		switch name {
+		case "i32x4", "u32x4", "u8x16", "u8x32", "i32x8", "u32x8":
+		default:
+			p.rejectV2()
+		}
+		return p.namedV2(start, name)
+	}
 	var form TypeForm
 	switch {
 	case p.match("view"):
@@ -525,4 +541,41 @@ func (p *parser) whenV2() NodeID {
 		children = append(children, p.parseBlockForStatement())
 	}
 	return p.addNode(KindWhen, start, children, key, value)
+}
+
+// Feature and order names are compile-time tokens. Preserve their spans in
+// the token stream but keep them out of ordinary binding resolution.
+func (p *parser) hardwareCall(args []NodeID) []NodeID {
+	callee, ok := p.tree.Node(args[0])
+	if !ok || callee.Kind != KindPath {
+		return args
+	}
+	count := 1
+	switch {
+	case callee.Text == "cpu::has":
+		if len(args) != 2 {
+			p.rejectV2()
+			return args
+		}
+	case callee.Text == "atomic::compare_exchange":
+		count = 2
+	case strings.HasPrefix(callee.Text, "atomic::"):
+	default:
+		return args
+	}
+	if len(args) <= count {
+		p.rejectV2()
+		return args
+	}
+	end := len(args) - count
+	for _, id := range args[end:] {
+		token, ok := p.tree.Node(id)
+		if !ok || token.Kind != KindPath || strings.Contains(token.Text, "::") {
+			p.rejectV2()
+			return args
+		}
+		callee.Text += "." + token.Text
+	}
+	p.tree.Nodes[args[0]] = callee
+	return args[:end]
 }

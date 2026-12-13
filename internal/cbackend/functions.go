@@ -23,6 +23,7 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 			debug = nil
 		}
 	}
+	emitCPUAttribute(output, function.CPU)
 	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
 	if err := e.emitParameters(output, function.Parameters, function.ParameterTypes); err != nil {

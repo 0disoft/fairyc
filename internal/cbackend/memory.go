@@ -20,6 +20,18 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 	if !mir.ValidMemory(op, types) {
 		return fmt.Errorf("invalid memory intrinsic")
 	}
+	if hir.HardwareOp(op.Operator) {
+		if e.targetSpec.OperatingSystem != "linux" {
+			return CapabilityError{Function: e.functions[index].Name, Feature: "Linux hardware intrinsics"}
+		}
+		e.features["cpu-hardware"] = struct{}{}
+		if op.Operator == "simd::sum" || op.Operator == "thread::sum" {
+			e.features["cpu-sum"] = struct{}{}
+		}
+		if op.Operator == "thread::sum" {
+			e.features["cpu-thread"] = struct{}{}
+		}
+	}
 	if hir.IsSIMD(op.OwnerType) {
 		e.features["simd128"] = struct{}{}
 	}
@@ -52,6 +64,9 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
 	}
 	if hir.IsSIMD(op.OwnerType) {
 		return emitSIMD(out, op, args)
+	}
+	if hir.HardwareOp(op.Operator) {
+		return emitHardware(out, op, args)
 	}
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)

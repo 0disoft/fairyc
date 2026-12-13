@@ -24,6 +24,9 @@ func registerAccess(name string) (string, hir.Type) {
 }
 
 func memoryBuiltin(name string, module *moduleScope) bool {
+	if hir.HardwareOp(name) {
+		return module.file.Module.V2
+	}
 	if op, _ := simdBuiltin(name, module); op != "" {
 		return true
 	}
@@ -48,6 +51,14 @@ func memoryBuiltin(name string, module *moduleScope) bool {
 
 func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, name string) hir.Type {
 	params, typ, safe := hir.MemorySignature(name)
+	if params == nil {
+		detail := "unsupported hardware operation " + name
+		if strings.HasPrefix(name, "atomic::") {
+			detail = "invalid atomic operation or memory order: " + name
+		}
+		c.analyzer.addUnsupported(c.module.file.Path, e.Span, detail)
+		return hir.TypeInvalid
+	}
 	if len(e.Children) != len(params)+1 || len(e.TypeArguments) != 0 {
 		c.analyzer.addDiagnostic("E1010", result.Span)
 		return hir.TypeInvalid
@@ -73,7 +84,13 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 			origins[i] = c.analyzer.rawInitializer(arg)
 		}
 	}
-	if !safe && len(params) > 0 {
+	if strings.HasPrefix(name, "atomic::") && len(params) > 0 {
+		origin := c.analyzer.rawInitializer(e.Children[1])
+		if origin.null || origin.knownOffset && (origin.byteOffset%4 != 0 || origin.extent-origin.byteOffset < 4) {
+			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "atomic operation requires aligned u32 storage")
+		}
+		c.recordMemoryAccess(e.Children[1], origin, !strings.HasPrefix(name, "atomic::load."))
+	} else if !safe && len(params) > 0 {
 		c.checkMemoryRanges(e, name, origins)
 	}
 	return typ

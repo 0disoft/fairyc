@@ -8,8 +8,18 @@ import (
 func (c *typeChecker) checkFunction() hir.Function {
 	functionSymbol := c.analyzer.functions[c.function]
 	inlineRequested := false
+	cpu := ""
 	for _, attribute := range c.function.Attributes {
 		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" || attribute.Name == "closes" {
+			continue
+		}
+		if attribute.Name == "cpu" && c.module.file.Module.V2 {
+			if cpu != "" || c.function.Unsafe || c.function.Owner != "" || c.function.Public || c.function.Name == "main" || len(c.function.Attributes) != 1 || len(c.function.TypeParameters) != 0 || len(attribute.Arguments) != 1 || (attribute.Arguments[0].Raw != "avx2" && attribute.Arguments[0].Raw != "rvv") {
+				c.analyzer.addUnsupported(c.module.file.Path, attribute.Span, "@cpu requires one private, non-generic avx2 or rvv implementation")
+			}
+			if len(attribute.Arguments) == 1 {
+				cpu = attribute.Arguments[0].Raw
+			}
 			continue
 		}
 		if attribute.Name == "inline" {
@@ -44,7 +54,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 	if errorSpan, ok := resultFailureSpan(c.function.ResultType); ok {
 		functionSymbol.resultError = errorSpan
 	}
-	result := hir.Function{
+	result := hir.Function{CPU: cpu,
 		Symbol:            functionSymbol.id,
 		Name:              functionSymbol.name,
 		Public:            c.function.Public,

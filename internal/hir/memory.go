@@ -3,6 +3,16 @@ package hir
 // MemorySignature uses TypeInvalid for a raw integer pointer of either permission.
 func MemorySignature(name string) (params []Type, result Type, safe bool) {
 	switch name {
+	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+		return []Type{}, TypeBool, true
+	case "cpu::cache_line":
+		return []Type{}, TypeUSize, true
+	case "cpu::aligned":
+		return []Type{SharedBorrow(TypeByteSlice), TypeUSize}, TypeBool, true
+	case "cpu::prefetch":
+		return []Type{SharedBorrow(TypeByteSlice), TypeUSize}, TypeVoid, true
+	case "simd::sum", "thread::sum":
+		return []Type{SharedBorrow(TypeByteSlice)}, TypeUSize, true
 	case "bytes::read_u32_le", "bytes::read_u32_be":
 		return []Type{SharedBorrow(TypeByteSlice), TypeUSize}, Result(TypeU32, TypeUSize), true
 	case "mem::copy":
@@ -20,10 +30,13 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 	case "mem_compare":
 		return []Type{TypeInvalid, TypeInvalid, TypeUSize}, TypeI32, false
 	}
-	return nil, TypeInvalid, false
+	return AtomicSignature(name)
 }
 
 func MemoryArgument(name string, index int, expected, actual Type) bool {
+	if name == "thread::sum" {
+		return actual == SharedBorrow(TypeByteSlice)
+	}
 	if index == 0 {
 		switch name {
 		case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned":

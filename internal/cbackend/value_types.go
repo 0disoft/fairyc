@@ -71,6 +71,9 @@ func (e *emissionAnalysis) cValueType(value hir.Type) (string, error) {
 		return "fy_region *", nil
 	}
 	if hir.IsSIMD(value) {
+		if hir.SIMDBytes(value) == 32 {
+			return "fy_simd256", nil
+		}
 		return "fy_simd128", nil
 	}
 	if hir.IsClosureI32(value) {

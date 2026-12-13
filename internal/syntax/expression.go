@@ -74,6 +74,9 @@ func (p *parser) parseExpression(minBindingPower int, allowRecord bool) NodeID {
 				}
 			}
 			p.expect(")")
+			if p.v2 != nil {
+				children = p.hardwareCall(children)
+			}
 			left = p.addNode(KindCall, start, children, "", "")
 			continue
 		case "[":
