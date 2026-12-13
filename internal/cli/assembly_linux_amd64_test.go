@@ -57,3 +57,28 @@ func TestAssemblyUnsupportedBackends(t *testing.T) {
 		t.Fatalf("MSVC: %v", err)
 	}
 }
+
+func TestAssemblyOperandOrderAndWraparound(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, `module main;
+
+fn i32 main() {
+    let i64 delta = 3;
+    var i64 wide = 4294967301;
+    let u32 one = 1;
+    var u32 word = 0;
+    var i32 minimum = -2147483648;
+    unsafe {
+        asm {target x86_64; instruction "sub {delta}, {wide}"; inout reg wide; in reg delta; clobber cc;}
+        assert(wide == 4294967298 && delta == 3);
+        asm {target x86_64; instruction "sub {one}, {word}"; in reg one; inout reg word; clobber cc;}
+        assert(word == 0xffffffff && one == 1);
+        asm {target x86_64; instruction "add {one}, {word}"; inout reg word; in reg one; clobber cc;}
+        assert(word == 0);
+        asm {target x86_64; instruction "neg {minimum}"; inout reg minimum; clobber cc;}
+        assert(minimum == -2147483648);
+    }
+    return 0;
+}`)
+	lockTestWorkspace(t, root)
+	checkLockedNativeWorkspaceStatus(t, root, 0)
+}
