@@ -104,7 +104,8 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, loc
 	stopBy := time.Now().Add(2 * time.Second)
 	for {
 		stat, err := os.ReadFile(process)
-		if errors.Is(err, os.ErrNotExist) {
+		// A reaped child can disappear before open (ENOENT) or during read (ESRCH).
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
 			break
 		}
 		if err != nil {
