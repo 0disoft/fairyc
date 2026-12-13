@@ -206,7 +206,11 @@ func (p *parser) parseStaticAssert(start int, leading []NodeID) NodeID {
 	p.expect("(")
 	expression := p.parseExpression(0, true)
 	p.expect(")")
-	p.expect(";")
+	if p.v2 != nil {
+		p.expectStatementTerminator()
+	} else {
+		p.expect(";")
+	}
 	children := append(append([]NodeID(nil), leading...), expression)
 	return p.addNode(KindStaticAssert, start, children, "", "")
 }

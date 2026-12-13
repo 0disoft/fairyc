@@ -38,6 +38,7 @@ const (
 const (
 	KindClosure        Kind = "closure"
 	KindCapture        Kind = "capture"
+	KindWhen           Kind = "when"
 	KindSource         Kind = "source"
 	KindModule         Kind = "module"
 	KindImport         Kind = "import"
@@ -120,6 +121,7 @@ type Node struct {
 
 // Tree preserves every lexer token and indexes parsed structure over the same source snapshot.
 type Tree struct {
+	HasWhen     bool
 	V2          bool
 	Source      []byte
 	Tokens      []lexer.Token

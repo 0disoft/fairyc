@@ -20,7 +20,7 @@ func buildRV64(ctx context.Context, args []string, root string, out, stderr io.W
 	} else if len(args) != 0 {
 		return invocationError(stderr, "RV64 cross build accepts only --release")
 	}
-	policy := workspaceCompilePolicy{stableDiagnostics: true}
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.RISCV64LinuxGNU}
 	w, code := lowerWorkspaceExecutable(root, false, policy, "RV64 workspace C11", stderr)
 	if code != ExitSuccess {
 		return code

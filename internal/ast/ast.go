@@ -13,7 +13,9 @@ import (
 
 // Module is one source file after syntax-only lowering.
 type Module struct {
-	V2                 bool `json:"-"`
+	TargetID           string       `json:"-"`
+	TargetSyntax       *syntax.Tree `json:"-"`
+	V2                 bool         `json:"-"`
 	Path               string
 	Span               diagnostic.Span
 	SourceSize         int
@@ -278,6 +280,16 @@ type Expression struct {
 
 // Lower rejects diagnostic CSTs and converts source concepts without semantic analysis.
 func Lower(tree *syntax.Tree) (*Module, error) {
+	if tree != nil && tree.HasWhen && tree.ErrorFree() {
+		return LowerForTarget(tree, hostProfile())
+	}
+	m, err := lowerSelected(tree)
+	if err == nil && m.V2 {
+		m.TargetID = string(hostProfile().ID)
+	}
+	return m, err
+}
+func lowerSelected(tree *syntax.Tree) (*Module, error) {
 	if tree == nil {
 		return nil, errors.New("syntax tree is nil")
 	}

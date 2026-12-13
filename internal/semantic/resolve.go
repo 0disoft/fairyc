@@ -72,6 +72,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	layoutFacts           map[*symbol]layoutFact
 	pointerResults        map[*ast.Expression]rawOrigin
 	rawAccesses           map[*ast.Expression]rawAccess
 	directStatement       *ast.Expression
@@ -661,6 +662,9 @@ func (a *analyzer) resolveExpression(module *moduleScope, scope *lexicalScope, e
 	}
 	if expression.Kind == syntax.KindRegion {
 		a.resolveRegion(module, scope, expression)
+		return
+	}
+	if layoutQuery(module, expression) != "" {
 		return
 	}
 	// Pointer builtins are a fallback only at a call site. Existing declarations win.

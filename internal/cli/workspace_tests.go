@@ -205,6 +205,9 @@ func runLoadedStableTest(ctx context.Context, workspace workspaceloader.Workspac
 		return invocationError(stderr, err.Error())
 	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true}
+	if options.rv64 {
+		policy.selection = "riscv64-linux-gnu"
+	}
 	program, code := checkWorkspaceMIR(workspace, policy, "semantic test", stderr)
 	if code != ExitSuccess {
 		return code

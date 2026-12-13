@@ -408,6 +408,11 @@ func (a *analyzer) canonicalTypeReference(module *moduleScope, reference ast.Typ
 		}
 		element, elementOK := a.canonicalTypeReference(module, *reference.Element, false)
 		length, lengthOK := parsePositiveArrayLength(reference.Length.Text)
+		if !lengthOK && module.file.Module.V2 {
+			if c, known := a.constantValues[module.item(reference.Length.Text)]; known && c.typ == hir.TypeUSize && c.u > 0 {
+				length, lengthOK = c.u, true
+			}
+		}
 		if !elementOK || !lengthOK || !(a.transportOnlyArray(hir.FixedArray(element, length)) ||
 			hir.ExecutableFixedArrayShape(element, length) && (hir.FixedArrayScalarElement(element) || a.plainViewStruct(element))) {
 			return hir.TypeInvalid, false

@@ -11,6 +11,7 @@ import (
 // A v2 file has no module declaration. All nodes refer to the original token
 // stream, including nodes desugared for the shared ownership checker.
 type surface struct {
+	specialize bool
 	namespaces map[string]bool
 	fails      bool
 	entry      bool
@@ -98,6 +99,9 @@ func (p *parser) sourceV2() NodeID {
 			p.unexpected()
 		}
 	}
+	if p.v2.specialize && p.tree.ErrorFree() && !p.budget.Exhausted() {
+		children = p.expandValues(children)
+	}
 	return p.addNode(KindSource, start, children, "", "")
 }
 
@@ -115,8 +119,15 @@ func (p *parser) itemV2() NodeID {
 		return p.parseResource(start, children)
 	case "enum":
 		return p.parseEnum(start, children)
+	case "static_assert":
+		return p.parseStaticAssert(start, children)
 	case "const":
 		p.advance()
+		if p.peekText(1) == "(" {
+			label := p.addNode(KindPath, start, nil, "const_eval", "")
+			attr := p.addNode(KindAttribute, start, []NodeID{label}, "const_eval", "")
+			return p.signatureV2(start, append(children, attr), false)
+		}
 		name, span := p.parseNameWithSpan()
 		typ := NoNode
 		if p.match(":") {
@@ -299,9 +310,18 @@ func (p *parser) typeV2(start int) NodeID {
 
 func (p *parser) argsV2() []NodeID {
 	p.expect("[")
-	args := []NodeID{p.parseType()}
+	parse := func() NodeID {
+		if !p.atKind(lexer.Integer) {
+			return p.parseType()
+		}
+		p.v2.specialize = true
+		s := p.currentFullIndex()
+		literal := p.parseLiteral()
+		return p.addTypeNode(s, []NodeID{literal}, TypeFormNamed)
+	}
+	args := []NodeID{parse()}
 	for p.match(",") && !p.at("]") && !p.budget.Exhausted() {
-		args = append(args, p.parseType())
+		args = append(args, parse())
 	}
 	p.expect("]")
 	return args
@@ -455,4 +475,54 @@ func (p *parser) ownershipV2(start int, mode, name string) NodeID {
 	tag := p.addNode(KindPath, start, nil, label, "")
 	arg := p.addNode(KindPath, start, nil, name, "")
 	return p.addNode(KindAttribute, start, []NodeID{tag, arg}, label, "")
+}
+
+// A bracket after a path is an index unless a complete argument list
+// introduces a record literal. No symbol lookup is needed.
+func (p *parser) recordArgsAhead() bool {
+	depth := 0
+	for i := 0; p.budget.ChargeWork(1); i++ {
+		switch p.peekText(i) {
+		case "[":
+			depth++
+		case "]":
+			depth--
+			if depth == 0 {
+				return p.peekText(i+1) == "{"
+			}
+		case "", "{", "}":
+			return false
+		}
+	}
+	return false
+}
+
+// Both arms must parse. Selection takes place before name resolution.
+func (p *parser) whenV2() NodeID {
+	start := p.currentFullIndex()
+	p.tree.HasWhen = true
+	p.advance()
+	p.expect("target")
+	p.expect(".")
+	key := p.parseName()
+	if key == "has" {
+		p.expect("(")
+	} else {
+		p.expect("==")
+	}
+	value := p.currentText()
+	switch key + "." + value {
+	case "has.sse2", "has.neon", "has.rv64gc", "arch.x86_64", "arch.aarch64", "arch.riscv64", "os.linux", "os.windows", "os.darwin", "env.gnu", "env.msvc", "env.apple":
+	default:
+		p.rejectV2()
+	}
+	p.parseName()
+	if key == "has" {
+		p.expect(")")
+	}
+	children := []NodeID{p.parseBlockForStatement()}
+	if p.match("else") {
+		children = append(children, p.parseBlockForStatement())
+	}
+	return p.addNode(KindWhen, start, children, key, value)
 }

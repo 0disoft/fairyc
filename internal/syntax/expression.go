@@ -281,6 +281,9 @@ func (p *parser) parsePrimary(allowRecord bool) NodeID {
 	if token.Kind == lexer.Identifier {
 		pathID, value, _ := p.pathNode()
 		var typeArguments []NodeID
+		if p.v2 != nil && allowRecord && p.at("[") && p.recordArgsAhead() {
+			typeArguments = p.argsV2()
+		}
 		if p.v2 == nil && allowRecord && p.at("<") && p.explicitTypeArgumentsAhead(pathID, "{") {
 			typeArguments = p.parseTypeArguments()
 		}

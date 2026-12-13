@@ -72,6 +72,7 @@ type loweredWorkspace struct {
 }
 
 type workspaceCompilePolicy struct {
+	selection                   target.ID
 	build                       *stableBuildState
 	debugSources                *cbackend.DebugSources
 	stableDiagnostics           bool

@@ -7,6 +7,16 @@ import (
 )
 
 func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expression, expected hir.Type) hir.Type {
+	if layoutQuery(c.module, expression) != "" {
+		v, ok := c.analyzer.measure(c.module, expression)
+		if !ok {
+			c.analyzer.addDiagnostic("E4302", result.Span)
+			return hir.TypeInvalid
+		}
+		result.Kind = hir.ExpressionLiteral
+		result.Value = compileTimeValue{typ: hir.TypeUSize, u: v}.canonical()
+		return hir.TypeUSize
+	}
 	if !c.analyzer.checkCallArgumentLabels(c.module, expression) {
 		return hir.TypeInvalid
 	}

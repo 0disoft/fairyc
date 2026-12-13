@@ -91,6 +91,9 @@ func checkContext(ctx context.Context, workspace workspaceloader.Workspace, prep
 	if err != nil {
 		return compiler.Result{}, err
 	}
+	if !generic && v2Aggregates(input) {
+		generic = true
+	}
 	if !generic {
 		switch classifySource(input, len(owners) != 0) {
 		case sourceOrdinary, sourceUnsupportedAggregates:
@@ -122,6 +125,8 @@ func classifySource(input semantic.PackageInput, sdkStorage bool) sourceMode {
 	switch {
 	case sdkStorage:
 		return sourceSDKStorage
+	case v2Aggregates(input):
+		return sourceGeneric
 	case hasGenericAggregates(input):
 		return sourceUnsupportedAggregates
 	case hasGenericDeclarations(input):
@@ -129,6 +134,16 @@ func classifySource(input semantic.PackageInput, sdkStorage bool) sourceMode {
 	default:
 		return sourceOrdinary
 	}
+}
+
+// Only language 22 explicitly opts user aggregate templates into specialization.
+func v2Aggregates(input semantic.PackageInput) bool {
+	for _, f := range input.Files {
+		if f.Module.V2 && fileHasGenericAggregates(f) {
+			return true
+		}
+	}
+	return false
 }
 
 // Stable source admission stays separate from compiler-private aggregate

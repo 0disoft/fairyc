@@ -73,7 +73,11 @@ func (session *SourceSession) checkContext(ctx context.Context, workspace worksp
 		}
 		prepared = &input
 	}
-	input := *prepared
+	input, selectionErr := selectTarget(*prepared, session.configuration.Target)
+	if selectionErr != nil {
+		return Result{}, selectionErr
+	}
+	prepared = &input
 	owners, authorityErr := workspace.SDKStorageOwners()
 	if authorityErr != nil {
 		return Result{}, authorityErr

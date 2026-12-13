@@ -35,7 +35,7 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 	if name == "" || !ok {
 		return invocationError(stderr, "layout requires a struct name and a known target")
 	}
-	policy := workspaceCompilePolicy{stableDiagnostics: true}
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id}
 	w, _, _, code := loadForLowering(root, false, policy, stderr)
 	if code != ExitSuccess {
 		return code

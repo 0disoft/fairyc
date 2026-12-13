@@ -1,7 +1,7 @@
-(* Fairy C 2.1 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.2 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
-source = use_decl* (item | foreign_block)+ EOF ;
+source = use_decl* (item | foreign_block | assertion)+ EOF ;
 use_decl = "use" path ("as" IDENT)? END ;
 path = IDENT ("." IDENT)* ;
 item = attribute* "export"? (function | foreign | aggregate | enumeration | constant) ;
@@ -13,25 +13,30 @@ foreign_signature = IDENT "(" (foreign_parameter ("," foreign_parameter)* ","?)?
                     ("effects" "(" path ("," path)* ")")? END ;
 foreign_parameter = IDENT ":" ("borrow" | "consume" | "retain" | "out" "owned")?
                     type ("on" "success")? ;
-parameters = "[" IDENT ("," IDENT)* ","? "]" ;
+parameters = "[" generic_parameter ("," generic_parameter)* ","? "]" ;
+generic_parameter = IDENT | "const" IDENT ":" "usize" ;
 signature = "(" (parameter ("," parameter)* ","?)? ")" ("->" type)? ;
 parameter = IDENT ":" type ;
-constant = "const" IDENT (":" type)? "=" expression END ;
-aggregate = ("struct" | "resource") IDENT "{" field* ("drop" block)? "}" ;
+constant = "const" IDENT ((":" type)? "=" expression END | signature block) ;
+assertion = "static_assert" "(" expression ")" END ;
+aggregate = ("struct" | "resource") IDENT parameters? "{" field* ("drop" block)? "}" ;
 field = "export"? IDENT ":" type END ;
 enumeration = "enum" IDENT "{" (IDENT END)* "}" ;
 type = ("view" | "edit" | "*" "const"?) type
      | "[" const_expression? "]" type
      | path type_arguments? ;
-type_arguments = "[" type ("," type)* ","? "]" ;
+type_arguments = "[" argument ("," argument)* ","? "]" ;
+argument = type | decimal_integer ;
 binding = "var"? IDENT (":=" | ":" type "=") expression ("catch" IDENT block)? END ;
 exit = ("return" expression? | "fail" expression) END ;
 loop = "for" (iteration | expression)? block ;
 iteration = IDENT ("in" expression ".." expression | ("," IDENT)? "in" IDENT) ;
 conditional = "if" expression block ("else" (conditional | block))? ;
+selection = "when" "target" "." predicate block ("else" block)? ;
+predicate = ("arch" | "os" | "env") "==" IDENT | "has" "(" IDENT ")" ;
 prefix = ("view" | "edit" | "move" | "try") expression ;
 specialization = path "@" type_arguments ;
-record = path "{" (initializer ("," initializer)* ","?)? "}" ;
+record = path type_arguments? "{" (initializer ("," initializer)* ","?)? "}" ;
 initializer = IDENT ":" expression ;
 assembly = "asm" IDENT "{" string_literal END (asm_clause END)* "}" ;
 asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;

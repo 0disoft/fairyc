@@ -8,6 +8,7 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `spec/grammar/language-22.ebnf`
   - `docs/language/0010-name-first.md`
   - `docs/language/0011-memory-and-rv64.md`
+  - `docs/language/0012-compile-time.md`
   - `spec/cli/layout-v1.schema.json`
 
 - **Product scope**

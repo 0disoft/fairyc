@@ -22,8 +22,16 @@ func (p *parser) parseTypeParameters() NodeID {
 	}
 	for !p.at(close) && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 		parameterStart := p.currentFullIndex()
+		isValue := p.v2 != nil && p.match("const")
 		name, span := p.parseNameWithSpan()
-		names = append(names, p.addNamedNode(KindPath, parameterStart, nil, name, "", span))
+		mode := ""
+		if isValue {
+			p.expect(":")
+			p.expect("usize")
+			mode = "const"
+			p.v2.specialize = true
+		}
+		names = append(names, p.addNamedNode(KindPath, parameterStart, nil, name, mode, span))
 		if !p.match(",") {
 			break
 		}

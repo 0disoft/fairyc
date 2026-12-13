@@ -27,7 +27,7 @@ func runExperimentalWorkspaceEmit(command string, arguments []string, sourceRoot
 	}
 	// Demoting generated C changes command stability, not the existing workspace
 	// diagnostic and exit-code classification shared with stable build/run.
-	policy := workspaceCompilePolicy{stableDiagnostics: true}
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: options.targetID}
 	subset, dialect := "workspace C transport", cbackend.DialectC11
 	if command == experimentalWorkspaceCXXCommand {
 		subset, dialect = "workspace C++23 transport", cbackend.DialectCXX23

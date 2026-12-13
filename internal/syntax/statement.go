@@ -20,6 +20,9 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 	for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 		if p.v2 != nil {
 			switch {
+			case p.at("when"):
+				children = append(children, p.whenV2())
+				continue
 			case p.at("asm") && p.peekText(2) == "{":
 				children = append(children, p.parseAssembly())
 				continue

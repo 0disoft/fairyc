@@ -33,7 +33,10 @@ func (v compileTimeValue) canonical() string {
 	return strconv.FormatUint(v.u, 10)
 }
 
-func compileTimeScalar(value hir.Type) bool {
+func compileTimeScalar(module *moduleScope, value hir.Type) bool {
+	if module.file.Module.V2 && value == hir.TypeUSize {
+		return true
+	}
 	return value == hir.TypeBool || value == hir.TypeU8 || value == hir.TypeI32 || value == hir.TypeI64 || value == hir.TypeU32
 }
 
@@ -58,7 +61,7 @@ func (a *analyzer) prepareCompileTime() {
 				continue
 			}
 			value.typ = a.canonicalType(module, constant.Type)
-			if !compileTimeScalar(value.typ) {
+			if !compileTimeScalar(module, value.typ) {
 				a.addDiagnostic("E4301", span(module.file.Path, constant.Type.Span))
 				evaluator.invalid[value] = true
 			}
@@ -87,12 +90,12 @@ func (a *analyzer) prepareCompileTime() {
 				continue
 			}
 			resultType := a.canonicalType(module, function.ResultType)
-			if function.Public || function.Unsafe || function.Owner != "" || !compileTimeScalar(resultType) || len(value.effects) != 0 || !singleReturnExpression(function) {
+			if function.Public || function.Unsafe || function.Owner != "" || !compileTimeScalar(module, resultType) || len(value.effects) != 0 || !singleReturnExpression(function) {
 				valid = false
 			}
 			for parameterIndex := range function.Parameters {
 				parameter := &function.Parameters[parameterIndex]
-				if parameter.Mutable || !compileTimeScalar(a.canonicalType(module, parameter.Type)) {
+				if parameter.Mutable || !compileTimeScalar(module, a.canonicalType(module, parameter.Type)) {
 					valid = false
 				}
 			}
@@ -189,6 +192,13 @@ func (e *compileTimeEvaluator) validateExpression(module *moduleScope, expressio
 		e.analyzer.addDiagnostic("E4302", span(module.file.Path, module.file.Module.Span))
 		return false
 	}
+	if layoutQuery(module, expression) != "" {
+		_, ok := e.analyzer.measure(module, expression)
+		if !ok {
+			e.rejectExpression(module, expression)
+		}
+		return ok
+	}
 	validChildren := func() bool {
 		for _, child := range expression.Children {
 			if !e.validateExpression(module, child, function) {
@@ -227,7 +237,7 @@ func (e *compileTimeEvaluator) validateExpression(module *moduleScope, expressio
 			return validChildren()
 		}
 	case syntax.KindCast:
-		if len(expression.Children) == 1 && expression.Type != nil && compileTimeScalar(e.analyzer.canonicalType(module, *expression.Type)) {
+		if len(expression.Children) == 1 && expression.Type != nil && compileTimeScalar(module, e.analyzer.canonicalType(module, *expression.Type)) {
 			return validChildren()
 		}
 	case syntax.KindIf:
@@ -397,6 +407,10 @@ func (e *compileTimeEvaluator) eval(module *moduleScope, expression *ast.Express
 	case syntax.KindIf:
 		return e.conditional(module, expression, expected, environment, depth)
 	case syntax.KindCall:
+		if layoutQuery(module, expression) != "" {
+			v, ok := e.analyzer.measure(module, expression)
+			return compileTimeValue{typ: hir.TypeUSize, u: v}, ok
+		}
 		return e.call(module, expression, environment, depth)
 	case syntax.KindBlock:
 		if expression.Block != nil && len(expression.Block.Statements) == 0 && expression.Block.Tail != nil {
@@ -416,7 +430,7 @@ func (e *compileTimeEvaluator) literal(module *moduleScope, expression *ast.Expr
 		return compileTimeValue{typ: hir.TypeBool, b: expression.Text == "true"}, true
 	}
 	typ := expected
-	if !compileTimeScalar(typ) || typ == hir.TypeBool {
+	if !compileTimeScalar(module, typ) || typ == hir.TypeBool {
 		typ = hir.TypeI32
 	}
 	if !isIntegerLiteral(expression.Text) || !integerLiteralFits(expression.Text, typ) {
@@ -482,6 +496,8 @@ func (e *compileTimeEvaluator) prefix(module *moduleScope, expression *ast.Expre
 		}
 	case "~":
 		switch value.typ {
+		case hir.TypeUSize:
+			return compileTimeValue{typ: value.typ, u: ^value.u}, true
 		case hir.TypeU8:
 			return compileTimeValue{typ: value.typ, u: uint64(^uint8(value.u))}, true
 		case hir.TypeU32:
@@ -626,13 +642,16 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 	} else {
 		l, r := left.u, right.u
 		maximum := uint64(math.MaxUint32)
+		if left.typ == hir.TypeUSize {
+			maximum = math.MaxUint64
+		}
 		if left.typ == hir.TypeU8 {
 			maximum = math.MaxUint8
 		}
 		switch op {
 		case "+":
 			unsigned = l + r
-			trap = unsigned > maximum
+			trap = unsigned < l || unsigned > maximum
 		case "-":
 			trap = l < r
 			if !trap {
@@ -681,7 +700,7 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 }
 
 func bitWidth(value hir.Type) int {
-	if value == hir.TypeI64 {
+	if value == hir.TypeI64 || value == hir.TypeUSize {
 		return 64
 	}
 	if value == hir.TypeU8 {
