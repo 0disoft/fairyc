@@ -124,6 +124,7 @@ record native inputs without changing the approved source lock.
 - **Dependent lifetimes**: [Track shared aliases, close children early and inspect ownership in the editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md).
 - **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `unsafe extern C fn` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
 - Follow a connection and statement through seven paths in the [SQLite ownership walkthrough](examples/sqlite_resource/README.md).
+- [Trace SQLite ownership during a file scan](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) and reproduce two compile-time ownership diagnostics.
 - **Windows desktop apps**: Generate a standalone Win32 starter with `fairyc new my-tool --uid example.my-tool --template win32`, then build and verify a portable ZIP with `fairyc build --release` and `fairyc package --locked --json` (Windows x64 with MSVC and Windows SDK). See [Win32 desktop tooling](tools/win32_app/README.md), the [minimal Win32 GUI example](examples/win32_minimal/README.md), and [Win32 async job modules](modules/win32_jobs/README.md).
 
 ## Build Footprint

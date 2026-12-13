@@ -10,7 +10,7 @@ shared-memory files are skipped.
 ## Run a local build
 
 Install GCC, SQLite with JSON support, zlib, development headers for
-both libraries and Python 3. Put Fairy C v1.19.0 on PATH. From this example directory run
+both libraries and Python 3. Put the current Fairy C compiler on PATH. From this example directory run
 
 ```sh
 fairyc --version
@@ -93,3 +93,55 @@ parameters and copies the path before the next iteration. SQLite rolls
 back an uncommitted scan on close. The report marks database cleanup
 conditional because SQLite can refuse a close. A console error after
 commit does not undo the index.
+
+## Trace ownership during a real scan
+
+Run the [ownership demo](ownership_demo.py) from this directory with the
+same dependencies as the regular build. Set `FAIRYC` to an absolute compiler
+path if needed.
+
+```sh
+python3 ownership_demo.py
+```
+
+The demo builds a temporary copy in development and release modes. It creates
+its own databases, so you can run it beside an existing index. The sample
+includes an apostrophe in the path, a match split across reads, a repeated
+match on one line and an unterminated final line. Expect the stored row
+`("files/A's.txt", 3, 2)`.
+
+In [scan_directory](src/main.fy), `let sqlite::Statement stmt = db.prepare()?;`
+ties the statement to the database. The [Fairy wrapper](src/sqlite.fy)
+owns a single writer handle. The [C adapter](native/sqlite_adapter.c)
+groups four prepared SQLite statements in that writer. Two more statements
+compute totals on success.
+
+| Scan outcome | What happens before the connection closes |
+| --- | --- |
+| Success | Both totals queries finish, then the writer releases its four statements. |
+| Missing directory | The early return releases all four writer statements. |
+| Insert rejected by a trigger | The writer releases all four statements. The previous rows and file stamps survive. |
+| Incompatible table | The third prepare fails. C releases the first two statements before returning the error. |
+| Database path is a directory | SQLite returns an error with a handle. Fairy cleanup closes it without preparing a statement. |
+
+[Trace hooks](trace_sqlite.h) observe the adapter's calls to the real SQLite
+library only in the temporary build. Each numbered prepare must have one
+matching finalize. The demo also checks for outstanding statements before
+close and requires a successful close. The ordinary executable has no hooks.
+
+Two temporary source edits demonstrate compile-time diagnostics. The helper
+`close_db` takes a database by value, consuming it even with an empty body.
+
+```c
+let stmt = db.prepare()?;
+close_db(db);  // E1110 because stmt still depends on db
+```
+
+```c
+close_db(db);
+close_db(db);  // E1101 because the first call moved db
+```
+
+The demo checks the diagnostic code, the rejected argument and the related
+ownership locations. The compiler checks the Fairy lifetime contract.
+The traces show how the C implementation behaves on these five paths.
