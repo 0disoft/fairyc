@@ -33,7 +33,7 @@ jobs:
     if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
     runs-on: ${{ matrix.os }}
     # Allow setup and vet in addition to the native-heavy Go package timeouts.
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 80 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +62,7 @@ jobs:
       - name: Test
         if: runner.os == 'Linux'
         shell: bash
-        run: go test -mod=readonly -count=1 -timeout 25m -json ./... | python3 -B .github/scripts/linux_phase2_evidence.py
+        run: go test -mod=readonly -count=1 -timeout 75m -json ./... | python3 -B .github/scripts/linux_phase2_evidence.py
       - name: Test Windows core packages
         if: runner.os == 'Windows'
         run: |

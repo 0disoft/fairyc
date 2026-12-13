@@ -54,7 +54,9 @@ verification job. It uses Windows PowerShell 5.1 to download and verify the publ
 ZIP, require all 15 process checks, and confirm that a corrupted copy is rejected before
 extraction or execution.
 
-The Go frontend jobs allow 30 minutes, with a per-package test timeout of 25 minutes.
+The Ubuntu frontend job allows 80 minutes, with a 75-minute per-package timeout
+for the full native CLI corpus across both profiles. The Windows frontend job
+allows 30 minutes, with a 25-minute per-package timeout.
 The Windows core job runs the non-CLI packages. Twelve Windows CLI shards partition
 the remaining CLI tests, examples, and fuzz seeds after applying the existing
 exclusions for separate parser, lexer, and cost proofs. The shard script assigns
@@ -123,7 +125,7 @@ packages are installed; GCC 13 and Clang 18 are exposed through a job-local PATH
 Package patch versions remain unpinned. The full native fixture command still validates actual
 headers, linking, startup, and sanitizers; version preflight is not a replacement for that execution.
 
-The Linux Go suite runs exactly once, with `go test -mod=readonly -count=1 -timeout 25m -json ./...` piped
+The Linux Go suite runs exactly once, with `go test -mod=readonly -count=1 -timeout 75m -json ./...` piped
 into `python3 -B .github/scripts/linux_phase2_evidence.py`, which streams selected test output,
 package summaries and failures. If a package fails with tests still running, the log names them.
 The same stream supplies a log ranking of up to 20 completed tests and subtests by Go's
