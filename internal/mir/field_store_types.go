@@ -154,3 +154,9 @@ func fieldStoreOperandType(operand Operand, locals map[LocalID]hir.Type) hir.Typ
 		return hir.TypeInvalid
 	}
 }
+
+// LocalTypes recovers the same local types used by the verifier, including
+// forward copies across blocks. Callers must verify the program first.
+func LocalTypes(f *Function, functions map[hir.SymbolID]*Function, foreign map[hir.SymbolID]*ForeignFunction) (map[LocalID]hir.Type, error) {
+	return fieldStoreLocalTypesMode(f, functions, foreign, true)
+}

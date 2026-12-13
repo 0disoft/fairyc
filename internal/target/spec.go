@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// RISCV64NoneELF is an object-only LLVM experiment with RV64GC LP64D layout.
+const RISCV64NoneELF ID = "riscv64-none-elf"
+
 const (
 	// SchemaV0 is the current prototype target-description schema.
 	SchemaV0 = "fairyc.target-spec/v0"

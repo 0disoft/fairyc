@@ -20,7 +20,12 @@ func selectTarget(input semantic.PackageInput, id target.ID) (semantic.PackageIn
 		}
 		if spec.ID == "" {
 			var ok bool
-			spec, ok = target.Lookup(id)
+			if id == target.RISCV64NoneELF {
+				spec, ok = target.Lookup(target.RISCV64LinuxGNU)
+				spec.ID, spec.OperatingSystem, spec.Environment = id, "none", "elf"
+			} else {
+				spec, ok = target.Lookup(id)
+			}
 			if !ok {
 				return semantic.PackageInput{}, fmt.Errorf("unknown selection target %q", id)
 			}

@@ -24,7 +24,7 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 				children = append(children, p.whenV2())
 				continue
 			case p.at("asm") && p.peekText(2) == "{":
-				children = append(children, p.parseAssembly())
+				children = append(children, p.parseAssembly()...)
 				continue
 			case p.at("var") || p.atKind(lexer.Identifier) && p.peekText(1) == ":":
 				children = append(children, p.bindV2())
@@ -38,7 +38,7 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 			}
 		}
 		if p.v2 == nil && !p.isPreviousRevision() && p.at("asm") && p.peekText(1) == "{" && p.peekText(2) == "target" {
-			children = append(children, p.parseAssembly())
+			children = append(children, p.parseAssembly()...)
 			continue
 		}
 		switch p.currentText() {

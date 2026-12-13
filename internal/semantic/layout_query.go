@@ -62,7 +62,12 @@ func (a *analyzer) measure(module *moduleScope, e *ast.Expression) (uint64, bool
 	sym := module.structs[typeName]
 	fact, cached := a.layoutFacts[sym]
 	if sym == nil || !cached {
-		spec, ok := target.Lookup(target.ID(module.file.Module.TargetID))
+		id := target.ID(module.file.Module.TargetID)
+		// Both RV64 profiles use the LP64D data layout.
+		if id == target.RISCV64NoneELF {
+			id = target.RISCV64LinuxGNU
+		}
+		spec, ok := target.Lookup(id)
 		if !ok {
 			return 0, false
 		}

@@ -1,0 +1,199 @@
+package llvmbackend
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+func sign(t hir.Type) string {
+	if t == hir.TypeI32 || t == hir.TypeI64 {
+		return "s"
+	}
+	return "u"
+}
+func (b *builder) operation(o mir.Operation) {
+	switch o.Kind {
+	case mir.OperationArrayConstruct:
+		elem, n, ok := hir.FixedArrayParts(o.Type)
+		if !ok || uint64(len(o.Operands)) != n {
+			b.fail("unsupported array initializer")
+			return
+		}
+		for i, arg := range o.Operands {
+			addr := b.temp("getelementptr %s, ptr %%s%d, i64 0, i64 %d", b.typ(o.Type), o.DestinationLocal, i)
+			b.line("  store %s %s, ptr %s", b.typ(elem), b.value(arg), addr)
+		}
+		return
+	case mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength:
+		recv := o.Operands[0]
+		elem, n, ok := hir.FixedArrayParts(b.locals[recv.Local])
+		if !ok || recv.Kind != mir.OperandLocal {
+			b.fail("unsupported array receiver")
+			return
+		}
+		if o.Kind == mir.OperationArrayLength {
+			b.store(o.DestinationLocal, fmt.Sprint(n))
+			return
+		}
+		index := b.arrayIndex(o.Operands[1])
+		addr := b.temp("getelementptr %s, ptr %%s%d, i64 0, i64 %s", b.typ(b.locals[recv.Local]), recv.Local, index)
+		if o.Kind == mir.OperationArrayIndex {
+			b.store(o.DestinationLocal, b.temp("load %s, ptr %s", b.typ(elem), addr))
+		} else {
+			b.line("  store %s %s, ptr %s", b.typ(elem), b.value(o.Operands[2]), addr)
+		}
+		return
+	case mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision:
+		return // Guarded by the verified block terminator.
+	case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct, mir.OperationMemory, mir.OperationAssembly:
+	default:
+		b.fail("unsupported native operation %s", o.Kind)
+		return
+	}
+	var a [3]string
+	for i, arg := range o.Operands {
+		if i >= len(a) {
+			b.fail("too many operands")
+			return
+		}
+		a[i] = b.value(arg)
+	}
+	x, y := a[0], a[1]
+	var v string
+	switch o.Kind {
+	case mir.OperationAssign, mir.OperationInitialize:
+		v = x
+	case mir.OperationUnary:
+		t := b.typ(o.Type)
+		switch o.Operator {
+		case "-":
+			v = b.temp("sub %s 0, %s", t, x)
+		case "!", "~":
+			v = b.temp("xor %s %s, -1", t, x)
+		default:
+			b.fail("unsupported unary %s", o.Operator)
+		}
+	case mir.OperationBinary:
+		t, s := b.typ(o.OwnerType), sign(o.OwnerType)
+		op := map[string]string{"+": "add", "-": "sub", "*": "mul", "/": s + "div", "%": s + "rem", "&": "and", "|": "or", "^": "xor", "==": "icmp eq", "!=": "icmp ne", "<": "icmp " + s + "lt", "<=": "icmp " + s + "le", ">": "icmp " + s + "gt", ">=": "icmp " + s + "ge"}[o.Operator]
+		if op == "" {
+			b.fail("unsupported binary %s", o.Operator)
+			return
+		}
+		v = b.temp("%s %s %s, %s", op, t, x, y)
+	case mir.OperationStructConstruct:
+		fields := b.pairs[o.Type]
+		if len(fields) != 2 || len(o.Fields) != 2 {
+			b.fail("unsupported pair constructor")
+			return
+		}
+		if o.Fields[0] != fields[0].Name {
+			x, y = y, x
+		}
+		lo := b.temp("zext i32 %s to i64", x)
+		hi := b.temp("zext i32 %s to i64", y)
+		v = b.temp("or i64 %s, %s", lo, b.temp("shl i64 %s, 32", hi))
+	case mir.OperationFieldRead:
+		fields := b.pairs[o.OwnerType]
+		if len(fields) != 2 {
+			b.fail("unsupported field receiver")
+			return
+		}
+		if o.Field == fields[1].Name {
+			x = b.temp("lshr i64 %s, 32", x)
+		}
+		v = b.temp("trunc i64 %s to i32", x)
+	case mir.OperationMemory:
+		lane, n := hir.SIMDShape(o.OwnerType)
+		if n == 0 {
+			b.fail("unsupported intrinsic %s", o.Operator)
+			return
+		}
+		vec, elem := b.typ(o.OwnerType), b.typ(lane)
+		switch o.Operator {
+		case "simd::splat":
+			first := b.temp("insertelement %s poison, %s %s, i32 0", vec, elem, x)
+			v = b.temp("shufflevector %s %s, %s poison, <%d x i32> zeroinitializer", vec, first, vec, n)
+		case "simd::extract":
+			valid := b.temp("icmp ult i64 %s, %d", y, n)
+			lane := b.temp("extractelement %s %s, i64 %s", vec, x, y)
+			v = b.temp("select i1 %s, %s %s, %s 0", valid, elem, lane, elem)
+		case "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
+			v = b.temp("%s %s %s, %s", o.Operator[6:], vec, x, y)
+		default:
+			b.fail("unsupported vector operation %s", o.Operator)
+		}
+	case mir.OperationAssembly:
+		v = b.assembly(o, x, y)
+		if o.Type == hir.TypeVoid {
+			return
+		}
+	}
+	if v == "" {
+		b.fail("invalid operation %s", o.Kind)
+		return
+	}
+	b.store(o.DestinationLocal, v)
+}
+
+func (b *builder) assembly(o mir.Operation, x, y string) string {
+	rv := b.Target == target.RISCV64LinuxGNU || b.Target == target.RISCV64NoneELF
+	if rv != (o.Field == "riscv64") {
+		b.fail("asm target %s does not match %s", o.Field, b.Target)
+		return ""
+	}
+	var constraints, args []string
+	op, t := o.Operator, b.typ(o.Type)
+	switch hir.AssemblyFormOf(op) {
+	case hir.AssemblyNoOperands, hir.AssemblyFence:
+	case hir.AssemblyUnary:
+		op += " $0"
+		constraints = []string{"=r", "0"}
+		args = []string{t + " " + x}
+	case hir.AssemblyMove:
+		op += " $1, $0"
+		constraints = []string{"=r", "r"}
+		args = []string{t + " " + x}
+	case hir.AssemblyBinary:
+		constraints = []string{"=r", "r", "0"}
+		args = []string{t + " " + x, t + " " + y}
+		if rv {
+			if t == "i32" && (op == "add" || op == "sub") {
+				op += "w"
+			}
+			op += " $0, $0, $1"
+		} else {
+			op += " $1, $0"
+		}
+	default:
+		b.fail("unsupported native assembly %s", op)
+		return ""
+	}
+	for _, reg := range o.Fields {
+		if reg == "cc" {
+			reg = "flags"
+		}
+		constraints = append(constraints, "~{"+reg+"}")
+	}
+	if o.Variant == "barrier" {
+		constraints = append(constraints, "~{memory}")
+	}
+	call := "call " + t + " asm sideeffect \"" + op + "\", \"" + strings.Join(constraints, ",") + "\"(" + strings.Join(args, ", ") + ")"
+	if t == "void" {
+		b.line("  %s", call)
+		return ""
+	}
+	return b.temp("%s", call)
+}
+
+func (b *builder) arrayIndex(o mir.Operand) string {
+	if o.Kind != mir.OperandUSize && (o.Kind != mir.OperandLocal || b.locals[o.Local] != hir.TypeUSize) {
+		b.fail("expected usize index")
+		return ""
+	}
+	return b.value(o)
+}

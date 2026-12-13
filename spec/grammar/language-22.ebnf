@@ -1,4 +1,4 @@
-(* Fairy C 2.3 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.4 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;
@@ -39,7 +39,7 @@ prefix = ("view" | "edit" | "move" | "try") expression ;
 specialization = path "@" type_arguments ;
 record = path type_arguments? "{" (initializer ("," initializer)* ","?)? "}" ;
 initializer = IDENT ":" expression ;
-assembly = "asm" IDENT "{" string_literal END (asm_clause END)* "}" ;
+assembly = "asm" IDENT "{" (string_literal END)+ (asm_clause END)* "}" ;
 asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;
 (* Contextual forms of attributes and calls. See docs/language/0013-hardware.md. *)
 cpu_attribute = "@" "cpu" "(" ("avx2" | "rvv") ")" ;

@@ -1,0 +1,285 @@
+package cdriver
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"debug/elf"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/llvmbackend"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+// LLVMOptions selects the direct IR driver. CacheDir is an optional
+// user-private object store, separate from the workspace's C build cache.
+type LLVMOptions struct {
+	Release, HostCPU bool
+	CacheDir         string
+}
+type LLVMResult struct {
+	Image            []byte
+	Compiled, Reused int
+	Functions        []FunctionInfo
+}
+type FunctionInfo struct {
+	Inlined                             []string
+	Name, Source, Symbol                string
+	CodeBytes                           uint64
+	StackBytes                          *int
+	LocalSlots, Blocks, CheckedBranches int
+	VectorInstructions                  []string
+}
+
+func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOptions) (LLVMResult, error) {
+	var r LLVMResult
+	bare := m.Target == target.RISCV64NoneELF
+	rv := m.Target == target.RISCV64LinuxGNU || bare
+	if runtime.GOOS != "linux" || (!rv && (runtime.GOARCH != "amd64" || m.Target != target.X8664LinuxGNU)) || rv && opt.HostCPU {
+		return r, fmt.Errorf("unsupported LLVM host/target combination")
+	}
+	cc, err := exec.LookPath("clang")
+	if err != nil {
+		return r, err
+	}
+	dir, err := os.MkdirTemp("", "fairyc-llvm-*")
+	if err != nil {
+		return r, err
+	}
+	defer os.RemoveAll(dir)
+	flags := []string{"--target=" + string(m.Target), "-x", "ir", "-Wno-override-module"}
+	if opt.Release {
+		flags = append(flags, "-O3")
+	} else {
+		flags = append(flags, "-O0")
+	}
+	if rv {
+		flags = append(flags, "-march=rv64gc", "-mabi=lp64d")
+	} else if opt.HostCPU {
+		flags = append(flags, "-march=native")
+	} else {
+		flags = append(flags, "-march=x86-64")
+	}
+	compile := func(ir, path string, extra ...string) error {
+		src := filepath.Join(dir, "unit.ll")
+		if err := os.WriteFile(src, []byte(ir), 0600); err != nil {
+			return err
+		}
+		argv := append(append([]string{}, flags...), extra...)
+		_, err := runBoundedContext(ctx, commandTimeout, cc, append(argv, src, "-o", path)...)
+		return err
+	}
+	obj := filepath.Join(dir, "unit.o")
+	if mode == "--asm" || mode == "inspect" {
+		ir := m.IR(m.Units)
+		asm := filepath.Join(dir, "unit.s")
+		if err := compile(ir, asm, "-S"); err != nil {
+			return r, err
+		}
+		r.Image, err = readArtifact(asm)
+		if err != nil || mode == "--asm" {
+			return r, err
+		}
+		if err := compile(ir, obj, "-c", "-fstack-usage", "-fsave-optimization-record", "-foptimization-record-passes=inline"); err != nil {
+			return r, err
+		}
+		r.Functions, err = inspectLLVM(m, obj, string(r.Image))
+		return r, err
+	}
+	if mode != "build" {
+		return r, fmt.Errorf("unknown LLVM action %s", mode)
+	}
+	if bare {
+		if opt.CacheDir != "" {
+			return r, fmt.Errorf("freestanding object build requires whole-module compilation")
+		}
+		if err := compile(m.IR(m.Units), obj, "-c", "-ffreestanding"); err != nil {
+			return r, err
+		}
+		r.Image, err = readArtifact(obj)
+		if err != nil {
+			return r, err
+		}
+		f, err := elf.NewFile(bytes.NewReader(r.Image))
+		if err != nil {
+			return r, err
+		}
+		defer f.Close()
+		if f.Machine != elf.EM_RISCV || f.Type != elf.ET_REL || f.Class != elf.ELFCLASS64 {
+			return r, fmt.Errorf("invalid RV64 relocatable object")
+		}
+		symbols, err := f.Symbols()
+		if err != nil {
+			return r, err
+		}
+		for _, sym := range symbols {
+			if sym.Section == elf.SHN_UNDEF && sym.Name != "" {
+				return r, fmt.Errorf("freestanding object requires external symbol %s", sym.Name)
+			}
+		}
+		r.Compiled = len(m.Units)
+		return r, nil
+	}
+	var objects []string
+	if opt.CacheDir == "" {
+		if err := compile(m.IR(m.Units), obj, "-c"); err != nil {
+			return r, err
+		}
+		objects = append(objects, obj)
+		r.Compiled = len(m.Units)
+	} else {
+		if opt.HostCPU {
+			return r, fmt.Errorf("function caching requires a baseline CPU")
+		}
+		version, err := runBoundedContext(ctx, commandTimeout, cc, "--version")
+		if err != nil {
+			return r, err
+		}
+		if err := os.MkdirAll(opt.CacheDir, 0700); err != nil {
+			return r, err
+		}
+		for i, u := range m.Units {
+			if err := ctx.Err(); err != nil {
+				return r, err
+			}
+			ir := m.IR([]llvmbackend.Unit{u})
+			key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+version+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
+			cache := filepath.Join(opt.CacheDir, key)
+			path := filepath.Join(dir, fmt.Sprintf("%d.o", i))
+			objects = append(objects, path)
+			if data, err := readArtifact(cache); err == nil && len(data) > sha256.Size {
+				payload := data[sha256.Size:]
+				sum := sha256.Sum256(payload)
+				if bytes.Equal(data[:sha256.Size], sum[:]) {
+					if err := os.WriteFile(path, payload, 0600); err != nil {
+						return r, err
+					}
+					r.Reused++
+					continue
+				}
+			}
+			if err := compile(ir, path, "-c"); err != nil {
+				return r, err
+			}
+			r.Compiled++
+			data, err := readArtifact(path)
+			if err != nil {
+				return r, err
+			}
+			if err := saveLLVMObject(cache, data); err != nil {
+				return r, err
+			}
+		}
+	}
+	link := cc
+	exe := filepath.Join(dir, "program")
+	if rv {
+		link = "riscv64-linux-gnu-gcc"
+		objects = append(objects, "-static", "-march=rv64gc", "-mabi=lp64d")
+	}
+	if _, err := runBoundedContext(ctx, commandTimeout, link, append(objects, "-o", exe)...); err != nil {
+		return r, err
+	}
+	r.Image, err = readArtifact(exe)
+	if err == nil && rv {
+		err = verifyRV64(r.Image)
+	}
+	return r, err
+}
+func saveLLVMObject(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".llvm-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	sum := sha256.Sum256(data)
+	if _, err = f.Write(sum[:]); err == nil {
+		_, err = f.Write(data)
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+func inspectLLVM(m llvmbackend.Module, obj, asm string) ([]FunctionInfo, error) {
+	file, err := elf.Open(obj)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	symbols, err := file.Symbols()
+	if err != nil {
+		return nil, err
+	}
+	sizes := map[string]uint64{}
+	for _, s := range symbols {
+		if elf.ST_TYPE(s.Info) == elf.STT_FUNC {
+			sizes[s.Name] = s.Size
+		}
+	}
+	stack := map[string]*int{}
+	data, _ := os.ReadFile(strings.TrimSuffix(obj, ".o") + ".su")
+	for _, line := range strings.Split(string(data), "\n") {
+		parts := strings.Split(line, "\t")
+		if len(parts) < 2 {
+			continue
+		}
+		var n int
+		if _, err := fmt.Sscan(parts[1], &n); err == nil {
+			stack[parts[0][strings.LastIndex(parts[0], ":")+1:]] = &n
+		}
+	}
+	vectors := map[string][]string{}
+	current := ""
+	for _, line := range strings.Split(asm, "\n") {
+		if name, _, ok := strings.Cut(line, ":"); ok && sizes[name] > 0 {
+			current = name
+			continue
+		}
+		line, _, _ = strings.Cut(line, "#")
+		fields := strings.Fields(line)
+		if len(fields) > 1 && current != "" && (strings.Contains(line, "%xmm") || strings.Contains(line, "%ymm") || strings.Contains(line, "%zmm") || m.Target == target.RISCV64LinuxGNU && strings.HasPrefix(fields[0], "v")) {
+			vectors[current] = append(vectors[current], fields[0])
+		}
+	}
+	inline := map[string][]string{}
+	names := map[string]string{}
+	for _, u := range m.Units {
+		names[u.Symbol] = u.Name
+	}
+	// Only consume positive, named inline remarks from this compilation.
+	remarks, _ := os.ReadFile(strings.TrimSuffix(obj, ".o") + ".opt.yaml")
+	for _, record := range strings.Split(string(remarks), "--- ") {
+		if !strings.HasPrefix(record, "!Passed") {
+			continue
+		}
+		var event, caller, callee string
+		for _, line := range strings.Split(record, "\n") {
+			key, v, _ := strings.Cut(strings.TrimSpace(line), ":")
+			switch key {
+			case "Name":
+				event = strings.TrimSpace(v)
+			case "Function":
+				caller = strings.TrimSpace(v)
+			case "- Callee":
+				callee = strings.TrimSpace(v)
+			}
+		}
+		if event == "Inlined" && names[callee] != "" {
+			inline[caller] = append(inline[caller], names[callee])
+		}
+	}
+	var result []FunctionInfo
+	for _, u := range m.Units {
+		result = append(result, FunctionInfo{Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
+	}
+	return result, nil
+}

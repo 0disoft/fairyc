@@ -10,6 +10,7 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0011-memory-and-rv64.md`
   - `docs/language/0012-compile-time.md`
   - `docs/language/0013-hardware.md`
+  - `docs/language/0014-native.md`
   - `spec/cli/layout-v1.schema.json`
 
 - **Product scope**

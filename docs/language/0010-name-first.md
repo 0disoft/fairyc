@@ -1,4 +1,4 @@
-# Fairy C 2.3 development surface
+# Fairy C 2.4 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 This opt-in generation uses the existing typed HIR, resource flow, MIR verifier and C11
@@ -6,6 +6,8 @@ backend. The default console template, bundled SDK sources and standalone candid
 remain on language 21. Do not point the candidate at a language 22 project.
 
 See [hardware parallelism](0013-hardware.md) for vectors, CPU dispatch and atomic operations.
+
+See [native generation](0014-native.md) for LLVM builds, code inspection and RV64 assembly.
 
 ## Try the compiler
 

@@ -11,7 +11,7 @@ import (
 )
 
 func (e *analysisBuilder) inspectAssembly(index int, op mir.Operation) error {
-	if e.targetSpec.ID != target.X8664LinuxGNU {
+	if !(e.targetSpec.ID == target.X8664LinuxGNU && op.Field == "x86_64" || e.targetSpec.ID == target.RISCV64LinuxGNU && op.Field == "riscv64") {
 		return CapabilityError{Function: e.functions[index].Name, Feature: "x86_64 Linux inline assembly"}
 	}
 	var types []hir.Type
@@ -64,7 +64,14 @@ func emitAssembly(out *strings.Builder, op mir.Operation) error {
 		if form == hir.AssemblyUnary {
 			template += " %0"
 		} else {
-			template += " %1, %0"
+			if op.Field == "riscv64" {
+				if (op.Type == hir.TypeI32 || op.Type == hir.TypeU32) && (template == "add" || template == "sub") {
+					template += "w"
+				}
+				template += " %0, %0, %1"
+			} else {
+				template += " %1, %0"
+			}
 		}
 	default:
 		return fmt.Errorf("unknown assembly opcode")

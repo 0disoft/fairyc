@@ -528,7 +528,7 @@ func (p *parser) whenV2() NodeID {
 	}
 	value := p.currentText()
 	switch key + "." + value {
-	case "has.sse2", "has.neon", "has.rv64gc", "arch.x86_64", "arch.aarch64", "arch.riscv64", "os.linux", "os.windows", "os.darwin", "env.gnu", "env.msvc", "env.apple":
+	case "has.sse2", "has.neon", "has.rv64gc", "arch.x86_64", "arch.aarch64", "arch.riscv64", "os.none", "env.elf", "os.linux", "os.windows", "os.darwin", "env.gnu", "env.msvc", "env.apple":
 	default:
 		p.rejectV2()
 	}

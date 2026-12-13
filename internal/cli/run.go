@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
@@ -18,6 +19,7 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 const (
@@ -170,6 +172,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 			return writeHelp(stdout, stderr)
 		}
 		return runLayout(args[1:], sourceRoot, stdout, stderr)
+	}
+	if args[0] == "emit" || args[0] == "inspect" || args[0] == "build" && (slices.Contains(args, "--backend") || slices.Contains(args, "--cpu") || slices.Contains(args, string(target.RISCV64NoneELF))) {
+		return runCodegen(ctx, args, sourceRoot, stdout, stderr)
 	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {

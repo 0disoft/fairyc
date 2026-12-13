@@ -38,6 +38,20 @@ func AssemblyFormOf(op string) AssemblyForm {
 // ValidAssembly accepts one canonical instruction. Operand order is source first,
 // then the old destination for read-modify-write instructions.
 func ValidAssembly(target, op, memory string, clobbers []string, result Type, inputs []Type) bool {
+	if target == "riscv64" {
+		if len(clobbers) != 0 || memory != "none" && memory != "barrier" {
+			return false
+		}
+		if op == "nop" {
+			return result == TypeVoid && len(inputs) == 0
+		}
+		switch op {
+		case "add", "sub", "xor", "or", "and":
+		default:
+			return false
+		}
+		return len(inputs) == 2 && inputs[0] == result && inputs[1] == result && (result == TypeI32 || result == TypeU32 || result == TypeI64 || result == TypeUSize)
+	}
 	if target != "x86_64" || len(clobbers) > 10 {
 		return false
 	}
