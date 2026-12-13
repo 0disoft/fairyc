@@ -122,3 +122,11 @@ func TestStableNewRejectsExistingTargetWithoutChangingIt(t *testing.T) {
 		t.Fatalf("existing target changed: contents %q, error %v", contents, err)
 	}
 }
+
+func TestStableNewCanceledPublication(t *testing.T) {
+	parent := t.TempDir()
+	requireCanceledPublication(t, parent, []string{"new", "hello-fairy", "--uid", "example.hello-fairy"})
+	if _, err := os.Lstat(filepath.Join(parent, "hello-fairy")); !os.IsNotExist(err) {
+		t.Fatalf("canceled creation left a project: %v", err)
+	}
+}

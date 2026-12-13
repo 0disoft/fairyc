@@ -10,12 +10,12 @@ import (
 	"github.com/0disoft/fairyc/internal/projectscaffold"
 )
 
-func runStableNew(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runStableNew(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	spec, err := parseNewSpec(arguments)
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	if err := projectscaffold.CreateWithOptions(sourceRoot, spec, projectscaffold.CreateOptions{Context: ctx}); err != nil {
 		if _, writeErr := fmt.Fprintf(stderr, "fairyc: project creation failed: %s\n", err); writeErr != nil {

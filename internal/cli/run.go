@@ -46,7 +46,7 @@ func RunWithInput(args []string, sourceRoot string, stdin io.Reader, stdout, std
 	return RunWithContext(context.Background(), args, sourceRoot, stdin, stdout, stderr)
 }
 
-// RunWithContext supplies caller cancellation to stable native builds.
+// RunWithContext supplies caller cancellation to native builds, Atlas edits, package transfers and project creation.
 func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if stdin == nil || stdout == nil || stderr == nil {
 		return ExitInternalFailure
@@ -103,7 +103,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runStableNew(args[1:], sourceRoot, stdout, stderr)
+		return runStableNew(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "explain" {
 		if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
