@@ -33,8 +33,9 @@ func TestNativeDeadlineTerminatesToolTreeAndKeepsOutput(t *testing.T) {
 phase=probe
 for arg in "$@"; do
     case "$arg" in
-        -c) phase=compile; break ;;
-        -o) phase=link ;;
+        part_0.c|unit.c|*/unit.c) phase=compile; break ;;
+        -c) phase=other; continue ;;
+        -o) if [ "$phase" != other ]; then phase=link; fi ;;
     esac
 done
 if [ "$phase" = "$FAIRYC_TEST_NATIVE_STAGE" ]; then
@@ -50,23 +51,31 @@ exec "$FAIRYC_TEST_NATIVE_GCC" "$@"
 	}
 	t.Setenv("FAIRYC_TEST_NATIVE_GCC", gcc)
 	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Run("compile deadline", func(t *testing.T) {
-		proveLinuxNativeInterrupted(t, root, previous, "compile", "1", "10", false)
-	})
-	t.Run("link deadline", func(t *testing.T) {
-		proveLinuxNativeInterrupted(t, root, previous, "link", "10", "1", false)
-	})
-	t.Run("caller cancellation", func(t *testing.T) {
-		proveLinuxNativeInterrupted(t, root, previous, "compile", "10", "10", true)
-	})
+	prepareNativeProfile(t, root)
+	for _, locked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("locked=%t", locked), func(t *testing.T) {
+			t.Run("compile deadline", func(t *testing.T) {
+				proveLinuxNativeInterrupted(t, root, previous, locked, "compile", "1", "10", false)
+			})
+			t.Run("link deadline", func(t *testing.T) {
+				proveLinuxNativeInterrupted(t, root, previous, locked, "link", "10", "1", false)
+			})
+			t.Run("caller cancellation", func(t *testing.T) {
+				proveLinuxNativeInterrupted(t, root, previous, locked, "compile", "10", "10", true)
+			})
+		})
+	}
 }
 
-func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, stage, compileLimit, linkLimit string, cancelCaller bool) {
+func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, locked bool, stage, compileLimit, linkLimit string, cancelCaller bool) {
 	t.Helper()
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	t.Setenv("FAIRYC_TEST_NATIVE_STAGE", stage)
 	t.Setenv("FAIRYC_TEST_NATIVE_CHILD", pidFile)
-	args := []string{"build", "--locked", "--json", "--timings", clihelp.CompileTimeoutFlag, compileLimit, clihelp.LinkTimeoutFlag, linkLimit}
+	args := []string{"build", "--timings", clihelp.CompileTimeoutFlag, compileLimit, clihelp.LinkTimeoutFlag, linkLimit}
+	if locked {
+		args = append(args, "--locked", "--json")
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	var out, diag strings.Builder
@@ -115,6 +124,12 @@ func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, sta
 	unit := "unit.c"
 	if stage == "link" {
 		unit = "executable"
+	}
+	if locked {
+		unit = "part_0.c"
+		if stage == "link" {
+			unit = "partitions"
+		}
 	}
 	if code != ExitBuildFailure || out.Len() != 0 || !strings.Contains(diag.String(), stage+" "+unit) ||
 		!strings.Contains(diag.String(), want) || !bytes.Equal(readNativeTestArtifact(t, root, "build/app"), previous) {

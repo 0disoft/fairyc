@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -18,6 +20,10 @@ func TestStableBuildTimingsStream(t *testing.T) {
 	code, plainOut, diag := runForTest(args, root)
 	if code != ExitSuccess || diag != "" {
 		t.Fatalf("build: %d %s", code, diag)
+	}
+	// Exercise the tool timings on a real relink, even with a warm final cache.
+	if err := os.Remove(filepath.Join(root, "build", "app")); err != nil {
+		t.Fatal(err)
 	}
 	code, timedOut, diag := runForTest(append(args, "--timings"), root)
 	var report nativeBuildTimingsReport
