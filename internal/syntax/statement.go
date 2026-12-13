@@ -18,7 +18,23 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 	p.expect("{")
 	children := make([]NodeID, 0, 8)
 	for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
-		if !p.isPreviousRevision() && p.at("asm") && p.peekText(1) == "{" && p.peekText(2) == "target" {
+		if p.v2 != nil {
+			switch {
+			case p.at("asm") && p.peekText(2) == "{":
+				children = append(children, p.parseAssembly())
+				continue
+			case p.at("var") || p.atKind(lexer.Identifier) && p.peekText(1) == ":":
+				children = append(children, p.bindV2())
+				continue
+			case p.at("return"), p.at("fail"):
+				children = append(children, p.returnV2())
+				continue
+			case p.at("for"):
+				children = append(children, p.forV2())
+				continue
+			}
+		}
+		if p.v2 == nil && !p.isPreviousRevision() && p.at("asm") && p.peekText(1) == "{" && p.peekText(2) == "target" {
 			children = append(children, p.parseAssembly())
 			continue
 		}
@@ -72,7 +88,7 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 				children = append(children, p.addNode(KindAssignment, statementStart, []NodeID{expression, right}, operator, ""))
 				continue
 			}
-			if p.match(";") {
+			if p.v2 != nil && p.boundary() && !(allowTail && p.at("}")) || p.v2 == nil && p.match(";") {
 				children = append(children, p.addNode(KindExprStmt, statementStart, []NodeID{expression}, "", ""))
 				continue
 			}
@@ -291,6 +307,9 @@ func (p *parser) matchAssignmentOperator() string {
 }
 
 func (p *parser) parseControlExpression() NodeID {
+	if p.v2 != nil {
+		return p.parseExpression(0, false)
+	}
 	if !p.acceptsPreviousRevision() {
 		p.expect("(")
 		condition := p.parseExpression(0, true)

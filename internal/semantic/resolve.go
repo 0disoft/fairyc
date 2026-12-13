@@ -599,7 +599,11 @@ func (a *analyzer) resolveBinding(module *moduleScope, scope *lexicalScope, bind
 	if a.rejectSourceLocationName(module.file.Path, binding.Name, binding.NameSpan) {
 		return
 	}
-	if previous, found := scope.names[binding.Name]; found {
+	previous := scope.names[binding.Name]
+	if module.file.Module.V2 && !strings.HasPrefix(binding.Name, "\x00") {
+		previous = lookupLexical(scope, binding.Name)
+	}
+	if previous != nil {
 		a.addDiagnostic("E0102", span(module.file.Path, binding.NameSpan), RelatedSpan{
 			Role: "previous-declaration",
 			Span: span(previous.source, previous.declaration),

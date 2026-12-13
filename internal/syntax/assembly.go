@@ -2,16 +2,21 @@ package syntax
 
 import "github.com/0disoft/fairyc/internal/lexer"
 
-// Only the statement prefix "asm { target" is contextual. Existing calls
-// and record constructors named asm keep their ordinary grammar.
+// Language 22 puts the target before the block and omits the register marker.
 func (p *parser) parseAssembly() NodeID {
 	start := p.currentFullIndex()
 	p.advance()
-	p.expect("{")
-	p.expect("target")
+	if p.v2 == nil {
+		p.expect("{")
+		p.expect("target")
+	}
 	target, _ := p.parseNameWithSpan()
-	p.expect(";")
-	p.expect("instruction")
+	if p.v2 == nil {
+		p.expect(";")
+		p.expect("instruction")
+	} else {
+		p.expect("{")
+	}
 	instruction := ""
 	if p.atKind(lexer.String) && len(p.currentText()) >= 2 {
 		text := p.currentText()
@@ -20,7 +25,11 @@ func (p *parser) parseAssembly() NodeID {
 	} else {
 		p.unexpected()
 	}
-	p.expect(";")
+	if p.v2 != nil {
+		p.expectStatementTerminator()
+	} else {
+		p.expect(";")
+	}
 	var clauses []NodeID
 	for !p.at("}") && !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
 		at := p.currentFullIndex()
@@ -28,7 +37,9 @@ func (p *parser) parseAssembly() NodeID {
 		switch kind {
 		case "in", "inout", "out":
 			p.advance()
-			p.expect("reg")
+			if p.v2 == nil {
+				p.expect("reg")
+			}
 		case "memory", "clobber":
 			p.advance()
 		default:
@@ -36,7 +47,11 @@ func (p *parser) parseAssembly() NodeID {
 			continue
 		}
 		name, span := p.parseNameWithSpan()
-		p.expect(";")
+		if p.v2 != nil {
+			p.expectStatementTerminator()
+		} else {
+			p.expect(";")
+		}
 		clauses = append(clauses, p.addNamedNode(KindAsmClause, at, nil, kind, name, span))
 	}
 	p.expect("}")

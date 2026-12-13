@@ -120,6 +120,7 @@ type Node struct {
 
 // Tree preserves every lexer token and indexes parsed structure over the same source snapshot.
 type Tree struct {
+	V2          bool
 	Source      []byte
 	Tokens      []lexer.Token
 	Nodes       []Node

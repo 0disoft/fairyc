@@ -17,6 +17,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagegraph"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
+	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -214,6 +215,9 @@ func validate(document Document, historical bool) error {
 		}
 	}
 	schema, language := SchemaVersion, sdkstdlib.LanguageRevision
+	if document.Language == source.LanguageV2 {
+		language = source.LanguageV2
+	}
 	if historical {
 		schema, language = "fairyc.lock/v1", "fairyc-language/20"
 		if document.Native != nil {

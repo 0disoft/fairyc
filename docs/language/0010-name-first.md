@@ -1,0 +1,83 @@
+# Fairy C 2.0 development surface
+
+The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
+This opt-in generation uses the existing typed HIR, resource flow, MIR verifier and C11
+backend. The default console template, bundled SDK sources and standalone candidate
+remain on language 21. Do not point the candidate at a language 22 project.
+
+## Try the compiler
+
+Run with an Ubuntu AMD64 development build of the Go CLI.
+
+```sh
+fairyc new hello --uid example.hello --template v2
+cd hello
+fairyc prepare --all
+fairyc check --locked
+fairyc fmt --check --workspace
+fairyc test --native --locked
+fairyc run --locked
+```
+
+The [example](../../examples/name_first/src/main.fy) exercises both branches
+of a fallible call, resource transfer and borrowed array iteration.
+Its [tests](../../examples/name_first/tests/main.fy) import the root by its path.
+
+## Contract
+
+- Use `language = "fairyc-language/22"` in each local package manifest.
+  The source root determines module paths. Production and test files in a package
+  must agree on their generation. The lock language and workspace cache inputs
+  distinguish the generations. Public interface serialization and runtime ABI
+  are shared for equivalent declarations.
+- A complete statement ends at a newline, a closing brace or EOF. A line may
+  continue after a binary operator. Semicolons and explicit module declarations
+  are rejected. Imports precede declarations. The last segment is the default
+  alias. The compiler reserves mem, mmio, cpu, simd and atomic as import aliases.
+- Declare immutable locals with `x := value` or `x: T = value`. Use `var`
+  for mutable storage. A local cannot shadow a visible local. Untyped module
+  constants currently default to i32. Omitting a function result means void. The root main.fy entry main() supplies exit status zero for fallthrough and bare returns.
+- A half-open range captures both usize bounds once in left-to-right order.
+  Collection loops currently require a named indexable array or view and copy
+  the indexed element. `for condition` and `for` lower to ordinary loops.
+- `view T` and `edit T` are checked borrows. Use `from parameter` to
+  specify a returned borrow's source. Write `move name` for a consuming use
+  of a named resource. Only resources can declare a `drop` block. Its receiver
+  is `self`. Pointer types are `*T` and `*const T`. Raw access and assembly
+  retain their existing unsafe, target and native execution requirements.
+- In a function returning `T fails E`, `return value` and `fail error`
+  construct the corresponding Result variants. Prefix `try` propagates an error.
+  A binding initializer can handle it with `catch err { return err }` when
+  that return is valid in the enclosing function. The operation evaluates once.
+- Existing semantic admission still applies. The preview does not cover all
+  Stage 0 features, especially state declarations, closures, payload enums,
+  generic aggregates and all FFI forms. Prefix a foreign declaration with
+  `extern C` and retain explicit ownership attributes.
+
+## Migrate a standalone project
+
+```sh
+fairyc migrate --from 1 --to 2 --check
+fairyc migrate --from 1 --to 2 --write
+fairyc prepare --all
+fairyc test --native --locked
+```
+
+The check returns 1 when edits are ready. It makes no workspace changes.
+The converter accepts standalone language 21 projects using src/ and optional
+tests/ without package dependencies. It rejects unsupported conversions, including
+foreign declarations, generic functions, for loops, propagation and cases needing
+new move markers. It compares parsed structures, checks the staged workspace
+and lists its tests before publishing. It does not run the program.
+The write command saves originals in `.fairyc-v1-backup/` and regenerates
+the source lock. Keep this directory until the converted project is verified.
+To roll back, preserve later edits separately, restore the backup contents to
+the package root and remove the generated fairy.lock if the backup has none.
+A pre-existing backup blocks another write.
+
+## Target descriptions
+
+`fairyc experimental target-spec riscv64-linux-gnu` describes the planned
+little-endian RV64GC Linux LP64D target with eight-byte pointers, 16-byte call
+alignment and no red zone. It has no native support entry. Cross-compilation,
+ABI classification, emulation and hardware execution are outside this preview.

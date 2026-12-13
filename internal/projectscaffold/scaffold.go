@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/0disoft/fairyc/internal/projectmanifest"
+	"github.com/0disoft/fairyc/internal/source"
 )
 
 const (
@@ -83,7 +84,7 @@ func Validate(spec Spec) error {
 	if !projectmanifest.ValidPackageUID(spec.UID) {
 		return &Error{Reason: ReasonInvalidUID}
 	}
-	if spec.Template != "" && spec.Template != "console" && spec.Template != "win32" {
+	if spec.Template != "" && spec.Template != "v2" && spec.Template != "console" && spec.Template != "win32" {
 		return &Error{Reason: ReasonInvalidTemplate}
 	}
 	if spec.Template == "win32" && (len(spec.Name) > 127 || len(spec.UID) > 255) {
@@ -101,8 +102,18 @@ var scaffoldFiles = []scaffoldFile{
 	{path: ".gitignore", content: func(Spec) []byte { return []byte("/build/\n") }},
 	{path: "README.md", content: readmeBytes},
 	{path: projectmanifest.FileName, content: manifestBytes},
-	{path: "src/main.fy", content: func(Spec) []byte { return []byte(mainSource) }},
-	{path: "tests/main.fy", content: func(Spec) []byte { return []byte(testSource) }},
+	{path: "src/main.fy", content: func(s Spec) []byte {
+		if s.Template == "v2" {
+			return []byte(mainV2)
+		}
+		return []byte(mainSource)
+	}},
+	{path: "tests/main.fy", content: func(s Spec) []byte {
+		if s.Template == "v2" {
+			return []byte(testV2)
+		}
+		return []byte(testSource)
+	}},
 }
 
 const mainSource = `module main;
@@ -126,7 +137,26 @@ fn void answer_is_77() {
 }
 `
 
+const mainV2 = `export answer() -> i32 {
+    return 77
+}
+
+main() -> i32 {
+    return answer() - 77
+}
+`
+const testV2 = `use main as app
+
+@test
+answer_is_77() {
+    assert(app.answer() == 77)
+}
+`
+
 func readmeBytes(spec Spec) []byte {
+	if spec.Template == "v2" {
+		return []byte("# " + spec.Name + "\n\nFairy C 2.0 development project. Run `fairyc prepare --all`, `fairyc check --locked`, `fairyc test --native --locked` and `fairyc run --locked`.\n")
+	}
 	return []byte(fmt.Sprintf(`# %s
 
 A Fairy C starter package.
@@ -223,6 +253,10 @@ func Create(parentPath string, spec Spec) error {
 }
 
 func manifestBytes(spec Spec) []byte {
+	language := DefaultLanguage
+	if spec.Template == "v2" {
+		language = source.LanguageV2
+	}
 	return []byte(fmt.Sprintf(`schema = %q
 
 [package]
@@ -231,7 +265,7 @@ name = %q
 version = %q
 language = %q
 source = "src"
-`, projectmanifest.SchemaVersion, spec.UID, spec.Name, DefaultVersion, DefaultLanguage))
+`, projectmanifest.SchemaVersion, spec.UID, spec.Name, DefaultVersion, language))
 }
 
 func writeExclusive(root *os.Root, name string, content []byte) error {

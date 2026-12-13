@@ -44,5 +44,9 @@ func versionText(info *debug.BuildInfo) string {
 			}
 		}
 	}
-	return fmt.Sprintf("Fairy C Stage 0\ncompiler: %s\nsdk: %s %s\nlanguage: %s\nruntime: %s\nrevision: %s\nmodified: %s\n", compiler, sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI, revision, modified)
+	product := releaseidentity.Version
+	if product == "development" {
+		product = "2.0.0-dev"
+	}
+	return fmt.Sprintf("Fairy C Stage 0\nproduct: %s\ncompiler: %s\nsdk: %s %s\nlanguage: %s\nname-first preview: fairyc-language/22\nruntime: %s\nrevision: %s\nmodified: %s\n", product, compiler, sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.RuntimeABI, revision, modified)
 }

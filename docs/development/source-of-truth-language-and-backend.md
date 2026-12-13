@@ -4,6 +4,9 @@ Part 1 of 3 of the [source index](source-of-truth.md).
 
 ## Product, architecture, and authority
 
+- **Name-first development surface**
+  - `spec/grammar/language-22.ebnf`
+  - `docs/language/0010-name-first.md`
 
 - **Product scope**
   - `docs/product/02-spec.md`

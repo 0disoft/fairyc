@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// LanguageV2 identifies the name-first source generation.
+const LanguageV2 = "fairyc-language/22"
+
 // File is one source-root-relative Fairy C input. Bytes are never normalized.
 type File struct {
 	RelativePath string

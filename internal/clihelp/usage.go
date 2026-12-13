@@ -23,6 +23,8 @@ var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
 	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
+	goOnly(`new <package-name> --uid <package-uid> --template v2`),
+	goOnly(`migrate --from 1 --to 2 --check | --write`),
 	goOnly(`migrate --check | --plan | --apply | --rollback`),
 	shared(`check [--locked]`),
 	goOnly(`check --locked --cache`),

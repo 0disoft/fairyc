@@ -4,6 +4,8 @@
   "title": "Fairy C target specification v0",
   "type": "object",
   "additionalProperties": false,
+  "if": { "properties": { "id": { "const": "riscv64-linux-gnu" } } },
+  "else": { "properties": { "reprCFeatures": { "minItems": 1 } } },
   "oneOf": [
     {
       "properties": {
@@ -80,6 +82,26 @@
           "properties": { "emissionSubset": { "const": "generated-c11-and-flat-integer-record-abi" }, "emittable": { "const": true } }
         }
       }
+    },
+    {
+      "properties": {
+        "id": { "const": "riscv64-linux-gnu" },
+        "architecture": { "const": "riscv64" },
+        "operatingSystem": { "const": "linux" },
+        "environment": { "const": "gnu" },
+        "dataModel": { "const": "lp64" },
+        "callingConvention": { "const": "lp64d" },
+        "aggregateLayout": { "const": "riscv-lp64" },
+        "returnClassifier": { "const": "riscv-lp64d" },
+        "objectFormat": { "const": "elf64" },
+        "symbolModel": { "const": "elf" },
+        "unwindModel": { "const": "dwarf-cfi" },
+        "debugContract": { "const": "generated-c-dwarf" },
+        "reprCFeatures": { "maxItems": 0 },
+        "evidence": {
+          "properties": { "emissionSubset": { "const": "none" }, "emittable": { "const": false } }
+        }
+      }
     }
   ],
   "required": [
@@ -107,8 +129,8 @@
   ],
   "properties": {
     "schemaVersion": { "const": "fairyc.target-spec/v0" },
-    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "aarch64-linux-gnu", "aarch64-apple-darwin"] },
-    "architecture": { "enum": ["x86_64", "aarch64"] },
+    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "aarch64-linux-gnu", "aarch64-apple-darwin", "riscv64-linux-gnu"] },
+    "architecture": { "enum": ["x86_64", "aarch64", "riscv64"] },
     "operatingSystem": { "enum": ["linux", "windows", "darwin"] },
     "environment": { "enum": ["gnu", "msvc", "apple"] },
     "endianness": { "const": "little" },
@@ -126,16 +148,16 @@
       "items": { "$ref": "#/$defs/scalar" }
     },
     "stack": { "$ref": "#/$defs/stack" },
-    "callingConvention": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64", "apple-arm64"] },
-    "aggregateLayout": { "enum": ["sysv-amd64-lp64", "msvc-x64-llp64", "aapcs64-lp64", "apple-arm64-lp64"] },
-    "returnClassifier": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64", "apple-arm64"] },
+    "callingConvention": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64", "apple-arm64", "lp64d"] },
+    "aggregateLayout": { "enum": ["sysv-amd64-lp64", "msvc-x64-llp64", "aapcs64-lp64", "apple-arm64-lp64", "riscv-lp64"] },
+    "returnClassifier": { "enum": ["sysv-amd64", "microsoft-x64", "aapcs64", "apple-arm64", "riscv-lp64d"] },
     "objectFormat": { "enum": ["elf64", "coff-x86-64", "macho64"] },
     "symbolModel": { "enum": ["elf", "coff", "macho"] },
     "unwindModel": { "enum": ["dwarf-cfi", "windows-x64-pdata-xdata", "darwin-compact-unwind-dwarf"] },
     "debugContract": { "enum": ["generated-c-dwarf", "generated-c-codeview-pdb"] },
     "reprCFeatures": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
@@ -182,7 +204,7 @@
       "additionalProperties": false,
       "required": ["emissionSubset", "emittable", "conformant", "supported", "missing"],
       "properties": {
-        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi"] },
+        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi", "none"] },
         "emittable": { "type": "boolean" },
         "conformant": { "const": false },
         "supported": { "const": false },

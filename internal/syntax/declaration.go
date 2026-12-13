@@ -237,7 +237,7 @@ func (p *parser) parseResource(start int, leading []NodeID) NodeID {
 		children = append(children, typeParameters)
 	}
 	for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
-		if p.at("cleanup") {
+		if p.v2 != nil && p.at("drop") || p.v2 == nil && p.at("cleanup") {
 			children = append(children, p.parseCleanup(nil))
 			break
 		}
@@ -307,7 +307,11 @@ func (p *parser) parseEnum(start int, leading []NodeID) NodeID {
 			}
 			p.expect("}")
 		}
-		p.expect(";")
+		if p.v2 != nil {
+			p.expectStatementTerminator()
+		} else {
+			p.expect(";")
+		}
 		children = append(children, p.addNamedNode(KindVariant, variantStart, variantChildren, variantName, "", variantNameSpan))
 	}
 	p.expect("}")
@@ -461,13 +465,26 @@ func (p *parser) parseReceiver() NodeID {
 
 func (p *parser) parseField() NodeID {
 	start := p.currentFullIndex()
-	p.match("pub")
+	if p.v2 != nil {
+		p.match("export")
+	} else {
+		p.match("pub")
+	}
 	name, nameSpan, typeID := p.parseFieldHead()
-	p.expect(";")
+	if p.v2 != nil {
+		p.expectStatementTerminator()
+	} else {
+		p.expect(";")
+	}
 	return p.addNamedNode(KindField, start, []NodeID{typeID}, name, "", nameSpan)
 }
 
 func (p *parser) parseFieldHead() (string, diagnostic.Span, NodeID) {
+	if p.v2 != nil {
+		name, span := p.parseNameWithSpan()
+		p.expect(":")
+		return name, span, p.parseType()
+	}
 	if p.acceptsPreviousRevision() && p.atKind(lexer.Identifier) && p.peekText(1) == ":" {
 		name, nameSpan := p.parseNameWithSpan()
 		p.expect(":")
@@ -484,6 +501,9 @@ func (p *parser) parseType() NodeID {
 	}
 	defer p.leave()
 	start := p.currentFullIndex()
+	if p.v2 != nil {
+		return p.typeV2(start)
+	}
 	var result NodeID
 	switch {
 	case p.match("ref"):

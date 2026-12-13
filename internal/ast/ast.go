@@ -13,6 +13,7 @@ import (
 
 // Module is one source file after syntax-only lowering.
 type Module struct {
+	V2                 bool `json:"-"`
 	Path               string
 	Span               diagnostic.Span
 	SourceSize         int
@@ -305,6 +306,7 @@ func Lower(tree *syntax.Tree) (*Module, error) {
 		}
 	}
 	module := &Module{
+		V2:                 tree.V2,
 		Path:               tree.Module,
 		Span:               root.Span,
 		SourceSize:         len(tree.Source),
@@ -867,6 +869,9 @@ func findIdentifierSpan(tree *syntax.Tree, node syntax.Node, name, after string)
 }
 
 func containsKeywordBeforeName(tree *syntax.Tree, node syntax.Node, keyword, name string) bool {
+	if tree.V2 && keyword == "pub" {
+		keyword = "export"
+	}
 	start := max(node.TokenStart, 0)
 	end := min(node.TokenEnd, len(tree.Tokens))
 	for index := start; index < end; index++ {

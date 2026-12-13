@@ -302,6 +302,16 @@ func (a *analyzer) resourceExpression(module *moduleScope, expression *ast.Expre
 	reachable := true
 	switch expression.Kind {
 	case syntax.KindPath:
+		if module.file.Module.V2 {
+			transferring := mode == resourceMove || mode == resourceClose
+			_, tracked := environment[a.resolved[expression]]
+			if expression.Cooked == "move" && (!tracked || !transferring) {
+				a.addUnsupported(module.file.Path, expression.Span, "move requires a consuming resource use")
+			}
+			if transferring && tracked && expression.Cooked != "move" && a.isResource(a.resolved[expression].typ) {
+				a.addUnsupported(module.file.Path, expression.Span, "resource transfer requires move "+expression.Text)
+			}
+		}
 		a.resourcePath(expression, environment, mode)
 	case syntax.KindGroup, syntax.KindUnsafe:
 		if len(expression.Children) == 1 {

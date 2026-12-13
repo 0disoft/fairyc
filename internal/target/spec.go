@@ -16,6 +16,8 @@ const (
 	AArch64LinuxGNU ID = "aarch64-linux-gnu"
 	// AArch64AppleDarwin identifies the opt-in Apple Silicon lane.
 	AArch64AppleDarwin ID = "aarch64-apple-darwin"
+	// RISCV64LinuxGNU describes RV64GC/LP64D without authorizing native builds.
+	RISCV64LinuxGNU ID = "riscv64-linux-gnu"
 	// X8664WindowsMSVC identifies the provisional Microsoft x64 target contract.
 	X8664WindowsMSVC ID = "x86_64-windows-msvc"
 )
@@ -172,6 +174,24 @@ var aarch64LinuxGNUSpec = func() Spec {
 	return spec
 }()
 
+var riscv64LinuxGNUSpec = func() Spec {
+	spec := cloneSpec(x8664LinuxGNUSpec)
+	spec.ID = RISCV64LinuxGNU
+	spec.Architecture = "riscv64"
+	spec.Stack.RedZoneBytes = 0
+	spec.CallingConvention = "lp64d"
+	spec.AggregateLayout = "riscv-lp64"
+	spec.ReturnClassifier = "riscv-lp64d"
+	for i := range spec.CScalars {
+		if spec.CScalars[i].Name == "c.char" {
+			spec.CScalars[i].Signedness = "unsigned"
+		}
+	}
+	spec.ReprCFeatures = []string{}
+	spec.Evidence = Evidence{EmissionSubset: "none", Missing: []string{"abi-classification", "code-generation", "native-validation", "runtime"}}
+	return spec
+}()
+
 var aarch64AppleDarwinSpec = func() Spec {
 	spec := cloneSpec(x8664LinuxGNUSpec)
 	spec.ID = AArch64AppleDarwin
@@ -242,6 +262,9 @@ var x8664WindowsMSVCSpec = Spec{
 
 // Lookup returns an isolated copy of one known target description.
 func Lookup(id ID) (Spec, bool) {
+	if id == RISCV64LinuxGNU {
+		return cloneSpec(riscv64LinuxGNUSpec), true
+	}
 	for _, profile := range profiles {
 		if profile.spec.ID == id {
 			return cloneSpec(*profile.spec), true
@@ -334,7 +357,7 @@ func validateKnownProfile(spec Spec) error {
 		debugContract     string
 	}
 	switch spec.ID {
-	case X8664LinuxGNU, AArch64LinuxGNU:
+	case X8664LinuxGNU, AArch64LinuxGNU, RISCV64LinuxGNU:
 		expected.operatingSystem = "linux"
 		expected.environment = "gnu"
 		expected.dataModel = "lp64"
@@ -346,6 +369,16 @@ func validateKnownProfile(spec Spec) error {
 		expected.symbolModel = "elf"
 		expected.unwindModel = "dwarf-cfi"
 		expected.debugContract = "generated-c-dwarf"
+		if spec.ID == RISCV64LinuxGNU {
+			architecture = "riscv64"
+			expected.stack.RedZoneBytes = 0
+			expected.callingConvention = "lp64d"
+			expected.aggregateLayout = "riscv-lp64"
+			expected.returnClassifier = "riscv-lp64d"
+			if spec.Evidence.Emittable || len(spec.ReprCFeatures) != 0 {
+				return fmt.Errorf("riscv64 is a description-only target")
+			}
+		}
 		if spec.ID == AArch64LinuxGNU {
 			architecture = "aarch64"
 			expected.stack.RedZoneBytes = 0

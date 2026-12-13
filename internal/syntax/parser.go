@@ -52,7 +52,11 @@ func parse(file source.File, limits source.Limits, mode parseMode, editor *edito
 	parser := newParser(file, tree, budget, mode)
 	parser.editor = editor
 	if !budget.Exhausted() {
-		tree.Root = parser.parseSource()
+		if mode != parsePreviousRevision && parser.startsV2() {
+			tree.Root = parser.sourceV2()
+		} else {
+			tree.Root = parser.parseSource()
+		}
 	}
 	if budget.Exhausted() {
 		parser.emitExhausted()
@@ -62,6 +66,7 @@ func parse(file source.File, limits source.Limits, mode parseMode, editor *edito
 }
 
 type parser struct {
+	v2            *surface
 	file          source.File
 	tree          *Tree
 	budget        *source.Budget
@@ -214,6 +219,13 @@ func (p *parser) expectTypeClose() bool {
 }
 
 func (p *parser) expectStatementTerminator() bool {
+	if p.v2 != nil {
+		if p.boundary() {
+			return true
+		}
+		p.rejectV2()
+		return false
+	}
 	if p.match(";") {
 		return true
 	}
@@ -335,7 +347,15 @@ func (p *parser) pathNode() (NodeID, string, bool) {
 	}
 	parts := []string{p.currentText()}
 	p.advance()
-	for !p.budget.Exhausted() && p.match("::") {
+	if p.v2 != nil {
+		if parts[0] == "self" {
+			parts[0] = "this"
+		}
+		if p.v2.namespaces[parts[0]] && p.match(".") {
+			parts = append(parts, p.parseName())
+		}
+	}
+	for p.v2 == nil && !p.budget.Exhausted() && p.match("::") {
 		if !p.atKind(lexer.Identifier) {
 			p.expect("identifier")
 			return p.addNode(KindPath, start, nil, strings.Join(parts, "::"), ""), strings.Join(parts, "::"), false

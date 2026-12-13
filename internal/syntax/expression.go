@@ -40,13 +40,23 @@ func (p *parser) parseExpression(minBindingPower int, allowRecord bool) NodeID {
 	left := p.parsePrefix(allowRecord)
 	comparisonSeen := false
 	for p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
+		if p.v2 != nil && (p.newline() || p.at("catch")) {
+			return left
+		}
 		start := p.nodeStart(left)
 		if p.at("{") && !allowRecord {
 			return left
 		}
 		switch p.currentText() {
+		case "@":
+			if p.v2 != nil && minBindingPower <= 140 {
+				p.advance()
+				children := append([]NodeID{left}, p.argsV2()...)
+				left = p.addNode(KindSpecialize, start, children, "", "")
+				continue
+			}
 		case "<":
-			if 140 >= minBindingPower && p.explicitTypeArgumentsAhead(left, "(") {
+			if p.v2 == nil && 140 >= minBindingPower && p.explicitTypeArgumentsAhead(left, "(") {
 				children := append([]NodeID{left}, p.parseTypeArguments()...)
 				left = p.addNode(KindSpecialize, start, children, "", "")
 				continue
@@ -121,6 +131,23 @@ func (p *parser) parseExpression(minBindingPower int, allowRecord bool) NodeID {
 			}
 			p.advance()
 			typeID := p.parseType()
+			// Parentheses around a direct borrow preserve its origin for MIR.
+			if p.v2 != nil {
+				candidate := left
+				for {
+					n, ok := p.tree.Node(candidate)
+					if !ok {
+						break
+					}
+					if n.Kind == KindPrefix && (n.Text == "&" || n.Text == "&mut") {
+						left = candidate
+					}
+					if n.Kind != KindGroup || len(n.Children) != 1 {
+						break
+					}
+					candidate = n.Children[0]
+				}
+			}
 			left = p.addNode(KindCast, start, []NodeID{left, typeID}, "as", "")
 			continue
 		}
@@ -171,6 +198,33 @@ func (p *parser) parseExpression(minBindingPower int, allowRecord bool) NodeID {
 
 func (p *parser) parsePrefix(allowRecord bool) NodeID {
 	operator := p.currentText()
+	if p.v2 != nil {
+		s := p.currentFullIndex()
+		switch operator {
+		case "ref":
+			return p.unexpected()
+		case "view", "edit", "try", "move":
+			p.advance()
+			child := p.parseExpression(130, allowRecord)
+			switch operator {
+			case "try":
+				return p.addNode(KindPropagate, s, []NodeID{child}, "?", "")
+			case "move":
+				node, ok := p.tree.Node(child)
+				if !ok || node.Kind != KindPath {
+					p.rejectV2()
+				} else {
+					p.tree.Nodes[child].Cooked = "move"
+				}
+				return child
+			case "view":
+				operator = "&"
+			case "edit":
+				operator = "&mut"
+			}
+			return p.addNode(KindPrefix, s, []NodeID{child}, operator, "")
+		}
+	}
 	if isPrefixOperator(operator) && (operator != "&" || p.acceptsPreviousRevision()) {
 		start := p.currentFullIndex()
 		p.advance()
@@ -227,13 +281,23 @@ func (p *parser) parsePrimary(allowRecord bool) NodeID {
 	if token.Kind == lexer.Identifier {
 		pathID, value, _ := p.pathNode()
 		var typeArguments []NodeID
-		if allowRecord && p.at("<") && p.explicitTypeArgumentsAhead(pathID, "{") {
+		if p.v2 == nil && allowRecord && p.at("<") && p.explicitTypeArgumentsAhead(pathID, "{") {
 			typeArguments = p.parseTypeArguments()
 		}
 		if allowRecord && p.match("{") {
 			children := append([]NodeID{pathID}, typeArguments...)
 			for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 				fieldStart := p.currentFullIndex()
+				if p.v2 != nil {
+					field, span := p.parseNameWithSpan()
+					p.expect(":")
+					value := p.parseExpression(0, true)
+					children = append(children, p.addNamedNode(KindField, fieldStart, []NodeID{value}, field, "", span))
+					if !p.match(",") {
+						break
+					}
+					continue
+				}
 				if p.match(".") {
 					nameStart := p.currentFullIndex()
 					name, nameSpan := p.parseNameWithSpan()

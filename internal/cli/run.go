@@ -97,6 +97,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if args[0] == "lock" {
 			return runLock(ctx, args[1:], sourceRoot, stdout, stderr)
 		}
+		if len(args) == 6 && args[1] == "--from" && args[2] == "1" && args[3] == "--to" && args[4] == "2" && (args[5] == "--check" || args[5] == "--write") {
+			return migrateV2(ctx, sourceRoot, args[5] == "--write", stdout, stderr)
+		}
 		return runMigrate(args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "new" {

@@ -478,6 +478,9 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 			}
 			return Package{}, loadErr
 		}
+		if file.Module != nil && file.Module.V2 != (manifest.Package.Language == source.LanguageV2) {
+			return Package{}, &LoadError{Reason: ReasonLanguageMismatch, Path: portablePath(packagePath, sourceRoot, absolute), Detail: "name-first sources require fairyc-language/22 and cannot mix with module declarations"}
+		}
 		sources = append(sources, file)
 		modules = append(modules, module)
 		digestFiles = append(digestFiles, packagecontent.File{Path: relative, Bytes: contents})
@@ -561,7 +564,7 @@ func validateDependencyDeclarations(packages []Package, pathIndexes map[string]i
 
 func validateDeclarationsForLanguage(packages []Package, pathIndexes map[string]int, language string) error {
 	rootLanguage := packages[0].Manifest.Package.Language
-	if rootLanguage != language {
+	if rootLanguage != language && !(language == sdkstdlib.LanguageRevision && rootLanguage == source.LanguageV2) {
 		detail := fmt.Sprintf("got %q, compiler requires %q", rootLanguage, language)
 		if rootLanguage == "fairyc-language/20" {
 			detail += ", run fairyc migrate --plan"

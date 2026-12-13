@@ -633,15 +633,19 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 		}
 	}
 	byID := make(map[hir.PackageID]workspaceloader.SemanticPackage, len(metadata))
+	language := sdkstdlib.LanguageRevision
 	standardLibrary, runtimeABI := session.standardLibrary, sdkstdlib.RuntimeABI
 	for _, loaded := range metadata {
 		byID[loaded.ID] = loaded
+		if loaded.Role == packagegraph.RoleRoot && loaded.Language != "" {
+			language = loaded.Language
+		}
 		if loaded.Role == packagegraph.RoleStandardLibrary {
 			standardLibrary, runtimeABI = loaded.Instance, loaded.RuntimeABI
 		}
 	}
 	base := packagecache.Inputs{
-		CompilerBuild: compilerBuild, LanguageRevision: sdkstdlib.LanguageRevision, MIRVersion: mircodec.MIRVersion,
+		CompilerBuild: compilerBuild, LanguageRevision: language, MIRVersion: mircodec.MIRVersion,
 		TargetSchema: session.target.SchemaVersion, ABIProfile: abiProfile(session.target),
 		ToolchainFingerprint: toolchainIdentity, Backend: backendIdentity,
 		RuntimeABI: runtimeABI, StandardLibrary: standardLibrary,

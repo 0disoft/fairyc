@@ -7,16 +7,20 @@ import (
 )
 
 func (p *parser) parseTypeParameters() NodeID {
-	if !p.at("<") {
+	open, close := "<", ">"
+	if p.v2 != nil {
+		open, close = "[", "]"
+	}
+	if !p.at(open) {
 		return NoNode
 	}
 	start := p.currentFullIndex()
 	p.advance()
 	var names []NodeID
-	if p.at(">") {
+	if p.at(close) {
 		p.parseName()
 	}
-	for !p.at(">") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
+	for !p.at(close) && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 		parameterStart := p.currentFullIndex()
 		name, span := p.parseNameWithSpan()
 		names = append(names, p.addNamedNode(KindPath, parameterStart, nil, name, "", span))
@@ -24,7 +28,11 @@ func (p *parser) parseTypeParameters() NodeID {
 			break
 		}
 	}
-	p.expectTypeClose()
+	if p.v2 != nil {
+		p.expect(close)
+	} else {
+		p.expectTypeClose()
+	}
 	return p.addNode(KindTypeParameters, start, names, "", "")
 }
 

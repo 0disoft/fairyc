@@ -1,0 +1,31 @@
+(* Fairy C 2.0 development surface. Stage 0 supplies the lexical productions,
+   precedence table and unchanged statement and expression forms. See
+   docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
+source = use_decl* item+ EOF ;
+use_decl = "use" path ("as" IDENT)? END ;
+path = IDENT ("." IDENT)* ;
+item = attribute* "export"? (function | foreign | aggregate | enumeration | constant) ;
+function = IDENT parameters? signature ("from" IDENT)? ("fails" type)? block ;
+foreign = "extern" "C" IDENT signature END ;
+parameters = "[" IDENT ("," IDENT)* ","? "]" ;
+signature = "(" (parameter ("," parameter)* ","?)? ")" ("->" type)? ;
+parameter = IDENT ":" type ;
+constant = "const" IDENT (":" type)? "=" expression END ;
+aggregate = ("struct" | "resource") IDENT "{" field* ("drop" block)? "}" ;
+field = "export"? IDENT ":" type END ;
+enumeration = "enum" IDENT "{" (IDENT END)* "}" ;
+type = ("view" | "edit" | "*" "const"?) type
+     | "[" const_expression? "]" type
+     | path type_arguments? ;
+type_arguments = "[" type ("," type)* ","? "]" ;
+binding = "var"? IDENT (":=" | ":" type "=") expression ("catch" IDENT block)? END ;
+exit = ("return" expression? | "fail" expression) END ;
+loop = "for" (iteration | expression)? block ;
+iteration = IDENT ("in" expression ".." expression | ("," IDENT)? "in" IDENT) ;
+conditional = "if" expression block ("else" (conditional | block))? ;
+prefix = ("view" | "edit" | "move" | "try") expression ;
+specialization = path "@" type_arguments ;
+record = path "{" (initializer ("," initializer)* ","?)? "}" ;
+initializer = IDENT ":" expression ;
+assembly = "asm" IDENT "{" string_literal END (asm_clause END)* "}" ;
+asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;
