@@ -12,7 +12,7 @@ import (
 
 // This runs in the complete unmodified candidate CLI, without fault wrappers
 // or installed companions. Go independently supplies the applied report, exact
-// source bytes and graph lock after a subsequent ordinary check.
+// source bytes and graph lock after explicitly locking the checked workspace.
 func verifyCandidateEditCLIApply(t *testing.T, image string) {
 	t.Helper()
 	reference, referenceArgs := editFixture(t)
@@ -28,6 +28,7 @@ func verifyCandidateEditCLIApply(t *testing.T, image string) {
 	if code, _, diagnostic := runForTest([]string{"check"}, reference); code != 0 || diagnostic != "" {
 		t.Fatal(code, diagnostic)
 	}
+	lockTestWorkspace(t, reference)
 	lock, err := os.ReadFile(filepath.Join(reference, "fairy.lock"))
 	if err != nil {
 		t.Fatal(err)
