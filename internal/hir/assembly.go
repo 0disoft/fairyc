@@ -1,6 +1,41 @@
 package hir
 
-// Assembly accepts one canonical instruction. Operand order is source first,
+type AssemblyForm uint8
+
+const (
+	AssemblyInvalid AssemblyForm = iota
+	AssemblyNoOperands
+	AssemblyFence
+	AssemblyMove
+	AssemblyLoad
+	AssemblyStore
+	AssemblyUnary
+	AssemblyBinary
+)
+
+// AssemblyFormOf classifies canonical opcodes. Source mov with a memory
+// operand becomes load or store before MIR verification and emission.
+func AssemblyFormOf(op string) AssemblyForm {
+	switch op {
+	case "pause", "nop":
+		return AssemblyNoOperands
+	case "lfence", "sfence", "mfence":
+		return AssemblyFence
+	case "mov":
+		return AssemblyMove
+	case "load":
+		return AssemblyLoad
+	case "store":
+		return AssemblyStore
+	case "bswap", "not", "neg":
+		return AssemblyUnary
+	case "add", "sub", "imul", "and", "or", "xor":
+		return AssemblyBinary
+	}
+	return AssemblyInvalid
+}
+
+// ValidAssembly accepts one canonical instruction. Operand order is source first,
 // then the old destination for read-modify-write instructions.
 func ValidAssembly(target, op, memory string, clobbers []string, result Type, inputs []Type) bool {
 	if target != "x86_64" || len(clobbers) > 10 {
@@ -22,7 +57,8 @@ func ValidAssembly(target, op, memory string, clobbers []string, result Type, in
 		}
 	}
 	scalar := func(t Type) bool { return t == TypeI32 || t == TypeU32 || t == TypeI64 || t == TypeUSize }
-	if op == "load" || op == "store" {
+	form := AssemblyFormOf(op)
+	if form == AssemblyLoad || form == AssemblyStore {
 		if len(inputs) == 0 {
 			return false
 		}
@@ -30,7 +66,7 @@ func ValidAssembly(target, op, memory string, clobbers []string, result Type, in
 		if !raw || !CheckedArithmeticType(elem) {
 			return false
 		}
-		if op == "load" {
+		if form == AssemblyLoad {
 			return memory == "read" && len(inputs) == 1 && result == elem
 		}
 		return memory == "write" && mut && len(inputs) == 2 && result == TypeVoid && inputs[0] == elem
@@ -38,14 +74,14 @@ func ValidAssembly(target, op, memory string, clobbers []string, result Type, in
 	if memory != "none" && memory != "barrier" {
 		return false
 	}
-	switch op {
-	case "pause", "nop":
+	switch form {
+	case AssemblyNoOperands:
 		return result == TypeVoid && len(inputs) == 0
-	case "lfence", "sfence", "mfence":
+	case AssemblyFence:
 		return memory == "barrier" && result == TypeVoid && len(inputs) == 0
-	case "bswap", "mov", "not", "neg":
+	case AssemblyMove, AssemblyUnary:
 		return scalar(result) && len(inputs) == 1 && inputs[0] == result && (op != "neg" || cc)
-	case "add", "sub", "imul", "and", "or", "xor":
+	case AssemblyBinary:
 		return cc && scalar(result) && len(inputs) == 2 && inputs[0] == result && inputs[1] == result
 	}
 	return false

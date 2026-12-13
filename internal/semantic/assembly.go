@@ -49,17 +49,18 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 	opcode, operands, _ := strings.Cut(strings.TrimSpace(asm.Instruction), " ")
 	operands = strings.ReplaceAll(operands, " ", "")
 	placeholder := func(name string) string { return "{" + name + "}" }
+	form := hir.AssemblyFormOf(opcode)
 	switch {
-	case opcode == "mov" && !asm.InOut && out != "" && len(names) == 1:
+	case form == hir.AssemblyMove && !asm.InOut && out != "" && len(names) == 1:
 		if operands == "("+placeholder(names[0])+"),"+placeholder(out) {
 			opcode = "load"
 		} else if operands != placeholder(names[0])+","+placeholder(out) {
 			return reject("expected mov {src}, {dst} or mov ({ptr}), {dst}")
 		}
-	case opcode == "mov" && out == "" && len(names) == 2 && operands == placeholder(names[0])+",("+placeholder(names[1])+")":
+	case form == hir.AssemblyMove && out == "" && len(names) == 2 && operands == placeholder(names[0])+",("+placeholder(names[1])+")":
 		opcode = "store"
-	case asm.InOut && len(names) == 1 && operands == placeholder(out) && (opcode == "bswap" || opcode == "not" || opcode == "neg"):
-	case asm.InOut && len(names) == 2 && operands == placeholder(names[0])+","+placeholder(out) && (opcode == "add" || opcode == "sub" || opcode == "imul" || opcode == "and" || opcode == "or" || opcode == "xor"):
+	case asm.InOut && len(names) == 1 && operands == placeholder(out) && form == hir.AssemblyUnary:
+	case asm.InOut && len(names) == 2 && operands == placeholder(names[0])+","+placeholder(out) && form == hir.AssemblyBinary:
 	case out == "" && len(names) == 0 && operands == "":
 	default:
 		return reject("unsupported instruction or operand binding")

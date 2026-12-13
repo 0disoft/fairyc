@@ -40,27 +40,28 @@ func emitAssembly(out *strings.Builder, op mir.Operation) error {
 		}
 		args = append(args, s)
 	}
-	if op.Operator == "load" || op.Operator == "store" {
+	form := hir.AssemblyFormOf(op.Operator)
+	if form == hir.AssemblyLoad || form == hir.AssemblyStore {
 		fmt.Fprintf(out, "    if (!%s) __builtin_trap();\n", args[len(args)-1])
 	}
 	template := op.Operator
 	output := ""
-	switch op.Operator {
-	case "pause", "nop", "mfence", "sfence", "lfence":
-	case "load", "mov":
+	switch form {
+	case hir.AssemblyNoOperands, hir.AssemblyFence:
+	case hir.AssemblyLoad, hir.AssemblyMove:
 		output = `"=r"(` + dst + ")"
 		template = "mov %1, %0"
-		if op.Operator == "load" {
+		if form == hir.AssemblyLoad {
 			template = "mov (%1), %0"
 		}
-	case "store":
+	case hir.AssemblyStore:
 		template = "mov %0, (%1)"
-	case "bswap", "not", "neg", "add", "sub", "imul", "and", "or", "xor":
+	case hir.AssemblyUnary, hir.AssemblyBinary:
 		last := len(args) - 1
 		fmt.Fprintf(out, "    %s = %s;\n", dst, args[last])
 		args = args[:last]
 		output = `"+r"(` + dst + ")"
-		if last == 0 {
+		if form == hir.AssemblyUnary {
 			template += " %0"
 		} else {
 			template += " %1, %0"
