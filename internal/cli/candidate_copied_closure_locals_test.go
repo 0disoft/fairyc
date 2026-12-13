@@ -42,7 +42,7 @@ func copiedClosureLocalsWorkspace(t *testing.T, raw string) string {
 uid = "test.copied-closure-locals"
 name = "copied-closure-locals"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", strings.Replace(raw, "module root;", "module main;", 1))

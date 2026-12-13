@@ -271,7 +271,15 @@ func TestCandidateCopiedClosureLocalsPersistentCache(t *testing.T) {
 // No native compiler: independently check every generated fixture with the Go
 // frontend before spending time on the full Fairy-authored CLI image.
 func TestCandidateCopiedClosureLocalsCLIFixtures(t *testing.T) {
+	// Only the Go oracle uses the current language. Preserve the native probe fixtures.
+	currentManifest := func(root, path string) {
+		t.Helper()
+		raw := string(readSourceFixture(t, root, path))
+		writeTestSource(t, root, path, strings.Replace(raw, "fairyc-language/20", "fairyc-language/21", 1))
+	}
 	root := copiedClosureLocalsCLIWorkspace(t)
+	currentManifest(root, "fairy.toml")
+	lockTestWorkspace(t, root)
 	if code, out, diagnostics := runForTest([]string{"check"}, root); code != 0 || diagnostics != "" {
 		t.Fatalf("main fixture: %d %s %s", code, out, diagnostics)
 	}
@@ -280,6 +288,8 @@ func TestCandidateCopiedClosureLocalsCLIFixtures(t *testing.T) {
 	}
 	for _, generic := range []bool{false, true} {
 		root := copiedClosureLocalsCacheWorkspace(t, generic)
+		currentManifest(root, "fairy.toml")
+		currentManifest(root, "libs/answer/fairy.toml")
 		provider := copiedClosureLocalsCacheProvider(generic)
 		for _, edit := range append([]copiedClosureLocalsCacheEdit{{"baseline", provider, 42}}, copiedClosureLocalsCacheEdits(provider)...) {
 			writeTestSource(t, root, "libs/answer/src/answer.fy", edit.source)
