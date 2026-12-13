@@ -187,21 +187,31 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" requires "+requirement)
 			return hir.TypeInvalid
 		}
-		origin := c.analyzer.rawInitializer(arg)
-		if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < rawScalarBytes(scalar) {
+		write := name == "write_unaligned" || name == "volatile_write"
+		owner, ok := c.checkFixedMemoryAccess(arg, rawScalarBytes(scalar), write)
+		if !ok {
 			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" access exceeds known storage")
 			return hir.TypeInvalid
 		}
-		write := name == "write_unaligned" || name == "volatile_write"
-		c.recordMemoryAccess(arg, origin, write)
 		if write {
-			destination = origin.owner
+			destination = owner
 		}
 	}
 	if destination != nil {
 		c.recordAddressStore(destination, scalar, e.Children[2])
 	}
 	return typ
+}
+
+// Callers diagnose range failures at the source operation and update address
+// facts only after the value being stored has been evaluated.
+func (c *typeChecker) checkFixedMemoryAccess(arg *ast.Expression, width int64, write bool) (*symbol, bool) {
+	origin := c.analyzer.rawInitializer(arg)
+	if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < width {
+		return nil, false
+	}
+	c.recordMemoryAccess(arg, origin, write)
+	return origin.owner, true
 }
 
 func (c *typeChecker) recordMemoryAccess(arg *ast.Expression, o rawOrigin, write bool) {

@@ -77,12 +77,10 @@ func (c *typeChecker) checkSIMD(e *ast.Expression, result *hir.Expression, name 
 			return hir.TypeInvalid
 		}
 		if !safe && i == 0 {
-			o := c.analyzer.rawInitializer(arg)
-			if o.null || o.knownOffset && o.extent-o.byteOffset < 16 {
+			if _, ok := c.checkFixedMemoryAccess(arg, 16, typ == hir.TypeVoid); !ok {
 				c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "SIMD access requires 16 live bytes")
 				return hir.TypeInvalid
 			}
-			c.recordMemoryAccess(arg, o, typ == hir.TypeVoid)
 		}
 	}
 	return typ

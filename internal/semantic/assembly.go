@@ -75,14 +75,13 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 		types = append(types, t)
 		r.Children = appendExpression(r.Children, child)
 		if (opcode == "load" || opcode == "store") && i == len(names)-1 {
-			origin := c.analyzer.rawInitializer(arg)
 			elem, _, _ := hir.RawPointerElement(t)
-			if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < rawScalarBytes(elem) {
+			owner, ok := c.checkFixedMemoryAccess(arg, rawScalarBytes(elem), opcode == "store")
+			if !ok {
 				return reject("invalid memory range")
 			}
-			c.recordMemoryAccess(arg, origin, opcode == "store")
 			if opcode == "store" {
-				c.recordAddressStore(origin.owner, elem, e.Children[0])
+				c.recordAddressStore(owner, elem, e.Children[0])
 			}
 		}
 	}
