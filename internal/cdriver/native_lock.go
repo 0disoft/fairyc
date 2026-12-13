@@ -169,7 +169,7 @@ func gccSubtools(ctx context.Context, gcc string) ([]string, error) {
 	return tools, nil
 }
 
-// Only shared by sequential variants of one lock command. Never persist
+// Immutable after initialization and shared by variants of one lock command. Never persist
 // a filesystem stamp in place of the file digests in the lock.
 type lockTools struct {
 	paths      []string

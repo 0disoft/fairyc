@@ -26,6 +26,13 @@ func TestPrepareProfiles(t *testing.T) {
 		if code != 0 || diag != "" || json.Unmarshal([]byte(out), &got) != nil || got.Schema != "fairyc.prepare/v1" || got.Status != status || got.Source != source || len(got.Native) != profiles || got.DryRun != strings.Contains(strings.Join(flags, " "), "--dry-run") {
 			t.Fatalf("%v: %d %s %s", flags, code, out, diag)
 		}
+		if profiles == 4 {
+			for i, name := range []string{"development", "development-run", "release", "release-run"} {
+				if got.Native[i].Key != "x86_64-linux-gnu/"+name {
+					t.Fatalf("profile order: %+v", got.Native)
+				}
+			}
+		}
 		for _, n := range got.Native {
 			if n.Reason != reason {
 				t.Fatal(n)
@@ -51,6 +58,13 @@ func TestPrepareProfiles(t *testing.T) {
 		}
 	}
 	prepare("unchanged", "matched", "matched", 4, "--all")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	prepare("updated", "missing", "missing", 4, "--all")
+	if !bytes.Equal(original, readSourceFixture(t, root, lockfile.FileName)) {
+		t.Fatal("combined preparation differs from separate development and release locks")
+	}
 	for _, cmd := range []string{"build", "run"} {
 		for _, release := range []bool{false, true} {
 			args := []string{cmd, "--locked"}

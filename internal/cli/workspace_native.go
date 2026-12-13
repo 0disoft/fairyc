@@ -593,10 +593,14 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 	}, code
 }
 
+func nativeLockInputs(options workspaceTargetOptions, policy workspaceCompilePolicy) string {
+	return fmt.Sprintf("%q %q", nativeKey(options, policy), describeWorkspaceNativeInputs(options))
+}
+
 func prepareLoweredNative(lowered loweredWorkspace, options workspaceTargetOptions, policy workspaceCompilePolicy, stderr io.Writer) (nativeBuildPlan, int) {
 	if lock := options.control.Lock; lock != nil {
 		lock.Digest = ""
-		lock.Inputs = fmt.Sprintf("%q %q", nativeKey(options, policy), describeWorkspaceNativeInputs(options))
+		lock.Inputs = nativeLockInputs(options, policy)
 	}
 	policy.packageTrapSources = policy.runTrapReceipt
 	return prepareNativeProgram(lowered.program, lowered.entryName, options, policy, lowered.sdkStorage, stderr)

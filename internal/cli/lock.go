@@ -216,13 +216,14 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 		return buildFailure(stderr, err)
 	}
 	profiles := []cdriver.Profile{opt.profile}
-	if req.all {
+	pair := req.all && opt.linux == nil
+	if req.all && !pair {
 		profiles = append(profiles, cdriver.OptimizedProfile)
 	}
 	opt.control.Lock = new(cdriver.NativeLock)
 	for _, profile := range profiles {
 		opt.profile = profile
-		if code := prepareNativeEntries(ctx, lowered, opt, policy, doc, report, stderr); code != ExitSuccess {
+		if code := prepareNativeEntries(ctx, lowered, opt, policy, pair, doc, report, stderr); code != ExitSuccess {
 			return code
 		}
 	}
@@ -245,7 +246,8 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 	return ExitSuccess
 }
 
-func prepareNativeEntries(ctx context.Context, lowered loweredWorkspace, opt workspaceTargetOptions, policy workspaceCompilePolicy, doc *lockfile.Document, report *preparationReport, stderr io.Writer) int {
+func prepareNativeEntries(ctx context.Context, lowered loweredWorkspace, opt workspaceTargetOptions, policy workspaceCompilePolicy, pair bool, doc *lockfile.Document, report *preparationReport, stderr io.Writer) int {
+	var releaseEntries []preparationEntry
 	for _, run := range []bool{false, true} {
 		if run && (policy.debugSources != nil || opt.verifyNative) {
 			continue
@@ -258,25 +260,43 @@ func prepareNativeEntries(ctx context.Context, lowered loweredWorkspace, opt wor
 		if code != ExitSuccess {
 			return code
 		}
-		if _, code := plan.compile(stderr); code != ExitSuccess {
+		var releaseKey, releaseDigest string
+		if pair {
+			release := opt
+			release.profile = cdriver.OptimizedProfile
+			releaseKey = nativeKey(release, policy)
+			var err error
+			releaseDigest, err = cdriver.BuildLockProfiles(plan.toolchain, plan.options, nativeLockInputs(release, policy))
+			if err != nil {
+				return buildFailure(stderr, err)
+			}
+		} else if _, code := plan.compile(stderr); code != ExitSuccess {
 			return code
 		}
-		if opt.control.Lock.Digest == "" {
+		if opt.control.Lock.Digest == "" || pair && releaseDigest == "" {
 			return buildFailure(stderr, fmt.Errorf("missing native dependency evidence"))
 		}
-		if doc.Native == nil {
-			doc.Native = map[string]string{}
+		report.Native = append(report.Native, recordNativeEntry(doc, nativeKey(opt, policy), opt.control.Lock.Digest))
+		if pair {
+			releaseEntries = append(releaseEntries, recordNativeEntry(doc, releaseKey, releaseDigest))
 		}
-		key := nativeKey(opt, policy)
-		reason := "matched"
-		switch old := doc.Native[key]; {
-		case old == "":
-			reason = "missing"
-		case old != opt.control.Lock.Digest:
-			reason = "inputs_or_toolchain_changed"
-		}
-		report.Native = append(report.Native, preparationEntry{key, reason})
-		doc.Native[key] = opt.control.Lock.Digest
 	}
+	// Preserve the public development, development-run, release, release-run order.
+	report.Native = append(report.Native, releaseEntries...)
 	return ExitSuccess
+}
+
+func recordNativeEntry(doc *lockfile.Document, key, digest string) preparationEntry {
+	if doc.Native == nil {
+		doc.Native = make(map[string]string)
+	}
+	reason := "matched"
+	switch old := doc.Native[key]; {
+	case old == "":
+		reason = "missing"
+	case old != digest:
+		reason = "inputs_or_toolchain_changed"
+	}
+	doc.Native[key] = digest
+	return preparationEntry{key, reason}
 }

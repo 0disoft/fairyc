@@ -11,6 +11,7 @@ import (
 // NativeBuildControl governs compiler and linker work. Zero durations keep
 // the target's existing deadline policy. It does not govern program execution.
 type NativeBuildControl struct {
+	workerLimit    int
 	Lock           *NativeLock
 	Final          *FinalBuild
 	Context        context.Context

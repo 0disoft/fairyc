@@ -149,6 +149,9 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	stats.GOMAXPROCS = runtime.GOMAXPROCS(0)
 	stats.AvailableMemoryBytes = availableCompileMemory()
 	stats.Workers = min(len(sources), linuxCompileWorkers(stats.GOMAXPROCS, stats.AvailableMemoryBytes))
+	if control.workerLimit > 0 {
+		stats.Workers = min(stats.Workers, control.workerLimit)
+	}
 	defer func() {
 		if err != nil {
 			err = &PartitionBuildError{Stats: stats, Err: err}
