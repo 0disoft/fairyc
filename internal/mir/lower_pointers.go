@@ -141,6 +141,10 @@ func (l *functionLowerer) lowerBorrowedViewFromRawParts(expression *hir.Expressi
 		if operand.Kind == OperandInvalid {
 			return Operand{}, fmt.Errorf("borrowed-view raw-parts argument %d has no value", index)
 		}
+		// The length expression can rebind the already evaluated data pointer.
+		if index == 1 && operand.Kind == OperandLocal {
+			operand = l.freezeScalarOperand(operand, expression.Children[index].Span)
+		}
 		operands = append(operands, operand)
 	}
 
