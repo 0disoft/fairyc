@@ -107,6 +107,7 @@ type analyzer struct {
 	flowStarted           bool
 	resourceTypes         map[hir.Type]*resourceInfo
 	structTypes           map[hir.Type]*structInfo
+	closureResults        map[hir.Type]bool
 	enumTypes             map[hir.Type]*enumInfo
 	resourceStates        []ResourceStateFact
 	observeResourceStates bool

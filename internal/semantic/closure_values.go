@@ -94,6 +94,9 @@ func (a *analyzer) closureBearing(value hir.Type) bool {
 	case hir.TypeKindBuiltin, hir.TypeKindUnset, hir.TypeKindOpaque:
 		return false
 	}
+	if result, ok := a.closureResults[value]; ok {
+		return result
+	}
 	seen := map[hir.Type]bool{}
 	var visit func(hir.Type) bool
 	visit = func(value hir.Type) bool {
@@ -127,7 +130,12 @@ func (a *analyzer) closureBearing(value hir.Type) bool {
 		}
 		return false
 	}
-	return visit(value)
+	// Only cache completed root searches. A recursive edge may still be in progress.
+	result := visit(value)
+	if a.closureResults != nil {
+		a.closureResults[value] = result
+	}
+	return result
 }
 
 func (a *analyzer) validClosureValueType(value hir.Type) bool {

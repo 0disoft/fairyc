@@ -23,6 +23,8 @@ func (a *analyzer) typeCheck() Result {
 	a.prepareResourceTypes()
 	a.prepareStructTypes()
 	a.prepareEnumTypes()
+	// Field graphs are complete only after aggregate preparation.
+	a.closureResults = make(map[hir.Type]bool)
 	a.validateClosureValueTypes()
 	a.prepareCallableMustUse()
 	a.prepareCallableEffects()
