@@ -47,7 +47,6 @@ func expressionAlwaysTerminates(expression *ast.Expression) bool {
 func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.Block, hir.Type, bool) {
 	result := hir.Block{Span: span(c.module.file.Path, block.Span)}
 	hasReturn := false
-	writeStart := len(c.rawWrites)
 	for index := range block.Statements {
 		statement := &block.Statements[index]
 		hirStatement := hir.Statement{Kind: statementKind(statement.Kind), Span: span(c.module.file.Path, statement.Span), Binding: hir.NoSymbol}
@@ -133,8 +132,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 					if hirStatement.Operator == "=" {
 						nextOrigin = c.analyzer.rawInitializer(statement.Expression)
 					}
-					current.raw = nextOrigin
-					c.rawWrites = append(c.rawWrites, current)
+					c.setRaw(current, nextOrigin)
 				}
 			}
 			if derefAssignmentTarget(statement.Target) || indexedAssignmentTarget(statement.Target) && len(statement.Target.Children) == 2 {
@@ -226,17 +224,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 	resultType := hir.TypeVoid
 	if block.Tail != nil {
 		result.Tail, resultType = c.checkExpression(block.Tail, expectedTail)
-		// The tail value has already been evaluated, even if a reassigned
-		// binding must lose its facts at the control-flow boundary below.
-		if _, _, raw := hir.RawPointerElement(resultType); len(c.rawWrites) > writeStart && (raw || resultType == hir.TypeUSize) {
-			c.recordPointerResult(block.Tail, c.analyzer.rawInitializer(block.Tail), resultType)
-		}
 	}
-	// A branch or loop assignment need not reach a use in the parent block.
-	for _, value := range c.rawWrites[writeStart:] {
-		value.raw = rawOrigin{}
-	}
-	c.rawWrites = c.rawWrites[:writeStart]
 	return result, resultType, hasReturn
 }
 

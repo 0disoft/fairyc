@@ -14,12 +14,15 @@ func (c *typeChecker) checkIf(expression *ast.Expression, result *hir.Expression
 	if conditionType != hir.TypeInvalid && conditionType != hir.TypeBool {
 		c.analyzer.addDiagnostic("E1007", span(c.module.file.Path, expression.Children[0].Span))
 	}
-	thenExpression, thenType := c.checkExpression(expression.Children[1], expected)
+	var join rawJoin
+	thenExpression, thenType := c.checkRawArm(&join, expression.Children[1], expected)
 	result.Children = appendExpression(result.Children, thenExpression)
 	if len(expression.Children) == 2 {
+		c.joinRaw(join, 2, expression)
 		return hir.TypeVoid
 	}
-	elseExpression, elseType := c.checkExpression(expression.Children[2], expected)
+	elseExpression, elseType := c.checkRawArm(&join, expression.Children[2], expected)
+	c.joinRaw(join, 2, expression)
 	result.Children = appendExpression(result.Children, elseExpression)
 	if thenType == hir.TypeInvalid || elseType == hir.TypeInvalid {
 		return hir.TypeInvalid

@@ -118,8 +118,8 @@ func (c *typeChecker) checkBorrowPrefix(expression *ast.Expression, result, chil
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "borrow of a non-place expression")
 		return hir.TypeInvalid
 	}
-	if mutable {
-		target.raw = rawOrigin{}
+	if mutable && target.raw != (rawOrigin{}) {
+		c.setRaw(target, rawOrigin{})
 	}
 	if hir.ArrayViewBorrow(childType, expected, expression.Text) {
 		result.Kind = hir.ExpressionArrayViewBorrow
@@ -146,7 +146,13 @@ func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expres
 		left, leftType = c.checkExpression(expression.Children[0], integerPeerContext(rightType, context))
 	} else {
 		left, leftType = c.checkExpression(expression.Children[0], context)
-		right, rightType = c.checkExpression(expression.Children[1], leftType)
+		if expression.Text == "&&" || expression.Text == "||" {
+			var join rawJoin
+			right, rightType = c.checkRawArm(&join, expression.Children[1], leftType)
+			c.joinRaw(join, 2, expression)
+		} else {
+			right, rightType = c.checkExpression(expression.Children[1], leftType)
+		}
 	}
 	result.Children = appendExpression(result.Children, left, right)
 	switch expression.Text {

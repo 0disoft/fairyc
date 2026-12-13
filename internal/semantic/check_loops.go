@@ -11,6 +11,7 @@ func (c *typeChecker) checkFor(loop *ast.ForLoop) *hir.ForLoop {
 		c.analyzer.addUnsupported(c.module.file.Path, c.function.Span, "malformed for statement")
 		return nil
 	}
+	defer c.beginRawLoop()()
 	result := &hir.ForLoop{Span: span(c.module.file.Path, loop.Span)}
 	if loop.Initializer != nil {
 		result.Initializer = c.checkForClause(loop.Initializer)
@@ -109,6 +110,7 @@ func (c *typeChecker) checkWhile(expression *ast.Expression, result *hir.Express
 	if len(expression.Children) != 2 {
 		return hir.TypeInvalid
 	}
+	defer c.beginRawLoop()()
 	condition, conditionType := c.checkExpression(expression.Children[0], hir.TypeBool)
 	result.Children = appendExpression(result.Children, condition)
 	if conditionType != hir.TypeInvalid && conditionType != hir.TypeBool {

@@ -127,6 +127,5 @@ func (c *typeChecker) recordAddressStore(owner *symbol, width hir.Type, value *a
 	if width == hir.TypeUSize && value != nil {
 		next = c.analyzer.rawInitializer(value)
 	}
-	owner.raw = next
-	c.rawWrites = append(c.rawWrites, owner)
+	c.setRaw(owner, next)
 }

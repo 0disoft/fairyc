@@ -97,6 +97,7 @@ func (c *typeChecker) checkMatch(expression *ast.Expression, result *hir.Express
 func (c *typeChecker) checkEnumMatch(expression *ast.Expression, result *hir.Expression, expected hir.Type, info *enumInfo) hir.Type {
 	seen := make(map[string]struct{}, len(info.variants))
 	actual := expected
+	var join rawJoin
 	for _, armExpression := range expression.Children[1:] {
 		if armExpression == nil || armExpression.Kind != syntax.KindPattern || armExpression.Text != "arm" || len(armExpression.Children) != 2 {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "malformed enum match arm")
@@ -144,7 +145,7 @@ func (c *typeChecker) checkEnumMatch(expression *ast.Expression, result *hir.Exp
 			c.analyzer.addUnsupported(c.module.file.Path, pattern.Span, "enum pattern with missing payload fields")
 			return hir.TypeInvalid
 		}
-		body, bodyType := c.checkExpression(armExpression.Children[1], actual)
+		body, bodyType := c.checkRawArm(&join, armExpression.Children[1], actual)
 		if actual == hir.TypeInvalid {
 			actual = bodyType
 		} else {
@@ -153,6 +154,7 @@ func (c *typeChecker) checkEnumMatch(expression *ast.Expression, result *hir.Exp
 		arm.Expression = *body
 		result.Arms = append(result.Arms, arm)
 	}
+	c.joinRaw(join, len(expression.Children)-1, expression)
 	if len(seen) != len(info.variants) {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "non-exhaustive enum match")
 		return hir.TypeInvalid
@@ -168,6 +170,7 @@ func (c *typeChecker) checkResultMatch(expression *ast.Expression, result *hir.E
 	seen := make(map[string]struct{}, 2)
 	actual := expected
 	continuing := 0
+	var join rawJoin
 	for _, armExpression := range expression.Children[1:] {
 		if armExpression == nil || armExpression.Kind != syntax.KindPattern || armExpression.Text != "arm" || len(armExpression.Children) != 2 {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "malformed Result match arm")
@@ -202,7 +205,7 @@ func (c *typeChecker) checkResultMatch(expression *ast.Expression, result *hir.E
 		c.hir.Locals = append(c.hir.Locals, hir.Local{Symbol: binding.id, Name: binding.name, Type: bindingType, Span: bindingSpan})
 		c.addType(bindingSpan, bindingType)
 		armExpected := actual
-		body, bodyType := c.checkExpression(armExpression.Children[1], armExpected)
+		body, bodyType := c.checkRawArm(&join, armExpression.Children[1], armExpected)
 		if !returnOnlyMatchArm(armExpression.Children[1]) && !terminalFalseAssertMatchArm(armExpression.Children[1]) {
 			continuing++
 			if actual == hir.TypeInvalid {
@@ -213,6 +216,7 @@ func (c *typeChecker) checkResultMatch(expression *ast.Expression, result *hir.E
 		}
 		result.Arms = append(result.Arms, hir.MatchArm{Variant: variant, Binding: binding.id, BindingSpan: bindingSpan, Expression: *body})
 	}
+	c.joinRaw(join, len(expression.Children)-1, expression)
 	if len(seen) != 2 {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "non-exhaustive Result match")
 		return hir.TypeInvalid
@@ -248,6 +252,7 @@ func (c *typeChecker) checkOptionMatch(expression *ast.Expression, result *hir.E
 	seen := make(map[string]struct{}, 2)
 	actual := expected
 	continuing := 0
+	var join rawJoin
 	for _, armExpression := range expression.Children[1:] {
 		if armExpression == nil || armExpression.Kind != syntax.KindPattern || armExpression.Text != "arm" || len(armExpression.Children) != 2 {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "malformed Option match arm")
@@ -292,7 +297,7 @@ func (c *typeChecker) checkOptionMatch(expression *ast.Expression, result *hir.E
 				return hir.TypeInvalid
 			}
 		}
-		body, bodyType := c.checkExpression(armExpression.Children[1], actual)
+		body, bodyType := c.checkRawArm(&join, armExpression.Children[1], actual)
 		if !terminalFalseAssertMatchArm(armExpression.Children[1]) {
 			continuing++
 			if actual == hir.TypeInvalid {
@@ -304,6 +309,7 @@ func (c *typeChecker) checkOptionMatch(expression *ast.Expression, result *hir.E
 		arm.Expression = *body
 		result.Arms = append(result.Arms, arm)
 	}
+	c.joinRaw(join, len(expression.Children)-1, expression)
 	if len(seen) != 2 {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "non-exhaustive Option match")
 		return hir.TypeInvalid
