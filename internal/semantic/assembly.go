@@ -80,6 +80,9 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 				return reject("invalid memory range")
 			}
 			c.recordMemoryAccess(arg, origin, opcode == "store")
+			if opcode == "store" {
+				c.recordAddressStore(origin.owner, elem, e.Children[0])
+			}
 		}
 	}
 	if !hir.ValidAssembly(asm.Target, opcode, memory, asm.Clobbers, result, types) {

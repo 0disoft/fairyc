@@ -102,7 +102,11 @@ func (c *typeChecker) checkMemoryRanges(e *ast.Expression, name string, origins 
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "memory range exceeds known storage")
 			return
 		}
-		c.recordMemoryAccess(e.Children[i+1], o, i == 0 && name != "mem_compare")
+		write := i == 0 && name != "mem_compare"
+		c.recordMemoryAccess(e.Children[i+1], o, write)
+		if write {
+			c.recordAddressStore(o.owner, hir.TypeInvalid, nil)
+		}
 	}
 	a, b := origins[0], origins[1]
 	if name == "mem_copy" && a.owner != nil && a.owner == b.owner && a.knownOffset && b.knownOffset {
@@ -163,6 +167,7 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 	if !safe {
 		c.requireRawScope(e, result)
 	}
+	var destination *symbol
 	for i := len(result.Children); i < len(params); i++ {
 		arg := e.Children[i+1]
 		child, actual := c.checkExpression(arg, params[i])
@@ -187,7 +192,14 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" access exceeds known storage")
 			return hir.TypeInvalid
 		}
-		c.recordMemoryAccess(arg, origin, name == "write_unaligned" || name == "volatile_write")
+		write := name == "write_unaligned" || name == "volatile_write"
+		c.recordMemoryAccess(arg, origin, write)
+		if write {
+			destination = origin.owner
+		}
+	}
+	if destination != nil {
+		c.recordAddressStore(destination, scalar, e.Children[2])
 	}
 	return typ
 }

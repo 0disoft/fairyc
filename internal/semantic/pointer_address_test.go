@@ -44,3 +44,22 @@ func TestPointerAddressUserFunctionWins(t *testing.T) {
 	r := analyzeText(t, map[string]string{"main.fy": "module main;fn i32 ptr_from_addr(i32 n){return n;}fn i32 main(){return ptr_from_addr(0);}"})
 	assertCleanTypeResult(t, r)
 }
+
+func TestPointerAddressIndirectStore(t *testing.T) {
+	const start = `module main; fn void f(){var i32 x=7;unsafe{
+        var usize a=0;let p=ref mut a as ptr mut usize;a=0;
+        let addr=ptr_to_addr(ref x as ptr i32);`
+	for _, store := range []string{
+		"*p=addr;", "p[0]=addr;", "volatile_write<usize>(p,addr);",
+		`asm{target x86_64;instruction "mov {addr}, ({p})";in reg addr;in reg p;memory write;}`,
+	} {
+		t.Run(store, func(t *testing.T) {
+			r := analyzeText(t, map[string]string{"main.fy": start + store + "let q=ptr_from_addr<i32>(a);discard *q;}}"})
+			assertCleanTypeResult(t, r)
+			r = analyzeText(t, map[string]string{"main.fy": start + store + "let ptr mut i32 q=ptr_from_addr(a);*q=1;}}"})
+			if len(r.Unsupported) == 0 {
+				t.Fatal("indirect store lost read-only address origin")
+			}
+		})
+	}
+}

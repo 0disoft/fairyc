@@ -116,3 +116,17 @@ func (c *typeChecker) requireRawScope(expression *ast.Expression, result *hir.Ex
 		result.UnsafeScope = &scope
 	}
 }
+
+// Only a full usize store can transfer address facts. Partial or compound
+// writes invalidate the previous value, just as a direct reassignment does.
+func (c *typeChecker) recordAddressStore(owner *symbol, width hir.Type, value *ast.Expression) {
+	if owner == nil || owner.typ != hir.TypeUSize {
+		return
+	}
+	var next rawOrigin
+	if width == hir.TypeUSize && value != nil {
+		next = c.analyzer.rawInitializer(value)
+	}
+	owner.raw = next
+	c.rawWrites = append(c.rawWrites, owner)
+}

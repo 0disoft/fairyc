@@ -13,6 +13,7 @@ type typeChecker struct {
 	resultType   hir.Type
 	loopDepth    int
 	unsafeScopes []hir.Span
+	rawWrites    []*symbol
 }
 
 func (a *analyzer) typeCheck() Result {
