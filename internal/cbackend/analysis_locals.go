@@ -157,6 +157,8 @@ func inferredOperandType(localTypes map[mir.LocalID]hir.Type, operand mir.Operan
 		return hir.TypeU8, true
 	case mir.OperandU32:
 		return hir.TypeU32, true
+	case mir.OperandStorageScalar:
+		return operand.Type, operand.ValidStorageScalar()
 	case mir.OperandUSize:
 		return hir.TypeUSize, true
 	case mir.OperandNull:
@@ -205,6 +207,11 @@ func (e *emissionAnalysis) operandType(functionIndex int, operand mir.Operand) (
 		return hir.TypeU8, nil
 	case mir.OperandU32:
 		return hir.TypeU32, nil
+	case mir.OperandStorageScalar:
+		if !operand.ValidStorageScalar() {
+			return hir.TypeInvalid, fmt.Errorf("invalid scalar immediate")
+		}
+		return operand.Type, nil
 	case mir.OperandUSize:
 		return hir.TypeUSize, nil
 	case mir.OperandNull:

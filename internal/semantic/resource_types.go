@@ -16,6 +16,8 @@ type resourceInfo struct {
 }
 
 type structInfo struct {
+	alignment     uint64
+	packed        bool
 	symbol        *symbol
 	fields        map[string]resourceField
 	orderedFields []resourceField
@@ -271,11 +273,36 @@ func (a *analyzer) prepareStructTypes() {
 					a.addDiagnostic("E4201", span(module.file.Path, attribute.Span), RelatedSpan{Role: "declaration", Span: span(module.file.Path, structure.NameSpan)})
 					continue
 				}
+				if module.file.Module.V2 {
+					switch attribute.Name {
+					case "layout":
+						if len(attribute.Arguments) == 1 && attribute.Arguments[0].Raw == "C" && !info.reprC {
+							info.reprC = true
+							continue
+						}
+					case "align":
+						if len(attribute.Arguments) == 1 && info.alignment == 0 {
+							n, err := strconv.ParseUint(attribute.Arguments[0].Raw, 10, 64)
+							if err == nil && n > 0 && n <= 4096 && n&(n-1) == 0 {
+								info.alignment = n
+								continue
+							}
+						}
+					case "packed":
+						if !info.packed && len(attribute.Arguments) == 0 {
+							info.packed = true
+							continue
+						}
+					}
+				}
 				if attribute.Name == "repr" && len(attribute.Arguments) == 1 && attribute.Arguments[0].Raw == "C" && !info.reprC {
 					info.reprC = true
 					continue
 				}
 				a.addUnsupported(module.file.Path, attribute.Span, "struct attribute @"+attribute.Name)
+			}
+			if (info.alignment != 0 || info.packed) && (info.reprC || len(structure.Fields) == 0 || info.alignment != 0 && info.packed) {
+				a.addUnsupported(module.file.Path, structure.Span, "custom layout requires a nonempty struct and exactly one of @align or @packed without @layout(C)")
 			}
 			if info.reprC && len(structure.Fields) == 0 {
 				a.addUnsupported(module.file.Path, structure.Span, "empty @repr(C) struct")
@@ -320,6 +347,9 @@ func (a *analyzer) prepareStructTypes() {
 			info := a.structTypes[value.typ]
 			for _, declared := range structure.Fields {
 				field := info.fields[declared.Name]
+				if info.packed && !hir.PackableScalar(field.typ) {
+					a.addUnsupported(module.file.Path, declared.Type.Span, "packed fields require fixed-width scalar values")
+				}
 				allowed := a.inlineArrayField(field.typ)
 				if info.reprC {
 					allowed = hir.ReprCArrayField(field.typ) || hir.CEnumArray(field.typ, a.cEnumBase) || a.cRecordArray(field.typ)

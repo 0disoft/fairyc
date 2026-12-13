@@ -13,6 +13,8 @@ type layoutComputation struct {
 // Include all Type metadata, the slice length, and depth: a result computed near
 // the root must not hide a depth-limit error when reused on a deeper path.
 type layoutKey struct {
+	alignment  uint64
+	packed     bool
 	kind       Kind
 	name       string
 	element    *Type
@@ -23,6 +25,9 @@ type layoutKey struct {
 }
 
 func (e *layoutComputation) layout(value Type, depth int) (Result, error) {
+	if (value.Packed || value.Alignment != 0) && (value.Kind != KindStruct || value.Alignment > 4096 || value.Alignment&(value.Alignment-1) != 0 || value.Packed && value.Alignment != 0) {
+		return Result{}, Error{Code: ErrorInvalidType, Detail: "expected struct with packed layout or power-of-two alignment up to 4096"}
+	}
 	if depth >= maxLayoutDepth {
 		return Result{}, Error{Code: ErrorDepthLimit, Detail: fmt.Sprintf("layout nesting exceeds %d levels", maxLayoutDepth)}
 	}
@@ -31,7 +36,7 @@ func (e *layoutComputation) layout(value Type, depth int) (Result, error) {
 	if depth == 0 || value.Kind != KindStruct && value.Kind != KindUnion && value.Kind != KindArray {
 		return e.compute(value, depth)
 	}
-	key := layoutKey{kind: value.Kind, name: value.Name, element: value.Element,
+	key := layoutKey{alignment: value.Alignment, packed: value.Packed, kind: value.Kind, name: value.Name, element: value.Element,
 		length: value.Length, fieldCount: len(value.Fields), depth: depth}
 	if len(value.Fields) > 0 {
 		key.fields = &value.Fields[0]

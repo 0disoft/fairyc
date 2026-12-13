@@ -23,6 +23,11 @@ func evaluate(locals map[mir.LocalID]runtimeValue, operand mir.Operand) (runtime
 		return runtimeValue{kind: valueU8, scalar: operand.U64, typ: hir.TypeU8}, nil
 	case mir.OperandU32:
 		return runtimeValue{kind: valueU32, scalar: operand.U64, typ: hir.TypeU32}, nil
+	case mir.OperandStorageScalar:
+		if !operand.ValidStorageScalar() {
+			return runtimeValue{}, fmt.Errorf("invalid scalar storage operand")
+		}
+		return runtimeValue{kind: valueStorageScalar, scalar: operand.U64 | uint64(operand.I64), typ: operand.Type}, nil
 	case mir.OperandUSize:
 		return runtimeValue{kind: valueUSize, scalar: operand.U64, typ: hir.TypeUSize}, nil
 	case mir.OperandString, mir.OperandByteString:

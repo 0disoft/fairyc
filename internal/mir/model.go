@@ -111,6 +111,9 @@ type EnumField struct {
 
 // StructType is one verified inert aggregate definition used by executable MIR.
 type StructType struct {
+	Alignment uint64 `json:",omitempty"`
+	Packed    bool   `json:",omitempty"`
+
 	Type   hir.Type
 	Name   string
 	Span   hir.Span
@@ -259,15 +262,16 @@ const NoLocal LocalID = -1
 type OperandKind string
 
 const (
-	OperandInvalid OperandKind = ""
-	OperandLocal   OperandKind = "local"
-	OperandI32     OperandKind = "i32"
-	OperandI64     OperandKind = "i64"
-	OperandU8      OperandKind = "u8"
-	OperandU32     OperandKind = "u32"
-	OperandUSize   OperandKind = "usize"
-	OperandNull    OperandKind = "null"
-	OperandCString OperandKind = "c-string"
+	OperandInvalid       OperandKind = ""
+	OperandLocal         OperandKind = "local"
+	OperandI32           OperandKind = "i32"
+	OperandI64           OperandKind = "i64"
+	OperandU8            OperandKind = "u8"
+	OperandStorageScalar OperandKind = "storage-scalar"
+	OperandU32           OperandKind = "u32"
+	OperandUSize         OperandKind = "usize"
+	OperandNull          OperandKind = "null"
+	OperandCString       OperandKind = "c-string"
 )
 
 const OperandByteString OperandKind = "byte-string"
@@ -478,4 +482,24 @@ type TrapPathFact struct {
 type EliminatedFormFact struct {
 	Form           string
 	RemainingCount int
+}
+
+func (o Operand) ValidStorageScalar() bool {
+	if o.Kind != OperandStorageScalar || o.I32 != 0 || o.Local != 0 || o.StaticData != "" {
+		return false
+	}
+	switch o.Type {
+	case hir.TypeF32:
+		return o.I64 == 0 && o.U64 <= 0xffffffff && o.U64&0x7f800000 != 0x7f800000
+	case hir.TypeF64:
+		return o.I64 == 0 && o.U64&0x7ff0000000000000 != 0x7ff0000000000000
+	}
+	max, neg, ok := hir.ExtraIntegerBounds(o.Type)
+	if !ok {
+		return false
+	}
+	if neg == 0 {
+		return o.I64 == 0 && o.U64 <= max
+	}
+	return o.U64 == 0 && o.I64 >= -int64(neg) && o.I64 <= int64(max)
 }

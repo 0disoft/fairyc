@@ -30,6 +30,7 @@ type provider struct {
 var providers = map[target.ID]provider{
 	target.X8664WindowsMSVC:   {cstdlib.WindowsMSVCSourceForSymbols, cstdlib.WindowsMSVCVectorStorageSource, cruntime.WindowsRunSource},
 	target.X8664LinuxGNU:      {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
+	target.RISCV64LinuxGNU:    {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
 	target.AArch64LinuxGNU:    {cstdlib.SourceForSymbols, cstdlib.LinuxGNUVectorStorageSource, cruntime.LinuxRunSource},
 	target.AArch64AppleDarwin: {appleSiliconSupport, nil, cruntime.POSIXRunSource},
 }

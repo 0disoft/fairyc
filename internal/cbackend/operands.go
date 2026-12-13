@@ -2,10 +2,12 @@ package cbackend
 
 import (
 	"fmt"
+	"math"
+	"strconv"
+	"unicode/utf8"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
-	"unicode/utf8"
 )
 
 func (e *emissionAnalysis) cFunctionResultType(value hir.Type) (string, error) {
@@ -30,6 +32,24 @@ func cOperand(operand mir.Operand) (string, error) {
 		return fmt.Sprintf("UINT8_C(%d)", operand.U64), nil
 	case mir.OperandU32:
 		return fmt.Sprintf("UINT32_C(%d)", operand.U64), nil
+	case mir.OperandStorageScalar:
+		if operand.ValidStorageScalar() {
+			switch operand.Type {
+			case hir.TypeF32:
+				return "(" + strconv.FormatFloat(float64(math.Float32frombits(uint32(operand.U64))), 'x', -1, 32) + "f)", nil
+			case hir.TypeF64:
+				return "(" + strconv.FormatFloat(math.Float64frombits(operand.U64), 'x', -1, 64) + ")", nil
+			}
+		}
+		typ, ok := integerTransportCType(operand.Type)
+		if !ok || !operand.ValidStorageScalar() {
+			return "", fmt.Errorf("invalid scalar storage operand")
+		}
+		value := cI64(operand.I64)
+		if _, neg, _ := hir.ExtraIntegerBounds(operand.Type); neg == 0 {
+			value = fmt.Sprintf("UINT64_C(%d)", operand.U64)
+		}
+		return fmt.Sprintf("((%s)%s)", typ, value), nil
 	case mir.OperandUSize:
 		return fmt.Sprintf("((uintptr_t)UINT64_C(%d))", operand.U64), nil
 	case mir.OperandNull:

@@ -77,6 +77,9 @@ type ContextDescriptor struct {
 }
 
 type ContextStruct struct {
+	Alignment uint64 `json:",omitempty"`
+	Packed    bool   `json:",omitempty"`
+
 	Type   string         `json:"type"`
 	Name   string         `json:"name"`
 	ReprC  bool           `json:"reprC"`
@@ -136,7 +139,7 @@ func DescribeContext(context mir.Program, coordinates map[hir.PackageID]packageg
 		if err != nil {
 			return ContextDescriptor{}, fmt.Errorf("struct %q type: %w", value.Name, err)
 		}
-		item := ContextStruct{Type: typeName, Name: value.Name, ReprC: value.ReprC}
+		item := ContextStruct{Type: typeName, Name: value.Name, Alignment: value.Alignment, Packed: value.Packed, ReprC: value.ReprC}
 		for _, field := range value.Fields {
 			stable, stableErr := stableType(field.Type, coordinates)
 			if stableErr != nil {

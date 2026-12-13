@@ -3,6 +3,7 @@ package semantic
 import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expression, expected hir.Type) hir.Type {
@@ -12,6 +13,20 @@ func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expres
 	}
 	if typ, handled := c.checkArraySubviewBorrow(expression, result); handled {
 		return typ
+	}
+	if c.module.file.Module.V2 && hir.IsFloatScalar(expected) && expression.Text == "-" && expression.Children[0].Kind == syntax.KindLiteral && floatToken(expression.Children[0].Text) {
+		return c.storageFloat(expression, result, "-"+expression.Children[0].Text, expected)
+	}
+	if _, limit, ok := hir.ExtraIntegerBounds(expected); ok && limit != 0 && c.module.file.Module.V2 && expression.Text == "-" && expression.Children[0].Kind == syntax.KindLiteral && isIntegerLiteral(expression.Children[0].Text) {
+		raw := expression.Children[0].Text
+		if cmp, valid := compareIntegerLiteralMagnitude(raw, limit); !valid || cmp > 0 {
+			c.analyzer.addDiagnostic("E1013", result.Span)
+			return hir.TypeInvalid
+		}
+		result.Kind = hir.ExpressionLiteral
+		result.Value = "-" + raw
+		result.Operator = ""
+		return expected
 	}
 	if expression.Text == "-" && expected == hir.TypeI64 && directSignedMinimumLiteral(expression.Children[0], 64) {
 		result.Kind = hir.ExpressionLiteral

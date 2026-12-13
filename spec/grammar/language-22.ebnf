@@ -1,12 +1,18 @@
-(* Fairy C 2.0 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.1 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
-source = use_decl* item+ EOF ;
+source = use_decl* (item | foreign_block)+ EOF ;
 use_decl = "use" path ("as" IDENT)? END ;
 path = IDENT ("." IDENT)* ;
 item = attribute* "export"? (function | foreign | aggregate | enumeration | constant) ;
 function = IDENT parameters? signature ("from" IDENT)? ("fails" type)? block ;
-foreign = "extern" "C" IDENT signature END ;
+foreign = "extern" "C" foreign_signature ;
+foreign_block = "extern" "C" "{" (attribute* foreign_signature)* "}" ;
+foreign_signature = IDENT "(" (foreign_parameter ("," foreign_parameter)* ","?)? ")"
+                    ("->" ("owned" | "borrow")? type)? ("success" "0")?
+                    ("effects" "(" path ("," path)* ")")? END ;
+foreign_parameter = IDENT ":" ("borrow" | "consume" | "retain" | "out" "owned")?
+                    type ("on" "success")? ;
 parameters = "[" IDENT ("," IDENT)* ","? "]" ;
 signature = "(" (parameter ("," parameter)* ","?)? ")" ("->" type)? ;
 parameter = IDENT ":" type ;

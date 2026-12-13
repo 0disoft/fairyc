@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:layout:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "name", "sizeBytes", "alignmentBytes", "fields", "padding"],
+  "properties": {
+    "schema": { "const": "fairyc.layout/v1" },
+    "target": { "enum": ["x86_64-linux-gnu", "aarch64-linux-gnu", "riscv64-linux-gnu", "x86_64-windows-msvc", "aarch64-apple-darwin"] },
+    "name": { "type": "string", "minLength": 1 },
+    "sizeBytes": { "$ref": "#/$defs/positive" },
+    "alignmentBytes": { "$ref": "#/$defs/positive" },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "offsetBytes", "sizeBytes", "alignmentBytes"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "offsetBytes": { "type": "integer", "minimum": 0 },
+          "sizeBytes": { "$ref": "#/$defs/positive" },
+          "alignmentBytes": { "$ref": "#/$defs/positive" }
+        }
+      }
+    },
+    "padding": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offsetBytes", "sizeBytes"],
+        "properties": {
+          "offsetBytes": { "type": "integer", "minimum": 0 },
+          "sizeBytes": { "$ref": "#/$defs/positive" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": { "type": "integer", "minimum": 1 }
+  }
+}

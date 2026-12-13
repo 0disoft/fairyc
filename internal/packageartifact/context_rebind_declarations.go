@@ -52,7 +52,7 @@ func rebindContextStruct(item ContextStruct, resolve packageResolver) (mir.Struc
 	if err != nil {
 		return mir.StructType{}, err
 	}
-	structure := mir.StructType{Type: typeRef, Name: item.Name, Span: hir.Span{Package: owner}, ReprC: item.ReprC}
+	structure := mir.StructType{Type: typeRef, Name: item.Name, Span: hir.Span{Package: owner}, Alignment: item.Alignment, Packed: item.Packed, ReprC: item.ReprC}
 	for _, field := range item.Fields {
 		fieldType, err := rebindStableTypeWithResolver(field.Type, resolve)
 		if err != nil {

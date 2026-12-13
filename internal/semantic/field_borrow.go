@@ -57,6 +57,14 @@ func (c *typeChecker) projectFieldBorrow(field hir.Expression, mutable bool) (hi
 		return hir.Expression{}, false
 	}
 	owner := field.Children[0]
+	typ := owner.Type
+	if elem, _, ok := hir.BorrowElement(typ); ok {
+		typ = elem
+	}
+	if info := c.analyzer.structTypes[typ]; info != nil && info.packed {
+		c.analyzer.addUnsupported(c.module.file.Path, diagnostic.Span{StartByte: field.Span.StartByte, EndByte: field.Span.EndByte}, "a packed field may be unaligned; copy its value before borrowing")
+		return hir.Expression{}, false
+	}
 	if c.reprCArrayFieldExpression(field) {
 		c.analyzer.addUnsupported(c.module.file.Path, diagnostic.Span{StartByte: field.Span.StartByte, EndByte: field.Span.EndByte}, "references and views of repr(C) array fields")
 		return hir.Expression{}, false

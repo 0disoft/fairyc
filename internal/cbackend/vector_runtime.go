@@ -24,7 +24,7 @@ func AdmitsSDKVectorRuntimeSymbol(symbol string, targetID target.ID) bool {
 }
 
 func vectorRuntimeSignature(symbol string, targetID target.ID) (hir.Type, []hir.Type, bool) {
-	if targetID != target.X8664WindowsMSVC && targetID != target.X8664LinuxGNU {
+	if targetID != target.X8664WindowsMSVC && targetID != target.X8664LinuxGNU && targetID != target.RISCV64LinuxGNU {
 		return hir.TypeInvalid, nil, false
 	}
 	pointer := hir.RawPointer(hir.TypeVoid, true)

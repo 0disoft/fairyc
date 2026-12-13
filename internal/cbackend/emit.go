@@ -34,6 +34,9 @@ func emitContext(ctx context.Context, program mir.Program, entry string, profile
 // EmitCXX23 emits a private C++23 application unit from the admitted MIR subset.
 // The profile supplies the existing executable target and data layout.
 func EmitCXX23(program mir.Program, entry string, profile Profile, storageTransfers bool) (Unit, error) {
+	if profile.Target == target.RISCV64LinuxGNU {
+		return Unit{}, fmt.Errorf("RV64 preview supports C11 emission")
+	}
 	if profile.Target == target.AArch64LinuxGNU || profile.Target == target.AArch64AppleDarwin {
 		return Unit{}, fmt.Errorf("ARM64 preview supports C11 emission")
 	}
@@ -198,7 +201,7 @@ func (value *emitter) emitEntry(output *strings.Builder) error {
 	functions := value.analysis.functions
 	_, usesArgCount := value.analysis.usedForeignSymbols["fy_std_process_arg_count_v0"]
 	_, usesArg := value.analysis.usedForeignSymbols["fy_std_process_arg_v0"]
-	if (profile.Target == target.X8664LinuxGNU || profile.Target == target.AArch64LinuxGNU) && (usesArgCount || usesArg) {
+	if (profile.Target == target.X8664LinuxGNU || profile.Target == target.AArch64LinuxGNU || profile.Target == target.RISCV64LinuxGNU) && (usesArgCount || usesArg) {
 		output.WriteString("extern void fy_std_process_set_args_v0(int, char **);\nint main(int argc, char **argv) {\n    fy_std_process_set_args_v0(argc, argv);\n")
 	} else {
 		output.WriteString("int main(void) {\n")

@@ -11,7 +11,7 @@ func (r *executionState) dropValue(value runtimeValue, binding hir.Span, depth i
 		return "", err
 	}
 	switch value.kind {
-	case valueI32, valueI64, valueU8, valueU32, valueUSize, valueNull, valueSIMD:
+	case valueI32, valueI64, valueU8, valueU32, valueStorageScalar, valueUSize, valueNull, valueSIMD:
 		return "", nil
 	case valueStruct:
 		inert, err := r.inertDropValue(value, 0)

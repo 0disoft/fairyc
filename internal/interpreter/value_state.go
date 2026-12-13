@@ -11,6 +11,7 @@ const (
 	valueI64
 	valueU8
 	valueU32
+	valueStorageScalar
 	valueUSize
 	valueArray
 	valueView

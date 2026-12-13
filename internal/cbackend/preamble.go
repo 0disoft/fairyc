@@ -30,6 +30,12 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		if e.analysis.targetSpec.ID == target.AArch64AppleDarwin {
 			output.WriteString("#if !defined(__APPLE__) || !defined(__MACH__) || !defined(__arm64__) || !defined(__LP64__) || __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 140000\n#error \"fairyc workspace emission requires target aarch64-apple-darwin\"\n#endif\n")
 		}
+		if e.analysis.targetSpec.ID == target.RISCV64LinuxGNU {
+			output.WriteString(`#if !defined(__linux__) || !defined(__riscv) || __riscv_xlen != 64 || !defined(__LP64__) || !defined(__riscv_float_abi_double) || !defined(__riscv_compressed) || !defined(__riscv_atomic) || !defined(__riscv_mul) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+#error "fairyc workspace emission requires Linux RV64GC LP64D"
+#endif
+`)
+		}
 		if e.analysis.targetSpec.ID == target.AArch64LinuxGNU {
 			output.WriteString("#if !defined(__linux__) || !defined(__AARCH64EL__) || defined(__ILP32__)\n#error \"fairyc workspace emission requires target aarch64-linux-gnu\"\n#endif\n")
 		}

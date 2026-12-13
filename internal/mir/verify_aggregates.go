@@ -90,6 +90,9 @@ func verifyStructTypes(definitions []StructType, enums map[hir.Type]*EnumType) (
 			continue
 		}
 		structs[definition.Type] = definition
+		if n := definition.Alignment; (definition.Packed || n != 0) && (definition.ReprC || len(definition.Fields) == 0 || n > 4096 || n&(n-1) != 0 || n != 0 && definition.Packed) {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeAggregateFields, Entity: entity, Detail: "invalid explicit layout"})
+		}
 		if definition.ReprC && len(definition.Fields) == 0 {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeAggregateFields, Entity: entity, Detail: "repr(C) struct definition is empty"})
 		}
@@ -98,7 +101,7 @@ func verifyStructTypes(definitions []StructType, enums map[hir.Type]*EnumType) (
 			if verificationReportsFull(failures) {
 				return nil, failures
 			}
-			if field.Name == "" || field.Type == hir.ParseType("") || field.Type == hir.TypeInvalid {
+			if definition.Packed && !hir.PackableScalar(field.Type) || field.Name == "" || field.Type == hir.ParseType("") || field.Type == hir.TypeInvalid {
 				failures = appendVerificationErrors(failures, VerificationError{Code: CodeAggregateFields, Entity: entity, Detail: "struct definition has an invalid field"})
 				continue
 			}

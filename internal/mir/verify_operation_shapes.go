@@ -276,6 +276,9 @@ func scalarOperandMatches(operand Operand, ownerType hir.Type) bool {
 	if _, _, pointer := hir.RawPointerElement(ownerType); pointer {
 		return operand.Kind == OperandNull && operand.Type == ownerType
 	}
+	if operand.Kind == OperandStorageScalar {
+		return operand.Type == ownerType && operand.ValidStorageScalar()
+	}
 	switch ownerType {
 	case hir.TypeI64:
 		return operand.Kind == OperandI64

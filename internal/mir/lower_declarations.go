@@ -71,7 +71,7 @@ func lowerStructTypes(input hir.Package) ([]StructType, error) {
 			seen[structure.Type] = struct{}{}
 			definition := StructType{
 				Type: structure.Type, Name: structure.Name, Span: structure.Span,
-				Entity: structTypeEntity(structure.Type), ReprC: structure.ReprC,
+				Entity: structTypeEntity(structure.Type), Alignment: structure.Alignment, Packed: structure.Packed, ReprC: structure.ReprC,
 				Fields: make([]StructField, 0, len(structure.Fields)),
 			}
 			fieldNames := make(map[string]struct{}, len(structure.Fields))

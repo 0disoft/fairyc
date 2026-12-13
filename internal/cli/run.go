@@ -165,9 +165,18 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		}
 		return runStableReviewBundle(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "layout" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runLayout(args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "build" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
+		}
+		if len(args) >= 3 && args[1] == "--target" && args[2] == "riscv64-linux-gnu" {
+			return buildRV64(ctx, args[3:], sourceRoot, stdout, stderr)
 		}
 		_, code := runStableBuild(ctx, args[1:], sourceRoot, stdout, stderr)
 		return code

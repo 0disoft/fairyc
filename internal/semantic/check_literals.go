@@ -61,7 +61,11 @@ func integerLiteralFits(raw string, selected hir.Type) bool {
 	case hir.TypeUSize:
 		maximum = ^uint64(0)
 	default:
-		return true
+		var known bool
+		maximum, _, known = hir.ExtraIntegerBounds(selected)
+		if !known {
+			return true
+		}
 	}
 	comparison, valid := compareIntegerLiteralMagnitude(raw, maximum)
 	return valid && comparison <= 0
@@ -163,4 +167,24 @@ func literalClass(raw string) string {
 	default:
 		return "unknown"
 	}
+}
+
+func floatToken(text string) bool {
+	return len(text) > 0 && text[0] >= '0' && text[0] <= '9' && !isIntegerLiteral(text)
+}
+
+func (c *typeChecker) storageFloat(expr *ast.Expression, result *hir.Expression, text string, expected hir.Type) hir.Type {
+	width := 64
+	if expected == hir.TypeF32 {
+		width = 32
+	}
+	clean := strings.ReplaceAll(text, "_", "")
+	if _, err := strconv.ParseFloat(clean, width); err != nil {
+		c.analyzer.addDiagnostic("E1013", span(c.module.file.Path, expr.Span))
+		return hir.TypeInvalid
+	}
+	result.Kind = hir.ExpressionLiteral
+	result.Operator = ""
+	result.Value = clean
+	return expected
 }

@@ -489,3 +489,16 @@ func slicesCloneModules(values []hir.Module) []hir.Module {
 	}
 	return result
 }
+
+func TestV21PublicLayoutIdentity(t *testing.T) {
+	instances := map[hir.PackageID]packagegraph.CoordinateID{hir.DefaultPackage: testCoordinateID(t, "layout")}
+	seen := map[Hash]bool{}
+	for _, prefix := range []string{"", "@packed\n", "@align(32)\n", "@align(64)\n"} {
+		pkg := analyzeSource(t, prefix+"export struct Packet { value: i32 }")
+		hash := extractHash(t, pkg, hir.DefaultPackage, instances)
+		if seen[hash] {
+			t.Fatal("layout not reflected in interface hash", prefix)
+		}
+		seen[hash] = true
+	}
+}

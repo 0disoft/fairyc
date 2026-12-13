@@ -36,6 +36,10 @@ func AppleSiliconPreviewProfile() Profile {
 	return Profile{Target: target.AArch64AppleDarwin, Dialect: DialectC11}
 }
 
+func RV64PreviewProfile() Profile {
+	return Profile{Target: target.RISCV64LinuxGNU, Dialect: DialectC11}
+}
+
 func ARM64PreviewProfile() Profile {
 	return Profile{Target: target.AArch64LinuxGNU, Dialect: DialectC11}
 }

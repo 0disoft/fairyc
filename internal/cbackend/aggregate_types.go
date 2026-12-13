@@ -162,6 +162,9 @@ func (r *aggregateLayoutResolver) resolveStruct(definition mir.StructType) (layo
 	fields := make([]layout.Field, 0, len(definition.Fields))
 	for index, field := range definition.Fields {
 		fieldType, err := r.resolveStructField(field.Type, definition.ReprC)
+		if definition.Packed && hir.PackableScalar(field.Type) {
+			fieldType, err = layout.Type{Kind: layout.KindLanguageScalar, Name: field.Type.String()}, nil
+		}
 		if err != nil {
 			return layout.Type{}, CapabilityError{Feature: "struct type " + strconv.Quote(definition.Type.String()) + " field " + strconv.Quote(field.Name) + " of type " + strconv.Quote(field.Type.String()) + ": " + err.Error()}
 		}
@@ -171,7 +174,7 @@ func (r *aggregateLayoutResolver) resolveStruct(definition mir.StructType) (layo
 		}
 		fields = append(fields, layout.Field{Name: name, Type: fieldType})
 	}
-	return layout.Type{Kind: layout.KindStruct, Fields: fields}, nil
+	return layout.Type{Kind: layout.KindStruct, Fields: fields, Alignment: definition.Alignment, Packed: definition.Packed}, nil
 }
 
 func (r *aggregateLayoutResolver) resolveStructField(value hir.Type, reprC bool) (layout.Type, error) {
@@ -589,7 +592,16 @@ func (e *emitter) emitStructTypeWithLabel(output *strings.Builder, index int, la
 func (e *emitter) emitStructDeclaration(output *strings.Builder, index int) error {
 	structure := e.analysis.structTypes[index]
 	cType := e.analysis.structCTypeName(index)
-	if structure.definition.ReprC {
+	if structure.definition.Packed || structure.definition.Alignment != 0 {
+		if e.analysis.targetSpec.OperatingSystem != "linux" || e.cxx23 {
+			return CapabilityError{Feature: "explicit struct layout requires Linux C11"}
+		}
+		if structure.definition.Packed {
+			output.WriteString("typedef struct __attribute__((__packed__)) {\n")
+		} else {
+			fmt.Fprintf(output, "typedef struct __attribute__((__aligned__(%d))) {\n", structure.definition.Alignment)
+		}
+	} else if structure.definition.ReprC {
 		fmt.Fprintf(output, "%s {\n", cType)
 	} else {
 		output.WriteString("typedef struct {\n")

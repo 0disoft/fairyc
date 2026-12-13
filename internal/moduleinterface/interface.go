@@ -85,6 +85,9 @@ type Module struct {
 
 // Item contains only source-visible facts that can affect another package.
 type Item struct {
+	Alignment uint64 `json:",omitempty"`
+	Packed    bool   `json:",omitempty"`
+
 	BorrowOrigin, Ownership string
 	CBase                   string `json:",omitempty"`
 	Kind                    string
@@ -188,7 +191,7 @@ func extractModule(source hir.Module, packageID hir.PackageID, coordinates map[h
 		if !structure.Public {
 			continue
 		}
-		item := Item{Kind: "struct", Name: structure.Name, ReprC: structure.ReprC}
+		item := Item{Kind: "struct", Name: structure.Name, Alignment: structure.Alignment, Packed: structure.Packed, ReprC: structure.ReprC}
 		fields, err := stableStructFields(structure.Fields, packageID, coordinates, publicTypes)
 		if err != nil {
 			return Module{}, fmt.Errorf("public struct %q: %w", structure.Name, err)
@@ -619,6 +622,9 @@ func writeItem(buffer *bytes.Buffer, item Item) {
 	}
 	writeString(buffer, item.Kind)
 	writeString(buffer, item.Name)
+	if item.Packed || item.Alignment != 0 {
+		writeString(buffer, fmt.Sprintf("fairyc.layout/1:%d:%t", item.Alignment, item.Packed))
+	}
 	writeBool(buffer, item.ReprC)
 	writeBool(buffer, item.Unsafe)
 	writeBool(buffer, item.MustUse)

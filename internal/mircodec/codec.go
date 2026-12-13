@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	LayoutMIRVersion    = "fairyc-mir-layout/1"
 	AssemblyMIRVersion  = "fairyc-mir-asm/1"
 	SIMDMIRVersion      = "fairyc-mir-simd/1"
 	VolatileMIRVersion  = "fairyc-mir-volatile/1"
@@ -41,11 +42,32 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	for _, s := range program.StructTypes {
+		if s.Alignment != 0 || s.Packed {
+			return LayoutMIRVersion
+		}
+	}
+	assembly := false
+	fixed := func(values []mir.Operand) bool {
+		for _, v := range values {
+			if v.Kind == mir.OperandStorageScalar {
+				return true
+			}
+		}
+		return false
+	}
 	simd, volatile, unaligned := false, false, false
 	raw, arithmetic, address, cast, memory := false, false, false, false, false
 	for _, fn := range program.Functions {
 		for _, block := range fn.Blocks {
+			end := block.Terminator
+			if end.ReturnValue.Kind == mir.OperandStorageScalar || fixed(end.Arguments) || fixed(end.SwitchOperands) {
+				return LayoutMIRVersion
+			}
 			for i := range block.Operations {
+				if fixed(block.Operations[i].Operands) {
+					return LayoutMIRVersion
+				}
 				kind := block.Operations[i].Kind
 				switch kind {
 				case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:
@@ -55,7 +77,7 @@ func programMIRVersion(program mir.Program) string {
 				case mir.OperationPointerCast:
 					cast = true
 				case mir.OperationAssembly:
-					return AssemblyMIRVersion
+					assembly = true
 				case mir.OperationMemory:
 					if hir.IsSIMD(block.Operations[i].OwnerType) {
 						simd = true
@@ -72,6 +94,9 @@ func programMIRVersion(program mir.Program) string {
 				}
 			}
 		}
+	}
+	if assembly {
+		return AssemblyMIRVersion
 	}
 	if simd {
 		return SIMDMIRVersion

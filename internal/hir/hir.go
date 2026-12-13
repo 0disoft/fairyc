@@ -414,6 +414,9 @@ type EnumField struct {
 
 // Struct is one inert aggregate definition in declaration order.
 type Struct struct {
+	Alignment uint64 `json:",omitempty"`
+	Packed    bool   `json:",omitempty"`
+
 	Name              string
 	Public            bool
 	Type              Type
@@ -598,4 +601,31 @@ type MatchBinding struct {
 	Symbol SymbolID
 	Type   Type
 	Span   Span
+}
+
+// PackableScalar excludes types with nested addresses or target-dependent widths.
+func PackableScalar(t Type) bool {
+	switch t {
+	case TypeI8, TypeU8, TypeI16, TypeU16, TypeI32, TypeU32, TypeI64, TypeU64, TypeF32, TypeF64:
+		return true
+	}
+	return false
+}
+
+// ExtraIntegerBounds gives the positive and negative magnitude limits for
+// integer storage types that do not yet admit checked arithmetic.
+func ExtraIntegerBounds(t Type) (uint64, uint64, bool) {
+	switch t {
+	case TypeI8:
+		return 127, 128, true
+	case TypeI16:
+		return 32767, 32768, true
+	case TypeU16:
+		return 65535, 0, true
+	case TypeU64:
+		return ^uint64(0), 0, true
+	case TypeISize:
+		return 1<<63 - 1, 1 << 63, true
+	}
+	return 0, 0, false
 }

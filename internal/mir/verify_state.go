@@ -51,6 +51,10 @@ func verifyOperands(state verificationState, operands []Operand, entity string) 
 			if operand.U64 > uint64(^uint32(0)) {
 				failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperandShape, Entity: entity, Detail: "u32 operand is outside its value range"})
 			}
+		case OperandStorageScalar:
+			if !operand.ValidStorageScalar() {
+				failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperandShape, Entity: entity, Detail: "invalid storage scalar immediate"})
+			}
 		case OperandUSize:
 		case OperandNull:
 			if _, _, pointer := hir.RawPointerElement(operand.Type); !pointer {

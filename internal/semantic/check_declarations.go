@@ -50,6 +50,7 @@ func (a *analyzer) checkStruct(module *moduleScope, structure *ast.Struct) hir.S
 	}
 	if info := a.structTypes[value.typ]; info != nil {
 		result.ReprC = info.reprC
+		result.Alignment, result.Packed = info.alignment, info.packed
 		for _, field := range info.orderedFields {
 			result.Fields = append(result.Fields, hir.StructField{Name: field.name, Type: field.typ, Span: field.span})
 		}

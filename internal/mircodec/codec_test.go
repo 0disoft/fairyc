@@ -129,3 +129,36 @@ func verifiedSourceProgram(t *testing.T, text string) mir.Program {
 	}
 	return result.MIR
 }
+
+func TestV21LayoutRoundtrip(t *testing.T) {
+	for _, source := range []string{
+		"@packed\nstruct Tag { code: u16 }\nmain() -> i32 { return 0 }",
+		"@align(64)\nstruct Line { value: i32 }\nmain() -> i32 { return 0 }",
+		"max_value() -> u64 { return 18446744073709551615 }\nmain() -> i32 { return 0 }",
+	} {
+		p := verifiedSourceProgram(t, source)
+		encoded, err := mircodec.Encode(p, artifactLimit)
+		if err != nil || !bytes.Contains(encoded, []byte(mircodec.LayoutMIRVersion)) {
+			t.Fatalf("encoding %s: %v %s", source, err, encoded)
+		}
+		decoded, err := mircodec.Decode(encoded, artifactLimit)
+		if err != nil || !reflect.DeepEqual(p, decoded) {
+			t.Fatalf("roundtrip %s: %v", source, err)
+		}
+		if _, err := mircodec.Decode(bytes.Replace(encoded, []byte(mircodec.LayoutMIRVersion), []byte(mircodec.MIRVersion), 1), artifactLimit); err == nil {
+			t.Fatal("accepted downgraded layout program")
+		}
+	}
+}
+
+func TestV21FloatingConstants(t *testing.T) {
+	p := verifiedSourceProgram(t, "position() -> f32 { return -1.25 }\nscale() -> f64 { return 1.0e-9 }\nmain() -> i32 { return 0 }")
+	data, err := mircodec.Encode(p, artifactLimit)
+	if err != nil || !bytes.Contains(data, []byte(mircodec.LayoutMIRVersion)) {
+		t.Fatalf("float encoding: %v", err)
+	}
+	decoded, err := mircodec.Decode(data, artifactLimit)
+	if err != nil || !reflect.DeepEqual(decoded, p) {
+		t.Fatalf("lost float bits: %v", err)
+	}
+}

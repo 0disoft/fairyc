@@ -378,7 +378,7 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 		fieldType := operation.Type
 		if operation.Kind == OperationFieldBorrow {
 			element, _, _ := hir.BorrowElement(operation.Type)
-			if !validFieldBorrowShape(operation) ||
+			if owner := structTypes[fieldAggregateType(operation.OwnerType)]; owner != nil && owner.Packed || !validFieldBorrowShape(operation) ||
 				!validMutableFieldBorrow(operation, func(typ hir.Type) *StructType { return structTypes[typ] }) ||
 				fieldStoreOperandType(operation.Operands[0], storeTypes) != operation.OwnerType {
 				failures = appendVerificationErrors(failures, VerificationError{Code: CodeAggregateUse, Entity: entity, Detail: "field borrow requires matching reference kinds, actual owner type and an admitted field"})

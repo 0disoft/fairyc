@@ -33,6 +33,7 @@ const stableNativeTestTimeoutSeconds = 60
 const maxNativeTestJobs = 2
 
 type stableTestOptions struct {
+	rv64            bool
 	locked          bool
 	native          bool
 	release         bool
@@ -122,7 +123,17 @@ type testSourceDiagnostics struct {
 }
 
 func runStableTest(ctx context.Context, arguments []string, sourceRoot string, stdin io.Reader, stdout, stderr io.Writer) int {
+	rv64 := len(arguments) >= 4 && arguments[0] == "--target" && arguments[1] == "riscv64-linux-gnu" && arguments[2] == "--runner" && arguments[3] == "qemu"
+	if rv64 {
+		arguments = append([]string{"--native"}, arguments[4:]...)
+	}
 	options, err := parseStableTestOptions(arguments)
+	if rv64 && err == nil {
+		if options.locked || options.stdin || options.stdinFile != "" || options.captureOutput || len(options.programArgs) > 0 || options.jobsExplicit || options.json {
+			return invocationError(stderr, "RV64 QEMU tests do not accept native locks, parallel jobs, JSON or guest I/O options")
+		}
+		options.rv64 = true
+	}
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
@@ -216,7 +227,9 @@ func runLoadedStableTest(ctx context.Context, workspace workspaceloader.Workspac
 	if sdkStorage && !options.native {
 		return invocationError(stderr, "workspace tests using std::vec or std::allocator require --native on Windows or Linux AMD64")
 	}
-	if options.native {
+	if options.rv64 {
+		outcomes, code = testRV64(ctx, program, tests, sdkStorage, options, stderr)
+	} else if options.native {
 		nativeInput := nativeWorkspaceTestInput{}
 		if options.stdin {
 			nativeInput.caller = stdin

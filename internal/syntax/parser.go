@@ -364,7 +364,21 @@ func (p *parser) pathNode() (NodeID, string, bool) {
 		p.advance()
 	}
 	value := strings.Join(parts, "::")
-	return p.addNode(KindPath, start, nil, value, ""), value, true
+	origin := ""
+	if p.v2 != nil && parts[0] == "mem" && len(parts) == 2 {
+		switch parts[1] {
+		case "zero", "set", "move", "compare":
+			value = "mem_" + parts[1]
+		case "copy_raw":
+			value = "mem_copy"
+		case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
+			value = parts[1]
+		}
+		if !strings.Contains(value, "::") {
+			origin = "mem"
+		}
+	}
+	return p.addNode(KindPath, start, nil, value, origin), value, true
 }
 
 func (p *parser) synchronize(boundaries ...string) {

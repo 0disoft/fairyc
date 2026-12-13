@@ -27,11 +27,13 @@ const (
 
 // Type is one recursively closed target-layout input.
 type Type struct {
-	Kind    Kind    `json:"kind"`
-	Name    string  `json:"name,omitempty"`
-	Element *Type   `json:"element,omitempty"`
-	Length  uint64  `json:"length,omitempty"`
-	Fields  []Field `json:"fields,omitempty"`
+	Alignment uint64  `json:"alignment,omitempty"`
+	Packed    bool    `json:"packed,omitempty"`
+	Kind      Kind    `json:"kind"`
+	Name      string  `json:"name,omitempty"`
+	Element   *Type   `json:"element,omitempty"`
+	Length    uint64  `json:"length,omitempty"`
+	Fields    []Field `json:"fields,omitempty"`
 }
 
 // Field is one declaration-ordered aggregate field.
@@ -185,7 +187,7 @@ func (e *layoutComputation) compute(value Type, depth int) (Result, error) {
 		if len(value.Fields) == 0 {
 			return Result{}, Error{Code: ErrorEmptyAggregate, Detail: "Stage 0 does not lay out empty structs"}
 		}
-		return e.layoutStruct(value.Fields, depth)
+		return e.layoutStruct(value, depth)
 	case KindUnion:
 		if value.Name != "" || value.Element != nil || value.Length != 0 {
 			return Result{}, Error{Code: ErrorInvalidType, Detail: "union must contain only fields"}
@@ -233,7 +235,8 @@ func (e *layoutComputation) layoutUnion(fields []Field, depth int) (Result, erro
 	return result, nil
 }
 
-func (e *layoutComputation) layoutStruct(fields []Field, depth int) (Result, error) {
+func (e *layoutComputation) layoutStruct(value Type, depth int) (Result, error) {
+	fields := value.Fields
 	result := emptyResult(0, 1)
 	result.Fields = make([]FieldResult, 0, len(fields))
 	seen := make(map[string]struct{}, len(fields))
@@ -249,6 +252,9 @@ func (e *layoutComputation) layoutStruct(fields []Field, depth int) (Result, err
 		fieldLayout, err := e.layout(field.Type, depth+1)
 		if err != nil {
 			return Result{}, fmt.Errorf("layout field %q: %w", field.Name, err)
+		}
+		if value.Packed {
+			fieldLayout.AlignmentBytes = 1
 		}
 		aligned, err := alignUp(offset, fieldLayout.AlignmentBytes)
 		if err != nil {
@@ -268,6 +274,7 @@ func (e *layoutComputation) layoutStruct(fields []Field, depth int) (Result, err
 		offset = end
 		result.AlignmentBytes = max(result.AlignmentBytes, fieldLayout.AlignmentBytes)
 	}
+	result.AlignmentBytes = max(result.AlignmentBytes, value.Alignment)
 	size, err := alignUp(offset, result.AlignmentBytes)
 	if err != nil {
 		return Result{}, err

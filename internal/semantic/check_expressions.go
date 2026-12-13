@@ -46,7 +46,14 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 		actual = c.checkStorageElementAddress(expression, result)
 	case syntax.KindLiteral:
 		var supported bool
-		actual, supported = literalType(expression.Text, expected)
+		if c.module.file.Module.V2 && hir.IsFloatScalar(expected) && floatToken(expression.Text) {
+			actual, supported = c.storageFloat(expression, result, expression.Text, expected), true
+		} else {
+			actual, supported = literalType(expression.Text, expected)
+		}
+		if c.module.file.Module.V2 && hir.IsIntegerTransportScalar(expected) && isIntegerLiteral(expression.Text) {
+			actual = expected
+		}
 		if !supported {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "literal "+literalClass(expression.Text))
 		} else if isIntegerLiteral(expression.Text) && !integerLiteralFits(expression.Text, actual) {

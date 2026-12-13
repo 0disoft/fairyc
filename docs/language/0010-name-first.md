@@ -1,4 +1,4 @@
-# Fairy C 2.0 development surface
+# Fairy C 2.1 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 This opt-in generation uses the existing typed HIR, resource flow, MIR verifier and C11
@@ -51,8 +51,8 @@ Its [tests](../../examples/name_first/tests/main.fy) import the root by its path
   that return is valid in the enclosing function. The operation evaluates once.
 - Existing semantic admission still applies. The preview does not cover all
   Stage 0 features, especially state declarations, closures, payload enums,
-  generic aggregates and all FFI forms. Prefix a foreign declaration with
-  `extern C` and retain explicit ownership attributes.
+  generic aggregates and all FFI forms. See [memory and FFI](0011-memory-and-rv64.md) for
+  inline foreign ownership and layout contracts.
 
 ## Migrate a standalone project
 
@@ -74,10 +74,3 @@ the source lock. Keep this directory until the converted project is verified.
 To roll back, preserve later edits separately, restore the backup contents to
 the package root and remove the generated fairy.lock if the backup has none.
 A pre-existing backup blocks another write.
-
-## Target descriptions
-
-`fairyc experimental target-spec riscv64-linux-gnu` describes the planned
-little-endian RV64GC Linux LP64D target with eight-byte pointers, 16-byte call
-alignment and no red zone. It has no native support entry. Cross-compilation,
-ABI classification, emulation and hardware execution are outside this preview.

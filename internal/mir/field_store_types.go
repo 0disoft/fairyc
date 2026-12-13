@@ -146,6 +146,8 @@ func fieldStoreOperandType(operand Operand, locals map[LocalID]hir.Type) hir.Typ
 		return hir.TypeU8
 	case OperandU32:
 		return hir.TypeU32
+	case OperandStorageScalar:
+		return operand.Type
 	case OperandUSize:
 		return hir.TypeUSize
 	default:

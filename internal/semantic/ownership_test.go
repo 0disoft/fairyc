@@ -149,3 +149,33 @@ func TestFFIConsumerArgumentPropagation(t *testing.T) {
 	safe := prefix + "let i32 code=step(fail)?;" + acquire + "unsafe{release(raw,code);};" + end
 	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": safe}))
 }
+
+func TestV21InlineOwnership(t *testing.T) {
+	good := `extern C {
+    prepare(db: borrow *void, output: out owned **void on success) -> i32 success 0 effects(filesystem)
+    finish(handle: consume *void on success) -> i32 success 0
+    open() -> owned *void
+}`
+	assertCleanTypeResult(t, analyzeText(t, map[string]string{"main.fy": good}))
+	for _, decl := range []string{
+		"extern C close(handle: *void) -> i32",
+		"extern C close(handle: consume i32) -> i32",
+		"extern C open(output: out owned *void) -> i32",
+		"extern C close(handle: consume *void on success) -> u32 success 0",
+	} {
+		r := analyzeText(t, map[string]string{"main.fy": decl})
+		if len(r.Unsupported) == 0 {
+			t.Fatal("incorrectly admitted", decl)
+		}
+	}
+	r := analyzeText(t, map[string]string{"main.fy": `extern C release(handle: consume *void)
+twice(h: *void) {
+    unsafe {
+        release(h)
+        release(h)
+    }
+}`})
+	if !hasDiagnosticCode(r, "E1101") {
+		t.Fatalf("double consume: %+v %+v", r.Diagnostics, r.Unsupported)
+	}
+}

@@ -78,7 +78,22 @@ func (p *parser) sourceV2() NodeID {
 	}
 	for !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
 		before := p.position
-		children = append(children, p.itemV2())
+		if p.at("extern") && p.peekText(1) == "C" && p.peekText(2) == "{" {
+			p.advance()
+			p.advance()
+			p.advance()
+			for !p.at("}") && !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
+				start := p.currentFullIndex()
+				var attrs []NodeID
+				for p.at("@") && !p.budget.Exhausted() {
+					attrs = append(attrs, p.parseAttribute())
+				}
+				children = append(children, p.signatureV2(start, attrs, true))
+			}
+			p.expect("}")
+		} else {
+			children = append(children, p.itemV2())
+		}
 		if before == p.position {
 			p.unexpected()
 		}
@@ -118,6 +133,9 @@ func (p *parser) itemV2() NodeID {
 	if foreign {
 		p.expect("C")
 	}
+	return p.signatureV2(start, children, foreign)
+}
+func (p *parser) signatureV2(start int, children []NodeID, foreign bool) NodeID {
 	if !p.atKind(lexer.Identifier) {
 		return p.unexpected()
 	}
@@ -125,12 +143,36 @@ func (p *parser) itemV2() NodeID {
 	if params := p.parseTypeParameters(); params != NoNode {
 		children = append(children, params)
 	}
+	conditional := false
 	p.expect("(")
 	for !p.at(")") && !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
 		s := p.currentFullIndex()
 		arg, at := p.parseNameWithSpan()
 		p.expect(":")
+		mode := ""
+		if foreign {
+			switch p.currentText() {
+			case "borrow", "consume", "retain":
+				mode = p.currentText()
+				p.advance()
+			case "out":
+				p.advance()
+				p.expect("owned")
+				mode = "out_owned"
+			}
+		}
 		typ := p.parseType()
+		if mode != "" {
+			if p.match("on") {
+				if mode != "consume" && mode != "out_owned" {
+					p.rejectV2()
+				}
+				p.expect("success")
+				mode += "_success"
+				conditional = true
+			}
+			children = append(children, p.ownershipV2(s, mode, arg))
+		}
 		children = append(children, p.addNamedNode(KindParameter, s, []NodeID{typ}, arg, "", at))
 		if !p.match(",") {
 			break
@@ -140,6 +182,11 @@ func (p *parser) itemV2() NodeID {
 	resultStart := p.currentFullIndex()
 	result := NoNode
 	if p.match("->") {
+		if foreign && (p.at("owned") || p.at("borrow")) {
+			mode := p.currentText()
+			p.advance()
+			children = append(children, p.ownershipV2(resultStart, mode, "Result"))
+		}
 		result = p.parseType()
 	} else {
 		p.v2.entry = !foreign && name == "main" && p.tree.Module == "main"
@@ -150,6 +197,25 @@ func (p *parser) itemV2() NodeID {
 		}
 	}
 	if foreign {
+		if conditional {
+			p.expect("success")
+			p.expect("0")
+		}
+		if p.at("effects") {
+			s := p.currentFullIndex()
+			label, _, _ := p.pathNode()
+			args := []NodeID{label}
+			p.expect("(")
+			for !p.at(")") && !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
+				arg, _, _ := p.pathNode()
+				args = append(args, arg)
+				if !p.match(",") {
+					break
+				}
+			}
+			p.expect(")")
+			children = append(children, p.addNode(KindAttribute, s, args, "effects", ""))
+		}
 		p.expectStatementTerminator()
 		return p.addNamedNode(KindForeign, start, append(children, result), name, "", span)
 	}
@@ -381,4 +447,12 @@ func (p *parser) catchV2(start int, expr NodeID) NodeID {
 		return p.addNode(KindPattern, s, []NodeID{pat, body}, "arm", "")
 	}
 	return p.addNode(KindSwitch, start, []NodeID{expr, arm(".ok", payload, success), arm(".err", errName, failure)}, "", "")
+}
+
+// Use the same slot contract and path verifier for either FFI surface.
+func (p *parser) ownershipV2(start int, mode, name string) NodeID {
+	label := "ffi_" + mode
+	tag := p.addNode(KindPath, start, nil, label, "")
+	arg := p.addNode(KindPath, start, nil, name, "")
+	return p.addNode(KindAttribute, start, []NodeID{tag, arg}, label, "")
 }

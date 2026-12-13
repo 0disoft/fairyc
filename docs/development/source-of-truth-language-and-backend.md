@@ -7,6 +7,8 @@ Part 1 of 3 of the [source index](source-of-truth.md).
 - **Name-first development surface**
   - `spec/grammar/language-22.ebnf`
   - `docs/language/0010-name-first.md`
+  - `docs/language/0011-memory-and-rv64.md`
+  - `spec/cli/layout-v1.schema.json`
 
 - **Product scope**
   - `docs/product/02-spec.md`

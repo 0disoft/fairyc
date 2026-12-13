@@ -16,7 +16,7 @@ const (
 	AArch64LinuxGNU ID = "aarch64-linux-gnu"
 	// AArch64AppleDarwin identifies the opt-in Apple Silicon lane.
 	AArch64AppleDarwin ID = "aarch64-apple-darwin"
-	// RISCV64LinuxGNU describes RV64GC/LP64D without authorizing native builds.
+	// RISCV64LinuxGNU identifies the explicit RV64GC/LP64D cross-compilation target.
 	RISCV64LinuxGNU ID = "riscv64-linux-gnu"
 	// X8664WindowsMSVC identifies the provisional Microsoft x64 target contract.
 	X8664WindowsMSVC ID = "x86_64-windows-msvc"
@@ -188,7 +188,7 @@ var riscv64LinuxGNUSpec = func() Spec {
 		}
 	}
 	spec.ReprCFeatures = []string{}
-	spec.Evidence = Evidence{EmissionSubset: "none", Missing: []string{"abi-classification", "code-generation", "native-validation", "runtime"}}
+	spec.Evidence = Evidence{EmissionSubset: "rv64gc-lp64d-c11", Emittable: true, Missing: []string{"abi-classification", "complete-runtime", "physical-riscv64-validation"}}
 	return spec
 }()
 
@@ -375,8 +375,8 @@ func validateKnownProfile(spec Spec) error {
 			expected.callingConvention = "lp64d"
 			expected.aggregateLayout = "riscv-lp64"
 			expected.returnClassifier = "riscv-lp64d"
-			if spec.Evidence.Emittable || len(spec.ReprCFeatures) != 0 {
-				return fmt.Errorf("riscv64 is a description-only target")
+			if !spec.Evidence.Emittable || spec.Evidence.EmissionSubset != "rv64gc-lp64d-c11" || spec.Evidence.Supported || spec.Evidence.Conformant || len(spec.ReprCFeatures) != 0 {
+				return fmt.Errorf("riscv64 only admits experimental C11 emission")
 			}
 		}
 		if spec.ID == AArch64LinuxGNU {

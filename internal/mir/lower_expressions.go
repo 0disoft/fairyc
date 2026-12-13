@@ -3,6 +3,7 @@ package mir
 import (
 	"encoding/hex"
 	"fmt"
+	"math"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"strconv"
@@ -31,6 +32,46 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 	case hir.ExpressionClosureCall:
 		return l.lowerClosureCall(expression)
 	case hir.ExpressionLiteral:
+		if hir.IsFloatScalar(expression.Type) {
+			width := 64
+			if expression.Type == hir.TypeF32 {
+				width = 32
+			}
+			number, err := strconv.ParseFloat(expression.Value, width)
+			if err != nil {
+				return Operand{}, err
+			}
+			bits := math.Float64bits(number)
+			if width == 32 {
+				bits = uint64(math.Float32bits(float32(number)))
+			}
+			op := Operand{Kind: OperandStorageScalar, Type: expression.Type, U64: bits}
+			if !op.ValidStorageScalar() {
+				return Operand{}, fmt.Errorf("invalid floating literal")
+			}
+			return op, nil
+		}
+		if _, neg, ok := hir.ExtraIntegerBounds(expression.Type); ok {
+			text, minus := strings.CutPrefix(expression.Value, "-")
+			magnitude, err := parseUnsigned(text, 64, expression.Type.String())
+			if err != nil {
+				return Operand{}, err
+			}
+			op := Operand{Kind: OperandStorageScalar, Type: expression.Type}
+			if neg == 0 && !minus {
+				op.U64 = magnitude
+			} else if minus && magnitude <= neg {
+				op.I64 = -int64(magnitude)
+			} else if !minus && magnitude < neg {
+				op.I64 = int64(magnitude)
+			} else {
+				return Operand{}, fmt.Errorf("invalid integer storage literal")
+			}
+			if !op.ValidStorageScalar() {
+				return Operand{}, fmt.Errorf("integer storage literal out of range")
+			}
+			return op, nil
+		}
 		if expression.Type == hir.SharedBorrow(hir.TypeStr) && strings.HasPrefix(expression.Value, "\"") {
 			decoded, err := hex.DecodeString(expression.Cooked)
 			if err != nil || !utf8.Valid(decoded) {

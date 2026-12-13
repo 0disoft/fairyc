@@ -670,7 +670,7 @@ func (a *analyzer) resolveExpression(module *moduleScope, scope *lexicalScope, e
 			callee = callee.Children[0]
 		}
 		if callee != nil && callee.Kind == syntax.KindPath && (pointerBuiltin(callee.Text) || addressBuiltin(callee.Text) || memoryBuiltin(callee.Text, module)) &&
-			lookupLexical(scope, callee.Text) == nil && module.item(callee.Text) == nil {
+			(callee.Cooked == "mem" || lookupLexical(scope, callee.Text) == nil && module.item(callee.Text) == nil) {
 			for _, arg := range expression.Children[1:] {
 				a.resolveExpression(module, scope, arg)
 			}

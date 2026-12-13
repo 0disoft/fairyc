@@ -94,7 +94,7 @@ func emissionTarget(profile Profile) (target.Spec, error) {
 		profile.DebugSources = nil
 	}
 	if profile != Stage0Profile() && profile != Stage0WindowsMSVCProfile() && profile != Stage0DropTraceProfile() &&
-		profile != Stage0WindowsMSVCDropTraceProfile() && profile != ARM64PreviewProfile() && profile != AppleSiliconPreviewProfile() {
+		profile != Stage0WindowsMSVCDropTraceProfile() && profile != RV64PreviewProfile() && profile != ARM64PreviewProfile() && profile != AppleSiliconPreviewProfile() {
 		return target.Spec{}, fmt.Errorf("unsupported C emission profile target=%q dialect=%q instrumentation=%q", profile.Target, profile.Dialect, profile.Instrumentation)
 	}
 	spec, found := target.Lookup(profile.Target)
@@ -116,4 +116,45 @@ func (e *emissionAnalysis) storageQueryValue(operation mir.Operation) (uint64, e
 		return computed.SizeBytes, nil
 	}
 	return computed.AlignmentBytes, nil
+}
+
+// StructLayout uses the same target resolver and field ordering as emitted C.
+func StructLayout(program mir.Program, name string, profile Profile) (layout.Result, error) {
+	spec, err := emissionTarget(profile)
+	if err != nil {
+		return layout.Result{}, err
+	}
+	engine, err := layout.New(spec)
+	if err != nil {
+		return layout.Result{}, err
+	}
+	var selected *mir.StructType
+	for i := range program.StructTypes {
+		s := &program.StructTypes[i]
+		if s.Name != name && s.Type.String() != name {
+			continue
+		}
+		if selected != nil {
+			return layout.Result{}, fmt.Errorf("ambiguous struct %q; use its qualified type", name)
+		}
+		selected = s
+	}
+	if selected == nil {
+		return layout.Result{}, fmt.Errorf("unknown struct %q", name)
+	}
+	if spec.OperatingSystem != "linux" && (selected.Packed || selected.Alignment != 0) {
+		return layout.Result{}, fmt.Errorf("explicit struct layout requires Linux C11")
+	}
+	structures, byType, _, _, err := prepareAggregateTypes(program.StructTypes, program.EnumTypes, engine)
+	if err != nil {
+		return layout.Result{}, err
+	}
+	result := structures[byType[selected.Type]].layout
+	if len(selected.Fields) == 0 {
+		result.Fields = []layout.FieldResult{}
+	}
+	for i, f := range selected.Fields {
+		result.Fields[i].Name = f.Name
+	}
+	return result, nil
 }
