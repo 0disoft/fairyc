@@ -63,3 +63,35 @@ func TestPointerAddressIndirectStore(t *testing.T) {
 		})
 	}
 }
+
+func TestPointerAddressIndirectReplacement(t *testing.T) {
+	const start = `module main; fn void f() {
+        var i32 x=7; var i32 y=8;
+        unsafe {
+            var usize a=0;
+            let p=ref mut a as ptr mut usize;
+            a=ptr_to_addr(ref mut x as ptr mut i32);
+    `
+	const next = "let addr=ptr_to_addr(ref mut y as ptr mut i32);"
+	const recoverPointer = "let ptr mut i32 q=ptr_from_addr(a);"
+	for _, tc := range []struct{ name, store string }{
+		{"deref", "*p=addr;"},
+		{"index", "p[0]=addr;"},
+		{"volatile", "volatile_write<usize>(p,addr);"},
+		{"assembly", `asm{target x86_64;instruction "mov {addr}, ({p})";in reg addr;in reg p;memory write;}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prefix := start + next + tc.store + recoverPointer
+			old := analyzeText(t, map[string]string{"main.fy": prefix + "let s=ref x;*q=5;discard *s;}}"})
+			assertCleanTypeResult(t, old)
+			current := analyzeText(t, map[string]string{"main.fy": prefix + "let s=ref y;*q=5;discard *s;}}"})
+			if len(current.Unsupported) != 0 || len(current.Diagnostics) != 1 || current.Diagnostics[0].Code != "E2101" {
+				t.Fatalf("expected conflict on new owner: %+v %+v", current.Diagnostics, current.Unsupported)
+			}
+			zero := analyzeText(t, map[string]string{"main.fy": start + "let usize addr=0;" + tc.store + recoverPointer + "discard *q;}}"})
+			if len(zero.Diagnostics) != 0 || len(zero.Unsupported) != 1 || zero.Unsupported[0].Feature != "dereference of a known null pointer" {
+				t.Fatalf("expected null after replacement: %+v %+v", zero.Diagnostics, zero.Unsupported)
+			}
+		})
+	}
+}
