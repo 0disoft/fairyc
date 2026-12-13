@@ -143,6 +143,9 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 }
 
 func appendExpression(values []hir.Expression, expressions ...*hir.Expression) []hir.Expression {
+	if len(expressions) == 2 && expressions[0] != nil && expressions[1] != nil {
+		return append(values, *expressions[0], *expressions[1])
+	}
 	for _, expression := range expressions {
 		if expression != nil {
 			values = append(values, *expression)

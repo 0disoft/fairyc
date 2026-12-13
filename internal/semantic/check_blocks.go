@@ -218,6 +218,9 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 		default:
 			c.analyzer.addUnsupported(c.module.file.Path, statement.Span, "statement "+string(statement.Kind))
 		}
+		if result.Statements == nil {
+			result.Statements = make([]hir.Statement, 0, len(block.Statements))
+		}
 		result.Statements = append(result.Statements, hirStatement)
 	}
 	resultType := hir.TypeVoid
