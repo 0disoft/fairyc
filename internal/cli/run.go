@@ -148,13 +148,13 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runLockedOfflineFetch(args[1:], sourceRoot, stdout, stderr)
+		return runLockedOfflineFetch(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "source-bundle" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)
 		}
-		return runSourceBundle(args[1:], sourceRoot, stdout, stderr)
+		return runSourceBundle(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
 	if args[0] == "review-bundle" {
 		if len(args) == 2 && isHelp(args[1]) {
@@ -282,7 +282,7 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 	case "test-plan":
 		return runTestPlan(args[1:], sourceRoot, stdout, stderr)
 	case "fetch-packages":
-		return runPackageFetch(args[1:], sourceRoot, stdout, stderr)
+		return runPackageFetch(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "registry-resolve", "registry-update", "registry-update-review":
 		return runPackageRegistry(ctx, command, args[1:], sourceRoot, stdout, stderr)
 	case "registry-update-review-export", "registry-update-review-replay":

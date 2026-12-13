@@ -180,3 +180,34 @@ func TestRemotePackageCLINative(t *testing.T) {
 		t.Fatal("fetch output failure hidden")
 	}
 }
+
+func TestPackageSourceCanceledPublication(t *testing.T) {
+	root := remoteCLIWorkspace(t)
+	setup := func(args ...string) {
+		t.Helper()
+		if code, _, diag := runForTest(args, root); code != ExitSuccess {
+			t.Fatalf("%v: %d %s", args, code, diag)
+		}
+	}
+	check := func(name, path string, args ...string) {
+		t.Run(name, func(t *testing.T) {
+			requireCanceledPublication(t, root, args)
+			if _, err := os.Lstat(filepath.Join(root, path)); !os.IsNotExist(err) {
+				t.Fatalf("canceled %s published %s: %v", name, path, err)
+			}
+		})
+	}
+	check("fetch", "vendor/math", "experimental", "fetch-packages", "--offline")
+	setup("experimental", "fetch-packages", "--offline")
+	setup("lock")
+	check("export", "build/canceled.zip", "source-bundle", "export", "build/canceled.zip")
+	setup("source-bundle", "export", "build/sources.zip")
+	if err := os.Rename(filepath.Join(root, "vendor/math"), filepath.Join(root, "saved-math")); err != nil {
+		t.Fatal(err)
+	}
+	check("restore", "vendor/math", "fetch", "--locked", "--offline")
+	if err := os.Rename(filepath.Join(root, packagesource.CachePath), filepath.Join(root, "saved-cache")); err != nil {
+		t.Fatal(err)
+	}
+	check("import", packagesource.CachePath, "source-bundle", "import", "build/sources.zip")
+}

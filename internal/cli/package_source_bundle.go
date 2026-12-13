@@ -12,7 +12,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
 
-func runSourceBundle(args []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runSourceBundle(ctx context.Context, args []string, sourceRoot string, stdout, stderr io.Writer) int {
 	if len(args) != 2 || (args[0] != "export" && args[0] != "import") ||
 		!packageReviewPath(args[1]) || len(args[1]) > maxBuildPathBytes || path.Ext(args[1]) != ".zip" {
 		return invocationError(stderr, "source-bundle requires export or import and a portable .zip path")
@@ -33,7 +33,7 @@ func runSourceBundle(args []string, sourceRoot string, stdout, stderr io.Writer)
 		return packageFailure(stderr, err)
 	}
 	defer root.Close()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	var count int
 	var verb string

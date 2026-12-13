@@ -11,17 +11,17 @@ import (
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
 
-func runPackageFetch(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runPackageFetch(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	offline := false
 	if len(arguments) == 1 && arguments[0] == "--offline" {
 		offline = true
 	} else if len(arguments) != 0 {
 		return invocationError(stderr, "experimental fetch-packages accepts only optional --offline")
 	}
-	return runSourceFetch(sourceRoot, offline, nil, stdout, stderr)
+	return runSourceFetch(ctx, sourceRoot, offline, nil, stdout, stderr)
 }
 
-func runLockedOfflineFetch(arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
+func runLockedOfflineFetch(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer) int {
 	flags, err := parseCommandFlags(arguments, flagSchema{
 		Command: "fetch", Flags: []flagDefinition{{Name: "--locked"}, {Name: "--offline"}, {Name: "--dry-run"}, {Name: "--json"}},
 		Required: []string{"--locked", "--offline"},
@@ -29,11 +29,11 @@ func runLockedOfflineFetch(arguments []string, sourceRoot string, stdout, stderr
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
-	return runSourceFetch(sourceRoot, true, flags, stdout, stderr)
+	return runSourceFetch(ctx, sourceRoot, true, flags, stdout, stderr)
 }
 
-func runSourceFetch(sourceRoot string, offline bool, flags map[string]bool, stdout, stderr io.Writer) int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+func runSourceFetch(ctx context.Context, sourceRoot string, offline bool, flags map[string]bool, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	var fetcher packagesource.Fetcher
 	var result packagesource.Result
