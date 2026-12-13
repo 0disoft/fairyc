@@ -21,7 +21,7 @@ type atlasEditBatchRequest struct {
 	} `json:"edits"`
 }
 
-func runAtlasEditBatch(action string, args []string, root string, stdout, stderr io.Writer) int {
+func runAtlasEditBatch(parent context.Context, action string, args []string, root string, stdout, stderr io.Writer) int {
 	var uid, filename string
 	_, err := parseCommandFlags(args, flagSchema{
 		Command: "atlas-edit " + action, Experimental: true,
@@ -80,7 +80,7 @@ func runAtlasEditBatch(action string, args []string, root string, stdout, stderr
 		return invocationError(stderr, "edit batch report exceeds output byte limit")
 	}
 	if action == "apply-batch" {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop := signal.NotifyContext(parent, os.Interrupt)
 		defer stop()
 		if err := plan.ApplyWithOptions(sourceedit.ApplyOptions{Context: ctx}); err != nil {
 			return packageFailure(stderr, err)

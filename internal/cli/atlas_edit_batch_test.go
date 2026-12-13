@@ -88,6 +88,10 @@ func TestAtlasEditBatchChecksAllBodiesWithoutWrites(t *testing.T) {
 	}
 	writeRequest(edits)
 	args[2] = "apply-batch"
+	requireCanceledPublication(t, root, args)
+	if string(readSourceFixture(t, root, "src/main.fy")) != first || string(readSourceFixture(t, root, "src/other.fy")) != second {
+		t.Fatal("canceled batch changed source")
+	}
 	code, stdout, diagnostics = runForTest(args, root)
 	if code != ExitSuccess || diagnostics != "" || json.Unmarshal([]byte(stdout), &result) != nil || len(result.Edits) != 3 {
 		t.Fatalf("apply = %d %s %s", code, stdout, diagnostics)

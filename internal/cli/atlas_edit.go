@@ -14,9 +14,9 @@ import (
 	"github.com/0disoft/fairyc/internal/sourceedit"
 )
 
-func runAtlasEdit(arguments []string, root string, stdout, stderr io.Writer) int {
+func runAtlasEditContext(parent context.Context, arguments []string, root string, stdout, stderr io.Writer) int {
 	if len(arguments) > 0 && (arguments[0] == "preview-batch" || arguments[0] == "apply-batch") {
-		return runAtlasEditBatch(arguments[0], arguments[1:], root, stdout, stderr)
+		return runAtlasEditBatch(parent, arguments[0], arguments[1:], root, stdout, stderr)
 	}
 	if len(arguments) == 0 || arguments[0] != "replace-body" {
 		return invocationError(stderr, "atlas-edit requires replace-body")
@@ -69,7 +69,7 @@ func runAtlasEdit(arguments []string, root string, stdout, stderr io.Writer) int
 		return invocationError(stderr, "edit report exceeds output byte limit")
 	}
 	if apply {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop := signal.NotifyContext(parent, os.Interrupt)
 		defer stop()
 		if err := plan.ApplyWithOptions(sourceedit.ApplyOptions{Context: ctx}); err != nil {
 			if plan.Report.Applied && errors.Is(err, context.Canceled) {

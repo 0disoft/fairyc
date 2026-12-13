@@ -264,7 +264,7 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 	}
 	switch command {
 	case "atlas-edit":
-		return runAtlasEdit(args[1:], sourceRoot, stdout, stderr)
+		return runAtlasEditContext(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "atlas-mcp":
 		return runAtlasMCP(args[1:], sourceRoot, stdin, stdout, stderr)
 	case "atlas-diff":
