@@ -18,7 +18,7 @@ func cliWorkspace(t *testing.T, text string) string {
 	if err := os.Mkdir(filepath.Join(root, "src"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.review-cli\"\nname = \"review-cli\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+	manifest := "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"example.review-cli\"\nname = \"review-cli\"\nversion = \"1.0.0\"\nlanguage = \"fairyc-language/21\"\nsource = \"src\"\n"
 	if err := os.WriteFile(filepath.Join(root, "fairy.toml"), []byte(manifest), 0600); err != nil {
 		t.Fatal(err)
 	}

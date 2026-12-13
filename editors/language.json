@@ -25,7 +25,7 @@
   "extensions": [
     ".fy"
   ],
-  "grammarSHA256": "49e1b532c605fef149cf07c060c92cafee23420d6888177ad53df9708567f069",
+  "grammarSHA256": "20c76c9659116e2985d1482a2ea1e4ed0879a16b0091d7d36e2d5bd1d191657e",
   "identifierPattern": "[A-Za-z_][A-Za-z0-9_]*",
   "languageId": "fairyc",
   "lineComment": "//",
