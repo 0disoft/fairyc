@@ -47,6 +47,7 @@ func TestCandidateInlineAdmissionBoundary(t *testing.T) {
 	fmt.Fprintf(&program, `{let parsed=switch(make(b%s)){case .ok(p):{p}case .err(_):{assert(false);return 1;}};var sources=v::empty<syntax::Parsed>();assert(v::push<syntax::Parsed>(ref mut sources,parsed).is_ok);assert(switch(signatures::build(ref sources)){case .ok(_):{true}case .err(_):{false}});}`+"\n", strconv.Quote(input))
 	program.WriteString("return 0;}\n")
 	writeTestSource(t, root, "src/main.fy", program.String())
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
 		code, out, diagnostics := runForTest(args, root)
 		if code != ExitSuccess || out != "" || diagnostics != "" {

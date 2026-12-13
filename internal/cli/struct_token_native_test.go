@@ -63,6 +63,7 @@ func TestStructTokenAnalyzerNative(t *testing.T) {
 		{"usage", []string{"x", "y"}, 2, ""},
 	}
 	var rows []map[string]any
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, release := range []bool{false, true} {
 		args := []string{"build"}
 		profile := "dev"

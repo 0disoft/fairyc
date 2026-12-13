@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -69,6 +70,11 @@ exec "$FAIRYC_TEST_NATIVE_GCC" "$@"
 
 func proveLinuxNativeInterrupted(t *testing.T, root string, previous []byte, locked bool, stage, compileLimit, linkLimit string, cancelCaller bool) {
 	t.Helper()
+	// The caller cancels every worker at once. Isolate the instrumented
+	// partition so a sibling cannot report cancellation first.
+	if locked && cancelCaller {
+		defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	}
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	t.Setenv("FAIRYC_TEST_NATIVE_STAGE", stage)
 	t.Setenv("FAIRYC_TEST_NATIVE_CHILD", pidFile)

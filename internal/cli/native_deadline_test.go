@@ -51,6 +51,7 @@ fn i32 main() { return unsafe { bridge() }; }
 	if code, _, diag := runForTest([]string{"check"}, root); code != ExitSuccess {
 		t.Fatalf("check: %d %s", code, diag)
 	}
+	prepareLockedBuildFixture(t, root)
 	args := []string{"build", "--locked", "--json", clihelp.CompileTimeoutFlag, "60", clihelp.LinkTimeoutFlag, "60"}
 	if code, _, diag := runForTest(args, root); code != ExitSuccess {
 		t.Fatalf("baseline build: %d %s", code, diag)

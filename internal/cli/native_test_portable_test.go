@@ -56,6 +56,7 @@ fn void io_b() { streams(); }
 	if err := os.WriteFile(filepath.Join(root, "input.bin"), []byte{'A', 0}, 0600); err != nil {
 		t.Fatal(err)
 	}
+	lockTestWorkspace(t, root)
 	for _, release := range []bool{false, true} {
 		profile := "development"
 		prefix := []string{"test", "--native", "--json", "--capture-output"}

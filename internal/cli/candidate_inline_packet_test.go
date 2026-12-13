@@ -30,6 +30,7 @@ func TestCandidateInlinePacketParity(t *testing.T) {
 	program := strings.Replace(string(data), "module tests::native_packet_decode;", "module main;", 1)
 	program = strings.ReplaceAll(program, "@test ", "") + "\n@effects(filesystem) fn i32 main(){matches_go_admission_and_part_lengths();return 0;}\n"
 	writeTestSource(t, root, "src/main.fy", program)
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, args := range [][]string{{"run", "--", fixture}, {"run", "--release", "--locked", "--", fixture}} {
 		code, out, diagnostics := runForTest(args, root)
 		if code != ExitSuccess || out != "" || diagnostics != "" {

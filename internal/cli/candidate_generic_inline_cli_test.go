@@ -24,6 +24,7 @@ func TestCandidateGenericInlineCLI(t *testing.T) {
 
 func TestCandidateGenericInlineCLIReference(t *testing.T) {
 	root := genericInlineCLIWorkspace(t)
+	useCurrentGoManifests(t, root)
 	for _, value := range []int{42, 43} {
 		if value == 43 {
 			writeTestSource(t, root, "libs/answer/src/answer.fy", strings.Replace(inlineCLIProvider, "return x+2;", "return x+3;", 1))

@@ -165,6 +165,7 @@ func TestCandidateInlineCallsCLIFixtures(t *testing.T) {
 	for _, generic := range []bool{false, true} {
 		t.Run(fmt.Sprintf("generic-%t", generic), func(t *testing.T) {
 			root := inlineCallsCLIWorkspace(t, generic)
+			useCurrentGoManifests(t, root)
 			inlineCallsCLIFingerprints(t, root)
 			if code, out, diagnostic := runForTest([]string{"test", "--json"}, root); code != 0 || diagnostic != "" || !strings.Contains(out, `"passed":1`) {
 				t.Fatalf("Go test control: %d %s %s", code, out, diagnostic)
@@ -191,6 +192,7 @@ func TestCandidateInlineCallsCLIFixtures(t *testing.T) {
 			}
 			for i, item := range inlineCallsCLITraps.cases {
 				root := inlineCallsCLITraps.workspace(t, i, generic)
+				useCurrentGoManifests(t, root)
 				if code, out, diagnostic := runForTest([]string{"run"}, root); code != ExitProgramTrap || out != "" {
 					t.Fatalf("Go trap: %d %q %s", code, out, diagnostic)
 				} else {
@@ -199,6 +201,7 @@ func TestCandidateInlineCallsCLIFixtures(t *testing.T) {
 						t.Fatalf("Go trap provenance: %q want %q", diagnostic, want)
 					}
 				}
+				lockTestWorkspace(t, root)
 				if code, out, diagnostic := runForTest([]string{"test", "--json", "--locked"}, root); code != ExitProgramTrap || diagnostic != "" {
 					t.Fatalf("Go trap test: %d %s %s", code, out, diagnostic)
 				} else {

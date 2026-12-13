@@ -21,6 +21,7 @@ func TestExperimentalSCIPIndexesLockedWorkspace(t *testing.T) {
 	if code, _, diagnostics := runForTest([]string{"check"}, root); code != ExitSuccess {
 		t.Fatalf("check: %d %s", code, diagnostics)
 	}
+	lockTestWorkspace(t, root)
 	lockPath := filepath.Join(root, "fairy.lock")
 	lock, err := os.ReadFile(lockPath)
 	if err != nil {

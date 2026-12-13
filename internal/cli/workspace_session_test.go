@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -49,16 +51,19 @@ func TestExperimentalWorkspaceSessionReusesCompleteProcessCache(t *testing.T) {
 	if code != ExitSuccess || stderr != "" {
 		t.Fatalf("session = code %d, stderr %q", code, stderr)
 	}
+	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); !os.IsNotExist(err) {
+		t.Fatalf("unlocked session wrote a lock or failed to stat it: %v", err)
+	}
 	responses := decodeWorkspaceSessionResponses(t, stdout)
 	if len(responses) != 2 {
 		t.Fatalf("responses = %d, want 2", len(responses))
 	}
 	first, second := responses[0], responses[1]
-	if first.Status != workspaceSessionStatusOK || first.LockState != "updated" || first.Cache.Outcome != workspacecompiler.OutcomeFallback ||
+	if first.Status != workspaceSessionStatusOK || first.LockState != "unlocked" || first.Cache.Outcome != workspacecompiler.OutcomeFallback ||
 		first.Cache.Hits != 0 || first.Cache.Misses != 2 || !first.Cache.Lowered || first.Cache.RetainedEntries != 2 {
 		t.Fatalf("cold response = %+v", first)
 	}
-	if second.Status != workspaceSessionStatusOK || second.LockState != "unchanged" || second.Cache.Outcome != workspacecompiler.OutcomeAllHit ||
+	if second.Status != workspaceSessionStatusOK || second.LockState != "unlocked" || second.Cache.Outcome != workspacecompiler.OutcomeAllHit ||
 		second.Cache.Hits != 2 || second.Cache.Misses != 0 || second.Cache.Lowered || second.Cache.VerifiedHits != 2 {
 		t.Fatalf("warm response = %+v", second)
 	}
@@ -76,15 +81,18 @@ func TestExperimentalWorkspaceSessionObservesEditBetweenRequestsAndRecovers(t *t
 	if code != ExitSuccess || stderr != "" {
 		t.Fatalf("session = code %d, stderr %q", code, stderr)
 	}
+	if _, err := os.Stat(filepath.Join(root, "fairy.lock")); !os.IsNotExist(err) {
+		t.Fatalf("unlocked session wrote a lock or failed to stat it: %v", err)
+	}
 	responses := decodeWorkspaceSessionResponses(t, stdout)
 	if len(responses) != 3 {
 		t.Fatalf("responses = %d, want 3", len(responses))
 	}
-	if changed := responses[1]; changed.LockState != "updated" || changed.Cache.Outcome != workspacecompiler.OutcomeFallback ||
+	if changed := responses[1]; changed.LockState != "unlocked" || changed.Cache.Outcome != workspacecompiler.OutcomeFallback ||
 		changed.Cache.Hits != 1 || changed.Cache.Misses != 1 || !changed.Cache.Lowered || changed.Cache.RetainedEntries != 3 {
 		t.Fatalf("changed response = %+v", changed)
 	}
-	if healed := responses[2]; healed.LockState != "unchanged" || healed.Cache.Outcome != workspacecompiler.OutcomeAllHit ||
+	if healed := responses[2]; healed.LockState != "unlocked" || healed.Cache.Outcome != workspacecompiler.OutcomeAllHit ||
 		healed.Cache.Hits != 2 || healed.Cache.Misses != 0 || healed.Cache.Lowered {
 		t.Fatalf("healed response = %+v", healed)
 	}

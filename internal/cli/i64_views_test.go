@@ -101,6 +101,7 @@ func TestI64ViewLinuxNative(t *testing.T) {
 			root := t.TempDir()
 			writeTestSource(t, root, "fairy.toml", "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"test.i64-view\"\nname = \"i64-view\"\nversion = \"1.0.0\"\nlanguage = \""+sdkstdlib.LanguageRevision+"\"\nsource = \"src\"\n")
 			writeTestSource(t, root, "src/main.fy", item.source)
+			prepareLockedBuildFixture(t, root, "--release")
 			for _, release := range []bool{false, true} {
 				args := []string{"run"}
 				if release {

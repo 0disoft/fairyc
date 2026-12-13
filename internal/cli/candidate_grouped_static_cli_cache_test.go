@@ -120,6 +120,7 @@ func groupedStaticCLIFingerprints(t *testing.T, root string) {
 // These controls use the Go dispatcher/interpreter, not an authored Fairy host.
 func TestCandidateGroupedStaticCLIFixtures(t *testing.T) {
 	root := groupedStaticCLIWorkspace(t)
+	useCurrentGoManifests(t, root)
 	groupedStaticCLIFingerprints(t, root)
 	identity, err := buildidentity.Current()
 	if err != nil {

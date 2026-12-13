@@ -57,10 +57,11 @@ func TestVectorWorkspaceEmitTargets(t *testing.T) {
 uid = "test.cli.vector-emit"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)
+	lockTestWorkspace(t, root)
 	for index, targetID := range []target.ID{target.X8664LinuxGNU, target.X8664WindowsMSVC} {
 		t.Run(string(targetID), func(t *testing.T) {
 			arguments := []string{"experimental", experimentalWorkspaceCCommand, "--target", string(targetID)}
@@ -90,7 +91,7 @@ func TestLinuxVectorCandidateNativeBuild(t *testing.T) {
 uid = "test.cli.linux-vector"
 name = "client"
 version = "1.0.0"
-language = "fairyc-language/20"
+language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)

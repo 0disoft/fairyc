@@ -40,6 +40,7 @@ func TestExtendedTransportCLIFixtures(t *testing.T) {
 	for _, f := range extendedTransportFixtures {
 		t.Run(f.name, func(t *testing.T) {
 			root := extendedTransportWorkspace(t, f)
+			useCurrentGoManifests(t, root)
 			if code, out, diagnostic := runForTest([]string{"run"}, root); code != 42 || out != "" || diagnostic != "" {
 				t.Fatalf("Go source fixture: %d %s %s", code, out, diagnostic)
 			}

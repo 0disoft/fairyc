@@ -25,9 +25,20 @@ func TestStableNativeRuntimeCache(t *testing.T) {
 		t.Fatalf("check: %d %s", code, diag)
 	}
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
+		if profile == cdriver.OptimizedProfile {
+			prepareLockedBuildFixture(t, root, "--release")
+		} else {
+			prepareLockedBuildFixture(t, root)
+		}
+		// Lock preparation can populate the object cache. Measure from an empty cache.
+		if runtime.GOOS == "linux" {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+		}
 		for _, want := range []cdriver.RuntimeObjectCacheStatus{cdriver.RuntimeCacheMiss, cdriver.RuntimeCacheHit} {
 			var diag strings.Builder
-			options := workspaceTargetOptions{profile: profile, locked: true}
+			// Linux locked builds partition the runtime. Exercise standalone runtime
+			// reuse here and the locked CLI with the same program below.
+			options := workspaceTargetOptions{profile: profile, locked: runtime.GOOS == "windows"}
 			policy := workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true, overlapRuntimePreprocessing: true}
 			options.targetID = nativeWorkspaceTarget()
 			compiled, code := compileWorkspace(root, options, policy, &diag)
@@ -54,5 +65,15 @@ func TestStableNativeRuntimeCache(t *testing.T) {
 		if code != ExitProgramTrap || out.String() != "" || diag.String() != "trap: assertion-failed\n  at src/main.fy:6:5\n" {
 			t.Fatalf("warm CLI trap: %d %q %q", code, out.String(), diag.String())
 		}
+	}
+}
+
+// Stable Linux builds pin native inputs per profile. Other hosts use a source lock.
+func prepareLockedBuildFixture(t *testing.T, root string, flags ...string) {
+	t.Helper()
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		prepareNativeProfile(t, root, flags...)
+	} else {
+		lockTestWorkspace(t, root)
 	}
 }

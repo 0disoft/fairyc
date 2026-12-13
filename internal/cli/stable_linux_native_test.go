@@ -14,6 +14,7 @@ func TestStableLinuxBuildRun(t *testing.T) {
 	}
 	root := t.TempDir()
 	writeNativeWorkspace(t, root, true)
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, release := range []bool{false, true} {
 		args := []string{"build"}
 		if release {
@@ -65,6 +66,8 @@ func TestStableLinuxStreamsAndTrap(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		t.Skip("native execution requires Linux GNU amd64")
 	}
+	prepareLockedBuildFixture(t, root)
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, release := range []bool{false, true} {
 		args := []string{"run", "--locked"}
 		if release {
@@ -97,6 +100,7 @@ func TestStableLinuxTaskArgumentsAndWorkingDirectory(t *testing.T) {
 		t.Fatalf("add: %d %q %q", code, out, diag)
 	}
 	practicalFileEquals(t, filepath.Join(root, "작업.tsv"), "FYTASK1\t2\n1\t0\t한글 제목\n")
+	prepareLockedBuildFixture(t, root, "--release")
 	code, out, diag = runForTest([]string{"run", "--release", "--locked", "--", "작업.tsv", "list"}, root)
 	if code != 0 || out != "1\topen\t한글 제목\n" || diag != "" {
 		t.Fatalf("list: %d %q %q", code, out, diag)

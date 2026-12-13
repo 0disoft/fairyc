@@ -58,13 +58,16 @@ func TestCandidateClosureMixedCacheSource(t *testing.T) {
 	}
 	for _, local := range []bool{false, true} {
 		input := candidateClosureMixedCacheInput(t, local)
+		useCurrentGoManifests(t, input, "libs/maker/fairy.toml", "libs/helper/fairy.toml")
 		if code, out, diagnostic := runForTest([]string{"check"}, input); code != ExitSuccess || diagnostic != "" {
 			t.Fatalf("original closure workspace local=%t: %d %s %s", local, code, out, diagnostic)
 		}
 	}
 	// Generic aggregate admission is a private prototype; stable Go check
 	// deliberately rejects it. Use its existing explicit package oracle.
-	workspace, _, err := loadWorkspaceWithLock(candidateClosureMixedCacheAggregateInput(t), false)
+	aggregate := candidateClosureMixedCacheAggregateInput(t)
+	useCurrentGoManifests(t, aggregate, "libs/maker/fairy.toml", "libs/helper/fairy.toml")
+	workspace, _, err := loadWorkspaceWithLock(aggregate, false)
 	if err != nil {
 		t.Fatal(err)
 	}

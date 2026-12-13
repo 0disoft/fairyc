@@ -50,6 +50,7 @@ func TestShippingFeeExampleCLI(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(root, "src"), os.DirFS(filepath.Join(example, "src"))); err != nil {
 		t.Fatal(err)
 	}
+	prepareLockedBuildFixture(t, root)
 	code, stdout, stderr := runForTest([]string{"build", "--locked"}, root)
 	if code != ExitSuccess || stderr != "" {
 		t.Fatalf("build: exit=%d stdout=%q stderr=%q", code, stdout, stderr)

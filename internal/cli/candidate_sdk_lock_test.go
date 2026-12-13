@@ -126,3 +126,15 @@ func TestAtlasSDKProbeLocks(t *testing.T) {
 		})
 	}
 }
+
+// Only adapt temporary Go oracle inputs. Native candidate probes retain their historical manifests.
+func useCurrentGoManifests(t *testing.T, root string, members ...string) {
+	t.Helper()
+	if len(members) == 0 {
+		members = []string{"libs/answer/fairy.toml"}
+	}
+	for _, name := range append(members, "fairy.toml") {
+		raw := string(readSourceFixture(t, root, name))
+		writeTestSource(t, root, name, strings.Replace(raw, "fairyc-language/20", sdkstdlib.LanguageRevision, 1))
+	}
+}

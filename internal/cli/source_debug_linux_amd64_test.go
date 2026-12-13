@@ -26,6 +26,8 @@ func TestSourceDebugLedger(t *testing.T) {
 		}
 	}
 	// A normal build may populate the checked MIR cache before debugging.
+	prepareLockedBuildFixture(t, root)
+	prepareLockedBuildFixture(t, root, "--debug")
 	if code, _, diag := runForTest([]string{"build", "--locked", "--cache"}, root); code != 0 {
 		t.Fatalf("ordinary build: %d %s", code, diag)
 	}

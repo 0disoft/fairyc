@@ -329,21 +329,7 @@ func TestBytesEqualSDKExportIdentity(t *testing.T) {
 
 func testByteViewSDKExportIdentity(t *testing.T, operation, resultType, startMarker, endMarker, oldVersion, call string) {
 	t.Helper()
-	// Use a retained bundle before std::fs began calling bytes::equal. Removing
-	// only the tested export then models an older bundle with no broken callers.
 	workspace := checkedIntegerConversionWorkspace(t, "module main; import std::bytes as bytes; fn i32 main() { return 0; }")
-	const retainedVersion = "0.0.0-stage0.90"
-	baseline, err := sdkstdlib.LoadVersion(retainedVersion, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	readPin := func() (*sdkstdlib.Pin, error) {
-		return &sdkstdlib.Pin{Version: retainedVersion, Digest: baseline.Digest}, nil
-	}
-	workspace, err = workspaceloader.LoadWithSDKPin(workspace.Root, readPin)
-	if err != nil {
-		t.Fatal(err)
-	}
 	checked, err := workspacecompiler.Check(workspace)
 	if err != nil || !checked.Verified {
 		t.Fatalf("check: %v %+v", err, checked)
@@ -417,6 +403,11 @@ func testByteViewSDKExportIdentity(t *testing.T, operation, resultType, startMar
 					t.Fatal("missing added source range")
 				}
 				file.Bytes = []byte(raw[:start] + raw[end:])
+			} else if file.Path == "std/fs.fy" && operation == "equal" {
+				// Keep the modeled SDK self-contained when its equality helper is absent.
+				file.Bytes = bytes.ReplaceAll(file.Bytes, []byte("bytes::equal(destination_bytes, staging_bytes)"), []byte("bytes::compare(destination_bytes, staging_bytes) == 0"))
+			}
+			if file.Path == "std/bytes.fy" || file.Path == "std/fs.fy" && operation == "equal" {
 				parsed, err := frontend.AnalyzeSyntax(source.NewFile(file.Path, file.Bytes), source.DefaultLimits())
 				if err != nil || parsed.AST == nil || len(parsed.Tree.Diagnostics) != 0 {
 					t.Fatal("invalid modeled old SDK")
@@ -467,7 +458,7 @@ func testByteViewSDKExportIdentity(t *testing.T, operation, resultType, startMar
 	if err != nil {
 		t.Fatal(err)
 	}
-	current, err := workspaceloader.LoadWithSDKPin(workspace.Root, readPin)
+	current, err := workspaceloader.Load(workspace.Root)
 	if err != nil {
 		t.Fatal(err)
 	}

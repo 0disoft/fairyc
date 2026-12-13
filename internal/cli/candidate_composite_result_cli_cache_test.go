@@ -162,6 +162,7 @@ func compositeResultCLIRefusals() []struct{ name, extra, code string } {
 // error and i32/i64 success paths; the dead source seeds retain all seven types.
 func TestCandidateCompositeResultCLIFixtures(t *testing.T) {
 	root := compositeResultCLIWorkspace(t)
+	useCurrentGoManifests(t, root)
 	identity, err := buildidentity.Current()
 	if err != nil {
 		t.Fatal(err)

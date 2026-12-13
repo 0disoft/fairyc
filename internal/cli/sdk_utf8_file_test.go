@@ -115,6 +115,8 @@ func TestSDKUTF8FilePublication(t *testing.T) {
 	if code, stdout, stderr := runForTest([]string{"check"}, workspace); code != ExitSuccess || stderr != "" {
 		t.Fatalf("check: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
+	prepareLockedBuildFixture(t, workspace)
+	prepareLockedBuildFixture(t, workspace, "--release")
 	artifact := "build/emit-app" + native.ExecutableSuffix
 	for _, profile := range []string{"development", "release"} {
 		t.Run(profile, func(t *testing.T) {

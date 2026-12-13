@@ -18,6 +18,7 @@ func writeGenericCLIWorkspace(t *testing.T) string {
 
 func TestStableGenericWorkspaceCheckAndTest(t *testing.T) {
 	root := writeGenericCLIWorkspace(t)
+	lockTestWorkspace(t, root)
 	for _, args := range [][]string{{"check"}, {"check", "--locked"}, {"test"}, {"test", "--locked"}} {
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" || stdout == "" {

@@ -57,6 +57,7 @@ language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", nativeVectorClient)
+	lockTestWorkspace(t, root)
 	for index, profile := range []string{"low", "optimized"} {
 		t.Run(profile, func(t *testing.T) {
 			outputPath := "build/client-" + profile
@@ -172,6 +173,7 @@ source = "src"
 			if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 				t.Skip("native execution requires Linux amd64 glibc and GCC")
 			}
+			lockTestWorkspace(t, root)
 			for index, profile := range []string{"low", "optimized"} {
 				arguments := []string{"experimental", "run-workspace", "--target", string(target.X8664LinuxGNU),
 					"--cc", "gcc", "--profile", profile}
@@ -180,7 +182,7 @@ source = "src"
 				}
 				code, stdout, stderr := runForTest(arguments, root)
 				if scenario.trap {
-					if code != ExitProgramTrap || stdout != "" || stderr != "trap: assertion-failed\n  at @sdk/stdlib/std/vec.fy:137:5\n" {
+					if code != ExitProgramTrap || stdout != "" || stderr != "trap: assertion-failed\n  at @sdk/stdlib/std/vec.fy:156:5\n" {
 						t.Fatalf("%s: code=%d stdout=%q stderr=%q", profile, code, stdout, stderr)
 					}
 				} else if code != ExitSuccess || !strings.Contains(stdout, "native workspace status: 131 (") || stderr != "" {

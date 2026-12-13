@@ -67,6 +67,7 @@ func TestI64ConsoleNative(t *testing.T) {
 			} else {
 				args := []string{"run"}
 				if release {
+					prepareLockedBuildFixture(t, root, "--release")
 					args = append(args, "--release", "--locked")
 				}
 				code, out, diag = runForTest(args, root)

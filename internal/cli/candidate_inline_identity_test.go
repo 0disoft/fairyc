@@ -25,6 +25,7 @@ func candidateInlineProbe(t *testing.T, modules []string, imports, body string) 
 	copyCandidateParityModules(t, root, append(modules, "integrity", "file_syntax")...)
 	at := strings.Index(parserProbePrelude, "fn Result")
 	writeTestSource(t, root, "src/main.fy", parserProbePrelude[:at]+imports+"\n"+parserProbePrelude[at:]+"\nfn i32 main(){"+body+"return 0;}\n")
+	prepareLockedBuildFixture(t, root, "--release")
 	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
 		code, out, diagnostics := runForTest(args, root)
 		if code != ExitSuccess || out != "" || diagnostics != "" {

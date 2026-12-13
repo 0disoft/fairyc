@@ -157,6 +157,7 @@ fn i32 main() {
 		if memberTrap {
 			want = "trap: bounds\n  at libs/answer/src/main.fy:5:12\n"
 		}
+		prepareLockedBuildFixture(t, root, "--release")
 		for _, release := range []bool{false, true} {
 			args := []string{"run"}
 			profile := "low"
@@ -201,6 +202,7 @@ fn i32 main() {
 			root := t.TempDir()
 			writeNativeWorkspace(t, root, true)
 			writeTestSource(t, root, "src/main.fy", test.source)
+			prepareLockedBuildFixture(t, root, "--release")
 			for _, release := range []bool{false, true} {
 				args := []string{"run"}
 				if release {

@@ -55,6 +55,7 @@ fn Pair swap(Pair input) { return Pair{.left=input.right, .right=input.left}; }
 	if result := fixtureCLI(root, "check"); result.status != ExitSuccess || result.stderr != "" {
 		t.Fatalf("create lock: %+v", result)
 	}
+	lockTestWorkspace(t, root)
 	lock := readSourceFixture(t, root, "fairy.lock")
 	for _, name := range []string{"", "sample"} {
 		t.Run("bundle-"+name, func(t *testing.T) {

@@ -55,6 +55,7 @@ func TestExperimentalWorkspaceEmitWritesDeterministicTargetSelectedCAndMaintains
 		!strings.HasSuffix(windowsC, "\n") {
 		t.Fatalf("Windows C output does not match the private LLP64 C11 transport:\n%s", windowsC)
 	}
+	lockTestWorkspace(t, root)
 	lockPath := filepath.Join(root, lockfile.FileName)
 	lockBytes, err := os.ReadFile(lockPath)
 	if err != nil {
@@ -167,6 +168,7 @@ func TestExperimentalWorkspaceEmitHandlesHelpAndOutputFailure(t *testing.T) {
 	if code != ExitInternalFailure || !strings.Contains(failure.String(), "write output failed") {
 		t.Fatalf("experimental emit output failure = (%d, %q)", code, failure.String())
 	}
+	lockTestWorkspace(t, root)
 	partial := &prefixFailingWriter{limit: 32}
 	failure.Reset()
 	code = Run(

@@ -51,6 +51,7 @@ source = "src"
 
 func TestCandidateCompositeOptionCLIFixture(t *testing.T) {
 	root, provider := compositeOptionCLIWorkspace(t)
+	useCurrentGoManifests(t, root)
 	for _, text := range []string{provider, strings.Replace(provider, "return copy;", "return second;", 1)} {
 		writeTestSource(t, root, "libs/answer/src/answer.fy", text)
 		if code, out, diagnostic := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostic != "" {
