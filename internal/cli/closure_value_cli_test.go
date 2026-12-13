@@ -68,6 +68,7 @@ func closureValueCLICheck(t *testing.T, root string) {
 	if code != ExitSuccess || !strings.HasPrefix(out, "check ok:") || diag != "" {
 		t.Fatalf("check: (%d, %q, %q)", code, out, diag)
 	}
+	lockTestWorkspace(t, root)
 }
 
 func closureValueCLITestReport(t *testing.T, root string, native, release, successOnly bool) {
