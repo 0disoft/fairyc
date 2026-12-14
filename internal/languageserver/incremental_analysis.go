@@ -42,6 +42,14 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		a.moduleFallback = "unchanged"
 		return editorSemanticFacts{}, false
 	}
+	if len(edited) == 1 && a.checkLeafEdit(ctx, previous, sourceKey{edited[0].Package, edited[0].Path}) {
+		// analyzeDocument appends selector resolutions during publication.
+		facts := previous.result
+		if n := len(facts.SelectorResolutions); n > 0 {
+			facts.Resolutions = facts.Resolutions[:len(facts.Resolutions)-n]
+		}
+		return facts, true
+	}
 	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, previous.moduleGraph)
 	if err != nil || len(affected) == 0 || ctx.Err() != nil {
 		a.moduleFallback = "full_check_required"

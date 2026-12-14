@@ -4,6 +4,7 @@ package llvmbackend
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,11 +20,12 @@ import (
 )
 
 type Unit struct {
-	Name, Source, Symbol, Body string
-	Declarations               map[string]string
-	Blocks, Slots, Checks      int
+	Name, Source, Symbol, Body    string
+	Declarations                  map[string]string
+	Blocks, Slots, Checks, Bounds int
 }
 type Module struct {
+	Reused int
 	Target target.ID
 	Units  []Unit
 }
@@ -60,15 +62,26 @@ type generator struct {
 
 // Check walks the same lowering rules as Generate without writing an IR module.
 func Check(p mir.Program, entry string, id target.ID) error {
-	_, err := generate(p, entry, id, true)
+	_, err := generate(p, entry, id, true, nil)
 	return err
 }
 
 // Generate produces independently linkable units from verified MIR.
 func Generate(p mir.Program, entry string, id target.ID) (Module, error) {
-	return generate(p, entry, id, false)
+	return generate(p, entry, id, false, nil)
 }
-func generate(p mir.Program, entry string, id target.ID, check bool) (Module, error) {
+
+// UnitCache stores generated IR only. Verification and ABI planning always
+// precede reuse. Callers must namespace entries by compiler identity.
+type UnitCache interface {
+	Lookup([32]byte) (Unit, bool)
+	Save([32]byte, Unit)
+}
+
+func GenerateCached(p mir.Program, entry string, id target.ID, cache UnitCache) (Module, error) {
+	return generate(p, entry, id, false, cache)
+}
+func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitCache) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
@@ -138,12 +151,49 @@ func generate(p mir.Program, entry string, id target.ID, check bool) (Module, er
 		g.funcs[e.Symbol] = f
 		g.names[e.Symbol] = e.LinkName
 	}
+	var layoutKey [32]byte
+	if cache != nil {
+		data, err := json.Marshal([]any{id, p.StructTypes})
+		if err != nil {
+			return Module{}, err
+		}
+		layoutKey = sha256.Sum256(data)
+	}
 	var problems []error
 	if !found {
 		return Module{}, fmt.Errorf("missing native entry %s", entry)
 	}
 	for i := range p.Functions {
 		f := &p.Functions[i]
+		var key [32]byte
+		if cache != nil {
+			// Include resolved callee contracts. Direct calls are never
+			// inlined across independently compiled object boundaries.
+			h := sha256.New()
+			enc := json.NewEncoder(h)
+			if err := enc.Encode([]any{layoutKey, g.names[f.Symbol], f}); err != nil {
+				return Module{}, err
+			}
+			for _, block := range f.Blocks {
+				t := block.Terminator
+				if t.Kind != mir.TerminatorCall {
+					continue
+				}
+				callee := g.funcs[t.Callee]
+				if callee == nil {
+					return Module{}, fmt.Errorf("unknown native callee")
+				}
+				if err := enc.Encode([]any{g.names[t.Callee], callee.ParameterTypes, callee.ResultType, callee.Effects, callee.ReturnOrigins, callee.InlineBody}); err != nil {
+					return Module{}, err
+				}
+			}
+			key = [32]byte(h.Sum(nil))
+			if u, ok := cache.Lookup(key); ok && u.Symbol == g.names[f.Symbol] && u.Name == f.Name && u.Body != "" {
+				g.Units = append(g.Units, u)
+				g.Reused++
+				continue
+			}
+		}
 		locals, err := mir.LocalTypes(f, g.funcs, nil)
 		if err != nil {
 			return Module{}, err
@@ -159,6 +209,9 @@ func generate(p mir.Program, entry string, id target.ID, check bool) (Module, er
 			continue
 		}
 		b.unit.Body = strings.Replace(b.out.String(), "entry:\n", "entry:\n"+b.scratchSlots.String(), 1)
+		if cache != nil {
+			cache.Save(key, b.unit)
+		}
 		g.Units = append(g.Units, b.unit)
 	}
 	return g.Module, errors.Join(problems...)

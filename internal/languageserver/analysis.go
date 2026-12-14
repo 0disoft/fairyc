@@ -52,6 +52,7 @@ type diagnosticRelatedInfo struct {
 }
 type analysis struct {
 	moduleGraph     *workspacecompiler.ModuleGraph
+	leavesChecked   int
 	moduleFallback  string
 	result          editorSemanticFacts
 	files           map[sourceKey]sourceView

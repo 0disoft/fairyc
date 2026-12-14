@@ -3,6 +3,14 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## LLVM diagnostics
+
+A successful LLVM build with `--timings` retains the built line on stdout
+and emits one JSON object on stderr using the
+[timing schema](../../spec/cli/llvm-build-timings-v1.schema.json).
+Inspection returns an array on stdout. Unknown counts are JSON null.
+See [measurement definitions](../language/0017-incremental-native.md).
+
 ## Backend checks and RV64 discovery
 
 A successful backend check prints backend, target, MIR function count and

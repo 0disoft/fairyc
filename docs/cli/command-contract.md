@@ -27,6 +27,14 @@ Linux `build --backend native` now reads [companion C sources](../language/0016-
 from `fairy.linux.json` on AMD64 and RV64. Its `--locked` checks Fairy sources only.
 Use trusted C inputs. Backend checks do not compile or link them.
 
+## LLVM build and inspection
+
+Use `build --backend native --cache --timings` for a baseline Linux build
+with [incremental reuse](../language/0017-incremental-native.md). The optional
+timing report goes to stderr. The C backend retains its own timing format.
+Combine `inspect --cost`, `--bounds` and `--vectorization` with the existing
+function and file filters. These switches do not change the compiled program.
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable

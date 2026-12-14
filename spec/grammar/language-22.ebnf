@@ -1,4 +1,4 @@
-(* Fairy C 2.6 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.7 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;

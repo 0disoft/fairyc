@@ -301,3 +301,37 @@ func TestWorkspaceBodyEditKeepsDisconnectedGenericFacts(t *testing.T) {
 		previous = got
 	}
 }
+
+func TestV27LeafRecheck(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "src", "main.fy")
+	source := "module main; struct S { i32 x; } fn i32 value() { return 12 + 13; } fn i32 main() { let S s = S{.x = value()}; return s.x; }"
+	writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.leaf", "leaf", "src", ""))
+	writeProjectRootFile(t, path, source)
+	doc := &document{URI: fileURI(path), Path: path, Text: []byte(source), Version: 1}
+	check := func() *analysis {
+		a, err := analyzeDocument(context.Background(), doc, root, map[string]*document{doc.URI: doc}, analysisOptions{sourceLimit: 8 << 20})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	old := check()
+	if !old.clean {
+		t.Fatal(old.diagnostics)
+	}
+	for _, tc := range []struct {
+		body  string
+		count int
+	}{{"14 + 13", 1}, {"unknown", 0}, {"123 + 13", 0}} {
+		doc.Text = []byte(strings.Replace(source, "12 + 13", tc.body, 1))
+		doc.Version++
+		doc.View = old
+		got := check()
+		doc.View = nil
+		full := check()
+		if got.leavesChecked != tc.count || !reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) || !reflect.DeepEqual(got.diagnostics, full.diagnostics) {
+			t.Fatalf("%s: rechecked %d, full agreement %v", tc.body, got.leavesChecked, reflect.DeepEqual(got.result, full.result))
+		}
+	}
+}

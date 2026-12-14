@@ -2,12 +2,14 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
@@ -34,7 +36,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--allocations", "--vectorization":
+		case "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -83,7 +85,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			mode = k
 		}
 	}
-	if mode == "emit" || opts["--backend"] != "" && (cmd != "build" || opts["--backend"] != "native") || cmd != "inspect" && (opts["--function"] != "" || opts["--allocations"] != "" || opts["--vectorization"] != "") || cmd != "build" && opts["--cache"] != "" {
+	if cmd != "build" && opts["--timings"] != "" || cmd != "inspect" && (opts["--cost"] != "" || opts["--bounds"] != "") || mode == "emit" || opts["--backend"] != "" && (cmd != "build" || opts["--backend"] != "native") || cmd != "inspect" && (opts["--function"] != "" || opts["--allocations"] != "" || opts["--vectorization"] != "") || cmd != "build" && opts["--cache"] != "" {
 		return invocationError(stderr, "invalid "+cmd+" options")
 	}
 	id := target.ID(opts["--target"])
@@ -103,26 +105,15 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if cpu != "" && cpu != "baseline" && (cpu != "native" || id != target.X8664LinuxGNU) {
 		return invocationError(stderr, "expected baseline or host x86-64 native CPU")
 	}
-	w, code := lowerWorkspaceExecutable(root, opts["--locked"] != "", workspaceCompilePolicy{stableDiagnostics: true, selection: id}, "verified MIR", stderr)
+	started := time.Now()
+	cached := opts["--cache"] != ""
+	locked := opts["--locked"] != ""
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id, reuseCheckedMIR: cached, captureBuildInputs: cached}
+	workspace, state, digest, code := loadForLowering(root, locked, policy, stderr)
 	if code != ExitSuccess {
 		return code
 	}
-	if mode == "--mir" {
-		if err := json.NewEncoder(out).Encode(w.program); err != nil {
-			return outputError(stderr)
-		}
-		return ExitSuccess
-	}
-	m, err := llvmbackend.Generate(w.program, w.entryName, id)
-	if err != nil {
-		return subsetCapabilityError(stderr, "native LLVM", err)
-	}
-	if mode == "--ir" {
-		if _, err := fmt.Fprint(out, m.IR(m.Units)); err != nil {
-			return outputError(stderr)
-		}
-		return ExitSuccess
-	}
+	var err error
 	config := cdriver.LLVMOptions{Release: opts["--release"] != "", HostCPU: cpu == "native"}
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
@@ -137,9 +128,65 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 		config.CacheDir = filepath.Join(dir, "fairyc", "llvm-v1")
 	}
-	result, err := cdriver.LLVM(ctx, m, mode, config)
-	if err != nil {
-		return buildFailure(stderr, err)
+
+	var result cdriver.LLVMResult
+	reason := "disabled"
+	if cached {
+		hash := sha256.New()
+		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
+		for _, pkg := range workspace.Packages {
+			writePackageIdentity(hash, pkg)
+		}
+		config.Final, result, reason = cdriver.LookupLLVM(hash.Sum(nil), id, config)
+	}
+	lookup := time.Since(started)
+	var frontend, generation time.Duration
+	irReused := 0
+	var w loweredWorkspace
+	if reason == "hit" {
+		pkg, ok := workspace.Package(".")
+		if !ok {
+			return buildFailure(stderr, fmt.Errorf("missing workspace root"))
+		}
+		w.rootPackageName = pkg.Manifest.Package.Name
+		w.lockState = state
+	} else {
+		phase := time.Now()
+		w, code = lowerFromSnapshot(workspace, state, digest, policy, "verified MIR", stderr)
+		if code != ExitSuccess {
+			return code
+		}
+		frontend = time.Since(phase)
+		phase = time.Now()
+		if mode == "--mir" {
+			if err := json.NewEncoder(out).Encode(w.program); err != nil {
+				return outputError(stderr)
+			}
+			return ExitSuccess
+		}
+		var cache llvmbackend.UnitCache
+		if cached {
+			if units := config.Final.OpenUnits(); units != nil {
+				defer units.Close()
+				cache = units
+			}
+		}
+		m, err := llvmbackend.GenerateCached(w.program, w.entryName, id, cache)
+		irReused = m.Reused
+		if err != nil {
+			return subsetCapabilityError(stderr, "native LLVM", err)
+		}
+		if mode == "--ir" {
+			if _, err := fmt.Fprint(out, m.IR(m.Units)); err != nil {
+				return outputError(stderr)
+			}
+			return ExitSuccess
+		}
+		generation = time.Since(phase)
+		result, err = cdriver.LLVM(ctx, m, mode, config)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
 	}
 	switch mode {
 	case "--asm":
@@ -148,6 +195,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 	case "inspect":
 		var rows []map[string]any
+		costs := nativeCosts(w.program)
 		for _, f := range result.Functions {
 			if name := opts["--function"]; name != "" && f.Name != name && !strings.HasSuffix(f.Name, "::"+name) {
 				continue
@@ -156,20 +204,29 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				continue
 			}
 			row := map[string]any{"function": f.Name, "symbol": f.Symbol, "source": f.Source}
-			all := opts["--allocations"] == "" && opts["--vectorization"] == ""
-			if all {
+			all := opts["--allocations"] == "" && opts["--vectorization"] == "" && opts["--bounds"] == "" && opts["--cost"] == ""
+			if all || opts["--bounds"] != "" {
+				row["boundsChecks"] = f.Bounds
+				row["optimizedBoundsTrapSites"] = f.RemainingBounds
+			}
+			if all || opts["--cost"] != "" {
+				row["cleanupPaths"] = costs[f.Name].cleanups
+				row["foreignCalls"] = costs[f.Name].foreign
+			}
+			if all || opts["--cost"] != "" {
 				row["inlinedCallees"] = f.Inlined
 				row["codeBytes"] = f.CodeBytes
 				row["blocks"] = f.Blocks
 				row["checkedBranches"] = f.CheckedBranches
 			}
-			if all || opts["--allocations"] != "" {
+			if all || opts["--cost"] != "" || opts["--allocations"] != "" {
 				row["stackBytes"] = f.StackBytes
 				row["irStackSlots"] = f.LocalSlots
-				row["heapSites"] = 0
+				row["heapSites"] = costs[f.Name].heap
 			}
 			if all || opts["--vectorization"] != "" {
 				row["vectorInstructions"] = f.VectorInstructions
+				row["vectorizationRemarks"] = f.VectorRemarks
 			}
 			rows = append(rows, row)
 		}
@@ -189,8 +246,19 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			publication.Mode = 0600
 			path = "build/" + string(id) + "/" + w.rootPackageName + ".o"
 		}
+		phase := time.Now()
 		if err := publishBuildArtifactWithOptions(root, path, result.Image, true, publication); err != nil {
 			return buildFailure(stderr, err)
+		}
+		if opts["--timings"] != "" {
+			if err := json.NewEncoder(stderr).Encode(map[string]any{
+				"schema": "fairyc.llvm-build-timings/v1", "target": id, "output": path, "finalCache": reason,
+				"finalRecorded": config.Final != nil && config.Final.Recorded, "irReused": irReused, "compiled": result.Compiled, "reused": result.Reused, "cCompiled": result.CCompiled, "links": result.Links,
+				"loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
+				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
+			}); err != nil {
+				return outputError(stderr)
+			}
 		}
 		if _, err := fmt.Fprintf(out, "built: %s (%s, LLVM, compiled %d, reused %d, lock %s)\n", path, id, result.Compiled, result.Reused, w.lockState); err != nil {
 			return outputError(stderr)

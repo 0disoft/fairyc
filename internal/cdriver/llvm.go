@@ -10,8 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/0disoft/fairyc/internal/cruntime"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/target"
@@ -20,16 +23,22 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	Final            *LLVMFinal
 	Project          *linuxbuild.Project
 	Release, HostCPU bool
 	CacheDir         string
 }
 type LLVMResult struct {
-	Image            []byte
-	Compiled, Reused int
-	Functions        []FunctionInfo
+	CompileNS, LinkNS int64
+	CCompiled, Links  int
+	Image             []byte
+	Compiled, Reused  int
+	Functions         []FunctionInfo
 }
 type FunctionInfo struct {
+	Bounds                              int
+	RemainingBounds                     *int
+	VectorRemarks                       []string
 	Inlined                             []string
 	Name, Source, Symbol                string
 	CodeBytes                           uint64
@@ -88,16 +97,25 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		if err != nil || mode == "--asm" {
 			return r, err
 		}
-		if err := compile(ir, obj, "-c", "-fstack-usage", "-fsave-optimization-record", "-foptimization-record-passes=inline"); err != nil {
+		if err := compile(ir, obj, "-c", "-fstack-usage", "-fsave-optimization-record", "-foptimization-record-passes=inline|loop-vectorize|slp-vectorizer"); err != nil {
 			return r, err
 		}
-		r.Functions, err = inspectLLVM(m, obj, string(r.Image))
+		optimized := filepath.Join(dir, "optimized.ll")
+		if err := compile(ir, optimized, "-S", "-emit-llvm"); err != nil {
+			return r, err
+		}
+		data, err := readArtifact(optimized)
+		if err != nil {
+			return r, err
+		}
+		r.Functions, err = inspectLLVM(m, obj, string(r.Image), string(data))
 		return r, err
 	}
 	if mode != "build" {
 		return r, fmt.Errorf("unknown LLVM action %s", mode)
 	}
 	if bare {
+		started := time.Now()
 		if opt.CacheDir != "" {
 			return r, fmt.Errorf("freestanding object build requires whole-module compilation")
 		}
@@ -126,8 +144,11 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			}
 		}
 		r.Compiled = len(m.Units)
+		r.CompileNS = time.Since(started).Nanoseconds()
 		return r, nil
 	}
+	started := time.Now()
+	var version string
 	var objects []string
 	if opt.CacheDir == "" {
 		if err := compile(m.IR(m.Units), obj, "-c"); err != nil {
@@ -139,19 +160,21 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		if opt.HostCPU {
 			return r, fmt.Errorf("function caching requires a baseline CPU")
 		}
-		version, err := runBoundedContext(ctx, commandTimeout, cc, "--version")
+		version, err = runBoundedContext(ctx, commandTimeout, cc, "--version")
 		if err != nil {
 			return r, err
 		}
 		if err := os.MkdirAll(opt.CacheDir, 0700); err != nil {
 			return r, err
 		}
+		identity, _ := finalSignature(append([]string{cc}, clangInputs(version)...))
+		versionKey := fmt.Sprintf("%s%x%q", version, identity, canonicalRuntimeEnvironment(os.Environ()))
 		for i, u := range m.Units {
 			if err := ctx.Err(); err != nil {
 				return r, err
 			}
 			ir := m.IR([]llvmbackend.Unit{u})
-			key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+version+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
+			key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
 			cache := filepath.Join(opt.CacheDir, key)
 			path := filepath.Join(dir, fmt.Sprintf("%d.o", i))
 			objects = append(objects, path)
@@ -202,6 +225,12 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			object := path + ".o"
 			args := []string{"-std=c11", "-iquote", filepath.Join(p.Root, filepath.Dir(input.Name)), "-I", p.Root}
 			args = append(args, flags...)
+			if opt.Final != nil {
+				report := fmt.Sprintf("companion%d.d", i)
+				opt.Final.reports = append(opt.Final.reports, report)
+				args = append(args, "-MD", "-MT", "fairy", "-MF", filepath.Join(dir, report))
+			}
+			r.CCompiled++
 			if _, err := runBoundedContext(ctx, commandTimeout, link, append(args, "-c", path, "-o", object)...); err != nil {
 				return r, fmt.Errorf("%s: %w", input.Name, err)
 			}
@@ -209,12 +238,22 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}
 		objects = append(objects, libs...)
 	}
+	if opt.Final != nil {
+		objects = append(objects, "-Wl,--dependency-file="+filepath.Join(dir, "link.d"))
+	}
+	r.CompileNS = time.Since(started).Nanoseconds()
+	started = time.Now()
+	r.Links++
 	if _, err := runBoundedContext(ctx, commandTimeout, link, append(objects, "-o", exe)...); err != nil {
 		return r, err
 	}
+	r.LinkNS = time.Since(started).Nanoseconds()
 	r.Image, err = readArtifact(exe)
 	if err == nil && rv {
 		err = verifyRV64(r.Image)
+	}
+	if err == nil {
+		opt.Final.capture(ctx, dir, link, version, opt, r)
 	}
 	return r, err
 }
@@ -236,7 +275,7 @@ func saveLLVMObject(path string, data []byte) error {
 	}
 	return os.Rename(f.Name(), path)
 }
-func inspectLLVM(m llvmbackend.Module, obj, asm string) ([]FunctionInfo, error) {
+func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionInfo, error) {
 	file, err := elf.Open(obj)
 	if err != nil {
 		return nil, err
@@ -278,6 +317,33 @@ func inspectLLVM(m llvmbackend.Module, obj, asm string) ([]FunctionInfo, error) 
 		}
 	}
 	inline := map[string][]string{}
+	vectorized := map[string][]string{}
+	// Count identifiable bounds trap sites. Merging multiple failure
+	// statuses into a computed exit value loses the category.
+	bounds := map[string]*int{}
+	for line := range strings.SplitSeq(optimized, "\n") {
+		if strings.HasPrefix(line, "define ") {
+			_, tail, _ := strings.Cut(line, "@")
+			current, _, _ = strings.Cut(tail, "(")
+			bounds[current] = new(int)
+		} else if line == "}" {
+			current = ""
+		} else if current != "" && strings.Contains(line, "call void @_Exit(") {
+			_, arg, _ := strings.Cut(line, "@_Exit(")
+			arg, _, _ = strings.Cut(arg, ")")
+			fields := strings.Fields(arg)
+			if len(fields) == 0 {
+				bounds[current] = nil
+				continue
+			}
+			code, err := strconv.Atoi(fields[len(fields)-1])
+			if err != nil {
+				bounds[current] = nil
+			} else if code == cruntime.NativeTrapExitBase+1 && bounds[current] != nil {
+				*bounds[current]++
+			}
+		}
+	}
 	names := map[string]string{}
 	for _, u := range m.Units {
 		names[u.Symbol] = u.Name
@@ -288,10 +354,12 @@ func inspectLLVM(m llvmbackend.Module, obj, asm string) ([]FunctionInfo, error) 
 		if !strings.HasPrefix(record, "!Passed") {
 			continue
 		}
-		var event, caller, callee string
+		var event, caller, callee, pass string
 		for _, line := range strings.Split(record, "\n") {
 			key, v, _ := strings.Cut(strings.TrimSpace(line), ":")
 			switch key {
+			case "Pass":
+				pass = strings.TrimSpace(v)
 			case "Name":
 				event = strings.TrimSpace(v)
 			case "Function":
@@ -300,13 +368,19 @@ func inspectLLVM(m llvmbackend.Module, obj, asm string) ([]FunctionInfo, error) 
 				callee = strings.TrimSpace(v)
 			}
 		}
+		if pass == "loop-vectorize" || pass == "slp-vectorizer" {
+			vectorized[caller] = append(vectorized[caller], pass+":"+event)
+		}
 		if event == "Inlined" && names[callee] != "" {
 			inline[caller] = append(inline[caller], names[callee])
 		}
 	}
 	var result []FunctionInfo
 	for _, u := range m.Units {
-		result = append(result, FunctionInfo{Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
+		if m.Target == target.RISCV64NoneELF {
+			bounds[u.Symbol] = nil
+		}
+		result = append(result, FunctionInfo{Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
 	}
 	return result, nil
 }

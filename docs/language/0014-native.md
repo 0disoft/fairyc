@@ -1,4 +1,4 @@
-# Native code generation in Fairy C 2.6
+# Native code generation in Fairy C 2.7
 
 The Go compiler can generate LLVM IR directly from the same verified MIR
 used for C output. The LLVM preview is opt-in. The default build continues
@@ -52,7 +52,7 @@ source receipts.
 - `inspect` reports JSON for a whole-module compilation. Code sizes are
   ELF object symbol sizes before linking. Stack bytes come from compiler
   stack-usage records, with null for unavailable measurements. IR slots
-  are counted before optimization. Heap sites count Fairy code only. External C allocations are outside the report.
+  are counted before optimization. See [cost measures](0017-incremental-native.md) for external calls.
   Checked branches are counted before optimization. Inline reports list
   successful LLVM inline remarks. Vector instruction names are inferred
   from assembly register use and may include moves. These observations
@@ -61,8 +61,8 @@ source receipts.
   function. The key covers function IR, referenced signatures, target,
   compilation flags, Clang path and version. Objects are checksummed
   and atomically published under the user's cache directory in
-  `fairyc/llvm-v1`. Unchanged functions avoid recompilation. The final
-  link still runs. Separate compilation limits cross-function inlining.
+  `fairyc/llvm-v1`. Unchanged functions avoid recompilation. An eligible
+  [final cache hit](0017-incremental-native.md) also avoids linking. Separate compilation limits cross-function inlining.
   Omit the option to rebuild as a whole module.
 
 ## RISC-V

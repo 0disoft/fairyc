@@ -66,6 +66,7 @@ func (b *builder) branch(t mir.Terminator) {
 			b.fail("invalid array check")
 			return
 		}
+		b.unit.Bounds++
 		b.unit.Checks++
 		cond := b.temp("icmp ult i64 %s, %d", b.arrayIndex(t.SwitchOperands[1]), n)
 		b.line("  br i1 %s, label %%b%d, label %%b%d", cond, ok, bad)

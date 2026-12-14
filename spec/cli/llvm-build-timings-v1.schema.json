@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "output",
+    "finalCache",
+    "finalRecorded",
+    "irReused",
+    "compiled",
+    "reused",
+    "cCompiled",
+    "links",
+    "loadAndLookupNs",
+    "frontendNs",
+    "generationNs",
+    "compileNs",
+    "linkNs",
+    "publicationNs",
+    "totalNs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.llvm-build-timings/v1"
+    },
+    "target": {
+      "enum": [
+        "x86_64-linux-gnu",
+        "riscv64-linux-gnu",
+        "riscv64-none-elf"
+      ]
+    },
+    "output": {
+      "type": "string"
+    },
+    "finalCache": {
+      "type": "string"
+    },
+    "finalRecorded": {
+      "type": "boolean"
+    },
+    "irReused": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "compiled": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reused": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cCompiled": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "links": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "loadAndLookupNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frontendNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "generationNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "compileNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "linkNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "publicationNs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totalNs": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

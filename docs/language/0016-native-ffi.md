@@ -1,4 +1,4 @@
-# Native C calls and memory in Fairy C 2.6
+# Native C calls and memory in Fairy C 2.7
 
 In a trusted copy of [native_ffi](../../examples/native_ffi), try the
 following commands on Linux AMD64 with Clang available.
@@ -30,8 +30,8 @@ record through the target's indirect result convention.
   _Exit, abort and memcmp are reserved in this preview.
 - Linux LLVM builds load the existing fairy.linux.json sources and libraries.
   Clang compiles AMD64 companions and the cross GCC compiles RV64 companions
-  as C11. Libraries follow the objects in manifest order. The cache covers
-  Fairy functions only. Each link recompiles C inputs and reads headers again.
+  as C11. Libraries follow the objects in manifest order. A [final hit](0017-incremental-native.md)
+  skips linking. Each actual link recompiles C inputs and reads headers again.
   The LLVM --locked option checks Fairy sources only. Use the C backend for
   verified native inputs. IR, inspection and backend checks require no C link.
 

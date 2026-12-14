@@ -1,4 +1,4 @@
-# Backend checks and record ABI in Fairy C 2.6
+# Backend checks and record ABI in Fairy C 2.7
 
 Try the [record example](../../examples/abi_records) with the development Go CLI.
 
