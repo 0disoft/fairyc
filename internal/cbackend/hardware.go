@@ -186,7 +186,7 @@ func NativeHardwareSupport(scale bool) string {
 		source += fmt.Sprintf("int fy_cpu_has_%s(void) { return FY_HAS_%s; }\n", f.Name, strings.ToUpper(f.Name))
 	}
 	if scale {
-		source += "#include <stdint.h>\n#include <stdlib.h>\n" + scaleSupport
+		source += "#include <stdint.h>\n#include <stdlib.h>\n" + scaleSupport + scaleFunction
 	}
 	return source
 }
@@ -218,7 +218,10 @@ static void fy_avx_scale(float *p, uintptr_t n, float k) {
 #elif defined(__aarch64__)
 #include <arm_neon.h>
 #endif
-void fy_scale_f32(float *p, uintptr_t n, float k) {
+`
+
+// LLVM links one external helper. Partitioned C output needs private copies.
+const scaleFunction = `void fy_scale_f32(float *p, uintptr_t n, float k) {
     if (!n) return;
     if (!p || ((uintptr_t)p & 3u) || n > UINTPTR_MAX/sizeof(float)) abort();
 #if defined(__riscv) && __GNUC__ >= 15

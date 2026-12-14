@@ -41,6 +41,8 @@ type LLVMResult struct {
 	Functions         []FunctionInfo
 }
 type FunctionInfo struct {
+	Machine                             *MachineInfo
+	VectorDetails                       []VectorRemark
 	Layouts                             []hir.Type
 	Bounds                              int
 	RemainingBounds                     *int
@@ -339,21 +341,8 @@ func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionIn
 			stack[parts[0][strings.LastIndex(parts[0], ":")+1:]] = &n
 		}
 	}
-	vectors := map[string][]string{}
+	machines := machineListings(asm, sizes, m.Target)
 	current := ""
-	for _, line := range strings.Split(asm, "\n") {
-		if name, _, ok := strings.Cut(line, ":"); ok && sizes[name] > 0 {
-			current = name
-			continue
-		}
-		line, _, _ = strings.Cut(line, "#")
-		fields := strings.Fields(line)
-		if len(fields) > 1 && current != "" && (strings.Contains(line, "%xmm") || strings.Contains(line, "%ymm") || strings.Contains(line, "%zmm") || m.Target == target.RISCV64LinuxGNU && strings.HasPrefix(fields[0], "v")) {
-			vectors[current] = append(vectors[current], fields[0])
-		}
-	}
-	inline := map[string][]string{}
-	vectorized := map[string][]string{}
 	// Count identifiable bounds trap sites. Merging multiple failure
 	// statuses into a computed exit value loses the category.
 	bounds := map[string]*int{}
@@ -384,39 +373,18 @@ func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionIn
 	for _, u := range m.Units {
 		names[u.Symbol] = u.Name
 	}
-	// Only consume positive, named inline remarks from this compilation.
 	remarks, _ := os.ReadFile(strings.TrimSuffix(obj, ".o") + ".opt.yaml")
-	for _, record := range strings.Split(string(remarks), "--- ") {
-		if !strings.HasPrefix(record, "!Passed") {
-			continue
-		}
-		var event, caller, callee, pass string
-		for _, line := range strings.Split(record, "\n") {
-			key, v, _ := strings.Cut(strings.TrimSpace(line), ":")
-			switch key {
-			case "Pass":
-				pass = strings.TrimSpace(v)
-			case "Name":
-				event = strings.TrimSpace(v)
-			case "Function":
-				caller = strings.TrimSpace(v)
-			case "- Callee":
-				callee = strings.TrimSpace(v)
-			}
-		}
-		if pass == "loop-vectorize" || pass == "slp-vectorizer" {
-			vectorized[caller] = append(vectorized[caller], pass+":"+event)
-		}
-		if event == "Inlined" && names[callee] != "" {
-			inline[caller] = append(inline[caller], names[callee])
-		}
-	}
+	inline, vectorized, details := optimizationRecords(string(remarks), names)
 	var result []FunctionInfo
 	for _, u := range m.Units {
 		if m.Target == target.RISCV64NoneELF {
 			bounds[u.Symbol] = nil
 		}
-		result = append(result, FunctionInfo{Layouts: u.Layouts, Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
+		var vectors []string
+		if machine := machines[u.Symbol]; machine != nil {
+			vectors = machine.vectors
+		}
+		result = append(result, FunctionInfo{Machine: machines[u.Symbol], VectorDetails: details[u.Symbol], Layouts: u.Layouts, Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors})
 	}
 	return result, nil
 }

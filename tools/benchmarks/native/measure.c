@@ -1,0 +1,70 @@
+#define _POSIX_C_SOURCE 200809L
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+/* These disjoint arrays live for the process lifetime. Fairy borrows the
+   addresses but never retains or frees them. N is divisible by four. */
+enum { N = 262144 };
+static int32_t src[N], dst[N];
+static float values[N];
+static uint8_t text[N];
+static int32_t current = -1;
+static uint64_t start;
+
+int32_t *inputs(void) {
+    uint32_t state = 4711;
+    for (size_t i = 0; i < N; ++i) {
+        state = state * 1664525u + 1013904223u;
+        src[i] = state >> 24;
+        values[i] = (float)src[i];
+        text[i] = (uint8_t)(32 + src[i] % 95);
+    }
+    text[N-1] = 10;
+    return src;
+}
+int32_t *outputs(void) { return dst; }
+float *floats(void) { return values; }
+uint8_t *text_buffer(void) { return text; }
+uintptr_t length(void) { return N; }
+
+static uint64_t now(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) abort();
+    return (uint64_t)ts.tv_sec * 1000000000u + ts.tv_nsec;
+}
+
+void begin_case(int32_t id) {
+    if (id != current + 1 || id > 6) abort();
+    current = id;
+    if (id == 2 || id == 5) memset(dst, 0xff, sizeof(dst));
+    start = now();
+}
+
+void end_case(int32_t result) {
+    uint64_t elapsed = now() - start;
+    int32_t expected = 0;
+    for (size_t i = 0; i < N; ++i) {
+        int32_t x = src[i];
+        switch (current) {
+        case 0: expected += 3 * x + 1; break;
+        case 1: if (values[i] != x * 2.5f) abort(); break;
+        case 2: if (dst[i] != x) abort(); break;
+        case 3: expected = N - 1; break;
+        case 4: expected += x; break;
+        case 5: if (dst[i] != 255 - x) abort(); break;
+        case 6: expected += x < 85 ? 3 : x < 170 ? -1 : 1; break;
+        default: abort();
+        }
+    }
+    if (result != expected || !elapsed) abort();
+    printf("%d %d %" PRIu64 "\n", current, N, elapsed);
+}
+
+void end_search(uintptr_t offset) {
+    if (offset >= N) abort();
+    end_case((int32_t)offset);
+}

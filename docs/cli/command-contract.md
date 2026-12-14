@@ -52,8 +52,10 @@ timing report goes to stderr. Explicit `--jobs N` requires a cached native
 build and a decimal integer from 1 to 16 without leading zeros. It caps
 compilation workers and selects timing format v2 when requested. It does
 not change cache identity. The C backend retains its own timing format.
-Combine `inspect --cost`, `--bounds` and `--vectorization` with the existing
-function and file filters. These switches do not change the compiled program.
+Combine `inspect --asm`, `--registers`, `--cost`, `--bounds`, `--allocations` and
+`--vectorization` with the existing function and file filters. See the
+[inspection contract](../language/0024-native-inspection.md) for register,
+spill and vectorization evidence. These switches do not change the program.
 
 ## Workspace preparation
 

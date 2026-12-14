@@ -37,7 +37,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--allocations", "--vectorization":
+		case "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -88,13 +88,16 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	mode := cmd
 	for _, k := range []string{"--mir", "--ir", "--asm"} {
 		if opts[k] != "" {
+			if cmd == "inspect" && k == "--asm" {
+				continue
+			}
 			if mode != "emit" {
 				return invocationError(stderr, "select exactly one emit format")
 			}
 			mode = k
 		}
 	}
-	if cmd != "build" && opts["--timings"] != "" || cmd != "inspect" && (opts["--cost"] != "" || opts["--bounds"] != "") || mode == "emit" || opts["--backend"] != "" && (cmd != "build" || opts["--backend"] != "native") || cmd != "inspect" && (opts["--function"] != "" || opts["--allocations"] != "" || opts["--vectorization"] != "") || cmd != "build" && opts["--cache"] != "" {
+	if cmd != "build" && opts["--timings"] != "" || cmd != "inspect" && (opts["--cost"] != "" || opts["--bounds"] != "") || mode == "emit" || opts["--backend"] != "" && (cmd != "build" || opts["--backend"] != "native") || cmd != "inspect" && (opts["--registers"] != "" || opts["--function"] != "" || opts["--allocations"] != "" || opts["--vectorization"] != "") || cmd != "build" && opts["--cache"] != "" {
 		return invocationError(stderr, "invalid "+cmd+" options")
 	}
 	id := target.ID(opts["--target"])
@@ -205,6 +208,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	case "inspect":
 		var rows []map[string]any
 		costs := nativeCosts(w.program)
+		lineFor := functionLines(workspace)
 		for _, f := range result.Functions {
 			if name := opts["--function"]; name != "" && f.Name != name && !strings.HasSuffix(f.Name, "::"+name) {
 				continue
@@ -213,7 +217,36 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				continue
 			}
 			row := map[string]any{"function": f.Name, "symbol": f.Symbol, "source": f.Source}
-			all := opts["--allocations"] == "" && opts["--vectorization"] == "" && opts["--bounds"] == "" && opts["--cost"] == ""
+			row["functionLine"] = lineFor(costs[f.Name].span)
+			machine := opts["--asm"] != "" || opts["--registers"] != ""
+			if machine {
+				row["target"] = id
+				row["release"] = config.Release
+				row["cpu"] = "baseline"
+				if config.HostCPU {
+					row["cpu"] = "native"
+				}
+				row["specialization"] = costs[f.Name].cpu
+				if opts["--asm"] != "" {
+					row["assembly"] = nil
+					if f.Machine != nil {
+						row["assembly"] = f.Machine.Assembly
+					}
+				}
+				if opts["--registers"] != "" {
+					row["registers"], row["spillLoads"], row["spillStores"], row["maxVectorRegisterBits"] = nil, nil, nil, nil
+					if m := f.Machine; m != nil {
+						row["registers"], row["spillLoads"], row["spillStores"], row["maxVectorRegisterBits"] = m.Registers, m.SpillLoads, m.SpillStores, m.MaxVectorRegisterBits
+					}
+				}
+			}
+			all := !machine && opts["--allocations"] == "" && opts["--vectorization"] == "" && opts["--bounds"] == "" && opts["--cost"] == ""
+			if machine || all || opts["--cost"] != "" {
+				row["instructionCount"] = nil
+				if f.Machine != nil {
+					row["instructionCount"] = f.Machine.Instructions
+				}
+			}
 			if all || opts["--bounds"] != "" {
 				row["boundsChecks"] = f.Bounds
 				row["optimizedBoundsTrapSites"] = f.RemainingBounds
@@ -232,7 +265,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				row["blocks"] = f.Blocks
 				row["checkedBranches"] = f.CheckedBranches
 			}
-			if all || opts["--cost"] != "" || opts["--allocations"] != "" {
+			if machine || all || opts["--cost"] != "" || opts["--allocations"] != "" {
 				row["stackBytes"] = f.StackBytes
 				row["irStackSlots"] = f.LocalSlots
 				row["heapSites"] = costs[f.Name].heap
@@ -240,6 +273,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			if all || opts["--vectorization"] != "" {
 				row["vectorInstructions"] = f.VectorInstructions
 				row["vectorizationRemarks"] = f.VectorRemarks
+				row["vectorizationDetails"] = f.VectorDetails
 			}
 			rows = append(rows, row)
 		}

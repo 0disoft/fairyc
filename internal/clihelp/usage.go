@@ -29,7 +29,7 @@ var commands = [...]usageLine{
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked] [--timings]`),
 	goOnly(`build --backend native --cache --jobs <1..16> [--timings] [--target <id>] [--locked] [--release]`),
 	goOnly(`emit <--mir|--ir|--asm> [--target <id>] [--release] [--locked]`),
-	goOnly(`inspect [source.fy] [--function <name>] [--allocations] [--vectorization] [--cost] [--bounds] [--target <id>]`),
+	goOnly(`inspect [source.fy] [--function <name>] [--asm] [--registers] [--allocations] [--vectorization] [--cost] [--bounds] [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--locked]`),
 	goOnly(`test --target riscv64-linux-gnu --runner qemu [--release]`),
 	goOnly(`build --target riscv64-linux-gnu [--release]`),
 	goOnly(`language --json`),
