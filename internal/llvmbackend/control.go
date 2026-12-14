@@ -24,7 +24,7 @@ func (b *builder) end(f *mir.Function, t mir.Terminator) {
 	switch t.Kind {
 	case mir.TerminatorCall:
 		callee := b.funcs[t.Callee]
-		if callee == nil || len(t.Arguments) != len(callee.Parameters) {
+		if callee == nil || len(t.Arguments) != len(callee.ParameterTypes) {
 			b.fail("unsupported call")
 			return
 		}

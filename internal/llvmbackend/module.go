@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -45,6 +46,8 @@ func (m Module) IR(units []Unit) string {
 	}
 	return out.String()
 }
+
+var cSymbol = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 type generator struct {
 	Module
@@ -112,6 +115,29 @@ func generate(p mir.Program, entry string, id target.ID, check bool) (Module, er
 			g.names[f.Symbol] = "main"
 		}
 	}
+	// Foreign declarations share the ABI plan with definitions, but never
+	// produce a function body or a cache unit.
+	for _, e := range p.ForeignFunctions {
+		if !cSymbol.MatchString(e.LinkName) || e.LinkName == "main" || e.LinkName == "_Exit" || e.LinkName == "abort" || e.LinkName == "memcmp" || strings.HasPrefix(e.LinkName, "fy_") {
+			return Module{}, fmt.Errorf("invalid or reserved native C symbol %q", e.LinkName)
+		}
+		f := &mir.Function{Symbol: e.Symbol, Name: e.Name, ParameterTypes: e.ParameterTypes, ResultType: e.ResultType}
+		checkType := builder{generator: &g}
+		for _, t := range e.ParameterTypes {
+			checkType.typ(t)
+		}
+		checkType.typ(e.ResultType)
+		if checkType.err != nil {
+			return Module{}, fmt.Errorf("extern %s: %w", e.LinkName, checkType.err)
+		}
+		plan, err := g.plan(f)
+		if err != nil {
+			return Module{}, fmt.Errorf("extern %s: %w", e.LinkName, err)
+		}
+		g.plans[e.Symbol] = plan
+		g.funcs[e.Symbol] = f
+		g.names[e.Symbol] = e.LinkName
+	}
 	var problems []error
 	if !found {
 		return Module{}, fmt.Errorf("missing native entry %s", entry)
@@ -170,6 +196,9 @@ func (b *builder) temp(format string, a ...any) string {
 	return v
 }
 func (b *builder) typ(t hir.Type) string {
+	if _, _, ok := hir.RawPointerElement(t); ok {
+		return "ptr"
+	}
 	switch t {
 	case hir.TypeVoid:
 		return "void"
@@ -219,6 +248,8 @@ func (b *builder) abi(t hir.Type, result bool) string {
 }
 func (b *builder) value(o mir.Operand) string {
 	switch o.Kind {
+	case mir.OperandNull:
+		return "null"
 	case mir.OperandLocal:
 		return b.temp("load %s, ptr %%s%d", b.typ(b.locals[o.Local]), o.Local)
 	case mir.OperandI32:

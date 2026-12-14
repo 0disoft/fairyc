@@ -1,4 +1,4 @@
-# Fairy C 2.5 development surface
+# Fairy C 2.6 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 This opt-in generation uses the existing typed HIR, resource flow, MIR verifier and C11

@@ -1,0 +1,149 @@
+package llvmbackend
+
+import (
+	"fmt"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+func (b *builder) width(t hir.Type) int {
+	switch t {
+	case hir.TypeU8:
+		return 1
+	case hir.TypeI32, hir.TypeU32:
+		return 4
+	case hir.TypeI64, hir.TypeUSize:
+		return 8
+	}
+	b.fail("unsupported memory width %s", t)
+	return 1
+}
+
+func (b *builder) pointer(o mir.Operation) {
+	x := b.value(o.Operands[0])
+	var y, v string
+	if len(o.Operands) > 1 {
+		y = b.value(o.Operands[1])
+	}
+	elem, _, _ := hir.RawPointerElement(o.OwnerType)
+	switch o.Kind {
+	case mir.OperationRawLoad:
+		v = b.temp("load %s, ptr %s", b.typ(o.Type), x)
+	case mir.OperationRawStore:
+		b.line("  store %s %s, ptr %s", b.typ(o.Type), y, x)
+		return
+	case mir.OperationPointerOffset:
+		v = b.temp("getelementptr %s, ptr %s, i64 %s", b.typ(elem), x, y)
+	case mir.OperationPointerByteOffset:
+		v = b.temp("getelementptr i8, ptr %s, i64 %s", x, y)
+	case mir.OperationPointerCast:
+		v = x
+	case mir.OperationPointerToAddress:
+		v = b.temp("ptrtoint ptr %s to i64", x)
+	case mir.OperationAddressToPointer:
+		v = b.temp("inttoptr i64 %s to ptr", x)
+	case mir.OperationPointerDistance:
+		delta := b.temp("sub i64 %s, %s", b.temp("ptrtoint ptr %s to i64", x), b.temp("ptrtoint ptr %s to i64", y))
+		v = b.temp("sdiv i64 %s, %d", delta, b.width(elem))
+	case mir.OperationPointerWithAddress:
+		base := b.temp("ptrtoint ptr %s to i64", x)
+		up := b.temp("icmp uge i64 %s, %s", y, base)
+		pos := b.temp("sub i64 %s, %s", y, base)
+		neg := b.temp("sub i64 %s, %s", base, y)
+		bytes := b.temp("select i1 %s, i64 %s, i64 %s", up, pos, neg)
+		count := b.temp("udiv i64 %s, %d", bytes, b.width(elem))
+		index := b.temp("select i1 %s, i64 %s, i64 %s", up, count, b.temp("sub i64 0, %s", count))
+		v = b.temp("getelementptr %s, ptr %s, i64 %s", b.typ(elem), x, index)
+	}
+	b.store(o.DestinationLocal, v)
+}
+
+func (b *builder) guardMemory(bad string) {
+	b.next++
+	id := b.next
+	b.line("  br i1 %s, label %%bad%d, label %%ok%d", bad, id, id)
+	b.line("bad%d:", id)
+	if b.Target == target.RISCV64NoneELF {
+		b.exit("0")
+	} else {
+		b.unit.Declarations["abort"] = "declare void @abort() noreturn"
+		b.line("  call void @abort()")
+		b.line("  unreachable")
+	}
+	b.line("ok%d:", id)
+}
+
+func (b *builder) memory(o mir.Operation, a [3]string) {
+	x, y, n := a[0], a[1], a[2]
+	switch o.Operator {
+	case "compiler_barrier":
+		b.line("  fence syncscope(\"singlethread\") seq_cst")
+	case "byte_swap":
+		t := b.typ(o.OwnerType)
+		if t != "i8" {
+			name := "llvm.bswap." + t
+			b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(%s)", t, name, t)
+			x = b.temp("call %s @%s(%s %s)", t, name, t, x)
+		}
+		b.store(o.DestinationLocal, x)
+	case "volatile_read", "volatile_write", "read_unaligned", "write_unaligned":
+		align, qual := 1, ""
+		bad := b.temp("icmp eq ptr %s, null", x)
+		if o.Operator == "volatile_read" || o.Operator == "volatile_write" {
+			align, qual = b.width(o.OwnerType), "volatile "
+			low := b.temp("and i64 %s, %d", b.temp("ptrtoint ptr %s to i64", x), align-1)
+			bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ne i64 %s, 0", low))
+		}
+		b.guardMemory(bad)
+		typ := b.typ(o.OwnerType)
+		if o.Operator == "volatile_read" || o.Operator == "read_unaligned" {
+			b.store(o.DestinationLocal, b.temp("load %s%s, ptr %s, align %d", qual, typ, x, align))
+		} else {
+			b.line("  store %s%s %s, ptr %s, align %d", qual, typ, y, x, align)
+		}
+	case "mem_zero", "mem_set", "mem_move", "mem_copy", "mem_compare":
+		if o.Operator == "mem_zero" {
+			n, y = y, "0"
+		}
+		if o.Operator == "mem_compare" {
+			b.store(o.DestinationLocal, "0")
+		}
+		zero := b.temp("icmp eq i64 %s, 0", n)
+		id := b.next
+		b.line("  br i1 %s, label %%done%d, label %%bytes%d", zero, id, id)
+		b.line("bytes%d:", id)
+		bad := b.temp("icmp eq ptr %s, null", x)
+		fill := o.Operator == "mem_set" || o.Operator == "mem_zero"
+		if !fill {
+			bad = b.temp("or i1 %s, %s", bad, b.temp("icmp eq ptr %s, null", y))
+		}
+		if o.Operator == "mem_copy" {
+			d, s := b.temp("ptrtoint ptr %s to i64", x), b.temp("ptrtoint ptr %s to i64", y)
+			delta := b.temp("select i1 %s, i64 %s, i64 %s", b.temp("icmp uge i64 %s, %s", d, s), b.temp("sub i64 %s, %s", d, s), b.temp("sub i64 %s, %s", s, d))
+			bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ult i64 %s, %s", delta, n))
+		}
+		b.guardMemory(bad)
+		if fill {
+			b.unit.Declarations["llvm.memset.p0.i64"] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)"
+			b.line("  call void @llvm.memset.p0.i64(ptr %s, i8 %s, i64 %s, i1 false)", x, y, n)
+		} else if o.Operator == "mem_compare" {
+			b.unit.Declarations["memcmp"] = "declare i32 @memcmp(ptr, ptr, i64)"
+			cmp := b.temp("call i32 @memcmp(ptr %s, ptr %s, i64 %s)", x, y, n)
+			nonneg := b.temp("select i1 %s, i32 1, i32 0", b.temp("icmp sgt i32 %s, 0", cmp))
+			b.store(o.DestinationLocal, b.temp("select i1 %s, i32 -1, i32 %s", b.temp("icmp slt i32 %s, 0", cmp), nonneg))
+		} else {
+			name := "llvm.memcpy.p0.p0.i64"
+			if o.Operator == "mem_move" {
+				name = "llvm.memmove.p0.p0.i64"
+			}
+			b.unit.Declarations[name] = "declare void @" + name + "(ptr, ptr, i64, i1 immarg)"
+			b.line("  call void @%s(ptr %s, ptr %s, i64 %s, i1 false)", name, x, y, n)
+		}
+		b.line("  br label %%done%d", id)
+		b.line("done%d:", id)
+	default:
+		b.fail("unsupported memory operation %s", o.Operator)
+	}
+}

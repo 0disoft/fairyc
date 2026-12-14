@@ -1,4 +1,4 @@
-# Backend checks and record ABI in Fairy C 2.5
+# Backend checks and record ABI in Fairy C 2.6
 
 Try the [record example](../../examples/abi_records) with the development Go CLI.
 
@@ -30,7 +30,8 @@ keeping fields in their natural LLVM aggregate types inside functions.
 
 The native subset accepts nonempty @layout(C) structs with integer fields,
 nested records of the same kind, and admitted fixed arrays. Existing language
-array limits apply. Floating-point records, pointers, extern declarations,
+array limits apply. See [external calls](0016-native-ffi.md) for raw pointer arguments.
+Floating-point records,
 packed and over-aligned records are outside this LLVM subset. Use the C
 backend where appropriate. This feature does not introduce public LLVM
 library exports or change the stable C library interface.

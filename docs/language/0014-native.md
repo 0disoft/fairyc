@@ -1,4 +1,4 @@
-# Native code generation in Fairy C 2.5
+# Native code generation in Fairy C 2.6
 
 The Go compiler can generate LLVM IR directly from the same verified MIR
 used for C output. The LLVM preview is opt-in. The default build continues
@@ -33,8 +33,9 @@ The native subset includes bool, u8, i32, u32, i64, usize, integer
 arithmetic with checked branches, direct calls, loops, assertions,
 checked shifts, fixed scalar array lists with usize indexing and natural
 [integer C records](0015-backend-contract.md), including nested fields and fixed arrays. SIMD supports integer splat, extract, add, sub,
-mul, and, or and xor. Use the C backend for resources, enums, foreign
-calls, raw memory, atomics, CPU-specialized functions, runtime-dependent
+mul, and, or and xor. See [native C calls and memory](0016-native-ffi.md)
+for integer pointers and companion C sources. Use the C backend for resources, enums,
+atomic operations, CPU-specialized functions, runtime-dependent
 SDK operations and other unsupported instructions. All functions in
 the input module must lower. Both Linux paths retain trap process
 statuses from 129 through 135. The LLVM preview does not emit runtime
@@ -51,7 +52,7 @@ source receipts.
 - `inspect` reports JSON for a whole-module compilation. Code sizes are
   ELF object symbol sizes before linking. Stack bytes come from compiler
   stack-usage records, with null for unavailable measurements. IR slots
-  are counted before optimization. Heap sites are zero in this subset.
+  are counted before optimization. Heap sites count Fairy code only. External C allocations are outside the report.
   Checked branches are counted before optimization. Inline reports list
   successful LLVM inline remarks. Vector instruction names are inferred
   from assembly register use and may include moves. These observations

@@ -17,6 +17,12 @@ func sign(t hir.Type) string {
 }
 func (b *builder) operation(o mir.Operation) {
 	switch o.Kind {
+	case mir.OperationRawAddress:
+		b.store(o.DestinationLocal, fmt.Sprintf("%%s%d", o.Operands[0].Local))
+		return
+	case mir.OperationRawLoad, mir.OperationRawStore, mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress:
+		b.pointer(o)
+		return
 	case mir.OperationStructConstruct:
 		r := b.records[o.Type]
 		if r == nil {
@@ -123,6 +129,10 @@ func (b *builder) operation(o mir.Operation) {
 			}
 		}
 	case mir.OperationMemory:
+		if !hir.IsSIMD(o.OwnerType) {
+			b.memory(o, a)
+			return
+		}
 		lane, n := hir.SIMDShape(o.OwnerType)
 		if n == 0 {
 			b.fail("unsupported intrinsic %s", o.Operator)

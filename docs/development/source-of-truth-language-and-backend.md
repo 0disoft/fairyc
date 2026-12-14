@@ -12,6 +12,7 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0013-hardware.md`
   - `docs/language/0014-native.md`
   - `docs/language/0015-backend-contract.md`
+  - `docs/language/0016-native-ffi.md`
   - `internal/backend/`, `internal/llvmbackend/`, `internal/cdriver/llvm.go`
   - `spec/cli/layout-v1.schema.json`
   - `spec/cli/rv-doctor-v1.schema.json`

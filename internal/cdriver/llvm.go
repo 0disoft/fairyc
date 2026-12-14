@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/target"
 )
@@ -19,6 +20,7 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	Project          *linuxbuild.Project
 	Release, HostCPU bool
 	CacheDir         string
 }
@@ -52,7 +54,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		return r, err
 	}
 	defer os.RemoveAll(dir)
-	flags := []string{"--target=" + string(m.Target), "-x", "ir", "-Wno-override-module"}
+	var flags []string
 	if opt.Release {
 		flags = append(flags, "-O3")
 	} else {
@@ -70,7 +72,8 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		if err := os.WriteFile(src, []byte(ir), 0600); err != nil {
 			return err
 		}
-		argv := append(append([]string{}, flags...), extra...)
+		argv := append([]string{"--target=" + string(m.Target), "-x", "ir", "-Wno-override-module"}, flags...)
+		argv = append(argv, extra...)
 		_, err := runBoundedContext(ctx, commandTimeout, cc, append(argv, src, "-o", path)...)
 		return err
 	}
@@ -181,6 +184,30 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	if rv {
 		link = "riscv64-linux-gnu-gcc"
 		objects = append(objects, "-static", "-march=rv64gc", "-mabi=lp64d")
+	}
+	if p := opt.Project; p != nil {
+		if len(p.PrivateFunctions) > 0 || p.Verified != nil {
+			return r, fmt.Errorf("private exports and verified native inputs require the C backend")
+		}
+		libs, err := p.LibraryArguments()
+		if err != nil {
+			return r, err
+		}
+		// C headers are outside the IR object key. Recompile companions on every link.
+		for i, input := range p.CInputs {
+			path := filepath.Join(dir, fmt.Sprintf("companion%d.c", i))
+			if err := os.WriteFile(path, input.Data, 0600); err != nil {
+				return r, err
+			}
+			object := path + ".o"
+			args := []string{"-std=c11", "-iquote", filepath.Join(p.Root, filepath.Dir(input.Name)), "-I", p.Root}
+			args = append(args, flags...)
+			if _, err := runBoundedContext(ctx, commandTimeout, link, append(args, "-c", path, "-o", object)...); err != nil {
+				return r, fmt.Errorf("%s: %w", input.Name, err)
+			}
+			objects = append(objects, object)
+		}
+		objects = append(objects, libs...)
 	}
 	if _, err := runBoundedContext(ctx, commandTimeout, link, append(objects, "-o", exe)...); err != nil {
 		return r, err

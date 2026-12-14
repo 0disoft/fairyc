@@ -23,6 +23,10 @@ See [backend contract](../language/0015-backend-contract.md). No native tool
 runs and no output binary is published. Existing source checks keep their
 original options and output.
 
+Linux `build --backend native` now reads [companion C sources](../language/0016-native-ffi.md)
+from `fairy.linux.json` on AMD64 and RV64. Its `--locked` checks Fairy sources only.
+Use trusted C inputs. Backend checks do not compile or link them.
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable

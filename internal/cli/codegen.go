@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/target"
 )
@@ -123,6 +124,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return ExitSuccess
 	}
 	config := cdriver.LLVMOptions{Release: opts["--release"] != "", HostCPU: cpu == "native"}
+	if mode == "build" && id != target.RISCV64NoneELF {
+		config.Project, err = linuxbuild.Load(root)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+	}
 	if opts["--cache"] != "" {
 		dir, err := os.UserCacheDir()
 		if err != nil {

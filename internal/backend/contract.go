@@ -53,7 +53,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 			}
 		}
 	}
-	if k != C {
+	if k == Interpreter || id == target.RISCV64NoneELF && k == Native {
 		for _, f := range p.ForeignFunctions {
 			issues["extern "+f.Name] = true
 		}
@@ -90,6 +90,11 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 				case mir.OperationMemory:
 					if k == Native {
 						switch o.Operator {
+						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
+						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
+							if id == target.RISCV64NoneELF {
+								report(o.Operator)
+							}
 						case "simd::splat", "simd::extract", "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
 						default:
 							report(o.Operator)
@@ -100,8 +105,12 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 							report(o.Operator)
 						}
 					}
-				case mir.OperationCCallback, mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationRawBorrowPointer, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+				case mir.OperationCCallback, mir.OperationRawBorrowPointer:
 					if k != C {
+						report(o.Kind.String())
+					}
+				case mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+					if k == Interpreter {
 						report(o.Kind.String())
 					}
 				case mir.OperationArrayConstruct, mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength, mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct:

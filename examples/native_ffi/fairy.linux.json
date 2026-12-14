@@ -1,0 +1,4 @@
+{
+  "schema": "fairyc.linux-build/v1",
+  "sources": ["bridge.c"]
+}
