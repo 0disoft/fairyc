@@ -7,7 +7,7 @@ import (
 	"github.com/0disoft/fairyc/internal/hir"
 )
 
-func (l *functionLowerer) lowerCall(expression *hir.Expression) (Operand, error) {
+func (l *functionLowerer) lowerCall(expression *hir.Expression, destination LocalID) (Operand, error) {
 	arguments := expression.Children
 	if len(arguments) > 0 {
 		arguments = arguments[1:]
@@ -34,7 +34,7 @@ func (l *functionLowerer) lowerCall(expression *hir.Expression) (Operand, error)
 		_, _, fixedArray := hir.FixedArrayParts(argument.Type)
 		if path := l.liveResourcePath(argument); path != nil {
 			value = l.materializeMove(path, value, "call-argument", true)
-		} else if index+1 < len(arguments) && value.Kind == OperandLocal &&
+		} else if expression.Parallel == nil && index+1 < len(arguments) && value.Kind == OperandLocal &&
 			(hir.FixedArrayScalarElement(argument.Type) || (fixedArray || l.properties.IsStruct(argument.Type) || l.properties.Enum(argument.Type) != nil) && !l.properties.NeedsDrop(argument.Type)) {
 			// Capture copyable by-value arrays, structs and enums as well as scalars before later
 			// arguments can overwrite their source locals or nested fields.
@@ -71,8 +71,7 @@ func (l *functionLowerer) lowerCall(expression *hir.Expression) (Operand, error)
 		callFact.UnsafeScope = *expression.UnsafeScope
 	}
 	l.result.Calls = append(l.result.Calls, callFact)
-	destination := NoLocal
-	if expression.Type != hir.TypeVoid {
+	if expression.Type != hir.TypeVoid && destination == NoLocal {
 		destination = l.newTemporary()
 	}
 	continuation := l.newBlock()

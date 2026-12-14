@@ -1,4 +1,4 @@
-(* Fairy C 2.11 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.13 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;
@@ -54,6 +54,12 @@ atomic_call = "atomic" "." ("new" "(" expression ")"
             | "compare_exchange" "(" expression "," expression "," expression "," memory_order "," memory_order ")") ;
 repeat_array = "[" expression "repeat" const_expression "]" ;
 parallel = "parallel" "{" job job* "}" ;
-job = "spawn" path "(" ("view" | "edit" | "move") IDENT ")" END
-    | "spawn" "atomic" "." "fetch_add" "(" "edit" IDENT "," decimal_integer "," memory_order ")" END ;
-(* 1..64 jobs, with atomic additions in a separate scope. *)
+job = (IDENT ":=")? "spawn" path "(" capture ("," capture)* ")" END
+    | "spawn" "atomic" "." atomic_job END ;
+capture = IDENT | scalar_literal | "move" IDENT
+        | ("view" | "edit") IDENT (("." IDENT)* "[" range "]")? ;
+range = decimal_integer? ".." decimal_integer? | ".." IDENT | IDENT ".." ;
+atomic_job = ("fetch_add" | "fetch_sub" | "exchange") "(" "edit" IDENT "," decimal_integer "," memory_order ")"
+           | "compare_exchange" "(" "edit" IDENT "," decimal_integer "," decimal_integer "," memory_order "," memory_order ")" ;
+(* 1..64 jobs. A result binding is available only after join.
+   See docs/language/0019-parallel.md for capture and split constraints. *)

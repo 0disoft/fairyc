@@ -76,6 +76,9 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				initializer = initializer.Children[1]
 			}
 			expression, actual := c.checkExpression(initializer, expected)
+			if initializer != nil && initializer.Parallel != nil {
+				c.checkSpawn(initializer, expression, &captures, symbol)
+			}
 			if expected != hir.TypeInvalid {
 				c.requireType(
 					"E1006",
@@ -197,7 +200,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 		case statement.Kind == syntax.KindExprStmt || statement.Kind == syntax.KindDiscard:
 			expression, _ := c.checkExpression(statement.Expression, hir.TypeInvalid)
 			if c.module.file.Module.V2 && statement.Expression != nil && statement.Expression.Kind == syntax.KindCall && statement.Expression.Parallel != nil {
-				c.checkSpawn(statement.Expression, expression, &captures)
+				c.checkSpawn(statement.Expression, expression, &captures, nil)
 			}
 			hirStatement.Expression = expression
 		case statement.Kind == syntax.KindBurn:

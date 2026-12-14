@@ -118,6 +118,21 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 			expected = c.analyzer.canonicalType(c.analyzer.symbolModule(callee), callee.function.Parameters[index].Type)
 			expectedSpan = callee.function.Parameters[index].Type.Span
 		}
+		// Slice parameters already carry a borrow. Check the underlying
+		// subview with the standard reborrow and lifetime rules.
+		if expression.Parallel != nil && argument.Kind == syntax.KindSlice {
+			c.analyzer.addUnsupported(c.module.file.Path, argument.Span, "parallel: specify view or edit for a slice range")
+		}
+		if expression.Parallel != nil && isBorrowExpression(argument) {
+			if selected := arraySubviewSelection(argument.Children[0]); selected != nil {
+				if owner := c.analyzer.resolved[selected.Children[0]]; owner != nil && owner.kind == "parameter" {
+					if _, ok := hir.IndexedViewElement(owner.typ); ok && owner.typ == expected && hir.MutableIndexedView(expected) == (argument.Text == "&mut") {
+						argument = selected
+						arguments[index] = selected
+					}
+				}
+			}
+		}
 		child, actual := c.checkExpression(argument, expected)
 		child, actual = c.sharedCallArgument(&arguments[index], child, actual, expected)
 		result.Children = appendExpression(result.Children, child)

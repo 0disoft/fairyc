@@ -21,6 +21,15 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 			return CapabilityError{Function: function.Name, Feature: "parallel requires Linux C11"}
 		}
 		e.features["parallel"] = struct{}{}
+		for _, b := range function.Blocks {
+			if j := b.Terminator.Parallel; j != nil {
+				for _, arg := range j.Args {
+					if arg.Slice || arg.Split != 0 {
+						e.trapCategories["bounds"] = struct{}{}
+					}
+				}
+			}
+		}
 	}
 	predecessors := make([]uint32, len(function.Blocks))
 	for _, block := range function.Blocks {

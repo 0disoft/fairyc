@@ -223,7 +223,7 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 		if (expression.Operator == "place" || expression.Operator == "alloc_zeroed_bytes" || expression.Operator == "copy_bytes") && len(expression.Children) == 2 && expression.Children[0].Type == hir.TypeRegion {
 			return l.lowerRegionPlace(expression)
 		}
-		return l.lowerCall(expression)
+		return l.lowerCall(expression, NoLocal)
 	case hir.ExpressionUnsafe:
 		if len(expression.Children) != 1 {
 			return Operand{}, fmt.Errorf("unsafe expression has %d children", len(expression.Children))

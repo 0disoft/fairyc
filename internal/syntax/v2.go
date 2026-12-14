@@ -596,36 +596,52 @@ func (p *parser) hardwareCall(args []NodeID) []NodeID {
 
 // Parallel bodies contain only direct calls. Nothing can return, release a
 // capture or branch away between collecting the first job and joining it.
-func (p *parser) parallelV2() NodeID {
+func (p *parser) parallelV2() []NodeID {
 	start := p.currentFullIndex()
 	p.advance()
 	p.expect("{")
 	var jobs []NodeID
-	for p.at("spawn") && !p.budget.Exhausted() {
+	for !p.at("}") && !p.atKind(lexer.EOF) && !p.budget.Exhausted() {
 		s := p.currentFullIndex()
-		p.advance()
+		name := ""
+		span := p.current().Span
+		if !p.at("spawn") && p.atKind(lexer.Identifier) && p.peekText(1) == ":" {
+			name, span = p.parseNameWithSpan()
+			p.expect(":")
+			if p.lastEndByte != p.current().Span.StartByte {
+				p.rejectV2()
+			}
+			p.expect("=")
+		}
+		if !p.match("spawn") || len(jobs) >= parallel.MaxJobs {
+			p.rejectV2()
+			break
+		}
 		id := p.parseExpression(0, true)
 		n, ok := p.tree.Node(id)
-		if !ok || n.Kind != KindCall || len(jobs) >= parallel.MaxJobs {
+		if !ok || n.Kind != KindCall {
 			p.rejectV2()
-			return NoNode
+			break
 		}
 		p.expectStatementTerminator()
 		p.tree.Nodes[id].Parallel = &parallel.Position{Scope: parallel.ScopeID(start + 1), Begin: len(jobs) == 0}
-		jobs = append(jobs, p.addNode(KindExprStmt, s, []NodeID{id}, "", ""))
+		if name == "" {
+			jobs = append(jobs, p.addNode(KindExprStmt, s, []NodeID{id}, "", ""))
+		} else {
+			jobs = append(jobs, p.addNamedNode(KindBinding, s, []NodeID{id}, name, "let", span))
+		}
 	}
 	if len(jobs) == 0 || !p.at("}") {
 		p.rejectV2()
 		p.synchronize("}")
 		p.match("}")
-		return NoNode
+		return nil
 	}
 	p.advance()
 	last, ok := p.tree.Node(jobs[len(jobs)-1])
 	if !ok {
-		return NoNode
+		return nil
 	}
 	p.tree.Nodes[last.Children[0]].Parallel.Join = true
-	body := p.addNode(KindBlock, start, jobs, "", "")
-	return p.addNode(KindExprStmt, start, []NodeID{body}, "", "")
+	return jobs
 }

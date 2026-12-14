@@ -1,4 +1,4 @@
-# Fairy C 2.11 development surface
+# Fairy C 2.13 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 The Go CLI defaults to language 22 for console projects. Use `--template v1`
@@ -7,6 +7,7 @@ See [SDK selection and examples](0021-language-sdk.md). Use `[0 repeat 4096]`
 to initialize a fixed array with a repeated value.
 
 See [generic hardware programming](0018-generic-hardware.md) for cross-module dimensions, floating vectors and local atomic storage.
+See [scoped jobs](0019-parallel.md) for split borrows and joined results.
 See [hardware parallelism](0013-hardware.md) for vectors, CPU dispatch and atomic operations.
 
 See [native generation](0014-native.md) for LLVM builds, code inspection and RV64 assembly.

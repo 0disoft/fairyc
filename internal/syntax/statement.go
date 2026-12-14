@@ -21,7 +21,7 @@ func (p *parser) parseBlockWithTail(allowTail bool) NodeID {
 		if p.v2 != nil {
 			switch {
 			case p.at("parallel") && p.peekText(1) == "{":
-				children = append(children, p.parallelV2())
+				children = append(children, p.parallelV2()...)
 				continue
 			case p.at("when"):
 				children = append(children, p.whenV2())

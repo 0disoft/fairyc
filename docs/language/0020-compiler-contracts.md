@@ -4,7 +4,7 @@
 
 The source rules in [scoped jobs](0019-parallel.md) still apply. Syntax
 and AST nodes carry an optional position with a scope ID, begin and join
-flags. Semantic analysis assigns a job kind and capture mode. HIR and MIR
+flags. Semantic analysis assigns a job kind and per-argument capture modes. HIR and MIR
 use this descriptor on the original call or memory instruction. A one-job
 scope has both flags. Scope IDs are local to a function and are not stable
 identifiers across edits.
@@ -12,8 +12,11 @@ identifiers across edits.
 The verifier checks the descriptor against actual operand production,
 callee types, control flow, ownership and the job budget. It rejects a
 reused ID, an entry into the middle of a batch, a missing join, a mismatched
-capture and a mixture of calls and atomic additions. Only programs using
-jobs require the private `fairyc-mir-parallel/2` envelope. Rebuild old
+capture, an early result read or overlapping writes. The 2.13 verifier
+follows continuation edges even when loop blocks are out of order. It
+checks each array descriptor against the original borrow, field path
+and fixed extent or a typed split parameter. Only programs using
+jobs require the private `fairyc-mir-parallel/3` envelope. Rebuild old
 parallel artifacts from source. Ordinary programs keep their wire version.
 
 ## Selecting a backend

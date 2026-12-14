@@ -33,6 +33,12 @@ func (l *functionLowerer) lowerStatements(statements []hir.Statement) (bool, err
 		}
 		switch statement.Kind {
 		case hir.StatementBinding:
+			if expr := statement.Expression; expr != nil && expr.Parallel != nil && expr.Kind == hir.ExpressionCall {
+				if _, err := l.lowerCall(expr, LocalID(statement.Binding)); err != nil {
+					return false, err
+				}
+				continue
+			}
 			value, err := l.lowerExpression(statement.Expression)
 			if err != nil {
 				return false, err

@@ -1,6 +1,6 @@
 # Scoped jobs and language 22 tooling
 
-In the 2.9 Go CLI, `new` uses language 22 for console projects.
+In the 2.13 Go CLI, `new` uses language 22 for console projects.
 The [complete example](../../examples/parallel/src/main.fy) exercises all
 three capture modes and the shared atomic operation.
 
@@ -21,27 +21,79 @@ main() -> i32 {
 }
 ```
 
-A scope holds 1–64 jobs. Every normal exit waits for all jobs. Job order
-and simultaneous execution are unspecified. The Linux C11 implementation
-uses a queue per scope. The caller drains it with up to three pthread
-workers. If a thread cannot start, available workers finish the queue.
-A nested scope inside a worker in the same C translation unit runs locally.
-There is no process-wide thread limit, cancellation or detached handle.
+## Split borrows and results
 
-- Call a baseline internal void function with one named capture. Use
-  `view x` for shared scalar reads and `edit x` for exclusive scalar access.
-  Two edits of x, or a view and an edit of x, are rejected.
-- Use `move packet` to transfer a resource with scalar fields. Usual move,
-  borrow and cleanup rules apply. Raw pointers, C handles and aggregate
-  borrows are outside this subset. The checks cover captures. Authors
-  remain responsible for side effects of unsafe code inside a worker.
-- For an `atomic.new` local, a separate scope can contain only
-  `spawn atomic.fetch_add(edit counter, 1, relaxed)` jobs. Use an integer
-  literal for the increment. Each job discards the previous value.
-  Use `atomic.load(view counter, acquire)` after the join.
-- Use `check --backend c` and `build --backend c`. The interpreter, LLVM
-  backend and C++ output reject parallel jobs. Ordinary `check` verifies
-  source semantics and MIR independently of the output backend.
+Run `fairyc examples --topic parallel` to print the
+[split example](../../examples/parallel_split/src/main.fy). In the example
+directory on Linux, run the following commands.
+
+```sh
+fairyc check --backend c
+fairyc build --backend c --release
+FAIRYC_PARALLEL=pool ./build/parallel-split
+```
+
+A block holds 1–64 direct jobs. The compiler prepares all arguments before
+running the queue. Each internal baseline worker takes at least one argument.
+Use a plain scalar name or literal for a copy, `view x` for shared reads,
+`edit x` for exclusive access and `move packet` to transfer a resource with
+only scalar fields. Existing borrow, move and drop rules remain in force.
+Pointers, C handles, foreign calls and aggregate results are excluded.
+Authors remain responsible for side effects inside unsafe worker code.
+
+```fairyc
+sum(data: view []i32) -> i32 {
+    var total := 0
+    for item in data {
+        total += item
+    }
+    return total
+}
+
+main() -> i32 {
+    data: [4]i32 = [1, 2, 3, 4]
+    parallel {
+        left := spawn sum(view data[0..2])
+        right := spawn sum(view data[2..4])
+    }
+    return left + right - 10
+}
+```
+
+A scalar result requires an immutable binding. It belongs to the enclosing
+lexical block and is readable only after the closing brace. A job cannot
+use an earlier result from its own batch. Void calls have no binding. Jobs
+cannot branch out of the block. All jobs join on normal completion, including
+when a worker returns early. Fatal runtime traps retain process exit semantics.
+
+- Static ranges use half-open decimal bounds on named scalar arrays and
+  their ordinary struct fields. Omitted bounds on fixed arrays default to
+  zero and the array length. Empty and out-of-bounds ranges are rejected.
+  Shared ranges may overlap. An edit must be disjoint from every other
+  access to the same storage. Separate array fields are independent.
+- A slice parameter can be subdivided with the same borrow mode and an
+  explicit end bound. Its length is checked at runtime. Use an immutable
+  `usize` parameter for a dynamic partition, e.g. `edit data[..pivot]`
+  and `edit data[pivot..]`. A bounds trap occurs before launching workers
+  unless `0 < pivot < data.len`. Different pivots or mixing static and dynamic
+  bounds cannot prove disjoint writes. Arbitrary computed ranges are excluded.
+- Local atomic updates may share a batch with ordinary jobs. Use
+  `fetch_add`, `fetch_sub`, `exchange` or `compare_exchange` with literal
+  values and legal memory orders. Their results are discarded. Read the
+  counter with `atomic.load` after join. Scheduling order is unspecified.
+
+## Linux C11 execution policy
+
+Set `FAIRYC_PARALLEL` on the executable. The default `scope` creates
+up to three helper threads per batch. `pool` starts up to three reusable
+helpers on the first multi-job batch. `serial` runs the same queue on the
+caller. Unknown values use the default. One caller participates alongside
+the helpers. A shared admission lock keeps nested or concurrent batches
+local when the helper team is busy. If a thread cannot start, the remaining
+workers and the caller drain the queue. Programs without jobs omit this
+support. The interpreter, LLVM and C++ output still reject parallel jobs.
+Rebuild cached parallel MIR from source after upgrading. See the
+[compiler contracts](0020-compiler-contracts.md).
 
 ## Language 22 examples
 
