@@ -209,7 +209,11 @@ func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *
 // Dependency reports cannot describe clock values, optional headers or
 // data pulled in by the assembler.
 func volatileCInput(source string) bool {
-	for _, token := range []string{"__has_include", "__DATE__", "__TIME__", "__TIMESTAMP__", ".incbin", "#embed"} {
+	return strings.Contains(source, "__has_include") || volatilePreprocessedInput(source)
+}
+
+func volatilePreprocessedInput(source string) bool {
+	for _, token := range []string{"__DATE__", "__TIME__", "__TIMESTAMP__", ".incbin", "#embed"} {
 		if strings.Contains(source, token) {
 			return true
 		}

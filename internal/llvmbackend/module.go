@@ -4,7 +4,6 @@ package llvmbackend
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -21,6 +20,7 @@ import (
 )
 
 type Unit struct {
+	Layouts                       []hir.Type
 	Name, Source, Symbol, Body    string
 	Declarations                  map[string]string
 	Blocks, Slots, Checks, Bounds int
@@ -152,54 +152,34 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		g.funcs[e.Symbol] = f
 		g.names[e.Symbol] = e.LinkName
 	}
-	var layoutKey [32]byte
-	if cache != nil {
-		data, err := json.Marshal([]any{id, p.StructTypes})
-		if err != nil {
-			return Module{}, err
-		}
-		layoutKey = sha256.Sum256(data)
-	}
 	var problems []error
 	if !found {
 		return Module{}, fmt.Errorf("missing native entry %s", entry)
 	}
 	for i := range p.Functions {
 		f := &p.Functions[i]
+		locals, err := mir.LocalTypes(f, g.funcs, nil)
+		if err != nil {
+			return Module{}, err
+		}
 		var key [32]byte
+		var deps []hir.Type
+		if !check && len(g.records) > 0 {
+			deps = g.dependencies(f, locals)
+		}
 		if cache != nil {
-			// Include resolved callee contracts. Direct calls are never
-			// inlined across independently compiled object boundaries.
-			h := sha256.New()
-			enc := json.NewEncoder(h)
-			if err := enc.Encode([]any{layoutKey, g.names[f.Symbol], f}); err != nil {
+			key, err = g.unitKey(f, locals, deps)
+			if err != nil {
 				return Module{}, err
 			}
-			for _, block := range f.Blocks {
-				t := block.Terminator
-				if t.Kind != mir.TerminatorCall {
-					continue
-				}
-				callee := g.funcs[t.Callee]
-				if callee == nil {
-					return Module{}, fmt.Errorf("unknown native callee")
-				}
-				if err := enc.Encode([]any{g.names[t.Callee], callee.ParameterTypes, callee.ResultType, callee.Effects, callee.ReturnOrigins, callee.InlineBody}); err != nil {
-					return Module{}, err
-				}
-			}
-			key = [32]byte(h.Sum(nil))
 			if u, ok := cache.Lookup(key); ok && u.Symbol == g.names[f.Symbol] && u.Name == f.Name && u.Body != "" {
+				u.Source = f.Span.Source
 				g.Units = append(g.Units, u)
 				g.Reused++
 				continue
 			}
 		}
-		locals, err := mir.LocalTypes(f, g.funcs, nil)
-		if err != nil {
-			return Module{}, err
-		}
-		b := builder{generator: &g, locals: locals, unit: Unit{Name: f.Name, Source: f.Span.Source, Symbol: g.names[f.Symbol], Declarations: map[string]string{}, Blocks: len(f.Blocks), Slots: len(locals)}}
+		b := builder{generator: &g, locals: locals, unit: Unit{Layouts: deps, Name: f.Name, Source: f.Span.Source, Symbol: g.names[f.Symbol], Declarations: map[string]string{}, Blocks: len(f.Blocks), Slots: len(locals)}}
 		b.checkOnly = check
 		b.function(f)
 		if b.err != nil {

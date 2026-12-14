@@ -16,6 +16,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cruntime"
+	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/target"
@@ -24,12 +25,15 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	Jobs             int
 	Final            *LLVMFinal
 	Project          *linuxbuild.Project
 	Release, HostCPU bool
 	CacheDir         string
 }
 type LLVMResult struct {
+	CReused, Workers  int
+	CWorkNS, IRWorkNS int64
 	CompileNS, LinkNS int64
 	CCompiled, Links  int
 	Image             []byte
@@ -37,6 +41,7 @@ type LLVMResult struct {
 	Functions         []FunctionInfo
 }
 type FunctionInfo struct {
+	Layouts                             []hir.Type
 	Bounds                              int
 	RemainingBounds                     *int
 	VectorRemarks                       []string
@@ -77,8 +82,8 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	} else {
 		flags = append(flags, "-march=x86-64")
 	}
-	compile := func(ir, path string, extra ...string) error {
-		src := filepath.Join(dir, "unit.ll")
+	compile := func(ctx context.Context, ir, path string, extra ...string) error {
+		src := path + ".ll"
 		if err := os.WriteFile(src, []byte(ir), 0600); err != nil {
 			return err
 		}
@@ -91,18 +96,18 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	if mode == "--asm" || mode == "inspect" {
 		ir := m.IR(m.Units)
 		asm := filepath.Join(dir, "unit.s")
-		if err := compile(ir, asm, "-S"); err != nil {
+		if err := compile(ctx, ir, asm, "-S"); err != nil {
 			return r, err
 		}
 		r.Image, err = readArtifact(asm)
 		if err != nil || mode == "--asm" {
 			return r, err
 		}
-		if err := compile(ir, obj, "-c", "-fstack-usage", "-fsave-optimization-record", "-foptimization-record-passes=inline|loop-vectorize|slp-vectorizer"); err != nil {
+		if err := compile(ctx, ir, obj, "-c", "-fstack-usage", "-fsave-optimization-record", "-foptimization-record-passes=inline|loop-vectorize|slp-vectorizer"); err != nil {
 			return r, err
 		}
 		optimized := filepath.Join(dir, "optimized.ll")
-		if err := compile(ir, optimized, "-S", "-emit-llvm"); err != nil {
+		if err := compile(ctx, ir, optimized, "-S", "-emit-llvm"); err != nil {
 			return r, err
 		}
 		data, err := readArtifact(optimized)
@@ -120,7 +125,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		if opt.CacheDir != "" {
 			return r, fmt.Errorf("freestanding object build requires whole-module compilation")
 		}
-		if err := compile(m.IR(m.Units), obj, "-c", "-ffreestanding"); err != nil {
+		if err := compile(ctx, m.IR(m.Units), obj, "-c", "-ffreestanding"); err != nil {
 			return r, err
 		}
 		r.Image, err = readArtifact(obj)
@@ -151,10 +156,9 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	started := time.Now()
 	var version string
 	var objects []string
+	var jobs []llvmJob
 	if opt.CacheDir == "" {
-		if err := compile(m.IR(m.Units), obj, "-c"); err != nil {
-			return r, err
-		}
+		jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) { return false, compile(ctx, m.IR(m.Units), obj, "-c") }})
 		objects = append(objects, obj)
 		r.Compiled = len(m.Units)
 	} else {
@@ -174,33 +178,28 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			if err := ctx.Err(); err != nil {
 				return r, err
 			}
-			ir := m.IR([]llvmbackend.Unit{u})
-			key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
-			cache := filepath.Join(opt.CacheDir, key)
 			path := filepath.Join(dir, fmt.Sprintf("%d.o", i))
 			objects = append(objects, path)
-			if data, err := readArtifact(cache); err == nil && len(data) > sha256.Size {
-				payload := data[sha256.Size:]
-				sum := sha256.Sum256(payload)
-				if bytes.Equal(data[:sha256.Size], sum[:]) {
-					if err := os.WriteFile(path, payload, 0600); err != nil {
-						return r, err
+			jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) {
+				ir := m.IR([]llvmbackend.Unit{u})
+				key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
+				cache := filepath.Join(opt.CacheDir, key)
+				if data, err := readArtifact(cache); err == nil && len(data) > sha256.Size {
+					payload := data[sha256.Size:]
+					sum := sha256.Sum256(payload)
+					if bytes.Equal(data[:sha256.Size], sum[:]) {
+						return true, os.WriteFile(path, payload, 0600)
 					}
-					r.Reused++
-					continue
 				}
-			}
-			if err := compile(ir, path, "-c"); err != nil {
-				return r, err
-			}
-			r.Compiled++
-			data, err := readArtifact(path)
-			if err != nil {
-				return r, err
-			}
-			if err := saveLLVMObject(cache, data); err != nil {
-				return r, err
-			}
+				if err := compile(ctx, ir, path, "-c"); err != nil {
+					return false, err
+				}
+				data, err := readArtifact(path)
+				if err != nil {
+					return false, err
+				}
+				return false, saveLLVMObject(cache, data)
+			}})
 		}
 	}
 	link := cc
@@ -214,22 +213,24 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		probe = probe || unit.Declarations["fy_cpu_feature"] != ""
 		scale = scale || unit.Declarations["fy_scale_f32"] != ""
 	}
-	if probe || scale {
-		source := cbackend.NativeHardwareSupport(scale)
-		file := filepath.Join(dir, "cpu.c")
-		if err := os.WriteFile(file, []byte(source), 0600); err != nil {
-			return r, err
-		}
-		args := append([]string{}, flags...)
+	addC := func(name, base string, data []byte, args []string) {
+		path := filepath.Join(dir, base+".c")
+		report := ""
 		if opt.Final != nil {
-			opt.Final.reports = append(opt.Final.reports, "cpu.d")
-			args = append(args, "-MD", "-MT", "fairy", "-MF", filepath.Join(dir, "cpu.d"))
+			opt.Final.reports = append(opt.Final.reports, base+".d")
+			report = filepath.Join(dir, base+".d")
 		}
-		if _, err := runBoundedContext(ctx, commandTimeout, link, append(args, "-c", file, "-o", file+".o")...); err != nil {
-			return r, err
-		}
-		objects = append(objects, file+".o")
-		r.CCompiled++
+		objects = append(objects, path+".o")
+		jobs = append(jobs, llvmJob{companion: true, run: func(ctx context.Context) (bool, error) {
+			reused, err := compileCompanion(ctx, link, version, path, report, m.Target, args, data)
+			if err != nil {
+				return false, fmt.Errorf("%s: %w", name, err)
+			}
+			return reused, nil
+		}})
+	}
+	if probe || scale {
+		addC("cpu.c", "cpu", []byte(cbackend.NativeHardwareSupport(scale)), flags)
 	}
 	if p := opt.Project; p != nil {
 		if len(p.PrivateFunctions) > 0 || p.Verified != nil {
@@ -239,30 +240,37 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		if err != nil {
 			return r, err
 		}
-		// C headers are outside the IR object key. Recompile companions on every link.
 		for i, input := range p.CInputs {
-			path := filepath.Join(dir, fmt.Sprintf("companion%d.c", i))
-			if err := os.WriteFile(path, input.Data, 0600); err != nil {
-				return r, err
-			}
-			object := path + ".o"
 			args := []string{"-std=c11", "-iquote", filepath.Join(p.Root, filepath.Dir(input.Name)), "-I", p.Root}
-			args = append(args, flags...)
-			if opt.Final != nil {
-				report := fmt.Sprintf("companion%d.d", i)
-				opt.Final.reports = append(opt.Final.reports, report)
-				args = append(args, "-MD", "-MT", "fairy", "-MF", filepath.Join(dir, report))
-			}
-			r.CCompiled++
-			if _, err := runBoundedContext(ctx, commandTimeout, link, append(args, "-c", path, "-o", object)...); err != nil {
-				return r, fmt.Errorf("%s: %w", input.Name, err)
-			}
-			objects = append(objects, object)
+			addC(input.Name, fmt.Sprintf("companion%d", i), input.Data, append(args, flags...))
 		}
 		objects = append(objects, libs...)
 	}
 	if opt.Final != nil {
 		objects = append(objects, "-Wl,--dependency-file="+filepath.Join(dir, "link.d"))
+	}
+	r.Workers = llvmWorkers(opt.Jobs, len(jobs))
+	if err := runLLVMJobs(ctx, jobs, r.Workers); err != nil {
+		return r, err
+	}
+	for _, job := range jobs {
+		if job.companion {
+			r.CWorkNS += job.elapsed
+			if job.reused {
+				r.CReused++
+			} else {
+				r.CCompiled++
+			}
+		} else {
+			r.IRWorkNS += job.elapsed
+			if opt.CacheDir != "" {
+				if job.reused {
+					r.Reused++
+				} else {
+					r.Compiled++
+				}
+			}
+		}
 	}
 	r.CompileNS = time.Since(started).Nanoseconds()
 	started = time.Now()
@@ -403,7 +411,7 @@ func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionIn
 		if m.Target == target.RISCV64NoneELF {
 			bounds[u.Symbol] = nil
 		}
-		result = append(result, FunctionInfo{Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
+		result = append(result, FunctionInfo{Layouts: u.Layouts, Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors[u.Symbol]})
 	}
 	return result, nil
 }

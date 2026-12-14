@@ -7,7 +7,10 @@
 
 A successful LLVM build with `--timings` retains the built line on stdout
 and emits one JSON object on stderr using the
-[timing schema](../../spec/cli/llvm-build-timings-v1.schema.json).
+[v1 timing schema](../../spec/cli/llvm-build-timings-v1.schema.json) by default.
+Adding `--jobs N` selects the [v2 timing schema](../../spec/cli/llvm-build-timings-v2.schema.json)
+with worker count, reused C object count and cumulative job times.
+Invalid job counts return exit 2.
 Inspection returns an array on stdout. Unknown counts are JSON null.
 See [measurement definitions](../language/0017-incremental-native.md).
 

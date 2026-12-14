@@ -43,7 +43,10 @@ Use trusted C inputs. Backend checks do not compile or link them.
 
 Use `build --backend native --cache --timings` for a baseline Linux build
 with [incremental reuse](../language/0017-incremental-native.md). The optional
-timing report goes to stderr. The C backend retains its own timing format.
+timing report goes to stderr. Explicit `--jobs N` requires a cached native
+build and a decimal integer from 1 to 16 without leading zeros. It caps
+compilation workers and selects timing format v2 when requested. It does
+not change cache identity. The C backend retains its own timing format.
 Combine `inspect --cost`, `--bounds` and `--vectorization` with the existing
 function and file filters. These switches do not change the compiled program.
 

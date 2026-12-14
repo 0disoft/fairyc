@@ -27,10 +27,11 @@ type LLVMFinal struct {
 	Recorded bool
 }
 type llvmReceipt struct {
-	Inputs    []string
-	Signature [32]byte
-	Functions int
-	Image     []byte
+	Inputs     []string
+	Signature  [32]byte
+	Functions  int
+	Companions int
+	Image      []byte
 }
 
 func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LLVMResult, string) {
@@ -82,7 +83,7 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 		store.DeleteIfMatch(record)
 		return cache, empty, "native_changed"
 	}
-	return nil, LLVMResult{Image: entry.Image, Reused: entry.Functions}, "hit"
+	return nil, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "hit"
 }
 
 func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p LLVMOptions, r LLVMResult) {
@@ -151,7 +152,7 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 	if !ok {
 		return
 	}
-	data, err := json.Marshal(llvmReceipt{files, sig, r.Compiled + r.Reused, r.Image})
+	data, err := json.Marshal(llvmReceipt{files, sig, r.Compiled + r.Reused, r.CCompiled + r.CReused, r.Image})
 	if err != nil {
 		return
 	}

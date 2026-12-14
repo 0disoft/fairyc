@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,7 +31,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--backend", "--target", "--cpu", "--function":
+		case "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -45,6 +46,14 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	var jobs int
+	if raw := opts["--jobs"]; raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 16 || strconv.Itoa(n) != raw || cmd != "build" || opts["--backend"] != "native" || opts["--cache"] == "" {
+			return invocationError(stderr, "--jobs requires build --backend native --cache and a value from 1 to 16")
+		}
+		jobs = n
 	}
 	if cmd == "build" && opts["--backend"] == "c" {
 		var pass []string
@@ -114,7 +123,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return code
 	}
 	var err error
-	config := cdriver.LLVMOptions{Release: opts["--release"] != "", HostCPU: cpu == "native"}
+	config := cdriver.LLVMOptions{Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
 		if err != nil {
@@ -210,6 +219,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				row["optimizedBoundsTrapSites"] = f.RemainingBounds
 			}
 			if all || opts["--cost"] != "" {
+				if opts["--cost"] != "" {
+					row["layoutDependencies"] = f.Layouts
+				}
 				row["cleanupPaths"] = costs[f.Name].cleanups
 				row["lockFreeAtomicBits"] = []int{32, 64}
 				row["foreignCalls"] = costs[f.Name].foreign
@@ -252,12 +264,20 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return buildFailure(stderr, err)
 		}
 		if opts["--timings"] != "" {
-			if err := json.NewEncoder(stderr).Encode(map[string]any{
+			report := map[string]any{
 				"schema": "fairyc.llvm-build-timings/v1", "target": id, "output": path, "finalCache": reason,
 				"finalRecorded": config.Final != nil && config.Final.Recorded, "irReused": irReused, "compiled": result.Compiled, "reused": result.Reused, "cCompiled": result.CCompiled, "links": result.Links,
 				"loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
 				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
-			}); err != nil {
+			}
+			if jobs != 0 {
+				report["schema"] = "fairyc.llvm-build-timings/v2"
+				report["workers"] = result.Workers
+				report["cReused"] = result.CReused
+				report["cWorkNs"] = result.CWorkNS
+				report["irWorkNs"] = result.IRWorkNS
+			}
+			if err := json.NewEncoder(stderr).Encode(report); err != nil {
 				return outputError(stderr)
 			}
 		}
