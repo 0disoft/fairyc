@@ -31,11 +31,23 @@ func (f *ffiFlow) loop(e *ast.Expression, s ffiState) ffiState {
 		return s
 	}
 	cond := e.Children[0]
-	body := f.expr(cond, s)
+	truth, known := f.guard(cond)
+	if cond.Kind == syntax.KindLiteral && (cond.Text == "false" || cond.Text == "true") {
+		truth, known = cond.Text == "true", true
+	}
+	if known && !truth {
+		return s
+	}
+	body := s
+	if !known {
+		body = f.expr(cond, s)
+	}
 	if body != s {
 		f.uncertain(cond.Span, s)
 	}
 	base, outer, outerBreaks := f.routes(), f.header, f.breaks
+	outerProof := f.provenLoop
+	f.provenLoop = known
 	f.header, f.breaks = s, 0
 	f.branch(base, body, "then", cond.Span)
 	back := f.expr(e.Children[1], body)
@@ -47,6 +59,12 @@ func (f *ffiFlow) loop(e *ast.Expression, s ffiState) ffiState {
 	if f.receiver != nil {
 		exit |= f.breaks | body
 	}
+	// With a proven true guard and stable back edges, only breaks
+	// reach the suffix. Do not erase a pending non-terminating obligation.
+	if known && f.breaks != 0 {
+		exit = f.breaks
+	}
+	f.provenLoop = outerProof
 	f.header, f.breaks = outer, outerBreaks
 	if f.proof != nil {
 		f.proof.routes = base
@@ -70,7 +88,7 @@ func (f *ffiFlow) loopEdge(st *ast.Statement, s ffiState) {
 		}
 		if s != f.header && st.Kind == syntax.KindContinue {
 			f.backEdge(st.Span, s)
-		} else if s != f.header {
+		} else if s != f.header && !f.provenLoop {
 			f.uncertain(st.Span, s)
 		}
 		return

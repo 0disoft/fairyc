@@ -34,7 +34,7 @@ arithmetic with checked branches, direct calls, loops, assertions,
 checked shifts, fixed scalar array lists with usize indexing and natural
 [integer C records](0015-backend-contract.md), including nested fields and fixed arrays. SIMD supports integer splat, extract, add, sub,
 mul, and, or and xor. See [native C calls and memory](0016-native-ffi.md)
-for integer pointers and companion C sources. Use the C backend for resources, enums,
+for integer pointers and companion C sources. See [native ownership](0022-native-ownership.md) for resources and enums. Use the C backend for
 runtime-dependent
 SDK operations and other unsupported instructions. All functions in
 the input module must lower. Both Linux paths retain trap process

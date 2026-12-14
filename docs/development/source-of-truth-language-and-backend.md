@@ -18,6 +18,7 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0019-parallel.md`
   - `docs/language/0020-compiler-contracts.md`
   - `docs/language/0021-language-sdk.md`
+  - `docs/language/0022-native-ownership.md`
   - `spec/cli/capabilities-v2.schema.json`, `spec/cli/backend-check-v1.schema.json`, `spec/cli/fix-preview-v2.schema.json`
   - `internal/parallel/`, `internal/backend/features.go`, `internal/repair/`
   - `spec/cli/capabilities-v1.schema.json`, `spec/cli/fix-preview-v1.schema.json`

@@ -53,6 +53,9 @@ func (m Module) IR(units []Unit) string {
 var cSymbol = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 type generator struct {
+	resources map[hir.Type]mir.ResourceType
+	enums     map[hir.Type]mir.EnumType
+	private   map[hir.Type]string
 	Module
 	funcs      map[hir.SymbolID]*mir.Function
 	names      map[hir.SymbolID]string
@@ -99,6 +102,18 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		return Module{}, err
 	}
 	g := generator{Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, records: map[hir.Type]*record{}, classifier: classifier, plans: map[hir.SymbolID]signature{}}
+	g.resources = map[hir.Type]mir.ResourceType{}
+	g.enums = map[hir.Type]mir.EnumType{}
+	g.private = map[hir.Type]string{}
+	for _, r := range p.ResourceTypes {
+		g.resources[r.Type] = r
+	}
+	for _, e := range p.EnumTypes {
+		if e.CBase != "" {
+			return Module{}, fmt.Errorf("native C enum ABI unavailable for %s", e.Name)
+		}
+		g.enums[e.Type] = e
+	}
 	for _, s := range p.StructTypes {
 		g.records[s.Type] = &record{def: s}
 	}
@@ -138,7 +153,13 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		f := &mir.Function{Symbol: e.Symbol, Name: e.Name, ParameterTypes: e.ParameterTypes, ResultType: e.ResultType}
 		checkType := builder{generator: &g}
 		for _, t := range e.ParameterTypes {
+			if g.internalType(t) {
+				return Module{}, fmt.Errorf("private type %s in extern %s", t, e.LinkName)
+			}
 			checkType.typ(t)
+		}
+		if g.internalType(e.ResultType) {
+			return Module{}, fmt.Errorf("private return type in extern %s", e.LinkName)
 		}
 		checkType.typ(e.ResultType)
 		if checkType.err != nil {
@@ -164,7 +185,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		}
 		var key [32]byte
 		var deps []hir.Type
-		if !check && len(g.records) > 0 {
+		if !check && (len(g.records)+len(g.resources)+len(g.enums) > 0) {
 			deps = g.dependencies(f, locals)
 		}
 		if cache != nil {
@@ -199,6 +220,8 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 }
 
 type builder struct {
+	flags    map[hir.SymbolID]string
+	explicit map[string]string
 	*generator
 	unit         Unit
 	checkOnly    bool
@@ -230,6 +253,15 @@ func (b *builder) temp(format string, a ...any) string {
 	return v
 }
 func (b *builder) typ(t hir.Type) string {
+	if _, _, ok := hir.BorrowElement(t); ok {
+		if _, view := hir.IndexedViewElement(t); view {
+			b.fail("unsupported native slice %s", t)
+		}
+		return "ptr"
+	}
+	if b.internalType(t) {
+		return b.privateType(t)
+	}
 	if _, _, ok := hir.RawPointerElement(t); ok {
 		return "ptr"
 	}
@@ -317,6 +349,9 @@ func (b *builder) store(l mir.LocalID, v string) {
 }
 func (b *builder) function(f *mir.Function) {
 	result, params := b.boundary(f, nil)
+	if f.DropGlueFor != (hir.Type{}) {
+		result, params = "void", "ptr %owner"
+	}
 	attr := ""
 	if f.CPU == "avx2" && b.Target == target.X8664LinuxGNU {
 		attr = ` noinline "target-features"="+avx2"`
@@ -329,7 +364,16 @@ func (b *builder) function(f *mir.Function) {
 	for _, l := range slices.Sorted(maps.Keys(b.locals)) {
 		b.line("  %%s%d = alloca %s", l, b.typ(b.locals[l]))
 	}
-	b.decodeParams(f)
+	b.initFlags(f)
+	if f.DropGlueFor != (hir.Type{}) {
+		if len(f.Parameters) != 1 {
+			b.fail("invalid drop receiver")
+			return
+		}
+		b.store(f.Parameters[0], b.temp("load %s, ptr %%owner", b.typ(f.DropGlueFor)))
+	} else {
+		b.decodeParams(f)
+	}
 	b.line("  br label %%b%d", f.Entry)
 	for _, block := range f.Blocks {
 		b.line("b%d:", block.ID)

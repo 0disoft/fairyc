@@ -24,6 +24,7 @@ type flowInventory struct {
 func (a *analyzer) flowCheck() {
 	a.flowStarted = true
 	a.inferBorrowReturnSummaries()
+	a.inferFFIForwarders()
 	for _, module := range a.moduleOrder {
 		if a.canceled() {
 			return

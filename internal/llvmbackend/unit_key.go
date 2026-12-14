@@ -24,6 +24,26 @@ func (g *generator) dependencies(f *mir.Function, locals map[mir.LocalID]hir.Typ
 		if t == (hir.Type{}) || t == hir.TypeInvalid || seen[t] {
 			return
 		}
+		if elem, _, ok := hir.BorrowElement(t); ok {
+			visit(elem)
+			return
+		}
+		if r, ok := g.resources[t]; ok {
+			seen[t] = true
+			for _, field := range r.Fields {
+				visit(field.Type)
+			}
+			return
+		}
+		if variants := g.variants(t); len(variants) > 0 {
+			seen[t] = true
+			for _, v := range variants {
+				for _, field := range v.fields {
+					visit(field.Type)
+				}
+			}
+			return
+		}
 		if r := g.records[t]; r != nil {
 			seen[t] = true
 			for _, field := range r.def.Fields {
@@ -84,7 +104,15 @@ func (g *generator) dependencies(f *mir.Function, locals map[mir.LocalID]hir.Typ
 	}
 	cmp := func(x, y hir.Type) int { return strings.Compare(x.String(), y.String()) }
 	if all {
-		return slices.SortedFunc(maps.Keys(g.records), cmp)
+		for t := range g.records {
+			seen[t] = true
+		}
+		for t := range g.resources {
+			seen[t] = true
+		}
+		for t := range g.enums {
+			seen[t] = true
+		}
 	}
 	return slices.SortedFunc(maps.Keys(seen), cmp)
 }
@@ -128,8 +156,28 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 	for i, id := range params {
 		params[i] = local(id)
 	}
-	put([]any{"llvm-unit-v2", g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
+	put([]any{"llvm-unit-v3", f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
+	for _, r := range f.Resources {
+		put([]any{local(mir.LocalID(r.Symbol)), r.Type, r.Parameter})
+	}
 	for _, name := range deps {
+		if r, ok := g.resources[name]; ok {
+			put([]any{name, r.DropKind, g.names[r.DropSymbol]})
+			for _, field := range r.Fields {
+				put([]any{field.Name, field.Type})
+			}
+			continue
+		}
+		if variants := g.variants(name); len(variants) > 0 {
+			put(name)
+			for _, v := range variants {
+				put(v.name)
+				for _, field := range v.fields {
+					put([]any{field.Name, field.Type})
+				}
+			}
+			continue
+		}
 		d := g.records[name].def
 		put([]any{name, d.Alignment, d.Packed, d.ReprC})
 		for _, field := range d.Fields {
@@ -139,6 +187,10 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 	for _, block := range f.Blocks {
 		put(block.ID)
 		for _, op := range block.Operations {
+			switch op.Kind {
+			case mir.OperationDrop, mir.OperationMove, mir.OperationBurn, mir.OperationInitialize, mir.OperationDropFlagClear, mir.OperationDropFlagInit:
+				put([]any{local(mir.LocalID(op.Symbol)), op.DropFlagEntity})
+			}
 			op.Span, op.UnsafeScope = hir.Span{}, hir.Span{}
 			op.Entity, op.ProjectionEntity, op.DropFlagEntity = "", "", ""
 			op.Destination, op.Symbol = "", 0

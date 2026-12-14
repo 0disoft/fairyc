@@ -49,6 +49,7 @@ type reviewUse struct {
 	Declaration *reviewLocation        `json:"declaration,omitempty"`
 }
 type ownershipReview struct {
+	CleanupExits   []reviewExit     `json:"cleanupExits,omitempty"`
 	Schema         string           `json:"schema"`
 	Module         string           `json:"module,omitempty"`
 	Status         string           `json:"status"`

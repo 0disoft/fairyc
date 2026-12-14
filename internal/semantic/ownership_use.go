@@ -59,6 +59,7 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 }
 
 func (a *analyzer) recordForeignUse(at hir.Span, fn *symbol) {
+	fn = fn.underlyingFFI()
 	if fn.foreign == nil {
 		return
 	}

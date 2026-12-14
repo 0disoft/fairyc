@@ -14,6 +14,7 @@ import (
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/interfacereview"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -121,7 +122,7 @@ func checkedFFIModule(ctx context.Context, root, name string, review *ownershipR
 		return hir.Module{}, err
 	}
 	if review != nil {
-		ctx = semantic.WithFFIPaths(ctx)
+		ctx = semantic.WithOwnershipUses(semantic.WithFFIPaths(ctx))
 	}
 	checked, err := workspacecompiler.CheckContext(ctx, w)
 	if err != nil {
@@ -148,6 +149,10 @@ func checkedFFIModule(ctx context.Context, root, name string, review *ownershipR
 		}
 		if review != nil {
 			review.addModule(m)
+			review.addExits(checked.MIR, checked.Semantic.OwnershipUses, func(f *mir.Function) bool {
+				pkg, file := f.Span.SourceFile()
+				return pkg == id && file == m.SourcePath
+			}, nil)
 		}
 		return m, nil
 	}
@@ -259,6 +264,7 @@ func (r ownershipReview) text() string {
 	for _, dep := range r.Dependencies {
 		fmt.Fprintf(&b, "dependency %s %s child-before-parent\n", dep.Name, dep.Ownership)
 	}
+	b.WriteString(r.exitText())
 	b.WriteString("Scope: source paths in this module for non-null owned handles. Success means status zero.\nAssumptions: C honors the declared contracts. External behavior, raw aliases and retention lifetimes are unverified.\n")
 	return b.String()
 }

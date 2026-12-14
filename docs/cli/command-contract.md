@@ -640,6 +640,8 @@ the [ownership review schema](../../spec/cli/ownership-review-v1.schema.json)
 and [evidence rules](../adr/0592-ownership-path-evidence.md).
 [Loop evidence](../adr/0593-loop-ownership-and-dependent-factories.md)
 includes `break` and `continue` when an iteration leaves an owned handle pending.
+Where available, `cleanupExits` lists ordered drops by return or propagation site.
+See [native ownership](../language/0022-native-ownership.md) for evidence boundaries.
 
 ## Stable diagnostic explanation v1
 

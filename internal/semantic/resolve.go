@@ -11,36 +11,38 @@ import (
 )
 
 type symbol struct {
-	genericValue bool
-	atomicLocal  bool
-	raw          rawOrigin
-	aliasOwner   *symbol
-	closes       bool
-	parentSlot   int
-	ownership    hir.OwnershipContract
-	id           hir.SymbolID
-	packageID    hir.PackageID
-	kind         string
-	name         string
-	module       string
-	source       string
-	declaration  diagnostic.Span
-	typeSpan     diagnostic.Span
-	resultError  diagnostic.Span
-	effectSpan   diagnostic.Span
-	typ          hir.Type
-	effects      []hir.Effect
-	effectsValid bool
-	mustUse      bool
-	mustUseSpan  diagnostic.Span
-	mutable      bool
-	public       bool
-	constant     *ast.Constant
-	function     *ast.Function
-	foreign      *ast.ForeignFunction
-	structure    *ast.Struct
-	resource     *ast.Resource
-	enumeration  *ast.Enum
+	ffiTarget     *symbol
+	forwardedCall *ast.Expression
+	genericValue  bool
+	atomicLocal   bool
+	raw           rawOrigin
+	aliasOwner    *symbol
+	closes        bool
+	parentSlot    int
+	ownership     hir.OwnershipContract
+	id            hir.SymbolID
+	packageID     hir.PackageID
+	kind          string
+	name          string
+	module        string
+	source        string
+	declaration   diagnostic.Span
+	typeSpan      diagnostic.Span
+	resultError   diagnostic.Span
+	effectSpan    diagnostic.Span
+	typ           hir.Type
+	effects       []hir.Effect
+	effectsValid  bool
+	mustUse       bool
+	mustUseSpan   diagnostic.Span
+	mutable       bool
+	public        bool
+	constant      *ast.Constant
+	function      *ast.Function
+	foreign       *ast.ForeignFunction
+	structure     *ast.Struct
+	resource      *ast.Resource
+	enumeration   *ast.Enum
 }
 
 type moduleKey struct {

@@ -38,6 +38,7 @@ const (
 )
 
 type ffiFlow struct {
+	provenLoop                               bool
 	breaks                                   ffiState
 	repeatedCleanup                          bool
 	header                                   ffiState
@@ -91,7 +92,7 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 	if b == nil {
 		return s
 	}
-	for i := range b.Statements {
+	for i := 0; i < len(b.Statements); i++ {
 		if f.raw != nil && f.header == 0 {
 			// Inside a loop retain the transferred state until the next edge
 			// so a consume followed by a jump cannot look like a stable header.
@@ -102,6 +103,13 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 		}
 		st := &b.Statements[i]
 		if st.Binding != nil {
+			if i+1 < len(b.Statements) {
+				if joined, ok := f.releaseBranches(st.Binding, &b.Statements[i+1], s); ok {
+					s = joined
+					i++
+					continue
+				}
+			}
 			e := st.Binding.Expression
 			if f.raw != nil && f.a.adoptsRaw(e, f.raw) {
 				f.a.adopted[e] = true
@@ -240,7 +248,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 				if mode.Consumes() {
 					consumes++
 					if f.proof != nil && f.receiver != nil {
-						f.proof.consumers = append(f.proof.consumers, fn.id)
+						f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
 					}
 					if mode.OnSuccess() {
 						f.conditional = true
@@ -296,4 +304,56 @@ func (f *ffiFlow) guard(cond *ast.Expression) (bool, bool) {
 		return cond.Text == "==", true
 	}
 	return false, false
+}
+
+// Follow a zero-success release and its immediate immutable status test.
+// Only the success branch discharges the field. On failure a fallback must
+// still consume it; an untested result keeps the ordinary conditional status.
+func (f *ffiFlow) releaseBranches(binding *ast.Binding, next *ast.Statement, s ffiState) (ffiState, bool) {
+	if f.receiver == nil || binding.Mutable || next.Kind != syntax.KindExprStmt || next.Expression == nil || next.Expression.Kind != syntax.KindIf {
+		return 0, false
+	}
+	call := directFFICall(binding.Expression)
+	if call == nil || len(call.Children) != 2 || !f.target(call.Children[1]) {
+		return 0, false
+	}
+	fn := f.a.resolved[call.Children[0]]
+	if fn == nil || len(fn.ownership.Slots) != 2 || fn.ownership.Slots[0] != hir.ConsumeSuccess {
+		return 0, false
+	}
+	c := next.Expression.Children
+	if len(c) < 2 || c[0].Kind != syntax.KindBinary || len(c[0].Children) != 2 {
+		return 0, false
+	}
+	cond := c[0]
+	left, right := cond.Children[0], cond.Children[1]
+	if left.Kind == syntax.KindLiteral {
+		left, right = right, left
+	}
+	status := f.a.bindingSymbols[binding]
+	if status == nil || left.Kind != syntax.KindPath || f.a.resolved[left] != status || right.Kind != syntax.KindLiteral || right.Text != "0" || cond.Text != "==" && cond.Text != "!=" {
+		return 0, false
+	}
+	if f.proof != nil {
+		f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
+	}
+	base := f.routes()
+	var routes ffiRoutes
+	var joined ffiState
+	for i, kind := range []string{"then", "else"} {
+		f.branch(base, s, kind, cond.Span)
+		edge := s
+		if (i == 0) == (cond.Text == "==") {
+			edge = f.consume(s, "consume-on-success", call.Span)
+		}
+		if i+1 < len(c) {
+			edge = f.expr(c[i+1], edge)
+		}
+		routes.merge(f.routes(), edge)
+		joined |= edge
+	}
+	if f.proof != nil {
+		f.proof.routes = routes
+	}
+	return joined, true
 }

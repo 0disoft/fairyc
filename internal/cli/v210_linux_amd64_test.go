@@ -84,7 +84,7 @@ func TestV210Capabilities(t *testing.T) {
 			t.Fatal(out)
 		}
 		row := report.Targets[0]
-		if row.Features[backend.C][backend.Parallel].Available() != strings.Contains(id, "linux") || row.Features[backend.Native][backend.Resources].Available() || row.Features[backend.Interpreter][backend.Atomic].Available() {
+		if row.Features[backend.C][backend.Parallel].Available() != strings.Contains(id, "linux") || row.Features[backend.Native][backend.Resources].Available() != strings.Contains(id, "linux") || row.Features[backend.Native][backend.Enums].Available() != strings.Contains(id, "linux") || row.Features[backend.Interpreter][backend.Atomic].Available() {
 			t.Fatal(out)
 		}
 	}

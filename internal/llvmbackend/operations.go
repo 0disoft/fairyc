@@ -17,6 +17,26 @@ func sign(t hir.Type) string {
 }
 func (b *builder) operation(o mir.Operation) {
 	switch o.Kind {
+	case mir.OperationResourceConstruct, mir.OperationMove, mir.OperationDrop, mir.OperationBurn, mir.OperationDropFlagInit, mir.OperationDropFlagClear, mir.OperationInitialize:
+		b.owned(o)
+		return
+	case mir.OperationFieldRead, mir.OperationFieldStore, mir.OperationFieldBorrow:
+		b.field(o)
+		return
+	case mir.OperationSharedReborrow:
+		b.store(o.DestinationLocal, b.value(o.Operands[0]))
+		return
+	case mir.OperationDerefStore:
+		b.line("  store %s %s, ptr %s", b.typ(o.Type), b.value(o.Operands[1]), b.value(o.Operands[0]))
+		return
+	case mir.OperationResultSwitch:
+		return
+	case mir.OperationEnumConstruct, mir.OperationResultConstruct, mir.OperationOptionConstruct:
+		b.constructTag(o)
+		return
+	case mir.OperationEnumPayload, mir.OperationResultPayload, mir.OperationOptionPayload:
+		b.payload(o)
+		return
 	case mir.OperationRawAddress:
 		b.store(o.DestinationLocal, fmt.Sprintf("%%s%d", o.Operands[0].Local))
 		return
@@ -72,7 +92,7 @@ func (b *builder) operation(o mir.Operation) {
 		return
 	case mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision:
 		return // Guarded by the verified block terminator.
-	case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationMemory, mir.OperationAssembly:
+	case mir.OperationAssign, mir.OperationUnary, mir.OperationBinary, mir.OperationMemory, mir.OperationAssembly:
 	default:
 		b.fail("unsupported native operation %s", o.Kind)
 		return
@@ -92,11 +112,15 @@ func (b *builder) operation(o mir.Operation) {
 	x, y := a[0], a[1]
 	var v string
 	switch o.Kind {
-	case mir.OperationAssign, mir.OperationInitialize:
+	case mir.OperationAssign:
 		v = x
 	case mir.OperationUnary:
 		t := b.typ(o.Type)
 		switch o.Operator {
+		case "&", "&mut":
+			v = fmt.Sprintf("%%s%d", o.Operands[0].Local)
+		case "*":
+			v = b.temp("load %s, ptr %s", t, x)
 		case "-":
 			v = b.temp("sub %s 0, %s", t, x)
 		case "!", "~":
@@ -123,18 +147,6 @@ func (b *builder) operation(o mir.Operation) {
 			return
 		}
 		v = b.temp("%s %s %s, %s", op, t, x, y)
-	case mir.OperationFieldRead:
-		r := b.records[o.OwnerType]
-		if r == nil {
-			b.fail("unsupported field receiver")
-			return
-		}
-		for i, f := range r.def.Fields {
-			if f.Name == o.Field {
-				v = b.temp("extractvalue %s %s, %d", r.ir, x, i)
-				break
-			}
-		}
 	case mir.OperationMemory:
 		if !hir.IsSIMD(o.OwnerType) {
 			b.memory(o, a)

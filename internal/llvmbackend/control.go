@@ -54,6 +54,10 @@ func (b *builder) end(f *mir.Function, t mir.Terminator) {
 	}
 }
 func (b *builder) branch(t mir.Terminator) {
+	if t.SwitchKind == "result" || t.SwitchKind == "option" || t.SwitchKind == "enum" {
+		b.tagBranch(t)
+		return
+	}
 	if len(t.Successors) != 2 || len(t.SwitchOperands) == 0 {
 		b.fail("unsupported switch %s", t.SwitchKind)
 		return

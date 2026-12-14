@@ -81,6 +81,10 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 		for _, b := range f.Blocks {
 			if k == Native && b.Terminator.Kind == mir.TerminatorSwitch {
 				switch b.Terminator.SwitchKind {
+				case "result", "option", "enum":
+					if !Policy(k, id, Enums).Available() {
+						report("switch " + b.Terminator.SwitchKind)
+					}
 				case "bool", "assert", "checked-array-index", "checked-shift", "checked-unary", "checked-division", "checked-arithmetic":
 				default:
 					report("switch " + b.Terminator.SwitchKind)
@@ -135,6 +139,11 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					}
 				case mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
 					if k == Interpreter {
+						report(o.Kind.String())
+					}
+				case mir.OperationResourceConstruct, mir.OperationMove, mir.OperationDrop, mir.OperationBurn, mir.OperationDropFlagInit, mir.OperationDropFlagClear, mir.OperationFieldStore, mir.OperationFieldBorrow, mir.OperationSharedReborrow, mir.OperationDerefStore:
+				case mir.OperationResultSwitch, mir.OperationResultConstruct, mir.OperationResultPayload, mir.OperationOptionConstruct, mir.OperationOptionPayload, mir.OperationEnumConstruct, mir.OperationEnumPayload:
+					if k == Native && !Policy(k, id, Enums).Available() {
 						report(o.Kind.String())
 					}
 				case mir.OperationArrayConstruct, mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength, mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct:

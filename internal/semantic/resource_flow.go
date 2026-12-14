@@ -480,7 +480,9 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 	var ownership []hir.OwnershipMode
 	if callee != nil && len(callee.ownership.Slots) > 0 {
 		ownership = callee.ownership.Slots
-		a.checkAdoption(module, expression, ownership)
+		if a.resourceCaller == nil || a.resourceCaller.forwardedCall != expression {
+			a.checkAdoption(module, expression, ownership)
+		}
 	}
 	for index, argument := range expression.Children[1:] {
 		mode := resourceRead

@@ -23,8 +23,8 @@ record through the target's indirect result convention.
   scalars, raw pointers, [natural records](0015-backend-contract.md) or a void
   result. Signatures must match the linked code. The compiler checks Fairy
   declarations and MIR, and cannot verify the behavior of the C implementation.
-  The usual unsafe and ownership rules apply. Use the C backend for resource
-  cleanup, callbacks and private function exports. The interpreter and the
+  The usual unsafe and ownership rules apply. See [native resource cleanup](0022-native-ownership.md).
+  Use the C backend for callbacks and private function exports. The interpreter and the
   freestanding RV64 target reject foreign declarations.
 - Use ordinary ASCII C identifiers. The entry symbol main, the fy_ prefix,
   _Exit, abort and memcmp are reserved in this preview.

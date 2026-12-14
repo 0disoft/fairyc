@@ -13,12 +13,29 @@
     "header": {"enum": ["matched", "not_checked"]},
     "contracts": {"type": "array", "items": {"$ref": "#/$defs/contract"}},
     "dependencies": {"type": "array", "items": {"$ref": "#/$defs/contract"}},
+    "cleanupExits": {"type": "array", "items": {"$ref": "#/$defs/exit"}},
     "paths": {"type": "array", "items": {"$ref": "#/$defs/path"}},
     "uses": {"type": "array", "items": {"$ref": "#/$defs/use"}}
   },
   "if": {"properties": {"sourceVerified": {"const": false}}},
   "then": {"properties": {"status": {"const": "partial"}, "header": {"const": "not_checked"}}},
   "$defs": {
+    "exit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["function", "kind", "at", "drops"],
+      "properties": {
+        "function": {"type": "string"}, "kind": {"type": "string"},
+        "at": {"$ref": "#/$defs/location"},
+        "drops": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "binding"],
+          "properties": {
+            "type": {"type": "string"}, "binding": {"$ref": "#/$defs/location"},
+            "name": {"type": "string"}, "parent": {"type": "string"}
+          }
+        }}
+      }
+    },
     "location": {
       "type": "object",
       "additionalProperties": false,

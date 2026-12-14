@@ -71,13 +71,17 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		}
 		line := ownershipLine{id, file.Path, start, end}
 		facts := line.selectFacts(uses, ffiPaths)
-		if len(facts.selected) == 0 && len(facts.paths) == 0 {
+		review := facts.review(uses, result.Verified)
+		if result.Verified && (asJSON || paths) {
+			review.addExits(result.MIR, uses, nil, line.contains)
+		}
+		if len(facts.selected) == 0 && len(facts.paths) == 0 && len(review.CleanupExits) == 0 {
 			return packageFailure(stderr, fmt.Errorf("no ownership facts on this line"))
 		}
 		if asJSON {
-			return facts.review(uses, result.Verified).write(out, stderr)
+			return review.write(out, stderr)
 		}
-		report := facts.text(file.Bytes, uses)
+		report := facts.text(file.Bytes, uses) + review.exitText()
 		if _, err := io.WriteString(out, report); err != nil {
 			return outputError(stderr)
 		}

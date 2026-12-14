@@ -30,7 +30,10 @@ func Policy(k Kind, id target.ID, feature Feature) Support {
 	switch feature {
 	case Resources, Enums:
 		if k == Native {
-			return Support{"unsupported", "native-layout-unavailable"}
+			if id == target.RISCV64NoneELF {
+				return Support{"unsupported", "requires-hosted-codegen"}
+			}
+			return Support{"partial", "private-scalar-layouts"}
 		}
 		return Support{"supported", "verified-mir"}
 	case Foreign:

@@ -78,6 +78,14 @@ func (g *generator) plan(f *mir.Function) (signature, error) {
 		recordBoundary = recordBoundary || g.records[t] != nil
 	}
 	s := signature{args: make([]transport, len(f.ParameterTypes))}
+	if g.internalType(f.ResultType) {
+		return s, nil
+	}
+	for _, t := range f.ParameterTypes {
+		if g.internalType(t) {
+			return s, nil
+		}
+	}
 	if !recordBoundary {
 		return s, nil
 	}
@@ -236,12 +244,17 @@ func (b *builder) call(f *mir.Function, t mir.Terminator) {
 		return
 	}
 	v := b.temp("%s", inst)
-	if b.records[f.ResultType] != nil {
+	if b.records[f.ResultType] != nil && b.plans[f.Symbol].result.typ != "" {
 		v = b.convert(f.ResultType, v, result, b.typ(f.ResultType))
 	}
 	b.store(t.DestinationLocal, v)
 }
 func (b *builder) ret(f *mir.Function, t mir.Terminator) {
+	if f.DropGlueFor != (hir.Type{}) {
+		typ := b.typ(f.DropGlueFor)
+		v := b.temp("load %s, ptr %%s%d", typ, f.Parameters[0])
+		b.line("  store %s %s, ptr %%owner", typ, v)
+	}
 	if f.ResultType == hir.TypeVoid {
 		b.line("  ret void")
 		return
