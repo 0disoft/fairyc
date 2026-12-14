@@ -43,5 +43,34 @@ func AtomicSignature(name string) ([]Type, Type, bool) {
 }
 
 func HardwareOp(name string) bool {
-	return strings.HasPrefix(name, "atomic::") || strings.HasPrefix(name, "cpu::") || name == "simd::sum" || name == "thread::sum"
+	return strings.HasPrefix(name, "atomic_local::") || strings.HasPrefix(name, "atomic::") || strings.HasPrefix(name, "cpu::") || name == "simd::scale_f32" || name == "simd::sum" || name == "thread::sum"
 }
+
+func AtomicInteger(t Type) bool { return t == TypeU32 || t == TypeU64 || t == TypeUSize }
+func AtomicPointer(t Type) bool { _, _, ok := RawPointerElement(t); return ok }
+
+// Keep the same legal order pairs for every supported word width.
+func TypedAtomicSignature(name string, elem Type) ([]Type, Type, bool) {
+	local := strings.HasPrefix(name, "atomic_local::")
+	if local {
+		name = strings.Replace(name, "atomic_local::", "atomic::", 1)
+	}
+	args, result, _ := AtomicSignature(name)
+	if len(args) == 0 || !AtomicInteger(elem) && (!AtomicPointer(elem) || local || strings.HasPrefix(name, "atomic::fetch_")) {
+		return nil, TypeInvalid, false
+	}
+	args[0] = RawPointer(elem, true)
+	if local {
+		args[0] = elem
+	}
+	for i := 1; i < len(args); i++ {
+		args[i] = elem
+	}
+	if result == TypeU32 {
+		result = elem
+	}
+	return args, result, local
+}
+
+// HardwareComparison extends comparisons only on the language 22 surface.
+func HardwareComparison(t Type) bool { return IsFloatScalar(t) || t == TypeU64 }

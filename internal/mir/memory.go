@@ -3,6 +3,7 @@ package mir
 import (
 	"fmt"
 	"github.com/0disoft/fairyc/internal/hir"
+	"strings"
 )
 
 func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
@@ -17,7 +18,7 @@ func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
 		if err != nil || l.blockTerminated(l.current) {
 			return Operand{}, err
 		}
-		if i+1 < len(params) && arg.Kind == OperandLocal {
+		if i+1 < len(params) && arg.Kind == OperandLocal && !(i == 0 && strings.HasPrefix(e.Operator, "atomic_local::")) {
 			arg = l.freezeScalarOperand(arg, child.Span)
 		}
 		op.Operands = append(op.Operands, arg)
@@ -40,6 +41,9 @@ func ValidMemory(op Operation, types []hir.Type) bool {
 		params == nil || len(params) != len(op.Operands) || len(types) != len(params) || op.Type != result || op.Symbol != hir.NoSymbol ||
 		(result == hir.TypeVoid && op.DestinationLocal != NoLocal) || (result != hir.TypeVoid && op.DestinationLocal < 0) ||
 		(safe && (op.UnsafeScope != (hir.Span{}) || op.Entity != "")) || (!safe && (op.UnsafeScope.Source == "" || op.Entity == "")) {
+		return false
+	}
+	if strings.HasPrefix(op.Operator, "atomic_local::") && (len(op.Operands) == 0 || op.Operands[0].Kind != OperandLocal) {
 		return false
 	}
 	for i, t := range types {

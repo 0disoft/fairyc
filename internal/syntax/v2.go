@@ -282,7 +282,7 @@ func (p *parser) typeV2(start int) NodeID {
 		p.expect("]")
 		name := lane + "x" + width
 		switch name {
-		case "i32x4", "u32x4", "u8x16", "u8x32", "i32x8", "u32x8":
+		case "i32x4", "u32x4", "u8x16", "u8x32", "i32x8", "u32x8", "f32x4", "f32x8", "f64x2", "f64x4":
 		default:
 			p.rejectV2()
 		}
@@ -327,12 +327,12 @@ func (p *parser) typeV2(start int) NodeID {
 func (p *parser) argsV2() []NodeID {
 	p.expect("[")
 	parse := func() NodeID {
-		if !p.atKind(lexer.Integer) {
+		if !p.atKind(lexer.Integer) && !(p.atKind(lexer.Identifier) && (p.peekText(1) == "+" || p.peekText(1) == "-" || p.peekText(1) == "*")) {
 			return p.parseType()
 		}
 		p.v2.specialize = true
 		s := p.currentFullIndex()
-		literal := p.parseLiteral()
+		literal := p.parseExpression(0, false)
 		return p.addTypeNode(s, []NodeID{literal}, TypeFormNamed)
 	}
 	args := []NodeID{parse()}
@@ -557,6 +557,8 @@ func (p *parser) hardwareCall(args []NodeID) []NodeID {
 			p.rejectV2()
 			return args
 		}
+	case callee.Text == "atomic::new":
+		return args
 	case callee.Text == "atomic::compare_exchange":
 		count = 2
 	case strings.HasPrefix(callee.Text, "atomic::"):

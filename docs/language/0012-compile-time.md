@@ -35,11 +35,10 @@ Type-only declarations such as `resource Box[T]` use the existing generic
 checker. Write `Box[i32] { value: 42 }` for construction and `id@[i32](42)`
 for a specialized call. Ownership and drop rules apply to the concrete resource.
 
-A same-file declaration can mix type and value parameters as in
-`struct Buffer[T, const N: usize] { data: [N]T }`. Supply a positive decimal
-literal from 1 through 4096 in `Buffer[i32, 3]` or `last@[3](view b.data)`.
+A language 22 declaration can mix type and value parameters as in
+`struct Buffer[T, const N: usize] { data: [N]T }`. Supply a [static dimension](0018-generic-hardware.md) with a value from 1 through 4096 in `Buffer[i32, 3]` or `last@[3](view b.data)`.
 Value templates expand on use before semantic checking. Unused bodies receive
-syntax checks only. Type arguments here are bool, u8, i32, i64, u32 or usize.
+syntax checks only. An exported template can also be used from a sibling module in the same package.
 At most 256 distinct value and column specializations per file are allowed.
 The compiler reserves the fyv2_ prefix for these generated declarations.
 

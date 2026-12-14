@@ -26,7 +26,7 @@ func evaluateBinary(locals map[mir.LocalID]runtimeValue, operation mir.Operation
 	switch operation.Operator {
 	case "==", "!=":
 		_, _, pointer := hir.RawPointerElement(operation.OwnerType)
-		if (!hir.ScalarEqualityType(operation.OwnerType) && !pointer) || operation.Type != hir.TypeBool {
+		if (!(hir.ScalarEqualityType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) && !pointer) || operation.Type != hir.TypeBool {
 			return runtimeValue{}, "", capabilityError("equality comparison has incompatible owner or result type")
 		}
 		equal, err := equalScalarValues(leftValue, rightValue, operation.OwnerType)
@@ -38,7 +38,7 @@ func evaluateBinary(locals map[mir.LocalID]runtimeValue, operation mir.Operation
 		}
 		return boolRuntimeValue(equal), "", nil
 	case "<", "<=", ">", ">=":
-		if !hir.ScalarOrderedType(operation.OwnerType) || operation.Type != hir.TypeBool {
+		if !(hir.ScalarOrderedType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) || operation.Type != hir.TypeBool {
 			return runtimeValue{}, "", capabilityError("ordered comparison has incompatible owner or result type")
 		}
 		result, err := orderedScalarValues(operation.Operator, leftValue, rightValue, operation.OwnerType)
@@ -258,11 +258,13 @@ func equalScalarValues(left, right runtimeValue, ownerType hir.Type) (bool, erro
 		return false, capabilityError("comparison operands have different runtime scalar types")
 	}
 	switch ownerType {
+	case hir.TypeF32, hir.TypeF64:
+		return floatLane(ownerType, left.scalar) == floatLane(ownerType, right.scalar), nil
 	case hir.TypeI64:
 		return left.i64() == right.i64(), nil
 	case hir.TypeBool, hir.TypeI32:
 		return left.i32() == right.i32(), nil
-	case hir.TypeU8, hir.TypeU32, hir.TypeUSize:
+	case hir.TypeU8, hir.TypeU32, hir.TypeUSize, hir.TypeU64:
 		return left.u64() == right.u64(), nil
 	default:
 		if _, _, pointer := hir.RawPointerElement(ownerType); pointer {
@@ -275,6 +277,19 @@ func equalScalarValues(left, right runtimeValue, ownerType hir.Type) (bool, erro
 func orderedScalarValues(operator string, left, right runtimeValue, ownerType hir.Type) (bool, error) {
 	if !comparisonRuntimeMatches(left, ownerType) || !comparisonRuntimeMatches(right, ownerType) {
 		return false, capabilityError("ordered comparison operands have incompatible runtime scalar types")
+	}
+	if hir.IsFloatScalar(ownerType) {
+		x, y := floatLane(ownerType, left.scalar), floatLane(ownerType, right.scalar)
+		switch operator {
+		case "<":
+			return x < y, nil
+		case "<=":
+			return x <= y, nil
+		case ">":
+			return x > y, nil
+		case ">=":
+			return x >= y, nil
+		}
 	}
 	if ownerType == hir.TypeI64 {
 		switch operator {
@@ -323,6 +338,9 @@ func indexedElementRuntimeMatches(value runtimeValue, element hir.Type) bool {
 }
 
 func comparisonRuntimeMatches(value runtimeValue, ownerType hir.Type) bool {
+	if hir.IsFloatScalar(ownerType) || ownerType == hir.TypeU64 {
+		return value.kind == valueStorageScalar && value.typ == ownerType
+	}
 	switch ownerType {
 	case hir.TypeI64:
 		return value.kind == valueI64 && value.typ == hir.TypeI64

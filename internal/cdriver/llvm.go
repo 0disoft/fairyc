@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cruntime"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
@@ -207,6 +208,28 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	if rv {
 		link = "riscv64-linux-gnu-gcc"
 		objects = append(objects, "-static", "-march=rv64gc", "-mabi=lp64d")
+	}
+	probe, scale := false, false
+	for _, unit := range m.Units {
+		probe = probe || unit.Declarations["fy_cpu_feature"] != ""
+		scale = scale || unit.Declarations["fy_scale_f32"] != ""
+	}
+	if probe || scale {
+		source := cbackend.NativeHardwareSupport(scale)
+		file := filepath.Join(dir, "cpu.c")
+		if err := os.WriteFile(file, []byte(source), 0600); err != nil {
+			return r, err
+		}
+		args := append([]string{}, flags...)
+		if opt.Final != nil {
+			opt.Final.reports = append(opt.Final.reports, "cpu.d")
+			args = append(args, "-MD", "-MT", "fairy", "-MF", filepath.Join(dir, "cpu.d"))
+		}
+		if _, err := runBoundedContext(ctx, commandTimeout, link, append(args, "-c", file, "-o", file+".o")...); err != nil {
+			return r, err
+		}
+		objects = append(objects, file+".o")
+		r.CCompiled++
 	}
 	if p := opt.Project; p != nil {
 		if len(p.PrivateFunctions) > 0 || p.Verified != nil {

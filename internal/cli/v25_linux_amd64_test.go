@@ -208,7 +208,9 @@ func TestV25Preflight(t *testing.T) {
 	llvmCLI(t, root, "check --backend c")
 	for _, cmd := range []string{"check --backend native", "build --backend native", "check --backend interpreter"} {
 		code, _, diag := runForTest(strings.Fields(cmd), root)
-		if code == 0 || !strings.Contains(diag, "atomic::load.acquire") || !strings.Contains(diag, "atomic::store.release") {
+		// LLVM now lowers the atomics. Slice and thread operations still
+		// require C, while the interpreter must reject both raw atomics.
+		if code == 0 || strings.Contains(cmd, "interpreter") && (!strings.Contains(diag, "atomic::load.acquire") || !strings.Contains(diag, "atomic::store.release")) || !strings.Contains(cmd, "interpreter") && (!strings.Contains(diag, "thread::sum") || !strings.Contains(diag, "simd::sum") || strings.Contains(diag, "atomic::")) {
 			t.Fatalf("%s: %s", cmd, diag)
 		}
 	}

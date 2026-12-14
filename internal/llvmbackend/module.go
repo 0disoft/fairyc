@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -255,6 +256,10 @@ func (b *builder) typ(t hir.Type) string {
 	switch t {
 	case hir.TypeVoid:
 		return "void"
+	case hir.TypeF32:
+		return "float"
+	case hir.TypeF64:
+		return "double"
 	case hir.TypeBool:
 		return "i1"
 	case hir.TypeU8, hir.TypeI8:
@@ -314,7 +319,11 @@ func (b *builder) value(o mir.Operand) string {
 			return fmt.Sprint(o.I64)
 		}
 		if o.Type == hir.TypeF32 || o.Type == hir.TypeF64 {
-			b.fail("unsupported floating literal")
+			bits := o.U64
+			if o.Type == hir.TypeF32 {
+				bits = math.Float64bits(float64(math.Float32frombits(uint32(bits))))
+			}
+			return fmt.Sprintf("0x%016X", bits)
 		}
 		return fmt.Sprint(o.U64)
 	case mir.OperandU8, mir.OperandU32, mir.OperandUSize:
@@ -328,7 +337,14 @@ func (b *builder) store(l mir.LocalID, v string) {
 }
 func (b *builder) function(f *mir.Function) {
 	result, params := b.boundary(f, nil)
-	b.line("define %s @%s(%s) {", result, b.unit.Symbol, params)
+	attr := ""
+	if f.CPU == "avx2" && b.Target == target.X8664LinuxGNU {
+		attr = ` noinline "target-features"="+avx2"`
+	}
+	if f.CPU == "rvv" && b.Target == target.RISCV64LinuxGNU {
+		attr = ` noinline "target-features"="+v"`
+	}
+	b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)
 	b.line("entry:")
 	for _, l := range slices.Sorted(maps.Keys(b.locals)) {
 		b.line("  %%s%d = alloca %s", l, b.typ(b.locals[l]))

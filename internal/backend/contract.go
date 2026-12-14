@@ -62,7 +62,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 		f := &p.Functions[i]
 		report := func(detail string) { issues[f.Name+": "+detail] = true }
 		if k == Native {
-			if f.CPU != "" {
+			if f.CPU != "" && (id == target.RISCV64NoneELF || f.CPU != "avx2" && f.CPU != "rvv") {
 				report("CPU specialization " + f.CPU)
 			}
 			if f.ClosureTarget {
@@ -89,18 +89,29 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					}
 				case mir.OperationMemory:
 					if k == Native {
+						if strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::") {
+							continue
+						}
 						switch o.Operator {
+						case "simd::scale_f32", "cpu::has.avx2", "cpu::has.rvv", "cpu::has.neon", "cpu::has.sse2":
+							if id == target.RISCV64NoneELF {
+								report(o.Operator)
+							}
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
 						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}
-						case "simd::splat", "simd::extract", "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
+						case "simd::equal", "simd::greater", "simd::select", "simd::reduce_add", "simd::load", "simd::store", "simd::load_unaligned", "simd::store_unaligned", "simd::splat", "simd::extract", "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
 						default:
 							report(o.Operator)
 						}
 					}
 					if k == Interpreter {
+						if strings.HasPrefix(o.Operator, "atomic_local::") {
+							report(o.Operator)
+							continue
+						}
 						if _, _, safe := hir.TypedMemorySignature(o.Operator, o.OwnerType); !safe {
 							report(o.Operator)
 						}

@@ -5,6 +5,8 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 	switch name {
 	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
 		return []Type{}, TypeBool, true
+	case "simd::scale_f32":
+		return []Type{RawPointer(TypeF32, true), TypeUSize, TypeF32}, TypeVoid, false
 	case "cpu::cache_line":
 		return []Type{}, TypeUSize, true
 	case "cpu::aligned":
@@ -68,6 +70,9 @@ func TypedMemoryBuiltin(name string) bool {
 func TypedMemorySignature(name string, scalar Type) ([]Type, Type, bool) {
 	if scalar == (Type{}) {
 		return MemorySignature(name)
+	}
+	if HardwareOp(name) {
+		return TypedAtomicSignature(name, scalar)
 	}
 	if IsSIMD(scalar) {
 		return simdSignature(name, scalar)

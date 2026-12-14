@@ -12,7 +12,7 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	if !strings.HasPrefix(name, "simd::") || m.imports["simd"] != nil || m.functions[name] != nil {
 		return "", hir.TypeInvalid
 	}
-	if m.file.Module.V2 && name == "simd::mul" {
+	if m.file.Module.V2 && (name == "simd::mul" || name == "simd::reduce_add") {
 		return name, hir.TypeInvalid
 	}
 	switch name {
@@ -26,7 +26,7 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	switch name[:i] {
 	case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned", "simd::splat":
 		switch name[i+1:] {
-		case "u8x32", "i32x8", "u32x8":
+		case "u8x32", "i32x8", "u32x8", "f32x4", "f32x8", "f64x2", "f64x4":
 			if m.file.Module.V2 {
 				return name[:i], hir.ParseType(name[i+1:])
 			}

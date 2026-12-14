@@ -5,10 +5,11 @@ import (
 	"slices"
 
 	"github.com/0disoft/fairyc/internal/packagegraph"
+	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 // parsePackageSource admits an already-read source to its package's module catalog.
-func (budget *limits) parsePackageSource(file SourceFile, absolute string, modulePaths map[string]string) (SourceFile, packagegraph.Module, *LoadError) {
+func (budget *limits) parsePackageSource(file SourceFile, absolute string, modulePaths map[string]string, trees map[string]*syntax.Tree) (SourceFile, packagegraph.Module, *LoadError) {
 	budget.bytes += int64(len(file.Bytes))
 	if budget.bytes > MaxSourceBytes {
 		return SourceFile{}, packagegraph.Module{}, &LoadError{Reason: ReasonSourceLimit, Detail: fmt.Sprintf("workspace exceeds %d source bytes", MaxSourceBytes)}
@@ -31,6 +32,9 @@ func (budget *limits) parsePackageSource(file SourceFile, absolute string, modul
 	}
 
 	module := analysis.AST
+	if trees != nil && module.V2 {
+		trees[file.Path] = analysis.Tree
+	}
 	if previous, duplicate := modulePaths[module.Path]; duplicate {
 		return SourceFile{}, packagegraph.Module{}, &LoadError{
 			Reason: ReasonDuplicateModule, Path: module.Path,

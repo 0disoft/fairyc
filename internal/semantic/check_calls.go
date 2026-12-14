@@ -46,6 +46,9 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		if memoryBuiltin(calleeExpression.Text, c.module) && c.analyzer.resolved[calleeExpression] == nil {
 			name := calleeExpression.Text
 			if op, v := simdBuiltin(name, c.module); op != "" {
+				if op == "simd::splat" && v == hir.TypeInvalid && hir.IsSIMD(expected) && c.module.file.Module.V2 {
+					v = expected
+				}
 				return c.checkSIMD(expression, result, op, v)
 			}
 			if op, _ := registerAccess(name); op != "" || hir.TypedMemoryBuiltin(name) {

@@ -92,9 +92,9 @@ func rawScalarBytes(t hir.Type) int64 {
 	switch t {
 	case hir.TypeU8:
 		return 1
-	case hir.TypeI32, hir.TypeU32:
+	case hir.TypeI32, hir.TypeU32, hir.TypeF32:
 		return 4
-	case hir.TypeI64, hir.TypeUSize:
+	case hir.TypeI64, hir.TypeUSize, hir.TypeU64:
 		return 8
 	}
 	return 0

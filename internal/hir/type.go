@@ -315,7 +315,7 @@ func typeParts(text string, separator byte) ([]string, bool) {
 }
 
 var builtinTypesByName = func() map[string]Type {
-	values := append(CScalarTypes(), TypeU8x32, TypeI32x8, TypeU32x8, TypeU8x16, TypeI32x4, TypeU32x4, TypeCCallbackI32UserData, TypeClosureI32, TypeInvalid, TypeVoid, TypeBool, TypeU8, TypeI32, TypeI64, TypeU32, TypeUSize, TypeI8, TypeI16, TypeU16, TypeU64, TypeISize, TypeF32, TypeF64, TypeStr, TypeCStr, TypeRegion)
+	values := append(CScalarTypes(), TypeF32x4, TypeF32x8, TypeF64x2, TypeF64x4, TypeU8x32, TypeI32x8, TypeU32x8, TypeU8x16, TypeI32x4, TypeU32x4, TypeCCallbackI32UserData, TypeClosureI32, TypeInvalid, TypeVoid, TypeBool, TypeU8, TypeI32, TypeI64, TypeU32, TypeUSize, TypeI8, TypeI16, TypeU16, TypeU64, TypeISize, TypeF32, TypeF64, TypeStr, TypeCStr, TypeRegion)
 	result := make(map[string]Type, len(values))
 	for _, t := range values {
 		result[t.String()] = t

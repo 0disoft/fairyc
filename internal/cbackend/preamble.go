@@ -80,6 +80,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if _, ok := e.analysis.features["cpu-hardware"]; ok {
 		output.WriteString(cpuSupport)
 	}
+	if _, ok := e.analysis.features["cpu-scale"]; ok {
+		output.WriteString(scaleSupport)
+	}
 	if _, ok := e.analysis.features["cpu-sum"]; ok {
 		output.WriteString(sumSupport)
 	}

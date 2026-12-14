@@ -1,4 +1,4 @@
-# Native C calls and memory in Fairy C 2.7
+# Native C calls and memory in Fairy C 2.8
 
 In a trusted copy of [native_ffi](../../examples/native_ffi), try the
 following commands on Linux AMD64 with Clang available.

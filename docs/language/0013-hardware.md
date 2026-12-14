@@ -7,6 +7,8 @@ the Linux C11 backend. In a copy of the directory run `fairyc prepare --all`,
 The worker fixture uses the native allocator. For interpreter parity, copy only
 `tests/main.fy` into the test directory and run `fairyc test --exact tests::main::vectors`.
 
+See [generic hardware programming](0018-generic-hardware.md) for the language 22 additions.
+
 ## Vectors
 
 | Element | 128 bits | 256 bits |
@@ -14,8 +16,10 @@ The worker fixture uses the native allocator. For interpreter parity, copy only
 | u8 | vec[16, u8] | vec[32, u8] |
 | i32 | vec[4, i32] | vec[8, i32] |
 | u32 | vec[4, u32] | vec[8, u32] |
+| f32 | vec[4, f32] | vec[8, f32] |
+| f64 | vec[2, f64] | vec[4, f64] |
 
-The [lane rules](../adr/0603-simd-intrinsics.md) apply to both widths.
+The integer [lane rules](../adr/0603-simd-intrinsics.md) apply to both widths.
 For example, `simd.splat_u32x8(13)` produces eight lanes. The new
 `simd.mul(a, b)` wraps each product to the lane width. Explicit load and
 store names use the same suffix. A 256-bit access requires 32 live bytes
@@ -61,7 +65,7 @@ and `-cpu rv64,v=true,vlen=128` before claiming portability.
 
 ## Atomic operations
 
-Use an aligned, live, writable *u32 in unsafe code. The caller must ensure
+The following table uses an aligned, live, writable `*u32` in unsafe code. The caller must ensure
 all concurrent accesses are atomic, keep storage live and avoid conflicting
 borrows. These operations do not transfer ownership or make raw pointers
 shareable in safe code. Null or misaligned addresses trap at runtime.

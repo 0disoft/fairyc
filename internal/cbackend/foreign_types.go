@@ -117,6 +117,10 @@ func (e *emissionAnalysis) foreignPointerElementCType(value hir.Type) (string, e
 		return "int32_t", nil
 	case hir.TypeU32:
 		return "uint32_t", nil
+	case hir.TypeF32:
+		return "float", nil
+	case hir.TypeF64:
+		return "double", nil
 	case hir.TypeUSize:
 		return "uintptr_t", nil
 	default:

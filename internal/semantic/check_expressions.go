@@ -65,6 +65,9 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 			c.analyzer.addDiagnostic("E4401", span(c.module.file.Path, expression.Span))
 			actual = hir.TypeInvalid
 		} else if symbol := c.analyzer.resolved[expression]; symbol != nil {
+			if symbol.atomicLocal {
+				c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "atomic storage requires an atomic operation")
+			}
 			if value, constant := c.analyzer.constantValues[symbol]; constant {
 				result.Kind = hir.ExpressionLiteral
 				result.Value = value.canonical()

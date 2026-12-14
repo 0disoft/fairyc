@@ -170,6 +170,12 @@ func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expres
 		}
 	}
 	result.Children = appendExpression(result.Children, left, right)
+	if c.module.file.Module.V2 && hir.IsSIMD(leftType) && leftType == rightType {
+		if op := map[string]string{"+": "simd::add", "-": "simd::sub", "*": "simd::mul"}[expression.Text]; op != "" {
+			result.Kind, result.Operator, result.TargetType = hir.ExpressionMemory, op, leftType
+			return leftType
+		}
+	}
 	switch expression.Text {
 	case "&&", "||":
 		if leftType != hir.TypeInvalid && leftType != hir.TypeBool {
@@ -182,7 +188,7 @@ func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expres
 	case "==", "!=":
 		if leftType != hir.TypeInvalid && rightType != hir.TypeInvalid && leftType != rightType {
 			c.analyzer.addDiagnostic("E1006", span(c.module.file.Path, expression.Children[1].Span))
-		} else if leftType != hir.TypeInvalid && !hir.ScalarEqualityType(leftType) {
+		} else if leftType != hir.TypeInvalid && !hir.ScalarEqualityType(leftType) && !(c.module.file.Module.V2 && hir.HardwareComparison(leftType)) {
 			if _, _, pointer := hir.RawPointerElement(leftType); !pointer {
 				c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "equality comparison on "+leftType.String())
 			}
@@ -191,7 +197,7 @@ func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expres
 	case "<", "<=", ">", ">=":
 		if leftType != hir.TypeInvalid && rightType != hir.TypeInvalid && leftType != rightType {
 			c.analyzer.addDiagnostic("E1006", span(c.module.file.Path, expression.Children[1].Span))
-		} else if leftType != hir.TypeInvalid && !hir.ScalarOrderedType(leftType) {
+		} else if leftType != hir.TypeInvalid && !hir.ScalarOrderedType(leftType) && !(c.module.file.Module.V2 && hir.HardwareComparison(leftType)) {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "ordered comparison on "+leftType.String())
 		}
 		return hir.TypeBool

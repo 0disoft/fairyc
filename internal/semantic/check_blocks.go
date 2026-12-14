@@ -58,17 +58,30 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				continue
 			}
 			expected := hir.TypeInvalid
+			typeSpan := binding.Span
 			if binding.Type != nil {
+				typeSpan = binding.Type.Span
 				expected = c.canonicalType(*binding.Type)
 			}
-			expression, actual := c.checkExpression(binding.Expression, expected)
+			initializer := binding.Expression
+			if c.module.file.Module.V2 && initializer != nil && initializer.Kind == syntax.KindCall && len(initializer.Children) == 2 && initializer.Children[0].Kind == syntax.KindPath && initializer.Children[0].Text == "atomic::new" {
+				if expected == hir.TypeInvalid {
+					expected = hir.TypeU32
+				}
+				if !binding.Mutable || !hir.AtomicInteger(expected) || len(initializer.TypeArguments) != 0 {
+					c.analyzer.addUnsupported(c.module.file.Path, binding.Span, "atomic.new requires a mutable u32, u64 or usize binding")
+				}
+				symbol.atomicLocal = true
+				initializer = initializer.Children[1]
+			}
+			expression, actual := c.checkExpression(initializer, expected)
 			if expected != hir.TypeInvalid {
 				c.requireType(
 					"E1006",
 					span(c.module.file.Path, binding.Expression.Span),
 					actual,
 					expected,
-					span(c.module.file.Path, binding.Type.Span),
+					span(c.module.file.Path, typeSpan),
 				)
 				symbol.typ = expected
 			} else {

@@ -17,6 +17,7 @@ import (
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 const (
@@ -453,6 +454,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 	digestFiles := make([]packagecontent.File, 0, len(relativePaths))
 	modules := make([]packagegraph.Module, 0, len(relativePaths))
 	modulePaths := make(map[string]string, len(relativePaths))
+	trees := map[string]*syntax.Tree{}
 	for _, relative := range relativePaths {
 		if budget.ctx != nil {
 			if err := budget.ctx.Err(); err != nil {
@@ -471,7 +473,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 		if err != nil {
 			return Package{}, &LoadError{Reason: ReasonSourceRoot, Path: portablePath(packagePath, sourceRoot, absolute), Cause: err, Detail: err.Error()}
 		}
-		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: relative, Bytes: contents}, absolute, modulePaths)
+		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: relative, Bytes: contents}, absolute, modulePaths, trees)
 		if loadErr != nil {
 			if loadErr.Reason == ReasonSourceSyntax {
 				loadErr.Path = portablePath(packagePath, sourceRoot, absolute)
@@ -484,6 +486,19 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 		sources = append(sources, file)
 		modules = append(modules, module)
 		digestFiles = append(digestFiles, packagecontent.File{Path: relative, Bytes: contents})
+	}
+	linked, err := syntax.LinkValues(trees)
+	if err != nil {
+		return Package{}, &LoadError{Reason: ReasonSourceSyntax, Path: packagePath, Detail: err.Error()}
+	}
+	for i, file := range sources {
+		if tree := linked[file.Path]; tree != nil {
+			m, err := ast.Lower(tree)
+			if err != nil {
+				return Package{}, &LoadError{Reason: ReasonSourceSyntax, Path: file.Path, Detail: err.Error()}
+			}
+			sources[i].Module = m
+		}
 	}
 	slices.SortFunc(modules, func(left, right packagegraph.Module) int { return strings.Compare(left.Path, right.Path) })
 	digest, err := packagecontent.Compute(digestFiles)

@@ -47,6 +47,11 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	if lane == hir.TypeU8 {
 		scalar = "uint8_t"
 	}
+	if lane == hir.TypeF32 {
+		scalar = "float"
+	} else if lane == hir.TypeF64 {
+		scalar = "double"
+	}
 	out.WriteString("    {\n")
 	defer out.WriteString("    }\n")
 	if op.Operator == "simd::extract" {
@@ -55,6 +60,49 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	}
 	if op.Operator == "simd::splat" {
 		fmt.Fprintf(out, "        %s value = (%s)%s;\n        for (unsigned i = 0; i < %d; ++i) memcpy(%s.bytes + i*sizeof(value), &value, sizeof(value));\n", scalar, scalar, a, count, dst)
+		return nil
+	}
+	if op.Operator == "simd::reduce_add" {
+		fmt.Fprintf(out, "        %s a[%d]; memcpy(a, &%s, %d); volatile %s sum = a[0]; for (unsigned i=1;i<%d;++i) sum = (%s)(sum+a[i]);\n", scalar, count, a, width, scalar, count, scalar)
+		fmt.Fprintf(out, "        %s value=sum; memcpy(&%s,&value,sizeof(value));\n", scalar, dst)
+		return nil
+	}
+	if hir.IsFloatScalar(lane) {
+		if op.Operator == "simd::select" {
+			fmt.Fprintf(out, "        for(unsigned i=0;i<%d;++i) %s.bytes[i]=(%s.bytes[i]&%s.bytes[i])|(~%s.bytes[i]&%s.bytes[i]);\n", width, dst, a, b, a, args[2])
+			return nil
+		}
+		fmt.Fprintf(out, "        %s a[%d],b[%d]; memcpy(a,&%s,%d); memcpy(b,&%s,%d);\n", scalar, count, count, a, width, b, width)
+		if op.Operator == "simd::equal" || op.Operator == "simd::greater" {
+			cmp := "=="
+			if op.Operator == "simd::greater" {
+				cmp = ">"
+			}
+			fmt.Fprintf(out, "        for(unsigned i=0;i<%d;++i) memset(%s.bytes+i*sizeof(*a),a[i]%sb[i]?255:0,sizeof(*a));\n", count, dst, cmp)
+			return nil
+		}
+		opText := map[string]string{"simd::add": "+", "simd::sub": "-", "simd::mul": "*"}[op.Operator]
+		if opText == "" {
+			return fmt.Errorf("unsupported floating vector operation")
+		}
+		suffix, reg := "ps", "__m128"
+		if lane == hir.TypeF64 {
+			suffix, reg = "pd", "__m128d"
+		}
+		// Materialize the result at the declared precision before another
+		// operation can consume it, even under host FMA contraction.
+		emit := func(prefix, typ string, bytes int) {
+			fmt.Fprintf(out, "        for(unsigned i=0;i<%d;i+=%d){ volatile %s v=%s_%s_%s(%s_loadu_%s(a+i),%s_loadu_%s(b+i)); %s_storeu_%s(a+i,v); }\n", count, bytes*count/width, typ, prefix, op.Operator[6:], suffix, prefix, suffix, prefix, suffix, prefix, suffix)
+		}
+		if width == 32 {
+			out.WriteString("#if defined(__AVX2__)\n")
+			emit("_mm256", strings.Replace(reg, "128", "256", 1), 32)
+			out.WriteString("#elif FY_SIMD_SSE2\n")
+		} else {
+			out.WriteString("#if FY_SIMD_SSE2\n")
+		}
+		emit("_mm", reg, 16)
+		fmt.Fprintf(out, "#else\n        for(unsigned i=0;i<%d;++i){ volatile %s value=a[i]%sb[i]; a[i]=value; }\n#endif\n        memcpy(&%s,a,%d);\n", count, scalar, opText, dst, width)
 		return nil
 	}
 	suffix := "32"

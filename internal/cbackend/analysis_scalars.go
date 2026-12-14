@@ -46,9 +46,9 @@ func (e *analysisBuilder) inspectBinary(functionIndex int, operation mir.Operati
 	switch operation.Operator {
 	case "==", "!=":
 		_, _, pointer := hir.RawPointerElement(operation.OwnerType)
-		validShape = (hir.ScalarEqualityType(operation.OwnerType) || pointer) && operation.Type == hir.TypeBool
+		validShape = ((hir.ScalarEqualityType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) || pointer) && operation.Type == hir.TypeBool
 	case "<", "<=", ">", ">=":
-		validShape = hir.ScalarOrderedType(operation.OwnerType) && operation.Type == hir.TypeBool
+		validShape = (hir.ScalarOrderedType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) && operation.Type == hir.TypeBool
 	case "+", "-", "*":
 		validShape = hir.CheckedArithmeticType(operation.OwnerType) && operation.Type == operation.OwnerType
 	case "/", "%":

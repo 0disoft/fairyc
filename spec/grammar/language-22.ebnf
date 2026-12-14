@@ -1,4 +1,4 @@
-(* Fairy C 2.7 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.8 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;
@@ -24,10 +24,11 @@ field = "export"? IDENT ":" type END ;
 enumeration = "enum" IDENT "{" (IDENT END)* "}" ;
 type = ("view" | "edit" | "*" "const"?) type
      | "[" const_expression? "]" type
-     | "vec" "[" decimal_integer "," ("u8" | "i32" | "u32") "]"
+     | "vec" "[" decimal_integer "," ("u8" | "i32" | "u32" | "f32" | "f64") "]"
      | path type_arguments? ;
 type_arguments = "[" argument ("," argument)* ","? "]" ;
-argument = type | decimal_integer ;
+argument = type | dimension ;
+dimension = (decimal_integer | IDENT) (("+" | "-" | "*" | "/" | "%") (decimal_integer | IDENT))* ;
 binding = "var"? IDENT (":=" | ":" type "=") expression ("catch" IDENT block)? END ;
 exit = ("return" expression? | "fail" expression) END ;
 loop = "for" (iteration | expression)? block ;
@@ -45,7 +46,8 @@ asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;
 cpu_attribute = "@" "cpu" "(" ("avx2" | "rvv") ")" ;
 cpu_query = "cpu" "." "has" "(" ("avx2" | "rvv" | "sse2" | "neon") ")" ;
 memory_order = "relaxed" | "acquire" | "release" | "acq_rel" | "seq_cst" ;
-atomic_call = "atomic" "." ("fence" "(" memory_order ")"
+atomic_call = "atomic" "." ("new" "(" expression ")"
+            | "fence" "(" memory_order ")"
             | "load" "(" expression "," memory_order ")"
             | ("store" | "exchange" | "fetch_add" | "fetch_sub" | "fetch_and" | "fetch_or" | "fetch_xor")
               "(" expression "," expression "," memory_order ")"

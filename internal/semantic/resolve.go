@@ -11,6 +11,7 @@ import (
 )
 
 type symbol struct {
+	atomicLocal  bool
 	raw          rawOrigin
 	aliasOwner   *symbol
 	closes       bool

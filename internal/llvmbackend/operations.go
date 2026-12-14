@@ -77,6 +77,10 @@ func (b *builder) operation(o mir.Operation) {
 		b.fail("unsupported native operation %s", o.Kind)
 		return
 	}
+	if o.Kind == mir.OperationMemory && (strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::")) {
+		b.atomic(o)
+		return
+	}
 	var a [3]string
 	for i, arg := range o.Operands {
 		if i >= len(a) {
@@ -103,6 +107,9 @@ func (b *builder) operation(o mir.Operation) {
 	case mir.OperationBinary:
 		t, s := b.typ(o.OwnerType), sign(o.OwnerType)
 		op := map[string]string{"+": "add", "-": "sub", "*": "mul", "/": s + "div", "%": s + "rem", "&": "and", "|": "or", "^": "xor", "==": "icmp eq", "!=": "icmp ne", "<": "icmp " + s + "lt", "<=": "icmp " + s + "le", ">": "icmp " + s + "gt", ">=": "icmp " + s + "ge"}[o.Operator]
+		if hir.IsFloatScalar(o.OwnerType) {
+			op = map[string]string{"==": "fcmp oeq", "!=": "fcmp une", "<": "fcmp olt", ">": "fcmp ogt", "<=": "fcmp ole", ">=": "fcmp oge"}[o.Operator]
+		}
 		if o.Operator == "<<" {
 			op = "shl"
 		} else if o.Operator == ">>" {
@@ -140,15 +147,66 @@ func (b *builder) operation(o mir.Operation) {
 		}
 		vec, elem := b.typ(o.OwnerType), b.typ(lane)
 		switch o.Operator {
+		case "simd::load", "simd::store", "simd::load_unaligned", "simd::store_unaligned":
+			align := hir.SIMDBytes(o.OwnerType)
+			if strings.HasSuffix(o.Operator, "_unaligned") {
+				align = 1
+			}
+			b.guardPointer(x, align)
+			if o.Type == hir.TypeVoid {
+				b.line("  store %s %s, ptr %s, align %d", vec, y, x, align)
+				return
+			}
+			v = b.temp("load %s, ptr %s, align %d", vec, x, align)
+		case "simd::reduce_add":
+			op := "add"
+			if hir.IsFloatScalar(lane) {
+				op = "fadd"
+			}
+			v = b.temp("extractelement %s %s, i32 0", vec, x)
+			for i := 1; i < n; i++ {
+				v = b.temp("%s %s %s, %s", op, elem, v, b.temp("extractelement %s %s, i32 %d", vec, x, i))
+			}
+		case "simd::equal", "simd::greater", "simd::select":
+			bits := fmt.Sprintf("<%d x i%d>", n, 8*hir.SIMDBytes(o.OwnerType)/n)
+			if o.Operator == "simd::select" {
+				z := a[2]
+				if bits != vec {
+					x = b.temp("bitcast %s %s to %s", vec, x, bits)
+					y = b.temp("bitcast %s %s to %s", vec, y, bits)
+					z = b.temp("bitcast %s %s to %s", vec, z, bits)
+				}
+				v = b.temp("xor %s %s, %s", bits, z, b.temp("and %s %s, %s", bits, x, b.temp("xor %s %s, %s", bits, y, z)))
+			} else {
+				op := "icmp eq"
+				if o.Operator == "simd::greater" {
+					op = "icmp " + sign(lane) + "gt"
+				}
+				if hir.IsFloatScalar(lane) {
+					op = "fcmp oeq"
+					if o.Operator == "simd::greater" {
+						op = "fcmp ogt"
+					}
+				}
+				cmp := b.temp("%s %s %s, %s", op, vec, x, y)
+				v = b.temp("sext <%d x i1> %s to %s", n, cmp, bits)
+			}
+			if bits != vec {
+				v = b.temp("bitcast %s %s to %s", bits, v, vec)
+			}
 		case "simd::splat":
 			first := b.temp("insertelement %s poison, %s %s, i32 0", vec, elem, x)
 			v = b.temp("shufflevector %s %s, %s poison, <%d x i32> zeroinitializer", vec, first, vec, n)
 		case "simd::extract":
 			valid := b.temp("icmp ult i64 %s, %d", y, n)
 			lane := b.temp("extractelement %s %s, i64 %s", vec, x, y)
-			v = b.temp("select i1 %s, %s %s, %s 0", valid, elem, lane, elem)
+			v = b.temp("select i1 %s, %s %s, %s zeroinitializer", valid, elem, lane, elem)
 		case "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
-			v = b.temp("%s %s %s, %s", o.Operator[6:], vec, x, y)
+			op := o.Operator[6:]
+			if hir.IsFloatScalar(lane) {
+				op = "f" + op
+			}
+			v = b.temp("%s %s %s, %s", op, vec, x, y)
 		default:
 			b.fail("unsupported vector operation %s", o.Operator)
 		}

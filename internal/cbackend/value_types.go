@@ -46,7 +46,7 @@ func (e *emissionAnalysis) supportedCValueType(value hir.Type) bool {
 		return true
 	}
 	if _, _, pointer := hir.RawPointerElement(value); pointer {
-		_, err := e.foreignCType(value, false)
+		_, err := e.localPointerType(value)
 		return err == nil
 	}
 	_, resource := e.resourceByType[value]
@@ -117,7 +117,7 @@ func (e *emissionAnalysis) cValueType(value hir.Type) (string, error) {
 	case value == hir.TypeUSize:
 		return "uintptr_t", nil
 	case isRawPointer(value):
-		return e.foreignCType(value, false)
+		return e.localPointerType(value)
 	case isOptionI32(value):
 		return "fy_option_i32", nil
 	case isResultI32I32(value):
@@ -201,4 +201,21 @@ func (e *emissionAnalysis) structCTypeName(index int) string {
 		return "struct " + e.cABIRecordPrefix + definition.Name
 	}
 	return fmt.Sprintf("fy_struct_%d", index)
+}
+
+// Keep internal atomic slot types separate from public C import admission.
+func (e *emissionAnalysis) localPointerType(t hir.Type) (string, error) {
+	elem, mut, ok := hir.RawPointerElement(t)
+	if ok && mut {
+		if elem == hir.TypeU64 {
+			return "uint64_t *", nil
+		}
+		if inner, _, nested := hir.RawPointerElement(elem); nested && !hir.AtomicPointer(inner) {
+			name, err := e.localPointerType(elem)
+			if err == nil {
+				return name + " *", nil
+			}
+		}
+	}
+	return e.foreignCType(t, false)
 }

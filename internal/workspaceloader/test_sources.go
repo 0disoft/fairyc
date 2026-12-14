@@ -248,7 +248,7 @@ func loadTestSources(testRoot string, budget *limits) ([]SourceFile, []packagegr
 		if err != nil {
 			return nil, nil, &LoadError{Reason: ReasonTestSourceRoot, Path: virtualPath, Cause: err, Detail: err.Error()}
 		}
-		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: virtualPath, Bytes: contents, Test: true}, "", modulePaths)
+		file, module, loadErr := budget.parsePackageSource(SourceFile{Path: virtualPath, Bytes: contents, Test: true}, "", modulePaths, nil)
 		if loadErr != nil {
 			return nil, nil, loadErr
 		}

@@ -229,9 +229,9 @@ func validBinaryShape(operation Operation) bool {
 	switch operation.Operator {
 	case "==", "!=":
 		_, _, pointer := hir.RawPointerElement(operation.OwnerType)
-		return (hir.ScalarEqualityType(operation.OwnerType) || pointer) && operation.Type == hir.TypeBool
+		return ((hir.ScalarEqualityType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) || pointer) && operation.Type == hir.TypeBool
 	case "<", "<=", ">", ">=":
-		return hir.ScalarOrderedType(operation.OwnerType) && operation.Type == hir.TypeBool
+		return (hir.ScalarOrderedType(operation.OwnerType) || hir.HardwareComparison(operation.OwnerType)) && operation.Type == hir.TypeBool
 	case "+", "-", "*":
 		return hir.CheckedArithmeticType(operation.OwnerType) && operation.Type == operation.OwnerType
 	case "/", "%":

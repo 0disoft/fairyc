@@ -78,6 +78,19 @@ func (b *builder) guardMemory(bad string) {
 func (b *builder) memory(o mir.Operation, a [3]string) {
 	x, y, n := a[0], a[1], a[2]
 	switch o.Operator {
+	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+		v := "false"
+		if b.Target == target.X8664LinuxGNU && o.Operator == "cpu::has.sse2" {
+			v = "true"
+		}
+		if b.Target == target.X8664LinuxGNU && o.Operator == "cpu::has.avx2" || b.Target == target.RISCV64LinuxGNU && o.Operator == "cpu::has.rvv" {
+			b.unit.Declarations["fy_cpu_feature"] = "declare i32 @fy_cpu_feature()"
+			v = b.temp("icmp ne i32 %s, 0", b.temp("call i32 @fy_cpu_feature()"))
+		}
+		b.store(o.DestinationLocal, v)
+	case "simd::scale_f32":
+		b.unit.Declarations["fy_scale_f32"] = "declare void @fy_scale_f32(ptr, i64, float)"
+		b.line("  call void @fy_scale_f32(ptr %s, i64 %s, float %s)", x, y, n)
 	case "compiler_barrier":
 		b.line("  fence syncscope(\"singlethread\") seq_cst")
 	case "byte_swap":
@@ -146,4 +159,13 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 	default:
 		b.fail("unsupported memory operation %s", o.Operator)
 	}
+}
+
+func (b *builder) guardPointer(x string, align int) {
+	bad := b.temp("icmp eq ptr %s, null", x)
+	if align > 1 {
+		low := b.temp("and i64 %s, %d", b.temp("ptrtoint ptr %s to i64", x), align-1)
+		bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ne i64 %s, 0", low))
+	}
+	b.guardMemory(bad)
 }

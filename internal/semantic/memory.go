@@ -50,7 +50,25 @@ func memoryBuiltin(name string, module *moduleScope) bool {
 }
 
 func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, name string) hir.Type {
+	if strings.HasPrefix(name, "atomic::") && len(e.Children) > 1 {
+		arg := e.Children[1]
+		if arg.Kind == syntax.KindPrefix && len(arg.Children) == 1 {
+			if sym := c.analyzer.resolved[arg.Children[0]]; sym != nil && sym.atomicLocal {
+				return c.checkAtomicLocal(e, result, name, sym)
+			}
+		}
+	}
 	params, typ, safe := hir.MemorySignature(name)
+	scalar := hir.TypeU32
+	if strings.HasPrefix(name, "atomic::") && len(params) > 0 && len(e.Children) > 1 {
+		if sym := c.analyzer.resolved[e.Children[1]]; sym != nil {
+			if elem, _, raw := hir.RawPointerElement(sym.typ); raw && elem != hir.TypeU32 && (hir.AtomicInteger(elem) || hir.AtomicPointer(elem)) {
+				scalar = elem
+				params, typ, safe = hir.TypedAtomicSignature(name, scalar)
+				result.TargetType = scalar
+			}
+		}
+	}
 	if params == nil {
 		detail := "unsupported hardware operation " + name
 		if strings.HasPrefix(name, "atomic::") {
@@ -86,10 +104,28 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 	}
 	if strings.HasPrefix(name, "atomic::") && len(params) > 0 {
 		origin := c.analyzer.rawInitializer(e.Children[1])
-		if origin.null || origin.knownOffset && (origin.byteOffset%4 != 0 || origin.extent-origin.byteOffset < 4) {
-			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "atomic operation requires aligned u32 storage")
+		width := int64(8)
+		if scalar == hir.TypeU32 {
+			width = 4
+		}
+		if origin.null || origin.knownOffset && (origin.byteOffset%width != 0 || origin.extent-origin.byteOffset < width) {
+			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "atomic operation requires aligned "+scalar.String()+" storage")
 		}
 		c.recordMemoryAccess(e.Children[1], origin, !strings.HasPrefix(name, "atomic::load."))
+	} else if name == "simd::scale_f32" {
+		origin := c.analyzer.rawInitializer(e.Children[1])
+		count := e.Children[2]
+		if count.Kind == syntax.KindLiteral && isIntegerLiteral(count.Text) {
+			if origin.null && count.Text != "0" {
+				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "scale requires live f32 storage")
+			}
+			if origin.knownOffset {
+				if cmp, ok := compareIntegerLiteralMagnitude(count.Text, uint64((origin.extent-origin.byteOffset)/4)); ok && cmp > 0 {
+					c.analyzer.addUnsupported(c.module.file.Path, e.Span, "scale exceeds known storage")
+				}
+			}
+		}
+		c.recordMemoryAccess(e.Children[1], origin, true)
 	} else if !safe && len(params) > 0 {
 		c.checkMemoryRanges(e, name, origins)
 	}
@@ -235,7 +271,7 @@ func (c *typeChecker) recordMemoryAccess(arg *ast.Expression, o rawOrigin, write
 	if o.owner == nil {
 		return
 	}
-	if !hir.CheckedArithmeticType(o.owner.typ) {
+	if !hir.CheckedArithmeticType(o.owner.typ) && !hir.AtomicPointer(o.owner.typ) && o.owner.typ != hir.TypeU64 && !hir.IsFloatScalar(o.owner.typ) {
 		c.analyzer.addUnsupported(c.module.file.Path, arg.Span, "memory operation requires integer storage")
 		return
 	}
@@ -243,4 +279,26 @@ func (c *typeChecker) recordMemoryAccess(arg *ast.Expression, o rawOrigin, write
 		c.analyzer.rawAccesses = make(map[*ast.Expression]rawAccess)
 	}
 	c.analyzer.rawAccesses[arg] = rawAccess{owner: o.owner, write: write}
+}
+
+func (c *typeChecker) checkAtomicLocal(e *ast.Expression, result *hir.Expression, name string, sym *symbol) hir.Type {
+	receiver := e.Children[1]
+	want := "&mut"
+	if strings.HasPrefix(name, "atomic::load.") {
+		want = "&"
+	}
+	name = strings.Replace(name, "atomic::", "atomic_local::", 1)
+	args, typ, _ := hir.TypedAtomicSignature(name, sym.typ)
+	if args == nil || len(e.TypeArguments) != 0 || len(e.Children) != len(args)+1 || receiver.Text != want || receiver.Children[0].Kind != syntax.KindPath {
+		c.analyzer.addUnsupported(c.module.file.Path, e.Span, "invalid atomic operation or memory order; use view for load and edit for updates")
+		return hir.TypeInvalid
+	}
+	result.Kind, result.Operator, result.TargetType = hir.ExpressionMemory, name, sym.typ
+	result.Children = []hir.Expression{{Kind: hir.ExpressionPath, Symbol: sym.id, Type: sym.typ, Span: span(c.module.file.Path, receiver.Children[0].Span), Value: sym.name}}
+	for i := 1; i < len(args); i++ {
+		child, t := c.checkExpression(e.Children[i+1], args[i])
+		c.requireType("E1006", child.Span, t, args[i], result.Span)
+		result.Children = appendExpression(result.Children, child)
+	}
+	return typ
 }

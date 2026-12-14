@@ -22,6 +22,8 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 	switch op.Operator {
 	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
 		fmt.Fprintf(out, "    %s = FY_HAS_%s;\n", dst, strings.ToUpper(strings.TrimPrefix(op.Operator, "cpu::has.")))
+	case "simd::scale_f32":
+		fmt.Fprintf(out, "    fy_scale_f32(%s,%s,%s);\n", a, b, c)
 	case "cpu::cache_line":
 		out.WriteString("    { long line = 0;\n#ifdef _SC_LEVEL1_DCACHE_LINESIZE\n    line = sysconf(_SC_LEVEL1_DCACHE_LINESIZE);\n#endif\n")
 		fmt.Fprintf(out, "    %s = line > 0 ? (uintptr_t)line : 0; }\n", dst)
@@ -38,10 +40,14 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 	default:
 		// ValidMemory already checked the operation, pointer permission and orders.
 		name, orders, _ := strings.Cut(op.Operator, ".")
+		if strings.HasPrefix(name, "atomic_local::") {
+			a = "(&" + a + ")"
+			name = strings.Replace(name, "atomic_local::", "atomic::", 1)
+		}
 		order, failure, _ := strings.Cut(orders, ".")
 		mo := "__ATOMIC_" + strings.ToUpper(order)
-		if name != "atomic::fence" {
-			fmt.Fprintf(out, "    if (!(%s) || ((uintptr_t)(%s) & 3u)) abort();\n", a, a)
+		if name != "atomic::fence" && !strings.HasPrefix(op.Operator, "atomic_local::") {
+			fmt.Fprintf(out, "    if (!(%s) || ((uintptr_t)(%s) & (sizeof(*%s)-1u))) abort();\n", a, a, a)
 		}
 		switch name {
 		case "atomic::load":
@@ -51,7 +57,7 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 		case "atomic::fence":
 			fmt.Fprintf(out, "    __atomic_thread_fence(%s);\n", mo)
 		case "atomic::compare_exchange":
-			fmt.Fprintf(out, "    { uint32_t expected = %s; %s = __atomic_compare_exchange_n(%s, &expected, %s, 0, %s, __ATOMIC_%s); }\n", b, dst, a, c, mo, strings.ToUpper(failure))
+			fmt.Fprintf(out, "    { __typeof__(*%s) expected = %s; %s = __atomic_compare_exchange_n(%s, &expected, %s, 0, %s, __ATOMIC_%s); }\n", a, b, dst, a, c, mo, strings.ToUpper(failure))
 		case "atomic::exchange":
 			fmt.Fprintf(out, "    %s = __atomic_exchange_n(%s, %s, %s);\n", dst, a, b, mo)
 		case "atomic::fetch_add", "atomic::fetch_sub", "atomic::fetch_and", "atomic::fetch_or", "atomic::fetch_xor":
@@ -146,5 +152,62 @@ static inline uintptr_t fy_thread_sum(const uint8_t *p, uintptr_t n) {
     uintptr_t tail = fy_sum(p+job.n,n-job.n);
     if (pthread_join(worker,NULL)) abort();
     return job.sum + tail;
+}
+`
+
+// NativeHardwareSupport supplies the same dispatch and baseline fallback to
+// standalone LLVM links as to C emission.
+func NativeHardwareSupport(scale bool) string {
+	source := "#include <stdint.h>\n#include <stdlib.h>\n" + cpuSupport + `
+int fy_cpu_feature(void) { return FY_HAS_AVX2 || FY_HAS_RVV; }
+`
+	if scale {
+		source += scaleSupport
+	}
+	return source
+}
+
+const scaleSupport = `
+#if defined(__riscv) && __GNUC__ >= 15
+#include <riscv_vector.h>
+__attribute__((target("arch=+v"),noinline))
+static void fy_rvv_scale(float *p, uintptr_t n, float k) {
+    while (n) {
+        size_t vl = __riscv_vsetvl_e32m1(n);
+        vfloat32m1_t x = __riscv_vle32_v_f32m1(p, vl);
+        __riscv_vse32_v_f32m1(p, __riscv_vfmul_vf_f32m1(x, k, vl), vl);
+        p += vl;
+        n -= vl;
+    }
+}
+#elif defined(__x86_64__)
+#include <immintrin.h>
+__attribute__((target("avx2"),noinline))
+static void fy_avx_scale(float *p, uintptr_t n, float k) {
+    while (n >= 8) {
+        _mm256_storeu_ps(p, _mm256_mul_ps(_mm256_loadu_ps(p), _mm256_set1_ps(k)));
+        p += 8;
+        n -= 8;
+    }
+    while (n--) *p++ *= k;
+}
+#elif defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+void fy_scale_f32(float *p, uintptr_t n, float k) {
+    if (!n) return;
+    if (!p || ((uintptr_t)p & 3u) || n > UINTPTR_MAX/sizeof(float)) abort();
+#if defined(__riscv) && __GNUC__ >= 15
+    if (FY_HAS_RVV) { fy_rvv_scale(p,n,k); return; }
+#elif defined(__x86_64__)
+    if (FY_HAS_AVX2) { fy_avx_scale(p,n,k); return; }
+#elif defined(__aarch64__)
+    while (n >= 4) {
+        vst1q_f32(p, vmulq_n_f32(vld1q_f32(p), k));
+        p += 4;
+        n -= 4;
+    }
+#endif
+    while (n--) *p++ *= k;
 }
 `

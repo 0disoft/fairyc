@@ -1,12 +1,12 @@
 package syntax
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
+	"github.com/0disoft/fairyc/internal/genericplan"
 )
 
 // Local constant dimensions are materialized before ordinary type-only
@@ -15,12 +15,15 @@ type valueExpander struct {
 	*parser
 	templates map[string]Node
 	records   map[string]Node
-	names     map[string]bool
+	plan      genericplan.DimensionPlan
 	generated []NodeID
+	constants map[string]NodeID
+	imports   map[string]*valueExpander
 }
 
 func (p *parser) expandValues(items []NodeID) []NodeID {
-	x := valueExpander{parser: p, templates: map[string]Node{}, records: map[string]Node{}, names: map[string]bool{}}
+	x := valueExpander{parser: p, templates: map[string]Node{}, records: map[string]Node{}}
+	x.constants = map[string]NodeID{}
 	var keep []NodeID
 	declared := map[string]bool{}
 	for _, id := range items {
@@ -33,6 +36,9 @@ func (p *parser) expandValues(items []NodeID) []NodeID {
 			x.invalid(n)
 			return items
 		}
+		if n.Kind == KindConst && len(n.Children) == 2 && p.tree.Nodes[n.Children[0]].Text == "usize" {
+			x.constants[n.Text] = n.Children[1]
+		}
 		params := x.parameters(n)
 		if slices.ContainsFunc(params, func(id NodeID) bool { return p.tree.Nodes[id].Cooked == "const" }) {
 			if declared[n.Text] {
@@ -40,6 +46,7 @@ func (p *parser) expandValues(items []NodeID) []NodeID {
 				return items
 			}
 			x.templates[n.Text] = n
+			p.tree.valueDeclarations = append(p.tree.valueDeclarations, id)
 		} else {
 			if _, exists := x.templates[n.Text]; exists {
 				x.invalid(n)
@@ -114,6 +121,17 @@ func (x *valueExpander) visit(id NodeID, env map[string]Node) NodeID {
 	if (n.Kind == KindRecord || n.Kind == KindSpecialize || n.Kind == KindType && n.Cooked == string(TypeFormNamed)) && len(n.Children) > 1 {
 		path := x.tree.Nodes[n.Children[0]]
 		template, found := x.templates[path.Text]
+		provider := x
+		prefix := ""
+		if alias, member, qualified := strings.Cut(path.Text, "::"); qualified && x.imports[alias] != nil {
+			provider = x.imports[alias]
+			template, found = provider.templates[member]
+			if found && !provider.exported(template) {
+				x.invalid(path)
+				return NoNode
+			}
+			prefix = alias + "::"
+		}
 		if found || path.Text == "SoA" {
 			count := 0
 			for _, arg := range n.Children[1:] {
@@ -122,10 +140,15 @@ func (x *valueExpander) visit(id NodeID, env map[string]Node) NodeID {
 				}
 				count++
 			}
-			name := x.instantiate(template, path, n.Children[1:1+count], n.Kind)
+			args := n.Children[1 : 1+count]
+			if provider != x {
+				args = provider.importArguments(x, template, args)
+			}
+			name := provider.instantiate(template, path, args, n.Kind)
 			if name == "" {
 				return NoNode
 			}
+			name = prefix + name
 			path.Text = name
 			if n.Kind == KindSpecialize {
 				return x.put(path)
@@ -149,7 +172,11 @@ func (x *valueExpander) instantiate(t, path Node, args []NodeID, kind Kind) stri
 		return ""
 	}
 	env := map[string]Node{}
-	name := "fyv2_" + strconv.Itoa(len(path.Text)) + "_" + path.Text
+	base := t.Text
+	if soa {
+		base = path.Text
+	}
+	concrete := make([]genericplan.ConcreteArgument, len(args))
 	for i, id := range args {
 		typ := x.tree.Nodes[id]
 		if typ.Cooked != string(TypeFormNamed) || len(typ.Children) != 1 {
@@ -168,27 +195,33 @@ func (x *valueExpander) instantiate(t, path Node, args []NodeID, kind Kind) stri
 			return ""
 		}
 		if param.Cooked == "const" {
-			length, err := strconv.ParseUint(arg.Text, 10, 32)
-			if arg.Kind != KindLiteral || err != nil || length == 0 || length > 4096 {
+			length, valid := x.dimension(typ.Children[0], 0)
+			if !valid || length == 0 || length > 4096 {
 				x.invalid(typ)
 				return ""
 			}
+			concrete[i].Dimension = length
+			arg.Kind = KindLiteral
 			arg.Text = strconv.FormatUint(length, 10)
-		} else if arg.Kind != KindPath || (!soa && !slices.Contains([]string{"bool", "u8", "i32", "i64", "u32", "usize"}, arg.Text)) {
+			arg.Cooked = arg.Text
+		} else if arg.Kind != KindPath || (!soa && x.records[arg.Text].Kind == "" && !slices.Contains([]string{"bool", "u8", "i32", "i64", "u32", "usize", "f32", "f64", "u64", "i8", "u16", "i16"}, arg.Text)) {
 			x.invalid(typ)
 			return ""
 		}
 		env[param.Text] = arg
-		name += fmt.Sprintf("_%d_%s", len(arg.Text), arg.Text)
+		if param.Cooked != "const" {
+			concrete[i].Type = genericplan.TypeID(arg.Text)
+		}
 	}
-	if x.names[name] {
-		return name
-	}
-	if len(x.names) >= 256 || len(name) > 200 {
+	name, fresh := x.plan.Begin(base, concrete)
+	if name == "" {
 		x.invalid(path)
 		return ""
 	}
-	x.names[name] = true
+	if !fresh {
+		return name
+	}
+	defer x.plan.End()
 	if soa {
 		if !x.makeColumns(name, env["T"], env["N"]) {
 			return ""

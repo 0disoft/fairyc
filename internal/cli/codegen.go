@@ -211,6 +211,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			if all || opts["--cost"] != "" {
 				row["cleanupPaths"] = costs[f.Name].cleanups
+				row["lockFreeAtomicBits"] = []int{32, 64}
 				row["foreignCalls"] = costs[f.Name].foreign
 			}
 			if all || opts["--cost"] != "" {
