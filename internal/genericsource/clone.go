@@ -71,6 +71,10 @@ func (t transform) function(v ast.Function) (ast.Function, error) {
 				return ast.Function{}, err
 			}
 		}
+		param := &v.Parameters[i]
+		if _, bound := t.bindings[param.Type.Path]; bound && param.Type.Kind == ast.TypeKindNamed && len(param.Type.Arguments) == 0 {
+			param.GenericValue = true
+		}
 		v.Parameters[i].Type = t.typ(v.Parameters[i].Type)
 	}
 	v.ResultType = t.typ(v.ResultType)

@@ -112,3 +112,17 @@ func TestV29MigrateForeignAndRepeat(t *testing.T) {
 		t.Fatal(string(got), err)
 	}
 }
+
+func TestV211Migration(t *testing.T) {
+	for _, tc := range []struct{ before, after string }{
+		{"fn T identity<T>(T x) { return x; }\nfn i32 main(){return identity<i32>(42);}", "identity@[i32](42)"},
+		{"fn Result<i32, i32> read() { let i32 x = load()?; return .ok(x); }", "try load()"},
+		{"fn void run(){ for (var usize i = 0; i < 10; i += 1) { assert(i < 10); } }", "for i in 0..10"},
+		{"fn void run(ref u8[] data){for (let u8 item in data) {assert(item == 0);} }", "for item in data"},
+	} {
+		result, err := MigrateV2(source.NewFile("main.fy", []byte("module main;\n"+tc.before+"\n")))
+		if err != nil || !bytes.Contains(result, []byte(tc.after)) {
+			t.Errorf("%s: %v %s", tc.after, err, result)
+		}
+	}
+}

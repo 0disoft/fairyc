@@ -18,40 +18,40 @@ Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूट�
 
 ## एक नज़र में
 
-- **स्पष्ट संसाधन स्वामित्व (Resource Ownership)**: `resource` प्रकारों में `cleanup { ... }` ब्लॉक होते हैं जो मान के स्कोप से बाहर निकलने पर स्वतः चलते हैं, जिससे मैनुअल `free()` जोड़ों पर निर्भर नहीं रहना पड़ता।
-- **कंपाइल-टाइम बॉरो जाँच**: बिना म्यूटेशन टकराव या डैंगलिंग रेफ़रेंस के रीड-ओनली (`ref T`) या एक्सक्लूसिव म्यूटेबल (`ref mut T`) एक्सेस उधार दें।
-- **जाँचा हुआ अंकगणित और स्पष्ट त्रुटियाँ**: इंटीजर ओवरफ़्लो, शून्य से विभाजन और सीमा से बाहर एक्सेस चुपचाप रैप होने के बजाय ट्रैप करते हैं, तथा `Result<T, E>` के लिए स्पष्ट हैंडलिंग या `?` प्रोपैगेशन आवश्यक है।
+- **स्पष्ट संसाधन स्वामित्व (Resource Ownership)**: `resource` प्रकारों में `drop { ... }` ब्लॉक होते हैं जो मान के स्कोप से बाहर निकलने पर स्वतः चलते हैं, जिससे मैनुअल `free()` जोड़ों पर निर्भर नहीं रहना पड़ता।
+- **कंपाइल-टाइम बॉरो जाँच**: बिना म्यूटेशन टकराव या डैंगलिंग रेफ़रेंस के रीड-ओनली (`view T`) या एक्सक्लूसिव म्यूटेबल (`edit T`) एक्सेस उधार दें।
+- **जाँचा हुआ अंकगणित और स्पष्ट त्रुटियाँ**: इंटीजर ओवरफ़्लो, शून्य से विभाजन और सीमा से बाहर एक्सेस चुपचाप रैप होने के बजाय ट्रैप करते हैं, तथा `result[T, E]` के लिए स्पष्ट हैंडलिंग या `try` प्रोपैगेशन आवश्यक है।
 - **स्पष्ट क्षमता टैग**: फ़ंक्शन अपने सिग्नेचर में `@effects(console)` या `@effects(filesystem)` जैसे साइड इफ़ेक्ट घोषित करते हैं।
-- **सीमित C ABI सीमा**: `unsafe extern C fn` से मौजूदा C API को कॉल करें, या `fairyc build-lib` के ज़रिए Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
+- **सीमित C ABI सीमा**: `extern C` से मौजूदा C API को कॉल करें, या `fairyc build-lib` के ज़रिए Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
 - [नेटिव मेमोरी ऑपरेशन](docs/language/0005-surface-syntax-v0.md#native-memory-operations) में रॉ पॉइंटर, SIMD और Linux x86-64 पर इनलाइन असेंबली के उदाहरण हैं। `unsafe` में भी स्वामित्व और उधार की जाँच जारी रहती है। रॉ पॉइंटर की सीमा और जीवनकाल सुनिश्चित करना आपकी ज़िम्मेदारी है।
 
-```c
-module main;
+[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
-import std::bytes as bytes;
-import std::io as io;
+```fairyc
+use std.bytes
+use std.io
 
 @effects(console)
-fn Result<i32, bytes::BufferError> greet() {
-    var bytes::Buffer buf = bytes::with_capacity(64)?;
-    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
-    let ref u8[] view = bytes::view(ref buf);
-    return switch (io::write_bytes(view)) {
-        case .ok(_): { .ok(0) }
-        case .err(_): { .ok(1) }
-    };
+greet() -> i32 fails bytes.BufferError {
+    var buf := try bytes.with_capacity(64)
+    _: usize = try bytes.append(edit buf, b"Hello, Fairy C!\n")
+    data := bytes.view(view buf)
+    written := io.write_bytes(data) catch err {
+        return 1
+    }
+    return 0
 }
 
 @effects(console)
-fn i32 main() {
-    return switch (greet()) {
-        case .ok(code): { code }
-        case .err(_): { 1 }
-    };
+main() -> i32 {
+    code := greet() catch err {
+        return 1
+    }
+    return code
 }
 ```
 
-*(नोट: `buf` एक `bytes::Buffer` संसाधन है और `greet()` से रिटर्न होते ही स्वतः साफ हो जाता है।)*
+*(नोट: `buf` एक `bytes.Buffer` संसाधन है और `greet()` से रिटर्न होते ही स्वतः साफ हो जाता है।)*
 
 <a id="human-quickstart"></a>
 ## त्वरित शुरुआत
@@ -88,7 +88,7 @@ fairyc run
 
 | कमांड | उद्देश्य |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | नया कंसोल या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | नया कंसोल या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
 | `fairyc check [--locked]` | सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट जाँच चलाएँ तथा `fairy.lock` अपडेट करें |
 | `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें |
 | `fairyc run [--release] [--locked] [-- <args...>]` | अस्थायी नेटिव बाइनरी बिल्ड कर चलाएँ और stdin तथा एग्ज़िट कोड फॉरवर्ड करें |
@@ -102,7 +102,7 @@ fairyc run
 
 ## C इंटरऑपरेबिलिटी और Windows डेस्कटॉप ऐप्स
 
-- **C इंटरऑपरेबिलिटी**: `unsafe extern C fn` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
+- **C इंटरऑपरेबिलिटी**: `extern C` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
 - **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `fairyc build --release` और `fairyc package --locked --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC और Windows SDK आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
 
 ## बिल्ड फ़ुटप्रिंट

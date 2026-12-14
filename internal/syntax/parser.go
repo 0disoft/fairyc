@@ -351,7 +351,8 @@ func (p *parser) pathNode() (NodeID, string, bool) {
 		if parts[0] == "self" {
 			parts[0] = "this"
 		}
-		if p.v2.namespaces[parts[0]] && p.match(".") {
+		raw := (parts[0] == "str" || parts[0] == "CStr" || parts[0] == "byte_slice") && (p.peekText(1) == "from_raw_parts" || p.peekText(1) == "from_raw_parts_mut")
+		if (p.v2.namespaces[parts[0]] || raw) && p.match(".") {
 			parts = append(parts, p.parseName())
 		}
 	}

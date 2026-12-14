@@ -9,11 +9,12 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed sources/std/*.fy sources/optional/std/*.fy namefirst/std/*.fy retained
+//go:embed sources/std/*.fy sources/optional/std/*.fy namefirst/std/*.fy namefirst/optional/std/*.fy retained
 var bundles embed.FS
 
-// Version is the default bundled standard-library SDK version.
-const NameFirstVersion = "2.1.0"
+// NameFirstVersion is the default bundled SDK for language 22.
+const NameFirstVersion = "2.2.0"
+const PreviousNameFirstVersion = "2.1.0"
 const Version = "2.0.0"
 const PreviousVersion = "1.0.0"
 
@@ -62,7 +63,8 @@ type sdkBundle struct {
 
 var bundledSDKs = [...]sdkBundle{
 	{Version, "sources"},
-	{NameFirstVersion, "sources"},
+	{NameFirstVersion, "namefirst"},
+	{PreviousNameFirstVersion, "sources"},
 	{PreviousVersion, contractSourceDirectory},
 	{ContractBaselineVersion, contractSourceDirectory},
 	{CandidateVersion, contractSourceDirectory},
@@ -89,7 +91,7 @@ func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 			return bundles.ReadFile(bundle.directory + "/optional/" + relative)
 		}
 	}
-	if bundle.version == NameFirstVersion && (relative == "std/process.fy" || relative == "std/io.fy") {
+	if bundle.version == PreviousNameFirstVersion && (relative == "std/process.fy" || relative == "std/io.fy") {
 		return bundles.ReadFile("namefirst/" + relative)
 	}
 	return bundles.ReadFile(bundle.directory + "/" + relative)
@@ -100,7 +102,7 @@ func (bundle sdkBundle) sourceFiles(modules OptionalModules) ([]packagecontent.F
 	if err != nil {
 		return nil, err
 	}
-	if bundle.version == NameFirstVersion {
+	if bundle.version == PreviousNameFirstVersion {
 		for i := range files {
 			files[i].Bytes, err = bundle.readSource(files[i].Path)
 			if err != nil {

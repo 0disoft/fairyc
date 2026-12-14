@@ -325,7 +325,7 @@ func (p *parser) parseEnum(start int, leading []NodeID) NodeID {
 func (p *parser) parseEnumField() NodeID {
 	start := p.currentFullIndex()
 	name, nameSpan, typeID := p.parseFieldHead()
-	p.expect(";")
+	p.expectStatementTerminator()
 	return p.addNamedNode(KindField, start, []NodeID{typeID}, name, "", nameSpan)
 }
 

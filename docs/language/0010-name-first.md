@@ -1,9 +1,9 @@
-# Fairy C 2.9 development surface
+# Fairy C 2.11 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 The Go CLI defaults to language 22 for console projects. Use `--template v1`
 for language 21. The standalone candidate still requires language 21.
-See [scoped jobs and SDK selection](0019-parallel.md). Use `[0 repeat 4096]`
+See [SDK selection and examples](0021-language-sdk.md). Use `[0 repeat 4096]`
 to initialize a fixed array with a repeated value.
 
 See [generic hardware programming](0018-generic-hardware.md) for cross-module dimensions, floating vectors and local atomic storage.
@@ -56,11 +56,11 @@ Its [tests](../../examples/name_first/tests/main.fy) import the root by its path
   A binding initializer can handle it with `catch err { return err }` when
   that return is valid in the enclosing function. The operation evaluates once.
 - Existing semantic admission still applies. The preview does not cover all
-  Stage 0 features, especially state declarations, closures, payload enums,
+  Stage 0 features, especially state declarations, closures,
   and some FFI forms. See [compile-time programming](0012-compile-time.md) for generic aggregates. See [memory and FFI](0011-memory-and-rv64.md) for
   inline foreign ownership and layout contracts.
 
-## Migrate a standalone project
+## Migration
 
 ```sh
 fairyc migrate --from 1 --to 2 --check
@@ -70,11 +70,14 @@ fairyc test --native --locked
 ```
 
 The check returns 1 when edits are ready. It makes no workspace changes.
-The converter accepts standalone language 21 projects using src/ and optional
-tests/ without package dependencies. It rejects unsupported conversions, including
-generic functions, for loops, propagation and cases needing
-new move markers. It converts simple C declarations, casts and repeated arrays. It compares parsed structures, verified function signatures and effects across both workspaces
-and lists its tests before publishing. It does not run the program.
+The converter accepts language 21 projects and local dependencies under
+the workspace root using src/ and optional tests/. It handles simple
+generic declarations and calls, direct call propagation in statements and
+bindings, ascending unit-step usize loops with literal bounds, byte
+iteration over a named input, and simple identifier transfers identified
+by the compiler. Unsupported forms require manual conversion. It compares
+parsed structures, verified signatures, effects, foreign contracts and
+cleanup paths and lists tests before publishing. It does not run the program.
 The write command saves originals in `.fairyc-v1-backup/` and regenerates
 the source lock. Keep this directory until the converted project is verified.
 To roll back, preserve later edits separately, restore the backup contents to

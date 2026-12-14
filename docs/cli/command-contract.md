@@ -1801,3 +1801,10 @@ Numeric codes remain UNDECIDED. The CLI must distinguish success, invalid invoca
 - A build option changes safe-language semantics.
 - Output embeds absolute local paths without an explicit diagnostic or debug contract.
 - A machine-readable result includes source contents, secrets, or unbounded compiler logs by default.
+
+## Offline language reference
+
+`fairyc language --json` reports the default console language, SDK version,
+embedded grammar and available topics. `fairyc examples --list` enumerates
+topics and `fairyc examples --topic <name>` prints one standalone program.
+These commands require no project and do not modify the workspace.

@@ -282,3 +282,38 @@ func TestFramingLifecycleAndBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguage22CompletionVocabulary(t *testing.T) {
+	root, filename := editorFixture(t)
+	path := filepath.Join(root, "fairy.toml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, bytes.Replace(data, []byte("language/21"), []byte("language/22"), 1), 0644); err != nil {
+		t.Fatal(err)
+	}
+	uri := fileURI(filename)
+	var out bytes.Buffer
+	s := server{out: &out, docs: map[string]*document{}}
+	send(t, &s, 1, "initialize", map[string]any{"rootUri": fileURI(root)})
+	const input = "main() -> i32 {\n    return 0\n}\n"
+	send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{
+		"uri": uri, "languageId": "fairyc", "version": 1, "text": input,
+	}})
+	if !s.docs[uri].View.clean {
+		t.Fatal(s.docs[uri].View.diagnostics)
+	}
+	items := s.completion(s.docs[uri], strings.Index(input, "return"))
+	for _, name := range []string{"move", "view", "edit", "try", "repeat", "parallel", "export"} {
+		if !slices.ContainsFunc(items, func(item Completion) bool { return item.Label == name }) {
+			t.Errorf("missing %s", name)
+		}
+	}
+	for _, item := range items {
+		switch item.Label {
+		case "fn", "pub", "let", "ref", "mut", "module", "import", "cleanup":
+			t.Errorf("legacy completion %s", item.Label)
+		}
+	}
+}

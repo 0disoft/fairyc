@@ -18,40 +18,40 @@ Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可�
 
 ## 概览
 
-- **显式资源所有权**：`resource` 类型自带 `cleanup { ... }` 代码块，存活值离开作用域时会自动执行清理，无需依赖手动成对调用 `free()`。
-- **编译期借用检查**：支持只读借用（`ref T`）和独占可变借用（`ref mut T`），在编译期阻止重叠可变冲突和悬垂引用。
-- **受检算术与显式错误处理**：整数溢出、除零和越界访问会触发陷阱（trap）而不会静默回绕；`Result<T, E>` 必须显式处理或使用 `?` 传播。
+- **显式资源所有权**：`resource` 类型自带 `drop { ... }` 代码块，存活值离开作用域时会自动执行清理，无需依赖手动成对调用 `free()`。
+- **编译期借用检查**：支持只读借用（`view T`）和独占可变借用（`edit T`），在编译期阻止重叠可变冲突和悬垂引用。
+- **受检算术与显式错误处理**：整数溢出、除零和越界访问会触发陷阱（trap）而不会静默回绕；`result[T, E]` 必须显式处理或使用 `try` 传播。
 - **显式能力标签**：函数签名需显式声明副作用，例如 `@effects(console)` 或 `@effects(filesystem)`。
-- **受控的 C ABI 边界**：通过 `unsafe extern C fn` 调用现有 C API，或通过 `fairyc build-lib` 将 Fairy C 函数导出为静态库和 C 头文件。
+- **受控的 C ABI 边界**：通过 `extern C` 调用现有 C API，或通过 `fairyc build-lib` 将 Fairy C 函数导出为静态库和 C 头文件。
 - [原生内存操作](docs/language/0005-surface-syntax-v0.md#native-memory-operations)涵盖裸指针、SIMD 和 Linux x86-64 内联汇编。在 `unsafe` 中，开发者须保证裸指针的访问范围和生命周期。所有权和借用检查仍然有效。
 
-```c
-module main;
+[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
-import std::bytes as bytes;
-import std::io as io;
+```fairyc
+use std.bytes
+use std.io
 
 @effects(console)
-fn Result<i32, bytes::BufferError> greet() {
-    var bytes::Buffer buf = bytes::with_capacity(64)?;
-    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
-    let ref u8[] view = bytes::view(ref buf);
-    return switch (io::write_bytes(view)) {
-        case .ok(_): { .ok(0) }
-        case .err(_): { .ok(1) }
-    };
+greet() -> i32 fails bytes.BufferError {
+    var buf := try bytes.with_capacity(64)
+    _: usize = try bytes.append(edit buf, b"Hello, Fairy C!\n")
+    data := bytes.view(view buf)
+    written := io.write_bytes(data) catch err {
+        return 1
+    }
+    return 0
 }
 
 @effects(console)
-fn i32 main() {
-    return switch (greet()) {
-        case .ok(code): { code }
-        case .err(_): { 1 }
-    };
+main() -> i32 {
+    code := greet() catch err {
+        return 1
+    }
+    return code
 }
 ```
 
-*（说明：`buf` 是一个 `bytes::Buffer` 资源，在 `greet()` 返回时会自动清理。）*
+*（说明：`buf` 是一个 `bytes.Buffer` 资源，在 `greet()` 返回时会自动清理。）*
 
 <a id="human-quickstart"></a>
 ## 快速开始
@@ -88,7 +88,7 @@ fairyc run
 
 | 命令 | 用途 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | 创建控制台或 Win32 桌面入门项目包 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | 创建控制台或 Win32 桌面入门项目包 |
 | `fairyc check [--locked]` | 运行语法、类型、借用与副作用检查，并更新 `fairy.lock` |
 | `fairyc build [--release] [--locked]` | 在 `build/` 下编译生成原生可执行文件 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 构建并运行临时原生二进制文件，透传标准输入与退出码 |
@@ -102,7 +102,7 @@ fairyc run
 
 ## C 互操作与 Windows 桌面应用
 
-- **C 互操作性**：使用 `unsafe extern C fn` 导入外部 C 函数以及调用期有界的同步非捕获回调（参见 [C 回调互操作示例](examples/c_interop_callback/README.md)），或在 Windows amd64 与 Linux GNU amd64 上通过 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) 为 C 调用方导出标量与结构体 ABI（参见[已安装 C 调用方检查](VALIDATION.md#local-release-candidate-checks)）。
+- **C 互操作性**：使用 `extern C` 导入外部 C 函数以及调用期有界的同步非捕获回调（参见 [C 回调互操作示例](examples/c_interop_callback/README.md)），或在 Windows amd64 与 Linux GNU amd64 上通过 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) 为 C 调用方导出标量与结构体 ABI（参见[已安装 C 调用方检查](VALIDATION.md#local-release-candidate-checks)）。
 - **Windows 桌面应用**：通过 `fairyc new my-tool --uid example.my-tool --template win32` 生成独立 Win32 入门模板，再运行 `fairyc build --release` 和 `fairyc package --locked --json` 构建并验证便携式 ZIP（需 Windows x64、MSVC 和 Windows SDK）。详见 [Win32 桌面工具](tools/win32_app/README.md)、[最小 Win32 GUI 示例](examples/win32_minimal/README.md) 与 [Win32 异步任务模块](modules/win32_jobs/README.md)。
 
 ## 构建体积占用

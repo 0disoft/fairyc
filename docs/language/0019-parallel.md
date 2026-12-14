@@ -53,7 +53,5 @@ The indexer also needs zlib. In the resulting directory run
 `fairyc check --locked`, then `fairyc prepare --all` and `fairyc build --locked`.
 The language 21 projects stay available for older clients and benchmark scripts.
 
-New unlocked language 22 projects use SDK 2.1.0 with name-first
-`std.io` and `std.process`. Other modules share the previous SDK sources.
-Existing SDK 2.0.0 locks remain readable. Language 21 keeps its original SDK.
-Use [migration](0010-name-first.md) for existing packages.
+SDK 2.1.0 introduced name-first `std.io` and `std.process`.
+See [SDK selection and migration](0021-language-sdk.md) for 2.2.0.

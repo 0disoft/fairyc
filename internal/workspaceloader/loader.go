@@ -554,6 +554,9 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		}
 	}
 	manifest := projectmanifest.Manifest{Schema: projectmanifest.SchemaVersion, Package: projectmanifest.Package{UID: sdkstdlib.PackageUID, Name: sdkstdlib.PackageName, Version: version, Language: sdkstdlib.LanguageRevision, Source: "src"}}
+	if version == sdkstdlib.NameFirstVersion {
+		manifest.Package.Language = source.LanguageV2
+	}
 	sources := make([]SourceFile, len(definition.Sources))
 	for index, file := range definition.Sources {
 		sources[index] = SourceFile{Path: file.Path, Bytes: slices.Clone(file.Bytes), Module: file.Module}

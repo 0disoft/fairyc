@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/frontend"
+	"github.com/0disoft/fairyc/internal/genericplan"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
@@ -22,7 +23,7 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-// Rebuild a standalone source package in isolation. No build scripts or user
+// Rebuild local source packages in isolation. No build scripts or user
 // programs run during conversion. Preserve the original files before writing.
 func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writer) int {
 	root, err := os.OpenRoot(path)
@@ -39,11 +40,11 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 	if err != nil {
 		return pipelineFailure(stderr, err)
 	}
-	before, code := migrationFunctions(original, stderr)
+	before, code := migrationProgram(original, stderr)
 	if code != ExitSuccess {
 		return code
 	}
-	edits, tests, err := stageV2(root, temp)
+	edits, tests, err := stageV2(root, temp, original, before)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
@@ -51,14 +52,13 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	after, code := migrationFunctions(staged, stderr)
+	after, code := migrationProgram(staged, stderr)
 	if code != ExitSuccess {
 		return code
 	}
-	if !slices.EqualFunc(before, after, func(a, b mir.Function) bool {
-		return a.Name == b.Name && a.ResultType == b.ResultType && slices.Equal(a.ParameterTypes, b.ParameterTypes) && slices.Equal(a.Effects, b.Effects)
-	}) {
-		return packageFailure(stderr, fmt.Errorf("migration changed verified function signatures or effects"))
+	if !sameMigrationContract(before, after) {
+
+		return packageFailure(stderr, fmt.Errorf("migration changed a verified signature, effect, foreign contract or cleanup path"))
 	}
 	if tests {
 		if code := runStableTest(ctx, []string{"--list"}, temp, strings.NewReader(""), io.Discard, stderr); code != ExitSuccess {
@@ -95,55 +95,87 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 	return ExitSuccess
 }
 
-func stageV2(root *os.Root, temp string) ([]migrationEdit, bool, error) {
-	manifest, err := migrationRead(root, projectmanifest.FileName, projectmanifest.MaxBytes)
-	if err != nil {
-		return nil, false, err
+func stageV2(root *os.Root, temp string, w workspaceloader.Workspace, program mir.Program) ([]migrationEdit, bool, error) {
+	moves := map[string]map[int]int{}
+	for _, fn := range program.Functions {
+		for _, block := range fn.Blocks {
+			for _, op := range block.Operations {
+				if op.Kind != mir.OperationMove {
+					continue
+				}
+				path, _ := w.DiagnosticLocalSource(op.Span)
+				if path == "" {
+					continue
+				}
+				if moves[path] == nil {
+					moves[path] = map[int]int{}
+				}
+				moves[path][op.Span.StartByte] = op.Span.EndByte
+			}
+		}
 	}
-	old, err := projectmanifest.Parse(manifest)
-	if err != nil {
-		return nil, false, err
-	}
-	if old.Package.Language != sdkstdlib.LanguageRevision || old.Package.Source != "src" || len(old.Dependencies) > 0 || len(old.Workspace.Members) > 0 || bytes.Count(manifest, []byte(sdkstdlib.LanguageRevision)) != 1 {
-		return nil, false, fmt.Errorf("expected a standalone language 21 package with src/ and no dependencies")
-	}
-	next := bytes.Replace(manifest, []byte(sdkstdlib.LanguageRevision), []byte(source.LanguageV2), 1)
-	edits := []migrationEdit{{projectmanifest.FileName, manifest, next}}
+	var edits []migrationEdit
 	tests := false
 	total := 0
-	for _, dir := range []string{"src", "tests"} {
-		err := fs.WalkDir(root.FS(), dir, func(name string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				if name == "tests" && errors.Is(err, fs.ErrNotExist) {
-					return nil
-				}
-				return err
-			}
-			if entry.Type()&fs.ModeSymlink != 0 {
-				return fmt.Errorf("cannot migrate symlink %s", name)
-			}
-			if entry.IsDir() || !strings.HasSuffix(name, ".fy") {
-				return nil
-			}
-			data, err := migrationRead(root, name, int64(source.DefaultLimits().MaxBytes))
-			if err != nil {
-				return err
-			}
-			total += len(data)
-			if total > 32<<20 || len(edits) > 4096 {
-				return fmt.Errorf("migration input exceeds package budget")
-			}
-			relative := strings.TrimPrefix(name, "src/")
-			converted, err := frontend.MigrateV2(source.NewFile(relative, data))
-			if err != nil {
-				return fmt.Errorf("%s: %w", name, err)
-			}
-			tests = tests || dir == "tests"
-			edits = append(edits, migrationEdit{name, data, converted})
-			return nil
-		})
+	for _, pkg := range w.Packages {
+		if pkg.SourceKind == workspaceloader.SourceKindSDK {
+			continue
+		}
+		if pkg.SourceKind != workspaceloader.SourceKindLocal || !filepath.IsLocal(pkg.Path) {
+			return nil, false, fmt.Errorf("expected only local workspace members")
+		}
+		manifestPath := filepath.Join(pkg.Path, projectmanifest.FileName)
+		manifest, err := migrationRead(root, manifestPath, projectmanifest.MaxBytes)
 		if err != nil {
 			return nil, false, err
+		}
+		old, err := projectmanifest.Parse(manifest)
+		if err != nil {
+			return nil, false, err
+		}
+		if old.Package.Language != sdkstdlib.LanguageRevision || old.Package.Source != "src" || bytes.Count(manifest, []byte(sdkstdlib.LanguageRevision)) != 1 {
+			return nil, false, fmt.Errorf("expected language 21 packages with src/")
+		}
+		next := bytes.Replace(manifest, []byte(sdkstdlib.LanguageRevision), []byte(source.LanguageV2), 1)
+		edits = append(edits, migrationEdit{manifestPath, manifest, next})
+		for _, dir := range []string{"src", "tests"} {
+			err := fs.WalkDir(root.FS(), filepath.ToSlash(filepath.Join(pkg.Path, dir)), func(name string, entry fs.DirEntry, err error) error {
+				if err != nil {
+					if dir == "tests" && name == filepath.ToSlash(filepath.Join(pkg.Path, dir)) && errors.Is(err, fs.ErrNotExist) {
+						return nil
+					}
+					return err
+				}
+				if entry.Type()&fs.ModeSymlink != 0 {
+					return fmt.Errorf("cannot migrate symlink %s", name)
+				}
+				if entry.IsDir() || !strings.HasSuffix(name, ".fy") {
+					return nil
+				}
+				data, err := migrationRead(root, name, int64(source.DefaultLimits().MaxBytes))
+				if err != nil {
+					return err
+				}
+				total += len(data)
+				if total > 32<<20 || len(edits) > 4096 {
+					return fmt.Errorf("migration input exceeds package budget")
+				}
+				relative, err := filepath.Rel(pkg.Path, name)
+				if err != nil {
+					return err
+				}
+				relative = strings.TrimPrefix(filepath.ToSlash(relative), "src/")
+				converted, err := frontend.MigrateV2WithMoves(source.NewFile(relative, data), moves[filepath.Join(w.Root, name)])
+				if err != nil {
+					return fmt.Errorf("%s: %w", name, err)
+				}
+				tests = tests || dir == "tests"
+				edits = append(edits, migrationEdit{name, data, converted})
+				return nil
+			})
+			if err != nil {
+				return nil, false, err
+			}
 		}
 	}
 	for _, edit := range edits {
@@ -214,17 +246,70 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 	return nil
 }
 
-func migrationFunctions(w workspaceloader.Workspace, stderr io.Writer) ([]mir.Function, int) {
+func migrationProgram(w workspaceloader.Workspace, stderr io.Writer) (mir.Program, int) {
 	p, err := workspacecompiler.Prepare(w)
 	if err != nil {
-		return nil, packageFailure(stderr, err)
+		return mir.Program{}, packageFailure(stderr, err)
 	}
 	r, err := p.Check()
 	if err != nil {
-		return nil, pipelineFailure(stderr, err)
+		return mir.Program{}, pipelineFailure(stderr, err)
 	}
 	if !r.Verified {
-		return nil, checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
+		return mir.Program{}, checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
 	}
-	return r.MIR.Functions, ExitSuccess
+	// Generated names contain the source digest, which changes with spelling.
+	// Compare instantiated declarations by module, template and concrete bindings.
+	decls := map[genericplan.DeclarationID]string{}
+	for _, d := range r.GenericProvenance.Declarations() {
+		decls[d.ID] = d.Name
+	}
+	names := map[string]string{}
+	for _, origin := range r.GenericProvenance.Specializations() {
+		if name, ok := decls[origin.Declaration]; ok {
+			names[origin.GeneratedName] = fmt.Sprintf("%s%v", name, origin.Bindings)
+		}
+	}
+	for i := range r.MIR.Functions {
+		f := &r.MIR.Functions[i]
+		if pos := strings.LastIndex(f.Name, "::"); pos >= 0 {
+			if canonical, ok := names[f.Name[pos+2:]]; ok {
+				f.Name = f.Name[:pos+2] + canonical
+			}
+		}
+	}
+	slices.SortFunc(r.MIR.Functions, func(x, y mir.Function) int { return strings.Compare(x.Name, y.Name) })
+	return r.MIR, ExitSuccess
+}
+
+func sameMigrationContract(a, b mir.Program) bool {
+	if !slices.EqualFunc(a.ForeignFunctions, b.ForeignFunctions, func(x, y mir.ForeignFunction) bool {
+		return x.Name == y.Name && x.LinkName == y.LinkName && mir.CompatibleForeignSignature(x, y)
+	}) {
+		return false
+	}
+	return slices.EqualFunc(a.Functions, b.Functions, func(x, y mir.Function) bool {
+		if x.Name != y.Name || x.ResultType != y.ResultType || !slices.Equal(x.ParameterTypes, y.ParameterTypes) || !slices.Equal(x.Effects, y.Effects) || x.DropGlueFor != y.DropGlueFor {
+			return false
+		}
+		actions := func(u, v []mir.CleanupAction) bool {
+			return slices.EqualFunc(u, v, func(i, j mir.CleanupAction) bool {
+				if i.Kind != j.Kind {
+					return false
+				}
+				for k, r := range x.Resources {
+					if i.Binding == r.Binding {
+						return k < len(y.Resources) && y.Resources[k].Type == r.Type && y.Resources[k].Binding == j.Binding
+					}
+				}
+				return true
+			})
+		}
+		if !slices.EqualFunc(x.CleanupPaths, y.CleanupPaths, func(i, j mir.CleanupPathFact) bool { return i.ExitKind == j.ExitKind && actions(i.Actions, j.Actions) }) {
+			return false
+		}
+		return slices.EqualFunc(x.ResultBranches, y.ResultBranches, func(i, j mir.ResultBranchFact) bool {
+			return i.EvaluationCount == j.EvaluationCount && i.SuccessPayload == j.SuccessPayload && i.ErrorPayload == j.ErrorPayload && slices.Equal(i.ResultTemporaryDeadOn, j.ResultTemporaryDeadOn) && actions(i.ErrorCleanupActions, j.ErrorCleanupActions)
+		})
+	})
 }

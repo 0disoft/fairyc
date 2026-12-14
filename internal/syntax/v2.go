@@ -20,7 +20,7 @@ type surface struct {
 
 func (p *parser) startsV2() bool {
 	switch p.currentText() {
-	case "extern", "use", "export", "struct", "resource", "enum", "const", "@":
+	case "unsafe", "extern", "use", "export", "struct", "resource", "enum", "const", "@":
 		return true
 	}
 	return p.atKind(lexer.Identifier) && (p.peekText(1) == "(" || p.peekText(1) == "[")
@@ -35,12 +35,20 @@ func (p *parser) rejectV2() {
 	p.emit("E0008", p.current().Span, diagnostic.RepairNone, p.currentText())
 }
 
+// RejectedV2Token identifies legacy spellings excluded from language 22.
+func RejectedV2Token(text string) bool {
+	switch text {
+	case ";", "::", "?", "fn", "pub", "let", "ref", "mut", "ptr", "module", "import", "while", "cleanup", "this":
+		return true
+	}
+	return false
+}
+
 func (p *parser) sourceV2() NodeID {
 	p.tree.V2 = true
 	for _, index := range p.significant {
 		t := p.tree.Tokens[index]
-		switch text := t.Text(p.tree.Source); text {
-		case ";", "::", "?", "fn", "pub", "let", "ref", "mut", "ptr", "module", "import", "while", "cleanup", "this":
+		if text := t.Text(p.tree.Source); RejectedV2Token(text) {
 			p.emit("E0008", t.Span, diagnostic.RepairNone, text)
 			return NoNode
 		}
@@ -140,6 +148,9 @@ func (p *parser) itemV2() NodeID {
 		children = append(children, typ, p.parseExpression(0, true))
 		p.expectStatementTerminator()
 		return p.addNamedNode(KindConst, start, children, name, "", span)
+	}
+	if p.match("unsafe") {
+		return p.signatureV2(start, children, false)
 	}
 	foreign := p.match("extern")
 	if foreign {

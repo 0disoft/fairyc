@@ -305,7 +305,11 @@ func (a *analyzer) resourceExpression(module *moduleScope, expression *ast.Expre
 		if module.file.Module.V2 {
 			transferring := mode == resourceMove || mode == resourceClose
 			_, tracked := environment[a.resolved[expression]]
-			if expression.Cooked == "move" && (!tracked || !transferring) {
+			// A by-value T parameter may specialize to a copyable value.
+			// Owned specializations still require a real consuming use.
+			sym := a.resolved[expression]
+			copied := sym != nil && sym.genericValue && !tracked && !a.isResource(sym.typ)
+			if expression.Cooked == "move" && !copied && (!tracked || !transferring) {
 				a.addUnsupported(module.file.Path, expression.Span, "move requires a consuming resource use")
 			}
 			if transferring && tracked && expression.Cooked != "move" && a.isResource(a.resolved[expression].typ) {

@@ -18,40 +18,40 @@ Fairy C (`.fy`) is an experimental native systems programming language for small
 
 ## At a Glance
 
-- **Explicit resource ownership**: `resource` types carry `cleanup { ... }` blocks that run automatically when a live value leaves scope, instead of relying on manual `free()` pairs.
-- **Compile-time borrow checking**: Lend read-only (`ref T`) or exclusive mutable (`ref mut T`) access without overlapping mutation conflicts or dangling references.
-- **Checked arithmetic and explicit errors**: Integer overflow, division by zero, and out-of-bounds accesses trap instead of wrapping silently, and `Result<T, E>` requires explicit handling or `?` propagation.
+- **Explicit resource ownership**: `resource` types carry `drop { ... }` blocks that run automatically when a live value leaves scope, instead of relying on manual `free()` pairs.
+- **Compile-time borrow checking**: Lend read-only (`view T`) or exclusive mutable (`edit T`) access without overlapping mutation conflicts or dangling references.
+- **Checked arithmetic and explicit errors**: Integer overflow, division by zero, and out-of-bounds accesses trap instead of wrapping silently, and `result[T, E]` requires explicit handling or `try` propagation.
 - **Explicit capability tags**: Functions declare side effects such as `@effects(console)` or `@effects(filesystem)` in their signatures.
-- **Narrow C ABI boundary**: Call existing C APIs with `unsafe extern C fn`, or export Fairy C functions as a static library and C header via `fairyc build-lib`.
+- **Narrow C ABI boundary**: Call existing C APIs with `extern C`, or export Fairy C functions as a static library and C header via `fairyc build-lib`.
 - [Native memory operations](docs/language/0005-surface-syntax-v0.md#native-memory-operations) cover raw pointers, SIMD and Linux x86-64 inline assembly. In `unsafe` code, you must establish raw pointer bounds and lifetime. Ownership and borrow checks still apply.
 
-```c
-module main;
+[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
-import std::bytes as bytes;
-import std::io as io;
+```fairyc
+use std.bytes
+use std.io
 
 @effects(console)
-fn Result<i32, bytes::BufferError> greet() {
-    var bytes::Buffer buf = bytes::with_capacity(64)?;
-    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
-    let ref u8[] view = bytes::view(ref buf);
-    return switch (io::write_bytes(view)) {
-        case .ok(_): { .ok(0) }
-        case .err(_): { .ok(1) }
-    };
+greet() -> i32 fails bytes.BufferError {
+    var buf := try bytes.with_capacity(64)
+    _: usize = try bytes.append(edit buf, b"Hello, Fairy C!\n")
+    data := bytes.view(view buf)
+    written := io.write_bytes(data) catch err {
+        return 1
+    }
+    return 0
 }
 
 @effects(console)
-fn i32 main() {
-    return switch (greet()) {
-        case .ok(code): { code }
-        case .err(_): { 1 }
-    };
+main() -> i32 {
+    code := greet() catch err {
+        return 1
+    }
+    return code
 }
 ```
 
-*(Note: `buf` is a `bytes::Buffer` resource and cleans up automatically when `greet()` returns.)*
+*(Note: `buf` is a `bytes.Buffer` resource and cleans up automatically when `greet()` returns.)*
 
 <a id="human-quickstart"></a>
 ## Quickstart
@@ -95,7 +95,7 @@ record native inputs without changing the approved source lock.
 
 | Command | Purpose |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | Create a new console or Win32 desktop starter package |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Create a new console or Win32 desktop starter package |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
 | `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepare native build and run locks](docs/cli/command-contract.md#workspace-preparation) |
 | `fairyc lock [--native]` | Record source and optional Linux native inputs |
@@ -123,7 +123,7 @@ record native inputs without changing the approved source lock.
 
 - **Resource cleanup**: Try [SQLite](examples/sqlite_resource/README.md) and [zlib](examples/zlib_resource/README.md) with successful calls, failed acquisition and early returns.
 - **Dependent lifetimes**: [Track shared aliases, close children early and inspect ownership in the editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md).
-- **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `unsafe extern C fn` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
+- **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `extern C` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
 - Follow a connection and statement through seven paths in the [SQLite ownership walkthrough](examples/sqlite_resource/README.md).
 - [Trace SQLite ownership during a file scan](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) and reproduce two compile-time ownership diagnostics.
 - **Windows desktop apps**: Generate a standalone Win32 starter with `fairyc new my-tool --uid example.my-tool --template win32`, then build and verify a portable ZIP with `fairyc build --release` and `fairyc package --locked --json` (Windows x64 with MSVC and Windows SDK). See [Win32 desktop tooling](tools/win32_app/README.md), the [minimal Win32 GUI example](examples/win32_minimal/README.md), and [Win32 async job modules](modules/win32_jobs/README.md).

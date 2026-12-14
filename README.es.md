@@ -18,40 +18,40 @@ Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ej
 
 ## De un vistazo
 
-- **Propiedad explícita de recursos**: los tipos `resource` incluyen bloques `cleanup { ... }` que se ejecutan automáticamente cuando un valor vivo sale de ámbito, sin depender de pares manuales de `free()`.
-- **Comprobación de préstamos en tiempo de compilación**: presta acceso de solo lectura (`ref T`) o mutable exclusivo (`ref mut T`) evitando conflictos de mutación simultánea y referencias colgantes.
-- **Aritmética verificada y errores explícitos**: el desbordamiento de enteros, la división por cero y los accesos fuera de límites provocan trampas en lugar de envolver en silencio, y `Result<T, E>` exige manejo explícito o propagación con `?`.
+- **Propiedad explícita de recursos**: los tipos `resource` incluyen bloques `drop { ... }` que se ejecutan automáticamente cuando un valor vivo sale de ámbito, sin depender de pares manuales de `free()`.
+- **Comprobación de préstamos en tiempo de compilación**: presta acceso de solo lectura (`view T`) o mutable exclusivo (`edit T`) evitando conflictos de mutación simultánea y referencias colgantes.
+- **Aritmética verificada y errores explícitos**: el desbordamiento de enteros, la división por cero y los accesos fuera de límites provocan trampas en lugar de envolver en silencio, y `result[T, E]` exige manejo explícito o propagación con `try`.
 - **Etiquetas explícitas de capacidades**: las funciones declaran efectos secundarios como `@effects(console)` o `@effects(filesystem)` en su firma.
-- **Frontera ABI de C acotada**: llama a APIs de C existentes con `unsafe extern C fn`, o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
+- **Frontera ABI de C acotada**: llama a APIs de C existentes con `extern C`, o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
 - Las [operaciones de memoria nativa](docs/language/0005-surface-syntax-v0.md#native-memory-operations) incluyen punteros sin procesar, SIMD y ensamblador en línea para Linux x86-64. En código `unsafe`, debes garantizar los límites y la vida útil de los punteros. Se mantienen las comprobaciones de propiedad y préstamos.
 
-```c
-module main;
+[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
-import std::bytes as bytes;
-import std::io as io;
+```fairyc
+use std.bytes
+use std.io
 
 @effects(console)
-fn Result<i32, bytes::BufferError> greet() {
-    var bytes::Buffer buf = bytes::with_capacity(64)?;
-    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
-    let ref u8[] view = bytes::view(ref buf);
-    return switch (io::write_bytes(view)) {
-        case .ok(_): { .ok(0) }
-        case .err(_): { .ok(1) }
-    };
+greet() -> i32 fails bytes.BufferError {
+    var buf := try bytes.with_capacity(64)
+    _: usize = try bytes.append(edit buf, b"Hello, Fairy C!\n")
+    data := bytes.view(view buf)
+    written := io.write_bytes(data) catch err {
+        return 1
+    }
+    return 0
 }
 
 @effects(console)
-fn i32 main() {
-    return switch (greet()) {
-        case .ok(code): { code }
-        case .err(_): { 1 }
-    };
+main() -> i32 {
+    code := greet() catch err {
+        return 1
+    }
+    return code
 }
 ```
 
-*(Nota: `buf` es un recurso `bytes::Buffer` y se limpia automáticamente al retornar `greet()`.)*
+*(Nota: `buf` es un recurso `bytes.Buffer` y se limpia automáticamente al retornar `greet()`.)*
 
 <a id="human-quickstart"></a>
 ## Inicio rápido
@@ -88,7 +88,7 @@ Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta
 
 | Comando | Propósito |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | Crea un paquete inicial de consola o escritorio Win32 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Crea un paquete inicial de consola o escritorio Win32 |
 | `fairyc check [--locked]` | Ejecuta comprobaciones de sintaxis, tipos, préstamos y efectos y actualiza `fairy.lock` |
 | `fairyc build [--release] [--locked]` | Compila un ejecutable nativo en `build/` |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Compila y ejecuta un binario nativo temporal reenviando stdin y código de salida |
@@ -102,7 +102,7 @@ Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta
 
 ## Interoperabilidad con C y aplicaciones de escritorio Windows
 
-- **Interoperabilidad con C**: importa funciones externas de C y callbacks síncronos acotados por llamada sin captura mediante `unsafe extern C fn` (consulta el [ejemplo de interoperabilidad con callbacks en C](examples/c_interop_callback/README.md)), o exporta ABIs escalares y de registros para consumidores en C con [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) en Windows amd64 y Linux GNU amd64 (consulta las [comprobaciones de consumidor en C instalado](VALIDATION.md#local-release-candidate-checks)).
+- **Interoperabilidad con C**: importa funciones externas de C y callbacks síncronos acotados por llamada sin captura mediante `extern C` (consulta el [ejemplo de interoperabilidad con callbacks en C](examples/c_interop_callback/README.md)), o exporta ABIs escalares y de registros para consumidores en C con [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) en Windows amd64 y Linux GNU amd64 (consulta las [comprobaciones de consumidor en C instalado](VALIDATION.md#local-release-candidate-checks)).
 - **Aplicaciones de escritorio Windows**: genera una plantilla Win32 independiente con `fairyc new my-tool --uid example.my-tool --template win32`, y compila y verifica un ZIP portátil con `fairyc build --release` y `fairyc package --locked --json` (requiere Windows x64 con MSVC y Windows SDK). Consulta las [herramientas de escritorio Win32](tools/win32_app/README.md), el [ejemplo mínimo de GUI Win32](examples/win32_minimal/README.md) y los [módulos de trabajos asíncronos Win32](modules/win32_jobs/README.md).
 
 ## Huella de compilación

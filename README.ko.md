@@ -18,40 +18,40 @@ Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가�
 
 ## 한눈에 보기
 
-- **명시적 자원 소유권**: `resource` 타입은 `cleanup { ... }` 블록을 가지며, 수동 `free()` 쌍에 의존하지 않고 살아 있는 값이 스코프를 벗어날 때 자동으로 정리 코드를 실행합니다.
-- **컴파일 타임 빌림 검사**: 읽기 전용(`ref T`) 또는 배타적 가변(`ref mut T`) 접근을 대여하며, 겹치는 변경 충돌이나 댕글링 참조를 컴파일 시점에 차단합니다.
-- **검사된 산술과 명시적 오류 처리**: 정수 오버플로, 0으로 나누기, 범위 초과 접근은 조용히 래핑되지 않고 트랩되며, `Result<T, E>`는 명시적으로 처리하거나 `?`로 전파해야 합니다.
+- **명시적 자원 소유권**: `resource` 타입은 `drop { ... }` 블록을 가지며, 수동 `free()` 쌍에 의존하지 않고 살아 있는 값이 스코프를 벗어날 때 자동으로 정리 코드를 실행합니다.
+- **컴파일 타임 빌림 검사**: 읽기 전용(`view T`) 또는 배타적 가변(`edit T`) 접근을 대여하며, 겹치는 변경 충돌이나 댕글링 참조를 컴파일 시점에 차단합니다.
+- **검사된 산술과 명시적 오류 처리**: 정수 오버플로, 0으로 나누기, 범위 초과 접근은 조용히 래핑되지 않고 트랩되며, `result[T, E]`는 명시적으로 처리하거나 `try`로 전파해야 합니다.
 - **명시적 기능 효과 태그**: 함수 시그니처에 `@effects(console)` 또는 `@effects(filesystem)` 같은 부수 효과를 명시합니다.
-- **좁은 C ABI 경계**: `unsafe extern C fn`으로 기존 C API를 호출하거나, `fairyc build-lib`으로 Fairy C 함수를 정적 라이브러리와 C 헤더로 내보낼 수 있습니다.
+- **좁은 C ABI 경계**: `extern C`로 기존 C API를 호출하거나, `fairyc build-lib`으로 Fairy C 함수를 정적 라이브러리와 C 헤더로 내보낼 수 있습니다.
 - [네이티브 메모리 연산](docs/language/0005-surface-syntax-v0.md#native-memory-operations)에서 원시 포인터, SIMD, Linux x86-64 인라인 어셈블리 예제를 볼 수 있습니다. `unsafe`에서도 소유권과 대여 검사는 유지되며 원시 포인터의 접근 범위와 수명은 개발자가 보장해야 합니다.
 
-```c
-module main;
+[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
-import std::bytes as bytes;
-import std::io as io;
+```fairyc
+use std.bytes
+use std.io
 
 @effects(console)
-fn Result<i32, bytes::BufferError> greet() {
-    var bytes::Buffer buf = bytes::with_capacity(64)?;
-    let usize _ = bytes::append(ref mut buf, b"Hello, Fairy C!\n")?;
-    let ref u8[] view = bytes::view(ref buf);
-    return switch (io::write_bytes(view)) {
-        case .ok(_): { .ok(0) }
-        case .err(_): { .ok(1) }
-    };
+greet() -> i32 fails bytes.BufferError {
+    var buf := try bytes.with_capacity(64)
+    _: usize = try bytes.append(edit buf, b"Hello, Fairy C!\n")
+    data := bytes.view(view buf)
+    written := io.write_bytes(data) catch err {
+        return 1
+    }
+    return 0
 }
 
 @effects(console)
-fn i32 main() {
-    return switch (greet()) {
-        case .ok(code): { code }
-        case .err(_): { 1 }
-    };
+main() -> i32 {
+    code := greet() catch err {
+        return 1
+    }
+    return code
 }
 ```
 
-*(참고: `buf`는 `bytes::Buffer` 리소스이므로 `greet()`가 반환될 때 자동으로 정리됩니다.)*
+*(참고: `buf`는 `bytes.Buffer` 리소스이므로 `greet()`가 반환될 때 자동으로 정리됩니다.)*
 
 <a id="human-quickstart"></a>
 ## 빠른 시작
@@ -90,7 +90,7 @@ fairyc run
 
 | 명령어 | 용도 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | 콘솔 또는 Win32 데스크톱 시작 패키지 생성 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | 콘솔 또는 Win32 데스크톱 시작 패키지 생성 |
 | `fairyc check [--locked]` | 잠금 파일 변경 없이 구문, 타입, 빌림, 효과 검사 |
 | `fairyc lock` | 소스와 SDK 잠금 정보 갱신 |
 | `fairyc doctor --workspace --json` | 소스·SDK·도구 체인·잠금·캐시 및 오프라인 복원 상태 확인 |
@@ -107,7 +107,7 @@ fairyc run
 
 ## C 상호 운용성과 Windows 데스크톱 앱
 
-- **C 상호 운용성**: `unsafe extern C fn`을 사용해 외부 C 함수와 동기식 호출 범위 내 비캡처 콜백을 가져오거나([C 콜백 상호 운용 예제](examples/c_interop_callback/README.md)), Windows amd64 및 Linux GNU amd64에서 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build)으로 스칼라·레코드 ABI를 C 호출자용 정적 라이브러리로 내보낼 수 있습니다([설치된 C 소비자 검사](VALIDATION.md#local-release-candidate-checks) 참고).
+- **C 상호 운용성**: `extern C`을 사용해 외부 C 함수와 동기식 호출 범위 내 비캡처 콜백을 가져오거나([C 콜백 상호 운용 예제](examples/c_interop_callback/README.md)), Windows amd64 및 Linux GNU amd64에서 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build)으로 스칼라·레코드 ABI를 C 호출자용 정적 라이브러리로 내보낼 수 있습니다([설치된 C 소비자 검사](VALIDATION.md#local-release-candidate-checks) 참고).
 - [SQLite 자원 관리 예제](examples/sqlite_resource/README.md)에서 정상 실행과 오류를 포함한 일곱 가지 경로의 연결·문장 해제 순서를 확인할 수 있습니다.
 - **Windows 데스크톱 앱**: `fairyc new my-tool --uid example.my-tool --template win32`로 독립형 Win32 시작 템플릿을 생성한 뒤, `fairyc build --release`와 `fairyc package --locked --json`으로 포터블 ZIP을 빌드·검증할 수 있습니다(Windows x64, MSVC, Windows SDK 필요). 자세한 내용은 [Win32 데스크톱 도구](tools/win32_app/README.md), [최소 Win32 GUI 예제](examples/win32_minimal/README.md), [Win32 비동기 작업 모듈](modules/win32_jobs/README.md)을 참고하세요.
 

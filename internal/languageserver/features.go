@@ -6,6 +6,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/lexer"
+	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 type Location struct {
@@ -56,8 +57,19 @@ func (s *server) completion(d *document, offset int) []Completion {
 			symbols.add(Completion{label, kind, detail})
 		}
 	}
+	var v2 bool
+	if d.View != nil {
+		local, _ := d.View.completionLocal(d.Path)
+		if local == nil && d.LastClean != nil {
+			local, _ = d.LastClean.completionLocal(d.Path)
+		}
+		v2 = local != nil && local.V2
+	}
 	words, _ := lexer.EditorVocabulary()
 	for _, word := range words {
+		if v2 && syntax.RejectedV2Token(word) {
+			continue
+		}
 		add(word, 14, "keyword")
 	}
 	for _, word := range []string{
@@ -104,7 +116,7 @@ func (s *server) completion(d *document, offset int) []Completion {
 			}
 		} else if local != nil {
 			if local.V2 {
-				for _, word := range []string{"parallel", "spawn", "edit", "view", "move", "export", "use", "try", "catch", "when", "fails", "drop"} {
+				for _, word := range []string{"parallel", "spawn", "edit", "view", "move", "export", "use", "try", "catch", "when", "fails", "drop", "fail", "from", "repeat", "self", "result", "option"} {
 					detail := "language 22 keyword"
 					if word == "parallel" || word == "spawn" {
 						var targets []string

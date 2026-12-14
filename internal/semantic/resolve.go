@@ -11,6 +11,7 @@ import (
 )
 
 type symbol struct {
+	genericValue bool
 	atomicLocal  bool
 	raw          rawOrigin
 	aliasOwner   *symbol
@@ -549,15 +550,16 @@ func (a *analyzer) resolveFunction(module *moduleScope, function *ast.Function) 
 			continue
 		}
 		value := &symbol{
-			id:          a.allocateSymbol(),
-			packageID:   module.key.packageID,
-			kind:        "parameter",
-			name:        parameter.Name,
-			module:      module.file.Module.Path,
-			source:      module.file.Path,
-			declaration: parameter.NameSpan,
-			typeSpan:    parameter.Type.Span,
-			mutable:     parameter.Mutable,
+			id:           a.allocateSymbol(),
+			packageID:    module.key.packageID,
+			kind:         "parameter",
+			name:         parameter.Name,
+			module:       module.file.Module.Path,
+			source:       module.file.Path,
+			declaration:  parameter.NameSpan,
+			typeSpan:     parameter.Type.Span,
+			mutable:      parameter.Mutable,
+			genericValue: parameter.GenericValue,
 		}
 		parameters.names[parameter.Name] = value
 		a.parameter[parameter] = value

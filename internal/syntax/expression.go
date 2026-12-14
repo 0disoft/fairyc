@@ -267,10 +267,18 @@ func (p *parser) parsePrimary(allowRecord bool) NodeID {
 			children := []NodeID{path}
 			for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 				fieldStart := p.currentFullIndex()
-				p.expect(".")
+				if p.v2 == nil {
+					p.expect(".")
+				}
 				nameStart := p.currentFullIndex()
 				field, fieldSpan := p.parseNameWithSpan()
-				value := p.parseFieldValue(nameStart, field)
+				var value NodeID
+				if p.v2 != nil {
+					p.expect(":")
+					value = p.parseExpression(0, true)
+				} else {
+					value = p.parseFieldValue(nameStart, field)
+				}
 				children = append(children, p.addNamedNode(KindField, fieldStart, []NodeID{value}, field, "", fieldSpan))
 				if !p.match(",") {
 					break
@@ -400,13 +408,15 @@ func (p *parser) parseSwitchPattern() NodeID {
 	} else if p.match("{") {
 		for !p.at("}") && p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
 			fieldStart := p.currentFullIndex()
-			if p.acceptsPreviousRevision() {
-				p.match(".")
+			if p.v2 != nil || p.acceptsPreviousRevision() {
+				if p.v2 == nil {
+					p.match(".")
+				}
 			} else {
 				p.expect(".")
 			}
 			field, fieldSpan := p.parseNameWithSpan()
-			if p.acceptsPreviousRevision() && !p.match("=") {
+			if p.v2 != nil || p.acceptsPreviousRevision() && !p.match("=") {
 				p.expect(":")
 			} else if !p.acceptsPreviousRevision() {
 				p.expect("=")

@@ -586,3 +586,10 @@ Output failure after successful local publication returns 4 without rollback.
   of the original file. Check that digest before using any edits. Apply
   them in the returned descending byte order. The top-level code is empty
   for zero or multiple diagnostics. Exit 0 includes an empty preview.
+
+## Offline language reference
+
+`language --json` writes one [reference object](../../spec/cli/language-v1.schema.json).
+`examples --list` writes sorted topics, one per line. `examples --topic <name>`
+writes Fairy C source on stdout. Success returns 0. An unknown topic or
+invalid invocation returns 2 with a diagnostic on stderr.

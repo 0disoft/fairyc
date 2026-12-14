@@ -197,11 +197,12 @@ type ForeignFunction struct {
 
 // Parameter records one function parameter and its written type.
 type Parameter struct {
-	Name     string
-	Mutable  bool
-	Span     diagnostic.Span
-	NameSpan diagnostic.Span
-	Type     TypeReference
+	GenericValue bool `json:"-"`
+	Name         string
+	Mutable      bool
+	Span         diagnostic.Span
+	NameSpan     diagnostic.Span
+	Type         TypeReference
 }
 
 // Block owns one lexical statement scope and an optional tail expression.
