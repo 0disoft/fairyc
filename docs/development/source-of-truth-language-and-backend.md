@@ -21,6 +21,10 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0022-native-ownership.md`
   - `docs/language/0023-hardware-model.md`
   - `docs/language/0024-native-inspection.md`
+  - `docs/language/0025-ownership-optimization.md`
+  - `internal/llvmbackend/proof.go`
+  - `internal/llvmbackend/borrow.go`
+  - `internal/llvmbackend/bounds.go`
   - `internal/cdriver/llvm_inspect.go`
   - `tools/benchmarks/native/run.py`
   - `internal/hardware/model.go`

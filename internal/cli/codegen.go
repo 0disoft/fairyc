@@ -249,6 +249,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			if all || opts["--bounds"] != "" {
 				row["boundsChecks"] = f.Bounds
+				row["provenBoundsChecks"] = f.ProvenBounds
 				row["optimizedBoundsTrapSites"] = f.RemainingBounds
 			}
 			if all || opts["--cost"] != "" {
@@ -256,6 +257,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 					row["layoutDependencies"] = f.Layouts
 				}
 				row["cleanupPaths"] = costs[f.Name].cleanups
+				row["directDrops"] = f.DirectDrops
+				row["exclusiveLoanArguments"] = f.ProvenLoans
+				row["promotedLocals"] = f.Promoted
+				row["reusedBorrowLoads"] = f.ReusedLoads
 				row["lockFreeAtomicBits"] = []int{32, 64}
 				row["foreignCalls"] = costs[f.Name].foreign
 			}

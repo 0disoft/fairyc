@@ -221,7 +221,18 @@ func (b *builder) boundary(f *mir.Function, call *mir.Terminator) (string, strin
 				add(part, value)
 			}
 		default:
-			add(b.abi(t, false), v)
+			typ := b.abi(t, false)
+			modes := b.access[f.Symbol]
+			if call == nil && i < len(modes) && modes[i] != "" {
+				add(typ+" "+modes[i], v)
+			} else if call != nil && call.ForeignABI == "" && i < len(modes) && modes[i] != "" {
+				// Keep declarations independent of call-site guarantees.
+				attr := b.loanAttribute(t, call.Arguments[i])
+				params = append(params, typ)
+				values = append(values, typ+attr+" "+v)
+			} else {
+				add(typ, v)
+			}
 		}
 	}
 	if call != nil {

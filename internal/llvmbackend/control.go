@@ -72,6 +72,11 @@ func (b *builder) branch(t mir.Terminator) {
 		}
 		b.unit.Bounds++
 		b.unit.Checks++
+		if b.provenIndex(t.SwitchOperands[1], n) {
+			b.unit.ProvenBounds++
+			b.line("  br label %%b%d", ok)
+			return
+		}
 		cond := b.temp("icmp ult i64 %s, %d", b.arrayIndex(t.SwitchOperands[1]), n)
 		b.line("  br i1 %s, label %%b%d, label %%b%d", cond, ok, bad)
 		return

@@ -46,7 +46,7 @@ func versionText(info *debug.BuildInfo) string {
 	}
 	product := releaseidentity.Version
 	if product == "development" {
-		product = "2.16.0-dev"
+		product = "2.17.0-dev"
 	}
 	return fmt.Sprintf("Fairy C Stage 0\nproduct: %s\ncompiler: %s\nsdk: %s %s\nlanguage: %s\ndefault console: fairyc-language/22 (SDK %s)\nruntime: %s\nrevision: %s\nmodified: %s\n", product, compiler, sdkstdlib.SDKIdentity, sdkstdlib.Version, sdkstdlib.LanguageRevision, sdkstdlib.NameFirstVersion, sdkstdlib.RuntimeABI, revision, modified)
 }

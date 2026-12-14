@@ -21,10 +21,11 @@ import (
 )
 
 type Unit struct {
-	Layouts                       []hir.Type
-	Name, Source, Symbol, Body    string
-	Declarations                  map[string]string
-	Blocks, Slots, Checks, Bounds int
+	ProvenBounds, ProvenLoans, DirectDrops, Promoted, ReusedLoads int
+	Layouts                                                       []hir.Type
+	Name, Source, Symbol, Body                                    string
+	Declarations                                                  map[string]string
+	Blocks, Slots, Checks, Bounds                                 int
 }
 type Module struct {
 	Reused int
@@ -63,6 +64,7 @@ type generator struct {
 	records    map[hir.Type]*record
 	classifier *cabi.Engine
 	plans      map[hir.SymbolID]signature
+	access     map[hir.SymbolID][]string
 }
 
 // Check walks the same lowering rules as Generate without writing an IR module.
@@ -103,6 +105,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		return Module{}, err
 	}
 	g := generator{Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, records: map[hir.Type]*record{}, classifier: classifier, plans: map[hir.SymbolID]signature{}}
+	g.access = map[hir.SymbolID][]string{}
 	g.resources = map[hir.Type]mir.ResourceType{}
 	g.enums = map[hir.Type]mir.EnumType{}
 	g.private = map[hir.Type]string{}
@@ -134,6 +137,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		if err != nil {
 			return Module{}, fmt.Errorf("%s: %w", f.Name, err)
 		}
+		g.access[f.Symbol] = borrowModes(f)
 		g.plans[f.Symbol] = plan
 		g.funcs[f.Symbol] = f
 		g.names[f.Symbol] = fmt.Sprintf("fy_%x", sha256.Sum256([]byte(f.Name)))[:27]
@@ -221,6 +225,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 }
 
 type builder struct {
+	proof    proofPlan
 	flags    map[hir.SymbolID]string
 	explicit map[string]string
 	*generator
@@ -322,6 +327,13 @@ func (b *builder) value(o mir.Operand) string {
 	case mir.OperandNull:
 		return "null"
 	case mir.OperandLocal:
+		if v, ok := b.proof.values[o.Local]; ok {
+			return v
+		}
+		if b.proof.promotes(o.Local) {
+			b.fail("missing local definition %d", o.Local)
+			return ""
+		}
 		return b.temp("load %s, ptr %%s%d", b.typ(b.locals[o.Local]), o.Local)
 	case mir.OperandI32:
 		return fmt.Sprint(o.I32)
@@ -346,9 +358,14 @@ func (b *builder) value(o mir.Operand) string {
 	return ""
 }
 func (b *builder) store(l mir.LocalID, v string) {
+	if b.proof.promotes(l) {
+		b.proof.values[l] = v
+		return
+	}
 	b.line("  store %s %s, ptr %%s%d", b.typ(b.locals[l]), v, l)
 }
 func (b *builder) function(f *mir.Function) {
+	b.proof.prepare(f)
 	result, params := b.boundary(f, nil)
 	if f.DropGlueFor != (hir.Type{}) {
 		result, params = "void", "ptr %owner"
@@ -363,7 +380,13 @@ func (b *builder) function(f *mir.Function) {
 	b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)
 	b.line("entry:")
 	for _, l := range slices.Sorted(maps.Keys(b.locals)) {
-		b.line("  %%s%d = alloca %s", l, b.typ(b.locals[l]))
+		typ := b.typ(b.locals[l])
+		if b.proof.promotes(l) {
+			b.unit.Promoted++
+			b.unit.Slots--
+			continue
+		}
+		b.line("  %%s%d = alloca %s", l, typ)
 	}
 	b.initFlags(f)
 	if f.DropGlueFor != (hir.Type{}) {
@@ -376,7 +399,9 @@ func (b *builder) function(f *mir.Function) {
 		b.decodeParams(f)
 	}
 	b.line("  br label %%b%d", f.Entry)
-	for _, block := range f.Blocks {
+	for i := range f.Blocks {
+		block := &f.Blocks[i]
+		b.proof.begin(block)
 		b.line("b%d:", block.ID)
 		for _, o := range block.Operations {
 			b.operation(o)

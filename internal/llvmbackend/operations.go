@@ -16,6 +16,20 @@ func sign(t hir.Type) string {
 	return "u"
 }
 func (b *builder) operation(o mir.Operation) {
+	b.proof.invalidate(o)
+	if o.Kind == mir.OperationUnary && o.Operator == "*" {
+		if value, ok := b.proof.reads[o.Operands[0].Local]; ok {
+			b.unit.ReusedLoads++
+			b.store(o.DestinationLocal, value)
+			return
+		}
+	}
+	if o.Kind == mir.OperationUnary && (o.Operator == "&" || o.Operator == "&mut") {
+		src := o.Operands[0].Local
+		b.proof.loans[o.DestinationLocal] = src
+		b.store(o.DestinationLocal, fmt.Sprintf("%%s%d", src))
+		return
+	}
 	switch o.Kind {
 	case mir.OperationResourceConstruct, mir.OperationMove, mir.OperationDrop, mir.OperationBurn, mir.OperationDropFlagInit, mir.OperationDropFlagClear, mir.OperationInitialize:
 		b.owned(o)
@@ -64,6 +78,14 @@ func (b *builder) operation(o mir.Operation) {
 		elem, n, ok := hir.FixedArrayParts(o.Type)
 		if !ok || uint64(len(o.Operands)) != n {
 			b.fail("unsupported array initializer")
+			return
+		}
+		if b.proof.promotes(o.DestinationLocal) {
+			value := "zeroinitializer"
+			for i, arg := range o.Operands {
+				value = b.temp("insertvalue %s %s, %s %s, %d", b.typ(o.Type), value, b.typ(elem), b.value(arg), i)
+			}
+			b.store(o.DestinationLocal, value)
 			return
 		}
 		for i, arg := range o.Operands {
@@ -117,10 +139,12 @@ func (b *builder) operation(o mir.Operation) {
 	case mir.OperationUnary:
 		t := b.typ(o.Type)
 		switch o.Operator {
-		case "&", "&mut":
-			v = fmt.Sprintf("%%s%d", o.Operands[0].Local)
 		case "*":
+			l := o.Operands[0].Local
 			v = b.temp("load %s, ptr %s", t, x)
+			if elem, mut, ok := hir.BorrowElement(b.locals[l]); ok && !mut && elem == o.Type && scalarSize(elem) > 0 && b.proof.addresses[l] == 0 {
+				b.proof.reads[l] = v
+			}
 		case "-":
 			v = b.temp("sub %s 0, %s", t, x)
 		case "!", "~":

@@ -13,6 +13,9 @@ func (b *builder) initFlags(f *mir.Function) {
 	b.flags = map[hir.SymbolID]string{}
 	b.explicit = map[string]string{}
 	for _, r := range f.Resources {
+		if b.proof.direct[r.Symbol] {
+			continue
+		}
 		flag := b.temp("alloca i1")
 		b.flags[r.Symbol] = flag
 		b.line("  store i1 %t, ptr %s", r.Parameter, flag)
@@ -70,6 +73,11 @@ func (b *builder) owned(o mir.Operation) {
 		}
 		b.line("  store i1 %t, ptr %s", o.Kind == mir.OperationDropFlagInit, slot)
 	case mir.OperationDrop:
+		if b.proof.direct[o.Symbol] {
+			b.unit.DirectDrops++
+			b.cleanup(b.locals[mir.LocalID(o.Symbol)], fmt.Sprintf("%%s%d", o.Symbol))
+			return
+		}
 		if flag == "" {
 			b.fail("unknown cleanup owner")
 			return

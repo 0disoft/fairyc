@@ -41,18 +41,19 @@ type LLVMResult struct {
 	Functions         []FunctionInfo
 }
 type FunctionInfo struct {
-	Machine                             *MachineInfo
-	VectorDetails                       []VectorRemark
-	Layouts                             []hir.Type
-	Bounds                              int
-	RemainingBounds                     *int
-	VectorRemarks                       []string
-	Inlined                             []string
-	Name, Source, Symbol                string
-	CodeBytes                           uint64
-	StackBytes                          *int
-	LocalSlots, Blocks, CheckedBranches int
-	VectorInstructions                  []string
+	ProvenBounds, ProvenLoans, DirectDrops, Promoted, ReusedLoads int
+	Machine                                                       *MachineInfo
+	VectorDetails                                                 []VectorRemark
+	Layouts                                                       []hir.Type
+	Bounds                                                        int
+	RemainingBounds                                               *int
+	VectorRemarks                                                 []string
+	Inlined                                                       []string
+	Name, Source, Symbol                                          string
+	CodeBytes                                                     uint64
+	StackBytes                                                    *int
+	LocalSlots, Blocks, CheckedBranches                           int
+	VectorInstructions                                            []string
 }
 
 func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOptions) (LLVMResult, error) {
@@ -384,7 +385,7 @@ func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionIn
 		if machine := machines[u.Symbol]; machine != nil {
 			vectors = machine.vectors
 		}
-		result = append(result, FunctionInfo{Machine: machines[u.Symbol], VectorDetails: details[u.Symbol], Layouts: u.Layouts, Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors})
+		result = append(result, FunctionInfo{ProvenBounds: u.ProvenBounds, ProvenLoans: u.ProvenLoans, DirectDrops: u.DirectDrops, Promoted: u.Promoted, ReusedLoads: u.ReusedLoads, Machine: machines[u.Symbol], VectorDetails: details[u.Symbol], Layouts: u.Layouts, Bounds: u.Bounds, RemainingBounds: bounds[u.Symbol], VectorRemarks: vectorized[u.Symbol], Inlined: inline[u.Symbol], Name: u.Name, Source: u.Source, Symbol: u.Symbol, CodeBytes: sizes[u.Symbol], StackBytes: stack[u.Symbol], LocalSlots: u.Slots, Blocks: u.Blocks, CheckedBranches: u.Checks, VectorInstructions: vectors})
 	}
 	return result, nil
 }

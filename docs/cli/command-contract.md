@@ -56,6 +56,8 @@ Combine `inspect --asm`, `--registers`, `--cost`, `--bounds`, `--allocations` an
 `--vectorization` with the existing function and file filters. See the
 [inspection contract](../language/0024-native-inspection.md) for register,
 spill and vectorization evidence. These switches do not change the program.
+See [ownership and range proofs](../language/0025-ownership-optimization.md)
+for the additional static counts in `--cost` and `--bounds`.
 
 ## Workspace preparation
 

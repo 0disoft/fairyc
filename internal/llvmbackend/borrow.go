@@ -1,0 +1,92 @@
+package llvmbackend
+
+import (
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/mir"
+)
+
+// Classify scalar borrow uses in leaf functions. A copy inherits every use
+// of its destination. Any escaping use, mixed direction or opaque operation
+// loses the attribute. The result also participates in the caller's key.
+func borrowModes(f *mir.Function) []string {
+	if len(f.UnsafeOperations) != 0 || len(f.Resources) != 0 || f.DropGlueFor != (hir.Type{}) {
+		return nil
+	}
+	hasBorrow := false
+	for _, t := range f.ParameterTypes {
+		if elem, _, ok := hir.BorrowElement(t); ok && scalarSize(elem) != 0 {
+			hasBorrow = true
+		}
+	}
+	if !hasBorrow {
+		return nil
+	}
+	const (
+		read   = 1
+		write  = 2
+		opaque = 4
+	)
+	modes := map[mir.LocalID]int{}
+	copies := map[mir.LocalID][]mir.LocalID{}
+	for _, block := range f.Blocks {
+		t := block.Terminator
+		if t.Kind == mir.TerminatorCall {
+			return nil
+		}
+		if t.ReturnValue.Kind == mir.OperandLocal {
+			modes[t.ReturnValue.Local] |= opaque
+		}
+		for _, o := range t.SwitchOperands {
+			if o.Kind == mir.OperandLocal {
+				modes[o.Local] |= opaque
+			}
+		}
+		for _, o := range block.Operations {
+			for i, a := range o.Operands {
+				if a.Kind != mir.OperandLocal {
+					continue
+				}
+				switch {
+				case o.Kind == mir.OperationAssign:
+					copies[o.DestinationLocal] = append(copies[o.DestinationLocal], a.Local)
+				case o.Kind == mir.OperationUnary && o.Operator == "*":
+					modes[a.Local] |= read
+				case o.Kind == mir.OperationDerefStore && i == 0:
+					modes[a.Local] |= write
+				default:
+					modes[a.Local] |= opaque
+				}
+			}
+		}
+	}
+	queue := make([]mir.LocalID, 0, len(modes))
+	for id := range modes {
+		queue = append(queue, id)
+	}
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		for _, src := range copies[id] {
+			if next := modes[src] | modes[id]; next != modes[src] {
+				modes[src] = next
+				queue = append(queue, src)
+			}
+		}
+	}
+	result := make([]string, len(f.Parameters))
+	for i, t := range f.ParameterTypes {
+		elem, mutable, ok := hir.BorrowElement(t)
+		if !ok || scalarSize(elem) == 0 {
+			continue
+		}
+		switch modes[f.Parameters[i]] {
+		case read:
+			result[i] = "readonly"
+		case write:
+			if mutable {
+				result[i] = "writeonly"
+			}
+		}
+	}
+	return result
+}
