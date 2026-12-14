@@ -3,6 +3,21 @@
 - Status: Draft
 - Repository Type: cli-tool
 
+## Backend checks and RV64 discovery
+
+A successful backend check prints backend, target, MIR function count and
+source lock state. An incompatible backend or unsupported operation produces
+a diagnostic on stderr and exit 2. Existing source and package failures keep
+their normal statuses.
+
+For riscv64-linux-gnu and riscv64-none-elf, `doctor --target <id> --json`
+returns an object with schema [fairyc.rv-doctor/v1](../../spec/cli/rv-doctor-v1.schema.json), the target ID in
+`target`, `preview` set to true, boolean backend availability fields `c`
+and `native`, and a `tools` map of tool names to PATH lookup booleans.
+The Linux report checks clang, riscv64-linux-gnu-gcc and qemu-riscv64.
+The object-only target checks clang. Exit 0 means that discovery completed,
+even if a tool is missing. No compiler, linker or emulator is executed.
+
 ## Workspace health
 
 `doctor --workspace --json` writes [fairyc.doctor-workspace/v1](../../spec/cli/doctor-workspace-v1.schema.json)

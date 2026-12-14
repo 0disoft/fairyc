@@ -16,6 +16,9 @@ func runDoctor(arguments []string, stdout, stderr io.Writer) int {
 		if len(arguments) != 2 && !(len(arguments) == 3 && arguments[2] == "--json") {
 			return invocationError(stderr, "doctor --target requires a target id and optional --json")
 		}
+		if id := target.ID(arguments[1]); id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF {
+			return doctorRV(id, len(arguments) == 3, stdout, stderr)
+		}
 		support, found := target.LookupNativeSupport(target.ID(arguments[1]))
 		if !found {
 			return invocationError(stderr, fmt.Sprintf("unknown doctor target %q", arguments[1]))

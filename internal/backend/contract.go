@@ -1,0 +1,120 @@
+// Package backend describes target and operation requirements of verified MIR.
+// Backend-specific type and ABI checks follow this shared preflight.
+package backend
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+type Kind string
+
+const (
+	C           Kind = "c"
+	Native      Kind = "native"
+	Interpreter Kind = "interpreter"
+)
+
+func Supports(k Kind, id target.ID) bool {
+	switch k {
+	case Native:
+		return id == target.X8664LinuxGNU || id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF
+	case C:
+		_, ok := target.Lookup(id)
+		return ok
+	case Interpreter:
+		return id == target.X8664LinuxGNU || id == target.RISCV64LinuxGNU
+	}
+	return false
+}
+
+// Check reports each incompatible feature once per function, in stable order.
+func Check(p mir.Program, k Kind, id target.ID) error {
+	if !Supports(k, id) {
+		return fmt.Errorf("unsupported backend %q for %s", k, id)
+	}
+	issues := map[string]bool{}
+	if k == Native {
+		for _, r := range p.ResourceTypes {
+			issues["resource "+r.Type.String()] = true
+		}
+		for _, e := range p.EnumTypes {
+			issues["enum "+e.Name] = true
+		}
+		for _, s := range p.StructTypes {
+			if !s.ReprC || s.Alignment != 0 || s.Packed {
+				issues[s.Name+": native records require @layout(C)"] = true
+			}
+		}
+	}
+	if k != C {
+		for _, f := range p.ForeignFunctions {
+			issues["extern "+f.Name] = true
+		}
+	}
+	for i := range p.Functions {
+		f := &p.Functions[i]
+		report := func(detail string) { issues[f.Name+": "+detail] = true }
+		if k == Native {
+			if f.CPU != "" {
+				report("CPU specialization " + f.CPU)
+			}
+			if f.ClosureTarget {
+				report("closure")
+			}
+		}
+		for _, b := range f.Blocks {
+			if k == Native && b.Terminator.Kind == mir.TerminatorSwitch {
+				switch b.Terminator.SwitchKind {
+				case "bool", "assert", "checked-array-index", "checked-shift", "checked-unary", "checked-division", "checked-arithmetic":
+				default:
+					report("switch " + b.Terminator.SwitchKind)
+				}
+			}
+			for j := range b.Operations {
+				o := &b.Operations[j]
+				switch o.Kind {
+				case mir.OperationAssembly:
+					if k == Interpreter || !(id == target.X8664LinuxGNU && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
+						report("inline assembly " + o.Field)
+					}
+					if k == Native && (o.Operator == "load" || o.Operator == "store") {
+						report("assembly memory operand")
+					}
+				case mir.OperationMemory:
+					if k == Native {
+						switch o.Operator {
+						case "simd::splat", "simd::extract", "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
+						default:
+							report(o.Operator)
+						}
+					}
+					if k == Interpreter {
+						if _, _, safe := hir.TypedMemorySignature(o.Operator, o.OwnerType); !safe {
+							report(o.Operator)
+						}
+					}
+				case mir.OperationCCallback, mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationRawBorrowPointer, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+					if k != C {
+						report(o.Kind.String())
+					}
+				case mir.OperationArrayConstruct, mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength, mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct:
+				default:
+					if k == Native {
+						report(o.Kind.String())
+					}
+				}
+			}
+		}
+	}
+	if len(issues) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s on %s does not support:\n  %s", k, id, strings.Join(slices.Sorted(maps.Keys(issues)), "\n  "))
+}

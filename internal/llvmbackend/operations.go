@@ -17,6 +17,23 @@ func sign(t hir.Type) string {
 }
 func (b *builder) operation(o mir.Operation) {
 	switch o.Kind {
+	case mir.OperationStructConstruct:
+		r := b.records[o.Type]
+		if r == nil {
+			b.fail("unknown record")
+			return
+		}
+		v := "zeroinitializer"
+		for i, name := range o.Fields {
+			for j, f := range r.def.Fields {
+				if f.Name == name {
+					v = b.temp("insertvalue %s %s, %s %s, %d", r.ir, v, b.typ(f.Type), b.value(o.Operands[i]), j)
+					break
+				}
+			}
+		}
+		b.store(o.DestinationLocal, v)
+		return
 	case mir.OperationArrayConstruct:
 		elem, n, ok := hir.FixedArrayParts(o.Type)
 		if !ok || uint64(len(o.Operands)) != n {
@@ -49,7 +66,7 @@ func (b *builder) operation(o mir.Operation) {
 		return
 	case mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision:
 		return // Guarded by the verified block terminator.
-	case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct, mir.OperationMemory, mir.OperationAssembly:
+	case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationMemory, mir.OperationAssembly:
 	default:
 		b.fail("unsupported native operation %s", o.Kind)
 		return
@@ -80,33 +97,31 @@ func (b *builder) operation(o mir.Operation) {
 	case mir.OperationBinary:
 		t, s := b.typ(o.OwnerType), sign(o.OwnerType)
 		op := map[string]string{"+": "add", "-": "sub", "*": "mul", "/": s + "div", "%": s + "rem", "&": "and", "|": "or", "^": "xor", "==": "icmp eq", "!=": "icmp ne", "<": "icmp " + s + "lt", "<=": "icmp " + s + "le", ">": "icmp " + s + "gt", ">=": "icmp " + s + "ge"}[o.Operator]
+		if o.Operator == "<<" {
+			op = "shl"
+		} else if o.Operator == ">>" {
+			op = "lshr"
+			if s == "s" {
+				op = "ashr"
+			}
+		}
 		if op == "" {
 			b.fail("unsupported binary %s", o.Operator)
 			return
 		}
 		v = b.temp("%s %s %s, %s", op, t, x, y)
-	case mir.OperationStructConstruct:
-		fields := b.pairs[o.Type]
-		if len(fields) != 2 || len(o.Fields) != 2 {
-			b.fail("unsupported pair constructor")
-			return
-		}
-		if o.Fields[0] != fields[0].Name {
-			x, y = y, x
-		}
-		lo := b.temp("zext i32 %s to i64", x)
-		hi := b.temp("zext i32 %s to i64", y)
-		v = b.temp("or i64 %s, %s", lo, b.temp("shl i64 %s, 32", hi))
 	case mir.OperationFieldRead:
-		fields := b.pairs[o.OwnerType]
-		if len(fields) != 2 {
+		r := b.records[o.OwnerType]
+		if r == nil {
 			b.fail("unsupported field receiver")
 			return
 		}
-		if o.Field == fields[1].Name {
-			x = b.temp("lshr i64 %s, 32", x)
+		for i, f := range r.def.Fields {
+			if f.Name == o.Field {
+				v = b.temp("extractvalue %s %s, %d", r.ir, x, i)
+				break
+			}
 		}
-		v = b.temp("trunc i64 %s to i32", x)
 	case mir.OperationMemory:
 		lane, n := hir.SIMDShape(o.OwnerType)
 		if n == 0 {

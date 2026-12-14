@@ -1,4 +1,4 @@
-# Native code generation in Fairy C 2.4
+# Native code generation in Fairy C 2.5
 
 The Go compiler can generate LLVM IR directly from the same verified MIR
 used for C output. The LLVM preview is opt-in. The default build continues
@@ -31,8 +31,8 @@ test. The generated symbols are private compiler details.
 
 The native subset includes bool, u8, i32, u32, i64, usize, integer
 arithmetic with checked branches, direct calls, loops, assertions,
-fixed scalar array lists with usize indexing, and ordinary two-i32
-@layout(C) records. SIMD supports integer splat, extract, add, sub,
+checked shifts, fixed scalar array lists with usize indexing and natural
+[integer C records](0015-backend-contract.md), including nested fields and fixed arrays. SIMD supports integer splat, extract, add, sub,
 mul, and, or and xor. Use the C backend for resources, enums, foreign
 calls, raw memory, atomics, CPU-specialized functions, runtime-dependent
 SDK operations and other unsupported instructions. All functions in

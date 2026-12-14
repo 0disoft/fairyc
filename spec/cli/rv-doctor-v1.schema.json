@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:rv-doctor:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "preview", "c", "native", "tools"],
+  "properties": {
+    "schema": { "const": "fairyc.rv-doctor/v1" },
+    "target": { "enum": ["riscv64-linux-gnu", "riscv64-none-elf"] },
+    "preview": { "const": true },
+    "c": { "type": "boolean" },
+    "native": { "const": true },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clang"],
+      "properties": {
+        "clang": { "type": "boolean" },
+        "riscv64-linux-gnu-gcc": { "type": "boolean" },
+        "qemu-riscv64": { "type": "boolean" }
+      }
+    }
+  },
+  "if": { "properties": { "target": { "const": "riscv64-linux-gnu" } } },
+  "then": {
+    "properties": {
+      "c": { "const": true },
+      "tools": { "required": ["riscv64-linux-gnu-gcc", "qemu-riscv64"] }
+    }
+  },
+  "else": {
+    "properties": {
+      "c": { "const": false },
+      "tools": { "maxProperties": 1 }
+    }
+  }
+}

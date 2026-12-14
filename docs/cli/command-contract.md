@@ -14,6 +14,15 @@ application. This runs the native probes used by `prepare --all --dry-run`.
 It can compile and link temporary artifacts and populate user caches. It
 does not publish binaries, run the application or update the lock.
 
+## Backend checks
+
+`fairyc check --backend <c|native|interpreter> [--target <id>] [--locked]`
+checks an executable workspace using the selected target and a source lock
+when requested. Default target for this preview is x86_64-linux-gnu.
+See [backend contract](../language/0015-backend-contract.md). No native tool
+runs and no output binary is published. Existing source checks keep their
+original options and output.
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable
@@ -666,7 +675,9 @@ linking, and execution.
 ### Target-specific doctor
 
 Use `fairyc doctor --target <target-id> [--json]` to inspect one known target
-without a project. The JSON schema is `fairyc.doctor-target/v1`. The report
+without a project. RV64 Linux and freestanding experiments have a separate
+[preview report](output-and-exit-codes.md#backend-checks-and-rv64-discovery).
+For registered native-support profiles the JSON schema is `fairyc.doctor-target/v1`. The report
 separates policy from tool availability.
 
 | Field | Meaning |

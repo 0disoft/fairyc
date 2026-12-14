@@ -4,11 +4,14 @@ package llvmbackend
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/backend"
+	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
@@ -45,34 +48,60 @@ func (m Module) IR(units []Unit) string {
 
 type generator struct {
 	Module
-	funcs map[hir.SymbolID]*mir.Function
-	names map[hir.SymbolID]string
-	pairs map[hir.Type][]mir.StructField
+	funcs      map[hir.SymbolID]*mir.Function
+	names      map[hir.SymbolID]string
+	records    map[hir.Type]*record
+	classifier *cabi.Engine
+	plans      map[hir.SymbolID]signature
 }
 
+// Check walks the same lowering rules as Generate without writing an IR module.
+func Check(p mir.Program, entry string, id target.ID) error {
+	_, err := generate(p, entry, id, true)
+	return err
+}
+
+// Generate produces independently linkable units from verified MIR.
 func Generate(p mir.Program, entry string, id target.ID) (Module, error) {
-	if id != target.X8664LinuxGNU && id != target.RISCV64LinuxGNU && id != target.RISCV64NoneELF {
-		return Module{}, fmt.Errorf("unsupported LLVM target %s", id)
+	return generate(p, entry, id, false)
+}
+func generate(p mir.Program, entry string, id target.ID, check bool) (Module, error) {
+	if err := backend.Check(p, backend.Native, id); err != nil {
+		return Module{}, err
 	}
 	if failures := mir.Verify(p); len(failures) > 0 {
 		return Module{}, fmt.Errorf("MIR verification failed: %v", failures[0])
 	}
-	if len(p.ResourceTypes)+len(p.ForeignFunctions)+len(p.EnumTypes) != 0 {
-		return Module{}, fmt.Errorf("native preview does not support resources, externs or enums")
+	profile := id
+	if profile == target.RISCV64NoneELF {
+		profile = target.RISCV64LinuxGNU
 	}
-	g := generator{Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, pairs: map[hir.Type][]mir.StructField{}}
+	spec, _ := target.Lookup(profile)
+	classifier, err := cabi.New(spec)
+	if err != nil {
+		return Module{}, err
+	}
+	g := generator{Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, records: map[hir.Type]*record{}, classifier: classifier, plans: map[hir.SymbolID]signature{}}
 	for _, s := range p.StructTypes {
-		if !s.ReprC || s.Alignment != 0 || s.Packed || len(s.Fields) != 2 || s.Fields[0].Type != hir.TypeI32 || s.Fields[1].Type != hir.TypeI32 {
-			return Module{}, fmt.Errorf("%s: native records require @layout(C) and two i32 fields", s.Name)
+		g.records[s.Type] = &record{def: s}
+	}
+	for _, s := range p.StructTypes {
+		v, err := g.layoutOf(s.Type)
+		if err != nil {
+			return Module{}, err
 		}
-		g.pairs[s.Type] = s.Fields
+		if _, err := classifier.Classify(v); err != nil {
+			return Module{}, err
+		}
 	}
 	found := false
 	for i := range p.Functions {
 		f := &p.Functions[i]
-		if f.CPU != "" || f.ClosureTarget {
-			return Module{}, fmt.Errorf("%s: unsupported CPU or closure function", f.Name)
+		plan, err := g.plan(f)
+		if err != nil {
+			return Module{}, fmt.Errorf("%s: %w", f.Name, err)
 		}
+		g.plans[f.Symbol] = plan
 		g.funcs[f.Symbol] = f
 		g.names[f.Symbol] = fmt.Sprintf("fy_%x", sha256.Sum256([]byte(f.Name)))[:27]
 		if f.Name == entry {
@@ -83,6 +112,7 @@ func Generate(p mir.Program, entry string, id target.ID) (Module, error) {
 			g.names[f.Symbol] = "main"
 		}
 	}
+	var problems []error
 	if !found {
 		return Module{}, fmt.Errorf("missing native entry %s", entry)
 	}
@@ -93,23 +123,30 @@ func Generate(p mir.Program, entry string, id target.ID) (Module, error) {
 			return Module{}, err
 		}
 		b := builder{generator: &g, locals: locals, unit: Unit{Name: f.Name, Source: f.Span.Source, Symbol: g.names[f.Symbol], Declarations: map[string]string{}, Blocks: len(f.Blocks), Slots: len(locals)}}
+		b.checkOnly = check
 		b.function(f)
 		if b.err != nil {
-			return Module{}, fmt.Errorf("%s: %w", f.Name, b.err)
+			problems = append(problems, fmt.Errorf("%s: %w", f.Name, b.err))
+			continue
 		}
-		b.unit.Body = b.out.String()
+		if check {
+			continue
+		}
+		b.unit.Body = strings.Replace(b.out.String(), "entry:\n", "entry:\n"+b.scratchSlots.String(), 1)
 		g.Units = append(g.Units, b.unit)
 	}
-	return g.Module, nil
+	return g.Module, errors.Join(problems...)
 }
 
 type builder struct {
 	*generator
-	unit   Unit
-	locals map[mir.LocalID]hir.Type
-	out    strings.Builder
-	next   int
-	err    error
+	unit         Unit
+	checkOnly    bool
+	scratchSlots strings.Builder
+	locals       map[mir.LocalID]hir.Type
+	out          strings.Builder
+	next         int
+	err          error
 }
 
 func (b *builder) fail(format string, a ...any) {
@@ -117,9 +154,17 @@ func (b *builder) fail(format string, a ...any) {
 		b.err = fmt.Errorf(format, a...)
 	}
 }
-func (b *builder) line(format string, a ...any) { fmt.Fprintf(&b.out, format+"\n", a...) }
+func (b *builder) line(format string, a ...any) {
+	if b.checkOnly {
+		return
+	}
+	fmt.Fprintf(&b.out, format+"\n", a...)
+}
 func (b *builder) temp(format string, a ...any) string {
 	b.next++
+	if b.checkOnly {
+		return "%v"
+	}
 	v := fmt.Sprintf("%%v%d", b.next)
 	b.line("  %s = %s", v, fmt.Sprintf(format, a...))
 	return v
@@ -130,18 +175,20 @@ func (b *builder) typ(t hir.Type) string {
 		return "void"
 	case hir.TypeBool:
 		return "i1"
-	case hir.TypeU8:
+	case hir.TypeU8, hir.TypeI8:
 		return "i8"
+	case hir.TypeI16, hir.TypeU16:
+		return "i16"
 	case hir.TypeI32, hir.TypeU32:
 		return "i32"
-	case hir.TypeI64, hir.TypeUSize:
+	case hir.TypeI64, hir.TypeU64, hir.TypeISize, hir.TypeUSize:
 		return "i64"
 	}
-	if elem, n, ok := hir.FixedArrayParts(t); ok && n <= 4096 && hir.FixedArrayScalarElement(elem) {
+	if elem, n, ok := hir.FixedArrayParts(t); ok && n <= 4096 && (hir.FixedArrayScalarElement(elem) || hir.ReprCArrayField(t) || b.records[elem] != nil) {
 		return fmt.Sprintf("[%d x %s]", n, b.typ(elem))
 	}
-	if b.pairs[t] != nil {
-		return "i64"
+	if r := b.records[t]; r != nil {
+		return r.ir
 	}
 	if lane, n := hir.SIMDShape(t); n != 0 {
 		return fmt.Sprintf("<%d x %s>", n, b.typ(lane))
@@ -153,10 +200,12 @@ func (b *builder) abi(t hir.Type, result bool) string {
 	typ := b.typ(t)
 	ext := ""
 	switch t {
-	case hir.TypeU8, hir.TypeBool:
+	case hir.TypeI8, hir.TypeI16:
+		ext = "signext"
+	case hir.TypeU8, hir.TypeU16, hir.TypeBool:
 		ext = "zeroext"
 	case hir.TypeI32, hir.TypeU32:
-		if b.Target == target.RISCV64LinuxGNU {
+		if b.Target != target.X8664LinuxGNU {
 			ext = "signext"
 		}
 	}
@@ -176,6 +225,14 @@ func (b *builder) value(o mir.Operand) string {
 		return fmt.Sprint(o.I32)
 	case mir.OperandI64:
 		return fmt.Sprint(o.I64)
+	case mir.OperandStorageScalar:
+		if o.Type == hir.TypeI8 || o.Type == hir.TypeI16 || o.Type == hir.TypeISize {
+			return fmt.Sprint(o.I64)
+		}
+		if o.Type == hir.TypeF32 || o.Type == hir.TypeF64 {
+			b.fail("unsupported floating literal")
+		}
+		return fmt.Sprint(o.U64)
 	case mir.OperandU8, mir.OperandU32, mir.OperandUSize:
 		return fmt.Sprint(o.U64)
 	}
@@ -186,18 +243,13 @@ func (b *builder) store(l mir.LocalID, v string) {
 	b.line("  store %s %s, ptr %%s%d", b.typ(b.locals[l]), v, l)
 }
 func (b *builder) function(f *mir.Function) {
-	params := []string{}
-	for i, t := range f.ParameterTypes {
-		params = append(params, fmt.Sprintf("%s %%a%d", b.abi(t, false), i))
-	}
-	b.line("define %s @%s(%s) {", b.abi(f.ResultType, true), b.unit.Symbol, strings.Join(params, ", "))
+	result, params := b.boundary(f, nil)
+	b.line("define %s @%s(%s) {", result, b.unit.Symbol, params)
 	b.line("entry:")
 	for _, l := range slices.Sorted(maps.Keys(b.locals)) {
 		b.line("  %%s%d = alloca %s", l, b.typ(b.locals[l]))
 	}
-	for i, l := range f.Parameters {
-		b.store(l, fmt.Sprintf("%%a%d", i))
-	}
+	b.decodeParams(f)
 	b.line("  br label %%b%d", f.Entry)
 	for _, block := range f.Blocks {
 		b.line("b%d:", block.ID)

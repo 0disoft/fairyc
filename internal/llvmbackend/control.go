@@ -2,7 +2,6 @@ package llvmbackend
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/0disoft/fairyc/internal/cruntime"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -29,29 +28,12 @@ func (b *builder) end(f *mir.Function, t mir.Terminator) {
 			b.fail("unsupported call")
 			return
 		}
-		name, result := b.names[t.Callee], b.abi(callee.ResultType, true)
-		var args, params []string
-		for i, arg := range t.Arguments {
-			typ := b.abi(callee.ParameterTypes[i], false)
-			params = append(params, typ)
-			args = append(args, typ+" "+b.value(arg))
-		}
-		b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(%s)", result, name, strings.Join(params, ", "))
-		call := fmt.Sprintf("call %s @%s(%s)", result, name, strings.Join(args, ", "))
-		if callee.ResultType == hir.TypeVoid {
-			b.line("  %s", call)
-		} else {
-			b.store(t.DestinationLocal, b.temp("%s", call))
-		}
+		b.call(callee, t)
 		b.line("  br label %%b%d", t.Successors[0])
 	case mir.TerminatorGoto:
 		b.line("  br label %%b%d", t.Successors[0])
 	case mir.TerminatorReturn:
-		if f.ResultType == hir.TypeVoid {
-			b.line("  ret void")
-		} else {
-			b.line("  ret %s %s", b.typ(f.ResultType), b.value(t.ReturnValue))
-		}
+		b.ret(f, t)
 	case mir.TerminatorTrap:
 		if len(t.TrapCategories) == 0 {
 			b.fail("missing trap category")
@@ -105,6 +87,24 @@ func (b *builder) branch(t mir.Terminator) {
 		y = b.value(t.SwitchOperands[1])
 	}
 	switch t.SwitchKind {
+	case "checked-shift":
+		width := map[string]int{"i8": 8, "i32": 32, "i64": 64}[typ]
+		fail = b.temp("icmp uge %s %s, %d", typ, y, width)
+		if t.Operator == "<<" {
+			b.line("  br i1 %s, label %%b%d, label %%shift%d", fail, bad, b.next)
+			b.line("shift%d:", b.next)
+			shifted := b.temp("shl %s %s, %s", typ, x, y)
+			reverse := "lshr"
+			if s == "s" {
+				reverse = "ashr"
+			}
+			restored := b.temp("%s %s %s, %s", reverse, typ, shifted, y)
+			overflow := b.temp("icmp ne %s %s, %s", typ, restored, x)
+			b.line("  br i1 %s, label %%overflow%d, label %%b%d", overflow, b.next, ok)
+			b.line("overflow%d:", b.next)
+			b.exit(fmt.Sprint(cruntime.NativeTrapExitBase + 2))
+			return
+		}
 	case "checked-unary":
 		fail = b.temp("icmp eq %s %s, %s", typ, x, minimum)
 	case "checked-arithmetic":

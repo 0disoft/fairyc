@@ -191,7 +191,7 @@ var riscv64LinuxGNUSpec = func() Spec {
 		}
 	}
 	spec.ReprCFeatures = []string{}
-	spec.Evidence = Evidence{EmissionSubset: "rv64gc-lp64d-c11", Emittable: true, Missing: []string{"abi-classification", "complete-runtime", "physical-riscv64-validation"}}
+	spec.Evidence = Evidence{EmissionSubset: "rv64gc-lp64d-c11", Emittable: true, Missing: []string{"complete-runtime", "full-foreign-abi", "physical-riscv64-validation"}}
 	return spec
 }()
 

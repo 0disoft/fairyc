@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/layout"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -159,9 +160,16 @@ func (r *aggregateLayoutResolver) resolveStruct(definition mir.StructType) (layo
 		// This byte is not a source field and does not change the public C ABI.
 		return layout.Type{Kind: layout.KindStruct, Fields: []layout.Field{{Name: "f_0", Type: layout.Type{Kind: layout.KindLanguageScalar, Name: "u8"}}}}, nil
 	}
+	if definition.ReprC {
+		v, err := cabi.RecordType(definition, func(t hir.Type) (layout.Type, error) { return r.resolveStructField(t, true) })
+		if err != nil {
+			return layout.Type{}, CapabilityError{Feature: err.Error()}
+		}
+		return v, nil
+	}
 	fields := make([]layout.Field, 0, len(definition.Fields))
 	for index, field := range definition.Fields {
-		fieldType, err := r.resolveStructField(field.Type, definition.ReprC)
+		fieldType, err := r.resolveStructField(field.Type, false)
 		if definition.Packed && hir.PackableScalar(field.Type) {
 			fieldType, err = layout.Type{Kind: layout.KindLanguageScalar, Name: field.Type.String()}, nil
 		}
@@ -169,9 +177,6 @@ func (r *aggregateLayoutResolver) resolveStruct(definition mir.StructType) (layo
 			return layout.Type{}, CapabilityError{Feature: "struct type " + strconv.Quote(definition.Type.String()) + " field " + strconv.Quote(field.Name) + " of type " + strconv.Quote(field.Type.String()) + ": " + err.Error()}
 		}
 		name := fmt.Sprintf("f_%d", index)
-		if definition.ReprC {
-			name = field.Name
-		}
 		fields = append(fields, layout.Field{Name: name, Type: fieldType})
 	}
 	return layout.Type{Kind: layout.KindStruct, Fields: fields, Alignment: definition.Alignment, Packed: definition.Packed}, nil

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/admission"
+	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/layout"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -87,6 +88,26 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	structTypes, structByType, enumTypes, enumByType, resourceTypes, resourceByType =
 		filterReachableAggregateTypes(functions, program.ForeignFunctions, reachableForeign,
 			structTypes, enumTypes, resourceTypes)
+	// C handles register assignment, but validate each public representation
+	// against the same classifier that drives native function signatures.
+	if len(structTypes) > 0 && (profile.Target == target.X8664LinuxGNU || profile.Target == target.RISCV64LinuxGNU) {
+		engine, err := cabi.New(targetSpec)
+		if err != nil {
+			return nil, err
+		}
+		for _, record := range structTypes {
+			if !record.definition.ReprC {
+				continue
+			}
+			class, err := engine.Classify(record.layoutType)
+			if err != nil {
+				return nil, fmt.Errorf("classify %s: %w", record.definition.Name, err)
+			}
+			if class.SizeBytes != record.layout.SizeBytes || class.AlignmentBytes != record.layout.AlignmentBytes {
+				return nil, fmt.Errorf("C ABI layout mismatch for %s", record.definition.Name)
+			}
+		}
+	}
 	if request.cxx23 {
 		if err := checkCXX23Subset(ctx, functions, program.ForeignFunctions, reachableForeign, structTypes, structByType); err != nil {
 			return nil, err
@@ -290,4 +311,10 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	// retain the analysis-only layout engine through an interior pointer.
 	plan := value.emissionAnalysis
 	return &plan, nil
+}
+
+// CheckApplication runs the actual C admission and layout pass without emitting source.
+func CheckApplication(ctx context.Context, p mir.Program, entry string, profile Profile, storage bool) error {
+	_, err := prepareEmission(ctx, p, profile, emissionRequest{entry: entry, storageTransfers: storage})
+	return err
 }

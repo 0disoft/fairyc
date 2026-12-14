@@ -24,6 +24,7 @@ var commands = [...]usageLine{
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
 	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
 	goOnly(`layout <struct> [--target <id>] [--json]`),
+	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
 	goOnly(`build --target riscv64-none-elf [--release] [--locked]`),
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked]`),
 	goOnly(`emit <--mir|--ir|--asm> [--target <id>] [--release] [--locked]`),
