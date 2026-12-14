@@ -203,3 +203,18 @@ test('reuses standalone v0.39.0 upgrade evidence and detects changed inputs', as
   linux.writeReceipts();
   await assert.rejects(createPlatformRecord(linux.packagePath, linux.smokePath), /baseline differs/u);
 });
+
+test('binds v2 product identity to the installed release', async t => {
+  const { linux } = fixture(t);
+  linux.smoke.release_version = linux.packaging.release_version = 'v2.14.0';
+  linux.smoke.upgrade_baseline = upgradeBaselineEvidence(linux.smoke.platform, 'v0.39.0');
+  linux.writeReceipts();
+  const read = () => createPlatformRecord(linux.packagePath, linux.smokePath);
+  await assert.rejects(read(), /missing installed product/u);
+  const identity = linux.identity.replace('compiler:', 'product: v2.14.0\ncompiler:')
+    .replace('runtime:', 'default console: fairyc-language/22 (SDK 2.2.0)\nruntime:');
+  writeFileSync(linux.identityPath, identity);
+  assert.equal((await read()).version, 'v2.14.0');
+  writeFileSync(linux.identityPath, identity.replace('v2.14.0', 'v2.13.0'));
+  await assert.rejects(read(), /product version differs/u);
+});

@@ -124,7 +124,7 @@ if (packageLocal) {
 }
 const nativeTarget = windows ? 'x86_64-windows-msvc' : 'x86_64-linux-gnu';
 if (installed) {
-  assert.match(command('version', exe, ['--version'], scratch), /^Fairy C Stage 0\ncompiler: .+\n/u);
+  assert.match(command('version', exe, ['--version'], scratch), /^Fairy C Stage 0\nproduct: \S+\ncompiler: .+\n/u);
   const report = command('doctor', exe, ['doctor'], scratch).split('\n');
   assert.equal(report.length, 6, 'doctor line count');
   assert.equal(report[0], `host: ${windows ? 'windows' : 'linux'}/amd64`);

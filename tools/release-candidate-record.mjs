@@ -45,8 +45,15 @@ function readEvidence(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
-function readSDKIdentity(bytes, revision) {
+function readSDKIdentity(bytes, revision, version) {
   const text = bytes.toString('utf8').replaceAll('\r\n', '\n');
+  const current = /^Fairy C Stage 0\nproduct: (\S+)\ncompiler: [^\n]+\nsdk: (\S+) (\S+)\nlanguage: (\S+)\ndefault console: fairyc-language\/22 \(SDK \S+\)\nruntime: (\S+)\nrevision: ([0-9a-f]{40})\nmodified: false\n$/u.exec(text);
+  if (current) {
+    assert.equal(current[1], version, 'installed product version differs');
+    assert.equal(current[6], revision, 'invalid installed compiler identity or revision');
+    return { identity: current[2], version: current[3], language_revision: current[4], runtime_abi: current[5] };
+  }
+  assert.match(version, /^v[01]\./u, "missing installed product and default console");
   const match = /^Fairy C Stage 0\ncompiler: [^\n]+\nsdk: (\S+) (\S+)\nlanguage: (\S+)\nruntime: (\S+)\nrevision: ([0-9a-f]{40})\nmodified: false\n$/u.exec(text);
   assert.ok(match && match[5] === revision, 'invalid installed compiler identity or revision');
   return { identity: match[1], version: match[2], language_revision: match[3], runtime_abi: match[4] };
@@ -101,7 +108,7 @@ async function platformRecord(platform, directory, inputs) {
 
   const identityLog = Buffer.from(inputs.identity, 'utf8');
   return {
-    sdk: readSDKIdentity(identityLog, smoke.revision),
+    sdk: readSDKIdentity(identityLog, smoke.revision, smoke.release_version),
     goVersion: packaging.go_version,
     record: {
       archive: { ...archive, bytes: packaging.archive_bytes },
