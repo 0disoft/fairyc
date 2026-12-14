@@ -45,7 +45,7 @@ func expressionAlwaysTerminates(expression *ast.Expression) bool {
 }
 
 func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.Block, hir.Type, bool) {
-	var captures map[hir.SymbolID]string
+	var captures scopeCaptures
 	result := hir.Block{Span: span(c.module.file.Path, block.Span)}
 	hasReturn := false
 	for index := range block.Statements {
@@ -196,11 +196,8 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 			}
 		case statement.Kind == syntax.KindExprStmt || statement.Kind == syntax.KindDiscard:
 			expression, _ := c.checkExpression(statement.Expression, hir.TypeInvalid)
-			if c.module.file.Module.V2 && statement.Expression != nil && statement.Expression.Kind == syntax.KindCall && (statement.Expression.Cooked == "spawn" || statement.Expression.Cooked == "spawn.join") {
-				if captures == nil {
-					captures = map[hir.SymbolID]string{}
-				}
-				c.checkSpawn(statement.Expression, expression, captures)
+			if c.module.file.Module.V2 && statement.Expression != nil && statement.Expression.Kind == syntax.KindCall && statement.Expression.Parallel != nil {
+				c.checkSpawn(statement.Expression, expression, &captures)
 			}
 			hirStatement.Expression = expression
 		case statement.Kind == syntax.KindBurn:

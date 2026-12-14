@@ -40,20 +40,26 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 		return fmt.Errorf("unsupported backend %q for %s", k, id)
 	}
 	issues := map[string]bool{}
-	if k == Native {
+	allowParallel := Policy(k, id, Parallel).Available()
+	allowAtomic := Policy(k, id, Atomic).Available()
+	if !Policy(k, id, Resources).Available() {
 		for _, r := range p.ResourceTypes {
 			issues["resource "+r.Type.String()] = true
 		}
+	}
+	if !Policy(k, id, Enums).Available() {
 		for _, e := range p.EnumTypes {
 			issues["enum "+e.Name] = true
 		}
+	}
+	if k == Native {
 		for _, s := range p.StructTypes {
 			if !s.ReprC || s.Alignment != 0 || s.Packed {
 				issues[s.Name+": native records require @layout(C)"] = true
 			}
 		}
 	}
-	if k == Interpreter || id == target.RISCV64NoneELF && k == Native {
+	if !Policy(k, id, Foreign).Available() {
 		for _, f := range p.ForeignFunctions {
 			issues["extern "+f.Name] = true
 		}
@@ -69,7 +75,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 				report("closure")
 			}
 		}
-		if mir.HasParallel(f) && k != C {
+		if mir.HasParallel(f) && !allowParallel {
 			report("parallel scope")
 		}
 		for _, b := range f.Blocks {
@@ -91,6 +97,10 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						report("assembly memory operand")
 					}
 				case mir.OperationMemory:
+					if (strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::")) && !allowAtomic {
+						report(o.Operator)
+						continue
+					}
 					if k == Native {
 						if strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::") {
 							continue

@@ -6,6 +6,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/lexer"
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 // NodeID is an arena index. It is stable only for one Tree instance.
@@ -108,6 +109,7 @@ const (
 
 // Node is one compact arena entry. Text and Cooked are populated only when the kind needs them.
 type Node struct {
+	Parallel          *parallel.Position `json:",omitempty"`
 	Kind              Kind
 	Span              diagnostic.Span
 	NameSpan          diagnostic.Span

@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	ParallelMIRVersion  = "fairyc-mir-parallel/1"
+	ParallelMIRVersion  = "fairyc-mir-parallel/2"
 	HardwareMIRVersion  = "fairyc-mir-hardware/1"
 	LayoutMIRVersion    = "fairyc-mir-layout/1"
 	AssemblyMIRVersion  = "fairyc-mir-asm/1"

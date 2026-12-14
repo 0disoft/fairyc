@@ -1,22 +1,24 @@
 package mir
 
 import (
-	"github.com/0disoft/fairyc/internal/hir"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 func IsAtomicJob(op Operation) bool {
-	return op.Kind == OperationMemory && (op.Parallel == "spawn" || op.Parallel == "spawn.join") && strings.HasPrefix(op.Operator, "atomic_local::fetch_add.") && len(op.Operands) == 2 && op.Operands[1].Kind != OperandLocal
+	return op.Kind == OperationMemory && op.Parallel != nil && op.Parallel.Kind == parallel.AtomicAdd && op.Parallel.Capture == parallel.Atomic && strings.HasPrefix(op.Operator, "atomic_local::fetch_add.") && len(op.Operands) == 2 && op.Operands[1].Kind != OperandLocal
 }
 
 func HasParallel(f *Function) bool {
 	for _, b := range f.Blocks {
 		for _, op := range b.Operations {
-			if IsAtomicJob(op) {
+			if op.Parallel != nil {
 				return true
 			}
 		}
-		if b.Terminator.Kind == TerminatorCall && b.Terminator.Operator != "" {
+		if b.Terminator.Parallel != nil || b.Terminator.Kind == TerminatorCall && b.Terminator.Operator != "" {
 			return true
 		}
 	}
@@ -35,16 +37,31 @@ func validParallel(f *Function, functions map[hir.SymbolID]*Function, resources 
 	seen := map[LocalID]bool{}
 	count := 0
 	var next BlockID
+	var scope parallel.ScopeID
+	opened := map[parallel.ScopeID]bool{}
+	register := func(j *parallel.Job, first bool) bool {
+		if j.Position.Scope == 0 || j.Position.Begin != first {
+			return false
+		}
+		if first {
+			if opened[j.Position.Scope] {
+				return false
+			}
+			opened[j.Position.Scope] = true
+			scope = j.Position.Scope
+		}
+		return scope == j.Position.Scope
+	}
 	for _, b := range f.Blocks {
 		// Atomic batches cannot cross a branch or interleave ordinary operations.
 		atomicCount := 0
 		for _, op := range b.Operations {
 			if IsAtomicJob(op) {
 				atomicCount++
-				if count != 0 || atomicCount > 64 {
+				if count != 0 || atomicCount > parallel.MaxJobs || !register(op.Parallel, atomicCount == 1) {
 					return false
 				}
-				if op.Parallel == "spawn.join" {
+				if op.Parallel.Position.Join {
 					atomicCount = 0
 				}
 			} else if atomicCount != 0 {
@@ -58,14 +75,17 @@ func validParallel(f *Function, functions map[hir.SymbolID]*Function, resources 
 		if count > 0 && (b.ID != next || incoming[b.ID] != 1) {
 			return false
 		}
-		if t.Kind != TerminatorCall || t.Operator == "" {
+		if t.Kind == TerminatorCall && t.Operator != "" {
+			return false
+		}
+		if t.Parallel == nil {
 			if count > 0 {
 				return false
 			}
 			continue
 		}
 		worker := functions[t.Callee]
-		if (t.Operator != "spawn" && t.Operator != "spawn.join") || worker == nil || worker.CPU != "" || worker.ClosureTarget || worker.ResultType != hir.TypeVoid || len(worker.ParameterTypes) != 1 || len(t.Arguments) != 1 || t.Arguments[0].Kind != OperandLocal || len(t.Successors) != 1 || count >= 64 {
+		if t.Kind != TerminatorCall || t.Parallel.Kind != parallel.Call || !register(t.Parallel, count == 0) || worker == nil || worker.CPU != "" || worker.ClosureTarget || worker.ResultType != hir.TypeVoid || len(worker.ParameterTypes) != 1 || len(t.Arguments) != 1 || t.Arguments[0].Kind != OperandLocal || len(t.Successors) != 1 || count >= parallel.MaxJobs {
 			return false
 		}
 		typ := worker.ParameterTypes[0]
@@ -76,11 +96,13 @@ func validParallel(f *Function, functions map[hir.SymbolID]*Function, resources 
 		}
 		capture := b.Operations[n-1]
 		if borrow {
+			expected := parallel.View
 			mode := "&"
 			if exclusive {
 				mode = "&mut"
+				expected = parallel.Edit
 			}
-			if !hir.FixedArrayScalarElement(element) || capture.Kind != OperationUnary || capture.Operator != mode || capture.Type != typ || count > 0 && n != 1 {
+			if t.Parallel.Capture != expected || !hir.FixedArrayScalarElement(element) || capture.Kind != OperationUnary || capture.Operator != mode || capture.Type != typ || count > 0 && n != 1 {
 				return false
 			}
 		} else {
@@ -96,7 +118,7 @@ func validParallel(f *Function, functions map[hir.SymbolID]*Function, resources 
 					}
 				}
 			}
-			if !transferable || n < 2 || count > 0 && n != 2 || capture.Kind != OperationMove {
+			if t.Parallel.Capture != parallel.Move || !transferable || n < 2 || count > 0 && n != 2 || capture.Kind != OperationMove {
 				return false
 			}
 			move := capture
@@ -116,7 +138,7 @@ func validParallel(f *Function, functions map[hir.SymbolID]*Function, resources 
 		seen[owner] = exclusive
 		count++
 		next = t.Successors[0]
-		if t.Operator == "spawn.join" {
+		if t.Parallel.Position.Join {
 			clear(seen)
 			count = 0
 		}

@@ -2,10 +2,11 @@ package cbackend
 
 import (
 	"fmt"
+	"strconv"
 
+	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
-	"strconv"
 )
 
 func (e *analysisBuilder) inspectFunction(functionIndex int) error {
@@ -16,7 +17,7 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 	}
 	function := &e.functions[functionIndex]
 	if mir.HasParallel(function) {
-		if e.targetSpec.OperatingSystem != "linux" {
+		if !backend.Policy(backend.C, e.targetSpec.ID, backend.Parallel).Available() {
 			return CapabilityError{Function: function.Name, Feature: "parallel requires Linux C11"}
 		}
 		e.features["parallel"] = struct{}{}

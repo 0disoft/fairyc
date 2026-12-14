@@ -1,9 +1,11 @@
 package languageserver
 
 import (
-	"github.com/0disoft/fairyc/internal/ast"
-	"github.com/0disoft/fairyc/internal/lexer"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/ast"
+	"github.com/0disoft/fairyc/internal/backend"
+	"github.com/0disoft/fairyc/internal/lexer"
 )
 
 type Location struct {
@@ -103,7 +105,17 @@ func (s *server) completion(d *document, offset int) []Completion {
 		} else if local != nil {
 			if local.V2 {
 				for _, word := range []string{"parallel", "spawn", "edit", "view", "move", "export", "use", "try", "catch", "when", "fails", "drop"} {
-					add(word, 14, "language 22 keyword")
+					detail := "language 22 keyword"
+					if word == "parallel" || word == "spawn" {
+						var targets []string
+						for _, id := range backend.Targets() {
+							if backend.Policy(backend.C, id, backend.Parallel).Available() {
+								targets = append(targets, string(id))
+							}
+						}
+						detail += " (scoped C jobs: " + strings.Join(targets, ", ") + ")"
+					}
+					add(word, 14, detail)
 				}
 			}
 			moduleSymbols(local, false, add)

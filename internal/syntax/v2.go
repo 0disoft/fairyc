@@ -6,6 +6,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/lexer"
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 // A v2 file has no module declaration. All nodes refer to the original token
@@ -594,12 +595,12 @@ func (p *parser) parallelV2() NodeID {
 		p.advance()
 		id := p.parseExpression(0, true)
 		n, ok := p.tree.Node(id)
-		if !ok || n.Kind != KindCall || len(jobs) >= 64 {
+		if !ok || n.Kind != KindCall || len(jobs) >= parallel.MaxJobs {
 			p.rejectV2()
 			return NoNode
 		}
 		p.expectStatementTerminator()
-		p.tree.Nodes[id].Cooked = "spawn"
+		p.tree.Nodes[id].Parallel = &parallel.Position{Scope: parallel.ScopeID(start + 1), Begin: len(jobs) == 0}
 		jobs = append(jobs, p.addNode(KindExprStmt, s, []NodeID{id}, "", ""))
 	}
 	if len(jobs) == 0 || !p.at("}") {
@@ -613,7 +614,7 @@ func (p *parser) parallelV2() NodeID {
 	if !ok {
 		return NoNode
 	}
-	p.tree.Nodes[last.Children[0]].Cooked = "spawn.join"
+	p.tree.Nodes[last.Children[0]].Parallel.Join = true
 	body := p.addNode(KindBlock, start, jobs, "", "")
 	return p.addNode(KindExprStmt, start, []NodeID{body}, "", "")
 }

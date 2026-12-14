@@ -571,3 +571,18 @@ Output failure after successful local publication returns 4 without rollback.
 - Both commands return 0 for a completed report, including an empty preview.
   Invalid invocation returns 2. Workspace loading and output failures use the
   existing package and internal error codes.
+
+### Extended assistance in 2.10
+
+- [Capabilities v2](../../spec/cli/capabilities-v2.schema.json) adds a
+  feature matrix and reason codes for each backend. Select it with
+  `--json --features` or `--target <id>`. Both output JSON.
+- [Backend check](../../spec/cli/backend-check-v1.schema.json) uses
+  `--report` to emit JSON after successful workspace lowering. Exit 0 means
+  accepted, 2 means incompatible. Invalid arguments and earlier workspace
+  or source failures retain their ordinary stderr diagnostics and exit codes.
+- [Fix preview v2](../../spec/cli/fix-preview-v2.schema.json) uses
+  `--preview --all`. Each edit includes its diagnostic code and SHA-256
+  of the original file. Check that digest before using any edits. Apply
+  them in the returned descending byte order. The top-level code is empty
+  for zero or multiple diagnostics. Exit 0 includes an empty preview.

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 // Builtin identities share the same interner as constructed compound types.
@@ -569,6 +571,7 @@ type ForLoop struct {
 
 // Expression is one typed HIR expression.
 type Expression struct {
+	Parallel    *parallel.Job `json:",omitempty"`
 	Kind        ExpressionKind
 	Type        Type
 	Span        Span

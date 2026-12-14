@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 // BlockID identifies one function-local basic block.
@@ -325,7 +326,7 @@ type Operation struct {
 	MovePayload      bool
 	TrapCategories   []string
 	FlagClearedFirst bool
-	Parallel         string `json:",omitempty"`
+	Parallel         *parallel.Job `json:",omitempty"`
 	SourceForm       string
 	ExitKind         string
 }
@@ -377,6 +378,7 @@ const (
 
 // Terminator ends one block. Calls never have an unwind successor in Stage 0.
 type Terminator struct {
+	Parallel         *parallel.Job `json:",omitempty"`
 	Kind             TerminatorKind
 	Entity           string
 	Span             hir.Span

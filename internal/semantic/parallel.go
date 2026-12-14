@@ -1,27 +1,34 @@
 package semantic
 
 import (
+	"strings"
+
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/parallel"
 	"github.com/0disoft/fairyc/internal/syntax"
-	"strings"
 )
 
-func (c *typeChecker) checkSpawn(call *ast.Expression, checked *hir.Expression, seen map[hir.SymbolID]string) {
+type scopeCaptures struct {
+	kind   parallel.JobKind
+	owners map[hir.SymbolID]parallel.CaptureMode
+}
+
+func (c *typeChecker) checkSpawn(call *ast.Expression, checked *hir.Expression, scope *scopeCaptures) {
 	reject := func(reason string) { c.analyzer.addUnsupported(c.module.file.Path, call.Span, "parallel: "+reason) }
 	if checked == nil || checked.Type == hir.TypeInvalid {
 		return
 	}
 	if checked.Kind == hir.ExpressionMemory && strings.HasPrefix(checked.Operator, "atomic_local::fetch_add.") && len(checked.Children) == 2 && checked.Children[1].Kind == hir.ExpressionLiteral {
-		if len(seen) > 0 && seen[hir.NoSymbol] != "atomic" {
+		if scope.kind == parallel.Call {
 			reject("atomic jobs require their own scope")
 			return
 		}
-		seen[hir.NoSymbol] = "atomic"
-		checked.Cooked = call.Cooked
+		scope.kind = parallel.AtomicAdd
+		checked.Parallel = &parallel.Job{Position: *call.Parallel, Kind: parallel.AtomicAdd, Capture: parallel.Atomic}
 		return
 	}
-	if seen[hir.NoSymbol] == "atomic" {
+	if scope.kind == parallel.AtomicAdd {
 		reject("atomic jobs require their own scope")
 		return
 	}
@@ -48,13 +55,19 @@ func (c *typeChecker) checkSpawn(call *ast.Expression, checked *hir.Expression, 
 		reject("expected a named view, edit or move capture")
 		return
 	}
+	var capture parallel.CaptureMode
 	switch mode {
 	case "&", "&mut":
+		capture = parallel.View
+		if mode == "&mut" {
+			capture = parallel.Edit
+		}
 		if !hir.FixedArrayScalarElement(sym.typ) {
 			reject("only scalar storage may be borrowed")
 			return
 		}
 	case "move":
+		capture = parallel.Move
 		r := c.analyzer.resourceTypes[sym.typ]
 		if r == nil {
 			reject("move requires an owned resource")
@@ -70,10 +83,14 @@ func (c *typeChecker) checkSpawn(call *ast.Expression, checked *hir.Expression, 
 		reject("use view, edit or explicit move")
 		return
 	}
-	if previous := seen[sym.id]; previous != "" && (previous != "&" || mode != "&") {
+	if previous, ok := scope.owners[sym.id]; ok && (previous != parallel.View || capture != parallel.View) {
 		reject("overlapping exclusive or moved capture " + sym.name)
 		return
 	}
-	seen[sym.id] = mode
-	checked.Cooked = call.Cooked
+	scope.kind = parallel.Call
+	if scope.owners == nil {
+		scope.owners = map[hir.SymbolID]parallel.CaptureMode{}
+	}
+	scope.owners[sym.id] = capture
+	checked.Parallel = &parallel.Job{Position: *call.Parallel, Kind: parallel.Call, Capture: capture}
 }

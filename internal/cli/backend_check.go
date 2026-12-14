@@ -18,9 +18,12 @@ import (
 func checkBackend(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	var k backend.Kind
 	var id target.ID
-	locked := false
+	locked, report := false, false
 	for len(args) > 0 {
 		switch {
+		case args[0] == "--report" && !report:
+			report = true
+			args = args[1:]
 		case args[0] == "--locked" && !locked:
 			locked = true
 			args = args[1:]
@@ -61,6 +64,16 @@ func checkBackend(ctx context.Context, args []string, root string, out, stderr i
 				_, err = interpreter.Prepare(w.program)
 			}
 		}
+	}
+	if report {
+		status, reason, detail, code := "ok", "verified", "", ExitSuccess
+		if err != nil {
+			status, reason, detail, code = "unsupported", "program-incompatible", err.Error(), ExitInvalidInvocation
+		}
+		if json.NewEncoder(out).Encode(map[string]any{"schemaVersion": "fairyc.backend-check/v1", "target": id, "backend": k, "status": status, "reason": reason, "detail": detail, "features": backend.Features(k, id)}) != nil {
+			return outputError(stderr)
+		}
+		return code
 	}
 	if err != nil {
 		return subsetCapabilityError(stderr, string(k), err)

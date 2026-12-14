@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "languages",
+    "defaultLanguage",
+    "sdkByLanguage",
+    "maxParallelJobs",
+    "targets"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "fairyc.capabilities/v2"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "defaultLanguage": {
+      "type": "string"
+    },
+    "sdkByLanguage": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "maxParallelJobs": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "c",
+          "native",
+          "interpreter",
+          "parallelC",
+          "features"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "c": {
+            "type": "boolean"
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "interpreter": {
+            "type": "boolean"
+          },
+          "parallelC": {
+            "type": "boolean"
+          },
+          "features": {
+            "type": "object",
+            "required": [
+              "c",
+              "native",
+              "interpreter"
+            ],
+            "properties": {
+              "c": {
+                "$ref": "#/$defs/features"
+              },
+              "native": {
+                "$ref": "#/$defs/features"
+              },
+              "interpreter": {
+                "$ref": "#/$defs/features"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "support": {
+      "type": "object",
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "supported",
+            "partial",
+            "unsupported"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "object",
+      "required": [
+        "atomic",
+        "enums",
+        "externC",
+        "parallel",
+        "resources",
+        "simd"
+      ],
+      "properties": {
+        "atomic": {
+          "$ref": "#/$defs/support"
+        },
+        "enums": {
+          "$ref": "#/$defs/support"
+        },
+        "externC": {
+          "$ref": "#/$defs/support"
+        },
+        "parallel": {
+          "$ref": "#/$defs/support"
+        },
+        "resources": {
+          "$ref": "#/$defs/support"
+        },
+        "simd": {
+          "$ref": "#/$defs/support"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

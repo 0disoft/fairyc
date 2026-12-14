@@ -2,11 +2,11 @@ package cbackend
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
-	"strconv"
-	"strings"
 )
 
 func (e *emitter) emitTerminator(output *strings.Builder, functionIndex int, blockID mir.BlockID, terminator mir.Terminator) error {
@@ -25,7 +25,7 @@ func (e *emitter) emitTerminator(output *strings.Builder, functionIndex int, blo
 		if err != nil {
 			return fmt.Errorf("call in %s: %w", function.Name, err)
 		}
-		if terminator.Operator != "" {
+		if terminator.Parallel != nil {
 			return e.enqueue(output, functionIndex, blockID, terminator, target)
 		}
 		calleeResult, calleeParameters, foreign, found := e.analysis.callSignature(terminator.Callee)

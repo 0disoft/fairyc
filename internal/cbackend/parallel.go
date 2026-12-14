@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/parallel"
 )
 
 const parallelSupport = `
@@ -41,7 +42,7 @@ func (e *emitter) parallelAdapters(out *strings.Builder, index int) (string, err
 	if !mir.HasParallel(&e.analysis.functions[index]) {
 		return "", nil
 	}
-	locals.WriteString("    fy_job fy_tasks[64]; unsigned fy_count = 0;\n")
+	fmt.Fprintf(&locals, "    fy_job fy_tasks[%d]; unsigned fy_count = 0;\n", parallel.MaxJobs)
 	for _, block := range e.analysis.functions[index].Blocks {
 		for _, op := range block.Operations {
 			if !mir.IsAtomicJob(op) {
@@ -59,7 +60,7 @@ func (e *emitter) parallelAdapters(out *strings.Builder, index int) (string, err
 			fmt.Fprintf(out, "static inline void fy_atomic_task_%d_%d(void *p) { (void)__atomic_fetch_add((%s *)p, %s, __ATOMIC_%s); }\n", index, op.DestinationLocal, typ, value, strings.ToUpper(order))
 		}
 		t := block.Terminator
-		if t.Kind != mir.TerminatorCall || t.Operator == "" {
+		if t.Kind != mir.TerminatorCall || t.Parallel == nil {
 			continue
 		}
 		callee, ok := e.analysis.bySymbol[t.Callee]
@@ -81,7 +82,7 @@ func (e *emitter) enqueue(out *strings.Builder, index int, id mir.BlockID, t mir
 		return err
 	}
 	fmt.Fprintf(out, "    fy_arg_%d = %s;\n    fy_tasks[fy_count++] = (fy_job){fy_task_%d_%d, &fy_arg_%d};\n", id, value, index, id, id)
-	if t.Operator == "spawn.join" {
+	if t.Parallel.Position.Join {
 		out.WriteString("    fy_join(fy_tasks, fy_count); fy_count = 0;\n")
 	}
 	fmt.Fprintf(out, "    goto fy_b_%d;\n", next)

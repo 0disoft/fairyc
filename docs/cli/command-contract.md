@@ -2,6 +2,11 @@
 
 ## Language 22 assistance
 
+The [2.10 compiler contracts](../language/0020-compiler-contracts.md) add
+`capabilities --json --features`, `capabilities --target <id> [--json]`,
+`check --backend <c|native|interpreter> [--target <id>] [--locked] --report`
+and `fix --preview --all`. Existing v1 forms keep their schemas.
+
 `fairyc capabilities --json` reports compiler support independently of installed
 tools. `fairyc fix --preview` checks a single insertion in a workspace overlay
 and never publishes edits. See [output contracts](output-and-exit-codes.md#language-22-assistance)

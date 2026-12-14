@@ -6,6 +6,7 @@ import (
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/lexer"
+	"github.com/0disoft/fairyc/internal/repair"
 	"github.com/0disoft/fairyc/internal/source"
 )
 
@@ -20,19 +21,11 @@ func singleSyntaxRepair(path, relative string, diagnostics []diagnostic.Diagnost
 		return nil
 	}
 	diag := diagnostics[0]
-	switch diag.Token {
-	case ";", ",", ")", "]", "}", ">":
-	default:
+	replacement, ok := repair.Punctuation(diag)
+	if !ok {
 		return nil
 	}
-	switch {
-	case diag.Code == "E0007" && diag.Repair == diagnostic.RepairInsert && diag.Span.StartByte == diag.Span.EndByte:
-		return &syntaxRepair{path, relative, diag, diag.Token}
-	case diag.Code == "E0008" && diag.Repair == diagnostic.RepairSkip && diag.Span.EndByte-diag.Span.StartByte == len(diag.Token):
-		return &syntaxRepair{path, relative, diag, ""}
-	default:
-		return nil
-	}
+	return &syntaxRepair{path, relative, diag, replacement}
 }
 
 // Removing punctuation can join neighboring lexemes or change which comments
@@ -127,6 +120,12 @@ func (s *server) codeActions(d *document, start, end int, requested codeActionCo
 	if !confirmed {
 		return empty, nil
 	}
+	editRange := r
+	if fix.replacement != "" {
+		span.StartByte = repair.InsertionOffset(d.Text, span.StartByte)
+		span.EndByte = span.StartByte
+		editRange = textRange(d.Text, span.StartByte, span.EndByte)
+	}
 	text := make([]byte, 0, size)
 	text = append(text, d.Text[:span.StartByte]...)
 	text = append(text, fix.replacement...)
@@ -159,7 +158,7 @@ func (s *server) codeActions(d *document, start, end int, requested codeActionCo
 	}
 	action.Edit.DocumentChanges = []documentEdit{{
 		TextDocument: editableDocumentID{URI: d.URI, Version: new(d.Version)},
-		Edits:        []textEdit{{Range: r, NewText: fix.replacement}},
+		Edits:        []textEdit{{Range: editRange, NewText: fix.replacement}},
 	}}
 	return []codeAction{action}, nil
 }

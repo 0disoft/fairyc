@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "support": {
+      "type": "object",
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "supported",
+            "partial",
+            "unsupported"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "features": {
+      "type": "object",
+      "required": [
+        "atomic",
+        "enums",
+        "externC",
+        "parallel",
+        "resources",
+        "simd"
+      ],
+      "properties": {
+        "atomic": {
+          "$ref": "#/$defs/support"
+        },
+        "enums": {
+          "$ref": "#/$defs/support"
+        },
+        "externC": {
+          "$ref": "#/$defs/support"
+        },
+        "parallel": {
+          "$ref": "#/$defs/support"
+        },
+        "resources": {
+          "$ref": "#/$defs/support"
+        },
+        "simd": {
+          "$ref": "#/$defs/support"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "target",
+    "backend",
+    "status",
+    "reason",
+    "detail",
+    "features"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "fairyc.backend-check/v1"
+    },
+    "target": {
+      "type": "string"
+    },
+    "backend": {
+      "enum": [
+        "c",
+        "native",
+        "interpreter"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "unsupported"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "verified",
+        "program-incompatible"
+      ]
+    },
+    "detail": {
+      "type": "string"
+    },
+    "features": {
+      "$ref": "#/$defs/features"
+    }
+  },
+  "additionalProperties": false
+}

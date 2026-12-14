@@ -49,7 +49,7 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 			failures = appendVerificationErrors(failures, VerificationError{Code: "V1403", Entity: entity, Detail: "Region capability is only an internal call argument"})
 		}
 	}
-	if operation.Parallel != "" && !IsAtomicJob(operation) {
+	if operation.Parallel != nil && !IsAtomicJob(operation) {
 		failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid parallel operation"})
 	}
 	if operation.SourceForm != "" {

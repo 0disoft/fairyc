@@ -8,6 +8,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/lexer"
+	"github.com/0disoft/fairyc/internal/parallel"
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
@@ -264,6 +265,7 @@ type Literal struct {
 
 // Expression is a structural AST expression used before name resolution and typing.
 type Expression struct {
+	Parallel      *parallel.Position  `json:",omitempty"`
 	Assembly      *Assembly           `json:",omitempty"`
 	ClosureValue  *ClosureValue       `json:"-"`
 	Closure       *Closure            `json:",omitempty"`
@@ -811,10 +813,11 @@ func lowerExpression(tree *syntax.Tree, id syntax.NodeID) *Expression {
 
 func lowerExpressionNode(tree *syntax.Tree, node syntax.Node) *Expression {
 	expression := &Expression{
-		Kind:   node.Kind,
-		Span:   node.Span,
-		Text:   node.Text,
-		Cooked: node.Cooked,
+		Parallel: node.Parallel,
+		Kind:     node.Kind,
+		Span:     node.Span,
+		Text:     node.Text,
+		Cooked:   node.Cooked,
 	}
 	if node.Kind == syntax.KindClosure {
 		return lowerClosure(tree, node)
