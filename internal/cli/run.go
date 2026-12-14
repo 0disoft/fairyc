@@ -182,6 +182,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		}
 		return runLayout(args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "emit" && len(args) > 1 && args[1] == "c" {
+		return rejectRemovedStableEmit(stderr)
+	}
 	if args[0] == "emit" || args[0] == "inspect" || args[0] == "build" && (slices.Contains(args, "--backend") || slices.Contains(args, "--cpu") || slices.Contains(args, string(target.RISCV64NoneELF))) {
 		return runCodegen(ctx, args, sourceRoot, stdout, stderr)
 	}
@@ -230,9 +233,6 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 			return writeHelp(stdout, stderr)
 		}
 		return runStableTest(ctx, args[1:], sourceRoot, stdin, stdout, stderr)
-	}
-	if args[0] == "emit" {
-		return rejectRemovedStableEmit(stderr)
 	}
 	if args[0] != "experimental" {
 		return invocationError(stderr, fmt.Sprintf("unknown command %q", args[0]))

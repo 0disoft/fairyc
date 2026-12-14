@@ -54,7 +54,9 @@ func checkLinuxNew(t *testing.T, artifact cdriver.NativeArtifact, backend []byte
 	args := []string{"new", "hello-fairy", "--uid", "example.hello-fairy"}
 	out, err := run(parent, args, 0)
 	reference := t.TempDir()
-	code, refOut, refErr := runForTest(args, reference)
+	// The self-hosted candidate generates language 21. Select the same
+	// scaffold explicitly now that the Go CLI defaults to language 22.
+	code, refOut, refErr := runForTest(append(args, "--template", "v1"), reference)
 	if code != 0 || out != refOut || err != refErr {
 		t.Fatalf("new reference: (%q,%q) vs (%d,%q,%q)", out, err, code, refOut, refErr)
 	}
