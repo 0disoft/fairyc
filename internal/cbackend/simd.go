@@ -4,13 +4,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
 // The same fixed-width C representation crosses internal function boundaries on
 // every backend. Only local temporaries depend on the target instruction set.
-const simdPreamble = `
+var simdPreamble = func() string {
+	var out strings.Builder
+	out.WriteString(`
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #define FY_SIMD_SSE2 1
@@ -20,9 +23,12 @@ const simdPreamble = `
 #if defined(__AVX2__)
 #include <immintrin.h>
 #endif
-typedef struct { uint8_t bytes[16]; } fy_simd128;
-typedef struct { uint8_t bytes[32]; } fy_simd256;
-`
+`)
+	for _, bits := range hardware.Widths() {
+		fmt.Fprintf(&out, "typedef struct { uint8_t bytes[%d]; } fy_simd%d;\n", bits/8, bits)
+	}
+	return out.String()
+}()
 
 func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	width := hir.SIMDBytes(op.OwnerType)
@@ -34,7 +40,7 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		if strings.HasSuffix(op.Operator, "_unaligned") {
 			fmt.Fprintf(out, "    if (!%s) abort();\n", a)
 		} else {
-			fmt.Fprintf(out, "    if (!%s || ((uintptr_t)%s & %du)) abort();\n", a, a, width-1)
+			fmt.Fprintf(out, "    if (!%s || ((uintptr_t)%s & %du)) abort();\n", a, a, hir.SIMDAlignment(op.OwnerType)-1)
 		}
 		if op.Type == hir.TypeVoid {
 			fmt.Fprintf(out, "    memcpy(%s, &%s, %d);\n", a, b, width)
@@ -94,7 +100,7 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		emit := func(prefix, typ string, bytes int) {
 			fmt.Fprintf(out, "        for(unsigned i=0;i<%d;i+=%d){ volatile %s v=%s_%s_%s(%s_loadu_%s(a+i),%s_loadu_%s(b+i)); %s_storeu_%s(a+i,v); }\n", count, bytes*count/width, typ, prefix, op.Operator[6:], suffix, prefix, suffix, prefix, suffix, prefix, suffix)
 		}
-		if width == 32 {
+		if width >= 32 {
 			out.WriteString("#if defined(__AVX2__)\n")
 			emit("_mm256", strings.Replace(reg, "128", "256", 1), 32)
 			out.WriteString("#elif FY_SIMD_SSE2\n")
@@ -155,7 +161,7 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		return fmt.Errorf("unsupported SIMD operation %s", op.Operator)
 	}
 	// Let the target-specific compiler vectorize the full lane loop.
-	if width == 32 {
+	if width >= 32 {
 		native = ""
 	}
 	if native != "" {

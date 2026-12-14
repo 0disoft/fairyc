@@ -8,14 +8,14 @@ import (
 )
 
 // A vector payload is immutable after construction, including across value copies.
-type simdLanes [32]uint64
+type simdLanes []uint64
 
 func (*simdLanes) runtimeValuePayload() {}
 
 func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 	lane, n := hir.SIMDShape(op.OwnerType)
 	var args [3]runtimeValue
-	var vectors [3]*simdLanes
+	var vectors [3]simdLanes
 	var types [3]hir.Type
 	for i, arg := range op.Operands {
 		v, err := evaluate(locals, arg)
@@ -27,8 +27,11 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		}
 		args[i], types[i] = v, v.typ
 		if hir.IsSIMD(v.typ) {
-			vectors[i], _ = v.payload.(*simdLanes)
-			if v.kind != valueSIMD || vectors[i] == nil {
+			lanes, _ := v.payload.(*simdLanes)
+			if lanes != nil {
+				vectors[i] = *lanes
+			}
+			if v.kind != valueSIMD || len(vectors[i]) != n {
 				return capabilityError("invalid vector operand")
 			}
 		}
@@ -66,14 +69,8 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		locals[op.DestinationLocal] = v
 		return nil
 	}
-	var result simdLanes
-	mask := uint64(math.MaxUint32)
-	if lane == hir.TypeF64 {
-		mask = math.MaxUint64
-	}
-	if lane == hir.TypeU8 {
-		mask = 255
-	}
+	result := make(simdLanes, n)
+	mask := ^uint64(0) >> (64 - hir.SIMDMaskBits(op.OwnerType))
 	for i := 0; i < n; i++ {
 		var x uint64
 		if hir.IsFloatScalar(lane) && a != nil && b != nil {

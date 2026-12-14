@@ -11,6 +11,9 @@ See [generic hardware programming](0018-generic-hardware.md) for the language 22
 
 ## Vectors
 
+See [the 2.15 hardware model](0023-hardware-model.md) for the extended
+512-bit lane table, feature queries and specialization rules.
+
 | Element | 128 bits | 256 bits |
 | --- | --- | --- |
 | u8 | vec[16, u8] | vec[32, u8] |

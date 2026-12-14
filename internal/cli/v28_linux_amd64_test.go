@@ -158,7 +158,7 @@ int main(void){
  fy_scale_f32(x,1031,2.5f);
  for (int i=0;i<1031;i++) if(x[i]!=i*2.5f)return 1;
  if(x[1031]!=1031)return 2;
- return fy_cpu_feature()?7:0;
+ return fy_cpu_has_rvv()?7:0;
 }
 `)
 	exe := filepath.Join(root, "probe")

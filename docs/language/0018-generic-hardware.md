@@ -43,7 +43,7 @@ mask := simd.greater(c, b)
 assert(simd.reduce_add(simd.select(mask, c, b)) == 64.0)
 ```
 
-The supported shapes are in the [lane table](0013-hardware.md). The two
+The supported shapes are in the [lane table](0023-hardware-model.md). The two
 operands of +, - or * must have the same vector type. Integer lanes wrap.
 Floating operations round at each lane operation with no implicit fused
 multiply-add. Ordered equal and greater comparisons produce all-one or

@@ -3,6 +3,7 @@ package mir
 import (
 	"context"
 	"github.com/0disoft/fairyc/internal/admission"
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 )
 
@@ -121,7 +122,7 @@ func VerifyWithCapabilitiesContext(ctx context.Context, program Program, capabil
 		if f := &program.Functions[index]; HasParallel(f) && !validParallel(f, functions, program.ResourceTypes) {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: f.Name, Detail: "invalid parallel capture or missing join"})
 		}
-		if f := &program.Functions[index]; f.CPU != "" && (f.CPU != "avx2" && f.CPU != "rvv" || f.InlineBody != "" || f.ClosureTarget) {
+		if f := &program.Functions[index]; f.CPU != "" && (!hardware.Specializable(f.CPU) || f.InlineBody != "" || f.ClosureTarget) {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: f.Name, Detail: "invalid CPU specialization"})
 		}
 		failures = appendVerificationErrors(failures, verifyInlineFunction(&program.Functions[index], functions)...)

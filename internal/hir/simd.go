@@ -1,56 +1,41 @@
 package hir
 
-var (
-	TypeF32x4 = builtin("f32x4")
-	TypeF32x8 = builtin("f32x8")
-	TypeF64x2 = builtin("f64x2")
-	TypeF64x4 = builtin("f64x4")
-	TypeU8x32 = builtin("u8x32")
-	TypeI32x8 = builtin("i32x8")
-	TypeU32x8 = builtin("u32x8")
-	TypeU8x16 = builtin("u8x16")
-	TypeI32x4 = builtin("i32x4")
-	TypeU32x4 = builtin("u32x4")
-)
+import "github.com/0disoft/fairyc/internal/hardware"
+
+var vectorShapes = func() map[Type]hardware.Shape {
+	m := map[Type]hardware.Shape{}
+	hardware.EachFixed(func(s hardware.Shape) { m[builtin(s.Name())] = s })
+	return m
+}()
 
 func SIMDShape(vector Type) (Type, int) {
-	switch vector {
-	case TypeF32x4:
-		return TypeF32, 4
-	case TypeF32x8:
-		return TypeF32, 8
-	case TypeF64x2:
-		return TypeF64, 2
-	case TypeF64x4:
-		return TypeF64, 4
-	case TypeU8x32:
-		return TypeU8, 32
-	case TypeI32x8:
-		return TypeI32, 8
-	case TypeU32x8:
-		return TypeU32, 8
-	case TypeU8x16:
-		return TypeU8, 16
-	case TypeI32x4:
-		return TypeI32, 4
-	case TypeU32x4:
-		return TypeU32, 4
+	s, ok := vectorShapes[vector]
+	if !ok {
+		return TypeInvalid, 0
 	}
-	return TypeInvalid, 0
+	return builtinTypesByName[s.Element], s.Lanes
+}
+func SIMDMaskBits(t Type) int  { return vectorShapes[t].MaskBits() }
+func SIMDAlignment(t Type) int { return vectorShapes[t].Alignment() }
+func SIMDBytes(t Type) int     { return vectorShapes[t].Bits() / 8 }
+func IsSIMD(t Type) bool       { _, ok := vectorShapes[t]; return ok }
+func SIMDType(name string, v2 bool) (Type, bool) {
+	t, ok := builtinTypesByName[name]
+	if s, valid := vectorShapes[t]; ok && valid && (v2 || s.Legacy()) {
+		return t, true
+	}
+	return TypeInvalid, false
 }
 
-func SIMDBytes(t Type) int {
-	lane, n := SIMDShape(t)
-	if lane == TypeU8 {
-		return n
+// DefaultSIMD applies the original untyped integer splat rule.
+func DefaultSIMD(lane Type) Type {
+	for t, s := range vectorShapes {
+		if s.Legacy() && builtinTypesByName[s.Element] == lane {
+			return t
+		}
 	}
-	if lane == TypeF64 {
-		return 8 * n
-	}
-	return 4 * n
+	return TypeInvalid
 }
-
-func IsSIMD(t Type) bool { _, n := SIMDShape(t); return n != 0 }
 
 // SIMD signatures describe the canonical MIR opcode after overload resolution.
 func simdSignature(name string, v Type) ([]Type, Type, bool) {

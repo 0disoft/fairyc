@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"slices"
 )
@@ -14,8 +15,8 @@ func (c *typeChecker) checkFunction() hir.Function {
 			continue
 		}
 		if attribute.Name == "cpu" && c.module.file.Module.V2 {
-			if cpu != "" || c.function.Unsafe || c.function.Owner != "" || c.function.Public || c.function.Name == "main" || len(c.function.Attributes) != 1 || len(c.function.TypeParameters) != 0 || len(attribute.Arguments) != 1 || (attribute.Arguments[0].Raw != "avx2" && attribute.Arguments[0].Raw != "rvv") {
-				c.analyzer.addUnsupported(c.module.file.Path, attribute.Span, "@cpu requires one private, non-generic avx2 or rvv implementation")
+			if cpu != "" || c.function.Unsafe || c.function.Owner != "" || c.function.Public || c.function.Name == "main" || len(c.function.Attributes) != 1 || len(c.function.TypeParameters) != 0 || len(attribute.Arguments) != 1 || !hardware.Specializable(attribute.Arguments[0].Raw) {
+				c.analyzer.addUnsupported(c.module.file.Path, attribute.Span, "@cpu requires one private, non-generic implementation with a supported CPU feature")
 			}
 			if len(attribute.Arguments) == 1 {
 				cpu = attribute.Arguments[0].Raw

@@ -3,6 +3,7 @@ package llvmbackend
 import (
 	"fmt"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
@@ -77,17 +78,22 @@ func (b *builder) guardMemory(bad string) {
 
 func (b *builder) memory(o mir.Operation, a [3]string) {
 	x, y, n := a[0], a[1], a[2]
-	switch o.Operator {
-	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+	if f, ok := hardware.Query(o.Operator); ok {
+		spec, _ := target.Lookup(b.Target)
 		v := "false"
-		if b.Target == target.X8664LinuxGNU && o.Operator == "cpu::has.sse2" {
-			v = "true"
-		}
-		if b.Target == target.X8664LinuxGNU && o.Operator == "cpu::has.avx2" || b.Target == target.RISCV64LinuxGNU && o.Operator == "cpu::has.rvv" {
-			b.unit.Declarations["fy_cpu_feature"] = "declare i32 @fy_cpu_feature()"
-			v = b.temp("icmp ne i32 %s, 0", b.temp("call i32 @fy_cpu_feature()"))
+		if spec.Architecture == f.Arch {
+			if f.Name == "sse2" || f.Name == "neon" {
+				v = "true"
+			} else {
+				symbol := "fy_cpu_has_" + f.Name
+				b.unit.Declarations[symbol] = "declare i32 @" + symbol + "()"
+				v = b.temp("icmp ne i32 %s, 0", b.temp("call i32 @%s()", symbol))
+			}
 		}
 		b.store(o.DestinationLocal, v)
+		return
+	}
+	switch o.Operator {
 	case "simd::scale_f32":
 		b.unit.Declarations["fy_scale_f32"] = "declare void @fy_scale_f32(ptr, i64, float)"
 		b.line("  call void @fy_scale_f32(ptr %s, i64 %s, float %s)", x, y, n)

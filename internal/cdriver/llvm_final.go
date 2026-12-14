@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/buildidentity"
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/target"
@@ -53,7 +54,7 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 	}
 	h := sha256.New()
 	enc := json.NewEncoder(h)
-	if enc.Encode([]any{"llvm-final-v1", workspace, id, opt.Release, compiler, tools, canonicalRuntimeEnvironment(os.Environ())}) != nil {
+	if enc.Encode([]any{"llvm-final-v1", hardware.Revision, workspace, id, opt.Release, compiler, tools, canonicalRuntimeEnvironment(os.Environ())}) != nil {
 		return nil, empty, "identity"
 	}
 	if p := opt.Project; p != nil {

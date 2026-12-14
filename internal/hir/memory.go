@@ -1,10 +1,13 @@
 package hir
 
+import "github.com/0disoft/fairyc/internal/hardware"
+
 // MemorySignature uses TypeInvalid for a raw integer pointer of either permission.
 func MemorySignature(name string) (params []Type, result Type, safe bool) {
-	switch name {
-	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+	if _, ok := hardware.Query(name); ok {
 		return []Type{}, TypeBool, true
+	}
+	switch name {
 	case "simd::scale_f32":
 		return []Type{RawPointer(TypeF32, true), TypeUSize, TypeF32}, TypeVoid, false
 	case "cpu::cache_line":

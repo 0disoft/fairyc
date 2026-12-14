@@ -78,7 +78,20 @@ func (g *generator) plan(f *mir.Function) (signature, error) {
 		recordBoundary = recordBoundary || g.records[t] != nil
 	}
 	s := signature{args: make([]transport, len(f.ParameterTypes))}
-	if g.internalType(f.ResultType) {
+	// A baseline caller and a specialized callee can disagree on vector
+	// registers. Pass wide private values by address on both sides.
+	wide := false
+	if hir.SIMDBytes(f.ResultType) > 16 {
+		s.result = transport{typ: "void", parts: []string{"ptr"}, indirect: true}
+		wide = true
+	}
+	for i, t := range f.ParameterTypes {
+		if hir.SIMDBytes(t) > 16 {
+			s.args[i] = transport{parts: []string{"ptr"}, indirect: true}
+			wide = true
+		}
+	}
+	if wide || g.internalType(f.ResultType) {
 		return s, nil
 	}
 	for _, t := range f.ParameterTypes {
@@ -222,7 +235,11 @@ func (b *builder) decodeParams(f *mir.Function) {
 		a := b.plans[f.Symbol].args[i]
 		v := fmt.Sprintf("%%a%d", i)
 		if a.indirect {
-			v = b.temp("load %s, ptr %s", b.typ(t), v)
+			if hir.IsSIMD(t) {
+				v = b.temp("load %s, ptr %s, align 8", b.typ(t), v)
+			} else {
+				v = b.temp("load %s, ptr %s", b.typ(t), v)
+			}
 		} else if a.typ != "" {
 			if len(a.parts) > 1 {
 				value := "poison"

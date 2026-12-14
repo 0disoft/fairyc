@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
@@ -68,7 +69,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 		f := &p.Functions[i]
 		report := func(detail string) { issues[f.Name+": "+detail] = true }
 		if k == Native {
-			if f.CPU != "" && (id == target.RISCV64NoneELF || f.CPU != "avx2" && f.CPU != "rvv") {
+			if f.CPU != "" && (id == target.RISCV64NoneELF || !hardware.Specializable(f.CPU)) {
 				report("CPU specialization " + f.CPU)
 			}
 			if f.ClosureTarget {
@@ -109,11 +110,13 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						if strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::") {
 							continue
 						}
-						switch o.Operator {
-						case "simd::scale_f32", "cpu::has.avx2", "cpu::has.rvv", "cpu::has.neon", "cpu::has.sse2":
+						if _, query := hardware.Query(o.Operator); query || o.Operator == "simd::scale_f32" {
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}
+							continue
+						}
+						switch o.Operator {
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
 						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 							if id == target.RISCV64NoneELF {

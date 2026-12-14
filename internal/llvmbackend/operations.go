@@ -160,7 +160,7 @@ func (b *builder) operation(o mir.Operation) {
 		vec, elem := b.typ(o.OwnerType), b.typ(lane)
 		switch o.Operator {
 		case "simd::load", "simd::store", "simd::load_unaligned", "simd::store_unaligned":
-			align := hir.SIMDBytes(o.OwnerType)
+			align := hir.SIMDAlignment(o.OwnerType)
 			if strings.HasSuffix(o.Operator, "_unaligned") {
 				align = 1
 			}
@@ -180,7 +180,7 @@ func (b *builder) operation(o mir.Operation) {
 				v = b.temp("%s %s %s, %s", op, elem, v, b.temp("extractelement %s %s, i32 %d", vec, x, i))
 			}
 		case "simd::equal", "simd::greater", "simd::select":
-			bits := fmt.Sprintf("<%d x i%d>", n, 8*hir.SIMDBytes(o.OwnerType)/n)
+			bits := fmt.Sprintf("<%d x i%d>", n, hir.SIMDMaskBits(o.OwnerType))
 			if o.Operator == "simd::select" {
 				z := a[2]
 				if bits != vec {

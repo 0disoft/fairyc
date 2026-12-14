@@ -210,7 +210,12 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	}
 	probe, scale := false, false
 	for _, unit := range m.Units {
-		probe = probe || unit.Declarations["fy_cpu_feature"] != ""
+		for symbol := range unit.Declarations {
+			if strings.HasPrefix(symbol, "fy_cpu_has_") {
+				probe = true
+				break
+			}
+		}
 		scale = scale || unit.Declarations["fy_scale_f32"] != ""
 	}
 	addC := func(name, base string, data []byte, args []string) {

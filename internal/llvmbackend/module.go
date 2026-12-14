@@ -14,6 +14,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cabi"
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
@@ -153,12 +154,12 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		f := &mir.Function{Symbol: e.Symbol, Name: e.Name, ParameterTypes: e.ParameterTypes, ResultType: e.ResultType}
 		checkType := builder{generator: &g}
 		for _, t := range e.ParameterTypes {
-			if g.internalType(t) {
+			if g.internalType(t) || hir.IsSIMD(t) {
 				return Module{}, fmt.Errorf("private type %s in extern %s", t, e.LinkName)
 			}
 			checkType.typ(t)
 		}
-		if g.internalType(e.ResultType) {
+		if g.internalType(e.ResultType) || hir.IsSIMD(e.ResultType) {
 			return Module{}, fmt.Errorf("private return type in extern %s", e.LinkName)
 		}
 		checkType.typ(e.ResultType)
@@ -353,11 +354,11 @@ func (b *builder) function(f *mir.Function) {
 		result, params = "void", "ptr %owner"
 	}
 	attr := ""
-	if f.CPU == "avx2" && b.Target == target.X8664LinuxGNU {
-		attr = ` noinline "target-features"="+avx2"`
-	}
-	if f.CPU == "rvv" && b.Target == target.RISCV64LinuxGNU {
-		attr = ` noinline "target-features"="+v"`
+	if feature, ok := hardware.Lookup(f.CPU); ok {
+		spec, _ := target.Lookup(b.Target)
+		if feature.Arch == spec.Architecture {
+			attr = fmt.Sprintf(` noinline "target-features"="%s"`, feature.LLVM)
+		}
 	}
 	b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)
 	b.line("entry:")

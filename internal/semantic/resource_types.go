@@ -497,6 +497,9 @@ func (a *analyzer) canonicalNamedType(module *moduleScope, reference ast.TypeRef
 	if len(reference.Arguments) != 0 {
 		return hir.TypeInvalid, false
 	}
+	if t, ok := hir.SIMDType(reference.Path, module.file.Module.V2); ok {
+		return t, true
+	}
 	switch reference.Path {
 	case "void":
 		return hir.TypeVoid, true
@@ -508,10 +511,6 @@ func (a *analyzer) canonicalNamedType(module *moduleScope, reference ast.TypeRef
 		return hir.TypeI32, true
 	case "i64":
 		return hir.TypeI64, true
-	case "u8x32", "i32x8", "u32x8", "f32x4", "f32x8", "f64x2", "f64x4":
-		return hir.ParseType(reference.Path), module.file.Module.V2
-	case "u8x16", "i32x4", "u32x4":
-		return hir.ParseType(reference.Path), true
 	case "u32":
 		return hir.TypeU32, true
 	case "usize":

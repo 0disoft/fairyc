@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
@@ -156,7 +157,7 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 	for i, id := range params {
 		params[i] = local(id)
 	}
-	put([]any{"llvm-unit-v3", f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
+	put([]any{"llvm-unit-v3", hardware.Revision, f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
 	for _, r := range f.Resources {
 		put([]any{local(mir.LocalID(r.Symbol)), r.Type, r.Parameter})
 	}

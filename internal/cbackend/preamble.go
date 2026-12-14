@@ -78,6 +78,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		output.WriteString(simdPreamble)
 	}
 	if _, ok := e.analysis.features["cpu-hardware"]; ok {
+		output.WriteString("#include <unistd.h>\n")
 		output.WriteString(cpuSupport)
 	}
 	if _, ok := e.analysis.features["cpu-scale"]; ok {

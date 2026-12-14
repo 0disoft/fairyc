@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/0disoft/fairyc/internal/backend"
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/parallel"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/source"
@@ -45,6 +46,19 @@ func capabilities(args []string, out, stderr io.Writer) int {
 				features[k] = backend.Features(k, t)
 			}
 			row["features"] = features
+			if spec, ok := target.Lookup(t); ok && spec.OperatingSystem == "linux" {
+				queries, special := []string{}, []string{}
+				for _, f := range hardware.Features() {
+					if f.Arch != spec.Architecture {
+						continue
+					}
+					queries = append(queries, f.Name)
+					if hardware.Specializable(f.Name) {
+						special = append(special, f.Name)
+					}
+				}
+				row["hardware"] = map[string]any{"vectorWidths": hardware.Widths(), "cpuQueries": queries, "specializations": special}
+			}
 		}
 		targets = append(targets, row)
 	}

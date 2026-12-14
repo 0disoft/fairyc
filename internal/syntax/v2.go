@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/diagnostic"
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/lexer"
 	"github.com/0disoft/fairyc/internal/parallel"
 )
@@ -293,9 +294,7 @@ func (p *parser) typeV2(start int) NodeID {
 		lane := p.parseName()
 		p.expect("]")
 		name := lane + "x" + width
-		switch name {
-		case "i32x4", "u32x4", "u8x16", "u8x32", "i32x8", "u32x8", "f32x4", "f32x8", "f64x2", "f64x4":
-		default:
+		if _, ok := hardware.Fixed(name); !ok {
 			p.rejectV2()
 		}
 		return p.namedV2(start, name)

@@ -63,6 +63,16 @@
           "parallelC": {
             "type": "boolean"
           },
+          "hardware": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["vectorWidths", "cpuQueries", "specializations"],
+            "properties": {
+              "vectorWidths": {"type": "array", "uniqueItems": true, "items": {"enum": [128, 256, 512]}},
+              "cpuQueries": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+              "specializations": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+            }
+          },
           "features": {
             "type": "object",
             "required": [

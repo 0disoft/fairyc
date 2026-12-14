@@ -4,14 +4,19 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
 func emitCPUAttribute(out *strings.Builder, feature string) {
-	switch feature {
-	case "avx2":
-		out.WriteString("\n#if defined(__x86_64__)\n__attribute__((target(\"avx2\"),noinline))\n#endif\n")
-	case "rvv":
+	f, ok := hardware.Lookup(feature)
+	if !ok || !hardware.Specializable(feature) {
+		return
+	}
+	switch f.Arch {
+	case "x86_64":
+		fmt.Fprintf(out, "\n#if defined(__x86_64__)\n__attribute__((target(\"%s\"),noinline))\n#endif\n", f.Name)
+	case "riscv64":
 		out.WriteString("\n#if defined(__riscv) && __GNUC__ >= 15\n__attribute__((target(\"arch=+v\"),noinline))\n#endif\n")
 	}
 }
@@ -19,9 +24,11 @@ func emitCPUAttribute(out *strings.Builder, feature string) {
 func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error {
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
 	a, b, c := args[0], args[1], args[2]
+	if f, ok := hardware.Query(op.Operator); ok {
+		fmt.Fprintf(out, "    %s = FY_HAS_%s;\n", dst, strings.ToUpper(f.Name))
+		return nil
+	}
 	switch op.Operator {
-	case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
-		fmt.Fprintf(out, "    %s = FY_HAS_%s;\n", dst, strings.ToUpper(strings.TrimPrefix(op.Operator, "cpu::has.")))
 	case "simd::scale_f32":
 		fmt.Fprintf(out, "    fy_scale_f32(%s,%s,%s);\n", a, b, c)
 	case "cpu::cache_line":
@@ -69,27 +76,43 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 	return nil
 }
 
-const cpuSupport = `
-#include <unistd.h>
-#if defined(__x86_64__)
-#define FY_HAS_AVX2 (!!__builtin_cpu_supports("avx2"))
-#define FY_HAS_SSE2 1
-#else
-#define FY_HAS_AVX2 0
-#define FY_HAS_SSE2 0
-#endif
-#if defined(__aarch64__)
-#define FY_HAS_NEON 1
-#else
-#define FY_HAS_NEON 0
-#endif
-#if defined(__riscv) && __GNUC__ >= 15
+var cpuSupport = func() string {
+	var out strings.Builder
+	out.WriteString(`
+#if defined(__linux__) && (defined(__aarch64__) || defined(__riscv))
 #include <sys/auxv.h>
-#define FY_HAS_RVV ((getauxval(AT_HWCAP) & (1UL << ('V'-'A'))) != 0)
-#else
-#define FY_HAS_RVV 0
 #endif
-`
+#if defined(__linux__) && defined(__aarch64__)
+#include <asm/hwcap.h>
+#endif
+`)
+	for _, f := range hardware.Features() {
+		guard, expr := "0", "0"
+		switch f.Name {
+		case "sse2":
+			guard, expr = "defined(__x86_64__)", "1"
+		case "neon":
+			guard, expr = "defined(__aarch64__)", "1"
+		case "sve":
+			guard, expr = "defined(__aarch64__) && defined(HWCAP_SVE)", "(getauxval(AT_HWCAP) & HWCAP_SVE) != 0"
+		case "sve2":
+			guard, expr = "defined(__aarch64__) && defined(HWCAP2_SVE2)", "(getauxval(AT_HWCAP2) & HWCAP2_SVE2) != 0"
+		case "rvv":
+			guard, expr = "defined(__linux__) && defined(__riscv) && __GNUC__ >= 15", "(getauxval(AT_HWCAP) & (1UL << ('V'-'A'))) != 0"
+		default:
+			if f.Arch == "x86_64" {
+				guard = "defined(__x86_64__)"
+				expr = fmt.Sprintf("!!__builtin_cpu_supports(%q)", f.Name)
+			}
+		}
+		if f.Requires != "" {
+			expr = "FY_HAS_" + strings.ToUpper(f.Requires) + " && (" + expr + ")"
+		}
+		name := "FY_HAS_" + strings.ToUpper(f.Name)
+		fmt.Fprintf(&out, "#if %s\n#define %s (%s)\n#else\n#define %s 0\n#endif\n", guard, name, expr, name)
+	}
+	return out.String()
+}()
 
 const sumSupport = `
 #if defined(__x86_64__)
@@ -158,11 +181,12 @@ static inline uintptr_t fy_thread_sum(const uint8_t *p, uintptr_t n) {
 // NativeHardwareSupport supplies the same dispatch and baseline fallback to
 // standalone LLVM links as to C emission.
 func NativeHardwareSupport(scale bool) string {
-	source := "#include <stdint.h>\n#include <stdlib.h>\n" + cpuSupport + `
-int fy_cpu_feature(void) { return FY_HAS_AVX2 || FY_HAS_RVV; }
-`
+	source := cpuSupport
+	for _, f := range hardware.Features() {
+		source += fmt.Sprintf("int fy_cpu_has_%s(void) { return FY_HAS_%s; }\n", f.Name, strings.ToUpper(f.Name))
+	}
 	if scale {
-		source += scaleSupport
+		source += "#include <stdint.h>\n#include <stdlib.h>\n" + scaleSupport
 	}
 	return source
 }

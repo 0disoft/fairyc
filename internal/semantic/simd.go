@@ -25,17 +25,8 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	}
 	switch name[:i] {
 	case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned", "simd::splat":
-		switch name[i+1:] {
-		case "u8x32", "i32x8", "u32x8", "f32x4", "f32x8", "f64x2", "f64x4":
-			if m.file.Module.V2 {
-				return name[:i], hir.ParseType(name[i+1:])
-			}
-		case "u8x16":
-			return name[:i], hir.TypeU8x16
-		case "i32x4":
-			return name[:i], hir.TypeI32x4
-		case "u32x4":
-			return name[:i], hir.TypeU32x4
+		if t, ok := hir.SIMDType(name[i+1:], m.file.Module.V2); ok {
+			return name[:i], t
 		}
 	}
 	return "", hir.TypeInvalid
@@ -51,16 +42,7 @@ func (c *typeChecker) checkSIMD(e *ast.Expression, result *hir.Expression, name 
 		result.Children = appendExpression(result.Children, first)
 		v = t
 		if name == "simd::splat" {
-			switch t {
-			case hir.TypeU8:
-				v = hir.TypeU8x16
-			case hir.TypeI32:
-				v = hir.TypeI32x4
-			case hir.TypeU32:
-				v = hir.TypeU32x4
-			default:
-				v = hir.TypeInvalid
-			}
+			v = hir.DefaultSIMD(t)
 		}
 		if !hir.IsSIMD(v) {
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, name+" has no matching vector type")

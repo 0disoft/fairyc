@@ -3,6 +3,7 @@ package interpreter
 import (
 	"math/bits"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
@@ -12,9 +13,11 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 		return capabilityErrorKind("raw-address", "%s requires a native backend", op.Operator)
 	}
 	if hir.HardwareOp(op.Operator) {
-		switch op.Operator {
-		case "cpu::has.avx2", "cpu::has.rvv", "cpu::has.sse2", "cpu::has.neon":
+		if _, ok := hardware.Query(op.Operator); ok {
 			locals[op.DestinationLocal] = boolRuntimeValue(false)
+			return nil
+		}
+		switch op.Operator {
 		case "cpu::cache_line":
 			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, 0)
 		case "cpu::aligned":
