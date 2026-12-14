@@ -20,6 +20,9 @@ func semanticInsertions(module *ast.Module, text []byte, diag semantic.Diagnosti
 	at := diag.Primary.StartByte
 	if diag.Code == "E1006" {
 		if elem, mut, ok := hir.BorrowElement(diag.ExpectedType); ok && !mut && elem == diag.ActualType {
+			if module.V2 {
+				return []semanticInsertion{{at, "view ", "Pass a shared reference"}}
+			}
 			return []semanticInsertion{{at, "ref ", "Pass a shared reference"}}
 		}
 		return nil
@@ -63,7 +66,14 @@ func semanticInsertions(module *ast.Module, text []byte, diag semantic.Diagnosti
 						if len(bytes.TrimSpace(indent)) == 0 {
 							sep = "\n" + string(indent)
 						}
-						fixes = append(fixes, semanticInsertion{pos, closer.Name + "(" + diag.DependentName + ");" + sep, "Close " + diag.DependentName + " before " + diag.ResourceName})
+						call := closer.Name + "(" + diag.DependentName + ");"
+						if module.V2 {
+							call = closer.Name + "(move " + diag.DependentName + ")"
+							if sep == " " {
+								sep = "\n"
+							}
+						}
+						fixes = append(fixes, semanticInsertion{pos, call + sep, "Close " + diag.DependentName + " before " + diag.ResourceName})
 						if len(fixes) >= 4 {
 							return fixes
 						}

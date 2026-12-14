@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "code", "edits"],
+  "properties": {
+    "schemaVersion": {"const": "fairyc.fix-preview/v1"},
+    "code": {"type": "string"},
+    "edits": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["location", "insert"],
+        "properties": {
+          "insert": {"enum": [";", ",", ")", "]", "}", ">", "view ", "ref "]},
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "startByte", "endByte"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "startByte": {"type": "integer", "minimum": 0},
+              "endByte": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    }
+  }
+}

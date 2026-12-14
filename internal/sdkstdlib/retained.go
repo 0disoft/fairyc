@@ -9,10 +9,11 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 )
 
-//go:embed sources/std/*.fy sources/optional/std/*.fy retained
+//go:embed sources/std/*.fy sources/optional/std/*.fy namefirst/std/*.fy retained
 var bundles embed.FS
 
 // Version is the default bundled standard-library SDK version.
+const NameFirstVersion = "2.1.0"
 const Version = "2.0.0"
 const PreviousVersion = "1.0.0"
 
@@ -61,6 +62,7 @@ type sdkBundle struct {
 
 var bundledSDKs = [...]sdkBundle{
 	{Version, "sources"},
+	{NameFirstVersion, "sources"},
 	{PreviousVersion, contractSourceDirectory},
 	{ContractBaselineVersion, contractSourceDirectory},
 	{CandidateVersion, contractSourceDirectory},
@@ -87,6 +89,9 @@ func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 			return bundles.ReadFile(bundle.directory + "/optional/" + relative)
 		}
 	}
+	if bundle.version == NameFirstVersion && (relative == "std/process.fy" || relative == "std/io.fy") {
+		return bundles.ReadFile("namefirst/" + relative)
+	}
 	return bundles.ReadFile(bundle.directory + "/" + relative)
 }
 
@@ -94,6 +99,14 @@ func (bundle sdkBundle) sourceFiles(modules OptionalModules) ([]packagecontent.F
 	files, err := readSourceFiles(bundles, bundle.directory)
 	if err != nil {
 		return nil, err
+	}
+	if bundle.version == NameFirstVersion {
+		for i := range files {
+			files[i].Bytes, err = bundle.readSource(files[i].Path)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	for _, source := range optionalSources {
 		if modules&source.module == 0 {

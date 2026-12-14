@@ -1,9 +1,10 @@
-# Fairy C 2.8 development surface
+# Fairy C 2.9 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
-This opt-in generation uses the existing typed HIR, resource flow, MIR verifier and C11
-backend. The default console template, bundled SDK sources and standalone candidate
-remain on language 21. Do not point the candidate at a language 22 project.
+The Go CLI defaults to language 22 for console projects. Use `--template v1`
+for language 21. The standalone candidate still requires language 21.
+See [scoped jobs and SDK selection](0019-parallel.md). Use `[0 repeat 4096]`
+to initialize a fixed array with a repeated value.
 
 See [generic hardware programming](0018-generic-hardware.md) for cross-module dimensions, floating vectors and local atomic storage.
 See [hardware parallelism](0013-hardware.md) for vectors, CPU dispatch and atomic operations.
@@ -15,7 +16,7 @@ See [native generation](0014-native.md) for LLVM builds, code inspection and RV6
 Run with an Ubuntu AMD64 development build of the Go CLI.
 
 ```sh
-fairyc new hello --uid example.hello --template v2
+fairyc new hello --uid example.hello
 cd hello
 fairyc prepare --all
 fairyc check --locked
@@ -71,8 +72,8 @@ fairyc test --native --locked
 The check returns 1 when edits are ready. It makes no workspace changes.
 The converter accepts standalone language 21 projects using src/ and optional
 tests/ without package dependencies. It rejects unsupported conversions, including
-foreign declarations, generic functions, for loops, propagation and cases needing
-new move markers. It compares parsed structures, checks the staged workspace
+generic functions, for loops, propagation and cases needing
+new move markers. It converts simple C declarations, casts and repeated arrays. It compares parsed structures, verified function signatures and effects across both workspaces
 and lists its tests before publishing. It does not run the program.
 The write command saves originals in `.fairyc-v1-backup/` and regenerates
 the source lock. Keep this directory until the converted project is verified.

@@ -581,3 +581,39 @@ func (p *parser) hardwareCall(args []NodeID) []NodeID {
 	p.tree.Nodes[args[0]] = callee
 	return args[:end]
 }
+
+// Parallel bodies contain only direct calls. Nothing can return, release a
+// capture or branch away between collecting the first job and joining it.
+func (p *parser) parallelV2() NodeID {
+	start := p.currentFullIndex()
+	p.advance()
+	p.expect("{")
+	var jobs []NodeID
+	for p.at("spawn") && !p.budget.Exhausted() {
+		s := p.currentFullIndex()
+		p.advance()
+		id := p.parseExpression(0, true)
+		n, ok := p.tree.Node(id)
+		if !ok || n.Kind != KindCall || len(jobs) >= 64 {
+			p.rejectV2()
+			return NoNode
+		}
+		p.expectStatementTerminator()
+		p.tree.Nodes[id].Cooked = "spawn"
+		jobs = append(jobs, p.addNode(KindExprStmt, s, []NodeID{id}, "", ""))
+	}
+	if len(jobs) == 0 || !p.at("}") {
+		p.rejectV2()
+		p.synchronize("}")
+		p.match("}")
+		return NoNode
+	}
+	p.advance()
+	last, ok := p.tree.Node(jobs[len(jobs)-1])
+	if !ok {
+		return NoNode
+	}
+	p.tree.Nodes[last.Children[0]].Cooked = "spawn.join"
+	body := p.addNode(KindBlock, start, jobs, "", "")
+	return p.addNode(KindExprStmt, start, []NodeID{body}, "", "")
+}

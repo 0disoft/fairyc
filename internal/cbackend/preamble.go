@@ -86,6 +86,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 	if _, ok := e.analysis.features["cpu-sum"]; ok {
 		output.WriteString(sumSupport)
 	}
+	if _, ok := e.analysis.features["parallel"]; ok {
+		output.WriteString(parallelSupport)
+	}
 	if _, ok := e.analysis.features["cpu-thread"]; ok {
 		output.WriteString(threadSupport)
 	}

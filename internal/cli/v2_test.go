@@ -41,7 +41,7 @@ func TestV2Workflow(t *testing.T) {
 
 func TestV2Migrate(t *testing.T) {
 	parent := t.TempDir()
-	if code, _, err := runForTest([]string{"new", "demo", "--uid", "example.demo"}, parent); code != 0 {
+	if code, _, err := runForTest([]string{"new", "demo", "--uid", "example.demo", "--template", "v1"}, parent); code != 0 {
 		t.Fatal(err)
 	}
 	root := filepath.Join(parent, "demo")

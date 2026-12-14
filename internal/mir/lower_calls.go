@@ -81,6 +81,9 @@ func (l *functionLowerer) lowerCall(expression *hir.Expression) (Operand, error)
 		Callee: expression.Symbol, Arguments: argumentValues, DestinationLocal: destination,
 		ForeignABI: expression.ForeignABI,
 	}
+	if expression.Cooked == "spawn" || expression.Cooked == "spawn.join" {
+		terminator.Operator = expression.Cooked
+	}
 	if expression.UnsafeScope != nil {
 		terminator.UnsafeScope = *expression.UnsafeScope
 		terminator.Entity = sourceEntity("call", expression.Span)

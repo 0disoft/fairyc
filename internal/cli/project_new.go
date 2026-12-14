@@ -59,6 +59,12 @@ func parseNewSpec(arguments []string) (projectscaffold.Spec, error) {
 	if !seen["--uid"] {
 		return invalid()
 	}
+	switch spec.Template {
+	case "", "console":
+		spec.Template = "v2"
+	case "v1":
+		spec.Template = "console"
+	}
 	if err := projectscaffold.Validate(spec); err != nil {
 		return projectscaffold.Spec{}, fmt.Errorf(`command "new": %w`, err)
 	}

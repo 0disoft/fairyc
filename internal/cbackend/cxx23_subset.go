@@ -104,6 +104,9 @@ func cxx23ForeignCallIssue(function mir.ForeignFunction, recordTags map[string]b
 }
 
 func checkCXX23FunctionBody(ctx context.Context, fn mir.Function, foreign map[hir.SymbolID]string, supportedType func(hir.Type) bool) error {
+	if mir.HasParallel(&fn) {
+		return fmt.Errorf("parallel requires Linux C11")
+	}
 	var unsetType hir.Type
 	// MIR verification checks each call's source and unsafe scope. Consume only
 	// the provenance entries belonging to calls admitted by this subset.

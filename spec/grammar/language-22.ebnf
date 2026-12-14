@@ -1,4 +1,4 @@
-(* Fairy C 2.8 development surface. Stage 0 supplies the lexical productions,
+(* Fairy C 2.9 development surface. Stage 0 supplies the lexical productions,
    precedence table and unchanged statement and expression forms. See
    docs/language/0010-name-first.md for boundaries and semantic restrictions. *)
 source = use_decl* (item | foreign_block | assertion)+ EOF ;
@@ -52,3 +52,8 @@ atomic_call = "atomic" "." ("new" "(" expression ")"
             | ("store" | "exchange" | "fetch_add" | "fetch_sub" | "fetch_and" | "fetch_or" | "fetch_xor")
               "(" expression "," expression "," memory_order ")"
             | "compare_exchange" "(" expression "," expression "," expression "," memory_order "," memory_order ")") ;
+repeat_array = "[" expression "repeat" const_expression "]" ;
+parallel = "parallel" "{" job job* "}" ;
+job = "spawn" path "(" ("view" | "edit" | "move") IDENT ")" END
+    | "spawn" "atomic" "." "fetch_add" "(" "edit" IDENT "," decimal_integer "," memory_order ")" END ;
+(* 1..64 jobs, with atomic additions in a separate scope. *)

@@ -29,6 +29,11 @@ func prepareProgram(program mir.Program) (*PreparedProgram, error) {
 	if failures := mir.Verify(program); len(failures) != 0 {
 		return nil, fmt.Errorf("verify MIR before interpretation: %v", failures)
 	}
+	for i := range program.Functions {
+		if mir.HasParallel(&program.Functions[i]) {
+			return nil, capabilityError("parallel requires the Linux C backend")
+		}
+	}
 	prepared := &PreparedProgram{
 		byName:        make(map[string]*mir.Function, len(program.Functions)),
 		bySymbol:      make(map[hir.SymbolID]*mir.Function, len(program.Functions)),

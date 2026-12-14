@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -14,6 +15,7 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/semantic"
+	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -295,6 +297,9 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 		}
 		line, column := primary.index.position(value.Primary.StartByte)
 		report := value.SourceReport()
+		if report.Code == "E1101" && len(workspace.Packages) > 0 && workspace.Packages[0].Manifest.Package.Language == source.LanguageV2 {
+			report.Message = strings.Replace(report.Message, "borrow with ref", "borrow with view", 1)
+		}
 		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayText(primary.display), line, column, report.Code, report.Message, report.Span.StartByte, report.Span.EndByte); err != nil {
 			return err
 		}

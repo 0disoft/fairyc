@@ -12,6 +12,9 @@ func (l *functionLowerer) lowerMemory(e *hir.Expression) (Operand, error) {
 		return Operand{}, fmt.Errorf("invalid memory intrinsic")
 	}
 	op := Operation{Kind: OperationMemory, OwnerType: e.TargetType, Operator: e.Operator, Symbol: hir.NoSymbol, Span: e.Span, DestinationLocal: NoLocal, Type: result}
+	if e.Cooked == "spawn" || e.Cooked == "spawn.join" {
+		op.Parallel = e.Cooked
+	}
 	for i := range e.Children {
 		child := &e.Children[i]
 		arg, err := l.lowerExpression(child)

@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	ParallelMIRVersion  = "fairyc-mir-parallel/1"
 	HardwareMIRVersion  = "fairyc-mir-hardware/1"
 	LayoutMIRVersion    = "fairyc-mir-layout/1"
 	AssemblyMIRVersion  = "fairyc-mir-asm/1"
@@ -43,6 +44,11 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	for i := range program.Functions {
+		if mir.HasParallel(&program.Functions[i]) {
+			return ParallelMIRVersion
+		}
+	}
 	for _, f := range program.Functions {
 		if f.CPU != "" || hir.SIMDBytes(f.ResultType) == 32 {
 			return HardwareMIRVersion

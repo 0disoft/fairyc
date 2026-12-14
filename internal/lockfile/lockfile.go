@@ -275,7 +275,7 @@ func validate(document Document, historical bool) error {
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||
 				record.PackageUID != sdkstdlib.PackageUID || !projectmanifest.ValidExactVersion(record.Version) ||
 				record.SDKIdentity != sdkstdlib.SDKIdentity || record.RuntimeABI != sdkstdlib.RuntimeABI ||
-				(!historical && record.Version != sdkstdlib.Version) || len(record.Features) != 0 ||
+				(!historical && record.Version != sdkstdlib.Version && !(document.Language == source.LanguageV2 && record.Version == sdkstdlib.NameFirstVersion)) || len(record.Features) != 0 ||
 				record.SourceIdentity != sdkstdlib.SourceIdentity(record.SDKIdentity, record.RuntimeABI, digest) {
 				return fmt.Errorf("lock package %q has contradictory SDK source origin", record.ID)
 			}

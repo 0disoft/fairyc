@@ -155,7 +155,7 @@ answer_is_77() {
 
 func readmeBytes(spec Spec) []byte {
 	if spec.Template == "v2" {
-		return []byte("# " + spec.Name + "\n\nFairy C 2.0 development project. Run `fairyc prepare --all`, `fairyc check --locked`, `fairyc test --native --locked` and `fairyc run --locked`.\n")
+		return []byte("# " + spec.Name + "\n\nFairy C language 22 project.\n\n```fairyc\n" + mainV2 + "```\n\nRun `fairyc prepare --all`, `fairyc check --locked`, `fairyc test --native --locked` and `fairyc run --locked`.\n")
 	}
 	return []byte(fmt.Sprintf(`# %s
 

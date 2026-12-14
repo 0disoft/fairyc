@@ -557,3 +557,17 @@ listing and `spec/cli/stable-test-report-v1.schema.json` for semantic or native 
 line or `fairyc.package-report/v1` described in ADR 0554/command-contract.md.
 It suppresses helper/build success chatter and emits no success payload on failure.
 Output failure after successful local publication returns 4 without rollback.
+
+## Language 22 assistance
+
+- [Capabilities](../../spec/cli/capabilities-v1.schema.json) lists static
+  target/backend combinations. Use `doctor` for host readiness.
+- [Fix preview](../../spec/cli/fix-preview-v1.schema.json) reports zero or one
+  edit at a workspace-relative UTF-8 byte offset. Candidates cover missing
+  punctuation (E0007) and a shared borrow (E1006). Only a successful second
+  check produces an edit. An empty array can also mean ambiguous diagnostics.
+  Use `check --json` for complete errors and related locations, and
+  `explain E1101` to review a move manually.
+- Both commands return 0 for a completed report, including an empty preview.
+  Invalid invocation returns 2. Workspace loading and output failures use the
+  existing package and internal error codes.

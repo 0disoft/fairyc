@@ -15,6 +15,8 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0016-native-ffi.md`
   - `docs/language/0017-incremental-native.md`
   - `docs/language/0018-generic-hardware.md`
+  - `docs/language/0019-parallel.md`
+  - `spec/cli/capabilities-v1.schema.json`, `spec/cli/fix-preview-v1.schema.json`
   - `internal/backend/`, `internal/llvmbackend/`, `internal/cdriver/llvm.go`
   - `spec/cli/layout-v1.schema.json`
   - `spec/cli/rv-doctor-v1.schema.json`

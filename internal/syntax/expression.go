@@ -40,7 +40,7 @@ func (p *parser) parseExpression(minBindingPower int, allowRecord bool) NodeID {
 	left := p.parsePrefix(allowRecord)
 	comparisonSeen := false
 	for p.current().Kind != lexer.EOF && !p.budget.Exhausted() {
-		if p.v2 != nil && (p.newline() || p.at("catch")) {
+		if p.v2 != nil && (p.newline() || p.at("catch") || p.at("repeat")) {
 			return left
 		}
 		start := p.nodeStart(left)
@@ -436,7 +436,7 @@ func (p *parser) parseArray() NodeID {
 	if !p.at("]") {
 		form = "list"
 		children = append(children, p.parseExpression(0, true))
-		if p.match(";") {
+		if p.v2 != nil && p.match("repeat") || p.v2 == nil && p.match(";") {
 			form = "repeat"
 			children = append(children, p.parseConstExpression())
 		} else {

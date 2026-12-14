@@ -37,6 +37,13 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 	case mir.OperationAssembly:
 		return emitAssembly(output, operation)
 	case mir.OperationMemory:
+		if mir.IsAtomicJob(operation) {
+			fmt.Fprintf(output, "    fy_tasks[fy_count++] = (fy_job){fy_atomic_task_%d_%d, &fy_l_%d};\n", functionIndex, operation.DestinationLocal, operation.Operands[0].Local)
+			if operation.Parallel == "spawn.join" {
+				output.WriteString("    fy_join(fy_tasks, fy_count); fy_count = 0;\n")
+			}
+			return nil
+		}
 		return e.emitMemory(output, operation)
 	case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress:
 		return e.emitPointerAddress(output, operation)

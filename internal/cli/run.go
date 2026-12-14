@@ -59,6 +59,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if len(args) == 0 {
 		return invocationError(stderr, "a command is required")
 	}
+	if args[0] == "capabilities" || args[0] == "fix" {
+		return runAssistance(ctx, args, sourceRoot, stdout, stderr)
+	}
 	if args[0] == "--version" {
 		if len(args) != 1 {
 			return invocationError(stderr, "--version does not accept arguments")

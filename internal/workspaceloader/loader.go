@@ -297,6 +297,9 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 	}
 	var pin *sdkstdlib.Pin
 	sdkVersion := sdkstdlib.Version
+	if !vectorCandidate && packages[pathIndexes["."]].Manifest.Package.Language == source.LanguageV2 {
+		sdkVersion = sdkstdlib.NameFirstVersion
+	}
 	if readPin != nil {
 		pin, err = readPin()
 		if err != nil {

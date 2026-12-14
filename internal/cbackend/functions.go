@@ -15,6 +15,10 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 	if err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}
+	parallel, err := e.parallelAdapters(output, functionIndex)
+	if err != nil {
+		return err
+	}
 	debug := e.analysis.profile.DebugSources
 	if debug != nil {
 		directive := debug.directive(function.Span)
@@ -30,6 +34,7 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}
 	output.WriteString(") {\n")
+	output.WriteString(parallel)
 	if debug != nil {
 		output.WriteString(generatedLine)
 	}

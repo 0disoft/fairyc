@@ -325,6 +325,7 @@ type Operation struct {
 	MovePayload      bool
 	TrapCategories   []string
 	FlagClearedFirst bool
+	Parallel         string `json:",omitempty"`
 	SourceForm       string
 	ExitKind         string
 }

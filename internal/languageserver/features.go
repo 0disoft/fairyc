@@ -44,7 +44,8 @@ func (s *server) completion(d *document, offset int) []Completion {
 		start--
 	}
 	prefix := string(d.Text[start:offset])
-	if start > 0 && d.Text[start-1] == '.' {
+	dot := start > 0 && d.Text[start-1] == '.'
+	if dot && d.View == nil {
 		return s.memberCompletion(d, start-1, prefix)
 	}
 	symbols := completionCandidates{}
@@ -70,9 +71,13 @@ func (s *server) completion(d *document, offset int) []Completion {
 		if local == nil && d.LastClean != nil {
 			local, localKey = d.LastClean.completionLocal(d.Path)
 		}
-		if start >= 2 && string(d.Text[start-2:start]) == "::" {
+		if dot || start >= 2 && string(d.Text[start-2:start]) == "::" {
 			// Qualified completion requires an exact source import alias.
 			aliasEnd := start - 2
+			if dot {
+				aliasEnd++
+			}
+			qualified := false
 			aliasStart := aliasEnd
 			for aliasStart > 0 && identifierByte(d.Text[aliasStart-1]) {
 				aliasStart--
@@ -81,7 +86,8 @@ func (s *server) completion(d *document, offset int) []Completion {
 			symbols = completionCandidates{}
 			if local != nil {
 				for _, imported := range local.Imports {
-					if imported.Alias == alias {
+					if imported.Alias == alias && (!dot || local.V2) {
+						qualified = true
 						provider, exact := view.imports[sourceKey{localKey.Package, imported.Path}]
 						if exact {
 							for _, module := range view.importedCompletionModules(sourceKey{provider, imported.Path}) {
@@ -91,7 +97,15 @@ func (s *server) completion(d *document, offset int) []Completion {
 					}
 				}
 			}
+			if dot && !qualified {
+				return s.memberCompletion(d, start-1, prefix)
+			}
 		} else if local != nil {
+			if local.V2 {
+				for _, word := range []string{"parallel", "spawn", "edit", "view", "move", "export", "use", "try", "catch", "when", "fails", "drop"} {
+					add(word, 14, "language 22 keyword")
+				}
+			}
 			moduleSymbols(local, false, add)
 			for _, imported := range local.Imports {
 				add(imported.Alias, 9, "module")

@@ -104,3 +104,11 @@ func TestV2EntryStatus(t *testing.T) {
 		t.Fatal("non-entry function changed")
 	}
 }
+
+func TestV29MigrateForeignAndRepeat(t *testing.T) {
+	input := []byte("module main;\n@ffi_borrow(value)\nunsafe extern C fn i32 do_work(ptr mut i32 value);\nfn i32 main() {\n var i32[4] values = [0;4];\n return values[0];\n}\n")
+	got, err := MigrateV2(source.NewFile("main.fy", input))
+	if err != nil || !bytes.Contains(got, []byte("@ffi_borrow(value)\nextern C do_work(value: *i32) -> i32")) || !bytes.Contains(got, []byte("[0 repeat 4]")) {
+		t.Fatal(string(got), err)
+	}
+}

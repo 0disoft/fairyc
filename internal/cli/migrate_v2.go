@@ -9,13 +9,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -32,6 +35,14 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 		return packageFailure(stderr, err)
 	}
 	defer os.RemoveAll(temp)
+	original, err := workspaceloader.LoadContext(ctx, path)
+	if err != nil {
+		return pipelineFailure(stderr, err)
+	}
+	before, code := migrationFunctions(original, stderr)
+	if code != ExitSuccess {
+		return code
+	}
 	edits, tests, err := stageV2(root, temp)
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -40,8 +51,14 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if code := checkLoadedWorkspace(staged, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr); code != ExitSuccess {
+	after, code := migrationFunctions(staged, stderr)
+	if code != ExitSuccess {
 		return code
+	}
+	if !slices.EqualFunc(before, after, func(a, b mir.Function) bool {
+		return a.Name == b.Name && a.ResultType == b.ResultType && slices.Equal(a.ParameterTypes, b.ParameterTypes) && slices.Equal(a.Effects, b.Effects)
+	}) {
+		return packageFailure(stderr, fmt.Errorf("migration changed verified function signatures or effects"))
 	}
 	if tests {
 		if code := runStableTest(ctx, []string{"--list"}, temp, strings.NewReader(""), io.Discard, stderr); code != ExitSuccess {
@@ -195,4 +212,19 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 		return fmt.Errorf("originals retained in %s: %w", backup, err)
 	}
 	return nil
+}
+
+func migrationFunctions(w workspaceloader.Workspace, stderr io.Writer) ([]mir.Function, int) {
+	p, err := workspacecompiler.Prepare(w)
+	if err != nil {
+		return nil, packageFailure(stderr, err)
+	}
+	r, err := p.Check()
+	if err != nil {
+		return nil, pipelineFailure(stderr, err)
+	}
+	if !r.Verified {
+		return nil, checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
+	}
+	return r.MIR.Functions, ExitSuccess
 }

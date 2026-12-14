@@ -1,5 +1,12 @@
 # Command Contract
 
+## Language 22 assistance
+
+`fairyc capabilities --json` reports compiler support independently of installed
+tools. `fairyc fix --preview` checks a single insertion in a workspace overlay
+and never publishes edits. See [output contracts](output-and-exit-codes.md#language-22-assistance)
+and [scoped jobs](../language/0019-parallel.md).
+
 ## Workspace diagnosis
 
 `fairyc doctor --workspace [--json]` inspects the current source graph, SDK,
@@ -300,31 +307,17 @@ Linux ARM64 is opt-in and lacks physical SDK validation in this contract.
 current process source root. The name must be one portable lowercase kebab-case manifest name and
 directory segment. The UID is mandatory manifest-v1 identity with at least two lowercase
 dot-separated segments; it is never synthesized from the movable name.
-An optional `--template console|win32` selects the built-in starter (ADR 0553).
-The UID/template pairs may appear in either order after the package name;
-unknown, incomplete or duplicate options and unknown templates return exit 2
-before filesystem access. Omitting the option or selecting `console` retains
-the exact default starter below. This extension is implemented by the Go Stage 0
-CLI; it does not extend the private Fairy-authored candidate CLI.
+The Go CLI accepts `--template console|v1|v2|win32` before or after the UID
+pair. Omitting it, `console` and `v2` select the language 22 console starter.
+Use `v1` for the language 21 console project. The Win32 starter and the
+standalone candidate retain their previous behavior. Invalid arguments
+return exit 2 before filesystem access.
 
-The target must not already exist as a file, directory, or symbolic link. The command accepts no
-destination path, current-directory mode, external template path, version, language, force, merge, target,
-  toolchain, config, environment, network, stdin, or prompt surface. It writes exactly `.gitignore`,
-  `README.md`, `fairy.toml`, `src/main.fy`, and `tests/main.fy` under the new directory. The manifest
-  fixes version `0.1.0`, language `fairyc-language/20`, and source root `src`; public `answer()` returns
-  42, private `main()` returns `answer() - 42`, and the semantic test imports and checks `answer`.
-  `.gitignore` excludes only `/build/`.
+The target must be absent. Console projects contain `.gitignore`, `README.md`,
+`fairy.toml`, `src/main.fy` and `tests/main.fy`. The manifest sets version
+`0.1.0` and source root `src`. Run `fairyc prepare --all` for native builds.
 
-The default generated README is exact compiler-owned console-starter content. It labels
-its commands as manual steps, explains first-check lock publication and stable run v2's stream and
-process-status behavior, distinguishes fast semantic testing from explicit isolated Windows native
-testing, substitutes the validated package name into the retained Windows executable path, and
-includes one complete safe `std::io::write` source replacement. The source handles both
-Result variants and returns zero only after the complete message was written. It directs the user to
-run an ordinary check before locked release execution because changing source makes the old lock stale.
-
-No `fairy.lock` is generated: the first ordinary workspace command owns complete graph validation
-and lock publication. Files are exclusive creates under an opened root and synced before success.
+No `fairy.lock` is generated during creation. Files are exclusive creates under an opened root and synced before success.
 An ordinary post-create failure attempts contained rollback. Creation records the new directory's
 identity, verifies its opened root, and rechecks the target before recursive removal. A missing
 target needs no further cleanup; a replaced target or unprovable identity is preserved and reported

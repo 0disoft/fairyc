@@ -69,6 +69,9 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 				report("closure")
 			}
 		}
+		if mir.HasParallel(f) && k != C {
+			report("parallel scope")
+		}
 		for _, b := range f.Blocks {
 			if k == Native && b.Terminator.Kind == mir.TerminatorSwitch {
 				switch b.Terminator.SwitchKind {

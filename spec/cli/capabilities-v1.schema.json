@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "languages", "defaultLanguage", "sdkByLanguage", "maxParallelJobs", "targets"],
+  "properties": {
+    "schemaVersion": {"const": "fairyc.capabilities/v1"},
+    "languages": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "defaultLanguage": {"type": "string"},
+    "sdkByLanguage": {"type": "object", "additionalProperties": {"type": "string"}},
+    "maxParallelJobs": {"type": "integer", "minimum": 1},
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "c", "native", "interpreter", "parallelC"],
+        "properties": {
+          "id": {"type": "string"},
+          "c": {"type": "boolean"},
+          "native": {"type": "boolean"},
+          "interpreter": {"type": "boolean"},
+          "parallelC": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

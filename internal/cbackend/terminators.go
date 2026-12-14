@@ -25,6 +25,9 @@ func (e *emitter) emitTerminator(output *strings.Builder, functionIndex int, blo
 		if err != nil {
 			return fmt.Errorf("call in %s: %w", function.Name, err)
 		}
+		if terminator.Operator != "" {
+			return e.enqueue(output, functionIndex, blockID, terminator, target)
+		}
 		calleeResult, calleeParameters, foreign, found := e.analysis.callSignature(terminator.Callee)
 		if !found {
 			return fmt.Errorf("call in %s names missing function symbol %d", function.Name, terminator.Callee)

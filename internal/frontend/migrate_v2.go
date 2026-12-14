@@ -59,7 +59,7 @@ func MigrateV2(file source.File) ([]byte, error) {
 			if err := clearTokens(n.TokenStart, n.TokenEnd); err != nil {
 				return nil, err
 			}
-		case syntax.KindFunction:
+		case syntax.KindFunction, syntax.KindForeign:
 			fn := n.TokenStart
 			for fn < n.TokenEnd && text[fn] != "fn" {
 				fn++
@@ -77,6 +77,17 @@ func MigrateV2(file source.File) ([]byte, error) {
 			name := names[n.NameSpan.StartByte]
 			if err := clearTokens(fn, name); err != nil {
 				return nil, err
+			}
+			if n.Kind == syntax.KindForeign {
+				for i := n.TokenStart; i < fn; i++ {
+					if text[i] == "unsafe" {
+						if err := clearTokens(i, fn); err != nil {
+							return nil, err
+						}
+						text[fn] = "extern C "
+						break
+					}
+				}
 			}
 			if result != "void" {
 				end := name
@@ -141,7 +152,24 @@ func MigrateV2(file source.File) ([]byte, error) {
 			if n.Text == "&mut" {
 				text[n.TokenStart] = "edit"
 			}
-		case syntax.KindFor, syntax.KindByteFor, syntax.KindForeign, syntax.KindTypeParameters, syntax.KindSpecialize, syntax.KindPropagate:
+		case syntax.KindArray:
+			if n.Text == "repeat" && len(n.Children) == 2 {
+				for i := tree.Nodes[n.Children[0]].TokenEnd; i < tree.Nodes[n.Children[1]].TokenStart; i++ {
+					if tokens[i].Text(file.Bytes) == ";" {
+						text[i] = " repeat "
+					}
+				}
+			}
+		case syntax.KindCast:
+			if len(n.Children) == 2 {
+				typ := tree.Nodes[n.Children[1]]
+				formatted := typeV2(tree, typ)
+				if err := clearTokens(typ.TokenStart, typ.TokenEnd); err != nil {
+					return nil, err
+				}
+				text[typ.TokenStart] = formatted
+			}
+		case syntax.KindFor, syntax.KindByteFor, syntax.KindTypeParameters, syntax.KindSpecialize, syntax.KindPropagate:
 			return nil, fmt.Errorf("manual migration required for %s at byte %d", n.Kind, n.Span.StartByte)
 		}
 	}

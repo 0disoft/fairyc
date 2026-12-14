@@ -15,6 +15,12 @@ func (e *analysisBuilder) inspectFunction(functionIndex int) error {
 		}
 	}
 	function := &e.functions[functionIndex]
+	if mir.HasParallel(function) {
+		if e.targetSpec.OperatingSystem != "linux" {
+			return CapabilityError{Function: function.Name, Feature: "parallel requires Linux C11"}
+		}
+		e.features["parallel"] = struct{}{}
+	}
 	predecessors := make([]uint32, len(function.Blocks))
 	for _, block := range function.Blocks {
 		for _, successor := range block.Terminator.Successors {

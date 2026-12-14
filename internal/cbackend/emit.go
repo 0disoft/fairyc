@@ -185,6 +185,12 @@ func (value *emitter) emitUnitFromBodies(bodies unitBodies) (Unit, error) {
 		if err := value.contextError(); err != nil {
 			return Unit{}, err
 		}
+		if mir.HasParallel(&functions[index]) {
+			if err := value.emitFunction(output, index); err != nil {
+				return Unit{}, err
+			}
+			continue
+		}
 		if functions[index].InlineBody == "" {
 			output.WriteString("static ")
 		}
