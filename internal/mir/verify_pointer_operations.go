@@ -20,7 +20,7 @@ func (v *operationVerifier) verifyPointerOperation(state verificationState, oper
 		for i, arg := range operation.Operands {
 			types[i] = fieldStoreOperandType(arg, v.storeTypes)
 		}
-		if !ValidMemory(operation, types) {
+		if !ValidMemory(operation, types) || operation.Operator == "simd::fma" && v.function.CPU != "fma" {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "invalid memory intrinsic"})
 		}
 		if _, _, safe := hir.TypedMemorySignature(operation.Operator, operation.OwnerType); safe {

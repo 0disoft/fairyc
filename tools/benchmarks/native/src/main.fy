@@ -30,14 +30,40 @@ unsafe search(a: *u8, n: usize) -> usize {
     return 0
 }
 
+@cpu(avx2)
+vector_sum_avx2(a: *i32, n: usize) -> i32 {
+    var i: usize = 0
+    var sum: vec[8, i32] = simd.splat(0)
+    unsafe {
+        end := n - n % 8
+        for i < end {
+            sum = sum + simd.load_unaligned_i32x8(ptr_offset(a, i))
+            i += 8
+        }
+        var total := simd.reduce_add(sum)
+        for i < n {
+            total += a[i]
+            i += 1
+        }
+        return total
+    }
+}
+
 unsafe vector_sum(a: *i32, n: usize) -> i32 {
+    if cpu.has(avx2) { return vector_sum_avx2(a, n) }
     var i: usize = 0
     var sum: vec[4, i32] = simd.splat(0)
-    for i < n {
+    end := n - n % 4
+    for i < end {
         sum = sum + simd.load_unaligned_i32x4(ptr_offset(a, i))
         i += 4
     }
-    return simd.reduce_add(sum)
+    var total := simd.reduce_add(sum)
+    for i < n {
+        total += a[i]
+        i += 1
+    }
+    return total
 }
 
 unsafe invert(a: *i32, b: *i32, n: usize) {
@@ -69,7 +95,7 @@ main() -> i32 {
         x := floats()
         text := text_buffer()
         n := length()
-        assert(n > 0 && n <= 1048576 && n % 4 == 0)
+        assert(n > 0 && n <= 1048576)
         begin_case(0)
         end_case(integer(a, n))
         begin_case(1)

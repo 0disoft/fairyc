@@ -43,11 +43,11 @@ storage. This convention is internal and is not an external vector ABI.
 
 | Linux target | Queries for this architecture | Private function specializations |
 | --- | --- | --- |
-| x86-64 | sse2, avx2, avx512f, avx512bw, avx512dq, avx512vl, avx512vnni | All listed except sse2 |
+| x86-64 | sse2, avx2, fma, avx512f, avx512bw, avx512dq, avx512vl, avx512vnni | All listed except sse2 |
 | AArch64 (C) | neon, sve, sve2 | None |
 | RV64 | rvv | rvv |
 
-`cpu.has` tests an individual capability. The AVX-512 subsets require F,
+`cpu.has` tests an individual capability. The [fma specialization](0026-avx2.md) requires AVX2 and FMA. The AVX-512 subsets require F,
 SVE2 requires SVE, and RVV retains the GCC 15 toolchain gate. AArch64
 queries use the Linux capability words when header definitions are present.
 Foreign features and interpreter queries return false. The build host does

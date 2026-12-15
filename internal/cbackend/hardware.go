@@ -15,6 +15,9 @@ func emitCPUAttribute(out *strings.Builder, feature string) {
 	}
 	switch f.Arch {
 	case "x86_64":
+		if feature == "fma" {
+			f.Name = "avx2,fma"
+		}
 		fmt.Fprintf(out, "\n#if defined(__x86_64__)\n__attribute__((target(\"%s\"),noinline))\n#endif\n", f.Name)
 	case "riscv64":
 		out.WriteString("\n#if defined(__riscv) && __GNUC__ >= 15\n__attribute__((target(\"arch=+v\"),noinline))\n#endif\n")

@@ -20,7 +20,7 @@ var simdPreamble = func() string {
 #else
 #define FY_SIMD_SSE2 0
 #endif
-#if defined(__AVX2__)
+#if defined(__AVX2__) || defined(__x86_64__)
 #include <immintrin.h>
 #endif
 `)
@@ -30,7 +30,7 @@ var simdPreamble = func() string {
 	return out.String()
 }()
 
-func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
+func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string, cpu string) error {
 	width := hir.SIMDBytes(op.OwnerType)
 	lane, count := hir.SIMDShape(op.OwnerType)
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
@@ -60,6 +60,20 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 	}
 	out.WriteString("    {\n")
 	defer out.WriteString("    }\n")
+	if width == 32 && (cpu == "avx2" || cpu == "fma") && emitAVX2(out, op, args, dst, lane) {
+		defer out.WriteString("#endif\n")
+	}
+	if op.Operator == "simd::gather" {
+		fmt.Fprintf(out, "if(!%s) abort(); int32_t idx[8]; memcpy(idx,&%s,32); memset(&%s,0,32); for(unsigned i=0;i<8;i++) if(idx[i]>=0 && (uintptr_t)idx[i]<%s) memcpy(%s.bytes+i*4,(const uint8_t*)%s+(uintptr_t)idx[i]*4,4);\n", a, b, dst, args[2], dst, a)
+		return nil
+	}
+	if op.Operator == "simd::mask_bits" {
+		fmt.Fprintf(out, "uint%d_t x[%d]; memcpy(x,&%s,%d); %s=0; for(unsigned i=0;i<%d;i++) %s|=(uintptr_t)(x[i]>>%d)<<i;\n", hir.SIMDMaskBits(op.OwnerType), count, a, width, dst, count, dst, hir.SIMDMaskBits(op.OwnerType)-1)
+		return nil
+	}
+	if op.Operator == "simd::shuffle" && lane == hir.TypeF32 {
+		scalar = "uint32_t"
+	}
 	if op.Operator == "simd::extract" {
 		fmt.Fprintf(out, "        uintptr_t index = %s;\n        %s = 0;\n        if (index < %d) memcpy(&%s, %s.bytes + index * sizeof(%s), sizeof(%s));\n", b, dst, count, dst, a, dst, dst)
 		return nil
@@ -69,11 +83,45 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string) error {
 		return nil
 	}
 	if op.Operator == "simd::reduce_add" {
-		fmt.Fprintf(out, "        %s a[%d]; memcpy(a, &%s, %d); volatile %s sum = a[0]; for (unsigned i=1;i<%d;++i) sum = (%s)(sum+a[i]);\n", scalar, count, a, width, scalar, count, scalar)
+		fmt.Fprintf(out, "        %s a[%d]; memcpy(a, &%s, %d); %s%s sum = a[0]; for (unsigned i=1;i<%d;++i) sum = (%s)(sum+a[i]);\n", scalar, count, a, width, map[bool]string{true: "volatile "}[hir.IsFloatScalar(lane)], scalar, count, scalar)
 		fmt.Fprintf(out, "        %s value=sum; memcpy(&%s,&value,sizeof(value));\n", scalar, dst)
 		return nil
 	}
-	if hir.IsFloatScalar(lane) {
+	if op.Operator == "simd::min" || op.Operator == "simd::max" || op.Operator == "simd::add_sat" || op.Operator == "simd::sub_sat" || op.Operator == "simd::fma" {
+		if lane == hir.TypeI32 {
+			scalar = "int32_t"
+		}
+		fmt.Fprintf(out, "%s a[%d], b[%d]; memcpy(a,&%s,%d); memcpy(b,&%s,%d);\n", scalar, count, count, a, width, b, width)
+		switch op.Operator {
+		case "simd::min", "simd::max":
+			cmp := "<"
+			if op.Operator == "simd::max" {
+				cmp = ">"
+			}
+			fmt.Fprintf(out, "for(unsigned i=0;i<%d;i++) a[i]=a[i]%sb[i]?a[i]:b[i];\n", count, cmp)
+		case "simd::fma":
+			fn := "__builtin_fma"
+			if lane == hir.TypeF32 {
+				fn += "f"
+			}
+			fmt.Fprintf(out, "%s c[%d]; memcpy(c,&%s,32); for(unsigned i=0;i<%d;i++) a[i]=%s(a[i],b[i],c[i]);\n", scalar, count, args[2], count, fn)
+		default:
+			lo, hi := "0", "UINT32_MAX"
+			if lane == hir.TypeI32 {
+				lo, hi = "INT32_MIN", "INT32_MAX"
+			} else if lane == hir.TypeU8 {
+				hi = "UINT8_MAX"
+			}
+			sign := "+"
+			if op.Operator == "simd::sub_sat" {
+				sign = "-"
+			}
+			fmt.Fprintf(out, "for(unsigned i=0;i<%d;i++){int64_t x=(int64_t)a[i]%sb[i]; a[i]=(%s)(x<%s?%s:x>%s?%s:x);}\n", count, sign, scalar, lo, lo, hi, hi)
+		}
+		fmt.Fprintf(out, "memcpy(&%s,a,%d);\n", dst, width)
+		return nil
+	}
+	if hir.IsFloatScalar(lane) && op.Operator != "simd::shuffle" {
 		if op.Operator == "simd::select" {
 			fmt.Fprintf(out, "        for(unsigned i=0;i<%d;++i) %s.bytes[i]=(%s.bytes[i]&%s.bytes[i])|(~%s.bytes[i]&%s.bytes[i]);\n", width, dst, a, b, a, args[2])
 			return nil

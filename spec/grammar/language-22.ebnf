@@ -43,7 +43,7 @@ initializer = IDENT ":" expression ;
 assembly = "asm" IDENT "{" (string_literal END)+ (asm_clause END)* "}" ;
 asm_clause = ("in" | "out" | "inout" | "clobber" | "memory") IDENT ;
 (* Contextual forms of attributes and calls. See docs/language/0013-hardware.md. *)
-cpu_specialization = "avx2" | "avx512f" | "avx512bw" | "avx512dq" | "avx512vl" | "avx512vnni" | "rvv" ;
+cpu_specialization = "avx2" | "fma" | "avx512f" | "avx512bw" | "avx512dq" | "avx512vl" | "avx512vnni" | "rvv" ;
 cpu_attribute = "@" "cpu" "(" cpu_specialization ")" ;
 cpu_query = "cpu" "." "has" "(" (cpu_specialization | "sse2" | "neon" | "sve" | "sve2") ")" ;
 memory_order = "relaxed" | "acquire" | "release" | "acq_rel" | "seq_cst" ;

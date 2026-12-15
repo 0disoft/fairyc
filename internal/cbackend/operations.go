@@ -44,7 +44,7 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 			}
 			return nil
 		}
-		return e.emitMemory(output, operation)
+		return e.emitMemory(output, operation, e.analysis.functions[functionIndex].CPU)
 	case mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerCast, mir.OperationPointerWithAddress:
 		return e.emitPointerAddress(output, operation)
 	case mir.OperationPointerOffset, mir.OperationPointerByteOffset, mir.OperationPointerDistance:

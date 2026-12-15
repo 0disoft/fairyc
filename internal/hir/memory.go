@@ -44,7 +44,7 @@ func MemoryArgument(name string, index int, expected, actual Type) bool {
 	}
 	if index == 0 {
 		switch name {
-		case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned":
+		case "simd::gather", "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned":
 			elem, mut, raw := RawPointerElement(actual)
 			want, write, _ := RawPointerElement(expected)
 			unaligned := name == "simd::load_unaligned" || name == "simd::store_unaligned"

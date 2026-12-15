@@ -194,15 +194,8 @@ func (b *builder) operation(o mir.Operation) {
 				return
 			}
 			v = b.temp("load %s, ptr %s, align %d", vec, x, align)
-		case "simd::reduce_add":
-			op := "add"
-			if hir.IsFloatScalar(lane) {
-				op = "fadd"
-			}
-			v = b.temp("extractelement %s %s, i32 0", vec, x)
-			for i := 1; i < n; i++ {
-				v = b.temp("%s %s %s, %s", op, elem, v, b.temp("extractelement %s %s, i32 %d", vec, x, i))
-			}
+		case "simd::reduce_add", "simd::min", "simd::max", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::shuffle", "simd::mask_bits", "simd::gather":
+			v = b.vectorOp(o, a)
 		case "simd::equal", "simd::greater", "simd::select":
 			bits := fmt.Sprintf("<%d x i%d>", n, hir.SIMDMaskBits(o.OwnerType))
 			if o.Operator == "simd::select" {

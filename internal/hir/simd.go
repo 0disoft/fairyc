@@ -42,11 +42,35 @@ func simdSignature(name string, v Type) ([]Type, Type, bool) {
 	lane, _ := SIMDShape(v)
 	if IsFloatScalar(lane) {
 		switch name {
-		case "simd::and", "simd::or", "simd::xor", "simd::shuffle":
+		case "simd::and", "simd::or", "simd::xor":
 			return nil, TypeInvalid, false
 		}
 	}
 	switch name {
+	case "simd::gather":
+		if SIMDBytes(v) == 32 && SIMDMaskBits(v) == 32 {
+			idx, _ := SIMDType("i32x8", true)
+			return []Type{RawPointer(lane, false), idx, TypeUSize}, v, false
+		}
+	case "simd::fma":
+		if IsFloatScalar(lane) && SIMDBytes(v) == 32 {
+			return []Type{v, v, v}, v, true
+		}
+	case "simd::mask_bits":
+		return []Type{v}, TypeUSize, true
+	case "simd::add_sat", "simd::sub_sat":
+		if !IsFloatScalar(lane) {
+			return []Type{v, v}, v, true
+		}
+	case "simd::shuffle":
+		if IsFloatScalar(lane) {
+			if lane == TypeF32 && SIMDBytes(v) == 32 {
+				idx, _ := SIMDType("i32x8", true)
+				return []Type{v, idx}, v, true
+			}
+			break
+		}
+		return []Type{v, v}, v, true
 	case "simd::reduce_add":
 		return []Type{v}, lane, true
 	case "simd::load", "simd::load_unaligned":
@@ -57,7 +81,7 @@ func simdSignature(name string, v Type) ([]Type, Type, bool) {
 		return []Type{lane}, v, true
 	case "simd::extract":
 		return []Type{v, TypeUSize}, lane, true
-	case "simd::mul", "simd::add", "simd::sub", "simd::and", "simd::or", "simd::xor", "simd::equal", "simd::greater", "simd::shuffle":
+	case "simd::mul", "simd::add", "simd::sub", "simd::and", "simd::or", "simd::xor", "simd::equal", "simd::greater", "simd::min", "simd::max":
 		return []Type{v, v}, v, true
 	case "simd::select":
 		return []Type{v, v, v}, v, true

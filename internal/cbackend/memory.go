@@ -56,7 +56,7 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 	return nil
 }
 
-func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
+func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation, cpu string) error {
 	var args [3]string
 	for i, v := range op.Operands {
 		s, err := cOperand(v)
@@ -66,7 +66,7 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation) error {
 		args[i] = s
 	}
 	if hir.IsSIMD(op.OwnerType) {
-		return emitSIMD(out, op, args)
+		return emitSIMD(out, op, args, cpu)
 	}
 	if hir.HardwareOp(op.Operator) {
 		return emitHardware(out, op, args)

@@ -40,6 +40,14 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		return capabilityError("invalid vector operation")
 	}
 	a, b, c := vectors[0], vectors[1], vectors[2]
+	if op.Operator == "simd::mask_bits" {
+		var bits uint64
+		for i, x := range a {
+			bits |= (x >> (hir.SIMDMaskBits(op.OwnerType) - 1) & 1) << i
+		}
+		locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, bits)
+		return nil
+	}
 	if op.Operator == "simd::extract" || op.Operator == "simd::reduce_add" {
 		var x uint64
 		if op.Operator == "simd::reduce_add" {
@@ -73,9 +81,20 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 	mask := ^uint64(0) >> (64 - hir.SIMDMaskBits(op.OwnerType))
 	for i := 0; i < n; i++ {
 		var x uint64
+		if op.Operator == "simd::shuffle" {
+			if b[i] < uint64(n) {
+				result[i] = a[b[i]]
+			}
+			continue
+		}
 		if hir.IsFloatScalar(lane) && a != nil && b != nil {
 			left, right := floatLane(lane, a[i]), floatLane(lane, b[i])
 			switch op.Operator {
+			case "simd::min", "simd::max":
+				result[i] = b[i]
+				if op.Operator == "simd::min" && left < right || op.Operator == "simd::max" && left > right {
+					result[i] = a[i]
+				}
 			case "simd::add":
 				result[i] = floatBits(lane, left+right)
 			case "simd::sub":
@@ -126,10 +145,26 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 			}
 		case "simd::select":
 			x = (a[i] & b[i]) | (^a[i] & c[i])
-		case "simd::shuffle":
-			if b[i] < uint64(n) {
-				x = a[b[i]]
+		case "simd::min", "simd::max":
+			less := a[i] < b[i]
+			if lane == hir.TypeI32 {
+				less = int32(a[i]) < int32(b[i])
 			}
+			x = b[i]
+			if less == (op.Operator == "simd::min") {
+				x = a[i]
+			}
+		case "simd::add_sat", "simd::sub_sat":
+			left, right := int64(a[i]), int64(b[i])
+			lo, hi := int64(0), int64(mask)
+			if lane == hir.TypeI32 {
+				left, right = int64(int32(a[i])), int64(int32(b[i]))
+				lo, hi = math.MinInt32, math.MaxInt32
+			}
+			if op.Operator == "simd::sub_sat" {
+				right = -right
+			}
+			x = uint64(max(lo, min(hi, left+right)))
 		default:
 			return capabilityError("unsupported SIMD operation")
 		}
