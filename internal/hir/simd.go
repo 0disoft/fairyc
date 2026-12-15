@@ -47,6 +47,26 @@ func simdSignature(name string, v Type) ([]Type, Type, bool) {
 		}
 	}
 	switch name {
+	case "simd::tail_mask":
+		if SIMDBytes(v) == 64 {
+			return []Type{TypeUSize}, TypeUSize, true
+		}
+	case "simd::masked_load":
+		if SIMDBytes(v) == 64 {
+			return []Type{RawPointer(lane, false), TypeUSize}, v, false
+		}
+	case "simd::masked_store":
+		if SIMDBytes(v) == 64 {
+			return []Type{RawPointer(lane, true), v, TypeUSize}, TypeVoid, false
+		}
+	case "simd::mask_select":
+		if SIMDBytes(v) == 64 {
+			return []Type{v, v, TypeUSize}, v, true
+		}
+	case "simd::compress", "simd::expand":
+		if SIMDBytes(v) == 64 && lane != TypeU8 {
+			return []Type{v, TypeUSize}, v, true
+		}
 	case "simd::gather":
 		if SIMDBytes(v) == 32 && SIMDMaskBits(v) == 32 {
 			idx, _ := SIMDType("i32x8", true)

@@ -225,6 +225,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 }
 
 type builder struct {
+	avx512   bool
 	avx2     bool
 	proof    proofPlan
 	flags    map[hir.SymbolID]string
@@ -375,6 +376,7 @@ func (b *builder) function(f *mir.Function) {
 	if feature, ok := hardware.Lookup(f.CPU); ok {
 		spec, _ := target.Lookup(b.Target)
 		if feature.Arch == spec.Architecture {
+			b.avx512 = strings.HasPrefix(f.CPU, "avx512")
 			b.avx2 = f.CPU == "avx2" || f.CPU == "fma"
 			attr = fmt.Sprintf(` noinline "target-features"="%s"`, feature.LLVM)
 		}

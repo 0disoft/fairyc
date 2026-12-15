@@ -53,7 +53,7 @@ workspace twice in a temporary directory with release flags. It compares Fairy
 C's C and native LLVM backends. The C companion supplies disjoint static arrays,
 a monotonic clock and reference checks. Only the four static address getters
 use unchecked FFI. The buffers stay live until exit. Each input contains 262144
-elements. This size is divisible by both reduction widths.
+elements. This size is divisible by all three reduction widths.
 
 | Case | Timed work |
 | --- | --- |
@@ -61,7 +61,7 @@ elements. This size is divisible by both reduction widths.
 | scale_f32 | In-place floating-point scaling via the shared hardware helper |
 | copy | Copy 1 MiB between disjoint arrays |
 | newline | Search 256 KiB for a final newline |
-| vector_sum | Eight-lane AVX2 integer sum with a four-lane fallback and scalar tail |
+| vector_sum | 16-lane AVX-512F sum with masked tail, then AVX2 or four-lane fallback |
 | invert_gray | Invert grayscale intensities stored in 32-bit slots |
 | branches | Three-way scoring of pseudorandom input |
 

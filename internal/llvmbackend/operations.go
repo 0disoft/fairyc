@@ -194,6 +194,11 @@ func (b *builder) operation(o mir.Operation) {
 				return
 			}
 			v = b.temp("load %s, ptr %s, align %d", vec, x, align)
+		case "simd::mask_select", "simd::compress", "simd::expand", "simd::masked_load", "simd::masked_store", "simd::tail_mask":
+			v = b.maskedVector(o, a)
+			if o.Type == hir.TypeVoid {
+				return
+			}
 		case "simd::reduce_add", "simd::min", "simd::max", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::shuffle", "simd::mask_bits", "simd::gather":
 			v = b.vectorOp(o, a)
 		case "simd::equal", "simd::greater", "simd::select":

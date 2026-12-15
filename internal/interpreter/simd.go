@@ -40,6 +40,11 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		return capabilityError("invalid vector operation")
 	}
 	a, b, c := vectors[0], vectors[1], vectors[2]
+	if op.Operator == "simd::tail_mask" {
+		count := min(args[0].u64(), uint64(n))
+		locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, (uint64(1)<<count)-1)
+		return nil
+	}
 	if op.Operator == "simd::mask_bits" {
 		var bits uint64
 		for i, x := range a {
@@ -78,9 +83,28 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		return nil
 	}
 	result := make(simdLanes, n)
+	packed := 0
 	mask := ^uint64(0) >> (64 - hir.SIMDMaskBits(op.OwnerType))
 	for i := 0; i < n; i++ {
 		var x uint64
+		if op.Operator == "simd::mask_select" {
+			result[i] = b[i]
+			if args[2].u64()>>i&1 != 0 {
+				result[i] = a[i]
+			}
+			continue
+		}
+		if op.Operator == "simd::compress" || op.Operator == "simd::expand" {
+			if args[1].u64()>>i&1 != 0 {
+				if op.Operator == "simd::compress" {
+					result[packed] = a[i]
+				} else {
+					result[i] = a[packed]
+				}
+				packed++
+			}
+			continue
+		}
 		if op.Operator == "simd::shuffle" {
 			if b[i] < uint64(n) {
 				result[i] = a[b[i]]

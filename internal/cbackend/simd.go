@@ -60,6 +60,9 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string, cpu string
 	}
 	out.WriteString("    {\n")
 	defer out.WriteString("    }\n")
+	if width == 64 && emitMaskedVector(out, op, args, dst, cpu) {
+		return nil
+	}
 	if width == 32 && (cpu == "avx2" || cpu == "fma") && emitAVX2(out, op, args, dst, lane) {
 		defer out.WriteString("#endif\n")
 	}

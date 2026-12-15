@@ -2,6 +2,8 @@ package semantic
 
 import (
 	"fmt"
+	"math/bits"
+	"strconv"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
@@ -15,7 +17,7 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	}
 	if m.file.Module.V2 {
 		switch name {
-		case "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::mul", "simd::reduce_add":
+		case "simd::mask_select", "simd::compress", "simd::expand", "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::mul", "simd::reduce_add":
 			return name, hir.TypeInvalid
 		}
 	}
@@ -28,7 +30,7 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 		return "", hir.TypeInvalid
 	}
 	switch name[:i] {
-	case "simd::gather":
+	case "simd::masked_load", "simd::masked_store", "simd::tail_mask", "simd::gather":
 		if !m.file.Module.V2 {
 			return "", hir.TypeInvalid
 		}
@@ -100,11 +102,35 @@ func (c *typeChecker) checkSIMD(e *ast.Expression, result *hir.Expression, name 
 			}
 			c.recordMemoryAccess(arg, origin, false)
 		} else if !safe && i == 0 {
-			if _, ok := c.checkFixedMemoryAccess(arg, int64(hir.SIMDBytes(v)), typ == hir.TypeVoid); !ok {
-				c.analyzer.addUnsupported(c.module.file.Path, arg.Span, fmt.Sprintf("SIMD access requires %d live bytes", hir.SIMDBytes(v)))
+			width := hir.SIMDBytes(v)
+			if name == "simd::masked_load" || name == "simd::masked_store" {
+				width = maskedAccessBytes(v, e.Children[len(e.Children)-1])
+			}
+			if _, ok := c.checkFixedMemoryAccess(arg, int64(width), typ == hir.TypeVoid); !ok {
+				c.analyzer.addUnsupported(c.module.file.Path, arg.Span, fmt.Sprintf("SIMD access requires %d live bytes", width))
 				return hir.TypeInvalid
 			}
 		}
 	}
 	return typ
+}
+
+// A sparse mask needs storage through its highest selected lane. Unknown
+// masks conservatively require the full width when the extent is known.
+func maskedAccessBytes(v hir.Type, mask *ast.Expression) int {
+	for mask.Kind == syntax.KindGroup && len(mask.Children) == 1 {
+		mask = mask.Children[0]
+	}
+	if mask.Kind == syntax.KindLiteral && isIntegerLiteral(mask.Text) {
+		digits := strings.ReplaceAll(mask.Text, "_", "")
+		base := 10
+		if len(digits) > 2 && digits[0] == '0' && strings.ContainsRune("bBxX", rune(digits[1])) {
+			base = 0
+		}
+		if value, err := strconv.ParseUint(digits, base, 64); err == nil {
+			_, n := hir.SIMDShape(v)
+			return bits.Len64(value&((uint64(1)<<n)-1)) * (hir.SIMDMaskBits(v) / 8)
+		}
+	}
+	return hir.SIMDBytes(v)
 }

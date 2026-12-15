@@ -8,7 +8,7 @@ import (
 )
 
 // Revision participates in cache keys for code using the hardware contract.
-const Revision = "hardware-v2"
+const Revision = "hardware-v3"
 
 type Feature struct {
 	Name, Arch string

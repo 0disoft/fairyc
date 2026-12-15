@@ -49,7 +49,26 @@ vector_sum_avx2(a: *i32, n: usize) -> i32 {
     }
 }
 
+@cpu(avx512f)
+vector_sum_avx512(a: *i32, n: usize) -> i32 {
+    var i: usize = 0
+    var sum: vec[16, i32] = simd.splat(0)
+    unsafe {
+        end := n - n % 16
+        for i < end {
+            sum = sum + simd.load_unaligned_i32x16(ptr_offset(a, i))
+            i += 16
+        }
+        if i < n {
+            mask := simd.tail_mask_i32x16(n - i)
+            sum = sum + simd.masked_load_i32x16(ptr_offset(a, i), mask)
+        }
+    }
+    return simd.reduce_add(sum)
+}
+
 unsafe vector_sum(a: *i32, n: usize) -> i32 {
+    if cpu.has(avx512f) { return vector_sum_avx512(a, n) }
     if cpu.has(avx2) { return vector_sum_avx2(a, n) }
     var i: usize = 0
     var sum: vec[4, i32] = simd.splat(0)
