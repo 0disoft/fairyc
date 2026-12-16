@@ -46,6 +46,7 @@ func (o LLVMOptions) sdkSource(names []string) (string, error) {
 }
 
 type LLVMResult struct {
+	ObjectCompiles    int
 	CReused, Workers  int
 	CWorkNS, IRWorkNS int64
 	CompileNS, LinkNS int64
@@ -220,6 +221,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) { return false, compile(ctx, m.IR(m.Units), obj, "-c") }})
 		objects = append(objects, obj)
 		r.Compiled = len(m.Units)
+		r.ObjectCompiles = 1
 	} else {
 		if opt.HostCPU {
 			return r, fmt.Errorf("function caching requires a baseline CPU")
@@ -233,14 +235,14 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}
 		identity, _ := finalSignature(append([]string{cc}, clangInputs(version)...))
 		versionKey := fmt.Sprintf("%s%x%q", version, identity, canonicalRuntimeEnvironment(os.Environ()))
-		for i, u := range m.Units {
+		for i, group := range llvmGroups(m.Units) {
 			if err := ctx.Err(); err != nil {
 				return r, err
 			}
 			path := filepath.Join(dir, fmt.Sprintf("%d.o", i))
 			objects = append(objects, path)
-			jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) {
-				ir := m.IR([]llvmbackend.Unit{u})
+			jobs = append(jobs, llvmJob{units: len(group), run: func(ctx context.Context) (bool, error) {
+				ir := m.IR(group)
 				key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+keyFlags+"\x00"+ir)))
 				cache := filepath.Join(opt.CacheDir, key)
 				if data, err := readArtifact(cache); err == nil && len(data) > sha256.Size {
@@ -383,9 +385,10 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			r.IRWorkNS += job.elapsed
 			if opt.CacheDir != "" {
 				if job.reused {
-					r.Reused++
+					r.Reused += job.units
 				} else {
-					r.Compiled++
+					r.Compiled += job.units
+					r.ObjectCompiles++
 				}
 			}
 		}

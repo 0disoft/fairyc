@@ -21,6 +21,7 @@ import (
 
 type llvmJob struct {
 	run       func(context.Context) (bool, error)
+	units     int
 	companion bool
 	reused    bool
 	elapsed   int64

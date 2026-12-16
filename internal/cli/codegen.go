@@ -455,7 +455,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			report := map[string]any{
 				"schema": "fairyc.llvm-build-timings/v1", "target": id, "output": path, "finalCache": reason,
 				"finalRecorded": config.Final != nil && config.Final.Recorded, "irReused": irReused, "compiled": result.Compiled, "reused": result.Reused, "cCompiled": result.CCompiled, "links": result.Links,
-				"workspaceLoadNs": workspaceLoad.Nanoseconds(), "loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
+				"workspaceLoadNs": workspaceLoad.Nanoseconds(), "objectCompiles": result.ObjectCompiles, "loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
 				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
 			}
 			if c := config.Final; c != nil {

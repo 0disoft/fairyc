@@ -122,6 +122,19 @@ func (b *builder) operation(o mir.Operation) {
 			b.fail("unsupported array initializer")
 			return
 		}
+		if elem == hir.TypeU8 {
+			zero := true
+			for _, arg := range o.Operands {
+				if arg.Kind != mir.OperandU8 || arg.U64 != 0 {
+					zero = false
+					break
+				}
+			}
+			if zero {
+				b.store(o.DestinationLocal, "zeroinitializer")
+				return
+			}
+		}
 		if b.proof.promotes(o.DestinationLocal) {
 			value := "zeroinitializer"
 			for i, arg := range o.Operands {

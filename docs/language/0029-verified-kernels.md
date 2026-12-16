@@ -393,3 +393,6 @@ Use build --plan [--json] to inspect automatic backend selection without emittin
 
 ## 2.81 — Validate installed header candidates for generated Linux companions
 For default x86-64 Clang searches with SDK companions and no project C, receipts may record ordered search roots, installed headers and missing candidates for literal probes. Unrecognized probes and user C continue to use the real preprocessor. Timings identify header_evidence separately.
+
+## 2.82 — Batch LLVM objects within source boundaries and fold zero arrays
+Cached builds with at least twelve units group functions by source, size and block cost. The largest groups start first. SDK and project limits are twelve and four functions. Object identity hashes complete grouped IR. objectCompiles counts IR compiler jobs and compiled still counts functions. Constant zero byte arrays use one aggregate initializer.
