@@ -239,3 +239,25 @@ func OwnerGraph(uses []OwnershipUse, roots []*OwnershipUse) []OwnerLink {
 	}
 	return edges
 }
+
+// BranchOwnerGraph restricts observations to the lexical branch and its
+// ancestors. Outside a branch the conservative union remains visible.
+func BranchOwnerGraph(uses []OwnershipUse, roots []*OwnershipUse, branch string) []OwnerLink {
+	if branch == "" {
+		return OwnerGraph(uses, roots)
+	}
+	visible := func(b string) bool { return b == "" || b == branch || strings.HasPrefix(branch, b+"/") }
+	var selected []*OwnershipUse
+	for _, u := range roots {
+		if visible(u.Branch) {
+			selected = append(selected, u)
+		}
+	}
+	var scoped []OwnershipUse
+	for _, u := range uses {
+		if visible(u.Branch) {
+			scoped = append(scoped, u)
+		}
+	}
+	return OwnerGraph(scoped, selected)
+}

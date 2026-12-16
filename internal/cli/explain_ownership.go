@@ -86,7 +86,15 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		if graph {
 			edges := semantic.OwnerGraph(uses, facts.selected)
 			if asJSON {
-				if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.owner-graph/v1", "verified": result.Verified, "edges": edges, "events": review.Uses, "paths": review.Paths, "cleanupExits": review.CleanupExits}); err != nil {
+				byBranch := map[string][]semantic.OwnerLink{}
+				for _, u := range facts.selected {
+					if u.Branch != "" {
+						if _, ok := byBranch[u.Branch]; !ok {
+							byBranch[u.Branch] = semantic.BranchOwnerGraph(uses, facts.selected, u.Branch)
+						}
+					}
+				}
+				if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.owner-graph/v1", "branchEdges": byBranch, "verified": result.Verified, "edges": edges, "events": review.Uses, "paths": review.Paths, "cleanupExits": review.CleanupExits}); err != nil {
 					return outputError(stderr)
 				}
 			} else {

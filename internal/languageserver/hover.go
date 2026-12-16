@@ -187,7 +187,7 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 	}
 	if f.Parent != "" {
 		text += " | depends on " + f.Parent
-		for i, edge := range semantic.OwnerGraph(facts[first:end], []*semantic.OwnershipUse{&f}) {
+		for i, edge := range semantic.BranchOwnerGraph(facts[first:end], []*semantic.OwnershipUse{&f}, f.Branch) {
 			if i >= 16 {
 				break
 			}

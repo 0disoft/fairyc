@@ -103,11 +103,22 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 		}
 		st := &b.Statements[i]
 		if st.Binding != nil {
-			if i+1 < len(b.Statements) {
-				if joined, ok := f.releaseBranches(st.Binding, &b.Statements[i+1], s); ok {
-					s = joined
-					i++
-					continue
+			if f.receiver != nil && directFFICall(st.Binding.Expression) != nil {
+				// Only literal bindings can be skipped without introducing a use or transfer.
+				j := i + 1
+				for j < len(b.Statements) {
+					x := b.Statements[j].Binding
+					if x == nil || x.Mutable || x.Expression == nil || x.Expression.Kind != syntax.KindLiteral {
+						break
+					}
+					j++
+				}
+				if j < len(b.Statements) {
+					if joined, ok := f.releaseBranches(st.Binding, &b.Statements[j], s); ok {
+						s = joined
+						i = j
+						continue
+					}
 				}
 			}
 			e := st.Binding.Expression
@@ -268,7 +279,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 					}
 					continue
 				}
-				if mode == hir.Borrow && f.receiver != nil && s == finishedFFI {
+				if mode == hir.Borrow && f.receiver != nil && s&finishedFFI != 0 {
 					f.borrowAfterRelease = true
 					f.remember("unknown", "borrow-after-release", arg.Span, s)
 				}

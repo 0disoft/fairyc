@@ -377,3 +377,6 @@ In handles/v2, parameters is an optional array of up to 16 i32 or u32 arguments 
 
 ## 2.76 — Revalidate SDK companions before LLVM generation
 Conditional build receipts replay the ordered SDK, CPU and project preprocessors. Timings include signatureNs and preprocessValidationNs on receipt lookup. Header hashing reuses one bounded buffer without skipping content checks.
+
+## 2.77 — Explain ownership by lexical branch and track delayed release checks
+Graph JSON adds branchEdges for selected branch events. Hover uses the lexical branch plus enclosing observations. Joined borrows after a possible consume are rejected. Immutable literal declarations may separate the release status from its zero test.
