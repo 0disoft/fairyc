@@ -38,15 +38,17 @@ type LLVMFinal struct {
 	Revalidated               bool
 }
 type llvmReceipt struct {
-	Inputs     []string
-	Signature  [32]byte
-	Functions  int
-	Companions int
-	Image      []byte
-	Preprocess []packagecache.Key
-	CPU, Scale bool
-	SDK        []string
-	Version    string
+	Inputs       []string
+	Signature    [32]byte
+	Functions    int
+	Companions   int
+	Image        []byte
+	Preprocess   []packagecache.Key
+	CPU, Scale   bool
+	SDK          []string
+	Version      string
+	Evidence     []string
+	EvidenceHash [32]byte
 }
 
 func LookupLLVM(ctx context.Context, workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LLVMResult, string) {
@@ -114,13 +116,22 @@ func LookupLLVM(ctx context.Context, workspace []byte, id target.ID, opt LLVMOpt
 	}
 	if len(entry.Preprocess) > 0 {
 		started = time.Now()
-		matched := entry.matches(ctx, opt, tools[0], id)
+		evidence, valid := finalSignature(entry.Evidence)
+		matched := valid && evidence == entry.EvidenceHash && opt.Project == nil && id == target.X8664LinuxGNU
+		if matched {
+			cache.RecordReason = "header_evidence"
+		}
+		if !matched {
+			matched = entry.matches(ctx, opt, tools[0], id)
+		}
 		cache.PreprocessNS = time.Since(started).Nanoseconds()
 		if !matched {
 			return cache, empty, "preprocessor_changed"
 		}
 		cache.Revalidated = true
-		cache.RecordReason = "early_preprocessor_match"
+		if cache.RecordReason == "" {
+			cache.RecordReason = "early_preprocessor_match"
+		}
 		return cache, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "revalidated"
 	}
 	return cache, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "hit"
@@ -228,6 +239,14 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 					return
 				}
 				entry.Preprocess = append(entry.Preprocess, *key)
+			}
+			if p.Project == nil && len(c.sdk) > 0 && strings.Contains(version, "clang") && !strings.Contains(version, "aarch64") && !strings.Contains(version, "riscv") {
+				entry.Evidence = headerEvidence(ctx, c.tools[0], files)
+				if hash, ok := finalSignature(entry.Evidence); ok {
+					entry.EvidenceHash = hash
+				} else {
+					entry.Evidence = nil
+				}
 			}
 			entry.SDK = c.sdk
 			entry.CPU, entry.Scale, entry.Version = c.cpu, c.scale, version

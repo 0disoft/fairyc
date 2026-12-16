@@ -390,3 +390,6 @@ inspect --native-inputs --toolchain adds a tools-v1 digest for x86_64-linux-gnu,
 
 ## 2.80 — Share native planning and expose build --plan
 Use build --plan [--json] to inspect automatic backend selection without emitting an artifact. The plan checks source and lowering capabilities, not host tools or actual cache hits. Check, inspect, plan and generation share the projection and native admission path. Explicit native never retries with C. Timings separate workspaceLoadNs.
+
+## 2.81 — Validate installed header candidates for generated Linux companions
+For default x86-64 Clang searches with SDK companions and no project C, receipts may record ordered search roots, installed headers and missing candidates for literal probes. Unrecognized probes and user C continue to use the real preprocessor. Timings identify header_evidence separately.
