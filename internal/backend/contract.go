@@ -35,22 +35,44 @@ func Supports(k Kind, id target.ID) bool {
 	return false
 }
 
+type Blocker struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+	Source string `json:"source"`
+	Offset int    `json:"startByte"`
+}
+type Incompatible struct {
+	Message string
+	Items   []Blocker
+}
+
+func (e *Incompatible) Error() string { return e.Message }
+
 // Check reports each incompatible feature once per function, in stable order.
 func Check(p mir.Program, k Kind, id target.ID) error {
 	if !Supports(k, id) {
 		return fmt.Errorf("unsupported backend %q for %s", k, id)
 	}
-	issues := map[string]bool{}
+	issues := map[string]Blocker{}
+	add := func(name, reason string, at hir.Span) {
+		key := name
+		if reason != "" {
+			key += ": " + reason
+		}
+		if _, ok := issues[key]; !ok {
+			issues[key] = Blocker{name, reason, at.Source, at.StartByte}
+		}
+	}
 	allowParallel := Policy(k, id, Parallel).Available()
 	allowAtomic := Policy(k, id, Atomic).Available()
 	if !Policy(k, id, Resources).Available() {
 		for _, r := range p.ResourceTypes {
-			issues["resource "+r.Type.String()] = true
+			add("resource "+r.Type.String(), "", r.Span)
 		}
 	}
 	if !Policy(k, id, Enums).Available() {
 		for _, e := range p.EnumTypes {
-			issues["enum "+e.Name] = true
+			add("enum "+e.Name, "", e.Span)
 		}
 	}
 	if k == Native {
@@ -60,18 +82,19 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 				private = private && hir.FixedArrayScalarElement(f.Type)
 			}
 			if !s.ReprC && !private || s.Alignment != 0 || s.Packed {
-				issues[s.Name+": native records require @layout(C)"] = true
+				add(s.Name, "native records require @layout(C)", s.Span)
 			}
 		}
 	}
 	if !Policy(k, id, Foreign).Available() {
 		for _, f := range p.ForeignFunctions {
-			issues["extern "+f.Name] = true
+			add("extern "+f.Name, "", f.Span)
 		}
 	}
 	for i := range p.Functions {
 		f := &p.Functions[i]
-		report := func(detail string) { issues[f.Name+": "+detail] = true }
+		at := f.Span
+		report := func(detail string) { add(f.Name, detail, at) }
 		if k == Native {
 			if f.CPU != "" && (id == target.RISCV64NoneELF || !hardware.Specializable(f.CPU)) {
 				report("CPU specialization " + f.CPU)
@@ -84,6 +107,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 			report("parallel scope")
 		}
 		for _, b := range f.Blocks {
+			at = b.Terminator.Span
 			if k == Native && b.Terminator.Kind == mir.TerminatorSwitch {
 				switch b.Terminator.SwitchKind {
 				case "result", "option", "enum":
@@ -97,6 +121,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 			}
 			for j := range b.Operations {
 				o := &b.Operations[j]
+				at = o.Span
 				switch o.Kind {
 				case mir.OperationAssembly:
 					if k == Interpreter || !(id == target.AArch64LinuxGNU && o.Field == "aarch64" || id == target.X8664LinuxGNU && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
@@ -178,5 +203,10 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 	if len(issues) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s on %s does not support:\n  %s", k, id, strings.Join(slices.Sorted(maps.Keys(issues)), "\n  "))
+	keys := slices.Sorted(maps.Keys(issues))
+	e := &Incompatible{Message: fmt.Sprintf("%s on %s does not support:\n  %s", k, id, strings.Join(keys, "\n  "))}
+	for _, key := range keys {
+		e.Items = append(e.Items, issues[key])
+	}
+	return e
 }

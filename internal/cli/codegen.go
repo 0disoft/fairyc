@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,6 +24,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return writeHelp(out, stderr)
 	}
 	cmd := args[0]
+	if cmd == "inspect" && len(args) > 1 && (args[1] == "--compatibility" || args[1] == "--dependencies" && slices.Contains(args, "--runtime")) {
+		return inspectCompatibility(ctx, args[2:], root, out, stderr)
+	}
 	if cmd == "inspect" && len(args) >= 2 && args[1] == "--dependencies" {
 		return inspectDependencies(args[2:], root, out, stderr)
 	}

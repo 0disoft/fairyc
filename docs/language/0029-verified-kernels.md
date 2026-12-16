@@ -353,3 +353,9 @@ SQLite resource handling, zlib, numeric reductions and the original file
 scanner with a small C reader. --full-file-cli requests the complete
 filesystem CLI, currently outside the LLVM subset. The runner reports
 unsupported builds and exits nonzero. Times include process startup.
+
+## 2.70 — native compatibility reports and located blockers
+inspect --compatibility [--locked] [--target ID] [--json] or inspect
+--dependencies --runtime reports fairyc.compatibility/v1. Check compatible,
+not the reporting command's exit code. Blockers use the first source byte
+per function and reason. This is a lowering check, not a linker probe.
