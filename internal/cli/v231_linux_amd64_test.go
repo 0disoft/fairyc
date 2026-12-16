@@ -1,6 +1,7 @@
 package cli
 
 import "testing"
+import "strings"
 
 func TestV231Views(t *testing.T) {
 	differentialV25(t, `
@@ -39,4 +40,20 @@ main() -> i32 {
     return get(view a, 2)
 }
 `, 129, "bounds")
+}
+
+func TestV232Access(t *testing.T) {
+	root, _ := llvmProject(t)
+	writeV26(t, root, "src/main.fy", `read(a: view i32) -> i32 { return *a }
+relay(a: view i32) -> i32 { return read(a) }
+main() -> i32 {
+    x := 42
+    return relay(view x)
+}
+`)
+	ir := llvmCLI(t, root, "emit --ir")
+	if strings.Count(ir, "ptr readonly %a0") != 2 {
+		t.Fatal(ir)
+	}
+	llvmCLI(t, root, "inspect --optimization-report --release")
 }

@@ -37,7 +37,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -55,6 +55,14 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 		if use != "" && !filepath.IsAbs(use) {
 			use = filepath.Join(root, use)
+		}
+	}
+	if opts["--optimization-report"] != "" {
+		if cmd != "inspect" {
+			return invocationError(stderr, "--optimization-report requires inspect")
+		}
+		for _, key := range []string{"--cost", "--bounds", "--vectorization", "--registers"} {
+			opts[key] = "yes"
 		}
 	}
 	var jobs int

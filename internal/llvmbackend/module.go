@@ -137,7 +137,7 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		if err != nil {
 			return Module{}, fmt.Errorf("%s: %w", f.Name, err)
 		}
-		g.access[f.Symbol] = borrowModes(f)
+		g.access[f.Symbol] = borrowModes(f, nil)
 		g.plans[f.Symbol] = plan
 		g.funcs[f.Symbol] = f
 		g.names[f.Symbol] = fmt.Sprintf("fy_%x", sha256.Sum256([]byte(f.Name)))[:27]
@@ -147,6 +147,25 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 			}
 			found = true
 			g.names[f.Symbol] = "main"
+		}
+	}
+	// Propagate proven effects up bounded call chains. Unknown callees
+	// and cycles remain conservative. Unit keys include both summaries.
+	for pass := 0; pass < 4; pass++ {
+		changed := false
+		for i := range p.Functions {
+			f := &p.Functions[i]
+			if len(g.access[f.Symbol]) == 0 {
+				continue
+			}
+			next := borrowModes(f, g.access)
+			if !slices.Equal(next, g.access[f.Symbol]) {
+				g.access[f.Symbol] = next
+				changed = true
+			}
+		}
+		if !changed {
+			break
 		}
 	}
 	// Foreign declarations share the ABI plan with definitions, but never

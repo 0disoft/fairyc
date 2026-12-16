@@ -5,10 +5,10 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
-// Classify scalar borrow uses in leaf functions. A copy inherits every use
+// Classify scalar borrow uses with proven callee summaries. A copy inherits every use
 // of its destination. Any escaping use, mixed direction or opaque operation
 // loses the attribute. The result also participates in the caller's key.
-func borrowModes(f *mir.Function) []string {
+func borrowModes(f *mir.Function, known map[hir.SymbolID][]string) []string {
 	if len(f.UnsafeOperations) != 0 || len(f.Resources) != 0 || f.DropGlueFor != (hir.Type{}) {
 		return nil
 	}
@@ -31,7 +31,27 @@ func borrowModes(f *mir.Function) []string {
 	for _, block := range f.Blocks {
 		t := block.Terminator
 		if t.Kind == mir.TerminatorCall {
-			return nil
+			if t.ForeignABI != "" {
+				return nil
+			}
+			summary := known[t.Callee]
+			for i, a := range t.Arguments {
+				if a.Kind != mir.OperandLocal {
+					continue
+				}
+				if i >= len(summary) {
+					modes[a.Local] |= opaque
+					continue
+				}
+				switch summary[i] {
+				case "readonly":
+					modes[a.Local] |= read
+				case "writeonly":
+					modes[a.Local] |= write
+				default:
+					modes[a.Local] |= opaque
+				}
+			}
 		}
 		if t.ReturnValue.Kind == mir.OperandLocal {
 			modes[t.ReturnValue.Local] |= opaque

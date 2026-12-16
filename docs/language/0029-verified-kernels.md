@@ -15,3 +15,12 @@ borrows, subranges, length, empty, indexed reads, element loans and writes
 use the existing verified MIR. Subranges require start <= end <= length.
 The failure edge still enters the existing cleanup and bounds trap path.
 Byte literals use immutable storage. These descriptors are not C ABI types.
+
+## 2.32 — Access summaries
+
+Native lowering propagates scalar borrow read/write summaries across
+direct internal calls with a bounded iteration budget. Unknown uses,
+raw operations, foreign calls and escaping references stay conservative.
+Consecutive successful checks of the same descriptor and index can
+share one proof. Use `inspect --optimization-report --release` for
+bounds, cost, register data and LLVM optimization remarks together.

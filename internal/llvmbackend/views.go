@@ -64,6 +64,13 @@ func (b *builder) view(o mir.Operation) {
 
 func (b *builder) viewCheck(t mir.Terminator) {
 	a := t.SwitchOperands
+	if t.SwitchKind == "checked-view-index" && len(a) == 2 && b.repeatedViewIndex(a) {
+		b.unit.Bounds++
+		b.unit.ProvenBounds++
+		b.unit.Checks++
+		b.line("  br label %%b%d", t.Successors[0])
+		return
+	}
 	n := b.temp("extractvalue %s %s, 1", viewIR, b.value(a[0]))
 	start := b.value(a[1])
 	b.unit.Checks++
@@ -77,4 +84,47 @@ func (b *builder) viewCheck(t mir.Terminator) {
 		cond = b.temp("and i1 %s, %s", order, b.temp("icmp ule i64 %s, %s", end, n))
 	}
 	b.line("  br i1 %s, label %%b%d, label %%b%d", cond, t.Successors[0], t.Successors[1])
+}
+
+// Skip a repeated check only on the direct success edge of the same check.
+// Resolve local captures back to their sources at block entry, rejecting
+// address-taken values and non-copy definitions.
+func (b *builder) repeatedViewIndex(args []mir.Operand) bool {
+	block := b.proof.block
+	prev := b.proof.predecessor[block.ID]
+	if prev == nil || len(block.Operations)+len(prev.Operations) > 64 {
+		return false
+	}
+	t := prev.Terminator
+	if t.Kind != mir.TerminatorSwitch || t.SwitchKind != "checked-view-index" || len(t.Successors) != 2 || t.Successors[0] != block.ID || t.Successors[1] == block.ID || len(t.SwitchOperands) != 2 {
+		return false
+	}
+	capture := func(a mir.Operand, ops []mir.Operation) (mir.Operand, bool) {
+		for i := len(ops) - 1; i >= 0 && a.Kind == mir.OperandLocal; i-- {
+			if b.proof.addresses[a.Local] != 0 {
+				return a, false
+			}
+			o := ops[i]
+			if o.DestinationLocal != a.Local {
+				continue
+			}
+			if o.Kind != mir.OperationAssign || len(o.Operands) != 1 {
+				return a, false
+			}
+			a = o.Operands[0]
+		}
+		return a, a.Kind != mir.OperandLocal || b.proof.addresses[a.Local] == 0
+	}
+	for i, a := range args {
+		at, ok := capture(a, block.Operations)
+		if !ok {
+			return false
+		}
+		before, ok := capture(at, prev.Operations)
+		other, valid := capture(t.SwitchOperands[i], prev.Operations)
+		if !ok || !valid || before != other {
+			return false
+		}
+	}
+	return true
 }
