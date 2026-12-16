@@ -368,3 +368,6 @@ The verified owner stays in MIR. Native code preserves pointer and length, norma
 
 ## 2.73 — Link projected Linux SDK components and nested private layouts
 A verified SDK package identity admits only registered Linux symbols. Programs using process arguments receive a main wrapper. Private record layout recursion is bounded and stays outside the foreign ABI. Cast source types come from verified MIR OwnerType.
+
+## 2.74 — Exercise full file search by default
+The scanner skips runs without candidates while retaining cross-chunk partial matches. workloads.py checks CLI arguments, directories, missing inputs and matches across 4096-byte reads. Use --scanner-only for historical C I/O.

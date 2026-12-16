@@ -9,7 +9,7 @@ import tempfile
 import time
 
 
-# The full filesystem CLI uses SDK operations outside the LLVM subset.
+# Optional scanner isolation for comparison with historical results.
 # Reuse its line scanner with C file I/O, preserving its chunk boundaries.
 def scan_case(root):
     (root / "fairy.linux.json").write_text(json.dumps({
@@ -83,7 +83,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", default="fairyc")
     parser.add_argument("--samples", type=int, default=5)
-    parser.add_argument("--full-file-cli", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--full-file-cli", action="store_true")
+    mode.add_argument("--scanner-only", action="store_true")
     args = parser.parse_args()
     compiler = shutil.which(args.compiler)
     if compiler is None or not 1 <= args.samples <= 100:
@@ -100,7 +102,7 @@ def main():
                 shutil.copytree(root / "language22/src", root / "src")
                 for filename in ("fairy.toml", "fairy.lock"):
                     shutil.copy(root / "language22" / filename, root)
-            if project == "file_search" and not args.full_file_cli:
+            if project == "file_search" and args.scanner_only:
                 scan_case(root)
             if project == "native_backend":
                 numeric_case(root)
@@ -109,7 +111,7 @@ def main():
             expected = b"lines=4 matches=2\n" if argv else None
             if project == "native_backend":
                 project = "numeric"
-            if project == "file_search" and not args.full_file_cli:
+            if project == "file_search" and args.scanner_only:
                 project = "file_scanner_c_io"
             results[project] = {}
             for backend in ("c", "native"):
@@ -119,6 +121,17 @@ def main():
                     results[project][backend] = {"buildExit": build.returncode,
                                                  "error": build.stderr.decode(errors="replace")[:1024]}
                     continue
+                if project == "file_search":
+                    folder = root / "boundary"
+                    folder.mkdir(exist_ok=True)
+                    sample = folder / "split.txt"
+                    sample.write_bytes(b"x" * 4094 + b"error error\n\nerrerror")
+                    for case in ([sample], ["--dir", folder]):
+                        if subprocess.check_output([exe, *case], cwd=root, timeout=30) != b"lines=3 matches=2\n":
+                            raise RuntimeError("chunk or directory mismatch")
+                    failed = subprocess.run([exe, "absent"], cwd=root, capture_output=True, timeout=30)
+                    if failed.returncode != 1 or b"cannot open" not in failed.stderr:
+                        raise RuntimeError("missing input did not fail as expected")
                 times = []
                 for i in range(args.samples + 1):
                     start = time.perf_counter_ns()

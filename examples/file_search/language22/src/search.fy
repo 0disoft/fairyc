@@ -1,3 +1,5 @@
+use std.search as fast
+
 export struct Scan {
     lines: usize
     matches: usize
@@ -16,6 +18,15 @@ export feed(previous: Scan, chunk: view []u8) -> Scan {
     needle: [5]u8 = [101, 114, 114, 111, 114] // error
     var index: usize = 0
     for (index < chunk.len) {
+        if state.found || state.matched == 0 {
+            rest := chunk[index..chunk.len]
+            skip := if state.found { fast.find(rest, 10) } else { fast.either(rest, 101, 10) }
+            if skip > 0 {
+                state.pending = true
+                index += skip
+                if index == chunk.len { break }
+            }
+        }
         byte: u8 = chunk[index]
         if (byte == 10) {
             state.lines += 1
