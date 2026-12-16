@@ -359,3 +359,6 @@ inspect --compatibility [--locked] [--target ID] [--json] or inspect
 --dependencies --runtime reports fairyc.compatibility/v1. Check compatible,
 not the reporting command's exit code. Blockers use the first source byte
 per function and reason. This is a lowering check, not a linker probe.
+
+## 2.71 — Project reachable SDK types and declarations
+Native projection follows types, foreign declarations, closures and drop glue. Failed MIR or transfer verification retains the original program.

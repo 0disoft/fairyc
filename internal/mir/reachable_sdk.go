@@ -17,6 +17,37 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 	for _, r := range p.ResourceTypes {
 		drops[r.Type] = r.DropSymbol
 	}
+	fields := map[hir.Type][]hir.Type{}
+	var roots []hir.Type
+	for _, r := range p.ResourceTypes {
+		owner, _ := r.Span.SourceFile()
+		if owner != sdk {
+			roots = append(roots, r.Type)
+		}
+		for _, field := range r.Fields {
+			fields[r.Type] = append(fields[r.Type], field.Type)
+		}
+	}
+	for _, r := range p.StructTypes {
+		owner, _ := r.Span.SourceFile()
+		if owner != sdk {
+			roots = append(roots, r.Type)
+		}
+		for _, field := range r.Fields {
+			fields[r.Type] = append(fields[r.Type], field.Type)
+		}
+	}
+	for _, r := range p.EnumTypes {
+		owner, _ := r.Span.SourceFile()
+		if owner != sdk {
+			roots = append(roots, r.Type)
+		}
+		for _, v := range r.Variants {
+			for _, field := range v.Fields {
+				fields[r.Type] = append(fields[r.Type], field.Type)
+			}
+		}
+	}
 	used := map[hir.Type]bool{}
 	var mark func(hir.Type)
 	mark = func(t hir.Type) {
@@ -24,32 +55,25 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 			return
 		}
 		used[t] = true
-		if sym := drops[t]; sym != 0 {
+		if sym, ok := drops[t]; ok {
 			queue = append(queue, sym)
 		}
 		d := t.Descriptor()
 		mark(d.Element)
 		mark(d.Failure)
+		for _, field := range fields[t] {
+			mark(field)
+		}
 	}
-	for _, r := range p.ResourceTypes {
-		owner, _ := r.Span.SourceFile()
+	for _, t := range roots {
+		mark(t)
+	}
+	foreign := map[hir.SymbolID]ForeignFunction{}
+	for _, e := range p.ForeignFunctions {
+		foreign[e.Symbol] = e
+		owner, _ := e.Span.SourceFile()
 		if owner != sdk {
-			mark(r.Type)
-		}
-		for _, f := range r.Fields {
-			mark(f.Type)
-		}
-	}
-	for _, s := range p.StructTypes {
-		for _, f := range s.Fields {
-			mark(f.Type)
-		}
-	}
-	for _, e := range p.EnumTypes {
-		for _, v := range e.Variants {
-			for _, f := range v.Fields {
-				mark(f.Type)
-			}
+			queue = append(queue, e.Symbol)
 		}
 	}
 	for i := range p.Functions {
@@ -63,7 +87,16 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 	for len(queue) > 0 {
 		id := queue[0]
 		queue = queue[1:]
+		if referenced[id] {
+			continue
+		}
 		referenced[id] = true
+		if e, ok := foreign[id]; ok {
+			mark(e.ResultType)
+			for _, t := range e.ParameterTypes {
+				mark(t)
+			}
+		}
 		f := funcs[id]
 		if f == nil || live[id] {
 			continue
@@ -80,12 +113,15 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 		for _, b := range f.Blocks {
 			// Parallel calls carry their target in Callee. Atomic jobs
 			// have no function target. Callback symbols are operation edges.
-			queue = append(queue, b.Terminator.Callee)
+			mark(b.Terminator.SwitchType)
+			if b.Terminator.Kind == TerminatorCall || b.Terminator.Parallel != nil {
+				queue = append(queue, b.Terminator.Callee)
+			}
 			for _, op := range b.Operations {
 				mark(op.Type)
 				mark(op.OwnerType)
 				mark(op.IndexType)
-				if op.Symbol != 0 {
+				if op.Symbol != hir.NoSymbol {
 					queue = append(queue, op.Symbol)
 				}
 			}
@@ -95,9 +131,7 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 	if storage {
 		verify = VerifyStorageTransfers
 	}
-	if len(live) == len(p.Functions) {
-		return p, "all-reachable"
-	}
+
 	if len(verify(p)) != 0 {
 		return p, "input-verification"
 	}
@@ -121,21 +155,23 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) 
 			q.ForeignFunctions = append(q.ForeignFunctions, f)
 		}
 	}
-	// Elide unused private SDK records only if re-verification accepts the
-	// remaining declaration set (including transitive field dependencies).
-	candidate := q
-	candidate.StructTypes = nil
-	for _, s := range q.StructTypes {
-		owner, _ := s.Span.SourceFile()
-		if owner != sdk || s.ReprC {
-			candidate.StructTypes = append(candidate.StructTypes, s)
+	q.StructTypes = nil
+	for _, r := range p.StructTypes {
+		if used[r.Type] {
+			q.StructTypes = append(q.StructTypes, r)
 		}
 	}
-	if len(candidate.StructTypes) != len(q.StructTypes) && len(verify(candidate)) == 0 {
-		return candidate, "projected-records"
+	q.EnumTypes = nil
+	for _, r := range p.EnumTypes {
+		if used[r.Type] {
+			q.EnumTypes = append(q.EnumTypes, r)
+		}
 	}
 	if len(verify(q)) != 0 {
 		return p, "projection-verification"
+	}
+	if len(q.StructTypes) != len(p.StructTypes) || len(q.EnumTypes) != len(p.EnumTypes) {
+		return q, "projected-records"
 	}
 	return q, "projected"
 }
