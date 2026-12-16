@@ -4,14 +4,35 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
 )
 
+type OwnerEdge struct {
+	Symbol      hir.SymbolID
+	Name        string
+	Declaration hir.Span
+}
+
+func (u OwnershipUse) SameEvent(v OwnershipUse) bool {
+	a, b := u.Owners, v.Owners
+	u.Owners = nil
+	v.Owners = nil
+	if u != v {
+		return false
+	}
+	if a == nil || b == nil {
+		return a == b
+	}
+	return slices.Equal(*a, *b)
+}
+
 // OwnershipUse describes a single token before its operation, without
 // retaining snapshots of unrelated locals in the editor.
 type OwnershipUse struct {
+	Owners               *[]OwnerEdge
 	At, Declaration      hir.Span
 	Name, Parent, Action string
 	State                ResourceState
@@ -31,9 +52,12 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 	fact := OwnershipUse{At: at, Declaration: state.declaration, Name: value.name, State: state.state}
 	if state.parents != nil {
 		var names []string
+		var edges []OwnerEdge
 		for _, p := range *state.parents {
 			names = append(names, p.name)
+			edges = append(edges, OwnerEdge{p.id, p.name, span(p.source, p.declaration)})
 		}
+		fact.Owners = &edges
 		fact.Parent = strings.Join(names, ", ")
 	}
 	if mode == resourceReassign {
@@ -152,4 +176,20 @@ func (t *ownershipTrace) add(text []byte, u *OwnershipUse, limit int, lines *own
 	fmt.Fprintf(&t.out, "\n%s %s:%d", u.Action, u.Declaration.Source, lines.newlines+1)
 	t.count++
 	return true
+}
+
+// OwnerLocations formats same-file declarations, not later aliases.
+func OwnerLocations(text []byte, u OwnershipUse) string {
+	if u.Owners == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, e := range *u.Owners {
+		d := e.Declaration
+		if d.StartByte < 0 || d.StartByte > len(text) || d.Source != u.At.Source {
+			continue
+		}
+		fmt.Fprintf(&b, "\nowner %s at %s:%d", e.Name, d.Source, bytes.Count(text[:d.StartByte], []byte{'\n'})+1)
+	}
+	return b.String()
 }

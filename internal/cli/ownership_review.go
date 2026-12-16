@@ -40,7 +40,13 @@ type reviewContract struct {
 	Ownership  string         `json:"ownership"`
 	At         reviewLocation `json:"at"`
 }
+type reviewOwner struct {
+	Symbol      hir.SymbolID   `json:"symbol"`
+	Name        string         `json:"name"`
+	Declaration reviewLocation `json:"declaration"`
+}
 type reviewUse struct {
+	Owners      []reviewOwner          `json:"owners,omitempty"`
 	Name        string                 `json:"name"`
 	State       semantic.ResourceState `json:"state"`
 	Parent      string                 `json:"parent,omitempty"`

@@ -174,6 +174,11 @@ func (facts ownershipLineFacts) review(uses []semantic.OwnershipUse, verified bo
 			review.Status = "unchecked"
 		}
 		event := reviewUse{Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
+		if u.Owners != nil {
+			for _, p := range *u.Owners {
+				event.Owners = append(event.Owners, reviewOwner{p.Symbol, p.Name, reviewAt(p.Declaration)})
+			}
+		}
 		if u.State != "" {
 			at := reviewAt(u.Declaration)
 			event.Declaration = &at
@@ -207,6 +212,7 @@ func (facts ownershipLineFacts) text(source []byte, uses []semantic.OwnershipUse
 		fmt.Fprintf(&b, "%s %s", u.Name, u.State)
 		if u.Parent != "" {
 			fmt.Fprintf(&b, " | depends on %s", u.Parent)
+			b.WriteString(semantic.OwnerLocations(source, *u))
 		}
 		trace := traces[u.Declaration]
 		if len(facts.bindings) == 1 {

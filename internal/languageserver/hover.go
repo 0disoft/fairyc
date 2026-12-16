@@ -159,7 +159,7 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 		return hir.Span{}, ""
 	}
 	for j := i - 1; j >= 0 && facts[j].At == f.At; j-- {
-		if facts[j] != f {
+		if !facts[j].SameEvent(f) {
 			return hir.Span{}, ""
 		}
 	}
@@ -188,5 +188,5 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 	if f.Action != "" {
 		text += " | " + f.Action
 	}
-	return f.At, text + trace
+	return f.At, text + trace + semantic.OwnerLocations(a.files[key].Text, f)
 }

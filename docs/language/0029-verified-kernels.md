@@ -122,3 +122,8 @@ imports. New kernel locks include sdkFiles (path to SHA-256); old pins
 without this index retain legacy verification. Native executable generation
 can drop unreachable SDK functions after MIR verification. Parallel jobs
 and unverifiable projections keep the complete program.
+
+## 2.43 — structured parent resource edges and declaration traces
+explain ownership --json adds owners (symbol, name and declaration)
+to dependent resource events. CLI and hover include owner lines. Symbol
+identifiers are local to a compilation. The original parent label remains.
