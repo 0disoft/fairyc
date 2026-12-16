@@ -280,3 +280,9 @@ Use --dispatch-map '{"qualifiedName":4096}' for exact auto functions
 identified by inspect. The global floor still applies. Small searches
 below 8192 bytes avoid the auto dispatcher. Native Arm and RV probes
 cache stable hardware bits atomically. Refresh locks importing search.
+
+## 2.63 — joined array range proofs and leaf view alias scopes
+Array bounds, checked increments and slice bounds share a bounded all-edge
+walk of verified MIR. Calls, unknown writes and exhausted budgets keep checks.
+Native safe leaf functions can mark an immutable exclusive view binding
+disjoint from other parameter views. Shared views may alias each other.

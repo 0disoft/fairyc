@@ -11,6 +11,7 @@ import (
 // Proofs are local to a verified function. No optimizer assumptions are
 // written back into MIR, serialized as front-end facts or applied to C calls.
 type proofPlan struct {
+	alias       map[mir.LocalID]string
 	uses        map[mir.LocalID]int
 	single      map[mir.LocalID]mir.BlockID
 	addresses   map[mir.LocalID]int
@@ -193,4 +194,51 @@ func scalarSize(t hir.Type) int {
 		return 8
 	}
 	return 0
+}
+
+// Restrict alias metadata to immutable view bindings in safe leaf functions.
+// A single edit parameter is disjoint from every other active parameter.
+// Never infer separation between two shared views.
+func (p *proofPlan) markViews(f *mir.Function, symbol string) {
+	if len(f.UnsafeOperations) != 0 || len(f.ParameterTypes) < 2 {
+		return
+	}
+	for _, block := range f.Blocks {
+		if block.Terminator.Kind == mir.TerminatorCall {
+			return
+		}
+		for _, o := range block.Operations {
+			for _, l := range f.Parameters {
+				if l == o.DestinationLocal || p.addresses[l] != 0 {
+					return
+				}
+			}
+		}
+	}
+	scope := fmt.Sprintf(`!{!{!"%s.edit", !{!"%s.domain"}}}`, symbol, symbol)
+	defs := map[mir.LocalID]int{}
+	for _, block := range f.Blocks {
+		for _, o := range block.Operations {
+			defs[o.DestinationLocal]++
+		}
+	}
+	for i, t := range f.ParameterTypes {
+		if !hir.MutableIndexedView(t) {
+			continue
+		}
+		p.alias = map[mir.LocalID]string{f.Parameters[i]: ", !alias.scope " + scope}
+		for j, other := range f.ParameterTypes {
+			if _, ok := hir.IndexedViewElement(other); ok && j != i {
+				p.alias[f.Parameters[j]] = ", !noalias " + scope
+			}
+		}
+		for _, block := range f.Blocks {
+			for _, o := range block.Operations {
+				if o.Kind == mir.OperationAssign && len(o.Operands) == 1 && o.Operands[0].Kind == mir.OperandLocal && defs[o.DestinationLocal] == 1 && p.addresses[o.DestinationLocal] == 0 {
+					p.alias[o.DestinationLocal] = p.alias[o.Operands[0].Local]
+				}
+			}
+		}
+		return
+	}
 }

@@ -53,9 +53,9 @@ func (b *builder) view(o mir.Operation) {
 	case mir.OperationViewElementBorrow:
 		b.store(o.DestinationLocal, addr)
 	case mir.OperationViewIndex:
-		b.store(o.DestinationLocal, b.temp("load %s, ptr %s, align 1", t, addr))
+		b.store(o.DestinationLocal, b.temp("load %s, ptr %s, align 1%s", t, addr, b.proof.alias[src.Local]))
 	case mir.OperationViewIndexStore:
-		b.line("  store %s %s, ptr %s, align 1", t, b.value(o.Operands[2]), addr)
+		b.line("  store %s %s, ptr %s, align 1%s", t, b.value(o.Operands[2]), addr, b.proof.alias[src.Local])
 	case mir.OperationViewSlice:
 		length := b.temp("sub i64 %s, %s", b.value(o.Operands[2]), start)
 		b.store(o.DestinationLocal, b.descriptor(addr, length))
@@ -133,9 +133,9 @@ func (b *builder) repeatedViewIndex(args []mir.Operand) bool {
 // the same access; an unguarded cycle exhausts the shared work budget.
 func (b *builder) guardedViewIndex(args []mir.Operand) bool {
 	budget := 256
-	return b.guardedBlock(b.proof.block, args[0], args[1], &budget)
+	return b.guardedBlock(b.proof.block, args[0], args[1], 0, &budget)
 }
-func (b *builder) guardedBlock(block *mir.Block, v, i mir.Operand, budget *int) bool {
+func (b *builder) guardedBlock(block *mir.Block, v, i mir.Operand, fixed uint64, budget *int) bool {
 	*budget -= 1 + len(block.Operations)
 	if *budget < 0 || block.ID == b.proof.entry {
 		return false
@@ -143,20 +143,26 @@ func (b *builder) guardedBlock(block *mir.Block, v, i mir.Operand, budget *int) 
 	for j := len(block.Operations) - 1; j >= 0; j-- {
 
 		o := block.Operations[j]
-		if v.Kind != mir.OperandLocal || i.Kind != mir.OperandLocal || b.proof.addresses[v.Local] != 0 || b.proof.addresses[i.Local] != 0 {
+		if i.Kind != mir.OperandLocal || b.proof.addresses[i.Local] != 0 || fixed == 0 && (v.Kind != mir.OperandLocal || b.proof.addresses[v.Local] != 0) {
 			return false
 		}
-		if o.DestinationLocal != v.Local && o.DestinationLocal != i.Local {
+		if (fixed != 0 || o.DestinationLocal != v.Local) && o.DestinationLocal != i.Local {
 			continue
 		}
 		if o.Kind != mir.OperationAssign || len(o.Operands) != 1 {
 			return false
 		}
-		if o.DestinationLocal == v.Local {
+		if fixed == 0 && o.DestinationLocal == v.Local {
 			v = o.Operands[0]
 		} else {
 			i = o.Operands[0]
 		}
+	}
+	if fixed != 0 && i.Kind == mir.OperandUSize {
+		return i.U64 < fixed
+	}
+	if i.Kind != mir.OperandLocal || b.proof.addresses[i.Local] != 0 {
+		return false
 	}
 	preds := b.proof.incoming[block.ID]
 	if len(preds) == 0 {
@@ -167,10 +173,10 @@ func (b *builder) guardedBlock(block *mir.Block, v, i mir.Operand, budget *int) 
 		if t.Kind == mir.TerminatorCall {
 			return false
 		}
-		if b.guardsEdge(prev, block, v, i) {
+		if fixed != 0 && b.fixedEdge(prev, block, i, fixed) || fixed == 0 && b.guardsEdge(prev, block, v, i) {
 			continue
 		}
-		if !b.guardedBlock(prev, v, i, budget) {
+		if !b.guardedBlock(prev, v, i, fixed, budget) {
 			return false
 		}
 	}

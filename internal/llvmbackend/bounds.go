@@ -6,7 +6,7 @@ import (
 )
 
 // A success edge proves the index range for an unchanged usize. Walk
-// single-predecessor chains only, with a fixed budget even for cyclic CFGs.
+// all incoming paths, with a fixed budget even for cyclic CFGs.
 func (b *builder) provenIndex(index mir.Operand, n uint64) bool {
 	if index.Kind == mir.OperandUSize {
 		return index.U64 < n
@@ -14,38 +14,23 @@ func (b *builder) provenIndex(index mir.Operand, n uint64) bool {
 	if index.Kind != mir.OperandLocal || b.locals[index.Local] != hir.TypeUSize || b.proof.addresses[index.Local] != 0 {
 		return false
 	}
-	block := b.proof.block
-	for budget := 64; budget > 0; budget-- {
-		for _, o := range block.Operations {
-			budget--
-			if budget <= 0 || o.DestinationLocal == index.Local {
-				return false
-			}
+	budget := 256
+	return b.guardedBlock(b.proof.block, mir.Operand{}, index, n, &budget)
+}
+
+func (b *builder) fixedEdge(prev, block *mir.Block, index mir.Operand, n uint64) bool {
+	t := prev.Terminator
+	if t.Kind != mir.TerminatorSwitch || len(t.Successors) != 2 || t.Successors[0] != block.ID || t.Successors[1] == block.ID {
+		return false
+	}
+	switch t.SwitchKind {
+	case "checked-array-index":
+		if len(t.SwitchOperands) == 2 && t.SwitchOperands[1] == index && t.SwitchOperands[0].Kind == mir.OperandLocal {
+			_, size, ok := hir.FixedArrayParts(b.locals[t.SwitchOperands[0].Local])
+			return ok && size <= n
 		}
-		prev := b.proof.predecessor[block.ID]
-		if prev == nil {
-			return false
-		}
-		t := prev.Terminator
-		if t.Kind == mir.TerminatorCall {
-			return false
-		}
-		if t.Kind == mir.TerminatorSwitch && len(t.Successors) == 2 && t.Successors[0] == block.ID {
-			switch t.SwitchKind {
-			case "checked-array-index":
-				if len(t.SwitchOperands) == 2 && t.SwitchOperands[1] == index {
-					_, size, valid := hir.FixedArrayParts(b.locals[t.SwitchOperands[0].Local])
-					if valid && size <= n {
-						return true
-					}
-				}
-			case "bool", "assert":
-				if b.provenComparison(prev, index, n) {
-					return true
-				}
-			}
-		}
-		block = prev
+	case "bool", "assert":
+		return b.provenComparison(prev, index, n)
 	}
 	return false
 }

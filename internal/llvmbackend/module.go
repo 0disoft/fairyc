@@ -415,6 +415,7 @@ func (b *builder) store(l mir.LocalID, v string) {
 }
 func (b *builder) function(f *mir.Function) {
 	b.proof.prepare(f)
+	b.proof.markViews(f, b.unit.Symbol)
 	result, params := b.boundary(f, nil)
 	if f.DropGlueFor != (hir.Type{}) {
 		result, params = "void", "ptr %owner"
