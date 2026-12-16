@@ -522,7 +522,7 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 				optionalModules |= sdkstdlib.OptionalModuleForImport(imported)
 				if imported == "std" || strings.HasPrefix(imported, "std::") {
 					needsStandardLibrary = true
-					kernelOnly = kernelOnly && sdkstdlib.OptionalModuleForImport(imported) == sdkstdlib.MemoryModule
+					kernelOnly = kernelOnly && sdkstdlib.OptionalModuleForImport(imported)&sdkstdlib.KernelModules != 0
 				}
 			}
 		}

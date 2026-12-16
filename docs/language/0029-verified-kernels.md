@@ -73,3 +73,34 @@ and `profile inspect train.profdata`. Use matching clang, llvm-profdata
 and ld.lld. Build with --backend native --cache --release --pgo-use
 train.profdata --lto thin --timings. Final reuse distinguishes the profile
 snapshot, generation mode and LTO mode. Training is always explicit.
+
+## 2.39 — Kernel SDK (language 22, Linux)
+
+Import the desired modules directly. Use an alias for std.simd so the
+builtin simd namespace stays visible. These modules and std.memory can
+be used without the full SDK. Refresh locks when changing SDK imports.
+Importing unrelated SDK modules may still require the C backend.
+
+```fairyc
+use std.search as search
+use std.numeric as numeric
+use std.simd as lanes
+
+main() -> i32 {
+    assert(search.find(b"abc", 98) == 1)
+    var pixels: [2]u8 = [1, 253]
+    lanes.brighten(edit pixels, 4)
+    assert(pixels[1] == 255)
+    values: [2]i32 = [11, 31]
+    return numeric.sum_i32(view values)
+}
+```
+
+find returns the first offset or length. sum_i32 uses checked ordered
+addition. chunk_len(remaining) clamps the runtime lane count. brighten
+uses saturating addition. Run tools/benchmarks/native/search.py with
+--position first, middle, last or absent. The default compares raw kernels
+on 256 KiB. --safe compares std.search on 4096 bytes (the fixed array
+limit), excluding preparation. Both include dispatch and timing overhead.
+Compare only the same size and position; measurements do not establish
+general parity with assembly.

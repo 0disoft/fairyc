@@ -49,7 +49,6 @@ int main(int argc, char **argv) {
     }
 #endif
     const uint8_t *p=memchr(text,10,N);
-    if (!p) abort();
-    end_search((uintptr_t)(p-text));
+    end_search(p ? (uintptr_t)(p-text) : N);
     return 0;
 }

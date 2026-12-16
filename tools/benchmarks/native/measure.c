@@ -12,6 +12,7 @@ enum { N = 262144 };
 static int32_t src[N], dst[N];
 static float values[N];
 static uint8_t text[N];
+static size_t expected_index;
 static int32_t current = -1;
 static uint64_t start;
 
@@ -23,7 +24,13 @@ int32_t *inputs(void) {
         values[i] = (float)src[i];
         text[i] = (uint8_t)(32 + src[i] % 95);
     }
-    text[N-1] = 10;
+    const char *position = getenv("FAIRYC_SEARCH_POSITION");
+    if (!position || !strcmp(position, "last")) expected_index = N-1;
+    else if (!strcmp(position, "first")) expected_index = 0;
+    else if (!strcmp(position, "middle")) expected_index = N/2;
+    else if (!strcmp(position, "absent")) expected_index = N;
+    else abort();
+    if (expected_index < N) text[expected_index] = 10;
     return src;
 }
 int32_t *outputs(void) { return dst; }
@@ -53,7 +60,7 @@ void end_case(int32_t result) {
         case 0: expected += 3 * x + 1; break;
         case 1: if (values[i] != x * 2.5f) abort(); break;
         case 2: if (dst[i] != x) abort(); break;
-        case 3: expected = N - 1; break;
+        case 3: expected = (int32_t)expected_index; break;
         case 4: expected += x; break;
         case 5: if (dst[i] != 255 - x) abort(); break;
         case 6: expected += x < 85 ? 3 : x < 170 ? -1 : 1; break;
@@ -65,6 +72,6 @@ void end_case(int32_t result) {
 }
 
 void end_search(uintptr_t offset) {
-    if (offset >= N) abort();
+    if (offset > N) abort();
     end_case((int32_t)offset);
 }

@@ -28,7 +28,7 @@ const vectorSourcePath = "std/vec.fy"
 const jsonSourcePath = "std/json.fy"
 
 // OptionalModules selects precisely the optional sources required by imports.
-type OptionalModules uint8
+type OptionalModules uint16
 
 const (
 	VectorModule OptionalModules = 1 << iota
@@ -36,6 +36,11 @@ const (
 	AllocatorModule
 	MemoryModule
 	KernelOnly
+	SearchModule
+	NumericModule
+	SIMDModule
+	KernelModules = MemoryModule | SearchModule | NumericModule | SIMDModule
+	// AllOptionalModules is the portable subset shared with the previous SDK.
 	AllOptionalModules = VectorModule | JSONModule | AllocatorModule
 )
 
@@ -46,6 +51,9 @@ var optionalSources = [...]struct {
 }{
 	{"std::vec", vectorSourcePath, VectorModule},
 	{"std::json", jsonSourcePath, JSONModule},
+	{"std::search", "std/search.fy", SearchModule},
+	{"std::numeric", "std/numeric.fy", NumericModule},
+	{"std::simd", "std/simd.fy", SIMDModule},
 	{"std::memory", "std/memory.fy", MemoryModule},
 	{"std::allocator", "std/allocator.fy", AllocatorModule},
 }
@@ -114,7 +122,7 @@ func (bundle sdkBundle) sourceFiles(modules OptionalModules) ([]packagecontent.F
 		}
 	}
 	if modules&KernelOnly != 0 {
-		if modules&MemoryModule == 0 || modules&AllOptionalModules != 0 {
+		if modules&KernelModules == 0 || modules&AllOptionalModules != 0 {
 			return nil, fmt.Errorf("invalid kernel SDK selection")
 		}
 		files = nil
@@ -199,7 +207,7 @@ func MatchesBundledDigest(pin Pin) bool {
 	}
 	limit := AllOptionalModules
 	if bundle.version == NameFirstVersion {
-		limit |= MemoryModule | KernelOnly
+		limit |= KernelModules | KernelOnly
 	}
 	for modules := OptionalModules(0); modules <= limit; modules++ {
 		files, err := bundle.sourceFiles(modules)

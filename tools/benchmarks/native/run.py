@@ -14,7 +14,7 @@ CASES = ("integer", "scale_f32", "copy", "newline", "vector_sum", "invert_gray",
 BACKENDS = ("c", "native")
 
 
-def sample(executable):
+def sample(executable, expected_size=262144):
     output = subprocess.check_output([executable], text=True, timeout=30)
     lines = output.splitlines()
     if len(lines) != len(CASES):
@@ -22,7 +22,7 @@ def sample(executable):
     times = {}
     for index, line in enumerate(lines):
         case, size, ns = map(int, line.split())
-        if case != index or size != 262144 or ns <= 0:
+        if case != index or size != expected_size or ns <= 0:
             raise ValueError(f"invalid benchmark row: {line}")
         times[CASES[index]] = ns
     return times
