@@ -387,3 +387,6 @@ The SDK dispatches one private vector kernel with an 8192-byte default floor. A 
 ## 2.79 — Select backends explicitly and pin native tool identities
 build --backend auto accepts Linux target, cache, locked and release options. Only typed backend capability blockers select C. Frontend, verification, generation and tool failures remain visible. Explicit native stays strict.
 inspect --native-inputs --toolchain adds a tools-v1 digest for x86_64-linux-gnu, the compiler, clang and ld on PATH. Use it with --input-digest --locked --backend native without LTO. This is not a lock of system libraries or the sysroot.
+
+## 2.80 — Share native planning and expose build --plan
+Use build --plan [--json] to inspect automatic backend selection without emitting an artifact. The plan checks source and lowering capabilities, not host tools or actual cache hits. Check, inspect, plan and generation share the projection and native admission path. Explicit native never retries with C. Timings separate workspaceLoadNs.

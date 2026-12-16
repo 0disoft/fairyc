@@ -4,9 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
+
 	"fmt"
-	"github.com/0disoft/fairyc/internal/backend"
+
 	"io"
 	"os"
 	"path/filepath"
@@ -52,7 +52,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--full", "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--plan", "--full", "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -61,6 +61,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	if opts["--plan"] != "" {
+		if cmd != "build" || len(rest) > 0 {
+			return invocationError(stderr, "expected build --plan")
+		}
+		return buildPlan(ctx, root, opts, out, stderr)
 	}
 	auto := opts["--backend"] == "auto"
 	if auto {
@@ -196,6 +202,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if code != ExitSuccess {
 		return code
 	}
+	workspaceLoad := time.Since(started)
 	var err error
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
@@ -274,15 +281,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				cache = units
 			}
 		}
-		if opts["--full"] == "" {
-			w.program, projection = reachableSDK(w.program, workspace, w.sdkStorage)
-		}
-		m, err := llvmbackend.GenerateWorkspace(w.program, w.entryName, id, false, cache, w.sdkStorage, floor, floors, sdkPackage(workspace))
+		decision := planNative(w, workspace, id, opts["--full"] != "", false, cache, floor, floors)
+		w.program, projection = decision.Program, decision.Projection
+		m, err := decision.Module, decision.Err
 		irReused = m.Reused
 		if err != nil {
-			var unsupported *backend.Incompatible
-			if auto && errors.As(err, &unsupported) && ctx.Err() == nil {
-				fmt.Fprintf(stderr, "fairyc: auto selected C: %v\n", unsupported)
+			if auto && decision.fallback() && ctx.Err() == nil {
+				fmt.Fprintf(stderr, "fairyc: auto selected C: %v\n", err)
 				pass := slices.Clone(args)
 				pass[slices.Index(pass, "--backend")+1] = "c"
 				return runCodegen(ctx, pass, root, out, stderr)
@@ -450,7 +455,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			report := map[string]any{
 				"schema": "fairyc.llvm-build-timings/v1", "target": id, "output": path, "finalCache": reason,
 				"finalRecorded": config.Final != nil && config.Final.Recorded, "irReused": irReused, "compiled": result.Compiled, "reused": result.Reused, "cCompiled": result.CCompiled, "links": result.Links,
-				"loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
+				"workspaceLoadNs": workspaceLoad.Nanoseconds(), "loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
 				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
 			}
 			if c := config.Final; c != nil {

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cstdlibcontract"
-	"github.com/0disoft/fairyc/internal/llvmbackend"
+
 	"github.com/0disoft/fairyc/internal/target"
 	"io"
 	"slices"
@@ -44,7 +44,8 @@ func inspectCompatibility(ctx context.Context, args []string, root string, out, 
 	if code != 0 {
 		return code
 	}
-	p, status := reachableSDK(w.program, ws, w.sdkStorage)
+	plan := planNative(w, ws, id, false, true, nil, 0, nil)
+	p, status := plan.Program, plan.Projection
 	symbols, rt := []string{}, []string{}
 	for _, f := range p.ForeignFunctions {
 		symbols = append(symbols, f.LinkName)
@@ -54,7 +55,7 @@ func inspectCompatibility(ctx context.Context, args []string, root string, out, 
 	}
 	slices.Sort(symbols)
 	components, ce := cstdlibcontract.ComponentsForSymbols(rt)
-	_, err := llvmbackend.GenerateWorkspace(p, w.entryName, id, true, nil, w.sdkStorage, 0, nil, sdkPackage(ws))
+	err := plan.Err
 	items := []backend.Blocker{}
 	var blocked *backend.Incompatible
 	if errors.As(err, &blocked) {

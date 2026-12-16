@@ -11,7 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/interpreter"
-	"github.com/0disoft/fairyc/internal/llvmbackend"
+
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -54,8 +54,7 @@ func checkBackend(ctx context.Context, args []string, root string, out, stderr i
 	}
 	var err error
 	if k == backend.Native {
-		projected, _ := reachableSDK(w.program, workspace, w.sdkStorage)
-		_, err = llvmbackend.GenerateWorkspace(projected, w.entryName, id, true, nil, w.sdkStorage, 0, nil, sdkPackage(workspace))
+		err = planNative(w, workspace, id, false, true, nil, 0, nil).Err
 	} else {
 		err = backend.Check(w.program, k, id)
 		if err == nil {

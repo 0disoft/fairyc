@@ -31,6 +31,7 @@ var commands = [...]usageLine{
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
 	goOnly(`build --target riscv64-none-elf [--release] [--locked]`),
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked] [--timings] [--explain-cache]`),
+	goOnly(`build --plan [--json] [--backend <auto|native|c>] [--locked] [--cache] [--release] [--target <id>]`),
 	goOnly(`build --backend auto [--release] [--locked] [--cache] [--target <id>]`),
 	goOnly(`inspect --compatibility [--locked] [--target <id>] [--json]`),
 	goOnly(`inspect --native-inputs [--toolchain]`),

@@ -129,7 +129,8 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 	}
 	for _, e := range p.EnumTypes {
 		if e.CBase != "" {
-			return Module{}, fmt.Errorf("native C enum ABI unavailable for %s", e.Name)
+			reason := "native C enum ABI unavailable"
+			return Module{}, &backend.Incompatible{Message: reason + " for " + e.Name, Items: []backend.Blocker{{Name: e.Name, Reason: reason, Source: e.Span.Source, Offset: e.Span.StartByte}}}
 		}
 		g.enums[e.Type] = e
 	}
