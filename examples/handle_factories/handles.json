@@ -1,0 +1,7 @@
+{
+  "schema": "fairyc.handles/v3",
+  "resources": [
+    {"type":"Image","factory":"image","acquire":"open_image","release":"free_image","parameters":[{"name":"data","type":"bytes","ownership":"borrow"}],"effects":[],"output":"owned","consume":"consume"},
+    {"type":"Url","factory":"url","acquire":"open_url","release":"free_url","parameters":[{"name":"address","type":"cstring","ownership":"borrow"}],"effects":[],"output":"owned","consume":"consume"}
+  ]
+}

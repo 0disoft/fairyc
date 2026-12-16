@@ -61,7 +61,7 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 }
 
 type handleSpec struct {
-	Parameters                                                      []string
+	Parameters                                                      []json.RawMessage
 	Type, Factory, Acquire, Release, Parent, Output, Consume, Close string
 	Pointee                                                         string
 	Effects                                                         []string
@@ -88,7 +88,7 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 	if err := dec.Decode(&plan); err != nil {
 		return "", err
 	}
-	if dec.Decode(new(any)) != io.EOF || (plan.Schema != "fairyc.handles/v1" && plan.Schema != "fairyc.handles/v2") || len(plan.Resources) == 0 {
+	if dec.Decode(new(any)) != io.EOF || (plan.Schema != "fairyc.handles/v1" && plan.Schema != "fairyc.handles/v2" && plan.Schema != "fairyc.handles/v3") || len(plan.Resources) == 0 {
 		return "", fmt.Errorf("invalid handles contract")
 	}
 	unit, err := readHeader(ctx, header)
@@ -105,7 +105,7 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 		pointee := "void"
 		effects := "@effects(filesystem)\n"
 		success := int32(0)
-		if plan.Schema == "fairyc.handles/v2" {
+		if plan.Schema != "fairyc.handles/v1" {
 			if r.Effects == nil {
 				return "", fmt.Errorf("explicit effects required")
 			}
@@ -147,23 +147,17 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 			}
 			seen[r.Close] = true
 		}
-		var types, params, args []string
-		if r.Parameters != nil && (plan.Schema != "fairyc.handles/v2" || r.Output == "descriptor" || len(r.Parameters) > 16) {
-			return "", fmt.Errorf("expected up to 16 pointer factory parameters in handles/v2")
+		if r.Parameters != nil && (plan.Schema == "fairyc.handles/v1" || r.Output == "descriptor" || len(r.Parameters) > 16) {
+			return "", fmt.Errorf("expected up to 16 handle parameters")
 		}
-		for i, t := range r.Parameters {
-			c, ok := map[string]string{"i32": "int", "u32": "unsigned int"}[t]
-			if !ok {
-				return "", fmt.Errorf("unsupported handle parameter %q", t)
-			}
-			name := fmt.Sprintf("arg%d", i)
-			types = append(types, c)
-			params = append(params, name+": "+t)
-			args = append(args, name)
+		a, e := factoryParameters(plan.Schema, r.Parameters)
+		if e != nil {
+			return "", e
 		}
-		cParams := strings.Join(types, ", ")
+		params, args := a.wrapper, a.args
+		cParams := strings.Join(a.types, ", ")
 		if r.Output == "descriptor" {
-			if plan.Schema != "fairyc.handles/v2" || r.Close != "" || r.Parent != "" || r.Pointee != "" || r.Consume != "consume" || signatures[r.Acquire] != "int (void)" || signatures[r.Release] != "int (int)" {
+			if plan.Schema == "fairyc.handles/v1" || r.Close != "" || r.Parent != "" || r.Pointee != "" || r.Consume != "consume" || signatures[r.Acquire] != "int (void)" || signatures[r.Release] != "int (int)" {
 				return "", fmt.Errorf("expected descriptor adapter")
 			}
 			fmt.Fprintf(&out, `@effects(filesystem)
@@ -197,7 +191,7 @@ export %[4]s() -> result[%[3]s, i32] {
 			}
 			owners[r.Type] = pointee
 			fmt.Fprintf(&out, `@effects(filesystem)
-extern C %[1]s(%[5]s) -> owned *void
+%[7]sextern C %[1]s(%[8]s) -> owned *void
 @effects(filesystem)
 @ffi_consume(handle)
 extern C %[2]s(handle: *void)
@@ -214,13 +208,13 @@ export resource %[3]s {
 
 @effects(filesystem)
 export %[4]s(%[5]s) -> result[%[3]s, i32] {
-    raw := unsafe { %[1]s(%[6]s) }
+%[9]s    raw := unsafe { %[1]s(%[6]s) }
     item := %[3]s { handle: raw }
     if item.handle == null { return .err(-1) }
     return .ok(move item)
 }
 
-`, r.Acquire, r.Release, r.Type, r.Factory, strings.Join(params, ", "), strings.Join(args, ", "))
+`, r.Acquire, r.Release, r.Type, r.Factory, strings.Join(params, ", "), strings.Join(args, ", "), a.borrow, strings.Join(a.foreign, ", "), a.guard)
 			emit()
 			continue
 		}
@@ -247,7 +241,7 @@ export %[4]s(%[5]s) -> result[%[3]s, i32] {
 		}
 		if len(params) > 0 {
 			sig = strings.TrimSuffix(sig, pointee+" **)") + cParams + ", " + pointee + " **)"
-			parent += strings.Join(params, ", ") + ", "
+			parent += strings.Join(a.foreign, ", ") + ", "
 			if param != "" {
 				param += ", "
 			}
@@ -258,7 +252,7 @@ export %[4]s(%[5]s) -> result[%[3]s, i32] {
 			return "", fmt.Errorf("unexpected handle ABI for %s / %s", r.Acquire, r.Release)
 		}
 		owners[r.Type] = pointee
-		fmt.Fprintf(&out, "@effects(filesystem)\n%s@ffi_%s(output)\nextern C %s(%soutput: **void) -> i32\n", borrow, r.Output, r.Acquire, parent)
+		fmt.Fprintf(&out, "@effects(filesystem)\n%s@ffi_%s(output)\nextern C %s(%soutput: **void) -> i32\n", borrow+a.borrow, r.Output, r.Acquire, parent)
 		fmt.Fprintf(&out, "@effects(filesystem)\n@ffi_%s(handle)\nextern C %s(handle: *void) -> i32\n", r.Consume, r.Release)
 		fmt.Fprintf(&out, `
 @effects(filesystem)
@@ -275,7 +269,7 @@ export resource %s {
 export %s(%s) -> result[%s, i32] {
 %s    var raw: *void = null
     status := unsafe { %s(%sedit raw as **void) }
-`, r.Type, r.Release, depends, r.Factory, param, r.Type, guard, r.Acquire, arg)
+`, r.Type, r.Release, depends, r.Factory, param, r.Type, guard+a.guard, r.Acquire, arg)
 		if r.Output == "out_owned_success" {
 			fmt.Fprintf(&out, "    if status != %d { return .err(status) }\n", success)
 		}
@@ -317,6 +311,13 @@ func reviewCandidate(d cDecl) string {
 		return ""
 	}
 	types := map[string]string{"int": "i32", "unsigned int": "u32", "int32_t": "i32", "uint32_t": "u32", "uint8_t": "u8", "unsigned char": "u8", "double": "f64", "float": "f32", "size_t": "usize", "void *": "*void", "void **": "**void", "const uint8_t *": "*const u8", "const unsigned char *": "*const u8", "const void *": "*const void", "int64_t": "i64", "void": "void"}
+	for name, c := range factoryScalars {
+		if name != "usize" && name != "isize" {
+			types[c] = name
+		}
+	}
+	types["ptrdiff_t"] = "isize"
+	types["uint64_t"] = "u64"
 	var b strings.Builder
 	switch d.Kind {
 	case "RecordDecl":

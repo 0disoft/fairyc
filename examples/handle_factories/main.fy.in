@@ -1,0 +1,18 @@
+extern C live_handles() -> i32
+
+exercise() -> i32 {
+    data: [PNG_LENGTH]u8 = [PNG_BYTES]
+    pic: Image = switch (image(view data)) { case .ok(x): { move x } case .err(_): { return 1 } }
+    good: Url = switch (url(b"https://example.org/\x00")) { case .ok(x): { move x } case .err(_): { return 2 } }
+    if unsafe { live_handles() } != 2 { return 3 }
+    return 0
+}
+
+main() -> i32 {
+    if exercise() != 0 { return 1 }
+    if image(b"bad").is_ok { return 2 }
+    if url(b"bad\x00").is_ok { return 3 }
+    if url(b"https://example.org/").is_ok { return 4 }
+    if url(b"https://example.org/\x00bad\x00").is_ok { return 5 }
+    return unsafe { live_handles() }
+}

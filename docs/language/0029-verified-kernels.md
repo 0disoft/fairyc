@@ -405,3 +405,6 @@ Native LP64 lowering uses C enum base widths and sign attributes. C records reta
 
 ## 2.85 — Track immutable release facts, retries and editor evidence
 Conditional cleanup recognizes immutable status copies, comparisons, negation and tail conditions. A direct retry loop with a nonzero failure test may re-enter only with the original ownership state. Explicit breaks are joined separately. Hover shows the same bounded evidence events used by CLI review. Arbitrary calls and mutable aliases do not carry a proof.
+
+## 2.86 — Generate named LP64 handle wrappers and borrowed buffers
+handles/v3 requires named parameter objects. Scalars support i32/u32, i64/u64, usize/isize and f32/f64 with matching LP64 headers. A bytes parameter with ownership borrow expands to const unsigned char * and unsigned long. A borrowed cstring requires a NUL-terminated byte view without interior NUL. Pointers cannot be retained by the callee. See examples/handle_factories/verify.py for libpng and libcurl without network I/O. Earlier schemas retain their scalar rules.
