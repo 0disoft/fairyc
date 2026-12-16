@@ -12,6 +12,11 @@ import (
 
 func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	contract := ""
+	target := ""
+	if len(args) == 4 && args[1] == "--review" && args[2] == "--target" && args[3] != "" {
+		target = args[3]
+		args = args[:2]
+	}
 	reviewOnly := len(args) == 2 && args[1] == "--review"
 	if reviewOnly {
 		args = args[:1]
@@ -31,7 +36,7 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		return buildFailure(stderr, err)
 	}
 	if reviewOnly {
-		report, e := cdriver.HeaderReview(ctx, header)
+		report, e := cdriver.HeaderReviewTarget(ctx, header, target)
 		if e != nil {
 			return buildFailure(stderr, e)
 		}

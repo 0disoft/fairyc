@@ -226,3 +226,9 @@ and constructs its KMP table. Errors 1 and 2 mean invalid length and
 allocation failure. feed counts overlapping matches across calls. reset
 breaks continuity. The language22 SQLite example supports --count FILE
 PATTERN (ASCII case-insensitive matching lines, no database writes).
+
+## 2.56 — targeted C header review and owned pointer factories
+bind api.h --review --target riscv64-linux-gnu uses the selected Clang
+preprocessor (also aarch64 and x86_64 Linux GNU). A matching sysroot may
+be needed. handles/v1 output owned plus consume supports void *make(void)
+and void release(void *). Null returns error -1. Effects are filesystem.

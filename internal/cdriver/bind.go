@@ -22,9 +22,20 @@ type cDecl struct {
 // HeaderBindings emits a conservative LP64 subset. Never infer a pointer's
 // ownership or emit a partial record with silently omitted fields.
 func readHeader(ctx context.Context, path string) (cDecl, error) {
+	return readHeaderTarget(ctx, path, "")
+}
+func readHeaderTarget(ctx context.Context, path, target string) (cDecl, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "clang", "-x", "c", "-std=c11", "-fsyntax-only", "-Xclang", "-ast-dump=json", "--", path)
+	if target != "" {
+		switch target {
+		case "aarch64-linux-gnu", "riscv64-linux-gnu", "x86_64-linux-gnu":
+			cmd.Args = append([]string{cmd.Args[0], "--target=" + target}, cmd.Args[1:]...)
+		default:
+			return cDecl{}, fmt.Errorf("unsupported C review target %q", target)
+		}
+	}
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return cDecl{}, err

@@ -12,7 +12,10 @@ import (
 
 // HeaderReview retains the Clang spelling. A declaration is not a grant of ownership.
 func HeaderReview(ctx context.Context, path string) ([]byte, error) {
-	unit, err := readHeader(ctx, path)
+	return HeaderReviewTarget(ctx, path, "")
+}
+func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error) {
+	unit, err := readHeaderTarget(ctx, path, target)
 	if err != nil {
 		return nil, err
 	}
@@ -45,14 +48,14 @@ func HeaderReview(ctx context.Context, path string) ([]byte, error) {
 		}
 		rows = append(rows, row)
 	}
-	return json.MarshalIndent(map[string]any{"schema": "fairyc.header-review/v1", "declarations": rows}, "", "  ")
+	return json.MarshalIndent(map[string]any{"schema": "fairyc.header-review/v1", "declarations": rows, "target": target}, "", "  ")
 }
 
 type handleSpec struct {
 	Type, Factory, Acquire, Release, Parent, Output, Consume string
 }
 
-// ResourceBindings only accepts status-returning adapter functions with exact
+// ResourceBindings accepts status and owned-pointer factories with exact
 // void handle ABI. The caller must supply every ownership decision.
 func ResourceBindings(ctx context.Context, header, path string) (string, error) {
 	f, err := os.Open(path)
@@ -94,6 +97,38 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 				return "", fmt.Errorf("invalid or duplicate binding %q", name)
 			}
 			seen[name] = true
+		}
+		if r.Output == "owned" {
+			if r.Parent != "" || signatures[r.Acquire] != "void *(void)" || signatures[r.Release] != "void (void *)" || r.Consume != "consume" {
+				return "", fmt.Errorf("expected owned void pointer factory and unconditional void release for %s", r.Type)
+			}
+			owners[r.Type] = true
+			fmt.Fprintf(&out, `@effects(filesystem)
+extern C %[1]s() -> owned *void
+@effects(filesystem)
+@ffi_consume(handle)
+extern C %[2]s(handle: *void)
+
+@effects(filesystem)
+export resource %[3]s {
+    handle: *void
+    drop {
+        if self.handle != null {
+            unsafe { %[2]s(self.handle) }
+        }
+    }
+}
+
+@effects(filesystem)
+export %[4]s() -> result[%[3]s, i32] {
+    raw := unsafe { %[1]s() }
+    item := %[3]s { handle: raw }
+    if item.handle == null { return .err(-1) }
+    return .ok(move item)
+}
+
+`, r.Acquire, r.Release, r.Type, r.Factory)
+			continue
 		}
 		if (r.Output != "out_owned" && r.Output != "out_owned_success") || (r.Consume != "consume" && r.Consume != "consume_success") {
 			return "", fmt.Errorf("explicit acquisition and release modes required")
@@ -176,7 +211,8 @@ func reviewCandidate(d cDecl) string {
 			fmt.Fprintf(&b, "    %s\n", f.Name)
 		}
 	case "FunctionDecl":
-		ret, _, ok := strings.Cut(d.Type.QualType, " (")
+		ret, _, ok := strings.Cut(d.Type.QualType, "(")
+		ret = strings.TrimSpace(ret)
 		if !ok || d.Variadic || d.StorageClass == "static" || types[ret] == "" {
 			return ""
 		}
