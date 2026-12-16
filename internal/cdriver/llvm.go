@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"debug/elf"
 	"fmt"
-	"github.com/0disoft/fairyc/internal/cstdlib"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +26,7 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	SDKSource        func([]string) (string, error)
 	PrivateHeader    string
 	LTO, ProfileUse  string
 	ProfileGenerate  bool
@@ -37,6 +37,14 @@ type LLVMOptions struct {
 	Release, HostCPU bool
 	CacheDir         string
 }
+
+func (o LLVMOptions) sdkSource(names []string) (string, error) {
+	if o.SDKSource == nil {
+		return "", fmt.Errorf("missing LLVM SDK source provider")
+	}
+	return o.SDKSource(names)
+}
+
 type LLVMResult struct {
 	CReused, Workers  int
 	CWorkNS, IRWorkNS int64
@@ -313,7 +321,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}})
 	}
 	if len(m.SDKSymbols) > 0 {
-		support, err := cstdlib.SourceForSymbols(m.SDKSymbols)
+		support, err := opt.sdkSource(m.SDKSymbols)
 		if err != nil {
 			return r, err
 		}

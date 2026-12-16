@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/0disoft/fairyc/internal/cstdlib"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -366,7 +365,7 @@ func (e llvmReceipt) matches(ctx context.Context, opt LLVMOptions, cc string, id
 		}})
 	}
 	if len(e.SDK) > 0 {
-		support, err := cstdlib.SourceForSymbols(e.SDK)
+		support, err := opt.sdkSource(e.SDK)
 		if err != nil {
 			return false
 		}

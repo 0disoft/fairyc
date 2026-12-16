@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/cstdlib"
 	"github.com/0disoft/fairyc/internal/target"
 	"io"
 )
@@ -61,6 +62,6 @@ func resolveNativePlan(cmd string, opts map[string]string, rest []string, stderr
 	cached := opts["--cache"] != ""
 	locked := opts["--locked"] != ""
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id, reuseCheckedMIR: cached, captureBuildInputs: cached}
-	config := cdriver.LLVMOptions{LTO: lto, ProfileUse: use, ProfileGenerate: generate, Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
+	config := cdriver.LLVMOptions{SDKSource: cstdlib.SourceForSymbols, LTO: lto, ProfileUse: use, ProfileGenerate: generate, Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
 	return nativePlan{mode, id, config, policy, cached, locked}, ExitSuccess
 }
