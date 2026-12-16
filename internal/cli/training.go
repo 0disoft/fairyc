@@ -18,9 +18,13 @@ var trainingScript string
 const trainingDir = "build/fairyc-profile"
 
 type trainingResult struct {
-	ProfileSHA256    string
-	DispatchMinBytes int
-	FunctionFloors   map[string]int
+	Schema, Target, Compiler, CompilerSHA256, PlanSHA256, Clang string
+	CPU                                                         []string
+	Sources                                                     map[string]string
+	ApplyProfile                                                *bool
+	ProfileSHA256                                               string
+	DispatchMinBytes                                            int
+	FunctionFloors                                              map[string]int
 }
 
 func loadTraining(root string) (trainingResult, error) {
@@ -55,6 +59,17 @@ func trainingCommand(ctx context.Context, args []string, root string, out, stder
 	exe, err := os.Executable()
 	if err != nil {
 		return buildFailure(stderr, err)
+	}
+	if !train {
+		if handled, e := verifyLocalTraining(root, exe); handled {
+			if e != nil {
+				return buildFailure(stderr, e)
+			}
+			if _, e = fmt.Fprintln(out, "training inputs match"); e != nil {
+				return outputError(stderr)
+			}
+			return ExitSuccess
+		}
 	}
 	argv := []string{"-I", "-c", trainingScript, "--compiler", exe, "--output", trainingDir}
 	if train {

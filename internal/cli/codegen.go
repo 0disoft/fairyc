@@ -72,13 +72,15 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
-		expectedProfile = r.ProfileSHA256
-		opts["--dispatch-min"] = strconv.Itoa(r.DispatchMinBytes)
-		if len(r.FunctionFloors) > 0 {
-			b, _ := json.Marshal(r.FunctionFloors)
-			opts["--dispatch-map"] = string(b)
+		if r.ApplyProfile == nil || *r.ApplyProfile {
+			expectedProfile = r.ProfileSHA256
+			opts["--dispatch-min"] = strconv.Itoa(r.DispatchMinBytes)
+			if len(r.FunctionFloors) > 0 {
+				b, _ := json.Marshal(r.FunctionFloors)
+				opts["--dispatch-map"] = string(b)
+			}
+			opts["--pgo-use"] = filepath.Join(trainingDir, "train.profdata")
 		}
-		opts["--pgo-use"] = filepath.Join(trainingDir, "train.profdata")
 	}
 	lto, use, generate := opts["--lto"], opts["--pgo-use"], opts["--pgo-generate"] != ""
 	tuned := lto != "" || use != "" || generate

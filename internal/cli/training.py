@@ -40,6 +40,14 @@ def main():
     if len(codes) != len(runs) or not all(type(c) is int and 0 <= c <= 255 for c in codes):
         parser.error("expected one exit code per run")
 
+    evaluation = plan.get("evaluationRuns", runs)
+    expected = plan.get("evaluationExitCodes", codes if "evaluationRuns" not in plan else [0] * len(evaluation))
+    if (not isinstance(evaluation, list) or not 1 <= len(evaluation) <= 64
+            or not all(isinstance(r, list) and all(isinstance(x, str) for x in r) for r in evaluation)
+            or not isinstance(expected, list) or len(expected) != len(evaluation)
+            or not all(type(x) is int and 0 <= x <= 255 for x in expected)):
+        parser.error("invalid evaluation runs or exit codes")
+
     def cli(*argv):
         return subprocess.check_output([compiler, *argv], timeout=180, text=True)
 
@@ -102,9 +110,9 @@ def main():
     def build(*options):
         cli("build", "--release", "--backend", "native", *dispatch, *options)
 
-    def execute(train=False):
+    def execute(train=False, evaluate=False):
         elapsed = []
-        for i, argv in enumerate(runs):
+        for i, argv in enumerate(evaluation if evaluate else runs):
             env = os.environ.copy()
             if train:
                 env["LLVM_PROFILE_FILE"] = str(raw[i].absolute())
@@ -112,12 +120,13 @@ def main():
             result = subprocess.run([exe, *argv], env=env, timeout=60,
                                     stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
             elapsed.append(time.perf_counter_ns() - start)
-            if result.returncode != codes[i]:
+            if result.returncode != (expected if evaluate else codes)[i]:
                 raise RuntimeError(f"run {i} exited with {result.returncode}")
         return elapsed
 
     build()
     before = [execute() for _ in range(5)]
+    validation = [execute(evaluate=True) for _ in range(5)] if "evaluationRuns" in plan else before
     medians = {0: statistics.median(map(sum, before))}
     for floor in dict.fromkeys(floors):
         dispatch = ["--dispatch-min", str(floor)]
@@ -148,6 +157,7 @@ def main():
     summary = cli("profile", "inspect", str(profile))
     build("--pgo-use", str(profile))
     after = [execute() for _ in range(5)]
+    measured = [execute(evaluate=True) for _ in range(5)] if "evaluationRuns" in plan else after
     if original != identity():
         raise RuntimeError("training inputs changed during measurement")
     report = {"schema": "fairyc.training/v1", **original,
@@ -157,7 +167,10 @@ def main():
               "summary": summary, "baselineNs": before, "trainedNs": after,
               "baselineMedianNs": statistics.median(map(sum, before)),
               "trainedMedianNs": statistics.median(map(sum, after))}
-    (dest / "plan.json").write_text(json.dumps(plan))
+    if "evaluationRuns" in plan:
+        report.update(evaluationBaselineNs=validation, evaluationTrainedNs=measured,
+                      applyProfile=statistics.median(map(sum, measured)) <= 0.95 * statistics.median(map(sum, validation)))
+    (dest / "plan.json").write_text(json.dumps(plan, sort_keys=True))
     (dest / "report.json").write_text(json.dumps(report, indent=2))
 
 

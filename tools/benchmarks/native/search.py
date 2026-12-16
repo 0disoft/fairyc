@@ -95,7 +95,7 @@ main() -> i32 {
                 variants["scalar"] = body[:start] + body[body.index("        for i < n {", end):]
         if args.diagnose:
             sdk = src.parents[2] / "internal/sdkstdlib/namefirst/optional/std/search.fy"
-            kernel = sdk.read_text().split("@cpu(auto)", 1)[1].split("///", 1)[0]
+            kernel = sdk.read_text().split("@cpu(auto)", 1)[1].split("@layout(C)", 1)[0]
             variants["direct"] = variants["safe"].replace("scan.find(", "find_impl(") + kernel
             variants["baseline"] = variants["safe"]
         ref = root / "ref"

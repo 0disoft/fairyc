@@ -380,3 +380,6 @@ Conditional build receipts replay the ordered SDK, CPU and project preprocessors
 
 ## 2.77 — Explain ownership by lexical branch and track delayed release checks
 Graph JSON adds branchEdges for selected branch events. Hover uses the lexical branch plus enclosing observations. Joined borrows after a possible consume are rejected. Immutable literal declarations may separate the release status from its zero test.
+
+## 2.78 — Unify search kernels and evaluate held-out PGO runs
+The SDK dispatches one private vector kernel with an 8192-byte default floor. A positive explicit tuning floor overrides it subject to architecture minima. Training plans can supply evaluationRuns and evaluationExitCodes. With those fields auto applies the tuned profile only for at least 5% median improvement on evaluation. New local plans without a C manifest verify in Go. C dependencies and older unsorted plans use Python verification.

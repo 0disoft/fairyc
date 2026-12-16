@@ -96,7 +96,11 @@ func (b *builder) dispatch(f *mir.Function) {
 		if v.name == "avx512f" {
 			attr += " \"prefer-vector-width\"=\"512\""
 		}
-		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) noinline%s {%s\n", result, name, v.name, params, attr, body)
+		inline := "noinline"
+		if v.name == "base" && f.Span.Source == "std/search.fy" && strings.HasSuffix(f.Name, "::std::search::find_impl") {
+			inline = "alwaysinline"
+		}
+		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) %s%s {%s\n", result, name, v.name, params, inline, attr, body)
 	}
 	b.unit.Body = out.String()
 }
@@ -104,6 +108,10 @@ func (b *builder) dispatch(f *mir.Function) {
 // For scans, an early hit can make probing more expensive than a baseline
 // vector. Delay feature queries until several chunks are available.
 func variantsFor(id target.ID, f *mir.Function, floor int) []variant {
+	// Preserve the SDK search crossover without duplicating its vector loop.
+	if floor == 0 && f.Span.Source == "std/search.fy" && strings.HasSuffix(f.Name, "::std::search::find_impl") {
+		floor = 8192
+	}
 	vs := dispatchVariants(id)
 	for i := range vs {
 		vs[i].minimum = max(vs[i].minimum, floor)

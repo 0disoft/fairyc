@@ -6,30 +6,6 @@
   "root": "fypi1-sha256-70d9f92256edd5d9ce0748f17fb90a1234ee81570a22f45a0784c801582b29a2",
   "packages": [
     {
-      "sdkFiles": {
-        "std/bytes.fy": "f70a21223089ee6d312233b27ac0270f9d2671bcde568abb3055be5b81e8ce43",
-        "std/fs.fy": "ed13ce66c718b5c7714d16a74e643f06c4dbe2507cc18a1060435ed77189fe3e",
-        "std/io.fy": "e6b5dbe69ed2fb59d7ef5ade1bd790fe5170b5dfb715d6250013e69e706db92f",
-        "std/matcher.fy": "aad9e689424e9cbf81e0f7563e24f744f64e0668e46987dd5589c703a7613ab2",
-        "std/memory.fy": "6142368c7ad1f4bda5bef10fec1f18b8235e905065fc5662145721710a746b7f",
-        "std/num.fy": "f1a793641f459f4b9d8a5b51a035c629ab30f2bf8d500a2455e64b9dcf62820f",
-        "std/process.fy": "153a48d0251601cb8bb46cc9d9a07d229003eae21e5fe7c9f6fc0980c9038399",
-        "std/search.fy": "2ff656adaf3c3114fcd0b2aa38e3d6f2a9aac8f63eedc89e16f1b71a4576c2fc",
-        "std/text.fy": "748fed2485d8c9991084bc7894be2a7aae5b07a337997e40542f3d4c376faa88"
-      },
-      "id": "fypi1-sha256-16177ecc861c41529277629ba776bd7d9d23ec0aa1b018da1ff4e8d5e078f29b",
-      "role": "standard-library",
-      "packageUid": "fairyc.std",
-      "sourceKind": "sdk",
-      "localPath": "",
-      "sdkIdentity": "fairyc-sdk-stdlib/0",
-      "runtimeAbi": "fairyc-runtime/0",
-      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-1b0797675552a78fcbc03710f9ab6e58669c807f91e9131bbb58f10a42a1d6c3",
-      "sourceDigest": "fysrc1-sha256-1b0797675552a78fcbc03710f9ab6e58669c807f91e9131bbb58f10a42a1d6c3",
-      "version": "2.2.0",
-      "features": []
-    },
-    {
       "id": "fypi1-sha256-70d9f92256edd5d9ce0748f17fb90a1234ee81570a22f45a0784c801582b29a2",
       "role": "root",
       "packageUid": "example.sqlite-index",
@@ -41,13 +17,37 @@
       "sourceDigest": "fysrc1-sha256-8616ed496f8340467035764711d827317a182f18117b8f0ff39598071626c3a9",
       "version": "1.0.0",
       "features": []
+    },
+    {
+      "sdkFiles": {
+        "std/bytes.fy": "f70a21223089ee6d312233b27ac0270f9d2671bcde568abb3055be5b81e8ce43",
+        "std/fs.fy": "ed13ce66c718b5c7714d16a74e643f06c4dbe2507cc18a1060435ed77189fe3e",
+        "std/io.fy": "e6b5dbe69ed2fb59d7ef5ade1bd790fe5170b5dfb715d6250013e69e706db92f",
+        "std/matcher.fy": "aad9e689424e9cbf81e0f7563e24f744f64e0668e46987dd5589c703a7613ab2",
+        "std/memory.fy": "6142368c7ad1f4bda5bef10fec1f18b8235e905065fc5662145721710a746b7f",
+        "std/num.fy": "f1a793641f459f4b9d8a5b51a035c629ab30f2bf8d500a2455e64b9dcf62820f",
+        "std/process.fy": "153a48d0251601cb8bb46cc9d9a07d229003eae21e5fe7c9f6fc0980c9038399",
+        "std/search.fy": "2415843ba20cad8d520fd9264a34416985549c8dda1bef9ace41fafa6787beb5",
+        "std/text.fy": "748fed2485d8c9991084bc7894be2a7aae5b07a337997e40542f3d4c376faa88"
+      },
+      "id": "fypi1-sha256-e5be18f709bdb6382b660b03926771f18909568fe9188f24b9e02727f400a7c2",
+      "role": "standard-library",
+      "packageUid": "fairyc.std",
+      "sourceKind": "sdk",
+      "localPath": "",
+      "sdkIdentity": "fairyc-sdk-stdlib/0",
+      "runtimeAbi": "fairyc-runtime/0",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-63a41f812274f951a2706097f41eb87ee8dd2e82fae11850adca47a06ce56282",
+      "sourceDigest": "fysrc1-sha256-63a41f812274f951a2706097f41eb87ee8dd2e82fae11850adca47a06ce56282",
+      "version": "2.2.0",
+      "features": []
     }
   ],
   "dependencies": [
     {
       "owner": "fypi1-sha256-70d9f92256edd5d9ce0748f17fb90a1234ee81570a22f45a0784c801582b29a2",
       "binding": "stdlib",
-      "target": "fypi1-sha256-16177ecc861c41529277629ba776bd7d9d23ec0aa1b018da1ff4e8d5e078f29b"
+      "target": "fypi1-sha256-e5be18f709bdb6382b660b03926771f18909568fe9188f24b9e02727f400a7c2"
     }
   ]
 }
