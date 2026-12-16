@@ -142,3 +142,9 @@ Direct scalar loan summaries propagate bottom-up through acyclic calls.
 Cycles keep conservative attributes. Native indexing understands guarded
 i < data.len on unique predecessor chains with unchanged operands. No
 blanket noalias is inferred for borrowed descriptors or foreign calls.
+
+## 2.46 — full-vector paths and bounded integer SIMD
+simd.read and simd.write suffixes now include i32x4/8/16 and u32x4/8/16.
+Offsets count elements. LLVM emits regular full-width accesses and masks
+only the remainder. Release builds use the LLVM vectorizer after range
+proofs, retaining checked arithmetic semantics. Floating slices are excluded.

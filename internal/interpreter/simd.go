@@ -45,15 +45,19 @@ func (r *executionState) executeSIMD(locals map[mir.LocalID]runtimeValue, op mir
 		for i := 0; i < n && start < v.view().length && uint64(i) < v.view().length-start; i++ {
 			j := start + uint64(i)
 			if op.Operator == "simd::write" {
-				if err := r.storeIndexed(v, j, unsignedRuntimeValue(hir.TypeU8, vectors[2][i])); err != nil {
+				value := unsignedRuntimeValue(lane, vectors[2][i])
+				if lane == hir.TypeI32 {
+					value = i32Value(int32(vectors[2][i]))
+				}
+				if err := r.storeIndexed(v, j, value); err != nil {
 					return err
 				}
 			} else {
-				val, err := v.byteAt(j)
+				val, err := r.indexedAt(v, j)
 				if err != nil {
 					return err
 				}
-				lanes[i] = uint64(val)
+				lanes[i] = val.scalar
 			}
 		}
 		if op.Operator == "simd::read" {

@@ -48,12 +48,12 @@ func simdSignature(name string, v Type) ([]Type, Type, bool) {
 	}
 	switch name {
 	case "simd::read":
-		if lane == TypeU8 {
-			return []Type{SharedBorrow(TypeByteSlice), TypeUSize}, v, true
+		if lane == TypeU8 || lane == TypeI32 || lane == TypeU32 {
+			return []Type{SharedBorrow(Slice(lane)), TypeUSize}, v, true
 		}
 	case "simd::write":
-		if lane == TypeU8 {
-			return []Type{MutableBorrow(TypeByteSlice), TypeUSize, v}, TypeVoid, true
+		if lane == TypeU8 || lane == TypeI32 || lane == TypeU32 {
+			return []Type{MutableBorrow(Slice(lane)), TypeUSize, v}, TypeVoid, true
 		}
 	case "simd::dot_u8":
 		if lane == TypeU8 && SIMDBytes(v) == 16 {

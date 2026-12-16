@@ -61,6 +61,10 @@ func MemoryArgument(name string, index int, expected, actual Type) bool {
 		elem, _, raw := RawPointerElement(actual)
 		return raw && RawPointer(elem, false) == expected
 	}
+	if name == "simd::read" && index == 0 {
+		e, ok := IndexedViewElement(expected)
+		return ok && (actual == expected || actual == MutableBorrow(Slice(e)))
+	}
 	if expected != TypeInvalid {
 		return actual == expected || expected == SharedBorrow(TypeByteSlice) && actual == MutableBorrow(TypeByteSlice)
 	}

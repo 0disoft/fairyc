@@ -40,7 +40,7 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string, cpu string
 	a, b := args[0], args[1]
 	switch op.Operator {
 	case "simd::read", "simd::write":
-		fmt.Fprintf(out, "    { uintptr_t off=%s, n=off<(%s).length?(%s).length-off:0; if(n>%d)n=%d; ", b, a, a, width, width)
+		fmt.Fprintf(out, "    { uintptr_t off=%s, n=off<(%s).length?(%s).length-off:0; if(n>%d)n=%d; n*=%d; ", b, a, a, count, count, width/count)
 		if op.Operator == "simd::read" {
 			fmt.Fprintf(out, "memset(&%s,0,%d); if(n)memcpy(&%s,(%s).data+off,n); }\n", dst, width, dst, a)
 		} else {

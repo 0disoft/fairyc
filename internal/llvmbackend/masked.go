@@ -8,16 +8,20 @@ import (
 )
 
 func (b *builder) maskedVector(o mir.Operation, args [3]string) string {
+	return b.vectorAccess(o, args, false)
+}
+func (b *builder) vectorAccess(o mir.Operation, args [3]string, tail bool) string {
 	lane, n := hir.SIMDShape(o.OwnerType)
 	x, y := args[0], args[1]
 	bounded := o.Operator == "simd::read" || o.Operator == "simd::write"
-	if bounded {
+	if bounded && !tail {
 		length := b.temp("extractvalue %s %s, 1", viewIR, x)
 		data := b.temp("extractvalue %s %s, 0", viewIR, x)
 		off := b.temp("select i1 %s, i64 %s, i64 %s", b.temp("icmp ult i64 %s, %s", y, length), y, length)
-		x = b.temp("getelementptr i8, ptr %s, i64 %s", data, off)
+		x = b.temp("getelementptr %s, ptr %s, i64 %s", b.typ(lane), data, off)
 		y = args[2]
-		args[len(o.Operands)-1] = b.tailMask(b.temp("sub i64 %s, %s", length, off), n)
+		remaining := b.temp("sub i64 %s, %s", length, off)
+		return b.boundedVector(o, x, y, remaining, n)
 	}
 	if o.Operator == "simd::tail_mask" {
 		return b.tailMask(x, n)
@@ -79,4 +83,31 @@ func (b *builder) tailMask(x string, n int) string {
 	count := b.temp("select i1 %s, i64 0, i64 %s", full, x)
 	low := b.temp("sub i64 %s, 1", b.temp("shl i64 1, %s", count))
 	return b.temp("select i1 %s, i64 %d, i64 %s", full, (uint64(1)<<n)-1, low)
+}
+
+// Keep the partial-access mask off the complete-vector path. Both branches
+// use a clamped offset and unaligned accesses, including empty views.
+func (b *builder) boundedVector(o mir.Operation, ptr, value, remaining string, n int) string {
+	full := b.temp("icmp uge i64 %s, %d", remaining, n)
+	id := b.next
+	vec := b.typ(o.OwnerType)
+	b.line("  br i1 %s, label %%full%d, label %%partial%d", full, id, id)
+	b.line("full%d:", id)
+	var whole string
+	if o.Operator == "simd::read" {
+		whole = b.temp("load %s, ptr %s, align 1", vec, ptr)
+	} else {
+		b.line("  store %s %s, ptr %s, align 1", vec, value, ptr)
+	}
+	b.line("  br label %%joined%d", id)
+	b.line("partial%d:", id)
+	args := [3]string{ptr, value}
+	args[len(o.Operands)-1] = b.tailMask(remaining, n)
+	partial := b.vectorAccess(o, args, true)
+	b.line("  br label %%joined%d", id)
+	b.line("joined%d:", id)
+	if whole == "" {
+		return ""
+	}
+	return b.temp("phi %s [ %s, %%full%d ], [ %s, %%partial%d ]", vec, whole, id, partial, id)
 }
