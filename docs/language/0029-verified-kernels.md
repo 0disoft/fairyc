@@ -219,3 +219,10 @@ calls and exhausted proof budgets retain conservative code generation.
 ## 2.54 — defined bit scans and SIMD mask reductions
 bits.trailing_zeros, leading_zeros and count_ones operate on 64-bit usize.
 Both scans return 64 for zero. Search find and count reduce packed masks.
+
+## 2.55 — streaming compiled patterns and file match counts
+std.matcher.compile(needle, ignore_ascii_case) copies a nonempty needle
+and constructs its KMP table. Errors 1 and 2 mean invalid length and
+allocation failure. feed counts overlapping matches across calls. reset
+breaks continuity. The language22 SQLite example supports --count FILE
+PATTERN (ASCII case-insensitive matching lines, no database writes).

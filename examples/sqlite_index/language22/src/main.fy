@@ -1,3 +1,5 @@
+use std.num as num
+use std.matcher as matcher
 use sqlite as sqlite
 use search as search
 use std.bytes as bytes
@@ -48,7 +50,7 @@ report(lines: i64, matches: i64) -> i32 {
 }
 
 @effects(filesystem, console)
-scan_file(path: view str, name: view []u8) -> result[search.Scan, i32] {
+scan_file(path: view str, name: view []u8, pattern: view []u8, fold: bool) -> result[search.Scan, i32] {
     input: fs.File = switch (fs.open_read_utf8(path)) {
         case .ok(file) : { move file }
         case .err(_) : { return .err(fail_input("sqlite-index: cannot open input\n", name)) }
@@ -58,6 +60,10 @@ scan_file(path: view str, name: view []u8) -> result[search.Scan, i32] {
         case .ok(value) : { move value }
         case .err(_) : { return .err(fail_input("sqlite-index: allocation failed\n", name)) }
     }
+    var m: matcher.Matcher = switch (matcher.compile(pattern, fold)) {
+        case .ok(value) : { move value }
+        case .err(_) : { return .err(fail_input("sqlite-index: invalid pattern or allocation failure\n", name)) }
+    }
     var state: search.Scan = search.start()
     for (true) {
         count: usize = switch (fs.read(edit file, memory.bytes_mut(edit buffer))) {
@@ -66,7 +72,7 @@ scan_file(path: view str, name: view []u8) -> result[search.Scan, i32] {
         }
         if (count == 0) { break }
         bytes: view []u8 = memory.bytes(view buffer)
-        state = search.feed(state, bytes[..count])
+        state = search.feed(state, edit m, bytes[..count])
     }
     if (!fs.close(move file).is_ok) {
         return .err(fail_input("sqlite-index: cannot close input\n", name))
@@ -131,7 +137,7 @@ scan_entries(path: view str, stmt: view sqlite.Statement, depth: usize) -> i32 {
         cached: i32 = sqlite.visit(stmt, child_path)
         if (cached < 0) { return fail_input("sqlite-index: cannot inspect file\n", leaf) }
         if (cached == 1) { continue }
-        file: search.Scan = switch (scan_file(child_path, name_bytes[..entry.name_length])) {
+        file: search.Scan = switch (scan_file(child_path, name_bytes[..entry.name_length], b"error", false)) {
             case .ok(value) : { value }
             case .err(code) : { return code }
         }
@@ -147,8 +153,8 @@ scan_entries(path: view str, stmt: view sqlite.Statement, depth: usize) -> i32 {
 
 @effects(filesystem, console)
 main() -> i32 {
-    if (process.arg_count() < 2 || process.arg_count() > 3) {
-        return report_failure("usage: sqlite-index DIR | --find TEXT | --export\n", 2)
+    if (process.arg_count() < 2 || process.arg_count() > 4) {
+        return report_failure("usage: sqlite-index DIR | --count FILE PATTERN | --find TEXT | --export\n", 2)
     }
     var path: [4096]u8 = [0 repeat 4096]
     count: usize = switch (process.arg(1, edit path)) {
@@ -156,6 +162,20 @@ main() -> i32 {
         case .err(_) : { return report_failure("sqlite-index: invalid directory argument\n", 2) }
     }
     data: view []u8 = view path
+    if (bytes.equal(data[..count], b"--count")) {
+        if process.arg_count() != 4 { return 2 }
+        var file_arg: [4096]u8 = [0 repeat 4096]
+        var pattern: [4096]u8 = [0 repeat 4096]
+        n := process.arg(2, edit file_arg) catch err { return 2 }
+        k := process.arg(3, edit pattern) catch err { return 2 }
+        filename: view []u8 = view file_arg
+        needle: view []u8 = view pattern
+        path_text := text.validate_utf8(filename[..n]) catch err { return 2 }
+        stats := scan_file(path_text, filename[..n], needle[..k], true) catch err { return 1 }
+        lines := num.i64_from_usize(stats.lines) catch err { return 1 }
+        matches := num.i64_from_usize(stats.matches) catch err { return 1 }
+        return report(lines, matches)
+    }
     if (bytes.equal(data[..count], b"--find")) {
         if (process.arg_count() != 3) { return report_failure("sqlite-index: expected search text\n", 2) }
         var filter: [4096]u8 = [0 repeat 4096]

@@ -114,13 +114,19 @@ with tempfile.TemporaryDirectory() as tmp:
                  "--ownership-report")
     if "cleanup Statement.handle verified" not in report or "Database.handle conditional" not in report:
         raise RuntimeError(report)
-    trace = run(compiler, "explain", "ownership", "src/main.fy:80" if kernels else "src/main.fy:76")
+    trace_line = 76
+    if kernels:
+        source = (root / "src/main.fy").read_text().splitlines()
+        trace_line = next(i for i, line in enumerate(source, 1) if "code: i32 = scan_entries" in line)
+    trace = run(compiler, "explain", "ownership", f"src/main.fy:{trace_line}")
     if "depends on db" not in trace or "cleanup edge" not in trace:
         raise RuntimeError(trace)
     expected = [("files/A's.txt", 3, 2), ("files/empty", 0, 0)]
     for flags in ([], ["--release"]):
         run(compiler, "build", "--locked", *flags)
         exe = str(root / "build/sqlite-index")
+        if kernels and run(exe, "--count", str(sample), "ErRoR") != "lines=3 matches=2\n":
+            raise RuntimeError("cross-chunk folded match failed")
         verify_late_rollback(exe)
         if run(exe, "files") != "lines=3 matches=2\n" or rows() != expected:
             raise RuntimeError(rows())
