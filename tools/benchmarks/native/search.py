@@ -25,8 +25,15 @@ def main():
     parser.add_argument("--samples", type=int, default=21)
     parser.add_argument("--position", choices=("first", "middle", "last", "absent"), default="last")
     parser.add_argument("--safe", action="store_true", help="compare std.search on 4096-byte slices")
+    parser.add_argument("--compare", action="store_true", help="pair SDK, scalar and matching raw SIMD")
+    parser.add_argument("--size", type=int, help="byte count (multiple of four)")
     args = parser.parse_args()
-    size = 4096 if args.safe else 262144
+    if args.compare and args.safe:
+        parser.error("select --safe or --compare")
+    limit = 4096 if args.safe or args.compare else 262144
+    size = args.size if args.size is not None else limit
+    if not 16 <= size <= limit or size % 4:
+        parser.error(f"expected a multiple of four in 16..{limit}")
     os.environ["FAIRYC_SEARCH_POSITION"] = args.position
     if not 3 <= args.samples <= 1000:
         parser.error("expected 3 to 1000 samples")
@@ -41,21 +48,26 @@ def main():
             shutil.copyfile(src / name, root / name)
         shutil.copytree(src / "src", root / "src")
         shutil.copyfile(src / "reference.c", root / "reference.c")
-        if args.safe:
-            clock = root / "measure.c"
-            clock.write_text(clock.read_text().replace("N = 262144", "N = 4096"))
-            main = root / "src/main.fy"
-            body = main.read_text()
+        clock = root / "measure.c"
+        clock.write_text(clock.read_text().replace("N = 262144", f"N = {size}"))
+        main = root / "src/main.fy"
+        body = main.read_text()
+        variants = {"raw": body}
+        if args.safe or args.compare:
             old = "        begin_case(3)\n        end_search(search(text, n))"
             if body.count(old) != 1:
                 raise ValueError("missing search benchmark")
-            # Materialize the borrowed array outside the measured interval.
-            body = body.replace(old, """        assert(n == 4096)
-        var buf: [4096]u8 = [0 repeat 4096]
-        for j in 0..n { buf[j] = text[j] }
+            setup = f"""        assert(n == {size})
+        var buf: [{size}]u8 = [0 repeat {size}]
+        for j in 0..n {{ buf[j] = text[j] }}
         begin_case(3)
-        end_search(scan.find(view buf, 10))""")
-            main.write_text("use std.search as scan\n\n" + body)
+        end_search(scan.find(view buf, 10))"""
+            variants = {"safe": "use std.search as scan\n\n" + body.replace(old, setup)}
+            if args.compare:
+                start = body.index("        blocks := n - n % 128")
+                end = body.index("        end := n - n % 32", start)
+                variants["raw32"] = body[:start] + body[end:]
+                variants["scalar"] = body[:start] + body[body.index("        for i < n {", end):]
         ref = root / "ref"
         subprocess.run(["gcc", "-std=c11", "-O3", str(root / "reference.c"), "-o", ref],
                        check=True, timeout=60)
@@ -64,12 +76,15 @@ def main():
         if probe.returncode != 77:
             probe.check_returncode()
             cases["avx2_asm_loop"] = lambda: reference(ref, "asm", size)
-        for backend in ("native", "c"):
-            subprocess.run([compiler, "build", "--release", "--backend", backend],
-                           cwd=root, stdout=subprocess.DEVNULL, check=True, timeout=180)
-            path = root / backend
-            shutil.move(root / "build/native-bench", path)
-            cases[backend] = lambda path=path: sample(path, size)["newline"]
+        for variant, program in variants.items():
+            main.write_text(program)
+            for backend in ("native", "c"):
+                subprocess.run([compiler, "build", "--release", "--backend", backend],
+                               cwd=root, stdout=subprocess.DEVNULL, check=True, timeout=180)
+                name = f"{backend}_{variant}" if args.compare else backend
+                path = root / name
+                shutil.move(root / "build/native-bench", path)
+                cases[name] = lambda path=path: sample(path, size)["newline"]
         samples = {name: [] for name in cases}
         order = list(cases)
         for i in range(args.samples+1):
@@ -79,7 +94,7 @@ def main():
                     samples[name].append(ns)
             order = order[1:] + order[:1]
         print(json.dumps({
-            "schema": "fairyc.search-benchmark/v1", "bytes": size, "safe": args.safe, "position": args.position,
+            "schema": "fairyc.search-benchmark/v1", "bytes": size, "safe": args.safe, "compare": args.compare, "position": args.position,
             "affinity": sorted(os.sched_getaffinity(0)),
             "compiler": subprocess.check_output([compiler, "--version"], text=True),
             "medianNs": {k: statistics.median(v) for k, v in samples.items()},

@@ -104,3 +104,9 @@ on 256 KiB. --safe compares std.search on 4096 bytes (the fixed array
 limit), excluding preparation. Both include dispatch and timing overhead.
 Compare only the same size and position; measurements do not establish
 general parity with assembly.
+
+## 2.40 — paired measurements and optimization decisions
+Use inspect --optimization-report --json or --missed for function-level
+decisions. Bounds proofs precede LLVM. LLVM pass remarks are separate.
+search.py --compare --size 4096 measures SDK, raw 32-byte and scalar-source
+implementations on matching data. Allocation and copying precede timing.

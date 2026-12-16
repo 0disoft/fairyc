@@ -37,7 +37,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -56,6 +56,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if use != "" && !filepath.IsAbs(use) {
 			use = filepath.Join(root, use)
 		}
+	}
+	if opts["--json"] != "" && cmd != "inspect" {
+		return invocationError(stderr, "--json requires inspect")
+	}
+	if opts["--missed"] != "" {
+		opts["--optimization-report"] = "yes"
 	}
 	if opts["--optimization-report"] != "" {
 		if cmd != "inspect" {
@@ -301,9 +307,35 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				row["vectorizationRemarks"] = f.VectorRemarks
 				row["vectorizationDetails"] = f.VectorDetails
 			}
+			if opts["--optimization-report"] != "" {
+				events := []map[string]any{}
+				add := func(kind, reason string, applied bool, count int) {
+					if count > 0 && !(applied && opts["--missed"] != "") {
+						events = append(events, map[string]any{"optimization": kind, "reason": reason, "applied": applied, "count": count})
+					}
+				}
+				add("bounds", "proven by frontend or native analysis", true, f.ProvenBounds)
+				add("bounds", "no static proof before LLVM", false, f.Bounds-f.ProvenBounds)
+				for _, r := range f.VectorDetails {
+					if r.Kind == "Analysis" {
+						continue
+					}
+					reason := r.Name
+					if r.Message != "" {
+						reason = r.Message
+					}
+					add(r.Pass, reason, r.Kind == "Passed", 1)
+				}
+				if opts["--missed"] != "" && len(events) == 0 {
+					continue
+				}
+				row["decisions"] = events
+			}
 			rows = append(rows, row)
 		}
-		if len(rows) == 0 {
+		if len(rows) == 0 && opts["--missed"] != "" {
+			rows = []map[string]any{}
+		} else if len(rows) == 0 {
 			return invocationError(stderr, "no matching native function")
 		}
 		if err := json.NewEncoder(out).Encode(rows); err != nil {
