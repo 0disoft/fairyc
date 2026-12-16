@@ -52,7 +52,7 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 }
 
 type handleSpec struct {
-	Type, Factory, Acquire, Release, Parent, Output, Consume string
+	Type, Factory, Acquire, Release, Parent, Output, Consume, Close string
 }
 
 // ResourceBindings accepts status and owned-pointer factories with exact
@@ -90,6 +90,7 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 	}
 	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$").MatchString
 	seen, owners := map[string]bool{}, map[string]bool{}
+	closable := map[string]bool{}
 	var out strings.Builder
 	for _, r := range plan.Resources {
 		for _, name := range []string{r.Type, r.Factory, r.Acquire, r.Release} {
@@ -97,6 +98,12 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 				return "", fmt.Errorf("invalid or duplicate binding %q", name)
 			}
 			seen[name] = true
+		}
+		if r.Close != "" {
+			if !valid(r.Close) || seen[r.Close] || r.Output == "owned" {
+				return "", fmt.Errorf("expected unique close name and status release")
+			}
+			seen[r.Close] = true
 		}
 		if r.Output == "owned" {
 			if r.Parent != "" || signatures[r.Acquire] != "void *(void)" || signatures[r.Release] != "void (void *)" || r.Consume != "consume" {
@@ -133,6 +140,11 @@ export %[4]s() -> result[%[3]s, i32] {
 		if (r.Output != "out_owned" && r.Output != "out_owned_success") || (r.Consume != "consume" && r.Consume != "consume_success") {
 			return "", fmt.Errorf("explicit acquisition and release modes required")
 		}
+		closable[r.Type] = r.Close != ""
+		guard := ""
+		if closable[r.Parent] {
+			guard = "    if owner.handle == null { return .err(-1) }\n"
+		}
 		sig := "int (void **)"
 		var parent, borrow, depends, param, arg string
 		if r.Parent != "" {
@@ -165,9 +177,9 @@ export resource %s {
 
 %s@effects(filesystem)
 export %s(%s) -> result[%s, i32] {
-    var raw: *void = null
+    %s    var raw: *void = null
     status := unsafe { %s(%sedit raw as **void) }
-`, r.Type, r.Release, depends, r.Factory, param, r.Type, r.Acquire, arg)
+`, r.Type, r.Release, depends, r.Factory, param, r.Type, guard, r.Acquire, arg)
 		if r.Output == "out_owned_success" {
 			out.WriteString("    if status != 0 { return .err(status) }\n")
 		}
@@ -176,6 +188,26 @@ export %s(%s) -> result[%s, i32] {
 			out.WriteString("    if status != 0 { return .err(status) }\n")
 		}
 		out.WriteString("    if item.handle == null { return .err(-1) }\n    return .ok(move item)\n}\n\n")
+		if r.Close != "" {
+			before, after := "", ""
+			failure := "    if status != 0 { return .err(status) }\n"
+			if r.Consume == "consume_success" {
+				before = failure
+			} else {
+				after = failure
+			}
+			fmt.Fprintf(&out, `@effects(filesystem)
+export %s(value: edit %s) -> result[bool, i32] {
+    if value.handle == null { return .ok(false) }
+    raw := value.handle
+    status := unsafe { %s(raw) }
+%s    empty: *void = null
+    value.handle = empty
+%s    return .ok(true)
+}
+
+`, r.Close, r.Type, r.Release, before, after)
+		}
 	}
 	return out.String(), nil
 }

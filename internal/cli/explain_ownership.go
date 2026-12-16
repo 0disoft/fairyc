@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -16,10 +17,14 @@ import (
 )
 
 func runExplainOwnership(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	const usage = "explain ownership <file.fy>:<line> [--paths] [--json]"
+	const usage = "explain ownership <file.fy>:<line> [--paths|--graph] [--json]"
 	asJSON := len(args) > 1 && args[len(args)-1] == "--json"
 	if asJSON {
 		args = args[:len(args)-1]
+	}
+	graph := len(args) == 2 && args[1] == "--graph"
+	if graph {
+		args = args[:1]
 	}
 	paths := len(args) == 2 && args[1] == "--paths"
 	if paths {
@@ -77,6 +82,24 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		}
 		if len(facts.selected) == 0 && len(facts.paths) == 0 && len(review.CleanupExits) == 0 {
 			return packageFailure(stderr, fmt.Errorf("no ownership facts on this line"))
+		}
+		if graph {
+			edges := semantic.OwnerGraph(uses, facts.selected)
+			if asJSON {
+				if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.owner-graph/v1", "verified": result.Verified, "edges": edges}); err != nil {
+					return outputError(stderr)
+				}
+			} else {
+				for _, edge := range edges {
+					if _, err := fmt.Fprintf(out, "%s -> %s\n", edge.Child, edge.Owner); err != nil {
+						return outputError(stderr)
+					}
+				}
+			}
+			if !result.Verified {
+				return ExitSourceDiagnostics
+			}
+			return ExitSuccess
 		}
 		if asJSON {
 			return review.write(out, stderr)

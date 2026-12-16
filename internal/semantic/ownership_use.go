@@ -193,3 +193,48 @@ func OwnerLocations(text []byte, u OwnershipUse) string {
 	}
 	return b.String()
 }
+
+// OwnerGraph follows declaration identities, including shadowed bindings.
+// Multiple observed owners of a binding are a union across control flow.
+type OwnerLink struct {
+	Child     string `json:"child"`
+	Owner     string `json:"owner"`
+	ChildByte int    `json:"childByte"`
+	OwnerByte int    `json:"ownerByte"`
+}
+
+func OwnerGraph(uses []OwnershipUse, roots []*OwnershipUse) []OwnerLink {
+	byDecl := map[hir.Span][]OwnershipUse{}
+	for _, u := range uses {
+		if u.Owners != nil {
+			byDecl[u.Declaration] = append(byDecl[u.Declaration], u)
+		}
+	}
+	queue := []hir.Span{}
+	for _, root := range roots {
+		queue = append(queue, root.Declaration)
+	}
+	visited := map[hir.Span]bool{}
+	seen := map[[2]hir.Span]bool{}
+	edges := []OwnerLink{}
+	for len(queue) > 0 {
+		d := queue[0]
+		queue = queue[1:]
+		if visited[d] {
+			continue
+		}
+		visited[d] = true
+		for _, u := range byDecl[d] {
+			for _, p := range *u.Owners {
+				key := [2]hir.Span{d, p.Declaration}
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				edges = append(edges, OwnerLink{u.Name, p.Name, d.StartByte, p.Declaration.StartByte})
+				queue = append(queue, p.Declaration)
+			}
+		}
+	}
+	return edges
+}

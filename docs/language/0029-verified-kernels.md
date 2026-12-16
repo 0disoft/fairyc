@@ -232,3 +232,11 @@ bind api.h --review --target riscv64-linux-gnu uses the selected Clang
 preprocessor (also aarch64 and x86_64 Linux GNU). A matching sysroot may
 be needed. handles/v1 output owned plus consume supports void *make(void)
 and void release(void *). Null returns error -1. Effects are filesystem.
+
+## 2.57 — fallible release contracts and ownership graphs
+Set close to a fresh function name on a status-based handles/v1 resource.
+The edit wrapper returns ok(false) if already closed. consume invalidates
+even on error. consume_success retains the handle for retry on failure.
+Drop is still best effort. explain ownership FILE:LINE --graph [--json]
+shows the union of observed dependency edges by declaration. Hover adds
+indirect edges. This graph is not a path-sensitive execution trace.
