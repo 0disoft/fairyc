@@ -26,18 +26,18 @@
         "std/memory.fy": "8f53b1ade488b913976f0fd97de67068a3912442930c15867b3cddf73bb42a50",
         "std/num.fy": "f1a793641f459f4b9d8a5b51a035c629ab30f2bf8d500a2455e64b9dcf62820f",
         "std/process.fy": "153a48d0251601cb8bb46cc9d9a07d229003eae21e5fe7c9f6fc0980c9038399",
-        "std/search.fy": "cbe49eb39766a6bd5a9209fa789b68dda82c25f864d139d94c6e02e5e99ce41b",
+        "std/search.fy": "d1766031a8c1956ab265317aec44455ce028c97ba6287d84cba4f077c5fc5b3c",
         "std/text.fy": "748fed2485d8c9991084bc7894be2a7aae5b07a337997e40542f3d4c376faa88"
       },
-      "id": "fypi1-sha256-cdf93f6de4c36e3a3645350a392937ece4bb6fa95f91fb607ea0ecdb483ee1e3",
+      "id": "fypi1-sha256-c9e804a7564d645bc466e03cf1bee4c486fb1c4dcda30975e4a7d5d49419399a",
       "role": "standard-library",
       "packageUid": "fairyc.std",
       "sourceKind": "sdk",
       "localPath": "",
       "sdkIdentity": "fairyc-sdk-stdlib/0",
       "runtimeAbi": "fairyc-runtime/0",
-      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-6cff3e315dd832d756d4927260490b5ca112b285427a7c89413ad490f08f6387",
-      "sourceDigest": "fysrc1-sha256-6cff3e315dd832d756d4927260490b5ca112b285427a7c89413ad490f08f6387",
+      "sourceIdentity": "fairyc-sdk-stdlib/0;fairyc-runtime/0;fysrc1-sha256-c8a9c710834d5add0278a6f4d8f47c276de15d0425493be88d1d54ebec9898e8",
+      "sourceDigest": "fysrc1-sha256-c8a9c710834d5add0278a6f4d8f47c276de15d0425493be88d1d54ebec9898e8",
       "version": "2.2.0",
       "features": []
     }
@@ -46,7 +46,7 @@
     {
       "owner": "fypi1-sha256-0254cd2db8a8c5da660850a720c435f3a1c5bc4513b259d495f5dae3fc1b8cd7",
       "binding": "stdlib",
-      "target": "fypi1-sha256-cdf93f6de4c36e3a3645350a392937ece4bb6fa95f91fb607ea0ecdb483ee1e3"
+      "target": "fypi1-sha256-c9e804a7564d645bc466e03cf1bee4c486fb1c4dcda30975e4a7d5d49419399a"
     }
   ]
 }

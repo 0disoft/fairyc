@@ -76,6 +76,22 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 		}
 		return nil
 	}
+	switch op.Operator {
+	case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
+		v, err := evaluateOne(locals, op.Operands)
+		if err != nil {
+			return err
+		}
+		fn := bits.OnesCount64
+		if op.Operator == "bits::trailing_zeros" {
+			fn = bits.TrailingZeros64
+		}
+		if op.Operator == "bits::leading_zeros" {
+			fn = bits.LeadingZeros64
+		}
+		locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, uint64(fn(v.scalar)))
+		return nil
+	}
 	if hir.IsSIMD(op.OwnerType) {
 		return r.executeSIMD(locals, op)
 	}

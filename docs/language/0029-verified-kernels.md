@@ -215,3 +215,7 @@ features unsupported on the chosen target. Raw --mir is unprojected.
 Recursive scalar borrows use joint summaries. Bounds inspection accepts
 guarded incoming copies only when all paths prove the access. Unresolved
 calls and exhausted proof budgets retain conservative code generation.
+
+## 2.54 — defined bit scans and SIMD mask reductions
+bits.trailing_zeros, leading_zeros and count_ones operate on 64-bit usize.
+Both scans return 64 for zero. Search find and count reduce packed masks.

@@ -130,6 +130,18 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation, cpu string)
 		}
 		out.WriteString(" }; } }\n")
 		return nil
+	case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
+		fmt.Fprintf(out, "    { uint64_t x_bits = %s; %s = 0; ", a, dst)
+		switch op.Operator {
+		case "bits::count_ones":
+			fmt.Fprintf(out, "while (x_bits) { x_bits &= x_bits - 1; ++%s; }", dst)
+		case "bits::trailing_zeros":
+			fmt.Fprintf(out, "if (!x_bits) %s = 64; else while (!(x_bits & 1)) { x_bits >>= 1; ++%s; }", dst, dst)
+		default:
+			fmt.Fprintf(out, "if (!x_bits) %s = 64; else while (!(x_bits >> 63)) { x_bits <<= 1; ++%s; }", dst, dst)
+		}
+		out.WriteString(" }\n")
+		return nil
 	case "mem::copy":
 		fmt.Fprintf(out, "    %s = (%s).length < (%s).length ? (%s).length : (%s).length;\n", dst, a, b, a, b)
 		fmt.Fprintf(out, "    if (%s) memmove((%s).data, (%s).data, %s);\n", dst, a, b, dst)

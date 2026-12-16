@@ -125,7 +125,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						}
 						switch o.Operator {
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
-						case "bytes::read_u32_le", "bytes::read_u32_be":
+						case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones", "bytes::read_u32_le", "bytes::read_u32_be":
 						case "mem::fill", "mem::copy", "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)

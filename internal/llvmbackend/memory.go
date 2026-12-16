@@ -134,6 +134,17 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 		} else {
 			b.line("  store %s%s %s, ptr %s, align %d", qual, typ, y, x, align)
 		}
+	case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
+		name, flag, arg := "llvm.ctpop.i64", "", ""
+		if o.Operator != "bits::count_ones" {
+			name = "llvm.cttz.i64"
+			if o.Operator == "bits::leading_zeros" {
+				name = "llvm.ctlz.i64"
+			}
+			flag, arg = ", i1 immarg", ", i1 false"
+		}
+		b.unit.Declarations[name] = fmt.Sprintf("declare i64 @%s(i64%s)", name, flag)
+		b.store(o.DestinationLocal, b.temp("call i64 @%s(i64 %s%s)", name, x, arg))
 	case "bytes::read_u32_le", "bytes::read_u32_be":
 		b.decodeWord(o, x, y)
 	case "mem::fill", "mem::copy":

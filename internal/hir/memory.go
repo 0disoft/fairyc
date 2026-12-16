@@ -26,6 +26,8 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 		return []Type{SharedBorrow(TypeByteSlice)}, TypeUSize, true
 	case "bytes::read_u32_le", "bytes::read_u32_be":
 		return []Type{SharedBorrow(TypeByteSlice), TypeUSize}, Result(TypeU32, TypeUSize), true
+	case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
+		return []Type{TypeUSize}, TypeUSize, true
 	case "mem::copy":
 		return []Type{MutableBorrow(TypeByteSlice), SharedBorrow(TypeByteSlice)}, TypeUSize, true
 	case "mem::fill":
