@@ -2,17 +2,24 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 )
 
 func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	contract := ""
 	target := ""
+	compare := ""
+	if len(args) == 6 && args[1] == "--review" && args[2] == "--target" && args[4] == "--compare-target" && args[5] != "" {
+		compare = args[5]
+		args = args[:4]
+	}
 	if len(args) == 4 && args[1] == "--review" && args[2] == "--target" && args[3] != "" {
 		target = args[3]
 		args = args[:2]
@@ -39,6 +46,20 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		report, e := cdriver.HeaderReviewTarget(ctx, header, target)
 		if e != nil {
 			return buildFailure(stderr, e)
+		}
+		if compare != "" {
+			other, err := cdriver.HeaderReviewTarget(ctx, header, compare)
+			if err != nil {
+				return buildFailure(stderr, err)
+			}
+			var a, b struct{ Declarations []any }
+			if json.Unmarshal(report, &a) != nil || json.Unmarshal(other, &b) != nil {
+				return buildFailure(stderr, fmt.Errorf("cannot compare header reports"))
+			}
+			report, e = json.Marshal(map[string]any{"schema": "fairyc.header-comparison/v1", "sameDeclarationsAndLayouts": reflect.DeepEqual(a, b), "first": json.RawMessage(report), "second": json.RawMessage(other)})
+			if e != nil {
+				return buildFailure(stderr, e)
+			}
 		}
 		if _, e = out.Write(report); e != nil {
 			return outputError(stderr)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/hir"
 	"io"
 	"os"
 	"regexp"
@@ -19,11 +20,16 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
+	layouts, e := recordLayouts(ctx, path, target)
+	if e != nil {
+		return nil, e
+	}
 	type member struct {
 		Name, Type string
 		Bitfield   bool
 	}
 	type item struct {
+		Layout           *recordABI `json:"layout,omitempty"`
 		Name, Kind, Type string
 		Members          []member
 		RequiresReview   bool
@@ -40,6 +46,9 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 			continue
 		}
 		row := item{Candidate: reviewCandidate(d), Name: d.Name, Kind: d.Kind, Type: d.Type.QualType, RequiresReview: true}
+		if a, ok := layouts[d.Name]; ok && d.Kind == "RecordDecl" && d.TagUsed == "struct" && len(d.Inner) > 0 {
+			row.Layout = &a
+		}
 		for _, m := range d.Inner {
 			switch m.Kind {
 			case "FieldDecl", "EnumConstantDecl", "ParmVarDecl":
@@ -53,6 +62,9 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 
 type handleSpec struct {
 	Type, Factory, Acquire, Release, Parent, Output, Consume, Close string
+	Pointee                                                         string
+	Effects                                                         []string
+	Success                                                         *int32
 }
 
 // ResourceBindings accepts status and owned-pointer factories with exact
@@ -75,24 +87,53 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 	if err := dec.Decode(&plan); err != nil {
 		return "", err
 	}
-	if dec.Decode(new(any)) != io.EOF || plan.Schema != "fairyc.handles/v1" || len(plan.Resources) == 0 {
-		return "", fmt.Errorf("invalid handles/v1 contract")
+	if dec.Decode(new(any)) != io.EOF || (plan.Schema != "fairyc.handles/v1" && plan.Schema != "fairyc.handles/v2") || len(plan.Resources) == 0 {
+		return "", fmt.Errorf("invalid handles contract")
 	}
 	unit, err := readHeader(ctx, header)
 	if err != nil {
 		return "", err
 	}
-	signatures := map[string]string{}
-	for _, d := range unit.Inner {
-		if d.Kind == "FunctionDecl" && !d.IsImplicit && d.Loc.IncludedFrom == nil && !d.Variadic && d.StorageClass != "static" {
-			signatures[d.Name] = strings.Replace(d.Type.QualType, "int32_t (", "int (", 1)
-		}
-	}
+	signatures := cSignatures(unit)
 	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$").MatchString
-	seen, owners := map[string]bool{}, map[string]bool{}
+	seen, owners := map[string]bool{}, map[string]string{}
 	closable := map[string]bool{}
-	var out strings.Builder
+	var result strings.Builder
 	for _, r := range plan.Resources {
+		var out strings.Builder
+		pointee := "void"
+		effects := "@effects(filesystem)\n"
+		success := int32(0)
+		if plan.Schema == "fairyc.handles/v2" {
+			if r.Effects == nil {
+				return "", fmt.Errorf("explicit effects required")
+			}
+			effects = ""
+			for _, name := range r.Effects {
+				if _, ok := hir.ParseEffect(name); !ok {
+					return "", fmt.Errorf("unknown effect %q", name)
+				}
+			}
+			if len(r.Effects) > 0 {
+				effects = "@effects(" + strings.Join(r.Effects, ", ") + ")\n"
+			}
+			if r.Pointee != "" && r.Pointee != "void" {
+				if !valid(strings.TrimPrefix(r.Pointee, "struct ")) {
+					return "", fmt.Errorf("invalid pointee")
+				}
+				pointee = r.Pointee
+			}
+			if r.Success != nil {
+				if r.Output != "out_owned" || r.Consume == "consume_success" {
+					return "", fmt.Errorf("conditional contracts require zero success")
+				}
+				success = *r.Success
+			}
+		} else if r.Effects != nil || r.Success != nil || r.Pointee != "" {
+			return "", fmt.Errorf("use handles/v2")
+		}
+		emit := func() { result.WriteString(strings.ReplaceAll(out.String(), "@effects(filesystem)\n", effects)) }
+
 		for _, name := range []string{r.Type, r.Factory, r.Acquire, r.Release} {
 			if !valid(name) || seen[name] {
 				return "", fmt.Errorf("invalid or duplicate binding %q", name)
@@ -105,11 +146,37 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 			}
 			seen[r.Close] = true
 		}
+		if r.Output == "descriptor" {
+			if plan.Schema != "fairyc.handles/v2" || r.Close != "" || r.Parent != "" || r.Pointee != "" || r.Consume != "consume" || signatures[r.Acquire] != "int (void)" || signatures[r.Release] != "int (int)" {
+				return "", fmt.Errorf("expected descriptor adapter")
+			}
+			fmt.Fprintf(&out, `@effects(filesystem)
+extern C %[1]s() -> i32
+@effects(filesystem)
+extern C %[2]s(fd: i32) -> i32
+@effects(filesystem)
+export resource %[3]s {
+    fd: i32
+    drop {
+        _: i32 = unsafe { %[2]s(self.fd) }
+    }
+}
+@effects(filesystem)
+export %[4]s() -> result[%[3]s, i32] {
+    fd := unsafe { %[1]s() }
+    if fd < 0 { return .err(fd) }
+    return .ok(%[3]s { fd: fd })
+}
+
+`, r.Acquire, r.Release, r.Type, r.Factory)
+			emit()
+			continue
+		}
 		if r.Output == "owned" {
-			if r.Parent != "" || signatures[r.Acquire] != "void *(void)" || signatures[r.Release] != "void (void *)" || r.Consume != "consume" {
+			if r.Parent != "" || signatures[r.Acquire] != pointee+" *(void)" || signatures[r.Release] != "void ("+pointee+" *)" || r.Consume != "consume" {
 				return "", fmt.Errorf("expected owned void pointer factory and unconditional void release for %s", r.Type)
 			}
-			owners[r.Type] = true
+			owners[r.Type] = pointee
 			fmt.Fprintf(&out, `@effects(filesystem)
 extern C %[1]s() -> owned *void
 @effects(filesystem)
@@ -135,6 +202,7 @@ export %[4]s() -> result[%[3]s, i32] {
 }
 
 `, r.Acquire, r.Release, r.Type, r.Factory)
+			emit()
 			continue
 		}
 		if (r.Output != "out_owned" && r.Output != "out_owned_success") || (r.Consume != "consume" && r.Consume != "consume_success") {
@@ -145,23 +213,23 @@ export %[4]s() -> result[%[3]s, i32] {
 		if closable[r.Parent] {
 			guard = "    if owner.handle == null { return .err(-1) }\n"
 		}
-		sig := "int (void **)"
+		sig := "int (" + pointee + " **)"
 		var parent, borrow, depends, param, arg string
 		if r.Parent != "" {
-			if !owners[r.Parent] {
+			if owners[r.Parent] == "" {
 				return "", fmt.Errorf("declare parent %s first", r.Parent)
 			}
-			sig = "int (void *, void **)"
+			sig = "int (" + owners[r.Parent] + " *, " + pointee + " **)"
 			parent = "parent: *void, "
 			borrow = "@ffi_borrow(parent)\n"
 			depends = "@depends_on(owner)\n"
 			param = "owner: view " + r.Parent
 			arg = "owner.handle, "
 		}
-		if signatures[r.Acquire] != sig || signatures[r.Release] != "int (void *)" {
+		if signatures[r.Acquire] != sig || signatures[r.Release] != "int ("+pointee+" *)" {
 			return "", fmt.Errorf("unexpected handle ABI for %s / %s", r.Acquire, r.Release)
 		}
-		owners[r.Type] = true
+		owners[r.Type] = pointee
 		fmt.Fprintf(&out, "@effects(filesystem)\n%s@ffi_%s(output)\nextern C %s(%soutput: **void) -> i32\n", borrow, r.Output, r.Acquire, parent)
 		fmt.Fprintf(&out, "@effects(filesystem)\n@ffi_%s(handle)\nextern C %s(handle: *void) -> i32\n", r.Consume, r.Release)
 		fmt.Fprintf(&out, `
@@ -181,11 +249,11 @@ export %s(%s) -> result[%s, i32] {
     status := unsafe { %s(%sedit raw as **void) }
 `, r.Type, r.Release, depends, r.Factory, param, r.Type, guard, r.Acquire, arg)
 		if r.Output == "out_owned_success" {
-			out.WriteString("    if status != 0 { return .err(status) }\n")
+			fmt.Fprintf(&out, "    if status != %d { return .err(status) }\n", success)
 		}
 		fmt.Fprintf(&out, "    item := %s { handle: raw }\n", r.Type)
 		if r.Output == "out_owned" {
-			out.WriteString("    if status != 0 { return .err(status) }\n")
+			fmt.Fprintf(&out, "    if status != %d { return .err(status) }\n", success)
 		}
 		out.WriteString("    if item.handle == null { return .err(-1) }\n    return .ok(move item)\n}\n\n")
 		if r.Close != "" {
@@ -208,8 +276,9 @@ export %s(value: edit %s) -> result[bool, i32] {
 
 `, r.Close, r.Type, r.Release, before, after)
 		}
+		emit()
 	}
-	return out.String(), nil
+	return result.String(), nil
 }
 
 // Suggestions only. No guessed layouts for unions, packed fields, enum

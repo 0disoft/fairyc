@@ -300,3 +300,14 @@ conditional image before lowering by replaying current preprocessing and
 comparing every companion key. The preprocessor resolves absent/shadowed
 headers. Unknown inputs fall back to normal compilation. Check recordReason
 early_preprocessor_match and preprocessor_changed in build timings.
+
+## 2.66 — normalized handles v2 and target record comparison
+bind HEADER --review --target TRIPLE --compare-target OTHER compares
+Clang declarations and available record layout bits. Missing layouts are
+not evidence of ABI equivalence. handles/v2 requires an effects array
+per resource. pointee accepts a canonical tag such as "struct db" for
+opaque object pointers transported as *void. Owned factories reject null.
+A success integer is allowed for out_owned with unconditional release.
+Use descriptor for int(void) acquisitions (negative means failure) and
+int(int) unconditional releases. Adapt variadic or stateful APIs in C.
+The v1 status and pointer contracts remain available.
