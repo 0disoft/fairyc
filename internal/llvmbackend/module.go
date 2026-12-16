@@ -158,25 +158,7 @@ func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, 
 			g.names[f.Symbol] = "main"
 		}
 	}
-	// Propagate proven effects up bounded call chains. Unknown callees
-	// and cycles remain conservative. Unit keys include both summaries.
-	for pass := 0; pass < 4; pass++ {
-		changed := false
-		for i := range p.Functions {
-			f := &p.Functions[i]
-			if len(g.access[f.Symbol]) == 0 {
-				continue
-			}
-			next := borrowModes(f, g.access)
-			if !slices.Equal(next, g.access[f.Symbol]) {
-				g.access[f.Symbol] = next
-				changed = true
-			}
-		}
-		if !changed {
-			break
-		}
-	}
+	propagateAccess(p.Functions, g.access)
 	// Foreign declarations share the ABI plan with definitions, but never
 	// produce a function body or a cache unit.
 	for _, e := range p.ForeignFunctions {

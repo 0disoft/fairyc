@@ -136,3 +136,9 @@ and contents_mut lend only initialized bytes. Growth allocates before
 releasing old storage. Errors 1 and 2 mean overflow and allocation failure.
 Direct mutable void pointer fields accept same-type local stores. SDK storage
 operations still require exact embedded provenance. Refresh kernel locks.
+
+## 2.45 — bottom-up borrow propagation and guarded view proofs
+Direct scalar loan summaries propagate bottom-up through acyclic calls.
+Cycles keep conservative attributes. Native indexing understands guarded
+i < data.len on unique predecessor chains with unchanged operands. No
+blanket noalias is inferred for borrowed descriptors or foreign calls.

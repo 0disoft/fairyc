@@ -64,7 +64,7 @@ func (b *builder) view(o mir.Operation) {
 
 func (b *builder) viewCheck(t mir.Terminator) {
 	a := t.SwitchOperands
-	if t.SwitchKind == "checked-view-index" && len(a) == 2 && b.repeatedViewIndex(a) {
+	if t.SwitchKind == "checked-view-index" && len(a) == 2 && (b.repeatedViewIndex(a) || b.guardedViewIndex(a)) {
 		b.unit.Bounds++
 		b.unit.ProvenBounds++
 		b.unit.Checks++
@@ -127,4 +127,66 @@ func (b *builder) repeatedViewIndex(args []mir.Operand) bool {
 		}
 	}
 	return true
+}
+
+// Discharge a view access dominated by i < view.len. Only follow copy
+// captures on a unique incoming edge. Calls, writes and aliases are barriers.
+func (b *builder) guardedViewIndex(args []mir.Operand) bool {
+	v, i := args[0], args[1]
+	block := b.proof.block
+	for budget := 64; budget > 0; budget-- {
+		if len(block.Operations) > budget {
+			return false
+		}
+		for j := len(block.Operations) - 1; j >= 0; j-- {
+			budget--
+			o := block.Operations[j]
+			if v.Kind != mir.OperandLocal || i.Kind != mir.OperandLocal || b.proof.addresses[v.Local] != 0 || b.proof.addresses[i.Local] != 0 {
+				return false
+			}
+			if o.DestinationLocal != v.Local && o.DestinationLocal != i.Local {
+				continue
+			}
+			if o.Kind != mir.OperationAssign || len(o.Operands) != 1 {
+				return false
+			}
+			if o.DestinationLocal == v.Local {
+				v = o.Operands[0]
+			} else {
+				i = o.Operands[0]
+			}
+		}
+		prev := b.proof.predecessor[block.ID]
+		if prev == nil {
+			return false
+		}
+		t := prev.Terminator
+		if t.Kind == mir.TerminatorCall {
+			return false
+		}
+		if t.Kind == mir.TerminatorSwitch && t.SwitchKind == "bool" && len(t.Successors) == 2 && t.Successors[0] == block.ID && t.Successors[1] != block.ID && len(t.SwitchOperands) == 1 && len(prev.Operations) >= 2 {
+			ops := prev.Operations
+			cmp, l := ops[len(ops)-1], ops[len(ops)-2]
+			if cmp.Kind != mir.OperationBinary || cmp.Operator != "<" || cmp.OwnerType != hir.TypeUSize || len(cmp.Operands) != 2 || t.SwitchOperands[0].Kind != mir.OperandLocal || cmp.DestinationLocal != t.SwitchOperands[0].Local {
+				return false
+			}
+			if l.Kind != mir.OperationViewLength || len(l.Operands) != 1 || v != l.Operands[0] || cmp.Operands[1].Kind != mir.OperandLocal || cmp.Operands[1].Local != l.DestinationLocal {
+				return false
+			}
+			if i.Kind != mir.OperandLocal || v.Kind != mir.OperandLocal || b.proof.addresses[i.Local] != 0 || b.proof.addresses[v.Local] != 0 || i.Local == l.DestinationLocal || i.Local == cmp.DestinationLocal {
+				return false
+			}
+			left := cmp.Operands[0]
+			if left == i {
+				return true
+			}
+			if len(ops) < 3 || left.Kind != mir.OperandLocal || left.Local == l.DestinationLocal {
+				return false
+			}
+			saved := ops[len(ops)-3]
+			return saved.Kind == mir.OperationAssign && saved.DestinationLocal == left.Local && len(saved.Operands) == 1 && saved.Operands[0] == i
+		}
+		block = prev
+	}
+	return false
 }

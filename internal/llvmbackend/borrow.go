@@ -110,3 +110,38 @@ func borrowModes(f *mir.Function, known map[hir.SymbolID][]string) []string {
 	}
 	return result
 }
+
+// Schedule direct calls bottom-up. Cycles and their unresolved callers retain
+// the initial conservative summary. Each resolved body is visited once.
+func propagateAccess(functions []mir.Function, known map[hir.SymbolID][]string) {
+	parents := map[hir.SymbolID][]int{}
+	pending := make([]int, len(functions))
+	var ready []int
+	for i, f := range functions {
+		if len(known[f.Symbol]) == 0 {
+			continue
+		}
+		for _, block := range f.Blocks {
+			t := block.Terminator
+			if t.Kind == mir.TerminatorCall && len(known[t.Callee]) != 0 {
+				parents[t.Callee] = append(parents[t.Callee], i)
+				pending[i]++
+			}
+		}
+		if pending[i] == 0 {
+			ready = append(ready, i)
+		}
+	}
+	for len(ready) > 0 {
+		i := ready[0]
+		ready = ready[1:]
+		f := &functions[i]
+		known[f.Symbol] = borrowModes(f, known)
+		for _, j := range parents[f.Symbol] {
+			pending[j]--
+			if pending[j] == 0 {
+				ready = append(ready, j)
+			}
+		}
+	}
+}
