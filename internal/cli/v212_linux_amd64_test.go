@@ -136,6 +136,9 @@ func TestV212PreprocessorInputs(t *testing.T) {
 	if r := buildV212(t, root, "2"); r.CReused != 1 || r.CCompiled != 0 || r.FinalCache == "hit" {
 		t.Fatal(r)
 	}
+	if r := buildV212(t, root, "2"); r.FinalCache != "revalidated" || r.Links != 0 || r.CCompiled != 0 {
+		t.Fatal(r)
+	}
 	writeV26(t, root, "override.h", "#define VALUE 7\n")
 	if r := buildV212(t, root, "2"); r.CCompiled != 1 || r.CReused != 0 {
 		t.Fatal(r)

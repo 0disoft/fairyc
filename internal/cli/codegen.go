@@ -37,7 +37,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -106,6 +106,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 		_, code := runStableBuild(ctx, pass, root, out, stderr)
 		return code
+	}
+	if opts["--explain-cache"] != "" {
+		if cmd != "build" || opts["--cache"] == "" {
+			return invocationError(stderr, "--explain-cache requires build --cache")
+		}
+		opts["--timings"] = "yes"
 	}
 	if len(rest) > 0 {
 		return invocationError(stderr, "unexpected argument "+rest[0])
@@ -383,6 +389,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				"finalRecorded": config.Final != nil && config.Final.Recorded, "irReused": irReused, "compiled": result.Compiled, "reused": result.Reused, "cCompiled": result.CCompiled, "links": result.Links,
 				"loadAndLookupNs": lookup.Nanoseconds(), "frontendNs": frontend.Nanoseconds(), "generationNs": generation.Nanoseconds(),
 				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
+			}
+			if c := config.Final; c != nil {
+				report["recordReason"] = c.RecordReason
+				if c.Revalidated {
+					report["finalCache"] = "revalidated"
+					report["revalidated"] = true
+				}
 			}
 			if jobs != 0 {
 				report["schema"] = "fairyc.llvm-build-timings/v2"

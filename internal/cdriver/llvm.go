@@ -333,6 +333,12 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}
 	}
 	r.CompileNS = time.Since(started).Nanoseconds()
+	if opt.Final != nil && len(opt.Final.reports) > 0 {
+		if image := opt.Final.afterPreprocessing(dir); image != nil {
+			r.Image = image
+			return r, nil
+		}
+	}
 	started = time.Now()
 	if crossLTO {
 		merged := filepath.Join(dir, "fairy-lto.o")

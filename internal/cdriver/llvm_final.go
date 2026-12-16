@@ -21,11 +21,14 @@ import (
 // Keep executable bytes in the private bounded object store. Workspace output
 // is always published through the usual atomic publication path.
 type LLVMFinal struct {
-	key      packagecache.Key
-	tools    []string
-	reports  []string
-	compiler buildidentity.Identity
-	Recorded bool
+	key          packagecache.Key
+	tools        []string
+	reports      []string
+	compiler     buildidentity.Identity
+	Recorded     bool
+	RecordReason string
+	conditional  bool
+	Revalidated  bool
 }
 type llvmReceipt struct {
 	Inputs     []string
@@ -66,18 +69,20 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 	if enc.Encode([]any{"llvm-final-v1", "ownership-v1", hardware.Revision, workspace, id, opt.Release, opt.HostCPU, opt.LTO, opt.ProfileGenerate, opt.ProfileUse != "", sha256.Sum256(opt.profile), compiler, tools, canonicalRuntimeEnvironment(os.Environ())}) != nil {
 		return nil, empty, "identity"
 	}
+	conditional := false
 	if p := opt.Project; p != nil {
 		if len(p.PrivateFunctions) > 0 || p.Verified != nil || enc.Encode(p.Config) != nil {
 			return nil, empty, "project_policy"
 		}
 		for _, file := range p.CInputs {
-			if volatileCInput(string(file.Data)) {
+			conditional = conditional || volatileCInput(string(file.Data))
+			if volatilePreprocessedInput(string(file.Data)) {
 				return nil, empty, "volatile_source"
 			}
 			fmt.Fprintf(h, "%q %x\n", file.Name, sha256.Sum256(file.Data))
 		}
 	}
-	cache := &LLVMFinal{key: packagecache.Key(h.Sum(nil)), tools: tools, compiler: compiler}
+	cache := &LLVMFinal{key: packagecache.Key(h.Sum(nil)), tools: tools, compiler: compiler, conditional: conditional}
 	store, err := openNativeObjectStore("llvm-final-v1", runtimeObjectLimits())
 	if err != nil {
 		return nil, empty, "store_unavailable"
@@ -100,10 +105,14 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 	if c == nil {
 		return
 	}
+	if c.RecordReason != "" {
+		return
+	}
 	files := append(slices.Clone(c.tools), clangInputs(version)...)
 	for _, key := range []string{"LIBRARY_PATH", "CPATH", "C_INCLUDE_PATH", "COMPILER_PATH"} {
 		for _, dir := range filepath.SplitList(os.Getenv(key)) {
 			if !filepath.IsAbs(dir) {
+				c.RecordReason = "relative_search_path"
 				return
 			}
 			files = append(files, dir)
@@ -115,18 +124,21 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 	}
 	path, err := runBoundedContext(ctx, commandTimeout, driver, "-print-prog-name="+linker)
 	if err != nil {
+		c.RecordReason = "linker_query"
 		return
 	}
 	path = strings.TrimSpace(path)
 	if !filepath.IsAbs(path) {
 		path, err = exec.LookPath(path)
 		if err != nil {
+			c.RecordReason = "linker_path"
 			return
 		}
 	}
 	files = append(files, path)
 	if p.Project != nil {
 		if err := os.Mkdir(filepath.Join(p.Project.Root, "build"), 0755); err != nil && !os.IsExist(err) {
+			c.RecordReason = "build_directory"
 			return
 		}
 		files = append(files, p.Project.Root)
@@ -142,6 +154,7 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 		}
 		deps, err := readGNUDependencies(dir, report, targetName)
 		if err != nil {
+			c.RecordReason = "dependency_report"
 			return
 		}
 		for _, dep := range deps {
@@ -149,11 +162,13 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 				continue
 			}
 			if !filepath.IsAbs(dep) {
+				c.RecordReason = "relative_dependency"
 				return
 			}
 			if report != "link.d" {
 				data, err := nativeDependencyReport(dep)
-				if err != nil || volatileCInput(string(data)) {
+				if err != nil || volatilePreprocessedInput(string(data)) || !c.conditional && volatileCInput(string(data)) {
+					c.RecordReason = "volatile_or_unreadable_header"
 					return
 				}
 			}
@@ -164,18 +179,26 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 	files = slices.Compact(files)
 	sig, ok := finalSignature(files)
 	if !ok {
+		c.RecordReason = "signature"
 		return
 	}
 	data, err := json.Marshal(llvmReceipt{files, sig, r.Compiled + r.Reused, r.CCompiled + r.CReused, r.Image})
 	if err != nil {
+		c.RecordReason = "receipt"
 		return
 	}
 	store, err := openNativeObjectStore("llvm-final-v1", runtimeObjectLimits())
 	if err != nil {
+		c.RecordReason = "store_unavailable"
 		return
 	}
 	defer store.Close()
 	c.Recorded = store.Put(nativeObjectRecord(c.key, data)) == nil
+	if c.Recorded {
+		c.RecordReason = "stored"
+	} else {
+		c.RecordReason = "write_failed"
+	}
 }
 
 type llvmUnits struct {
@@ -216,4 +239,58 @@ func (c *llvmUnits) Save(key [32]byte, u llvmbackend.Unit) {
 	if data, err := json.Marshal(u); err == nil {
 		_ = c.Put(nativeObjectRecord(c.key(key), data))
 	}
+}
+
+// Conditional includes require fresh preprocessing. Never publish their image
+// at the early lookup key. The post-compile key binds every companion object
+// and dependency, including newly discovered or shadowed headers.
+func (c *LLVMFinal) afterPreprocessing(dir string) []byte {
+	h := sha256.New()
+	fmt.Fprintf(h, "preprocessed-v1 %x", c.key)
+	for _, report := range c.reports {
+		deps, err := readGNUDependencies(dir, report, "fairy")
+		if err != nil || len(deps) == 0 {
+			c.RecordReason = "invalid_companion_report"
+			return nil
+		}
+		for _, dep := range deps {
+			data, e := nativeDependencyReport(dep)
+			if e != nil || volatilePreprocessedInput(string(data)) {
+				c.RecordReason = "volatile_or_unreadable_companion"
+				return nil
+			}
+			c.conditional = c.conditional || volatileCInput(string(data))
+			if filepath.Dir(dep) == dir {
+				dep = filepath.Base(dep)
+			}
+			fmt.Fprintf(h, "%q %x", dep, sha256.Sum256(data))
+		}
+		obj, e := nativeFileHash(filepath.Join(dir, strings.TrimSuffix(report, ".d")+".c.o"))
+		if e != nil {
+			c.RecordReason = "object_hash"
+			return nil
+		}
+		h.Write(obj[:])
+	}
+	if !c.conditional {
+		return nil
+	}
+	c.key = packagecache.Key(h.Sum(nil))
+	store, e := openNativeObjectStore("llvm-final-v1", runtimeObjectLimits())
+	if e != nil {
+		return nil
+	}
+	defer store.Close()
+	var entry llvmReceipt
+	_, status := lookupNativeObject(store, c.key, func(data []byte) error { return json.Unmarshal(data, &entry) })
+	if status != "hit" || len(entry.Image) == 0 {
+		return nil
+	}
+	sig, ok := finalSignature(entry.Inputs)
+	if !ok || sig != entry.Signature {
+		return nil
+	}
+	c.Revalidated = true
+	c.RecordReason = "conditional_headers_rechecked"
+	return entry.Image
 }

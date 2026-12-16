@@ -194,3 +194,8 @@ is inferred from C. FFI diffs list direct MIR callers for changed imports.
   run.py --metrics includes per-process peak RSS on Linux, executable bytes,
   throughput and actual warm builds including publication. Cache eligibility
   depends on toolchain and header inputs. No timing thresholds are implied.
+
+## 2.50 — conditional-header revalidation and cache diagnostics
+Native build --cache --explain-cache reports recordReason. A revalidated
+image follows preprocessing and object and header identity checks. It is
+distinct from an early hit. Time-dependent C inputs remain ineligible.

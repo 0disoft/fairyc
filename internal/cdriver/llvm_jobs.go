@@ -106,7 +106,7 @@ func runLLVMJobs(ctx context.Context, jobs []llvmJob, workers int) error {
 // Preserve the dependency report for final-image validation even on reuse.
 func companionKey(ctx context.Context, driver, version, source, report string, id target.ID, flags []string, data []byte) (packagecache.Key, bool) {
 	var zero packagecache.Key
-	if volatileCInput(string(data)) {
+	if volatilePreprocessedInput(string(data)) {
 		return zero, false
 	}
 	path, err := exec.LookPath(driver)
