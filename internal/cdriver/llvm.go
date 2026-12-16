@@ -267,13 +267,14 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	if crossLTO {
 		flags = companionFlags
 	}
+	profile, _ := target.LinuxProfile(m.Target)
 	link := cc
 	exe := filepath.Join(dir, "program")
 	if arm {
-		link = "aarch64-linux-gnu-gcc"
+		link = profile.Driver
 		objects = append(objects, "-static")
 	} else if rv {
-		link = "riscv64-linux-gnu-gcc"
+		link = profile.Driver
 		objects = append(objects, "-static", "-march=rv64gc", "-mabi=lp64d")
 	}
 	probe, scale := false, false

@@ -287,11 +287,12 @@ func Admitted(symbol string) bool {
 // AdmittedForTarget reports whether one exact project-owned symbol belongs to
 // the closed C standard-library contract for targetID.
 func AdmittedForTarget(symbol string, targetID target.ID) bool {
-	switch targetID {
-	case target.X8664LinuxGNU:
+	_, linux := target.LinuxProfile(targetID)
+	switch {
+	case linux:
 		_, found := symbolComponents[symbol]
 		return found
-	case target.X8664WindowsMSVC:
+	case targetID == target.X8664WindowsMSVC:
 		if _, found := windowsMSVCSymbolComponents[symbol]; found {
 			return true
 		}

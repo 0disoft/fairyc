@@ -396,3 +396,6 @@ For default x86-64 Clang searches with SDK companions and no project C, receipts
 
 ## 2.82 — Batch LLVM objects within source boundaries and fold zero arrays
 Cached builds with at least twelve units group functions by source, size and block cost. The largest groups start first. SDK and project limits are twelve and four functions. Object identity hashes complete grouped IR. objectCompiles counts IR compiler jobs and compiled still counts functions. Constant zero byte arrays use one aggregate initializer.
+
+## 2.83 — Use Linux target profiles and target-specific tool digests
+Hosted LLVM selection and SDK admission use the requested Linux profile. Bare metal has no hosted SDK. inspect --native-inputs --toolchain --target ID produces tools-v2 for the compiler, transport driver, linker, ABI, driver search paths and driver-resolved named libraries. It does not hash the complete sysroot or transitive shared objects. tools-v1 remains available without --target.

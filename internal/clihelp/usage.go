@@ -34,7 +34,7 @@ var commands = [...]usageLine{
 	goOnly(`build --plan [--json] [--backend <auto|native|c>] [--locked] [--cache] [--release] [--target <id>]`),
 	goOnly(`build --backend auto [--release] [--locked] [--cache] [--target <id>]`),
 	goOnly(`inspect --compatibility [--locked] [--target <id>] [--json]`),
-	goOnly(`inspect --native-inputs [--toolchain]`),
+	goOnly(`inspect --native-inputs [--toolchain [--target <id>]]`),
 	goOnly(`build --release [--backend native] [--lto <thin|full>] [--pgo-generate | --pgo-use <profile>] [--cache]`),
 	goOnly(`build --backend native --cache --jobs <1..16> [--timings] [--target <id>] [--locked] [--release]`),
 	goOnly(`emit <--mir|--ir|--asm> [--target <id>] [--release] [--locked]`),

@@ -33,10 +33,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return inspectDependencies(args[2:], root, out, stderr)
 	}
 	if cmd == "inspect" && len(args) >= 2 && args[1] == "--native-inputs" {
+		if len(args) == 5 && args[2] == "--toolchain" && args[3] == "--target" {
+			return inspectInputs(ctx, root, true, target.ID(args[4]), out, stderr)
+		}
 		if len(args) != 2 && (len(args) != 3 || args[2] != "--toolchain") {
 			return invocationError(stderr, "expected inspect --native-inputs [--toolchain]")
 		}
-		return inspectInputs(root, len(args) == 3, out, stderr)
+		return inspectInputs(ctx, root, len(args) == 3, "", out, stderr)
 	}
 	opts := map[string]string{}
 	var rest []string
@@ -211,10 +214,16 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 	}
 	if expected := opts["--input-digest"]; expected != "" {
-		if strings.HasPrefix(expected, "tools-v1:") && lto != "" {
+		if strings.HasPrefix(expected, "tools-") && lto != "" {
 			return invocationError(stderr, "tools-v1 requires default linker")
 		}
-		actual, e := inputIdentity(root, config.Project, strings.HasPrefix(expected, "tools-v1:"), id)
+		var actual string
+		var e error
+		if strings.HasPrefix(expected, "tools-v2:") {
+			actual, e = targetIdentity(ctx, root, config.Project, id)
+		} else {
+			actual, e = inputIdentity(root, config.Project, strings.HasPrefix(expected, "tools-v1:"), id)
+		}
 		if e != nil {
 			return buildFailure(stderr, e)
 		}

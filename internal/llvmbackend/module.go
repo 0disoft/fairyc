@@ -167,7 +167,7 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 			continue
 		}
 		owner, _ := e.Span.SourceFile()
-		if sdk == 0 || owner != sdk || id == target.RISCV64NoneELF || !cstdlibcontract.AdmittedForTarget(e.LinkName, target.X8664LinuxGNU) {
+		if sdk == 0 || owner != sdk || id == target.RISCV64NoneELF || !cstdlibcontract.AdmittedForTarget(e.LinkName, id) {
 			return Module{}, fmt.Errorf("invalid or reserved native C symbol %q", e.LinkName)
 		}
 		args = args || e.LinkName == "fy_std_process_arg_count_v0" || e.LinkName == "fy_std_process_arg_v0"
