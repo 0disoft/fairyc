@@ -7,6 +7,17 @@ export find(data: view []u8, value: u8) -> usize {
 find_impl(data: view []u8, value: u8) -> usize {
     needle: vec[32, u8] = simd.splat(value)
     var i: usize = 0
+    for data.len - i >= 128 {
+        window := data[i..data.len]
+        if window.len >= 128 {
+            x := simd.equal(simd.read_u8x32(window, 0), needle)
+            y := simd.equal(simd.read_u8x32(window, 32), needle)
+            z := simd.equal(simd.read_u8x32(window, 64), needle)
+            w := simd.equal(simd.read_u8x32(window, 96), needle)
+            if simd.mask_bits(simd.or(simd.or(x, y), simd.or(z, w))) != 0 { break }
+            i += 128
+        } else { break }
+    }
     for data.len - i >= 32 {
         chunk := simd.read_u8x32(data, i)
         hits := simd.mask_bits(simd.equal(chunk, needle))

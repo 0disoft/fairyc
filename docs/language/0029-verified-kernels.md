@@ -411,3 +411,6 @@ handles/v3 requires named parameter objects. Scalars support i32/u32, i64/u64, u
 
 ## 2.87 — Share training identity and gate tuning on paired measurements
 New training/v2 reports use Go profile inputs for both measurement and verification, including Clang dependencies. Legacy reports retain their original verifier. Seven alternating pairs must show at least six wins, median ratio <= 0.95 and ratio median absolute deviation <= 0.05. Evaluation runs are optional and heldOut records whether supplied. Training still uses Python. The first-hit dispatch policy recognizes verified mask and trailing-zero operations instead of SDK paths.
+
+## 2.88 — Scan four safe vectors with verified constant-offset loads
+std.search.find checks four vectors per 128-byte window and replays a matching window in order. Remaining vectors and scalar tails retain first-match semantics. Only a unique true predecessor proving the same view length can authorize complete constant-offset reads. Other reads retain the bounded partial-vector path.

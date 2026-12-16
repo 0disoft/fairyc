@@ -1,6 +1,6 @@
-# Fairy C 2.87 development surface
+# Fairy C 2.88 development surface
 
-See [verified kernels and native tools](0029-verified-kernels.md) for the 2.30–2.79 development features.
+See [verified kernels and native tools](0029-verified-kernels.md) for the 2.30–2.88 development features.
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 The Go CLI defaults to language 22 for console projects. Use `--template v1`

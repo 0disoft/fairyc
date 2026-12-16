@@ -15,6 +15,12 @@ func (b *builder) vectorAccess(o mir.Operation, args [3]string, tail bool) strin
 	x, y := args[0], args[1]
 	bounded := o.Operator == "simd::read" || o.Operator == "simd::write"
 	if bounded && !tail {
+		if b.proof.fullVector(o, n) {
+			data := b.temp("extractvalue %s %s, 0", viewIR, x)
+			ptr := b.temp("getelementptr %s, ptr %s, i64 %s", b.typ(lane), data, y)
+			b.unit.ProvenBounds++
+			return b.temp("load %s, ptr %s, align 1", b.typ(o.OwnerType), ptr)
+		}
 		length := b.temp("extractvalue %s %s, 1", viewIR, x)
 		data := b.temp("extractvalue %s %s, 0", viewIR, x)
 		off := b.temp("select i1 %s, i64 %s, i64 %s", b.temp("icmp ult i64 %s, %s", y, length), y, length)

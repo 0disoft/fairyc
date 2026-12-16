@@ -11,6 +11,7 @@ import (
 // Proofs are local to a verified function. No optimizer assumptions are
 // written back into MIR, serialized as front-end facts or applied to C calls.
 type proofPlan struct {
+	minLength   map[mir.LocalID]uint64
 	alias       map[mir.LocalID]string
 	uses        map[mir.LocalID]int
 	single      map[mir.LocalID]mir.BlockID
@@ -131,6 +132,7 @@ func (p *proofPlan) prepare(f *mir.Function) {
 
 func (p *proofPlan) begin(block *mir.Block) {
 	p.block = block
+	p.beginVectorBounds(block)
 	clear(p.values)
 	clear(p.reads)
 	clear(p.loans)
@@ -144,6 +146,14 @@ func (p *proofPlan) promotes(l mir.LocalID) bool {
 // Reuse only ordinary loads through a shared scalar borrow. Any indirect
 // mutation, opaque access, destructor or block boundary ends this window.
 func (p *proofPlan) invalidate(o mir.Operation) {
+	if len(p.minLength) != 0 {
+		delete(p.minLength, o.DestinationLocal)
+		if o.Kind == mir.OperationAssign && len(o.Operands) == 1 && o.Operands[0].Kind == mir.OperandLocal && p.addresses[o.DestinationLocal] == 0 {
+			if n := p.minLength[o.Operands[0].Local]; n != 0 {
+				p.minLength[o.DestinationLocal] = n
+			}
+		}
+	}
 	delete(p.reads, o.DestinationLocal)
 	delete(p.loans, o.DestinationLocal)
 	switch o.Kind {
