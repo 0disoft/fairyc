@@ -91,13 +91,22 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	} else {
 		flags = append(flags, "-march=x86-64")
 	}
+	crossLTO := (arm || rv) && opt.LTO != ""
+	if crossLTO {
+		if _, e := exec.LookPath("ld.lld"); e != nil {
+			return r, fmt.Errorf("cross LTO requires ld.lld: %w", e)
+		}
+	}
+	companionFlags := append([]string(nil), flags...)
 	var linkFlags []string
 	if opt.LTO != "" {
 		if opt.LTO != "thin" && opt.LTO != "full" {
 			return r, fmt.Errorf("unknown LTO mode")
 		}
 		flags = append(flags, "-flto="+opt.LTO)
-		linkFlags = append(linkFlags, "-fuse-ld=lld", "-flto="+opt.LTO, "-O3")
+		if !crossLTO {
+			linkFlags = append(linkFlags, "-fuse-ld=lld", "-flto="+opt.LTO, "-O3")
+		}
 	}
 	// Snapshot the profile once. Digest the bytes, not the temporary filename.
 	keyFlags := strings.Join(flags, "\x00")
@@ -241,6 +250,10 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			}})
 		}
 	}
+	irObjects := len(objects)
+	if crossLTO {
+		flags = companionFlags
+	}
 	link := cc
 	exe := filepath.Join(dir, "program")
 	if arm {
@@ -321,6 +334,15 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	}
 	r.CompileNS = time.Since(started).Nanoseconds()
 	started = time.Now()
+	if crossLTO {
+		merged := filepath.Join(dir, "fairy-lto.o")
+		args := append([]string{"-r", "--lto-O3", "-o", merged}, objects[:irObjects]...)
+		if _, err := runBoundedContext(ctx, commandTimeout, "ld.lld", args...); err != nil {
+			return r, fmt.Errorf("cross LTO: %w", err)
+		}
+		objects = append([]string{merged}, objects[irObjects:]...)
+		r.Links++
+	}
 	r.Links++
 	if _, err := runBoundedContext(ctx, commandTimeout, link, append(append(objects, linkFlags...), "-o", exe)...); err != nil {
 		return r, err

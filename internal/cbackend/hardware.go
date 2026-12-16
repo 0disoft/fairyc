@@ -10,7 +10,7 @@ import (
 
 func emitCPUAttribute(out *strings.Builder, feature string) {
 	if feature == "auto" {
-		out.WriteString("\n#if defined(__x86_64__) && defined(__linux__) && defined(__GNUC__) && !defined(__clang__)\n__attribute__((target_clones(\"avx512f\",\"avx2\",\"default\")))\n#endif\n")
+		fmt.Fprintf(out, "\n#if defined(__x86_64__) && defined(__linux__) && defined(__GNUC__) && !defined(__clang__)\n__attribute__((target_clones(%s,\"default\")))\n#endif\n", quotedVariants())
 		return
 	}
 	f, ok := hardware.Lookup(feature)
@@ -264,3 +264,11 @@ const scaleFunction = `void fy_scale_f32(float *p, uintptr_t n, float k) {
     while (n--) *p++ *= k;
 }
 `
+
+func quotedVariants() string {
+	names := hardware.X86Variants()
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%q", name)
+	}
+	return strings.Join(names, ",")
+}

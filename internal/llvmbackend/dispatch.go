@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
@@ -17,7 +18,12 @@ type variant struct {
 func dispatchVariants(id target.ID) []variant {
 	switch id {
 	case target.X8664LinuxGNU:
-		return []variant{{"avx512f", "+avx512f", 1024}, {"avx2", "+avx2", 32}}
+		var result []variant
+		for _, name := range hardware.X86Variants() {
+			feature, _ := hardware.Lookup(name)
+			result = append(result, variant{name, feature.LLVM, map[string]int{"avx2": 32, "avx512f": 1024}[name]})
+		}
+		return result
 	case target.AArch64LinuxGNU:
 		return []variant{{"sve2", "+sve,+sve2", 128}, {"sve", "+sve", 64}}
 	case target.RISCV64LinuxGNU:
@@ -30,7 +36,7 @@ func dispatchVariants(id target.ID) []variant {
 // Clone the verified definition inside its own cache unit. All variants
 // share the baseline ABI. Recursive calls still use the public dispatcher.
 func (b *builder) dispatch(f *mir.Function) {
-	variants := dispatchVariants(b.Target)
+	variants := variantsFor(b.Target, f)
 	if len(variants) == 0 {
 		return
 	}
@@ -93,4 +99,28 @@ func (b *builder) dispatch(f *mir.Function) {
 		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) noinline%s {%s\n", result, name, v.name, params, attr, body)
 	}
 	b.unit.Body = out.String()
+}
+
+// For scans, an early hit can make probing more expensive than a baseline
+// vector. Delay feature queries until several chunks are available.
+func variantsFor(id target.ID, f *mir.Function) []variant {
+	vs := dispatchVariants(id)
+	for _, block := range f.Blocks {
+		for _, op := range block.Operations {
+			if op.Kind == mir.OperationMemory && op.Operator == "simd::mask_bits" {
+				for i := range vs {
+					vs[i].minimum = max(vs[i].minimum, 4*hir.SIMDBytes(op.OwnerType))
+				}
+				return vs
+			}
+		}
+	}
+	return vs
+}
+func DispatchThresholds(id target.ID, f *mir.Function) map[string]int {
+	out := map[string]int{}
+	for _, v := range variantsFor(id, f) {
+		out[v.name] = v.minimum
+	}
+	return out
 }

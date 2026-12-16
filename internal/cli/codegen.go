@@ -49,9 +49,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	}
 	lto, use, generate := opts["--lto"], opts["--pgo-use"], opts["--pgo-generate"] != ""
 	tuned := lto != "" || use != "" || generate
+	crossLTO := opts["--backend"] == "native" && lto != "" && !generate && use == "" && (opts["--target"] == string(target.AArch64LinuxGNU) || opts["--target"] == string(target.RISCV64LinuxGNU))
 	if tuned {
-		if cmd != "build" || opts["--release"] == "" || opts["--backend"] == "c" || opts["--target"] != "" && opts["--target"] != string(target.X8664LinuxGNU) || generate && use != "" || lto != "" && lto != "thin" && lto != "full" {
-			return invocationError(stderr, "PGO and LTO require a native x86-64 Linux release build, one profile mode and thin or full LTO")
+		if cmd != "build" || opts["--release"] == "" || opts["--backend"] == "c" || !crossLTO && opts["--target"] != "" && opts["--target"] != string(target.X8664LinuxGNU) || generate && use != "" || lto != "" && lto != "thin" && lto != "full" {
+			return invocationError(stderr, "use native Linux release, thin/full LTO, explicit --backend native for cross LTO and x86-64 for PGO")
 		}
 		if use != "" && !filepath.IsAbs(use) {
 			use = filepath.Join(root, use)
@@ -238,6 +239,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	case "inspect":
 		var rows []map[string]any
 		costs := nativeCosts(w.program)
+		plans := map[string]map[string]int{}
+		for i := range w.program.Functions {
+			fn := &w.program.Functions[i]
+			if fn.CPU == "auto" {
+				plans[fn.Name] = llvmbackend.DispatchThresholds(id, fn)
+			}
+		}
 		lineFor := functionLines(workspace)
 		for _, f := range result.Functions {
 			if name := opts["--function"]; name != "" && f.Name != name && !strings.HasSuffix(f.Name, "::"+name) {
@@ -311,6 +319,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				row["vectorizationDetails"] = f.VectorDetails
 			}
 			if opts["--optimization-report"] != "" {
+				if p := plans[f.Name]; p != nil {
+					row["dispatchThresholds"] = p
+				}
 				events := []map[string]any{}
 				add := func(kind, reason string, applied bool, count int) {
 					if count > 0 && !(applied && opts["--missed"] != "") {

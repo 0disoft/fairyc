@@ -148,3 +148,15 @@ simd.read and simd.write suffixes now include i32x4/8/16 and u32x4/8/16.
 Offsets count elements. LLVM emits regular full-width accesses and masks
 only the remainder. Release builds use the LLVM vectorizer after range
 proofs, retaining checked arithmetic semantics. Floating slices are excluded.
+
+## 2.47 — scan dispatch thresholds, profile training and cross LTO
+Native inspect --optimization-report includes dispatchThresholds (bytes
+for scalar slices, legacy usize units otherwise). Mask scans defer probes
+until four vectors. GCC uses the same x86 clone inventory with GCC's own
+resolver. Explicit --backend native --release --target aarch64-linux-gnu
+or riscv64-linux-gnu accepts --lto thin/full. ld.lld combines Fairy IR
+before the cross GCC link. C companions stay ordinary objects.
+Run tools/benchmarks/native/train.py --plan plan.json --output newdir in
+a trusted x86-64 workspace with {"program":"app","runs":[["input"]]}.
+It builds and executes the program repeatedly, records process timings,
+and hashes the plan and merged profile. Use only repeatable workloads.

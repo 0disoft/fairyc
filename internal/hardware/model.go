@@ -8,7 +8,7 @@ import (
 )
 
 // Revision participates in cache keys for code using the hardware contract.
-const Revision = "hardware-v3"
+const Revision = "hardware-v4"
 
 type Feature struct {
 	Name, Arch string
@@ -99,3 +99,5 @@ func EachFixed(visit func(Shape)) {
 		visit(s)
 	}
 }
+
+func X86Variants() []string { return []string{"avx512f", "avx2"} }
