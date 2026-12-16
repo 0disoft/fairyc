@@ -94,7 +94,9 @@ func emitAssembly(out *strings.Builder, op mir.Operation) error {
 	}
 	// Clang can fold a bare volatile bswap template with constant inputs.
 	// Keep the instruction opaque to intrinsic recognition.
-	template += " # fairyc"
+	if op.Field != "aarch64" {
+		template += " # fairyc"
+	}
 	fmt.Fprintf(out, "    __asm__ __volatile__(%q : %s : %s : %s);\n", template, output, strings.Join(args, ", "), strings.Join(clobbers, ", "))
 	return nil
 }

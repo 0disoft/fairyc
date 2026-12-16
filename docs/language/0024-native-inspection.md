@@ -60,7 +60,7 @@ elements. This size is divisible by all three reduction widths.
 | integer | Checked multiply, add and accumulation |
 | scale_f32 | In-place floating-point scaling via the shared hardware helper |
 | copy | Copy 1 MiB between disjoint arrays |
-| newline | Search 256 KiB for a final newline |
+| newline | Search 256 KiB for a final newline with four 32-byte comparisons per block |
 | vector_sum | 16-lane AVX-512F sum with masked tail, then AVX2 or four-lane fallback |
 | invert_gray | Invert grayscale intensities stored in 32-bit slots |
 | branches | Three-way scoring of pseudorandom input |

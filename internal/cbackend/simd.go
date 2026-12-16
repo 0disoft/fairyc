@@ -86,6 +86,12 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string, cpu string
 		return nil
 	}
 	if op.Operator == "simd::mask_bits" {
+		if lane == hir.TypeU8 {
+			// SSE2 is baseline on Linux AMD64. Avoid a scalar bit loop in the
+			// default and target_clones bodies, even without global AVX2 flags.
+			fmt.Fprintf(out, "#if FY_SIMD_SSE2\n %s=0; for(unsigned i=0;i<%d;i+=16){__m128i v; memcpy(&v,%s.bytes+i,16); %s|=(uint64_t)_mm_movemask_epi8(v)<<i;}\n#else\n", dst, count, a, dst)
+			defer out.WriteString("#endif\n")
+		}
 		fmt.Fprintf(out, "uint%d_t x[%d]; memcpy(x,&%s,%d); %s=0; for(unsigned i=0;i<%d;i++) %s|=(uintptr_t)(x[i]>>%d)<<i;\n", hir.SIMDMaskBits(op.OwnerType), count, a, width, dst, count, dst, hir.SIMDMaskBits(op.OwnerType)-1)
 		return nil
 	}

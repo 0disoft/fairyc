@@ -97,3 +97,24 @@ profile mismatch warnings are promoted to errors. Regenerate the profile
 or omit the PGO option to return to baseline optimization. The driver
 snapshots the input, keys LLVM objects by profile digest and mode, and
 bypasses the final image cache so that linking is always repeated.
+
+## 2.29 — Newline search and reference measurements
+
+The [benchmark](../../tools/benchmarks/native/src/main.fy) checks four
+32-byte vectors per iteration. A combined mask rejects blocks without
+matches. The first matching block is searched in order, followed by a
+scalar tail when necessary. No load crosses the supplied byte length.
+Absence returns the length.
+
+On Linux AMD64, run the following from the repository root.
+
+```sh
+python3 tools/benchmarks/native/search.py --compiler fairyc --samples 21
+```
+
+The runner rotates execution order and records individual nanosecond
+samples and medians for a newline at the end of 256 KiB. It compares
+the two Fairy backends with libc memchr and, when available, a GCC
+reference with a handwritten AVX2 compare and mask extraction loop.
+The C harness handles the loop control, byte index and remainder. This
+measures one input distribution, not an overall language speed ratio.

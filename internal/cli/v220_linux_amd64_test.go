@@ -95,6 +95,11 @@ func TestV224Assembly(t *testing.T) {
 		s := strings.NewReplacer("aarch64", tc.arch, "x9", tc.reg, "sub", tc.op).Replace(src)
 		writeV26(t, root, "src/main.fy", s)
 		flags := " --target " + tc.arch + "-linux-gnu"
+		if tc.arch == "aarch64" && os.Getenv("FAIRYC_ARM64") == "1" {
+			code := llvmCLI(t, root, "experimental emit-workspace-c"+flags)
+			writeV26(t, root, "test.c", code)
+			runV25(t, 0, "aarch64-linux-gnu-gcc", "-O3", "-c", filepath.Join(root, "test.c"), "-o", filepath.Join(root, "test.o"))
+		}
 		if ir := llvmCLI(t, root, "emit --ir"+flags); !strings.Contains(ir, "~{"+tc.reg+"}") || !strings.Contains(ir, "~{memory}") {
 			t.Fatal(ir)
 		}

@@ -21,13 +21,40 @@ unsafe integer(a: *i32, n: usize) -> i32 {
     return sum
 }
 
-unsafe search(a: *u8, n: usize) -> usize {
+@cpu(auto)
+search(a: *u8, n: usize) -> usize {
     var i: usize = 0
-    for i < n {
-        if a[i] == 10 { return i }
-        i += 1
+    needle: vec[32, u8] = simd.splat(10)
+    unsafe {
+        blocks := n - n % 128
+        for i < blocks {
+            base := ptr_offset(a, i)
+            x := simd.equal(simd.load_unaligned_u8x32(base), needle)
+            y := simd.equal(simd.load_unaligned_u8x32(ptr_offset(base, 32)), needle)
+            z := simd.equal(simd.load_unaligned_u8x32(ptr_offset(base, 64)), needle)
+            w := simd.equal(simd.load_unaligned_u8x32(ptr_offset(base, 96)), needle)
+            if simd.mask_bits(simd.or(simd.or(x, y), simd.or(z, w))) != 0 { break }
+            i += 128
+        }
+        end := n - n % 32
+        for i < end {
+            chunk := simd.load_unaligned_u8x32(ptr_offset(a, i))
+            var hits := simd.mask_bits(simd.equal(chunk, needle))
+            if hits != 0 {
+                for hits & 1 == 0 {
+                    hits = hits >> 1
+                    i += 1
+                }
+                return i
+            }
+            i += 32
+        }
+        for i < n {
+            if a[i] == 10 { return i }
+            i += 1
+        }
     }
-    return 0
+    return n
 }
 
 @cpu(avx2)
