@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/cstdlib"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/0disoft/fairyc/internal/buildidentity"
 	"github.com/0disoft/fairyc/internal/cbackend"
@@ -22,17 +24,19 @@ import (
 // Keep executable bytes in the private bounded object store. Workspace output
 // is always published through the usual atomic publication path.
 type LLVMFinal struct {
-	key          packagecache.Key
-	tools        []string
-	reports      []string
-	compiler     buildidentity.Identity
-	Recorded     bool
-	RecordReason string
-	conditional  bool
-	base         packagecache.Key
-	keys         []*packagecache.Key
-	cpu, scale   bool
-	Revalidated  bool
+	key                       packagecache.Key
+	tools                     []string
+	reports                   []string
+	compiler                  buildidentity.Identity
+	Recorded                  bool
+	RecordReason              string
+	conditional               bool
+	base                      packagecache.Key
+	keys                      []*packagecache.Key
+	cpu, scale                bool
+	sdk                       []string
+	SignatureNS, PreprocessNS int64
+	Revalidated               bool
 }
 type llvmReceipt struct {
 	Inputs     []string
@@ -42,6 +46,7 @@ type llvmReceipt struct {
 	Image      []byte
 	Preprocess []packagecache.Key
 	CPU, Scale bool
+	SDK        []string
 	Version    string
 }
 
@@ -101,20 +106,25 @@ func LookupLLVM(ctx context.Context, workspace []byte, id target.ID, opt LLVMOpt
 	if status != "hit" {
 		return cache, empty, status
 	}
+	started := time.Now()
 	sig, ok := finalSignature(entry.Inputs)
+	cache.SignatureNS = time.Since(started).Nanoseconds()
 	if !ok || sig != entry.Signature || len(entry.Image) == 0 || entry.Functions <= 0 {
 		store.DeleteIfMatch(record)
 		return cache, empty, "native_changed"
 	}
 	if len(entry.Preprocess) > 0 {
-		if !entry.matches(ctx, opt, tools[0], id) {
+		started = time.Now()
+		matched := entry.matches(ctx, opt, tools[0], id)
+		cache.PreprocessNS = time.Since(started).Nanoseconds()
+		if !matched {
 			return cache, empty, "preprocessor_changed"
 		}
 		cache.Revalidated = true
 		cache.RecordReason = "early_preprocessor_match"
 		return cache, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "revalidated"
 	}
-	return nil, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "hit"
+	return cache, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "hit"
 }
 
 func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p LLVMOptions, r LLVMResult) {
@@ -220,6 +230,7 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 				}
 				entry.Preprocess = append(entry.Preprocess, *key)
 			}
+			entry.SDK = c.sdk
 			entry.CPU, entry.Scale, entry.Version = c.cpu, c.scale, version
 			if data, e := json.Marshal(entry); e == nil {
 				store.Put(nativeObjectRecord(c.base, data))
@@ -353,6 +364,13 @@ func (e llvmReceipt) matches(ctx context.Context, opt LLVMOptions, cc string, id
 			}
 			return true, nil
 		}})
+	}
+	if len(e.SDK) > 0 {
+		support, err := cstdlib.SourceForSymbols(e.SDK)
+		if err != nil {
+			return false
+		}
+		add("sdk", []byte(support), flags)
 	}
 	if e.CPU {
 		add("cpu", []byte(cbackend.NativeHardwareSupport(e.Scale)), flags)

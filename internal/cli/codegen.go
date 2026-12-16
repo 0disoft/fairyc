@@ -420,6 +420,8 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				"compileNs": result.CompileNS, "linkNs": result.LinkNS, "publicationNs": time.Since(phase).Nanoseconds(), "totalNs": time.Since(started).Nanoseconds(),
 			}
 			if c := config.Final; c != nil {
+				report["signatureNs"] = c.SignatureNS
+				report["preprocessValidationNs"] = c.PreprocessNS
 				report["recordReason"] = c.RecordReason
 				if c.Revalidated {
 					report["finalCache"] = "revalidated"

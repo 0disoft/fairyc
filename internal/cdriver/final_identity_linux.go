@@ -43,6 +43,7 @@ func finalSignature(paths []string) ([32]byte, bool) {
 	h := sha256.New()
 	// Bound reads independently of record size. System header edits need
 	// content identity even on filesystems with coarse timestamp resolution.
+	var buffer []byte
 	remaining := int64(16 << 20)
 	for _, path := range paths {
 		if !filepath.IsAbs(path) {
@@ -65,7 +66,10 @@ func finalSignature(paths []string) ([32]byte, bool) {
 			if err != nil {
 				return [32]byte{}, false
 			}
-			n, err := io.Copy(h, io.LimitReader(file, st.Size+1))
+			if buffer == nil {
+				buffer = make([]byte, 32<<10)
+			}
+			n, err := io.CopyBuffer(h, io.LimitReader(file, st.Size+1), buffer)
 			file.Close()
 			if err != nil || n != st.Size {
 				return [32]byte{}, false

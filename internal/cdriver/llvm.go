@@ -277,6 +277,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		scale = scale || unit.Declarations["fy_add_sat_even_u8"] != "" || unit.Declarations["fy_lanes_u8"] != "" || unit.Declarations["fy_add_sat_u8"] != "" || unit.Declarations["fy_scale_f32"] != ""
 	}
 	if opt.Final != nil {
+		opt.Final.sdk = m.SDKSymbols
 		opt.Final.cpu = probe || scale
 		opt.Final.scale = scale
 	}

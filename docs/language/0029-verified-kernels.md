@@ -374,3 +374,6 @@ The scanner skips runs without candidates while retaining cross-chunk partial ma
 
 ## 2.75 — Validate parameterized C factories and native SQLite transactions
 In handles/v2, parameters is an optional array of up to 16 i32 or u32 arguments matching C int or unsigned int. Arguments follow the parent and precede the output pointer. Run examples/sqlite_index/verify.py --kernels --backend native for both profiles.
+
+## 2.76 — Revalidate SDK companions before LLVM generation
+Conditional build receipts replay the ordered SDK, CPU and project preprocessors. Timings include signatureNs and preprocessValidationNs on receipt lookup. Header hashing reuses one bounded buffer without skipping content checks.
