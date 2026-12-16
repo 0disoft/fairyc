@@ -11,6 +11,7 @@ import (
 )
 
 type cDecl struct {
+	TagUsed                          string
 	Kind, Name, StorageClass         string
 	Variadic, IsImplicit, IsBitfield bool
 	Type                             struct{ QualType, DesugaredQualType string }
@@ -20,18 +21,18 @@ type cDecl struct {
 
 // HeaderBindings emits a conservative LP64 subset. Never infer a pointer's
 // ownership or emit a partial record with silently omitted fields.
-func HeaderBindings(ctx context.Context, path string) (string, []string, error) {
+func readHeader(ctx context.Context, path string) (cDecl, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "clang", "-x", "c", "-std=c11", "-fsyntax-only", "-Xclang", "-ast-dump=json", "--", path)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return "", nil, err
+		return cDecl{}, err
 	}
 	var diag boundedBuffer
 	cmd.Stderr = &diag
 	if err = cmd.Start(); err != nil {
-		return "", nil, err
+		return cDecl{}, err
 	}
 	const limit = 32 << 20
 	data, err := io.ReadAll(io.LimitReader(pipe, limit+1))
@@ -40,16 +41,24 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 	}
 	wait := cmd.Wait()
 	if err != nil {
-		return "", nil, err
+		return cDecl{}, err
 	}
 	if len(data) > limit {
-		return "", nil, fmt.Errorf("header AST exceeds 32 MiB")
+		return cDecl{}, fmt.Errorf("header AST exceeds 32 MiB")
 	}
 	if wait != nil {
-		return "", nil, fmt.Errorf("clang header analysis: %w %s", wait, diag.String())
+		return cDecl{}, fmt.Errorf("clang header analysis: %w %s", wait, diag.String())
 	}
 	var unit cDecl
 	if err = json.Unmarshal(data, &unit); err != nil {
+		return cDecl{}, err
+	}
+	return unit, nil
+}
+
+func HeaderBindings(ctx context.Context, path string) (string, []string, error) {
+	unit, err := readHeader(ctx, path)
+	if err != nil {
 		return "", nil, err
 	}
 	types := map[string]string{"signed char": "i8", "unsigned char": "u8", "short": "i16", "unsigned short": "u16", "int": "i32", "unsigned int": "u32", "long": "i64", "unsigned long": "u64", "long long": "i64", "unsigned long long": "u64", "float": "f32", "double": "f64", "int32_t": "i32", "uint32_t": "u32", "int64_t": "i64", "uint64_t": "u64"}

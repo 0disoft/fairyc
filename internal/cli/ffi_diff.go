@@ -17,16 +17,18 @@ import (
 
 type ffiKey struct{ symbol, field string }
 type ffiSnapshot struct {
-	probe  string
-	root   string
-	fields map[ffiKey]string
+	callers map[string][]string
+	probe   string
+	root    string
+	fields  map[ffiKey]string
 }
 type ffiChange struct {
-	Symbol string `json:"symbol"`
-	Field  string `json:"field"`
-	Before string `json:"before"`
-	After  string `json:"after"`
-	Action string `json:"action"`
+	Symbol  string   `json:"symbol"`
+	Field   string   `json:"field"`
+	Before  string   `json:"before"`
+	After   string   `json:"after"`
+	Action  string   `json:"action"`
+	Callers []string `json:"callers,omitempty"`
 }
 
 func captureFFI(ctx context.Context, root, probeModule string) (ffiSnapshot, error) {
@@ -63,6 +65,8 @@ func captureFFI(ctx context.Context, root, probeModule string) (ffiSnapshot, err
 	}
 	snapshot.root = names[rootID]
 	snapshot.fields = map[ffiKey]string{}
+	snapshot.callers = map[string][]string{}
+	bound := map[hir.SymbolID]string{}
 	links := map[hir.SymbolID]string{}
 	for _, m := range checked.Semantic.HIR.Modules {
 		for _, fn := range m.ForeignFunctions {
@@ -85,6 +89,7 @@ func captureFFI(ctx context.Context, root, probeModule string) (ffiSnapshot, err
 			}
 			for i, fn := range m.ForeignFunctions {
 				key := prefix + fn.LinkName
+				bound[fn.Symbol] = key
 				snapshot.fields[ffiKey{key, "c-signature"}] = signatures[i]
 				if fn.Ownership == "unchecked" {
 					snapshot.fields[ffiKey{key, "unchecked"}] = "unchecked"
@@ -112,6 +117,17 @@ func captureFFI(ctx context.Context, root, probeModule string) (ffiSnapshot, err
 			}
 			snapshot.fields[key] = fn.BorrowOrigin
 		}
+	}
+	for _, fn := range checked.MIR.Functions {
+		for _, block := range fn.Blocks {
+			if name := bound[block.Terminator.Callee]; name != "" {
+				snapshot.callers[name] = append(snapshot.callers[name], fn.Name)
+			}
+		}
+	}
+	for name, v := range snapshot.callers {
+		slices.Sort(v)
+		snapshot.callers[name] = slices.Compact(v)
 	}
 	if probeModule != "" && snapshot.probe == "" {
 		return snapshot, fmt.Errorf("root module %q unavailable", probeModule)
@@ -194,7 +210,9 @@ func runFFIDiff(ctx context.Context, baseline, candidate, module, header string,
 	}
 	for key, b := range after.fields {
 		if a := before.fields[key]; a != b {
-			changes = append(changes, ffiChange{key.symbol, key.field, a, b, ffiCallerAction(key.field, b)})
+			callers := slices.Concat(before.callers[key.symbol], after.callers[key.symbol])
+			slices.Sort(callers)
+			changes = append(changes, ffiChange{key.symbol, key.field, a, b, ffiCallerAction(key.field, b), slices.Compact(callers)})
 		}
 	}
 	slices.SortFunc(changes, func(a, b ffiChange) int {

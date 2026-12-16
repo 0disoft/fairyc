@@ -11,6 +11,18 @@ import (
 )
 
 func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	contract := ""
+	reviewOnly := len(args) == 2 && args[1] == "--review"
+	if reviewOnly {
+		args = args[:1]
+	}
+	if len(args) >= 3 && args[1] == "--contracts" {
+		if !filepath.IsLocal(args[2]) {
+			return invocationError(stderr, "expected local contract")
+		}
+		contract = filepath.Join(root, args[2])
+		args = append([]string{args[0]}, args[3:]...)
+	}
 	if runtime.GOOS != "linux" || (len(args) != 1 && (len(args) != 3 || args[1] != "--output")) || !filepath.IsLocal(args[0]) || filepath.Ext(args[0]) != ".h" {
 		return invocationError(stderr, "expected bind <header.h> [--output <file.fy>] on Linux")
 	}
@@ -18,7 +30,23 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	src, review, err := cdriver.HeaderBindings(ctx, header)
+	if reviewOnly {
+		report, e := cdriver.HeaderReview(ctx, header)
+		if e != nil {
+			return buildFailure(stderr, e)
+		}
+		if _, e = out.Write(report); e != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
+	}
+	var src string
+	var review []string
+	if contract != "" {
+		src, err = cdriver.ResourceBindings(ctx, header, contract)
+	} else {
+		src, review, err = cdriver.HeaderBindings(ctx, header)
+	}
 	if err != nil {
 		return buildFailure(stderr, err)
 	}

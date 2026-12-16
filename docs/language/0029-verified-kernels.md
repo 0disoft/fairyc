@@ -160,3 +160,13 @@ Run tools/benchmarks/native/train.py --plan plan.json --output newdir in
 a trusted x86-64 workspace with {"program":"app","runs":[["input"]]}.
 It builds and executes the program repeatedly, records process timings,
 and hashes the plan and merged profile. Use only repeatable workloads.
+
+## 2.48 — reviewable C declarations and explicit handle adapters
+bind api.h --review returns Clang spellings and review-only suggestions.
+Plain enum suggestions describe ordinals, not an ABI guarantee. Approve
+filesystem adapters explicitly with --contracts handles.json. See
+examples/sqlite_index/handles.json. The contract assumes zero success,
+nullable void handles, int status and best-effort drop (release status
+discarded). Failed out_owned acquisition cleans any returned handle.
+out_owned_success assumes no ownership on failure. No pointer lifetime
+is inferred from C. FFI diffs list direct MIR callers for changed imports.

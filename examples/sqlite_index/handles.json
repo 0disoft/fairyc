@@ -1,0 +1,7 @@
+{
+  "schema": "fairyc.handles/v1",
+  "resources": [
+    {"type":"Database","factory":"open","acquire":"index_open","release":"index_close","output":"out_owned","consume":"consume_success"},
+    {"type":"Statement","parent":"Database","factory":"prepare","acquire":"index_prepare","release":"index_finalize","output":"out_owned_success","consume":"consume"}
+  ]
+}
