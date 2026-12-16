@@ -423,7 +423,9 @@ func (b *builder) function(f *mir.Function) {
 			attr = fmt.Sprintf(` noinline "target-features"="%s"`, feature.LLVM)
 		}
 	}
-	b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)
+	if f.CPU != "auto" || len(dispatchVariants(b.Target)) == 0 {
+		b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)
+	}
 	b.line("entry:")
 	for _, l := range slices.Sorted(maps.Keys(b.locals)) {
 		typ := b.typ(b.locals[l])

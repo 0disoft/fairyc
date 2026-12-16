@@ -58,3 +58,9 @@ and simd.write_u8xN(edit, offset, vector) writes only available bytes.
 At or past length no bytes are accessed. simd.add_sat_bytes(edit, k)
 uses the existing scalable Linux kernel with scalar fallback. No raw
 address or vector-length-dependent type escapes these operations.
+
+## 2.37
+Native Linux @cpu(auto) dispatch uses the first scalar slice length
+in bytes before considering the legacy first usize hint. For example
+8 i32s meet the AVX2 size threshold. Use emit --ir to audit the
+extent and probe order. Thresholds are static, not a speed guarantee.

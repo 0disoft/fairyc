@@ -9,39 +9,58 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
+type variant struct {
+	name, features string
+	minimum        int
+}
+
+func dispatchVariants(id target.ID) []variant {
+	switch id {
+	case target.X8664LinuxGNU:
+		return []variant{{"avx512f", "+avx512f", 1024}, {"avx2", "+avx2", 32}}
+	case target.AArch64LinuxGNU:
+		return []variant{{"sve2", "+sve,+sve2", 128}, {"sve", "+sve", 64}}
+	case target.RISCV64LinuxGNU:
+		return []variant{{"rvv", "+v", 64}}
+	default:
+		return nil
+	}
+}
+
 // Clone the verified definition inside its own cache unit. All variants
 // share the baseline ABI. Recursive calls still use the public dispatcher.
 func (b *builder) dispatch(f *mir.Function) {
-	type variant struct {
-		name, features string
-		minimum        int
-	}
-	var variants []variant
-	switch b.Target {
-	case target.X8664LinuxGNU:
-		variants = []variant{{"avx512f", "+avx512f", 1024}, {"avx2", "+avx2", 32}}
-	case target.AArch64LinuxGNU:
-		variants = []variant{{"sve2", "+sve,+sve2", 128}, {"sve", "+sve", 64}}
-	case target.RISCV64LinuxGNU:
-		variants = []variant{{"rvv", "+v", 64}}
-	default:
+	variants := dispatchVariants(b.Target)
+	if len(variants) == 0 {
 		return
 	}
 	result, params := b.boundary(f, nil)
 	ret := strings.TrimPrefix(strings.TrimPrefix(result, "signext "), "zeroext ")
 	name := b.unit.Symbol
 	header := fmt.Sprintf("define %s @%s(%s)", result, name, params)
-	body, ok := strings.CutPrefix(b.unit.Body, header+" {")
-	if !ok {
-		return
-	}
+	body := "\n" + b.unit.Body
 	var out strings.Builder
 	fmt.Fprintf(&out, "%s {\nentry:\n", header)
 	size := ""
+	stride := 1
 	for i, t := range f.ParameterTypes {
-		if t == hir.TypeUSize {
-			size = fmt.Sprintf("%%a%d", i)
+		if elem, ok := hir.IndexedViewElement(t); ok {
+			switch elem {
+			case hir.TypeBool, hir.TypeU8:
+				stride = 1
+			case hir.TypeI32, hir.TypeU32:
+				stride = 4
+			case hir.TypeUSize, hir.TypeI64:
+				stride = 8
+			default:
+				continue
+			}
+			fmt.Fprintf(&out, "  %%extent = extractvalue %s %%a%d, 1\n", viewIR, i)
+			size = "%extent"
 			break
+		}
+		if size == "" && t == hir.TypeUSize {
+			size = fmt.Sprintf("%%a%d", i)
 		}
 	}
 	call := func(suffix string) {
@@ -55,7 +74,7 @@ func (b *builder) dispatch(f *mir.Function) {
 		probe := "fy_cpu_has_" + v.name
 		b.unit.Declarations[probe] = "declare i32 @" + probe + "()"
 		if size != "" {
-			fmt.Fprintf(&out, "  %%big%d = icmp uge i64 %s, %d\n  br i1 %%big%d, label %%probe%d, label %%next%d\nprobe%d:\n", i, size, v.minimum, i, i, i, i)
+			fmt.Fprintf(&out, "  %%big%d = icmp uge i64 %s, %d\n  br i1 %%big%d, label %%probe%d, label %%next%d\nprobe%d:\n", i, size, (v.minimum+stride-1)/stride, i, i, i, i)
 		}
 		fmt.Fprintf(&out, "  %%cpu%d = call i32 @%s()\n  %%has%d = icmp ne i32 %%cpu%d, 0\n  br i1 %%has%d, label %%use%d, label %%next%d\nuse%d:\n", i, probe, i, i, i, i, i, i)
 		call(v.name)
