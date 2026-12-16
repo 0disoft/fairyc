@@ -40,7 +40,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--full", "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -60,6 +60,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if use != "" && !filepath.IsAbs(use) {
 			use = filepath.Join(root, use)
 		}
+	}
+	if opts["--full"] != "" && cmd != "inspect" {
+		return invocationError(stderr, "--full requires inspect")
 	}
 	if opts["--json"] != "" && cmd != "inspect" {
 		return invocationError(stderr, "--json requires inspect")
@@ -220,18 +223,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				cache = units
 			}
 		}
-		if mode == "build" {
+		if opts["--full"] == "" {
 			w.program = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
 		m, err := llvmbackend.GenerateApplication(w.program, w.entryName, id, false, cache, w.sdkStorage)
-		if err != nil && mode != "build" {
-			// Prefer the full inspection surface. Use the same executable SDK closure
-			// as build if a dormant SDK declaration is unsupported.
-			reduced := reachableSDK(w.program, workspace, w.sdkStorage)
-			if len(reduced.Functions) < len(w.program.Functions) {
-				m, err = llvmbackend.GenerateApplication(reduced, w.entryName, id, false, cache, w.sdkStorage)
-			}
-		}
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)

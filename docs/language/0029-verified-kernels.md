@@ -205,3 +205,8 @@ inspect --dependencies [--json] [--locked] lists SDK modules, root imports,
 incoming edges and runtime requirements. Add standalone modules under
 namefirst/optional/std. Historical selection bits and unindexed pin lookup
 remain confined to compatible layouts. Storage privileges are never automatic.
+
+## 2.52 — verified MIR projection across native commands
+Native check, executable build, IR emission and inspection share the MIR
+SDK projection. inspect --full keeps all declarations, which may require
+features unsupported on the chosen target. Raw --mir is unprojected.
