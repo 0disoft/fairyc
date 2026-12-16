@@ -3,6 +3,8 @@ package llvmbackend
 import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"maps"
+	"slices"
 )
 
 // Classify scalar borrow uses with proven callee summaries. A copy inherits every use
@@ -44,6 +46,8 @@ func borrowModes(f *mir.Function, known map[hir.SymbolID][]string) []string {
 					continue
 				}
 				switch summary[i] {
+				case "pending":
+					continue
 				case "readonly":
 					modes[a.Local] |= read
 				case "writeonly":
@@ -111,8 +115,7 @@ func borrowModes(f *mir.Function, known map[hir.SymbolID][]string) []string {
 	return result
 }
 
-// Schedule direct calls bottom-up. Cycles and their unresolved callers retain
-// the initial conservative summary. Each resolved body is visited once.
+// Schedule acyclic callees first, then solve remaining recursive components together.
 func propagateAccess(functions []mir.Function, known map[hir.SymbolID][]string) {
 	parents := map[hir.SymbolID][]int{}
 	pending := make([]int, len(functions))
@@ -142,6 +145,61 @@ func propagateAccess(functions []mir.Function, known map[hir.SymbolID][]string) 
 			if pending[j] == 0 {
 				ready = append(ready, j)
 			}
+		}
+	}
+
+	// Pending is an internal bottom element. Only publish after convergence.
+	// An unknown/foreign/escaping edge remains opaque, even inside a cycle.
+	var work []int
+	for i, n := range pending {
+		if n > 0 {
+			work = append(work, i)
+		}
+	}
+	if len(work) == 0 {
+		return
+	}
+	trial := maps.Clone(known)
+	queued := make([]bool, len(functions))
+	budget := 0
+	for _, i := range work {
+		f := &functions[i]
+		queued[i] = true
+		modes := make([]string, len(f.Parameters))
+		for j, t := range f.ParameterTypes {
+			if elem, _, ok := hir.BorrowElement(t); ok && scalarSize(elem) != 0 {
+				modes[j] = "pending"
+			}
+		}
+		trial[f.Symbol] = modes
+		budget += len(f.Blocks) + 1
+	}
+	budget *= 12
+	for len(work) > 0 {
+		i := work[0]
+		work = work[1:]
+		queued[i] = false
+		f := &functions[i]
+		budget -= len(f.Blocks) + 1
+		if budget < 0 {
+			return
+		}
+		next := borrowModes(f, trial)
+		if slices.Equal(next, trial[f.Symbol]) {
+			continue
+		}
+		trial[f.Symbol] = next
+		for _, j := range parents[f.Symbol] {
+			if !queued[j] {
+				queued[j] = true
+				work = append(work, j)
+			}
+		}
+	}
+	for i, n := range pending {
+		if n > 0 {
+			sym := functions[i].Symbol
+			known[sym] = trial[sym]
 		}
 	}
 }

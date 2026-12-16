@@ -14,6 +14,8 @@ type proofPlan struct {
 	uses        map[mir.LocalID]int
 	single      map[mir.LocalID]mir.BlockID
 	addresses   map[mir.LocalID]int
+	incoming    map[mir.BlockID][]*mir.Block
+	entry       mir.BlockID
 	predecessor map[mir.BlockID]*mir.Block
 	direct      map[hir.SymbolID]bool
 	// Only valid until the next block.
@@ -27,6 +29,8 @@ func (p *proofPlan) prepare(f *mir.Function) {
 	p.uses = map[mir.LocalID]int{}
 	p.single = map[mir.LocalID]mir.BlockID{}
 	p.addresses = map[mir.LocalID]int{}
+	p.incoming = map[mir.BlockID][]*mir.Block{}
+	p.entry = f.Entry
 	p.predecessor = map[mir.BlockID]*mir.Block{f.Entry: nil}
 	p.direct = map[hir.SymbolID]bool{}
 	p.values = map[mir.LocalID]string{}
@@ -114,6 +118,7 @@ func (p *proofPlan) prepare(f *mir.Function) {
 		}
 		use(t.ReturnValue)
 		for _, id := range t.Successors {
+			p.incoming[id] = append(p.incoming[id], block)
 			if _, seen := p.predecessor[id]; seen {
 				p.predecessor[id] = nil
 			} else {
@@ -142,6 +147,12 @@ func (p *proofPlan) invalidate(o mir.Operation) {
 	delete(p.loans, o.DestinationLocal)
 	switch o.Kind {
 	case mir.OperationAssign:
+		if len(o.Operands) == 1 && o.Operands[0].Kind == mir.OperandLocal {
+			src := o.Operands[0].Local
+			if owner, ok := p.loans[src]; ok && p.uses[src] == 1 && p.promotes(src) && p.addresses[src] == 0 {
+				p.loans[o.DestinationLocal] = owner
+			}
+		}
 		if p.addresses[o.DestinationLocal] != 0 {
 			clear(p.reads)
 		}

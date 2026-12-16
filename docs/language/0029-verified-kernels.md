@@ -210,3 +210,8 @@ remain confined to compatible layouts. Storage privileges are never automatic.
 Native check, executable build, IR emission and inspection share the MIR
 SDK projection. inspect --full keeps all declarations, which may require
 features unsupported on the chosen target. Raw --mir is unprojected.
+
+## 2.53 — recursive borrow summaries and joined bounds proofs
+Recursive scalar borrows use joint summaries. Bounds inspection accepts
+guarded incoming copies only when all paths prove the access. Unresolved
+calls and exhausted proof budgets retain conservative code generation.
