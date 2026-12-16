@@ -37,10 +37,83 @@ find_impl(data: view []u8, value: u8) -> usize {
     return data.len
 }
 
+@layout(C)
+struct Split {
+    left: usize
+    period: usize
+}
+
+// Maximal suffix in either lexical order, using a one-based sentinel.
+suffix(x: view []u8, reverse: bool) -> Split {
+    var left: usize = 0
+    var j: usize = 0
+    var k: usize = 1
+    var p: usize = 1
+    for k < x.len - j {
+        a := x[left + (k - 1)]
+        b := x[j + k]
+        if a == b {
+            if k == p {
+                j += p
+                k = 1
+            } else { k += 1 }
+        } else {
+            if (a > b) != reverse {
+                j += k
+                k = 1
+                p = j - left + 1
+            } else {
+                j += 1
+                left = j
+                k = 1
+                p = 1
+            }
+        }
+    }
+    return Split { left: left, period: p }
+}
+
+// Two-way matching uses constant scratch space even for periodic needles.
+two_way(data: view []u8, x: view []u8) -> usize {
+    a := suffix(x, false)
+    b := suffix(x, true)
+    split := if a.left > b.left { a } else { b }
+    left := split.left
+    var period: usize = split.period
+    var keep: usize = 0
+    var prefix: usize = 0
+    for prefix < left && x[prefix] == x[prefix + period] { prefix += 1 }
+    if prefix == left {
+        keep = x.len - period
+    } else {
+        period = left
+        if x.len - left >= left { period = x.len - left + 1 }
+    }
+    var pos: usize = 0
+    var saved: usize = 0
+    for pos <= data.len - x.len {
+        var i: usize = left
+        if saved > i { i = saved }
+        for i < x.len && x[i] == data[pos + i] { i += 1 }
+        if i < x.len {
+            pos += i - left + 1
+            saved = 0
+        } else {
+            i = left
+            for i > saved && x[i - 1] == data[pos + (i - 1)] { i -= 1 }
+            if i <= saved { return pos }
+            pos += period
+            saved = keep
+        }
+    }
+    return data.len
+}
+
 /// Return data.len on a miss, including partial matches at the end.
 export pattern(data: view []u8, needle: view []u8) -> usize {
     if needle.len == 0 { return 0 }
     if needle.len > data.len { return data.len }
+    if needle.len >= 8 { return two_way(data, needle) }
     var i: usize = 0
     for i <= data.len - needle.len {
         offset := find(data[i..data.len], needle[0])

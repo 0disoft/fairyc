@@ -142,6 +142,13 @@ export move_within(data: edit []u8, dst: usize, src: usize, size: usize) {
     }
 }
 
+typed_storage(count: usize, width: usize) -> *void {
+    size := count * width
+    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    if p != null { unsafe { mem.zero(ptr_cast@[u8](p), size) } }
+    return p
+}
+
 export resource F32Buffer {
     address: *void
     count: usize
@@ -152,10 +159,8 @@ export resource F32Buffer {
 
 export aligned_f32(count: usize) -> result[F32Buffer, u32] {
     if count == 0 || count > 4611686018427387888 { return .err(1) }
-    size := count * 4
-    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    p := typed_storage(count, 4)
     if p == null { return .err(2) }
-    unsafe { mem.zero(ptr_cast@[u8](p), size) }
     return .ok(F32Buffer { address: p, count: count })
 }
 
@@ -179,10 +184,8 @@ export resource F64Buffer {
 
 export aligned_f64(count: usize) -> result[F64Buffer, u32] {
     if count == 0 || count > 2305843009213693944 { return .err(1) }
-    size := count * 8
-    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    p := typed_storage(count, 8)
     if p == null { return .err(2) }
-    unsafe { mem.zero(ptr_cast@[u8](p), size) }
     return .ok(F64Buffer { address: p, count: count })
 }
 
@@ -206,10 +209,8 @@ export resource U32Buffer {
 
 export aligned_u32(count: usize) -> result[U32Buffer, u32] {
     if count == 0 || count > 4611686018427387888 { return .err(1) }
-    size := count * 4
-    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    p := typed_storage(count, 4)
     if p == null { return .err(2) }
-    unsafe { mem.zero(ptr_cast@[u8](p), size) }
     return .ok(U32Buffer { address: p, count: count })
 }
 
@@ -233,10 +234,8 @@ export resource I32Buffer {
 
 export aligned_i32(count: usize) -> result[I32Buffer, u32] {
     if count == 0 || count > 4611686018427387888 { return .err(1) }
-    size := count * 4
-    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    p := typed_storage(count, 4)
     if p == null { return .err(2) }
-    unsafe { mem.zero(ptr_cast@[u8](p), size) }
     return .ok(I32Buffer { address: p, count: count })
 }
 

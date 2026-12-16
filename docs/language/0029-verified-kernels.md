@@ -286,3 +286,10 @@ Array bounds, checked increments and slice bounds share a bounded all-edge
 walk of verified MIR. Calls, unknown writes and exhausted budgets keep checks.
 Native safe leaf functions can mark an immutable exclusive view binding
 disjoint from other parameter views. Shared views may alias each other.
+
+## 2.64 — linear pattern search and ordered floating reductions
+search.pattern uses constant-space two-way search from eight bytes.
+Matcher remains the streaming KMP interface. numeric sum, dot, min and
+max now have f32 and f64 suffixes. Terms are added in input order.
+Extrema keep the first element on ties or unordered comparisons.
+Typed buffers share zeroed allocation. Refresh affected SDK locks.
