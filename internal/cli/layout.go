@@ -14,11 +14,13 @@ import (
 func runLayout(args []string, root string, out, stderr io.Writer) int {
 	id := target.X8664LinuxGNU
 	name := ""
-	asJSON, explicit := false, false
+	asJSON, explicit, analyze := false, false, false
 	for len(args) > 0 {
 		arg := args[0]
 		args = args[1:]
 		switch {
+		case arg == "--analyze" && !analyze:
+			analyze = true
 		case arg == "--json" && !asJSON:
 			asJSON = true
 		case arg == "--target" && !explicit && len(args) > 0:
@@ -28,7 +30,7 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 		case name == "" && !strings.HasPrefix(arg, "-"):
 			name = arg
 		default:
-			return invocationError(stderr, "layout expects <struct> [--target <id>] [--json]")
+			return invocationError(stderr, "layout expects <struct> [--analyze] [--target <id>] [--json]")
 		}
 	}
 	profile, ok := workspaceEmissionProfile(id)
@@ -48,7 +50,27 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if asJSON {
+	if analyze {
+		plan := layout.Analyze(result)
+		if asJSON {
+			err = json.NewEncoder(out).Encode(struct {
+				Schema string    `json:"schema"`
+				Target target.ID `json:"target"`
+				Name   string    `json:"name"`
+				layout.AccessPlan
+			}{"fairyc.layout-analysis/v1", id, name, plan})
+		} else {
+			var b strings.Builder
+			fmt.Fprintf(&b, "%s (%s) padding %d bytes, isolated on %d-byte lines %t\n", name, id, plan.Padding, plan.Line, plan.Isolated)
+			for _, c := range plan.Columns {
+				fmt.Fprintf(&b, "%s record stride %d, column stride %d\n", c.Name, c.RecordStride, c.ColumnStride)
+			}
+			if plan.Saved > 0 {
+				fmt.Fprintf(&b, "Alternative order for a new type saves %d bytes: %s\n", plan.Saved, strings.Join(plan.Candidate, ", "))
+			}
+			_, err = io.WriteString(out, b.String())
+		}
+	} else if asJSON {
 		err = json.NewEncoder(out).Encode(struct {
 			Schema string    `json:"schema"`
 			Target target.ID `json:"target"`

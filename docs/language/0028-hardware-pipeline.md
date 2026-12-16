@@ -45,3 +45,14 @@ left, right order with named inputs and one output. Both targets support
 `memory barrier` and explicit scratch clobbers x9–x11 or t0–t2 respectively.
 The assembler allocates general registers. Stack, control flow, free-form
 instruction blocks and implicit memory operands remain excluded.
+
+## 2.25 — Layout analysis
+
+`fairyc layout Name --analyze [--json]` reports top-level padding, the
+stride of each field in an array of records versus a separate contiguous
+column, and whether record alignment and stride guarantee isolation on
+assumed 64-byte lines. This is a model, not a CPU query. A stable sort by
+descending field alignment is reported only when it saves storage at the
+existing record alignment. Consider that order only for a new private type.
+No field is moved. JSON uses `fairyc.layout-analysis/v1`; ordinary layout
+output and foreign ABI contracts are unchanged.
