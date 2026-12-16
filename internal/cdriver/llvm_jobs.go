@@ -160,7 +160,7 @@ func companionKey(ctx context.Context, driver, version, source, report string, i
 	return packagecache.Key(h.Sum(nil)), true
 }
 
-func compileCompanion(ctx context.Context, driver, version, source, report string, id target.ID, flags []string, data []byte) (bool, error) {
+func compileCompanion(ctx context.Context, capture *packagecache.Key, driver, version, source, report string, id target.ID, flags []string, data []byte) (bool, error) {
 	if err := os.WriteFile(source, data, 0600); err != nil {
 		return false, err
 	}
@@ -171,6 +171,9 @@ func compileCompanion(ctx context.Context, driver, version, source, report strin
 	if report != "" {
 		if k, ok := companionKey(ctx, driver, version, source, report, id, flags, data); ok {
 			key = k
+			if capture != nil {
+				*capture = k
+			}
 			store, _ = openNativeObjectStore("llvm-companion-v1", runtimeObjectLimits())
 			if store != nil {
 				defer store.Close()

@@ -293,3 +293,10 @@ Matcher remains the streaming KMP interface. numeric sum, dot, min and
 max now have f32 and f64 suffixes. Terms are added in input order.
 Extrema keep the first element on ties or unordered comparisons.
 Typed buffers share zeroed allocation. Refresh affected SDK locks.
+
+## 2.65 — early conditional image revalidation
+Cached Linux AMD64 baseline builds without LTO or PGO can validate a
+conditional image before lowering by replaying current preprocessing and
+comparing every companion key. The preprocessor resolves absent/shadowed
+headers. Unknown inputs fall back to normal compilation. Check recordReason
+early_preprocessor_match and preprocessor_changed in build timings.

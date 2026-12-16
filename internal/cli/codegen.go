@@ -171,13 +171,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		for _, pkg := range workspace.Packages {
 			writePackageIdentity(hash, pkg)
 		}
-		config.Final, result, reason = cdriver.LookupLLVM(hash.Sum(nil), id, config)
+		config.Final, result, reason = cdriver.LookupLLVM(ctx, hash.Sum(nil), id, config)
 	}
 	lookup := time.Since(started)
 	var frontend, generation time.Duration
 	irReused := 0
 	var w loweredWorkspace
-	if reason == "hit" {
+	if reason == "hit" || reason == "revalidated" {
 		pkg, ok := workspace.Package(".")
 		if !ok {
 			return buildFailure(stderr, fmt.Errorf("missing workspace root"))

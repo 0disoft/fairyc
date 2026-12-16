@@ -19,6 +19,7 @@ import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
+	"github.com/0disoft/fairyc/internal/packagecache"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -273,16 +274,23 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}
 		scale = scale || unit.Declarations["fy_add_sat_even_u8"] != "" || unit.Declarations["fy_lanes_u8"] != "" || unit.Declarations["fy_add_sat_u8"] != "" || unit.Declarations["fy_scale_f32"] != ""
 	}
+	if opt.Final != nil {
+		opt.Final.cpu = probe || scale
+		opt.Final.scale = scale
+	}
 	addC := func(name, base string, data []byte, args []string) {
 		path := filepath.Join(dir, base+".c")
 		report := ""
+		var capture *packagecache.Key
 		if opt.Final != nil {
+			capture = new(packagecache.Key)
+			opt.Final.keys = append(opt.Final.keys, capture)
 			opt.Final.reports = append(opt.Final.reports, base+".d")
 			report = filepath.Join(dir, base+".d")
 		}
 		objects = append(objects, path+".o")
 		jobs = append(jobs, llvmJob{companion: true, run: func(ctx context.Context) (bool, error) {
-			reused, err := compileCompanion(ctx, link, version, path, report, m.Target, args, data)
+			reused, err := compileCompanion(ctx, capture, link, version, path, report, m.Target, args, data)
 			if err != nil {
 				return false, fmt.Errorf("%s: %w", name, err)
 			}

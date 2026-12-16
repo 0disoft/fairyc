@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/buildidentity"
+	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/packagecache"
@@ -28,6 +29,9 @@ type LLVMFinal struct {
 	Recorded     bool
 	RecordReason string
 	conditional  bool
+	base         packagecache.Key
+	keys         []*packagecache.Key
+	cpu, scale   bool
 	Revalidated  bool
 }
 type llvmReceipt struct {
@@ -36,9 +40,12 @@ type llvmReceipt struct {
 	Functions  int
 	Companions int
 	Image      []byte
+	Preprocess []packagecache.Key
+	CPU, Scale bool
+	Version    string
 }
 
-func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LLVMResult, string) {
+func LookupLLVM(ctx context.Context, workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LLVMResult, string) {
 	var empty LLVMResult
 	compiler, err := buildidentity.Current()
 	if err != nil {
@@ -83,6 +90,7 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 		}
 	}
 	cache := &LLVMFinal{key: packagecache.Key(h.Sum(nil)), tools: tools, compiler: compiler, conditional: conditional}
+	cache.base = cache.key
 	store, err := openNativeObjectStore("llvm-final-v1", runtimeObjectLimits())
 	if err != nil {
 		return nil, empty, "store_unavailable"
@@ -97,6 +105,14 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 	if !ok || sig != entry.Signature || len(entry.Image) == 0 || entry.Functions <= 0 {
 		store.DeleteIfMatch(record)
 		return cache, empty, "native_changed"
+	}
+	if len(entry.Preprocess) > 0 {
+		if !entry.matches(ctx, opt, tools[0], id) {
+			return cache, empty, "preprocessor_changed"
+		}
+		cache.Revalidated = true
+		cache.RecordReason = "early_preprocessor_match"
+		return cache, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "revalidated"
 	}
 	return nil, LLVMResult{Image: entry.Image, Reused: entry.Functions, CReused: entry.Companions}, "hit"
 }
@@ -182,7 +198,8 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 		c.RecordReason = "signature"
 		return
 	}
-	data, err := json.Marshal(llvmReceipt{files, sig, r.Compiled + r.Reused, r.CCompiled + r.CReused, r.Image})
+	entry := llvmReceipt{Inputs: files, Signature: sig, Functions: r.Compiled + r.Reused, Companions: r.CCompiled + r.CReused, Image: r.Image}
+	data, err := json.Marshal(entry)
 	if err != nil {
 		c.RecordReason = "receipt"
 		return
@@ -196,6 +213,18 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 	c.Recorded = store.Put(nativeObjectRecord(c.key, data)) == nil
 	if c.Recorded {
 		c.RecordReason = "stored"
+		if c.conditional && c.key != c.base && p.LTO == "" && !p.ProfileGenerate && p.ProfileUse == "" && !p.HostCPU && len(c.keys) == entry.Companions {
+			for _, key := range c.keys {
+				if *key == (packagecache.Key{}) {
+					return
+				}
+				entry.Preprocess = append(entry.Preprocess, *key)
+			}
+			entry.CPU, entry.Scale, entry.Version = c.cpu, c.scale, version
+			if data, e := json.Marshal(entry); e == nil {
+				store.Put(nativeObjectRecord(c.base, data))
+			}
+		}
 	} else {
 		c.RecordReason = "write_failed"
 	}
@@ -293,4 +322,46 @@ func (c *LLVMFinal) afterPreprocessing(dir string) []byte {
 	c.Revalidated = true
 	c.RecordReason = "conditional_headers_rechecked"
 	return entry.Image
+}
+
+// Re-run the real preprocessor before lowering. Reconstruct all executable
+// arguments from current trusted inputs, never from a cached command line.
+func (e llvmReceipt) matches(ctx context.Context, opt LLVMOptions, cc string, id target.ID) bool {
+	if id != target.X8664LinuxGNU || e.Version == "" || len(e.Preprocess) != e.Companions || opt.LTO != "" || opt.ProfileGenerate || opt.ProfileUse != "" || opt.HostCPU {
+		return false
+	}
+	dir, err := os.MkdirTemp("", "fairyc-revalidate-*")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(dir)
+	flags := []string{"-O0", "-march=x86-64"}
+	if opt.Release {
+		flags[0] = "-O3"
+	}
+	var jobs []llvmJob
+	add := func(base string, data []byte, args []string) {
+		i := len(jobs)
+		jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) {
+			path := filepath.Join(dir, base+".c")
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				return false, err
+			}
+			k, ok := companionKey(ctx, cc, e.Version, path, filepath.Join(dir, base+".d"), id, args, data)
+			if !ok || k != e.Preprocess[i] {
+				return false, fmt.Errorf("changed %s", base)
+			}
+			return true, nil
+		}})
+	}
+	if e.CPU {
+		add("cpu", []byte(cbackend.NativeHardwareSupport(e.Scale)), flags)
+	}
+	if p := opt.Project; p != nil {
+		for i, input := range p.CInputs {
+			args := []string{"-std=c11", "-iquote", filepath.Join(p.Root, filepath.Dir(input.Name)), "-I", p.Root}
+			add(fmt.Sprintf("companion%d", i), input.Data, append(args, flags...))
+		}
+	}
+	return len(jobs) == len(e.Preprocess) && runLLVMJobs(ctx, jobs, llvmWorkers(opt.Jobs, len(jobs))) == nil
 }
