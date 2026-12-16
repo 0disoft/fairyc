@@ -25,7 +25,9 @@ Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가�
 - **좁은 C ABI 경계**: `extern C`로 기존 C API를 호출하거나, `fairyc build-lib`으로 Fairy C 함수를 정적 라이브러리와 C 헤더로 내보낼 수 있습니다.
 - [네이티브 메모리 연산](docs/language/0005-surface-syntax-v0.md#native-memory-operations)에서 원시 포인터, SIMD, Linux x86-64 인라인 어셈블리 예제를 볼 수 있습니다. `unsafe`에서도 소유권과 대여 검사는 유지되며 원시 포인터의 접근 범위와 수명은 개발자가 보장해야 합니다.
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+Go 기반 Stage 0 컴파일러는 C11과 일부 Linux 타깃의 LLVM 네이티브 백엔드를 지원합니다. 고정 폭 벡터 지원 범위는 `fairyc capabilities --matrix --json`으로 확인할 수 있습니다.
+
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes

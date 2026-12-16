@@ -25,6 +25,7 @@ Part 1 of 3 of the [source index](source-of-truth.md).
   - `docs/language/0026-avx2.md`
   - `docs/language/0027-avx512.md`
   - `docs/language/0028-hardware-pipeline.md`
+  - `docs/language/0029-verified-kernels.md`
   - `internal/llvmbackend/proof.go`
   - `internal/llvmbackend/borrow.go`
   - `internal/llvmbackend/bounds.go`

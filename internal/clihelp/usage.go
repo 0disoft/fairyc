@@ -37,6 +37,7 @@ var commands = [...]usageLine{
 	goOnly(`examples --list`),
 	goOnly(`examples --topic <name>`),
 	goOnly(`capabilities --json`),
+	goOnly(`capabilities --matrix [--operation <name>] [--backend <backend>] [--target <id>] [--json]`),
 	goOnly(`capabilities --json --features`),
 	goOnly(`capabilities --target <id> [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked] --report`),

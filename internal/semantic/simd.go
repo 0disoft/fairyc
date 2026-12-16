@@ -15,29 +15,15 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	if !strings.HasPrefix(name, "simd::") || m.imports["simd"] != nil || m.functions[name] != nil {
 		return "", hir.TypeInvalid
 	}
-	if m.file.Module.V2 {
-		switch name {
-		case "simd::dot_u8", "simd::mask_select", "simd::compress", "simd::expand", "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::mul", "simd::reduce_add":
-			return name, hir.TypeInvalid
-		}
-	}
-	switch name {
-	case "simd::add", "simd::sub", "simd::and", "simd::or", "simd::xor", "simd::equal", "simd::greater", "simd::select", "simd::shuffle", "simd::extract", "simd::splat":
+	v2 := m.file.Module.V2
+	if op, ok := hir.VectorOperation(name); ok && op.Inferred && (v2 || op.Legacy) {
 		return name, hir.TypeInvalid
 	}
-	i := strings.LastIndexByte(name, '_')
-	if i < 0 {
-		return "", hir.TypeInvalid
-	}
-	switch name[:i] {
-	case "simd::masked_load", "simd::masked_store", "simd::tail_mask", "simd::gather":
-		if !m.file.Module.V2 {
-			return "", hir.TypeInvalid
-		}
-		fallthrough
-	case "simd::load", "simd::load_unaligned", "simd::store", "simd::store_unaligned", "simd::splat":
-		if t, ok := hir.SIMDType(name[i+1:], m.file.Module.V2); ok {
-			return name[:i], t
+	if i := strings.LastIndexByte(name, '_'); i >= 0 {
+		if op, ok := hir.VectorOperation(name[:i]); ok && op.Suffixed && (v2 || op.Legacy) {
+			if t, ok := hir.SIMDType(name[i+1:], v2); ok {
+				return op.Name, t
+			}
 		}
 	}
 	return "", hir.TypeInvalid

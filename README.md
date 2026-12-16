@@ -25,7 +25,9 @@ Fairy C (`.fy`) is an experimental native systems programming language for small
 - **Narrow C ABI boundary**: Call existing C APIs with `extern C`, or export Fairy C functions as a static library and C header via `fairyc build-lib`.
 - [Native memory operations](docs/language/0005-surface-syntax-v0.md#native-memory-operations) cover raw pointers, SIMD and Linux x86-64 inline assembly. In `unsafe` code, you must establish raw pointer bounds and lifetime. Ownership and borrow checks still apply.
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+The Go Stage 0 compiler supports C11 and a native LLVM backend for selected Linux targets. Use `fairyc capabilities --matrix --json` for fixed vector support.
+
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes

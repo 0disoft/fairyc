@@ -2,7 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/0disoft/fairyc/internal/hir"
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/hardware"
@@ -14,9 +17,26 @@ import (
 
 func capabilities(args []string, out, stderr io.Writer) int {
 	var id target.ID
+	var operation string
+	var kind backend.Kind
+	matrix := false
 	jsonFlag, details := false, false
 	for len(args) > 0 {
 		switch {
+		case args[0] == "--matrix" && !matrix:
+			matrix = true
+		case args[0] == "--operation" && len(args) > 1 && operation == "":
+			operation = strings.Replace(args[1], ".", "::", 1)
+			args = args[1:]
+			if _, ok := hir.VectorOperation(operation); !ok {
+				return invocationError(stderr, "unknown fixed SIMD operation")
+			}
+		case args[0] == "--backend" && len(args) > 1 && kind == "":
+			kind = backend.Kind(args[1])
+			args = args[1:]
+			if kind != backend.Native && kind != backend.C && kind != backend.Interpreter {
+				return invocationError(stderr, "unknown backend")
+			}
 		case args[0] == "--target" && len(args) > 1 && args[1] != "" && id == "":
 			id = target.ID(args[1])
 			args = args[1:]
@@ -29,7 +49,8 @@ func capabilities(args []string, out, stderr io.Writer) int {
 		}
 		args = args[1:]
 	}
-	if !jsonFlag && id == "" {
+	matrix = matrix || operation != "" || kind != ""
+	if !matrix && !jsonFlag && id == "" {
 		return invocationError(stderr, "expected --json or --target <id>")
 	}
 	version := "fairyc.capabilities/v1"
@@ -60,6 +81,10 @@ func capabilities(args []string, out, stderr io.Writer) int {
 				row["hardware"] = map[string]any{"vectorWidths": hardware.Widths(), "cpuQueries": queries, "specializations": special}
 			}
 		}
+		if matrix {
+			version = "fairyc.capabilities/v3"
+			row["fixedSIMD"] = vectorMatrix(t, kind, operation)
+		}
 		targets = append(targets, row)
 	}
 	if len(targets) == 0 {
@@ -70,4 +95,33 @@ func capabilities(args []string, out, stderr io.Writer) int {
 		return outputError(stderr)
 	}
 	return ExitSuccess
+}
+
+func vectorMatrix(id target.ID, filter backend.Kind, operation string) map[string]map[backend.Kind][]string {
+	rows := map[string]map[backend.Kind][]string{}
+	hir.EachVectorOperation(func(op hir.VectorOp) {
+		if operation != "" && operation != op.Name {
+			return
+		}
+		row := map[backend.Kind][]string{}
+		for _, k := range []backend.Kind{backend.C, backend.Native, backend.Interpreter} {
+			if filter != "" && filter != k {
+				continue
+			}
+			shapes := []string{}
+			if backend.Supports(k, id) && (op.Name != "simd::fma" || id == target.X8664LinuxGNU && k != backend.Interpreter) {
+				hardware.EachFixed(func(s hardware.Shape) {
+					v, _ := hir.SIMDType(s.Name(), true)
+					params, _, safe := hir.TypedMemorySignature(op.Name, v)
+					if params != nil && (safe || k != backend.Interpreter) {
+						shapes = append(shapes, s.Name())
+					}
+				})
+			}
+			slices.Sort(shapes)
+			row[k] = shapes
+		}
+		rows[strings.Replace(op.Name, "::", ".", 1)] = row
+	})
+	return rows
 }

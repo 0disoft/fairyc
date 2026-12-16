@@ -122,9 +122,10 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}
-						case "simd::dot_u8", "simd::mask_select", "simd::compress", "simd::expand", "simd::masked_load", "simd::masked_store", "simd::tail_mask":
-						case "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::gather", "simd::shuffle", "simd::equal", "simd::greater", "simd::select", "simd::reduce_add", "simd::load", "simd::store", "simd::load_unaligned", "simd::store_unaligned", "simd::splat", "simd::extract", "simd::add", "simd::sub", "simd::mul", "simd::and", "simd::or", "simd::xor":
 						default:
+							if _, ok := hir.VectorOperation(o.Operator); ok && hir.IsSIMD(o.OwnerType) {
+								continue
+							}
 							report(o.Operator)
 						}
 					}
