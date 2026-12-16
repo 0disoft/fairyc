@@ -47,17 +47,17 @@ func (b *builder) operation(o mir.Operation) {
 		return
 	case mir.OperationScalarCast:
 		src := o.Operands[0]
-		if !hir.ValuePreservingIntegerCast(src.Type, o.Type) {
+		if !hir.ValuePreservingIntegerCast(o.OwnerType, o.Type) {
 			b.fail("unsupported scalar cast")
 			return
 		}
 		v := b.value(src)
-		if b.typ(src.Type) != b.typ(o.Type) {
+		if b.typ(o.OwnerType) != b.typ(o.Type) {
 			op := "zext"
-			if src.Type == hir.TypeI32 {
+			if o.OwnerType == hir.TypeI32 {
 				op = "sext"
 			}
-			v = b.temp("%s %s %s to %s", op, b.typ(src.Type), v, b.typ(o.Type))
+			v = b.temp("%s %s %s to %s", op, b.typ(o.OwnerType), v, b.typ(o.Type))
 		}
 		b.store(o.DestinationLocal, v)
 		return

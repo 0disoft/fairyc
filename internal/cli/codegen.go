@@ -250,7 +250,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if opts["--full"] == "" {
 			w.program, projection = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
-		m, err := llvmbackend.GenerateTuned(w.program, w.entryName, id, false, cache, w.sdkStorage, floor, floors)
+		m, err := llvmbackend.GenerateWorkspace(w.program, w.entryName, id, false, cache, w.sdkStorage, floor, floors, sdkPackage(workspace))
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)

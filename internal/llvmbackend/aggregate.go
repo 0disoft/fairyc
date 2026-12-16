@@ -57,6 +57,10 @@ func (b *builder) privateType(t hir.Type) string {
 		for _, f := range r.Fields {
 			fields = append(fields, b.typ(f.Type))
 		}
+	} else if r := b.records[t]; r != nil && !r.def.ReprC {
+		for _, f := range r.def.Fields {
+			fields = append(fields, b.typ(f.Type))
+		}
 	} else {
 		fields = []string{"i32"}
 		for _, v := range b.variants(t) {

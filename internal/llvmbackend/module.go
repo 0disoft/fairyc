@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/cstdlibcontract"
 	"maps"
 	"math"
 	"regexp"
@@ -28,9 +29,10 @@ type Unit struct {
 	Blocks, Slots, Checks, Bounds                                 int
 }
 type Module struct {
-	Reused int
-	Target target.ID
-	Units  []Unit
+	SDKSymbols []string
+	Reused     int
+	Target     target.ID
+	Units      []Unit
 }
 
 func (m Module) IR(units []Unit) string {
@@ -95,6 +97,9 @@ func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, 
 	return GenerateTuned(p, entry, id, check, cache, sdkStorage, 0, nil)
 }
 func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int, floors map[string]int) (Module, error) {
+	return GenerateWorkspace(p, entry, id, check, cache, sdkStorage, dispatchMin, floors, 0)
+}
+func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int, floors map[string]int, sdk hir.PackageID) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
@@ -133,15 +138,6 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 	}
 	for _, s := range p.StructTypes {
 		if !s.ReprC {
-			b := builder{generator: &g}
-			var fields []string
-			for _, field := range s.Fields {
-				fields = append(fields, b.typ(field.Type))
-			}
-			if b.err != nil {
-				return Module{}, b.err
-			}
-			g.records[s.Type].ir = "{ " + strings.Join(fields, ", ") + " }"
 			continue
 		}
 		v, err := g.layoutOf(s.Type)
@@ -155,6 +151,29 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 			return Module{}, err
 		}
 	}
+	for _, s := range p.StructTypes {
+		if !s.ReprC {
+			b := builder{generator: &g}
+			g.records[s.Type].ir = b.privateType(s.Type)
+			if b.err != nil {
+				return Module{}, b.err
+			}
+		}
+	}
+	args := false
+	for _, e := range p.ForeignFunctions {
+		if !strings.HasPrefix(e.LinkName, "fy_") {
+			continue
+		}
+		owner, _ := e.Span.SourceFile()
+		if sdk == 0 || owner != sdk || id == target.RISCV64NoneELF || !cstdlibcontract.AdmittedForTarget(e.LinkName, target.X8664LinuxGNU) {
+			return Module{}, fmt.Errorf("invalid or reserved native C symbol %q", e.LinkName)
+		}
+		args = args || e.LinkName == "fy_std_process_arg_count_v0" || e.LinkName == "fy_std_process_arg_v0"
+		g.SDKSymbols = append(g.SDKSymbols, e.LinkName)
+	}
+	slices.Sort(g.SDKSymbols)
+	g.SDKSymbols = slices.Compact(g.SDKSymbols)
 	found := false
 	for i := range p.Functions {
 		f := &p.Functions[i]
@@ -172,6 +191,9 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 			}
 			found = true
 			g.names[f.Symbol] = "main"
+			if args {
+				g.names[f.Symbol] = "fy_application_entry"
+			}
 		}
 	}
 	for name := range floors {
@@ -191,7 +213,7 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 	// Foreign declarations share the ABI plan with definitions, but never
 	// produce a function body or a cache unit.
 	for _, e := range p.ForeignFunctions {
-		if !cSymbol.MatchString(e.LinkName) || e.LinkName == "main" || e.LinkName == "_Exit" || e.LinkName == "abort" || e.LinkName == "memcmp" || strings.HasPrefix(e.LinkName, "fy_") {
+		if !cSymbol.MatchString(e.LinkName) || e.LinkName == "main" || e.LinkName == "_Exit" || e.LinkName == "abort" || e.LinkName == "memcmp" {
 			return Module{}, fmt.Errorf("invalid or reserved native C symbol %q", e.LinkName)
 		}
 		f := &mir.Function{Symbol: e.Symbol, Name: e.Name, ParameterTypes: e.ParameterTypes, ResultType: e.ResultType}
@@ -259,6 +281,17 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 		if f.CPU == "auto" {
 			b.dispatch(f)
 		}
+
+		if b.unit.Symbol == "fy_application_entry" {
+			b.unit.Declarations["fy_std_process_set_args_v0"] = "declare void @fy_std_process_set_args_v0(i32, ptr)"
+			b.unit.Body += `
+define i32 @main(i32 %argc, ptr %argv) {
+ call void @fy_std_process_set_args_v0(i32 %argc, ptr %argv)
+ %ret = call i32 @fy_application_entry()
+ ret i32 %ret
+}
+`
+		}
 		if cache != nil {
 			cache.Save(key, b.unit)
 		}
@@ -310,9 +343,6 @@ func (b *builder) typ(t hir.Type) string {
 			return viewIR
 		}
 		return "ptr"
-	}
-	if r := b.records[t]; r != nil && !r.def.ReprC {
-		return r.ir
 	}
 	if b.internalType(t) {
 		return b.privateType(t)

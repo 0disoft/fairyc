@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"debug/elf"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/cstdlib"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -309,6 +310,13 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			}
 			return reused, nil
 		}})
+	}
+	if len(m.SDKSymbols) > 0 {
+		support, err := cstdlib.SourceForSymbols(m.SDKSymbols)
+		if err != nil {
+			return r, err
+		}
+		addC("sdk.c", "sdk", []byte(support), flags)
 	}
 	if probe || scale {
 		addC("cpu.c", "cpu", []byte(cbackend.NativeHardwareSupport(scale)), flags)

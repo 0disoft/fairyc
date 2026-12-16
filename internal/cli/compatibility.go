@@ -54,7 +54,7 @@ func inspectCompatibility(ctx context.Context, args []string, root string, out, 
 	}
 	slices.Sort(symbols)
 	components, ce := cstdlibcontract.ComponentsForSymbols(rt)
-	_, err := llvmbackend.GenerateApplication(p, w.entryName, id, true, nil, w.sdkStorage)
+	_, err := llvmbackend.GenerateWorkspace(p, w.entryName, id, true, nil, w.sdkStorage, 0, nil, sdkPackage(ws))
 	items := []backend.Blocker{}
 	var blocked *backend.Incompatible
 	if errors.As(err, &blocked) {

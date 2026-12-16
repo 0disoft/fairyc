@@ -365,3 +365,6 @@ Native projection follows types, foreign declarations, closures and drop glue. F
 
 ## 2.72 — Lower borrowed strings, raw byte views and integer widening
 The verified owner stays in MIR. Native code preserves pointer and length, normalizes null string data and admits only the HIR value-preserving integer conversions.
+
+## 2.73 — Link projected Linux SDK components and nested private layouts
+A verified SDK package identity admits only registered Linux symbols. Programs using process arguments receive a main wrapper. Private record layout recursion is bounded and stays outside the foreign ABI. Cast source types come from verified MIR OwnerType.
