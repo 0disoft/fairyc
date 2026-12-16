@@ -80,7 +80,9 @@ def verify_late_rollback(exe):
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--kernels", action="store_true")
-kernels = parser.parse_args().kernels
+parser.add_argument("--backend", choices=("c", "native"), default="c")
+options = parser.parse_args()
+kernels = options.kernels
 compiler = shutil.which(os.environ.get("FAIRYC", "fairyc"))
 if not compiler:
     raise SystemExit("Set FAIRYC to the installed compiler path")
@@ -123,7 +125,7 @@ with tempfile.TemporaryDirectory() as tmp:
         raise RuntimeError(trace)
     expected = [("files/A's.txt", 3, 2), ("files/empty", 0, 0)]
     for flags in ([], ["--release"]):
-        run(compiler, "build", "--locked", *flags)
+        run(compiler, "build", "--locked", "--backend", options.backend, *flags)
         exe = str(root / "build/sqlite-index")
         if kernels and run(exe, "--count", str(sample), "ErRoR") != "lines=3 matches=2\n":
             raise RuntimeError("cross-chunk folded match failed")

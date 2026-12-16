@@ -1,4 +1,4 @@
-# Fairy C 2.74 development surface
+# Fairy C 2.75 development surface
 
 See [verified kernels and native tools](0029-verified-kernels.md) for the 2.30–2.69 development features.
 

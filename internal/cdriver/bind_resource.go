@@ -61,6 +61,7 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 }
 
 type handleSpec struct {
+	Parameters                                                      []string
 	Type, Factory, Acquire, Release, Parent, Output, Consume, Close string
 	Pointee                                                         string
 	Effects                                                         []string
@@ -146,6 +147,21 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 			}
 			seen[r.Close] = true
 		}
+		var types, params, args []string
+		if r.Parameters != nil && (plan.Schema != "fairyc.handles/v2" || r.Output == "descriptor" || len(r.Parameters) > 16) {
+			return "", fmt.Errorf("expected up to 16 pointer factory parameters in handles/v2")
+		}
+		for i, t := range r.Parameters {
+			c, ok := map[string]string{"i32": "int", "u32": "unsigned int"}[t]
+			if !ok {
+				return "", fmt.Errorf("unsupported handle parameter %q", t)
+			}
+			name := fmt.Sprintf("arg%d", i)
+			types = append(types, c)
+			params = append(params, name+": "+t)
+			args = append(args, name)
+		}
+		cParams := strings.Join(types, ", ")
 		if r.Output == "descriptor" {
 			if plan.Schema != "fairyc.handles/v2" || r.Close != "" || r.Parent != "" || r.Pointee != "" || r.Consume != "consume" || signatures[r.Acquire] != "int (void)" || signatures[r.Release] != "int (int)" {
 				return "", fmt.Errorf("expected descriptor adapter")
@@ -173,12 +189,15 @@ export %[4]s() -> result[%[3]s, i32] {
 			continue
 		}
 		if r.Output == "owned" {
-			if r.Parent != "" || signatures[r.Acquire] != pointee+" *(void)" || signatures[r.Release] != "void ("+pointee+" *)" || r.Consume != "consume" {
+			if cParams == "" {
+				cParams = "void"
+			}
+			if r.Parent != "" || signatures[r.Acquire] != pointee+" *("+cParams+")" || signatures[r.Release] != "void ("+pointee+" *)" || r.Consume != "consume" {
 				return "", fmt.Errorf("expected owned void pointer factory and unconditional void release for %s", r.Type)
 			}
 			owners[r.Type] = pointee
 			fmt.Fprintf(&out, `@effects(filesystem)
-extern C %[1]s() -> owned *void
+extern C %[1]s(%[5]s) -> owned *void
 @effects(filesystem)
 @ffi_consume(handle)
 extern C %[2]s(handle: *void)
@@ -194,14 +213,14 @@ export resource %[3]s {
 }
 
 @effects(filesystem)
-export %[4]s() -> result[%[3]s, i32] {
-    raw := unsafe { %[1]s() }
+export %[4]s(%[5]s) -> result[%[3]s, i32] {
+    raw := unsafe { %[1]s(%[6]s) }
     item := %[3]s { handle: raw }
     if item.handle == null { return .err(-1) }
     return .ok(move item)
 }
 
-`, r.Acquire, r.Release, r.Type, r.Factory)
+`, r.Acquire, r.Release, r.Type, r.Factory, strings.Join(params, ", "), strings.Join(args, ", "))
 			emit()
 			continue
 		}
@@ -225,6 +244,15 @@ export %[4]s() -> result[%[3]s, i32] {
 			depends = "@depends_on(owner)\n"
 			param = "owner: view " + r.Parent
 			arg = "owner.handle, "
+		}
+		if len(params) > 0 {
+			sig = strings.TrimSuffix(sig, pointee+" **)") + cParams + ", " + pointee + " **)"
+			parent += strings.Join(params, ", ") + ", "
+			if param != "" {
+				param += ", "
+			}
+			param += strings.Join(params, ", ")
+			arg += strings.Join(args, ", ") + ", "
 		}
 		if signatures[r.Acquire] != sig || signatures[r.Release] != "int ("+pointee+" *)" {
 			return "", fmt.Errorf("unexpected handle ABI for %s / %s", r.Acquire, r.Release)

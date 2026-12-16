@@ -371,3 +371,6 @@ A verified SDK package identity admits only registered Linux symbols. Programs u
 
 ## 2.74 — Exercise full file search by default
 The scanner skips runs without candidates while retaining cross-chunk partial matches. workloads.py checks CLI arguments, directories, missing inputs and matches across 4096-byte reads. Use --scanner-only for historical C I/O.
+
+## 2.75 — Validate parameterized C factories and native SQLite transactions
+In handles/v2, parameters is an optional array of up to 16 i32 or u32 arguments matching C int or unsigned int. Arguments follow the parent and precede the output pointer. Run examples/sqlite_index/verify.py --kernels --backend native for both profiles.
