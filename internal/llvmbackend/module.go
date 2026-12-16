@@ -267,7 +267,7 @@ func (b *builder) temp(format string, a ...any) string {
 func (b *builder) typ(t hir.Type) string {
 	if _, _, ok := hir.BorrowElement(t); ok {
 		if _, view := hir.IndexedViewElement(t); view {
-			b.fail("unsupported native slice %s", t)
+			return viewIR
 		}
 		return "ptr"
 	}
@@ -333,6 +333,18 @@ func (b *builder) abi(t hir.Type, result bool) string {
 }
 func (b *builder) value(o mir.Operand) string {
 	switch o.Kind {
+	case mir.OperandByteString:
+		if o.Type != hir.SharedBorrow(hir.TypeByteSlice) {
+			b.fail("unsupported byte operand")
+			return ""
+		}
+		name := fmt.Sprintf("fy_bytes_%x", sha256.Sum256([]byte(o.StaticData)))
+		var data strings.Builder
+		for i := 0; i < len(o.StaticData); i++ {
+			fmt.Fprintf(&data, "\\%02X", o.StaticData[i])
+		}
+		b.unit.Declarations[name] = fmt.Sprintf("@%s = private unnamed_addr constant [%d x i8] c\"%s\"", name, len(o.StaticData), data.String())
+		return b.descriptor("@"+name, fmt.Sprint(len(o.StaticData)))
 	case mir.OperandNull:
 		return "null"
 	case mir.OperandLocal:

@@ -84,7 +84,7 @@ func (p *proofPlan) prepare(f *mir.Function) {
 			}
 			l := o.Operands[0].Local
 			switch o.Kind {
-			case mir.OperationRawAddress, mir.OperationFieldBorrow:
+			case mir.OperationArrayBorrowView, mir.OperationRawAddress, mir.OperationFieldBorrow:
 				p.addresses[l]++
 				p.single[l] = mir.NoBlock
 			case mir.OperationUnary:

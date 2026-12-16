@@ -86,7 +86,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					if !Policy(k, id, Enums).Available() {
 						report("switch " + b.Terminator.SwitchKind)
 					}
-				case "bool", "assert", "checked-array-index", "checked-shift", "checked-unary", "checked-division", "checked-arithmetic":
+				case "bool", "assert", "checked-view-index", "checked-view-slice", "checked-array-index", "checked-shift", "checked-unary", "checked-division", "checked-arithmetic":
 				default:
 					report("switch " + b.Terminator.SwitchKind)
 				}
@@ -151,6 +151,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					if k == Native && !Policy(k, id, Enums).Available() {
 						report(o.Kind.String())
 					}
+				case mir.OperationArrayBorrowView, mir.OperationViewLength, mir.OperationViewEmpty, mir.OperationViewIndex, mir.OperationViewIndexCheck, mir.OperationViewSlice, mir.OperationViewSliceCheck, mir.OperationViewIndexStore, mir.OperationViewElementBorrow:
 				case mir.OperationArrayConstruct, mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength, mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct:
 				default:
 					if k == Native {

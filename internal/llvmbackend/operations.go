@@ -74,6 +74,11 @@ func (b *builder) operation(o mir.Operation) {
 		}
 		b.store(o.DestinationLocal, v)
 		return
+	case mir.OperationArrayBorrowView, mir.OperationViewLength, mir.OperationViewEmpty, mir.OperationViewIndex, mir.OperationViewSlice, mir.OperationViewIndexStore, mir.OperationViewElementBorrow:
+		b.view(o)
+		return
+	case mir.OperationViewIndexCheck, mir.OperationViewSliceCheck:
+		return
 	case mir.OperationArrayConstruct:
 		elem, n, ok := hir.FixedArrayParts(o.Type)
 		if !ok || uint64(len(o.Operands)) != n {

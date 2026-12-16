@@ -63,6 +63,10 @@ func (b *builder) branch(t mir.Terminator) {
 		return
 	}
 	ok, bad := t.Successors[0], t.Successors[1]
+	if t.SwitchKind == "checked-view-index" || t.SwitchKind == "checked-view-slice" {
+		b.viewCheck(t)
+		return
+	}
 	if t.SwitchKind == "checked-array-index" && len(t.SwitchOperands) == 2 {
 		recv := t.SwitchOperands[0]
 		_, n, valid := hir.FixedArrayParts(b.locals[recv.Local])
