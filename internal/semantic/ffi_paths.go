@@ -103,23 +103,13 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 		}
 		st := &b.Statements[i]
 		if st.Binding != nil {
-			if f.receiver != nil && directFFICall(st.Binding.Expression) != nil {
-				// Only literal bindings can be skipped without introducing a use or transfer.
-				j := i + 1
-				for j < len(b.Statements) {
-					x := b.Statements[j].Binding
-					if x == nil || x.Mutable || x.Expression == nil || x.Expression.Kind != syntax.KindLiteral {
-						break
-					}
-					j++
+			if joined, n, ok := f.releaseBranches(st.Binding, b.Statements[i+1:], b.Tail, s); ok {
+				s = joined
+				i += n
+				if i == len(b.Statements) {
+					return s
 				}
-				if j < len(b.Statements) {
-					if joined, ok := f.releaseBranches(st.Binding, &b.Statements[j], s); ok {
-						s = joined
-						i = j
-						continue
-					}
-				}
+				continue
 			}
 			e := st.Binding.Expression
 			if f.raw != nil && f.a.adoptsRaw(e, f.raw) {
@@ -190,7 +180,7 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			if call := directFFICall(left); call != nil && len(call.Children) == 2 && f.target(call.Children[1]) && right.Kind == syntax.KindLiteral && right.Text == "0" {
 				fn := f.a.resolved[call.Children[0]]
 				if fn != nil && len(fn.ownership.Slots) == 2 && fn.ownership.Slots[0] == hir.ConsumeSuccess {
-					return f.releaseEdges(fn, call, c, s)
+					return f.releaseEdges(fn, call, c, s, cond.Text == "==")
 				}
 			}
 		}
@@ -333,37 +323,103 @@ func (f *ffiFlow) guard(cond *ast.Expression) (bool, bool) {
 	return false, false
 }
 
-// Follow a zero-success release and its immediate immutable status test.
-// Only the success branch discharges the field. On failure a fallback must
-// still consume it; an untested result keeps the ordinary conditional status.
-func (f *ffiFlow) releaseBranches(binding *ast.Binding, next *ast.Statement, s ffiState) (ffiState, bool) {
-	if f.receiver == nil || binding.Mutable || next.Kind != syntax.KindExprStmt || next.Expression == nil || next.Expression.Kind != syntax.KindIf {
-		return 0, false
+type releaseFact uint8
+
+const (
+	releaseUnknown releaseFact = iota
+	releaseCode
+	releaseSucceeded
+	releaseFailed
+	zeroCode
+)
+
+// Facts are keyed by resolved declarations. A mutation, arbitrary call or
+// unknown transfer ends propagation rather than guessing an ownership state.
+func (f *ffiFlow) releaseFact(e *ast.Expression, facts map[*symbol]releaseFact) releaseFact {
+	if e == nil {
+		return releaseUnknown
+	}
+	switch e.Kind {
+	case syntax.KindLiteral:
+		if e.Text == "0" {
+			return zeroCode
+		}
+	case syntax.KindPath:
+		return facts[f.a.resolved[e]]
+	case syntax.KindGroup, syntax.KindPrefix:
+		if len(e.Children) == 1 {
+			x := f.releaseFact(e.Children[0], facts)
+			if e.Kind == syntax.KindGroup {
+				return x
+			}
+			if e.Text == "!" {
+				if x == releaseSucceeded {
+					return releaseFailed
+				}
+				if x == releaseFailed {
+					return releaseSucceeded
+				}
+			}
+		}
+	case syntax.KindBinary:
+		if len(e.Children) == 2 && (e.Text == "==" || e.Text == "!=") {
+			a, b := f.releaseFact(e.Children[0], facts), f.releaseFact(e.Children[1], facts)
+			if a == zeroCode {
+				a, b = b, a
+			}
+			if a == releaseCode && b == zeroCode {
+				if e.Text == "==" {
+					return releaseSucceeded
+				}
+				return releaseFailed
+			}
+		}
+	}
+	return releaseUnknown
+}
+
+func (f *ffiFlow) releaseBranches(binding *ast.Binding, rest []ast.Statement, tail *ast.Expression, s ffiState) (ffiState, int, bool) {
+	if f.receiver == nil || binding.Mutable {
+		return 0, 0, false
 	}
 	call := directFFICall(binding.Expression)
 	if call == nil || len(call.Children) != 2 || !f.target(call.Children[1]) {
-		return 0, false
+		return 0, 0, false
 	}
 	fn := f.a.resolved[call.Children[0]]
-	if fn == nil || len(fn.ownership.Slots) != 2 || fn.ownership.Slots[0] != hir.ConsumeSuccess {
-		return 0, false
-	}
-	c := next.Expression.Children
-	if len(c) < 2 || c[0].Kind != syntax.KindBinary || len(c[0].Children) != 2 {
-		return 0, false
-	}
-	cond := c[0]
-	left, right := cond.Children[0], cond.Children[1]
-	if left.Kind == syntax.KindLiteral {
-		left, right = right, left
-	}
 	status := f.a.bindingSymbols[binding]
-	if status == nil || left.Kind != syntax.KindPath || f.a.resolved[left] != status || right.Kind != syntax.KindLiteral || right.Text != "0" || cond.Text != "==" && cond.Text != "!=" {
-		return 0, false
+	if status == nil || fn == nil || len(fn.ownership.Slots) != 2 || fn.ownership.Slots[0] != hir.ConsumeSuccess {
+		return 0, 0, false
 	}
-	return f.releaseEdges(fn, call, c, s), true
+	facts := map[*symbol]releaseFact{status: releaseCode}
+	for i := 0; i <= len(rest); i++ {
+		st := &ast.Statement{Kind: syntax.KindExprStmt, Expression: tail}
+		if i < len(rest) {
+			st = &rest[i]
+		}
+		if x := st.Binding; x != nil && !x.Mutable && x.Expression != nil {
+			fact := f.releaseFact(x.Expression, facts)
+			if fact == releaseUnknown && x.Expression.Kind != syntax.KindLiteral {
+				break
+			}
+			if sym := f.a.bindingSymbols[x]; sym != nil {
+				facts[sym] = fact
+			}
+			continue
+		}
+		e := st.Expression
+		if st.Kind != syntax.KindExprStmt || e == nil || e.Kind != syntax.KindIf || len(e.Children) < 2 {
+			break
+		}
+		fact := f.releaseFact(e.Children[0], facts)
+		if fact != releaseSucceeded && fact != releaseFailed {
+			break
+		}
+		return f.releaseEdges(fn, call, e.Children, s, fact == releaseSucceeded), i + 1, true
+	}
+	return 0, 0, false
 }
-func (f *ffiFlow) releaseEdges(fn *symbol, call *ast.Expression, c []*ast.Expression, s ffiState) ffiState {
+func (f *ffiFlow) releaseEdges(fn *symbol, call *ast.Expression, c []*ast.Expression, s ffiState, successThen bool) ffiState {
 	cond := c[0]
 	if f.proof != nil {
 		f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
@@ -374,7 +430,7 @@ func (f *ffiFlow) releaseEdges(fn *symbol, call *ast.Expression, c []*ast.Expres
 	for i, kind := range []string{"then", "else"} {
 		f.branch(base, s, kind, cond.Span)
 		edge := s
-		if (i == 0) == (cond.Text == "==") {
+		if (i == 0) == successThen {
 			edge = f.consume(s, "consume-on-success", call.Span)
 		} else {
 			f.branch(f.routes(), s, "release-failed-retained", call.Span)

@@ -27,6 +27,20 @@ func (s *server) hover(d *document, offset int) *hoverResult {
 	}
 	s.touchAnalysis(view)
 	fact, detail := view.ownershipAt(d.Path, offset)
+	_, source := view.completionLocal(d.Path)
+	for _, p := range view.result.ffiPaths {
+		for _, step := range p.Steps {
+			if spanSourceKey(step.At) == source && step.At.StartByte <= offset && offset < step.At.EndByte {
+				if detail == "" {
+					fact = step.At
+				} else {
+					detail += "\n"
+				}
+				detail += "FFI " + p.Name + " (" + p.Status + "): " + step.Kind
+				break
+			}
+		}
+	}
 	if !view.clean {
 		return newHover(d, fact.StartByte, fact.EndByte, detail)
 	}

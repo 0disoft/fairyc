@@ -402,3 +402,6 @@ Hosted LLVM selection and SDK admission use the requested Linux profile. Bare me
 
 ## 2.84 — Lower C enum fields and packed and aligned private records
 Native LP64 lowering uses C enum base widths and sign attributes. C records retain their existing calling convention classifier. Packed private records use alignment-one field accesses. Explicit alignment adds a trailing zero-length alignment member. Existing frontend restrictions on standalone foreign enums and packed C ABI remain in force.
+
+## 2.85 — Track immutable release facts, retries and editor evidence
+Conditional cleanup recognizes immutable status copies, comparisons, negation and tail conditions. A direct retry loop with a nonzero failure test may re-enter only with the original ownership state. Explicit breaks are joined separately. Hover shows the same bounded evidence events used by CLI review. Arbitrary calls and mutable aliases do not carry a proof.

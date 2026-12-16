@@ -211,9 +211,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 		}
 	}()
 	ctx = semantic.WithOwnershipUses(ctx)
-	if options.diagnosticRelatedInfo {
-		ctx = semantic.WithFFIPaths(ctx)
-	}
+	ctx = semantic.WithFFIPaths(ctx)
 	if previous := d.View; !d.needsFullText && root == "" && previous != nil && previous.root == "" && previous.standaloneValid && previous.standalone == sha256.Sum256(d.Text) {
 		return previous, nil
 	}

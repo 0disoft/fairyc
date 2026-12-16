@@ -31,6 +31,34 @@ func (f *ffiFlow) loop(e *ast.Expression, s ffiState) ffiState {
 		return s
 	}
 	cond := e.Children[0]
+	// A failed conditional release leaves the original obligation at the
+	// next header. Success exits consumed. A break can also exit retained.
+	if f.receiver != nil && cond.Kind == syntax.KindBinary && cond.Text == "!=" && len(cond.Children) == 2 {
+		left, right := cond.Children[0], cond.Children[1]
+		if left.Kind == syntax.KindLiteral {
+			left, right = right, left
+		}
+		if call := directFFICall(left); call != nil && len(call.Children) == 2 && f.target(call.Children[1]) && right.Kind == syntax.KindLiteral && right.Text == "0" {
+			fn := f.a.resolved[call.Children[0]]
+			if fn != nil && len(fn.ownership.Slots) == 2 && fn.ownership.Slots[0] == hir.ConsumeSuccess {
+				outer, breaks, proven := f.header, f.breaks, f.provenLoop
+				f.header, f.breaks, f.provenLoop = s, 0, true
+				base := f.routes()
+				f.branch(base, s, "release-failed-retained", call.Span)
+				back := f.expr(e.Children[1], s)
+				if back != 0 && back != s {
+					f.backEdge(e.Span, back)
+				}
+				if f.proof != nil {
+					f.proof.routes = base
+					f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
+				}
+				exit := f.consume(s, "consume-on-success", call.Span) | f.breaks
+				f.header, f.breaks, f.provenLoop = outer, breaks, proven
+				return exit
+			}
+		}
+	}
 	truth, known := f.guard(cond)
 	if cond.Kind == syntax.KindLiteral && (cond.Text == "false" || cond.Text == "true") {
 		truth, known = cond.Text == "true", true
