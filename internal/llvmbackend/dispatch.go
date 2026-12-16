@@ -97,7 +97,7 @@ func (b *builder) dispatch(f *mir.Function) {
 			attr += " \"prefer-vector-width\"=\"512\""
 		}
 		inline := "noinline"
-		if v.name == "base" && f.Span.Source == "std/search.fy" && strings.HasSuffix(f.Name, "::std::search::find_impl") {
+		if v.name == "base" && scanKernel(f) {
 			inline = "alwaysinline"
 		}
 		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) %s%s {%s\n", result, name, v.name, params, inline, attr, body)
@@ -107,9 +107,25 @@ func (b *builder) dispatch(f *mir.Function) {
 
 // For scans, an early hit can make probing more expensive than a baseline
 // vector. Delay feature queries until several chunks are available.
+func scanKernel(f *mir.Function) bool {
+	if f.ResultType != hir.TypeUSize || len(f.ParameterTypes) != 2 || f.ParameterTypes[0] != hir.SharedBorrow(hir.TypeByteSlice) || f.ParameterTypes[1] != hir.TypeU8 || len(f.Blocks) > 128 {
+		return false
+	}
+	mask, first := false, false
+	for _, block := range f.Blocks {
+		for _, o := range block.Operations {
+			if o.Kind != mir.OperationMemory {
+				continue
+			}
+			mask = mask || o.Operator == "simd::mask_bits"
+			first = first || o.Operator == "bits::trailing_zeros"
+		}
+	}
+	return mask && first
+}
 func variantsFor(id target.ID, f *mir.Function, floor int) []variant {
-	// Preserve the SDK search crossover without duplicating its vector loop.
-	if floor == 0 && f.Span.Source == "std/search.fy" && strings.HasSuffix(f.Name, "::std::search::find_impl") {
+	// Apply the measured default only to small first-hit scan kernels.
+	if floor == 0 && scanKernel(f) {
 		floor = 8192
 	}
 	vs := dispatchVariants(id)

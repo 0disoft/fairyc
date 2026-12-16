@@ -408,3 +408,6 @@ Conditional cleanup recognizes immutable status copies, comparisons, negation an
 
 ## 2.86 — Generate named LP64 handle wrappers and borrowed buffers
 handles/v3 requires named parameter objects. Scalars support i32/u32, i64/u64, usize/isize and f32/f64 with matching LP64 headers. A bytes parameter with ownership borrow expands to const unsigned char * and unsigned long. A borrowed cstring requires a NUL-terminated byte view without interior NUL. Pointers cannot be retained by the callee. See examples/handle_factories/verify.py for libpng and libcurl without network I/O. Earlier schemas retain their scalar rules.
+
+## 2.87 — Share training identity and gate tuning on paired measurements
+New training/v2 reports use Go profile inputs for both measurement and verification, including Clang dependencies. Legacy reports retain their original verifier. Seven alternating pairs must show at least six wins, median ratio <= 0.95 and ratio median absolute deviation <= 0.05. Evaluation runs are optional and heldOut records whether supplied. Training still uses Python. The first-hit dispatch policy recognizes verified mask and trailing-zero operations instead of SDK paths.

@@ -59,7 +59,7 @@ def main():
     def digest(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
-    def identity():
+    def legacy_identity():
         inputs = {}
         for directory, children, files in os.walk("."):
             children[:] = sorted(d for d in children if d not in (".git", "build")
@@ -95,8 +95,8 @@ def main():
         if (not name or not isinstance(values, list) or not 1 <= len(values) <= 8
                 or any(type(v) is not int or not 1 <= v <= 2**30 for v in values)):
             parser.error("invalid function floor candidates")
-    original = identity()
     if args.verify:
+        original = legacy_identity()
         report = json.loads((dest / "report.json").read_text())
         current = dict(original, profileSHA256=digest(profile), schema="fairyc.training/v1")
         changed = [k for k in current if current[k] != report.get(k)]
@@ -105,19 +105,26 @@ def main():
         print("training inputs match")
         return
     dest.mkdir(mode=0o700)
+    plan_file = dest / "plan.json"
+    plan_file.write_text(json.dumps(plan, sort_keys=True))
+
+    def identity():
+        return json.loads(cli("profile", "inputs", str(plan_file)))
+
+    original = identity()
     dispatch = []
 
     def build(*options):
         cli("build", "--release", "--backend", "native", *dispatch, *options)
 
-    def execute(train=False, evaluate=False):
+    def execute(train=False, evaluate=False, program=None):
         elapsed = []
         for i, argv in enumerate(evaluation if evaluate else runs):
             env = os.environ.copy()
             if train:
                 env["LLVM_PROFILE_FILE"] = str(raw[i].absolute())
             start = time.perf_counter_ns()
-            result = subprocess.run([exe, *argv], env=env, timeout=60,
+            result = subprocess.run([program or exe, *argv], env=env, timeout=60,
                                     stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
             elapsed.append(time.perf_counter_ns() - start)
             if result.returncode != (expected if evaluate else codes)[i]:
@@ -126,7 +133,7 @@ def main():
 
     build()
     before = [execute() for _ in range(5)]
-    validation = [execute(evaluate=True) for _ in range(5)] if "evaluationRuns" in plan else before
+    baseline = shutil.copy2(exe, dest / "baseline")
     medians = {0: statistics.median(map(sum, before))}
     for floor in dict.fromkeys(floors):
         dispatch = ["--dispatch-min", str(floor)]
@@ -157,20 +164,27 @@ def main():
     summary = cli("profile", "inspect", str(profile))
     build("--pgo-use", str(profile))
     after = [execute() for _ in range(5)]
-    measured = [execute(evaluate=True) for _ in range(5)] if "evaluationRuns" in plan else after
+    validation, measured = [], []
+    for index in range(7):
+        order = [(baseline, validation), (exe, measured)]
+        for program, samples in (order if index % 2 == 0 else reversed(order)):
+            samples.append(execute(evaluate=True, program=program))
+    baseline.unlink()
     if original != identity():
         raise RuntimeError("training inputs changed during measurement")
-    report = {"schema": "fairyc.training/v1", **original,
+    report = {"schema": "fairyc.training/v2", **original,
               "profileSHA256": digest(profile), "dispatchMedianNs": medians,
               "functionFloors": chosen, "functionMediansNs": measurements,
               "dispatchMinBytes": best, "buildOptions": [*dispatch, "--pgo-use", str(profile)],
               "summary": summary, "baselineNs": before, "trainedNs": after,
               "baselineMedianNs": statistics.median(map(sum, before)),
               "trainedMedianNs": statistics.median(map(sum, after))}
-    if "evaluationRuns" in plan:
-        report.update(evaluationBaselineNs=validation, evaluationTrainedNs=measured,
-                      applyProfile=statistics.median(map(sum, measured)) <= 0.95 * statistics.median(map(sum, validation)))
-    (dest / "plan.json").write_text(json.dumps(plan, sort_keys=True))
+    ratios = [sum(t) / max(1, sum(b)) for t, b in zip(measured, validation)]
+    middle = statistics.median(ratios)
+    mad = statistics.median(abs(x - middle) for x in ratios)
+    report.update(evaluationBaselineNs=validation, evaluationTrainedNs=measured,
+                  heldOut="evaluationRuns" in plan, medianRatio=middle, ratioMAD=mad,
+                  applyProfile=middle <= 0.95 and mad <= 0.05 and sum(x < 1 for x in ratios) >= 6)
     (dest / "report.json").write_text(json.dumps(report, indent=2))
 
 

@@ -61,7 +61,7 @@ func trainingCommand(ctx context.Context, args []string, root string, out, stder
 		return buildFailure(stderr, err)
 	}
 	if !train {
-		if handled, e := verifyLocalTraining(root, exe); handled {
+		if handled, e := verifyLocalTraining(ctx, root, exe); handled {
 			if e != nil {
 				return buildFailure(stderr, e)
 			}
