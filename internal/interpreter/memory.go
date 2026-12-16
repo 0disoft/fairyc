@@ -18,6 +18,8 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 			return nil
 		}
 		switch op.Operator {
+		case "simd::lanes_u8":
+			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, 1)
 		case "cpu::cache_line":
 			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, 0)
 		case "cpu::aligned":

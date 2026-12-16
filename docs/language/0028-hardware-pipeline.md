@@ -18,3 +18,13 @@ The latter permits UDOT. Byte shuffle uses TBL with zero for invalid
 indices. The existing integer, saturating and floating vector operations
 remain available. These specializations are private and require matching
 positive capability guards.
+
+## 2.22 — Scalable byte and float kernels
+
+`simd.lanes_u8()` returns the current scalable byte lane count, or 1
+on the scalar path. The interpreter reports 1. In unsafe scope,
+`simd.add_sat_u8(p,n,k)` adds a u8 to n writable bytes, clamping at 255.
+SVE2 predicates the final access. SVE uses the same tail policy for
+`simd.scale_f32`. Scalable types remain private to these helpers, with
+no public scalable vector ABI or user-declared scalable locals. See the
+[131-byte example](../../examples/scalable_bytes/src/main.fy).

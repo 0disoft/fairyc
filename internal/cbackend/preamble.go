@@ -82,7 +82,7 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		output.WriteString(cpuSupport)
 	}
 	if _, ok := e.analysis.features["cpu-scale"]; ok {
-		output.WriteString(scaleSupport + "static inline " + scaleFunction)
+		output.WriteString(scaleSupport + scalableSupport + strings.ReplaceAll(scalableFunctions, "FY_KERNEL", "static inline") + "static inline " + scaleFunction)
 	}
 	if _, ok := e.analysis.features["cpu-sum"]; ok {
 		output.WriteString(sumSupport)

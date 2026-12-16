@@ -38,6 +38,10 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 		return nil
 	}
 	switch op.Operator {
+	case "simd::lanes_u8":
+		fmt.Fprintf(out, "    %s = fy_lanes_u8();\n", dst)
+	case "simd::add_sat_u8":
+		fmt.Fprintf(out, "    fy_add_sat_u8(%s,%s,%s);\n", a, b, c)
 	case "simd::scale_f32":
 		fmt.Fprintf(out, "    fy_scale_f32(%s,%s,%s);\n", a, b, c)
 	case "cpu::cache_line":
@@ -197,7 +201,7 @@ func NativeHardwareSupport(scale bool) string {
 		source += fmt.Sprintf("int fy_cpu_has_%s(void) { return FY_HAS_%s; }\n", f.Name, strings.ToUpper(f.Name))
 	}
 	if scale {
-		source += "#include <stdint.h>\n#include <stdlib.h>\n" + scaleSupport + scaleFunction
+		source += "#include <stdint.h>\n#include <stdlib.h>\n" + scaleSupport + scalableSupport + strings.ReplaceAll(scalableFunctions, "FY_KERNEL", "") + scaleFunction
 	}
 	return source
 }
@@ -240,6 +244,9 @@ const scaleFunction = `void fy_scale_f32(float *p, uintptr_t n, float k) {
 #elif defined(__x86_64__)
     if (FY_HAS_AVX2) { fy_avx_scale(p,n,k); return; }
 #elif defined(__aarch64__)
+#if defined(FY_SVE_KERNELS)
+    if (FY_HAS_SVE) { fy_sve_scale(p,n,k); return; }
+#endif
     while (n >= 4) {
         vst1q_f32(p, vmulq_n_f32(vld1q_f32(p), k));
         p += 4;

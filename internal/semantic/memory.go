@@ -112,16 +112,20 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "atomic operation requires aligned "+scalar.String()+" storage")
 		}
 		c.recordMemoryAccess(e.Children[1], origin, !strings.HasPrefix(name, "atomic::load."))
-	} else if name == "simd::scale_f32" {
+	} else if name == "simd::scale_f32" || name == "simd::add_sat_u8" {
+		width, op := int64(4), "scale"
+		if name == "simd::add_sat_u8" {
+			width, op = 1, "add_sat_u8"
+		}
 		origin := c.analyzer.rawInitializer(e.Children[1])
 		count := e.Children[2]
 		if count.Kind == syntax.KindLiteral && isIntegerLiteral(count.Text) {
 			if origin.null && count.Text != "0" {
-				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "scale requires live f32 storage")
+				c.analyzer.addUnsupported(c.module.file.Path, e.Span, op+" requires live storage")
 			}
 			if origin.knownOffset {
-				if cmp, ok := compareIntegerLiteralMagnitude(count.Text, uint64((origin.extent-origin.byteOffset)/4)); ok && cmp > 0 {
-					c.analyzer.addUnsupported(c.module.file.Path, e.Span, "scale exceeds known storage")
+				if cmp, ok := compareIntegerLiteralMagnitude(count.Text, uint64((origin.extent-origin.byteOffset)/width)); ok && cmp > 0 {
+					c.analyzer.addUnsupported(c.module.file.Path, e.Span, op+" exceeds known storage")
 				}
 			}
 		}

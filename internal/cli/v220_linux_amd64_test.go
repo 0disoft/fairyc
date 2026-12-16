@@ -44,3 +44,24 @@ main() -> i32 {
 		t.Fatal(asm)
 	}
 }
+
+func TestV222Scalable(t *testing.T) {
+	root, _ := llvmProject(t)
+	for _, file := range []string{"src/main.fy", "data.c", "fairy.linux.json"} {
+		data, err := os.ReadFile(filepath.Join("../../examples/scalable_bytes", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeV26(t, root, file, string(data))
+	}
+	for _, kind := range []string{"native", "c"} {
+		llvmCLI(t, root, "build --backend "+kind+" --release")
+		runV25(t, 42, filepath.Join(root, "build/native-backend"))
+	}
+	if os.Getenv("FAIRYC_ARM64") == "1" {
+		llvmCLI(t, root, "build --backend native --target aarch64-linux-gnu --release")
+		for _, cpu := range []string{"max,sve=off", "max,sve-max-vq=1", "max,sve-max-vq=4"} {
+			runV25(t, 42, "qemu-aarch64", "-cpu", cpu, filepath.Join(root, "build/aarch64-linux-gnu/native-backend"))
+		}
+	}
+}
