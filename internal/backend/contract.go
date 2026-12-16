@@ -173,11 +173,12 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 							report(o.Operator)
 						}
 					}
-				case mir.OperationCCallback, mir.OperationRawBorrowPointer:
+				case mir.OperationStrFromRawParts, mir.OperationByteSliceFromRawParts, mir.OperationMutByteSliceFromRawParts, mir.OperationStrDataAddress, mir.OperationByteSliceDataAddress, mir.OperationScalarCast:
+				case mir.OperationCCallback:
 					if k != C {
 						report(o.Kind.String())
 					}
-				case mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
+				case mir.OperationRawBorrowPointer, mir.OperationRawLoad, mir.OperationRawStore, mir.OperationRawAddress, mir.OperationPointerCast, mir.OperationPointerOffset, mir.OperationPointerDistance, mir.OperationPointerByteOffset, mir.OperationPointerToAddress, mir.OperationAddressToPointer, mir.OperationPointerWithAddress:
 					if k == Interpreter {
 						report(o.Kind.String())
 					}

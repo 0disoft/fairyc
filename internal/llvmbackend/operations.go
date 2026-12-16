@@ -31,6 +31,36 @@ func (b *builder) operation(o mir.Operation) {
 		return
 	}
 	switch o.Kind {
+	case mir.OperationRawBorrowPointer:
+		b.store(o.DestinationLocal, b.value(o.Operands[0]))
+		return
+	case mir.OperationByteSliceDataAddress, mir.OperationStrDataAddress:
+		b.store(o.DestinationLocal, b.temp("extractvalue %s %s, 0", viewIR, b.value(o.Operands[0])))
+		return
+	case mir.OperationStrFromRawParts, mir.OperationByteSliceFromRawParts, mir.OperationMutByteSliceFromRawParts:
+		data := b.value(o.Operands[1])
+		if o.Kind == mir.OperationStrFromRawParts {
+			b.unit.Declarations["fy_empty"] = "@fy_empty = private constant i8 0"
+			data = b.temp("select i1 %s, ptr @fy_empty, ptr %s", b.temp("icmp eq ptr %s, null", data), data)
+		}
+		b.store(o.DestinationLocal, b.descriptor(data, b.value(o.Operands[2])))
+		return
+	case mir.OperationScalarCast:
+		src := o.Operands[0]
+		if !hir.ValuePreservingIntegerCast(src.Type, o.Type) {
+			b.fail("unsupported scalar cast")
+			return
+		}
+		v := b.value(src)
+		if b.typ(src.Type) != b.typ(o.Type) {
+			op := "zext"
+			if src.Type == hir.TypeI32 {
+				op = "sext"
+			}
+			v = b.temp("%s %s %s to %s", op, b.typ(src.Type), v, b.typ(o.Type))
+		}
+		b.store(o.DestinationLocal, v)
+		return
 	case mir.OperationResourceConstruct, mir.OperationMove, mir.OperationDrop, mir.OperationBurn, mir.OperationDropFlagInit, mir.OperationDropFlagClear, mir.OperationInitialize:
 		b.owned(o)
 		return

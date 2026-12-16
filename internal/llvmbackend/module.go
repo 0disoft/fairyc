@@ -306,7 +306,7 @@ func (b *builder) temp(format string, a ...any) string {
 }
 func (b *builder) typ(t hir.Type) string {
 	if _, _, ok := hir.BorrowElement(t); ok {
-		if _, view := hir.IndexedViewElement(t); view {
+		if _, view := hir.IndexedViewElement(t); view || t == hir.SharedBorrow(hir.TypeStr) {
 			return viewIR
 		}
 		return "ptr"
@@ -333,7 +333,7 @@ func (b *builder) typ(t hir.Type) string {
 		return "i8"
 	case hir.TypeI16, hir.TypeU16:
 		return "i16"
-	case hir.TypeI32, hir.TypeU32:
+	case hir.TypeCInt, hir.TypeI32, hir.TypeU32:
 		return "i32"
 	case hir.TypeI64, hir.TypeU64, hir.TypeISize, hir.TypeUSize:
 		return "i64"
@@ -376,8 +376,8 @@ func (b *builder) abi(t hir.Type, result bool) string {
 }
 func (b *builder) value(o mir.Operand) string {
 	switch o.Kind {
-	case mir.OperandByteString:
-		if o.Type != hir.SharedBorrow(hir.TypeByteSlice) {
+	case mir.OperandByteString, mir.OperandString:
+		if o.Type != hir.SharedBorrow(hir.TypeByteSlice) && o.Type != hir.SharedBorrow(hir.TypeStr) {
 			b.fail("unsupported byte operand")
 			return ""
 		}

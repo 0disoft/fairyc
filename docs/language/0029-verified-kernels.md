@@ -362,3 +362,6 @@ per function and reason. This is a lowering check, not a linker probe.
 
 ## 2.71 — Project reachable SDK types and declarations
 Native projection follows types, foreign declarations, closures and drop glue. Failed MIR or transfer verification retains the original program.
+
+## 2.72 — Lower borrowed strings, raw byte views and integer widening
+The verified owner stays in MIR. Native code preserves pointer and length, normalizes null string data and admits only the HIR value-preserving integer conversions.
