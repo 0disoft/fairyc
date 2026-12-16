@@ -269,3 +269,8 @@ and a local copy of the direct SDK kernel (which can inline). Use sizes
 --baseline FILE checks compiler, model, affinity and workload before
 reporting ratios. madNs is median absolute deviation. Optimization
 decisions include a reasonCode and the enclosing function location.
+
+## 2.61 — native execution planning and MIR projection diagnostics
+Native emit, inspect and build resolve a plan using backend.Supports.
+Optimization reports include projection status (full, no SDK, retained
+declarations or verification fallback). check shares verified SDK projection.

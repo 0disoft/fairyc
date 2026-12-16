@@ -121,57 +121,17 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		_, code := runStableBuild(ctx, pass, root, out, stderr)
 		return code
 	}
-	if opts["--explain-cache"] != "" {
-		if cmd != "build" || opts["--cache"] == "" {
-			return invocationError(stderr, "--explain-cache requires build --cache")
-		}
-		opts["--timings"] = "yes"
+	plan, code := resolveNativePlan(cmd, opts, rest, stderr, lto, use, generate, jobs)
+	if code != ExitSuccess {
+		return code
 	}
-	if len(rest) > 0 {
-		return invocationError(stderr, "unexpected argument "+rest[0])
-	}
-	mode := cmd
-	for _, k := range []string{"--mir", "--ir", "--asm"} {
-		if opts[k] != "" {
-			if cmd == "inspect" && k == "--asm" {
-				continue
-			}
-			if mode != "emit" {
-				return invocationError(stderr, "select exactly one emit format")
-			}
-			mode = k
-		}
-	}
-	if cmd != "build" && opts["--timings"] != "" || cmd != "inspect" && (opts["--cost"] != "" || opts["--bounds"] != "") || mode == "emit" || opts["--backend"] != "" && (cmd != "build" || opts["--backend"] != "native") || cmd != "inspect" && (opts["--registers"] != "" || opts["--function"] != "" || opts["--allocations"] != "" || opts["--vectorization"] != "") || cmd != "build" && opts["--cache"] != "" {
-		return invocationError(stderr, "invalid "+cmd+" options")
-	}
-	id := target.ID(opts["--target"])
-	if id == "" {
-		id = target.X8664LinuxGNU
-	}
-	if id != target.AArch64LinuxGNU && id != target.X8664LinuxGNU && id != target.RISCV64LinuxGNU && id != target.RISCV64NoneELF {
-		return invocationError(stderr, "expected aarch64-linux-gnu, x86_64-linux-gnu, riscv64-linux-gnu or riscv64-none-elf")
-	}
-	cpu := opts["--cpu"]
-	if cpu == "rv64gc" && (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) {
-		cpu = "baseline"
-	}
-	if id == target.RISCV64NoneELF && opts["--cache"] != "" || cpu == "native" && opts["--cache"] != "" {
-		return invocationError(stderr, "--cache requires a Linux baseline CPU")
-	}
-	if cpu != "" && cpu != "baseline" && (cpu != "native" || id != target.X8664LinuxGNU) {
-		return invocationError(stderr, "expected baseline or host x86-64 native CPU")
-	}
+	mode, id, config, policy, cached, locked := plan.mode, plan.id, plan.config, plan.policy, plan.cached, plan.locked
 	started := time.Now()
-	cached := opts["--cache"] != ""
-	locked := opts["--locked"] != ""
-	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id, reuseCheckedMIR: cached, captureBuildInputs: cached}
 	workspace, state, digest, code := loadForLowering(root, locked, policy, stderr)
 	if code != ExitSuccess {
 		return code
 	}
 	var err error
-	config := cdriver.LLVMOptions{LTO: lto, ProfileUse: use, ProfileGenerate: generate, Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
 		if err != nil {
@@ -186,6 +146,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		config.CacheDir = filepath.Join(dir, "fairyc", "llvm-v1")
 	}
 
+	projection := "full"
 	var result cdriver.LLVMResult
 	reason := "disabled"
 	if err := config.SnapshotProfile(); err != nil {
@@ -233,7 +194,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 		}
 		if opts["--full"] == "" {
-			w.program = reachableSDK(w.program, workspace, w.sdkStorage)
+			w.program, projection = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
 		m, err := llvmbackend.GenerateTuned(w.program, w.entryName, id, false, cache, w.sdkStorage, floor)
 		irReused = m.Reused
@@ -343,6 +304,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				if p := plans[f.Name]; p != nil {
 					row["dispatchThresholds"] = p
 				}
+				row["projection"] = projection
 				events := []map[string]any{}
 				add := func(kind, code, reason string, applied bool, count int) {
 					if count > 0 && !(applied && opts["--missed"] != "") {

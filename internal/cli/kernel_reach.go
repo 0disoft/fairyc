@@ -9,14 +9,14 @@ import (
 
 // Keep all user functions, indirect targets and reachable resource drops.
 // Fail closed to the original verified module if projection loses any invariant.
-func reachableSDK(p mir.Program, w workspaceloader.Workspace, storage bool) mir.Program {
+func reachableSDK(p mir.Program, w workspaceloader.Workspace, storage bool) (mir.Program, string) {
 	pkg, ok := w.Package(sdkstdlib.PackagePath)
 	if !ok || pkg.SourceKind != workspaceloader.SourceKindSDK {
-		return p
+		return p, "no-sdk"
 	}
 	metadata, err := w.SemanticPackages()
 	if err != nil {
-		return p
+		return p, "metadata-unavailable"
 	}
 	var sdk hir.PackageID
 	for _, m := range metadata {
@@ -25,7 +25,7 @@ func reachableSDK(p mir.Program, w workspaceloader.Workspace, storage bool) mir.
 		}
 	}
 	if sdk == 0 {
-		return p
+		return p, "unknown-sdk-id"
 	}
 	return mir.ReachableSDK(p, sdk, storage)
 }

@@ -5,9 +5,9 @@ import "github.com/0disoft/fairyc/internal/hir"
 // ReachableSDK retains application exports, closure targets, callback edges,
 // parallel callees and live drop glue. Both sides must satisfy the same
 // verifier before the projection can replace the source program.
-func ReachableSDK(p Program, sdk hir.PackageID, storage bool) Program {
+func ReachableSDK(p Program, sdk hir.PackageID, storage bool) (Program, string) {
 	if sdk == 0 {
-		return p
+		return p, "no-sdk"
 	}
 	live := map[hir.SymbolID]bool{}
 	referenced := map[hir.SymbolID]bool{}
@@ -95,8 +95,11 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) Program {
 	if storage {
 		verify = VerifyStorageTransfers
 	}
-	if len(live) == len(p.Functions) || len(verify(p)) != 0 {
-		return p
+	if len(live) == len(p.Functions) {
+		return p, "all-reachable"
+	}
+	if len(verify(p)) != 0 {
+		return p, "input-verification"
 	}
 	q := p
 	q.Functions = nil
@@ -129,10 +132,10 @@ func ReachableSDK(p Program, sdk hir.PackageID, storage bool) Program {
 		}
 	}
 	if len(candidate.StructTypes) != len(q.StructTypes) && len(verify(candidate)) == 0 {
-		return candidate
+		return candidate, "projected-records"
 	}
 	if len(verify(q)) != 0 {
-		return p
+		return p, "projection-verification"
 	}
-	return q
+	return q, "projected"
 }

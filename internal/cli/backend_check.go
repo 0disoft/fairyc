@@ -54,7 +54,8 @@ func checkBackend(ctx context.Context, args []string, root string, out, stderr i
 	}
 	var err error
 	if k == backend.Native {
-		_, err = llvmbackend.GenerateApplication(reachableSDK(w.program, workspace, w.sdkStorage), w.entryName, id, true, nil, w.sdkStorage)
+		projected, _ := reachableSDK(w.program, workspace, w.sdkStorage)
+		_, err = llvmbackend.GenerateApplication(projected, w.entryName, id, true, nil, w.sdkStorage)
 	} else {
 		err = backend.Check(w.program, k, id)
 		if err == nil {
