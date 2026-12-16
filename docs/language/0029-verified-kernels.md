@@ -110,3 +110,8 @@ Use inspect --optimization-report --json or --missed for function-level
 decisions. Bounds proofs precede LLVM. LLVM pass remarks are separate.
 search.py --compare --size 4096 measures SDK, raw 32-byte and scalar-source
 implementations on matching data. Allocation and copying precede timing.
+
+## 2.41 — shared vector support policy
+capabilities --matrix --lowering selects v4 with per-shape paths and
+requirements. The v3 matrix and MIR preflight use the same policy. Portable
+C and LLVM IR can still be scalarized. Check actual instructions with inspect.

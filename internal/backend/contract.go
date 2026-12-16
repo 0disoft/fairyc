@@ -102,6 +102,12 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						report("assembly memory operand")
 					}
 				case mir.OperationMemory:
+					if _, ok := hir.VectorOperation(o.Operator); ok && hir.IsSIMD(o.OwnerType) {
+						if VectorPolicy(k, id, o.Operator, o.OwnerType).Path == "unsupported" {
+							report(o.Operator)
+						}
+						continue
+					}
 					if (strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::")) && !allowAtomic {
 						report(o.Operator)
 						continue
@@ -123,9 +129,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 								report(o.Operator)
 							}
 						default:
-							if _, ok := hir.VectorOperation(o.Operator); ok && hir.IsSIMD(o.OwnerType) {
-								continue
-							}
+
 							report(o.Operator)
 						}
 					}

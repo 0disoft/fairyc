@@ -19,10 +19,12 @@ func capabilities(args []string, out, stderr io.Writer) int {
 	var id target.ID
 	var operation string
 	var kind backend.Kind
-	matrix := false
+	matrix, plans := false, false
 	jsonFlag, details := false, false
 	for len(args) > 0 {
 		switch {
+		case args[0] == "--lowering" && !plans:
+			plans = true
 		case args[0] == "--matrix" && !matrix:
 			matrix = true
 		case args[0] == "--operation" && len(args) > 1 && operation == "":
@@ -49,7 +51,7 @@ func capabilities(args []string, out, stderr io.Writer) int {
 		}
 		args = args[1:]
 	}
-	matrix = matrix || operation != "" || kind != ""
+	matrix = plans || matrix || operation != "" || kind != ""
 	if !matrix && !jsonFlag && id == "" {
 		return invocationError(stderr, "expected --json or --target <id>")
 	}
@@ -84,6 +86,10 @@ func capabilities(args []string, out, stderr io.Writer) int {
 		if matrix {
 			version = "fairyc.capabilities/v3"
 			row["fixedSIMD"] = vectorMatrix(t, kind, operation)
+			if plans {
+				version = "fairyc.capabilities/v4"
+				row["lowering"] = vectorPlans(t, kind, operation)
+			}
 		}
 		targets = append(targets, row)
 	}
@@ -109,17 +115,36 @@ func vectorMatrix(id target.ID, filter backend.Kind, operation string) map[strin
 				continue
 			}
 			shapes := []string{}
-			if backend.Supports(k, id) && (op.Name != "simd::fma" || id == target.X8664LinuxGNU && k != backend.Interpreter) {
-				hardware.EachFixed(func(s hardware.Shape) {
-					v, _ := hir.SIMDType(s.Name(), true)
-					params, _, safe := hir.TypedMemorySignature(op.Name, v)
-					if params != nil && (safe || k != backend.Interpreter) {
-						shapes = append(shapes, s.Name())
-					}
-				})
-			}
+			hardware.EachFixed(func(s hardware.Shape) {
+				v, _ := hir.SIMDType(s.Name(), true)
+				if backend.VectorPolicy(k, id, op.Name, v).Path != "unsupported" {
+					shapes = append(shapes, s.Name())
+				}
+			})
 			slices.Sort(shapes)
 			row[k] = shapes
+		}
+		rows[strings.Replace(op.Name, "::", ".", 1)] = row
+	})
+	return rows
+}
+
+func vectorPlans(id target.ID, filter backend.Kind, operation string) map[string]map[backend.Kind]map[string]backend.VectorPlan {
+	rows := map[string]map[backend.Kind]map[string]backend.VectorPlan{}
+	hir.EachVectorOperation(func(op hir.VectorOp) {
+		if operation != "" && operation != op.Name {
+			return
+		}
+		row := map[backend.Kind]map[string]backend.VectorPlan{}
+		for _, k := range []backend.Kind{backend.Native, backend.C, backend.Interpreter} {
+			if filter != "" && filter != k {
+				continue
+			}
+			row[k] = map[string]backend.VectorPlan{}
+			hardware.EachFixed(func(s hardware.Shape) {
+				v, _ := hir.SIMDType(s.Name(), true)
+				row[k][s.Name()] = backend.VectorPolicy(k, id, op.Name, v)
+			})
 		}
 		rows[strings.Replace(op.Name, "::", ".", 1)] = row
 	})
