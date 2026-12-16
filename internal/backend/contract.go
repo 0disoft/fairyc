@@ -55,7 +55,11 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 	}
 	if k == Native {
 		for _, s := range p.StructTypes {
-			if !s.ReprC || s.Alignment != 0 || s.Packed {
+			private := !s.ReprC && len(s.Fields) > 0
+			for _, f := range s.Fields {
+				private = private && hir.FixedArrayScalarElement(f.Type)
+			}
+			if !s.ReprC && !private || s.Alignment != 0 || s.Packed {
 				issues[s.Name+": native records require @layout(C)"] = true
 			}
 		}

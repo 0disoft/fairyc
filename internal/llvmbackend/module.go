@@ -132,6 +132,18 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 		g.records[s.Type] = &record{def: s}
 	}
 	for _, s := range p.StructTypes {
+		if !s.ReprC {
+			b := builder{generator: &g}
+			var fields []string
+			for _, field := range s.Fields {
+				fields = append(fields, b.typ(field.Type))
+			}
+			if b.err != nil {
+				return Module{}, b.err
+			}
+			g.records[s.Type].ir = "{ " + strings.Join(fields, ", ") + " }"
+			continue
+		}
 		v, err := g.layoutOf(s.Type)
 		if err != nil {
 			return Module{}, err
@@ -298,6 +310,9 @@ func (b *builder) typ(t hir.Type) string {
 			return viewIR
 		}
 		return "ptr"
+	}
+	if r := b.records[t]; r != nil && !r.def.ReprC {
+		return r.ir
 	}
 	if b.internalType(t) {
 		return b.privateType(t)

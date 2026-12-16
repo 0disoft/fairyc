@@ -36,7 +36,7 @@ func (g *generator) internalType(t hir.Type) bool {
 	_, _, borrow := hir.BorrowElement(t)
 	_, _, result := hir.ResultElements(t)
 	_, option := hir.OptionElement(t)
-	return r || e || borrow || result || option
+	return r || e || borrow || result || option || (g.records[t] != nil && !g.records[t].def.ReprC)
 }
 
 func (b *builder) privateType(t hir.Type) string {

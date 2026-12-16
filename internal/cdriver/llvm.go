@@ -26,6 +26,7 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	PrivateHeader    string
 	LTO, ProfileUse  string
 	ProfileGenerate  bool
 	profile          []byte
@@ -278,6 +279,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		opt.Final.cpu = probe || scale
 		opt.Final.scale = scale
 	}
+	var verified *verifiedNativeInputs
 	addC := func(name, base string, data []byte, args []string) {
 		path := filepath.Join(dir, base+".c")
 		report := ""
@@ -290,6 +292,17 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		}
 		objects = append(objects, path+".o")
 		jobs = append(jobs, llvmJob{companion: true, run: func(ctx context.Context) (bool, error) {
+			if verified != nil && strings.HasPrefix(base, "companion") {
+				if err := os.WriteFile(path, data, 0600); err != nil {
+					return false, err
+				}
+				dep := path + ".d"
+				argv := append(args, "-MD", "-MF", dep, "-MT", "fairy", "-c", path, "-o", path+".o")
+				if err := runNativePartitionCommand(ctx, "compile", link, dir, verifiedGNUEnvironment(), argv...); err != nil {
+					return false, fmt.Errorf("%s: %w", name, err)
+				}
+				return false, verified.checkGNUReport(dep, dir, path)
+			}
 			reused, err := compileCompanion(ctx, capture, link, version, path, report, m.Target, args, data)
 			if err != nil {
 				return false, fmt.Errorf("%s: %w", name, err)
@@ -301,15 +314,35 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		addC("cpu.c", "cpu", []byte(cbackend.NativeHardwareSupport(scale)), flags)
 	}
 	if p := opt.Project; p != nil {
-		if len(p.PrivateFunctions) > 0 || p.Verified != nil {
-			return r, fmt.Errorf("private exports and verified native inputs require the C backend")
+		root := p.Root
+		if len(p.PrivateFunctions) > 0 && opt.PrivateHeader == "" {
+			return r, fmt.Errorf("missing private header")
+		}
+		if p.Verified != nil || opt.PrivateHeader != "" {
+			if err := os.WriteFile(filepath.Join(dir, "fy_bootstrap.h"), []byte(opt.PrivateHeader), 0600); err != nil {
+				return r, err
+			}
+		}
+		if p.Verified != nil {
+			if opt.Final != nil {
+				return r, fmt.Errorf("verified input requires uncached companions")
+			}
+			roots, e := verifiedGNUHeaderRoots(ctx, link, dir, verifiedGNUEnvironment())
+			if e != nil {
+				return r, e
+			}
+			verified, e = stageVerifiedNativeInputs(dir, p.Root, "fy_bootstrap.h", p.Verified, roots)
+			if e != nil {
+				return r, e
+			}
+			root = verified.local
 		}
 		libs, err := p.LibraryArguments()
 		if err != nil {
 			return r, err
 		}
 		for i, input := range p.CInputs {
-			args := []string{"-std=c11", "-iquote", filepath.Join(p.Root, filepath.Dir(input.Name)), "-I", p.Root}
+			args := []string{"-std=c11", "-iquote", filepath.Join(root, filepath.Dir(input.Name)), "-I", root}
 			addC(input.Name, fmt.Sprintf("companion%d", i), input.Data, append(args, flags...))
 		}
 		objects = append(objects, libs...)

@@ -22,6 +22,9 @@ type record struct {
 
 func (g *generator) layoutOf(t hir.Type) (layout.Type, error) {
 	if r := g.records[t]; r != nil {
+		if !r.def.ReprC {
+			return layout.Type{}, fmt.Errorf("private record %s has no C ABI", t)
+		}
 		if r.resolving {
 			return layout.Type{}, fmt.Errorf("recursive record %s", t)
 		}

@@ -333,3 +333,23 @@ scores each against total workload time, retaining gains above 3 percent.
 dependencies lists additional inputs to hash. Checks include Clang, C
 dependencies reported by -M and the profile snapshot. This is not a full
 environment lock. Prefer manual --pgo-use for an externally managed profile.
+
+## 2.69 — native project input checks and private scalar bindings
+Linux LLVM now supports plain integer and bool records for internal calls.
+Private C adapters can include fy_bootstrap.h with FY_PROJECT_PRIVATE_BINDINGS
+for privateFunctions over i32, u32, i64 and usize (or void result).
+These aliases are build-local. No private record ABI is exported.
+
+For a Linux project with fairy.native-inputs.json, keep the digest from
+inspect --native-inputs after review. Run build --backend native --locked
+--input-digest HEX. The digest covers both manifests, declared companion
+sources, headers and resources. Project headers are staged and compiler
+dependencies are checked. This does not pin system libraries, tools or
+link inputs and does not replace GCC --verify-native. To revert use the
+existing C path with its own lock. No cache reuse of verified C objects.
+
+tools/benchmarks/native/workloads.py compares C and native builds for
+SQLite resource handling, zlib, numeric reductions and the original file
+scanner with a small C reader. --full-file-cli requests the complete
+filesystem CLI, currently outside the LLVM subset. The runner reports
+unsupported builds and exits nonzero. Times include process startup.

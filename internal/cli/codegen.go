@@ -26,6 +26,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if cmd == "inspect" && len(args) >= 2 && args[1] == "--dependencies" {
 		return inspectDependencies(args[2:], root, out, stderr)
 	}
+	if cmd == "inspect" && len(args) == 2 && args[1] == "--native-inputs" {
+		return inspectInputs(root, out, stderr)
+	}
 	opts := map[string]string{}
 	var rest []string
 	for i := 1; i < len(args); i++ {
@@ -34,7 +37,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--profile", "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--input-digest", "--profile", "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -49,6 +52,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	if opts["--input-digest"] != "" && (cmd != "build" || opts["--backend"] != "native" || opts["--locked"] == "" || opts["--target"] == string(target.RISCV64NoneELF)) {
+		return invocationError(stderr, "--input-digest requires --backend native --locked on Linux")
 	}
 	var expectedProfile string
 	if v := opts["--profile"]; v != "" {
@@ -169,6 +175,15 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return buildFailure(stderr, err)
 		}
 	}
+	if expected := opts["--input-digest"]; expected != "" {
+		actual, e := pinInputs(root, config.Project)
+		if e != nil {
+			return buildFailure(stderr, e)
+		}
+		if expected != actual {
+			return buildFailure(stderr, fmt.Errorf("native input digest mismatch"))
+		}
+	}
 	if opts["--cache"] != "" {
 		dir, err := os.UserCacheDir()
 		if err != nil {
@@ -241,6 +256,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				return outputError(stderr)
 			}
 			return ExitSuccess
+		}
+		if config.Project != nil && len(config.Project.PrivateFunctions) > 0 {
+			config.PrivateHeader, err = m.PrivateHeader(w.program, w.entryName, config.Project.PrivateFunctions)
+			if err != nil {
+				return buildFailure(stderr, err)
+			}
 		}
 		generation = time.Since(phase)
 		result, err = cdriver.LLVM(ctx, m, mode, config)
