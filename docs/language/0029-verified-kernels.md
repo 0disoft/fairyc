@@ -261,3 +261,11 @@ build. Run the same training command with --verify to compare the plan,
 compiler, CPU, workspace Fairy manifests and .fy/.c/.h/.S files, and profile
 bytes. External dependencies, system headers, build/, training output and
 environment variables are outside this check. It is not authentication.
+
+## 2.60 — search diagnostics and optimization reason codes
+search.py --diagnose compares raw, scalar, auto, a forced baseline floor
+and a local copy of the direct SDK kernel (which can inline). Use sizes
+16..1048576 divisible by four. Compare aligned and tail sizes separately.
+--baseline FILE checks compiler, model, affinity and workload before
+reporting ratios. madNs is median absolute deviation. Optimization
+decisions include a reasonCode and the enclosing function location.

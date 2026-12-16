@@ -1,5 +1,7 @@
 """Compare newline search positions using the same clock and input."""
 import argparse
+import hashlib
+import platform
 import json
 import os
 from pathlib import Path
@@ -27,10 +29,14 @@ def main():
     parser.add_argument("--safe", action="store_true", help="compare std.search on 4096-byte slices")
     parser.add_argument("--compare", action="store_true", help="pair SDK, scalar and matching raw SIMD")
     parser.add_argument("--size", type=int, help="byte count (multiple of four)")
+    parser.add_argument("--diagnose", action="store_true", help="include native baseline and direct SDK kernel")
+    parser.add_argument("--baseline", type=Path)
     args = parser.parse_args()
+    if args.diagnose:
+        args.compare = True
     if args.compare and args.safe:
         parser.error("select --safe or --compare")
-    limit = 262144
+    limit = 1048576
     size = args.size if args.size is not None else (4096 if args.safe or args.compare else limit)
     if not 16 <= size <= limit or size % 4:
         parser.error(f"expected a multiple of four in 16..{limit}")
@@ -87,6 +93,11 @@ main() -> i32 {
                 end = body.index("        end := n - n % 32", start)
                 variants["raw32"] = body[:start] + body[end:]
                 variants["scalar"] = body[:start] + body[body.index("        for i < n {", end):]
+        if args.diagnose:
+            sdk = src.parents[2] / "internal/sdkstdlib/namefirst/optional/std/search.fy"
+            kernel = sdk.read_text().split("@cpu(auto)", 1)[1].split("///", 1)[0]
+            variants["direct"] = variants["safe"].replace("scan.find(", "find_impl(") + kernel
+            variants["baseline"] = variants["safe"]
         ref = root / "ref"
         subprocess.run(["gcc", "-std=c11", "-O3", str(root / "reference.c"), "-o", ref],
                        check=True, timeout=60)
@@ -98,7 +109,10 @@ main() -> i32 {
         for variant, program in variants.items():
             main.write_text(program)
             for backend in ("native", "c"):
-                subprocess.run([compiler, "build", "--release", "--backend", backend],
+                if variant in ("baseline", "direct") and backend != "native":
+                    continue
+                extra = ["--dispatch-min", "1073741824"] if variant == "baseline" else []
+                subprocess.run([compiler, "build", "--release", "--backend", backend, *extra],
                                cwd=root, stdout=subprocess.DEVNULL, check=True, timeout=180)
                 name = f"{backend}_{variant}" if args.compare else backend
                 path = root / name
@@ -112,13 +126,29 @@ main() -> i32 {
                 if i:
                     samples[name].append(ns)
             order = order[1:] + order[:1]
-        print(json.dumps({
+        medians = {k: statistics.median(v) for k, v in samples.items()}
+        identity = {"machine": platform.machine(), "model": sorted(set(
+            line for line in Path("/proc/cpuinfo").read_text().splitlines()
+            if line.startswith(("model name", "microcode", "flags")))),
+            "compilerDigest": hashlib.sha256(Path(compiler).read_bytes()).hexdigest(),
+            "release": True, "diagnose": args.diagnose, "tail32": size % 32}
+        report = {
             "schema": "fairyc.search-benchmark/v1", "bytes": size, "safe": args.safe, "compare": args.compare, "position": args.position,
             "affinity": sorted(os.sched_getaffinity(0)),
             "compiler": subprocess.check_output([compiler, "--version"], text=True),
-            "medianNs": {k: statistics.median(v) for k, v in samples.items()},
+            "identity": identity, "medianNs": medians,
+            "madNs": {k: statistics.median(abs(x - medians[k]) for x in v) for k, v in samples.items()},
             "samplesNs": samples,
-        }, indent=2))
+        }
+        if args.baseline:
+            old = json.loads(args.baseline.read_text())
+            for key in ("schema", "identity", "compiler", "bytes", "safe", "compare", "position", "affinity"):
+                if old.get(key) != report[key]:
+                    parser.error("incompatible baseline: " + key)
+            if old["medianNs"].keys() != medians.keys():
+                parser.error("different benchmark cases")
+            report["relativeTime"] = {k: v / old["medianNs"][k] for k, v in medians.items()}
+        print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

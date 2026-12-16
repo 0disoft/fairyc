@@ -344,13 +344,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 					row["dispatchThresholds"] = p
 				}
 				events := []map[string]any{}
-				add := func(kind, reason string, applied bool, count int) {
+				add := func(kind, code, reason string, applied bool, count int) {
 					if count > 0 && !(applied && opts["--missed"] != "") {
-						events = append(events, map[string]any{"optimization": kind, "reason": reason, "applied": applied, "count": count})
+						events = append(events, map[string]any{"optimization": kind, "reasonCode": code, "source": f.Source, "functionLine": row["functionLine"], "reason": reason, "applied": applied, "count": count})
 					}
 				}
-				add("bounds", "proven by frontend or native analysis", true, f.ProvenBounds)
-				add("bounds", "no static proof before LLVM", false, f.Bounds-f.ProvenBounds)
+				add("bounds", "bounds.proven", "proven by frontend or native analysis", true, f.ProvenBounds)
+				add("bounds", "bounds.unproven", "no static proof before LLVM", false, f.Bounds-f.ProvenBounds)
 				for _, r := range f.VectorDetails {
 					if r.Kind == "Analysis" {
 						continue
@@ -359,7 +359,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 					if r.Message != "" {
 						reason = r.Message
 					}
-					add(r.Pass, reason, r.Kind == "Passed", 1)
+					add(r.Pass, r.Pass+"."+r.Name, reason, r.Kind == "Passed", 1)
 				}
 				if opts["--missed"] != "" && len(events) == 0 {
 					continue
