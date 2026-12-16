@@ -14,6 +14,9 @@ func validStorageBorrowShape(op Operation, properties typeProperties) bool {
 	if _, view := hir.IndexedViewElement(op.Type); view {
 		return validStorageViewShape(op, properties)
 	}
+	return validStorageElement(op, properties, false)
+}
+func validStorageElement(op Operation, properties typeProperties, view bool) bool {
 	if op.Kind != OperationStorageBorrow && op.Kind != OperationStorageBorrowMut {
 		return false
 	}
@@ -21,7 +24,7 @@ func validStorageBorrowShape(op Operation, properties typeProperties) bool {
 	element, mutable, borrowed := hir.BorrowElement(op.Type)
 	_, ownerMutable, ownerBorrowed := hir.BorrowElement(op.OwnerType)
 	pointerElement, pointerMutable, pointer := hir.RawPointerElement(op.IndexType)
-	return borrowed && mutable == wantsMutable && storageQueryType(element, properties) &&
+	return borrowed && mutable == wantsMutable && (storageQueryType(element, properties) || view && hir.IsFloatScalar(element)) &&
 		ownerBorrowed && ownerMutable == wantsMutable && pointer && pointerElement == hir.TypeVoid &&
 		(!wantsMutable || pointerMutable) &&
 		op.DestinationLocal >= 0 && op.Symbol == hir.NoSymbol && len(op.Operands) == 2 &&

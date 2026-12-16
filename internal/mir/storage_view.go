@@ -28,7 +28,7 @@ func validStorageViewShape(op Operation, properties typeProperties) bool {
 		element.Type = hir.MutableBorrow(elementType)
 	}
 	element.Operands = op.Operands[:2]
-	return validStorageBorrowShape(element, properties)
+	return validStorageElement(element, properties, true)
 }
 
 func (l *functionLowerer) lowerStorageView(expression *hir.Expression) (Operand, error) {

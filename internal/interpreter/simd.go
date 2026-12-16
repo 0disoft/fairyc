@@ -46,6 +46,9 @@ func (r *executionState) executeSIMD(locals map[mir.LocalID]runtimeValue, op mir
 			j := start + uint64(i)
 			if op.Operator == "simd::write" {
 				value := unsignedRuntimeValue(lane, vectors[2][i])
+				if hir.IsFloatScalar(lane) {
+					value = runtimeValue{kind: valueStorageScalar, typ: lane, scalar: vectors[2][i]}
+				}
 				if lane == hir.TypeI32 {
 					value = i32Value(int32(vectors[2][i]))
 				}

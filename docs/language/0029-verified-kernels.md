@@ -240,3 +240,9 @@ even on error. consume_success retains the handle for retry on failure.
 Drop is still best effort. explain ownership FILE:LINE --graph [--json]
 shows the union of observed dependency edges by declaration. Hover adds
 indirect edges. This graph is not a path-sensitive execution trace.
+
+## 2.58 — typed aligned buffers and bounded float vector access
+std.memory.aligned_f32, aligned_f64, aligned_i32 and aligned_u32 take
+nonzero element counts. view_T and edit_T borrow initialized elements
+from distinct 64-byte aligned resources. SIMD reads zero-fill the tail
+and writes truncate. Fixed float arrays remain transport-only.

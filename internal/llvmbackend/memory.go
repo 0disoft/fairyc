@@ -13,9 +13,9 @@ func (b *builder) width(t hir.Type) int {
 	switch t {
 	case hir.TypeU8:
 		return 1
-	case hir.TypeI32, hir.TypeU32:
+	case hir.TypeI32, hir.TypeU32, hir.TypeF32:
 		return 4
-	case hir.TypeI64, hir.TypeUSize:
+	case hir.TypeI64, hir.TypeUSize, hir.TypeF64:
 		return 8
 	}
 	b.fail("unsupported memory width %s", t)

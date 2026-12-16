@@ -141,3 +141,111 @@ export move_within(data: edit []u8, dst: usize, src: usize, size: usize) {
         for i in 0..size { data[dst + i] = data[src + i] }
     }
 }
+
+export resource F32Buffer {
+    address: *void
+    count: usize
+    drop {
+        unsafe { free_raw(self.address) }
+    }
+}
+
+export aligned_f32(count: usize) -> result[F32Buffer, u32] {
+    if count == 0 || count > 4611686018427387888 { return .err(1) }
+    size := count * 4
+    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    if p == null { return .err(2) }
+    unsafe { mem.zero(ptr_cast@[u8](p), size) }
+    return .ok(F32Buffer { address: p, count: count })
+}
+
+@returns_borrow(a)
+export view_f32(a: view F32Buffer) -> view []f32 {
+    return unsafe { storage_borrow@[[]f32](a, a.address, a.count) }
+}
+
+@returns_borrow(a)
+export edit_f32(a: edit F32Buffer) -> edit []f32 {
+    return unsafe { storage_borrow_mut@[[]f32](a, a.address, a.count) }
+}
+
+export resource F64Buffer {
+    address: *void
+    count: usize
+    drop {
+        unsafe { free_raw(self.address) }
+    }
+}
+
+export aligned_f64(count: usize) -> result[F64Buffer, u32] {
+    if count == 0 || count > 2305843009213693944 { return .err(1) }
+    size := count * 8
+    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    if p == null { return .err(2) }
+    unsafe { mem.zero(ptr_cast@[u8](p), size) }
+    return .ok(F64Buffer { address: p, count: count })
+}
+
+@returns_borrow(a)
+export view_f64(a: view F64Buffer) -> view []f64 {
+    return unsafe { storage_borrow@[[]f64](a, a.address, a.count) }
+}
+
+@returns_borrow(a)
+export edit_f64(a: edit F64Buffer) -> edit []f64 {
+    return unsafe { storage_borrow_mut@[[]f64](a, a.address, a.count) }
+}
+
+export resource U32Buffer {
+    address: *void
+    count: usize
+    drop {
+        unsafe { free_raw(self.address) }
+    }
+}
+
+export aligned_u32(count: usize) -> result[U32Buffer, u32] {
+    if count == 0 || count > 4611686018427387888 { return .err(1) }
+    size := count * 4
+    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    if p == null { return .err(2) }
+    unsafe { mem.zero(ptr_cast@[u8](p), size) }
+    return .ok(U32Buffer { address: p, count: count })
+}
+
+@returns_borrow(a)
+export view_u32(a: view U32Buffer) -> view []u32 {
+    return unsafe { storage_borrow@[[]u32](a, a.address, a.count) }
+}
+
+@returns_borrow(a)
+export edit_u32(a: edit U32Buffer) -> edit []u32 {
+    return unsafe { storage_borrow_mut@[[]u32](a, a.address, a.count) }
+}
+
+export resource I32Buffer {
+    address: *void
+    count: usize
+    drop {
+        unsafe { free_raw(self.address) }
+    }
+}
+
+export aligned_i32(count: usize) -> result[I32Buffer, u32] {
+    if count == 0 || count > 4611686018427387888 { return .err(1) }
+    size := count * 4
+    p := unsafe { allocate_raw(64, (size + 63) / 64 * 64) }
+    if p == null { return .err(2) }
+    unsafe { mem.zero(ptr_cast@[u8](p), size) }
+    return .ok(I32Buffer { address: p, count: count })
+}
+
+@returns_borrow(a)
+export view_i32(a: view I32Buffer) -> view []i32 {
+    return unsafe { storage_borrow@[[]i32](a, a.address, a.count) }
+}
+
+@returns_borrow(a)
+export edit_i32(a: edit I32Buffer) -> edit []i32 {
+    return unsafe { storage_borrow_mut@[[]i32](a, a.address, a.count) }
+}

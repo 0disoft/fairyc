@@ -54,9 +54,9 @@ func (b *builder) dispatch(f *mir.Function) {
 			switch elem {
 			case hir.TypeBool, hir.TypeU8:
 				stride = 1
-			case hir.TypeI32, hir.TypeU32:
+			case hir.TypeI32, hir.TypeU32, hir.TypeF32:
 				stride = 4
-			case hir.TypeUSize, hir.TypeI64:
+			case hir.TypeI64, hir.TypeUSize, hir.TypeF64:
 				stride = 8
 			default:
 				continue

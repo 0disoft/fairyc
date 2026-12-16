@@ -44,10 +44,10 @@ func I64View(value Type) bool {
 	return borrow && element == TypeI64Slice
 }
 
-// ScalarViewElement recognizes unsized bool/integer slices without admitting ownership.
+// ScalarViewElement recognizes unsized scalar slices without admitting ownership.
 func ScalarViewElement(value Type) (Type, bool) {
 	d := value.Descriptor()
-	if d.Kind != TypeKindSlice || !value.canonicalCompound() || !FixedArrayScalarElement(d.Element) {
+	if d.Kind != TypeKindSlice || !value.canonicalCompound() || (!FixedArrayScalarElement(d.Element) && !IsFloatScalar(d.Element)) {
 		return TypeInvalid, false
 	}
 	return d.Element, true
@@ -216,4 +216,8 @@ func plainStructGraph(element Type, fields func(Type) ([]Type, bool), allowEmpty
 		stack = append(stack, frame{typ: child, fields: nested})
 	}
 	return true
+}
+
+func NativeStorageLane(elem Type) bool {
+	return elem == TypeU8 || elem == TypeI32 || elem == TypeU32 || IsFloatScalar(elem)
 }

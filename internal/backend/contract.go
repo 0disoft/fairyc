@@ -158,7 +158,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						report(o.Kind.String())
 					}
 				case mir.OperationStorageBorrow, mir.OperationStorageBorrowMut:
-					if elem, view := hir.IndexedViewElement(o.Type); k == Native && (!view || elem != hir.TypeU8) {
+					if elem, view := hir.IndexedViewElement(o.Type); k == Native && (!view || !hir.NativeStorageLane(elem)) {
 						report(o.Kind.String())
 					}
 				case mir.OperationArrayBorrowView, mir.OperationViewLength, mir.OperationViewEmpty, mir.OperationViewIndex, mir.OperationViewIndexCheck, mir.OperationViewSlice, mir.OperationViewSliceCheck, mir.OperationViewIndexStore, mir.OperationViewElementBorrow:
