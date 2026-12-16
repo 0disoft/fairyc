@@ -514,6 +514,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin, editor bool) ([]Package, packagegraph.Graph, []Instance, error) {
 	owners := make([]string, 0)
 	var optionalModules sdkstdlib.OptionalModules
+	kernelOnly := version == sdkstdlib.NameFirstVersion
 	for _, node := range graph.Nodes {
 		needsStandardLibrary := false
 		for _, module := range node.Modules {
@@ -521,6 +522,7 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 				optionalModules |= sdkstdlib.OptionalModuleForImport(imported)
 				if imported == "std" || strings.HasPrefix(imported, "std::") {
 					needsStandardLibrary = true
+					kernelOnly = kernelOnly && sdkstdlib.OptionalModuleForImport(imported) == sdkstdlib.MemoryModule
 				}
 			}
 		}
@@ -538,6 +540,9 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		definition, err = sdkstdlib.LoadVectorCandidate()
 		sdkIdentity = sdkstdlib.VectorCandidateIdentity
 	} else {
+		if kernelOnly {
+			optionalModules |= sdkstdlib.KernelOnly
+		}
 		definition, err = sdkstdlib.LoadWithModules(version, optionalModules)
 	}
 	if err != nil {

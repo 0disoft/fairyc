@@ -3,7 +3,9 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/hir"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
@@ -14,11 +16,19 @@ import (
 func runLayout(args []string, root string, out, stderr io.Writer) int {
 	id := target.X8664LinuxGNU
 	name := ""
+	var soa uint64
 	asJSON, explicit, analyze := false, false, false
 	for len(args) > 0 {
 		arg := args[0]
 		args = args[1:]
 		switch {
+		case arg == "--soa" && soa == 0 && len(args) > 0:
+			n, e := strconv.ParseUint(args[0], 10, 64)
+			if e != nil || n == 0 || n > hir.MaxExecutableFixedArrayElements {
+				return invocationError(stderr, "invalid column length")
+			}
+			soa = n
+			args = args[1:]
 		case arg == "--analyze" && !analyze:
 			analyze = true
 		case arg == "--json" && !asJSON:
@@ -50,7 +60,31 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	if analyze {
+	if soa != 0 {
+		if asJSON || analyze {
+			return invocationError(stderr, "--soa emits Fairy C source only")
+		}
+		for _, s := range program.StructTypes {
+			if s.Name != name && s.Type.String() != name {
+				continue
+			}
+			short := s.Name
+			if i := strings.LastIndex(short, "::"); i >= 0 {
+				short = short[i+2:]
+			}
+			var columns strings.Builder
+			fmt.Fprintf(&columns, "@layout(C)\nstruct %sColumns {\n", short)
+			for _, f := range s.Fields {
+				if !hir.FixedArrayScalarElement(f.Type) {
+					return invocationError(stderr, "--soa requires executable fixed-array scalar fields")
+				}
+				fmt.Fprintf(&columns, "    %s: [%d]%s\n", f.Name, soa, f.Type)
+			}
+			columns.WriteString("}\n")
+			_, err = io.WriteString(out, columns.String())
+			break
+		}
+	} else if analyze {
 		plan := layout.Analyze(result)
 		if asJSON {
 			err = json.NewEncoder(out).Encode(struct {

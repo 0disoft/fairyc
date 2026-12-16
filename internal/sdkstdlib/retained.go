@@ -34,6 +34,8 @@ const (
 	VectorModule OptionalModules = 1 << iota
 	JSONModule
 	AllocatorModule
+	MemoryModule
+	KernelOnly
 	AllOptionalModules = VectorModule | JSONModule | AllocatorModule
 )
 
@@ -44,6 +46,7 @@ var optionalSources = [...]struct {
 }{
 	{"std::vec", vectorSourcePath, VectorModule},
 	{"std::json", jsonSourcePath, JSONModule},
+	{"std::memory", "std/memory.fy", MemoryModule},
 	{"std::allocator", "std/allocator.fy", AllocatorModule},
 }
 
@@ -109,6 +112,12 @@ func (bundle sdkBundle) sourceFiles(modules OptionalModules) ([]packagecontent.F
 				return nil, err
 			}
 		}
+	}
+	if modules&KernelOnly != 0 {
+		if modules&MemoryModule == 0 || modules&AllOptionalModules != 0 {
+			return nil, fmt.Errorf("invalid kernel SDK selection")
+		}
+		files = nil
 	}
 	for _, source := range optionalSources {
 		if modules&source.module == 0 {
@@ -188,7 +197,11 @@ func MatchesBundledDigest(pin Pin) bool {
 	if err != nil {
 		return false
 	}
-	for modules := OptionalModules(0); modules <= AllOptionalModules; modules++ {
+	limit := AllOptionalModules
+	if bundle.version == NameFirstVersion {
+		limit |= MemoryModule | KernelOnly
+	}
+	for modules := OptionalModules(0); modules <= limit; modules++ {
 		files, err := bundle.sourceFiles(modules)
 		if err != nil {
 			continue

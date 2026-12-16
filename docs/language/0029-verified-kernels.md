@@ -44,3 +44,10 @@ closing or editing either owner. Existing lexical cleanup releases the
 child before the owners. A verified close ends the dependency. Factory
 slot indices appear in the ownership report and FFI diff; the editor
 and explain-ownership show the owner names together.
+
+## 2.35
+Use `layout Pair --soa 32` to generate columns for supported scalar fields.
+On C11 aligned_alloc hosts, `use std.memory as memory` provides zeroed
+`aligned(size, alignment)` with 16/32/64 byte alignment and automatic free.
+Use len/read/write for checked byte access. Standalone kernel imports use
+a reduced, separately digested SDK so LLVM need not compile unrelated IO.
