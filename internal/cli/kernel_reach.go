@@ -9,7 +9,7 @@ import (
 
 // Executable links only. Keep all user functions, indirect targets and drops.
 // Fail closed to the original verified module if projection loses any invariant.
-func reachableSDK(p mir.Program, w workspaceloader.Workspace) mir.Program {
+func reachableSDK(p mir.Program, w workspaceloader.Workspace, storage bool) mir.Program {
 	pkg, ok := w.Package(sdkstdlib.PackagePath)
 	if !ok || pkg.SourceKind != workspaceloader.SourceKindSDK {
 		return p
@@ -58,7 +58,11 @@ func reachableSDK(p mir.Program, w workspaceloader.Workspace) mir.Program {
 			}
 		}
 	}
-	if len(live) == len(p.Functions) || len(mir.Verify(p)) != 0 {
+	verify := mir.Verify
+	if storage {
+		verify = mir.VerifyStorageTransfers
+	}
+	if len(live) == len(p.Functions) || len(verify(p)) != 0 {
 		return p
 	}
 	q := p
@@ -68,7 +72,7 @@ func reachableSDK(p mir.Program, w workspaceloader.Workspace) mir.Program {
 			q.Functions = append(q.Functions, f)
 		}
 	}
-	if len(mir.Verify(q)) != 0 {
+	if len(verify(q)) != 0 {
 		return p
 	}
 	return q

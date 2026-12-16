@@ -123,7 +123,7 @@ func validFieldStoreCommonShape(op Operation) bool {
 // ValidFieldStoreShape checks scalar store representation. Nested declarations
 // and path types are checked separately by ResolveNestedFieldStore.
 func ValidFieldStoreShape(op Operation) bool {
-	return fieldStoreScalar(op.Type) && validFieldStoreCommonShape(op) && scalarOperandMatches(op.Operands[1], op.Type)
+	return (fieldStoreScalar(op.Type) || op.Type == hir.RawPointer(hir.TypeVoid, true) && len(op.Fields) == 0 && len(op.Operands) == 2 && op.Operands[1].Kind == OperandLocal) && validFieldStoreCommonShape(op) && scalarOperandMatches(op.Operands[1], op.Type)
 }
 
 // ValidCEnumFieldStoreShape admits a typed local into one direct enum field.

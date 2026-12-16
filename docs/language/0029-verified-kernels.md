@@ -127,3 +127,12 @@ and unverifiable projections keep the complete program.
 explain ownership --json adds owners (symbol, name and declaration)
 to dependent resource events. CLI and hover include owner lines. Symbol
 identifiers are local to a compilation. The original parent label remains.
+
+## 2.44 — aligned byte loans and growable buffers
+std.memory.bytes / bytes_mut borrow an Aligned allocation. buffer()
+returns a 64-byte aligned Buffer. reserve and resize return capacity and
+length respectively. append adds a byte. clear retains capacity. contents
+and contents_mut lend only initialized bytes. Growth allocates before
+releasing old storage. Errors 1 and 2 mean overflow and allocation failure.
+Direct mutable void pointer fields accept same-type local stores. SDK storage
+operations still require exact embedded provenance. Refresh kernel locks.

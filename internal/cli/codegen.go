@@ -211,9 +211,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 		}
 		if mode == "build" {
-			w.program = reachableSDK(w.program, workspace)
+			w.program = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
-		m, err := llvmbackend.GenerateCached(w.program, w.entryName, id, cache)
+		m, err := llvmbackend.GenerateApplication(w.program, w.entryName, id, false, cache, w.sdkStorage)
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)

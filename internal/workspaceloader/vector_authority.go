@@ -44,7 +44,7 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 				modules |= sdkstdlib.OptionalModuleForImport(module.Path)
 			}
 		}
-		if modules&(sdkstdlib.VectorModule|sdkstdlib.AllocatorModule) == 0 {
+		if modules&(sdkstdlib.VectorModule|sdkstdlib.AllocatorModule|sdkstdlib.MemoryModule) == 0 {
 			return nil, nil
 		}
 		if modules&sdkstdlib.KernelModules != 0 {

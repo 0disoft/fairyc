@@ -37,6 +37,13 @@ func (b *builder) operation(o mir.Operation) {
 	case mir.OperationFieldRead, mir.OperationFieldStore, mir.OperationFieldBorrow:
 		b.field(o)
 		return
+	case mir.OperationStorageBorrow, mir.OperationStorageBorrowMut:
+		if elem, ok := hir.IndexedViewElement(o.Type); ok && elem == hir.TypeU8 && len(o.Operands) == 3 {
+			b.store(o.DestinationLocal, b.descriptor(b.value(o.Operands[1]), b.value(o.Operands[2])))
+		} else {
+			b.fail("only byte storage views are supported")
+		}
+		return
 	case mir.OperationSharedReborrow:
 		b.store(o.DestinationLocal, b.value(o.Operands[0]))
 		return

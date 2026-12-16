@@ -69,13 +69,13 @@ type generator struct {
 
 // Check walks the same lowering rules as Generate without writing an IR module.
 func Check(p mir.Program, entry string, id target.ID) error {
-	_, err := generate(p, entry, id, true, nil)
+	_, err := GenerateApplication(p, entry, id, true, nil, false)
 	return err
 }
 
 // Generate produces independently linkable units from verified MIR.
 func Generate(p mir.Program, entry string, id target.ID) (Module, error) {
-	return generate(p, entry, id, false, nil)
+	return GenerateApplication(p, entry, id, false, nil, false)
 }
 
 // UnitCache stores generated IR only. Verification and ABI planning always
@@ -86,13 +86,19 @@ type UnitCache interface {
 }
 
 func GenerateCached(p mir.Program, entry string, id target.ID, cache UnitCache) (Module, error) {
-	return generate(p, entry, id, false, cache)
+	return GenerateApplication(p, entry, id, false, cache, false)
 }
-func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitCache) (Module, error) {
+
+// GenerateApplication accepts storage admission only from authenticated SDK workspaces.
+func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
-	if failures := mir.Verify(p); len(failures) > 0 {
+	verify := mir.Verify
+	if sdkStorage {
+		verify = mir.VerifyStorageTransfers
+	}
+	if failures := verify(p); len(failures) > 0 {
 		return Module{}, fmt.Errorf("MIR verification failed: %v", failures[0])
 	}
 	profile := id

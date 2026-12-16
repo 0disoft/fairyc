@@ -30,8 +30,8 @@ def main():
     args = parser.parse_args()
     if args.compare and args.safe:
         parser.error("select --safe or --compare")
-    limit = 4096 if args.safe or args.compare else 262144
-    size = args.size if args.size is not None else limit
+    limit = 262144
+    size = args.size if args.size is not None else (4096 if args.safe or args.compare else limit)
     if not 16 <= size <= limit or size % 4:
         parser.error(f"expected a multiple of four in 16..{limit}")
     os.environ["FAIRYC_SEARCH_POSITION"] = args.position
@@ -53,6 +53,7 @@ def main():
         main = root / "src/main.fy"
         body = main.read_text()
         variants = {"raw": body}
+        raw_body = body
         if args.safe or args.compare:
             old = "        begin_case(3)\n        end_search(search(text, n))"
             if body.count(old) != 1:
@@ -62,8 +63,23 @@ def main():
         for j in 0..n {{ buf[j] = text[j] }}
         begin_case(3)
         end_search(scan.find(view buf, 10))"""
-            variants = {"safe": "use std.search as scan\n\n" + body.replace(old, setup)}
+            imports = "use std.search as scan\n"
+            if size > 4096:
+                imports += "use std.memory as memory\n"
+                body = body.replace("main() -> i32 {", "measure() -> i32 fails u32 {") + """
+main() -> i32 {
+    status := measure() catch err { return 1 }
+    return status
+}
+"""
+                setup = """        var buf := try memory.aligned(n, 64)
+        for j in 0..n { memory.write(edit buf, j, text[j]) }
+        data := memory.bytes(view buf)
+        begin_case(3)
+        end_search(scan.find(data, 10))"""
+            variants = {"safe": imports + "\n" + body.replace(old, setup)}
             if args.compare:
+                body = raw_body
                 start = body.index("        blocks := n - n % 128")
                 end = body.index("        end := n - n % 32", start)
                 variants["raw32"] = body[:start] + body[end:]

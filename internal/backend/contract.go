@@ -155,6 +155,10 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					if k == Native && !Policy(k, id, Enums).Available() {
 						report(o.Kind.String())
 					}
+				case mir.OperationStorageBorrow, mir.OperationStorageBorrowMut:
+					if elem, view := hir.IndexedViewElement(o.Type); k == Native && (!view || elem != hir.TypeU8) {
+						report(o.Kind.String())
+					}
 				case mir.OperationArrayBorrowView, mir.OperationViewLength, mir.OperationViewEmpty, mir.OperationViewIndex, mir.OperationViewIndexCheck, mir.OperationViewSlice, mir.OperationViewSliceCheck, mir.OperationViewIndexStore, mir.OperationViewElementBorrow:
 				case mir.OperationArrayConstruct, mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationArrayLength, mir.OperationArrayIndexCheck, mir.OperationUse, mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary, mir.OperationBinary, mir.OperationFieldRead, mir.OperationStructConstruct:
 				default:
