@@ -110,7 +110,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						if strings.HasPrefix(o.Operator, "atomic::") || strings.HasPrefix(o.Operator, "atomic_local::") {
 							continue
 						}
-						if _, query := hardware.Query(o.Operator); query || o.Operator == "simd::lanes_u8" || o.Operator == "simd::add_sat_even_u8" || o.Operator == "simd::add_sat_u8" || o.Operator == "simd::scale_f32" {
+						if _, query := hardware.Query(o.Operator); query || o.Operator == "simd::add_sat_bytes" || o.Operator == "simd::lanes_u8" || o.Operator == "simd::add_sat_even_u8" || o.Operator == "simd::add_sat_u8" || o.Operator == "simd::scale_f32" {
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}

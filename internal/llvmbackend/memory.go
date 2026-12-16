@@ -100,7 +100,10 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 	case "simd::add_sat_even_u8":
 		b.unit.Declarations["fy_add_sat_even_u8"] = "declare void @fy_add_sat_even_u8(ptr, i64, i8)"
 		b.line("  call void @fy_add_sat_even_u8(ptr %s, i64 %s, i8 %s)", x, y, n)
-	case "simd::add_sat_u8":
+	case "simd::add_sat_bytes", "simd::add_sat_u8":
+		if o.Operator == "simd::add_sat_bytes" {
+			x, y, n = b.temp("extractvalue %s %s, 0", viewIR, x), b.temp("extractvalue %s %s, 1", viewIR, x), y
+		}
 		b.unit.Declarations["fy_add_sat_u8"] = "declare void @fy_add_sat_u8(ptr, i64, i8)"
 		b.line("  call void @fy_add_sat_u8(ptr %s, i64 %s, i8 %s)", x, y, n)
 	case "simd::scale_f32":

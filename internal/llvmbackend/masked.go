@@ -10,12 +10,17 @@ import (
 func (b *builder) maskedVector(o mir.Operation, args [3]string) string {
 	lane, n := hir.SIMDShape(o.OwnerType)
 	x, y := args[0], args[1]
+	bounded := o.Operator == "simd::read" || o.Operator == "simd::write"
+	if bounded {
+		length := b.temp("extractvalue %s %s, 1", viewIR, x)
+		data := b.temp("extractvalue %s %s, 0", viewIR, x)
+		off := b.temp("select i1 %s, i64 %s, i64 %s", b.temp("icmp ult i64 %s, %s", y, length), y, length)
+		x = b.temp("getelementptr i8, ptr %s, i64 %s", data, off)
+		y = args[2]
+		args[len(o.Operands)-1] = b.tailMask(b.temp("sub i64 %s, %s", length, off), n)
+	}
 	if o.Operator == "simd::tail_mask" {
-		// Keep the shift in range even for 64 active lanes.
-		full := b.temp("icmp uge i64 %s, %d", x, n)
-		count := b.temp("select i1 %s, i64 0, i64 %s", full, x)
-		low := b.temp("sub i64 %s, 1", b.temp("shl i64 1, %s", count))
-		return b.temp("select i1 %s, i64 %d, i64 %s", full, (uint64(1)<<n)-1, low)
+		return b.tailMask(x, n)
 	}
 	vec := b.typ(o.OwnerType)
 	kind := "i"
@@ -32,13 +37,17 @@ func (b *builder) maskedVector(o mir.Operation, args [3]string) string {
 	switch o.Operator {
 	case "simd::mask_select":
 		return b.temp("select %s %s, %s %s, %s %s", maskType, mask, vec, x, vec, y)
-	case "simd::masked_load":
-		b.guardPointer(x, 1)
+	case "simd::masked_load", "simd::read":
+		if !bounded {
+			b.guardPointer(x, 1)
+		}
 		name := "llvm.masked.load." + suffix + ".p0"
 		b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(ptr, i32 immarg, %s, %s)", vec, name, maskType, vec)
 		return b.temp("call %s @%s(ptr %s, i32 1, %s %s, %s zeroinitializer)", vec, name, x, maskType, mask, vec)
-	case "simd::masked_store":
-		b.guardPointer(x, 1)
+	case "simd::masked_store", "simd::write":
+		if !bounded {
+			b.guardPointer(x, 1)
+		}
 		name := "llvm.masked.store." + suffix + ".p0"
 		b.unit.Declarations[name] = fmt.Sprintf("declare void @%s(%s, ptr, i32 immarg, %s)", name, vec, maskType)
 		b.line("  call void @%s(%s %s, ptr %s, i32 1, %s %s)", name, vec, y, x, maskType, mask)
@@ -62,4 +71,12 @@ func (b *builder) maskedVector(o mir.Operation, args [3]string) string {
 	b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(ptr, %s, %s)", vec, name, maskType, vec)
 	b.line("  store %s %s, ptr %s, align 8", vec, x, slot)
 	return b.temp("call %s @%s(ptr %s, %s %s, %s zeroinitializer)", vec, name, slot, maskType, mask, vec)
+}
+
+func (b *builder) tailMask(x string, n int) string {
+	// Keep the shift in range even for 64 active lanes.
+	full := b.temp("icmp uge i64 %s, %d", x, n)
+	count := b.temp("select i1 %s, i64 0, i64 %s", full, x)
+	low := b.temp("sub i64 %s, 1", b.temp("shl i64 1, %s", count))
+	return b.temp("select i1 %s, i64 %d, i64 %s", full, (uint64(1)<<n)-1, low)
 }

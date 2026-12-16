@@ -8,6 +8,8 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 		return []Type{}, TypeBool, true
 	}
 	switch name {
+	case "simd::add_sat_bytes":
+		return []Type{MutableBorrow(TypeByteSlice), TypeU8}, TypeVoid, true
 	case "simd::lanes_u8":
 		return []Type{}, TypeUSize, true
 	case "simd::add_sat_even_u8", "simd::add_sat_u8":

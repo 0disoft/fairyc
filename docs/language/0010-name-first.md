@@ -1,4 +1,4 @@
-# Fairy C 2.35 development surface
+# Fairy C 2.36 development surface
 
 The Go frontend accepts the [language 22 grammar](../../spec/grammar/language-22.ebnf).
 The Go CLI defaults to language 22 for console projects. Use `--template v1`

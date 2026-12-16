@@ -12,7 +12,7 @@ type simdLanes []uint64
 
 func (*simdLanes) runtimeValuePayload() {}
 
-func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
+func (r *executionState) executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 	lane, n := hir.SIMDShape(op.OwnerType)
 	var args [3]runtimeValue
 	var vectors [3]simdLanes
@@ -38,6 +38,28 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 	}
 	if !mir.ValidMemory(op, types[:len(op.Operands)]) {
 		return capabilityError("invalid vector operation")
+	}
+	if op.Operator == "simd::read" || op.Operator == "simd::write" {
+		v, start := args[0], args[1].u64()
+		lanes := make(simdLanes, n)
+		for i := 0; i < n && start < v.view().length && uint64(i) < v.view().length-start; i++ {
+			j := start + uint64(i)
+			if op.Operator == "simd::write" {
+				if err := r.storeIndexed(v, j, unsignedRuntimeValue(hir.TypeU8, vectors[2][i])); err != nil {
+					return err
+				}
+			} else {
+				val, err := v.byteAt(j)
+				if err != nil {
+					return err
+				}
+				lanes[i] = uint64(val)
+			}
+		}
+		if op.Operator == "simd::read" {
+			locals[op.DestinationLocal] = runtimeValue{kind: valueSIMD, typ: op.OwnerType, payload: &lanes}
+		}
+		return nil
 	}
 	a, b, c := vectors[0], vectors[1], vectors[2]
 	if op.Operator == "simd::dot_u8" {

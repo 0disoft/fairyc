@@ -51,3 +51,10 @@ On C11 aligned_alloc hosts, `use std.memory as memory` provides zeroed
 `aligned(size, alignment)` with 16/32/64 byte alignment and automatic free.
 Use len/read/write for checked byte access. Standalone kernel imports use
 a reduced, separately digested SDK so LLVM need not compile unrelated IO.
+
+## 2.36
+For N = 16, 32 or 64, simd.read_u8xN(view, offset) zero-pads the tail,
+and simd.write_u8xN(edit, offset, vector) writes only available bytes.
+At or past length no bytes are accessed. simd.add_sat_bytes(edit, k)
+uses the existing scalable Linux kernel with scalar fallback. No raw
+address or vector-length-dependent type escapes these operations.

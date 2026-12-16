@@ -18,6 +18,26 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 			return nil
 		}
 		switch op.Operator {
+		case "simd::add_sat_bytes":
+			v, k, err := evaluateTwo(locals, op.Operands)
+			if err != nil {
+				return err
+			}
+			if v.kind != valueView || v.view() == nil || !mir.ValidMemory(op, []hir.Type{v.typ, k.typ}) {
+				return capabilityError("invalid byte edit")
+			}
+			for i := uint64(0); i < v.view().length; i++ {
+				if err := r.consumeStep(); err != nil {
+					return err
+				}
+				x, err := v.byteAt(i)
+				if err != nil {
+					return err
+				}
+				if err := r.storeIndexed(v, i, unsignedRuntimeValue(hir.TypeU8, min(255, uint64(x)+k.u64()))); err != nil {
+					return err
+				}
+			}
 		case "simd::lanes_u8":
 			locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, 1)
 		case "cpu::cache_line":
@@ -57,7 +77,7 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 		return nil
 	}
 	if hir.IsSIMD(op.OwnerType) {
-		return executeSIMD(locals, op)
+		return r.executeSIMD(locals, op)
 	}
 	if op.Operator == "byte_swap" {
 		value, err := evaluateOne(locals, op.Operands)

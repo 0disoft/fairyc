@@ -201,7 +201,7 @@ func (b *builder) operation(o mir.Operation) {
 			v = b.temp("load %s, ptr %s, align %d", vec, x, align)
 		case "simd::dot_u8":
 			v = b.byteDot(x, y)
-		case "simd::mask_select", "simd::compress", "simd::expand", "simd::masked_load", "simd::masked_store", "simd::tail_mask":
+		case "simd::read", "simd::write", "simd::mask_select", "simd::compress", "simd::expand", "simd::masked_load", "simd::masked_store", "simd::tail_mask":
 			v = b.maskedVector(o, a)
 			if o.Type == hir.TypeVoid {
 				return
