@@ -206,6 +206,10 @@ static inline uintptr_t fy_thread_sum(const uint8_t *p, uintptr_t n) {
 func NativeHardwareSupport(scale bool) string {
 	source := cpuSupport
 	for _, f := range hardware.Features() {
+		if f.Arch == "aarch64" || f.Name == "rvv" {
+			source += fmt.Sprintf("int fy_cpu_has_%s(void) { static int cached; int x=__atomic_load_n(&cached,__ATOMIC_RELAXED); if (!x) { x=FY_HAS_%s ? 2 : 1; __atomic_store_n(&cached,x,__ATOMIC_RELAXED); } return x==2; }\n", f.Name, strings.ToUpper(f.Name))
+			continue
+		}
 		source += fmt.Sprintf("int fy_cpu_has_%s(void) { return FY_HAS_%s; }\n", f.Name, strings.ToUpper(f.Name))
 	}
 	if scale {

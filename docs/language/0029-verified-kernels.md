@@ -274,3 +274,9 @@ decisions include a reasonCode and the enclosing function location.
 Native emit, inspect and build resolve a plan using backend.Supports.
 Optimization reports include projection status (full, no SDK, retained
 declarations or verification fallback). check shares verified SDK projection.
+
+## 2.62 — per-function dispatch floors and small buffer search
+Use --dispatch-map '{"qualifiedName":4096}' for exact auto functions
+identified by inspect. The global floor still applies. Small searches
+below 8192 bytes avoid the auto dispatcher. Native Arm and RV probes
+cache stable hardware bits atomically. Refresh locks importing search.

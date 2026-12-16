@@ -197,7 +197,7 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if args[0] == "emit" && len(args) > 1 && args[1] == "c" {
 		return rejectRemovedStableEmit(stderr)
 	}
-	if args[0] == "emit" || args[0] == "inspect" || args[0] == "build" && (slices.Contains(args, "--dispatch-min") || slices.Contains(args, "--lto") || slices.Contains(args, "--pgo-use") || slices.Contains(args, "--pgo-generate") || slices.Contains(args, "--backend") || slices.Contains(args, "--cpu") || slices.Contains(args, string(target.RISCV64NoneELF))) {
+	if args[0] == "emit" || args[0] == "inspect" || args[0] == "build" && (slices.Contains(args, "--dispatch-map") || slices.Contains(args, "--dispatch-min") || slices.Contains(args, "--lto") || slices.Contains(args, "--pgo-use") || slices.Contains(args, "--pgo-generate") || slices.Contains(args, "--backend") || slices.Contains(args, "--cpu") || slices.Contains(args, string(target.RISCV64NoneELF))) {
 		return runCodegen(ctx, args, sourceRoot, stdout, stderr)
 	}
 	if args[0] == "build" {

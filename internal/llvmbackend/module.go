@@ -92,9 +92,9 @@ func GenerateCached(p mir.Program, entry string, id target.ID, cache UnitCache) 
 
 // GenerateApplication accepts storage admission only from authenticated SDK workspaces.
 func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool) (Module, error) {
-	return GenerateTuned(p, entry, id, check, cache, sdkStorage, 0)
+	return GenerateTuned(p, entry, id, check, cache, sdkStorage, 0, nil)
 }
-func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int) (Module, error) {
+func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int, floors map[string]int) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
@@ -162,6 +162,19 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 			g.names[f.Symbol] = "main"
 		}
 	}
+	for name := range floors {
+		found := false
+		for i := range p.Functions {
+			f := &p.Functions[i]
+			if f.Name == name && f.CPU == "auto" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Module{}, fmt.Errorf("no auto dispatch function %q", name)
+		}
+	}
 	propagateAccess(p.Functions, g.access)
 	// Foreign declarations share the ABI plan with definitions, but never
 	// produce a function body or a cache unit.
@@ -198,6 +211,7 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 	}
 	for i := range p.Functions {
 		f := &p.Functions[i]
+		g.dispatchMin = max(dispatchMin, floors[f.Name])
 		locals, err := mir.LocalTypes(f, g.funcs, nil)
 		if err != nil {
 			return Module{}, err

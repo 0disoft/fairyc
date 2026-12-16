@@ -34,7 +34,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -76,6 +76,17 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 		for _, key := range []string{"--cost", "--bounds", "--vectorization", "--registers"} {
 			opts[key] = "yes"
+		}
+	}
+	var floors map[string]int
+	if raw := opts["--dispatch-map"]; raw != "" {
+		if opts["--backend"] == "c" || opts["--mir"] != "" || opts["--target"] == string(target.RISCV64NoneELF) || json.Unmarshal([]byte(raw), &floors) != nil || len(floors) == 0 {
+			return invocationError(stderr, "expected a native function to byte floor JSON map")
+		}
+		for name, n := range floors {
+			if name == "" || n < 0 || n > 1<<30 {
+				return invocationError(stderr, "invalid dispatch floor")
+			}
 		}
 	}
 	var floor int
@@ -154,7 +165,8 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	}
 	if cached {
 		hash := sha256.New()
-		fmt.Fprintf(hash, "dispatch-v1 %d\n", floor)
+		json.NewEncoder(hash).Encode(floors)
+		fmt.Fprintf(hash, "dispatch-v2 %d\n", floor)
 		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
 		for _, pkg := range workspace.Packages {
 			writePackageIdentity(hash, pkg)
@@ -196,7 +208,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if opts["--full"] == "" {
 			w.program, projection = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
-		m, err := llvmbackend.GenerateTuned(w.program, w.entryName, id, false, cache, w.sdkStorage, floor)
+		m, err := llvmbackend.GenerateTuned(w.program, w.entryName, id, false, cache, w.sdkStorage, floor, floors)
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)
@@ -225,7 +237,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		for i := range w.program.Functions {
 			fn := &w.program.Functions[i]
 			if fn.CPU == "auto" {
-				plans[fn.Name] = llvmbackend.TunedThresholds(id, fn, floor)
+				plans[fn.Name] = llvmbackend.TunedThresholds(id, fn, max(floor, floors[fn.Name]))
 			}
 		}
 		lineFor := functionLines(workspace)

@@ -1,6 +1,21 @@
 /// First matching byte or the slice length. Padding never counts as input.
 export find(data: view []u8, value: u8) -> usize {
-    return find_impl(data, value)
+    if data.len >= 8192 { return find_impl(data, value) }
+    needle: vec[32, u8] = simd.splat(value)
+    var i: usize = 0
+    for data.len - i >= 32 {
+        chunk := simd.read_u8x32(data, i)
+        hits := simd.mask_bits(simd.equal(chunk, needle))
+        if hits != 0 {
+            return i + bits.trailing_zeros(hits)
+        }
+        i += 32
+    }
+    for i < data.len {
+        if data[i] == value { return i }
+        i += 1
+    }
+    return data.len
 }
 
 @cpu(auto)
