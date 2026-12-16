@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/backend"
 	"io"
 	"os"
 	"path/filepath"
@@ -30,8 +32,11 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if cmd == "inspect" && len(args) >= 2 && args[1] == "--dependencies" {
 		return inspectDependencies(args[2:], root, out, stderr)
 	}
-	if cmd == "inspect" && len(args) == 2 && args[1] == "--native-inputs" {
-		return inspectInputs(root, out, stderr)
+	if cmd == "inspect" && len(args) >= 2 && args[1] == "--native-inputs" {
+		if len(args) != 2 && (len(args) != 3 || args[2] != "--toolchain") {
+			return invocationError(stderr, "expected inspect --native-inputs [--toolchain]")
+		}
+		return inspectInputs(root, len(args) == 3, out, stderr)
 	}
 	opts := map[string]string{}
 	var rest []string
@@ -56,6 +61,23 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	auto := opts["--backend"] == "auto"
+	if auto {
+		if cmd != "build" || len(rest) > 0 {
+			return invocationError(stderr, "expected build --backend auto")
+		}
+		for k := range opts {
+			switch k {
+			case "--backend", "--locked", "--release", "--cache", "--target":
+			default:
+				return invocationError(stderr, "use explicit backend for "+k)
+			}
+		}
+		if opts["--target"] == string(target.RISCV64NoneELF) {
+			return invocationError(stderr, "bare metal requires explicit native backend")
+		}
+		opts["--backend"] = "native"
 	}
 	if opts["--input-digest"] != "" && (cmd != "build" || opts["--backend"] != "native" || opts["--locked"] == "" || opts["--target"] == string(target.RISCV64NoneELF)) {
 		return invocationError(stderr, "--input-digest requires --backend native --locked on Linux")
@@ -182,7 +204,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		}
 	}
 	if expected := opts["--input-digest"]; expected != "" {
-		actual, e := pinInputs(root, config.Project)
+		if strings.HasPrefix(expected, "tools-v1:") && lto != "" {
+			return invocationError(stderr, "tools-v1 requires default linker")
+		}
+		actual, e := inputIdentity(root, config.Project, strings.HasPrefix(expected, "tools-v1:"), id)
 		if e != nil {
 			return buildFailure(stderr, e)
 		}
@@ -255,6 +280,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		m, err := llvmbackend.GenerateWorkspace(w.program, w.entryName, id, false, cache, w.sdkStorage, floor, floors, sdkPackage(workspace))
 		irReused = m.Reused
 		if err != nil {
+			var unsupported *backend.Incompatible
+			if auto && errors.As(err, &unsupported) && ctx.Err() == nil {
+				fmt.Fprintf(stderr, "fairyc: auto selected C: %v\n", unsupported)
+				pass := slices.Clone(args)
+				pass[slices.Index(pass, "--backend")+1] = "c"
+				return runCodegen(ctx, pass, root, out, stderr)
+			}
 			return subsetCapabilityError(stderr, "native LLVM", err)
 		}
 		if mode == "--ir" {

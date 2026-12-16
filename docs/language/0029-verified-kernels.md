@@ -383,3 +383,7 @@ Graph JSON adds branchEdges for selected branch events. Hover uses the lexical b
 
 ## 2.78 — Unify search kernels and evaluate held-out PGO runs
 The SDK dispatches one private vector kernel with an 8192-byte default floor. A positive explicit tuning floor overrides it subject to architecture minima. Training plans can supply evaluationRuns and evaluationExitCodes. With those fields auto applies the tuned profile only for at least 5% median improvement on evaluation. New local plans without a C manifest verify in Go. C dependencies and older unsorted plans use Python verification.
+
+## 2.79 — Select backends explicitly and pin native tool identities
+build --backend auto accepts Linux target, cache, locked and release options. Only typed backend capability blockers select C. Frontend, verification, generation and tool failures remain visible. Explicit native stays strict.
+inspect --native-inputs --toolchain adds a tools-v1 digest for x86_64-linux-gnu, the compiler, clang and ld on PATH. Use it with --input-digest --locked --backend native without LTO. This is not a lock of system libraries or the sysroot.
