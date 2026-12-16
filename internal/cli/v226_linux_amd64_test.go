@@ -44,3 +44,21 @@ func TestV226Induction(t *testing.T) {
 		}
 	}
 }
+
+func TestV227Auto(t *testing.T) {
+	root, _ := llvmProject(t)
+	writeV26(t, root, "src/main.fy", "@cpu(auto)\n"+vectorLoop)
+	writeV26(t, root, "fairy.linux.json", `{"schema":"fairyc.linux-build/v1","sources":["data.c"]}`)
+	writeV26(t, root, "data.c", `#include <stdint.h>
+int32_t *data(void){static int32_t a[4097]={213}; return a;}`)
+	for arch, probe := range map[string]string{"x86_64": "avx512f", "aarch64": "sve2", "riscv64": "rvv"} {
+		ir := llvmCLI(t, root, "emit --ir --target "+arch+"-linux-gnu")
+		if !strings.Contains(ir, "call i32 @fy_cpu_has_"+probe+"()") || !strings.Contains(ir, ".base(") {
+			t.Fatal(ir)
+		}
+	}
+	for _, kind := range []string{"native", "c"} {
+		llvmCLI(t, root, "build --backend "+kind+" --release")
+		runNativeV26(t, root, targetsV25()[0], 42)
+	}
+}

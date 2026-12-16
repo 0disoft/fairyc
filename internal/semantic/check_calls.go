@@ -92,7 +92,7 @@ func (c *typeChecker) checkCall(expression *ast.Expression, result *hir.Expressi
 		return hir.TypeInvalid
 	}
 	for _, attr := range callee.function.Attributes {
-		if attr.Name == "cpu" && (len(attr.Arguments) != 1 || c.cpuGuard != "cpu::has."+attr.Arguments[0].Raw) {
+		if attr.Name == "cpu" && (len(attr.Arguments) != 1 || attr.Arguments[0].Raw != "auto" && c.cpuGuard != "cpu::has."+attr.Arguments[0].Raw) {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "@cpu call requires matching if cpu.has guard")
 		}
 	}

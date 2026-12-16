@@ -9,6 +9,10 @@ import (
 )
 
 func emitCPUAttribute(out *strings.Builder, feature string) {
+	if feature == "auto" {
+		out.WriteString("\n#if defined(__x86_64__) && defined(__linux__) && defined(__GNUC__) && !defined(__clang__)\n__attribute__((target_clones(\"avx512f\",\"avx2\",\"default\")))\n#endif\n")
+		return
+	}
 	f, ok := hardware.Lookup(feature)
 	if !ok || !hardware.Specializable(feature) {
 		return

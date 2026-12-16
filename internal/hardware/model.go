@@ -50,7 +50,13 @@ func Query(op string) (Feature, bool) {
 	}
 	return Lookup(name)
 }
-func Specializable(name string) bool { f, ok := Lookup(name); return ok && f.LLVM != "" }
+func Specializable(name string) bool {
+	if name == "auto" {
+		return true
+	}
+	f, ok := Lookup(name)
+	return ok && f.LLVM != ""
+}
 
 // A scalable shape describes a minimum group size only. Such shapes cannot
 // enter fixed-size storage, the language 22 parser or the C ABI.

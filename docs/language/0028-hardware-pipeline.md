@@ -65,3 +65,15 @@ existing single-predecessor bounds proof. Constant larger steps need a
 sufficiently small proven bound. Calls and counter reassignments invalidate
 the proof. LLVM retains control of vector width, dependence analysis and
 profitability. No floating-point reassociation is enabled.
+
+## 2.27 — Automatic CPU dispatch
+
+Place `@cpu(auto)` on a private non-generic function. Call it directly.
+Native Linux code keeps a baseline and guarded clones in one cache unit.
+The first usize parameter, if present, is a size hint. The initial minimum
+counts are 32 for AVX2, 1024 for AVX-512F, 64 for SVE or RVV, and 128
+for SVE2. These are heuristics. Without a hint the best available feature
+in that order of preference (widest first) is selected at each call.
+NEON is baseline on AArch64. GCC Linux x86-64 uses target_clones with
+its own resolver. Other C builds and the interpreter retain baseline behavior.
+The attribute does not authorize feature-only source instructions.

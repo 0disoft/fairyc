@@ -216,6 +216,9 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 			continue
 		}
 		b.unit.Body = strings.Replace(b.out.String(), "entry:\n", "entry:\n"+b.scratchSlots.String(), 1)
+		if f.CPU == "auto" {
+			b.dispatch(f)
+		}
 		if cache != nil {
 			cache.Save(key, b.unit)
 		}
