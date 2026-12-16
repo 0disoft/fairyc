@@ -170,7 +170,7 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 			continue
 		}
 		if variants := g.variants(name); len(variants) > 0 {
-			put(name)
+			put([]any{name, g.enums[name].CBase})
 			for _, v := range variants {
 				put(v.name)
 				for _, field := range v.fields {

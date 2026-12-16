@@ -128,10 +128,6 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 		g.resources[r.Type] = r
 	}
 	for _, e := range p.EnumTypes {
-		if e.CBase != "" {
-			reason := "native C enum ABI unavailable"
-			return Module{}, &backend.Incompatible{Message: reason + " for " + e.Name, Items: []backend.Blocker{{Name: e.Name, Reason: reason, Source: e.Span.Source, Offset: e.Span.StartByte}}}
-		}
 		g.enums[e.Type] = e
 	}
 	for _, s := range p.StructTypes {
@@ -339,6 +335,7 @@ func (b *builder) temp(format string, a ...any) string {
 	return v
 }
 func (b *builder) typ(t hir.Type) string {
+	t = b.enumScalar(t)
 	if _, _, ok := hir.BorrowElement(t); ok {
 		if _, view := hir.IndexedViewElement(t); view || t == hir.SharedBorrow(hir.TypeStr) {
 			return viewIR
@@ -382,6 +379,7 @@ func (b *builder) typ(t hir.Type) string {
 	return ""
 }
 func (b *builder) abi(t hir.Type, result bool) string {
+	t = b.enumScalar(t)
 	typ := b.typ(t)
 	if b.Target == target.AArch64LinuxGNU {
 		return typ
@@ -487,7 +485,11 @@ func (b *builder) function(f *mir.Function) {
 			b.unit.Slots--
 			continue
 		}
-		b.line("  %%s%d = alloca %s", l, typ)
+		if r := b.records[b.locals[l]]; r != nil && r.def.Alignment != 0 {
+			b.line("  %%s%d = alloca %s, align %d", l, typ, r.def.Alignment)
+		} else {
+			b.line("  %%s%d = alloca %s", l, typ)
+		}
 	}
 	b.initFlags(f)
 	if f.DropGlueFor != (hir.Type{}) {

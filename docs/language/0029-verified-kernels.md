@@ -399,3 +399,6 @@ Cached builds with at least twelve units group functions by source, size and blo
 
 ## 2.83 — Use Linux target profiles and target-specific tool digests
 Hosted LLVM selection and SDK admission use the requested Linux profile. Bare metal has no hosted SDK. inspect --native-inputs --toolchain --target ID produces tools-v2 for the compiler, transport driver, linker, ABI, driver search paths and driver-resolved named libraries. It does not hash the complete sysroot or transitive shared objects. tools-v1 remains available without --target.
+
+## 2.84 — Lower C enum fields and packed and aligned private records
+Native LP64 lowering uses C enum base widths and sign attributes. C records retain their existing calling convention classifier. Packed private records use alignment-one field accesses. Explicit alignment adds a trailing zero-length alignment member. Existing frontend restrictions on standalone foreign enums and packed C ABI remain in force.

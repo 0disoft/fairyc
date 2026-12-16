@@ -79,7 +79,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 	if k == Native {
 		for _, s := range p.StructTypes {
 			private := !s.ReprC && len(s.Fields) > 0
-			if !s.ReprC && !private || s.Alignment != 0 || s.Packed {
+			if !s.ReprC && !private || s.ReprC && (s.Alignment != 0 || s.Packed) {
 				add(s.Name, "native records require @layout(C)", s.Span)
 			}
 		}

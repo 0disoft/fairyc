@@ -36,7 +36,7 @@ func (g *generator) internalType(t hir.Type) bool {
 	_, _, borrow := hir.BorrowElement(t)
 	_, _, result := hir.ResultElements(t)
 	_, option := hir.OptionElement(t)
-	return r || e || borrow || result || option || (g.records[t] != nil && !g.records[t].def.ReprC)
+	return r || e && g.enums[t].CBase == "" || borrow || result || option || (g.records[t] != nil && !g.records[t].def.ReprC)
 }
 
 func (b *builder) privateType(t hir.Type) string {
@@ -81,6 +81,16 @@ func (b *builder) privateType(t hir.Type) string {
 		return ""
 	}
 	ir := "{ " + strings.Join(fields, ", ") + " }"
+	if r := b.records[t]; r != nil {
+		if r.def.Packed {
+			ir = "<" + ir + ">"
+		}
+		if n := r.def.Alignment; n != 0 {
+			// A trailing zero-length member raises ABI alignment without moving fields.
+			fields = append(fields, fmt.Sprintf("[0 x <%d x i8>]", n))
+			ir = "{ " + strings.Join(fields, ", ") + " }"
+		}
+	}
 	b.private[t] = ir
 	return ir
 }
@@ -111,6 +121,10 @@ func (b *builder) slot(t hir.Type, variant, field string) (int, int, hir.Type) {
 func (b *builder) constructTag(o mir.Operation) {
 	typ := b.typ(o.Type)
 	tag, _, _ := b.slot(o.Type, o.Variant, "")
+	if b.enums[o.Type].CBase != "" {
+		b.store(o.DestinationLocal, fmt.Sprint(tag))
+		return
+	}
 	v := b.temp("insertvalue %s zeroinitializer, i32 %d, 0", typ, tag)
 	for i, arg := range o.Operands {
 		field := ""
@@ -149,9 +163,15 @@ func (b *builder) tagBranch(t mir.Terminator) {
 	}
 	arg := t.SwitchOperands[0]
 	typ := b.locals[arg.Local]
-	tag := b.temp("extractvalue %s %s, 0", b.typ(typ), b.value(arg))
+	tag := b.value(arg)
+	lane := "i32"
+	if b.enums[typ].CBase != "" {
+		lane = b.typ(typ)
+	} else {
+		tag = b.temp("extractvalue %s %s, 0", b.typ(typ), tag)
+	}
 	label := b.next
-	b.line("  switch i32 %s, label %%invalid%d [", tag, label)
+	b.line("  switch %s %s, label %%invalid%d [", lane, tag, label)
 	for i, id := range t.Successors {
 		index := i
 		if t.SwitchKind == "enum" {
@@ -161,7 +181,7 @@ func (b *builder) tagBranch(t mir.Terminator) {
 			}
 			index, _, _ = b.slot(typ, t.SwitchVariants[i], "")
 		}
-		b.line("    i32 %d, label %%b%d", index, id)
+		b.line("    %s %d, label %%b%d", lane, index, id)
 	}
 	b.line("  ]")
 	b.line("invalid%d:", label)
@@ -197,12 +217,16 @@ func (b *builder) field(o mir.Operation) {
 		return
 	}
 	addr := b.temp("getelementptr %s, ptr %s, i32 0, i32 %d", b.typ(owner), ptr, pos)
+	align := ""
+	if r := b.records[owner]; r != nil && r.def.Packed {
+		align = ", align 1"
+	}
 	switch o.Kind {
 	case mir.OperationFieldBorrow:
 		b.store(o.DestinationLocal, addr)
 	case mir.OperationFieldRead:
-		b.store(o.DestinationLocal, b.temp("load %s, ptr %s", b.typ(o.Type), addr))
+		b.store(o.DestinationLocal, b.temp("load %s, ptr %s%s", b.typ(o.Type), addr, align))
 	case mir.OperationFieldStore:
-		b.line("  store %s %s, ptr %s", b.typ(o.Type), b.value(o.Operands[1]), addr)
+		b.line("  store %s %s, ptr %s%s", b.typ(o.Type), b.value(o.Operands[1]), addr, align)
 	}
 }

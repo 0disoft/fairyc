@@ -21,6 +21,9 @@ type record struct {
 }
 
 func (g *generator) layoutOf(t hir.Type) (layout.Type, error) {
+	if base := g.enums[t].CBase; base != "" {
+		return layout.Type{Kind: layout.KindCEnum, Name: base}, nil
+	}
 	if r := g.records[t]; r != nil {
 		if !r.def.ReprC {
 			return layout.Type{}, fmt.Errorf("private record %s has no C ABI", t)
