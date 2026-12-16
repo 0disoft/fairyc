@@ -56,3 +56,12 @@ descending field alignment is reported only when it saves storage at the
 existing record alignment. Consider that order only for a new private type.
 No field is moved. JSON uses `fairyc.layout-analysis/v1`; ordinary layout
 output and foreign ABI contracts are unchanged.
+
+## 2.26 — Checked loop induction
+
+For an unchanged, unexposed usize below another usize, the next unit
+increment cannot overflow. LLVM lowering removes that check using the
+existing single-predecessor bounds proof. Constant larger steps need a
+sufficiently small proven bound. Calls and counter reassignments invalidate
+the proof. LLVM retains control of vector width, dependence analysis and
+profitability. No floating-point reassociation is enabled.

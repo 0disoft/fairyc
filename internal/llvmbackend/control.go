@@ -118,6 +118,10 @@ func (b *builder) branch(t mir.Terminator) {
 	case "checked-unary":
 		fail = b.temp("icmp eq %s %s, %s", typ, x, minimum)
 	case "checked-arithmetic":
+		if b.provenIncrement(t) {
+			b.line("  br label %%b%d", ok)
+			return
+		}
 		op := map[string]string{"+": "add", "-": "sub", "*": "mul"}[t.Operator]
 		if op == "" {
 			b.fail("unsupported checked arithmetic")

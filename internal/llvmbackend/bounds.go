@@ -64,7 +64,9 @@ func (b *builder) provenComparison(block *mir.Block, index mir.Operand, n uint64
 	}
 	left, right := cmp.Operands[0], cmp.Operands[1]
 	ops = ops[:len(ops)-1]
-	if right.Kind == mir.OperandLocal {
+	if right.Kind == mir.OperandLocal && n == ^uint64(0) && b.locals[right.Local] == hir.TypeUSize {
+		// Any usize is at most MaxUint. The strict comparison proves room for one.
+	} else if right.Kind == mir.OperandLocal {
 		if len(ops) == 0 {
 			return false
 		}
@@ -88,4 +90,25 @@ func (b *builder) provenComparison(block *mir.Block, index mir.Operand, n uint64
 	}
 	capture := ops[len(ops)-1]
 	return capture.Kind == mir.OperationAssign && capture.DestinationLocal == left.Local && len(capture.Operands) == 1 && capture.Operands[0] == index
+}
+
+// A checked usize increment is redundant when the current value was below
+// another usize. Follow only the final capture before the arithmetic check.
+// Address-taken counters and calls remain barriers in provenIndex.
+func (b *builder) provenIncrement(t mir.Terminator) bool {
+	if t.SwitchType != hir.TypeUSize || t.Operator != "+" || len(t.SwitchOperands) != 2 {
+		return false
+	}
+	index, step := t.SwitchOperands[0], t.SwitchOperands[1]
+	if step.Kind != mir.OperandUSize || step.U64 == 0 || index.Kind != mir.OperandLocal || b.proof.addresses[index.Local] != 0 {
+		return false
+	}
+	ops := b.proof.block.Operations
+	if len(ops) >= 2 && ops[len(ops)-1].Kind == mir.OperationArithmeticCheck {
+		capture := ops[len(ops)-2]
+		if capture.Kind == mir.OperationAssign && capture.DestinationLocal == index.Local && len(capture.Operands) == 1 {
+			index = capture.Operands[0]
+		}
+	}
+	return b.provenIndex(index, ^uint64(0)-step.U64+1)
 }
