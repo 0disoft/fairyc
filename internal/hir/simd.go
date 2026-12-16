@@ -47,6 +47,10 @@ func simdSignature(name string, v Type) ([]Type, Type, bool) {
 		}
 	}
 	switch name {
+	case "simd::dot_u8":
+		if lane == TypeU8 && SIMDBytes(v) == 16 {
+			return []Type{v, v}, TypeU32, true
+		}
 	case "simd::tail_mask":
 		if SIMDBytes(v) == 64 {
 			return []Type{TypeUSize}, TypeUSize, true

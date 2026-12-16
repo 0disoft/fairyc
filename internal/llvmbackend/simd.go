@@ -6,6 +6,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 func (b *builder) vectorOp(o mir.Operation, args [3]string) string {
@@ -85,6 +86,11 @@ func (b *builder) vectorOp(o mir.Operation, args [3]string) string {
 		b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(<8 x ptr>, i32 immarg, <8 x i1>, %s)", vec, name, vec)
 		return b.temp("call %s @%s(<8 x ptr> %s, i32 1, <8 x i1> %s, %s zeroinitializer)", vec, name, ptrs, valid, vec)
 	case "simd::shuffle":
+		if b.Target == target.AArch64LinuxGNU && lane == hir.TypeU8 && n == 16 {
+			const name = "llvm.aarch64.neon.tbl1.v16i8"
+			b.unit.Declarations[name] = "declare <16 x i8> @llvm.aarch64.neon.tbl1.v16i8(<16 x i8>, <16 x i8>)"
+			return b.temp("call <16 x i8> @%s(<16 x i8> %s, <16 x i8> %s)", name, x, y)
+		}
 		if b.avx2 && n == 8 && width == 32 {
 			if bits != vec {
 				x = b.temp("bitcast %s %s to %s", vec, x, bits)
@@ -111,4 +117,21 @@ func (b *builder) vectorOp(o mir.Operation, args [3]string) string {
 	}
 	b.fail("unsupported vector operation %s", o.Operator)
 	return ""
+}
+
+func (b *builder) byteDot(x, y string) string {
+	n := 16
+	var product string
+	if b.dotprod {
+		n = 4
+		const dot = "llvm.aarch64.neon.udot.v4i32.v16i8"
+		b.unit.Declarations[dot] = "declare <4 x i32> @llvm.aarch64.neon.udot.v4i32.v16i8(<4 x i32>, <16 x i8>, <16 x i8>)"
+		product = b.temp("call <4 x i32> @%s(<4 x i32> zeroinitializer, <16 x i8> %s, <16 x i8> %s)", dot, x, y)
+	} else {
+		widen := func(v string) string { return b.temp("zext <16 x i8> %s to <16 x i32>", v) }
+		product = b.temp("mul <16 x i32> %s, %s", widen(x), widen(y))
+	}
+	name := fmt.Sprintf("llvm.vector.reduce.add.v%di32", n)
+	b.unit.Declarations[name] = fmt.Sprintf("declare i32 @%s(<%d x i32>)", name, n)
+	return b.temp("call i32 @%s(<%d x i32> %s)", name, n, product)
 }

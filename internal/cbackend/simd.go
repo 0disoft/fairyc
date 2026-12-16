@@ -14,6 +14,9 @@ import (
 var simdPreamble = func() string {
 	var out strings.Builder
 	out.WriteString(`
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #define FY_SIMD_SSE2 1
@@ -60,6 +63,18 @@ func emitSIMD(out *strings.Builder, op mir.Operation, args [3]string, cpu string
 	}
 	out.WriteString("    {\n")
 	defer out.WriteString("    }\n")
+	if op.Operator == "simd::dot_u8" {
+		if cpu == "dotprod" {
+			fmt.Fprintf(out, "#if defined(__aarch64__)\n %s=vaddvq_u32(vdotq_u32(vdupq_n_u32(0),vld1q_u8(%s.bytes),vld1q_u8(%s.bytes)));\n#else\n", dst, a, b)
+			defer out.WriteString("#endif\n")
+		}
+		fmt.Fprintf(out, "#if defined(__aarch64__)\n uint8x16_t a=vld1q_u8(%s.bytes),b=vld1q_u8(%s.bytes); %s=vaddlvq_u16(vmull_u8(vget_low_u8(a),vget_low_u8(b)))+vaddlvq_u16(vmull_high_u8(a,b));\n#else\n %s=0;for(unsigned i=0;i<16;i++) %s+=(uint32_t)%s.bytes[i]*%s.bytes[i];\n#endif\n", a, b, dst, dst, dst, a, b)
+		return nil
+	}
+	if op.Operator == "simd::shuffle" && width == 16 && lane == hir.TypeU8 {
+		fmt.Fprintf(out, "#if defined(__aarch64__)\n vst1q_u8(%s.bytes,vqtbl1q_u8(vld1q_u8(%s.bytes),vld1q_u8(%s.bytes)));\n#else\n", dst, a, b)
+		defer out.WriteString("#endif\n")
+	}
 	if width == 64 && emitMaskedVector(out, op, args, dst, cpu) {
 		return nil
 	}

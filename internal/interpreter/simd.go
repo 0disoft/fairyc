@@ -40,6 +40,14 @@ func executeSIMD(locals map[mir.LocalID]runtimeValue, op mir.Operation) error {
 		return capabilityError("invalid vector operation")
 	}
 	a, b, c := vectors[0], vectors[1], vectors[2]
+	if op.Operator == "simd::dot_u8" {
+		var total uint64
+		for i, x := range a {
+			total += x * b[i]
+		}
+		locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeU32, total)
+		return nil
+	}
 	if op.Operator == "simd::tail_mask" {
 		count := min(args[0].u64(), uint64(n))
 		locals[op.DestinationLocal] = unsignedRuntimeValue(hir.TypeUSize, (uint64(1)<<count)-1)

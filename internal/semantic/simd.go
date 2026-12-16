@@ -17,7 +17,7 @@ func simdBuiltin(name string, m *moduleScope) (string, hir.Type) {
 	}
 	if m.file.Module.V2 {
 		switch name {
-		case "simd::mask_select", "simd::compress", "simd::expand", "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::mul", "simd::reduce_add":
+		case "simd::dot_u8", "simd::mask_select", "simd::compress", "simd::expand", "simd::min", "simd::max", "simd::mask_bits", "simd::add_sat", "simd::sub_sat", "simd::fma", "simd::mul", "simd::reduce_add":
 			return name, hir.TypeInvalid
 		}
 	}

@@ -19,6 +19,12 @@ func emitCPUAttribute(out *strings.Builder, feature string) {
 			f.Name = "avx2,fma"
 		}
 		fmt.Fprintf(out, "\n#if defined(__x86_64__)\n__attribute__((target(\"%s\"),noinline))\n#endif\n", f.Name)
+	case "aarch64":
+		attr := "+simd"
+		if feature == "dotprod" {
+			attr = "+dotprod"
+		}
+		fmt.Fprintf(out, "\n#if defined(__aarch64__)\n__attribute__((target(%q),noinline))\n#endif\n", attr)
 	case "riscv64":
 		out.WriteString("\n#if defined(__riscv) && __GNUC__ >= 15\n__attribute__((target(\"arch=+v\"),noinline))\n#endif\n")
 	}
@@ -96,6 +102,8 @@ var cpuSupport = func() string {
 			guard, expr = "defined(__x86_64__)", "1"
 		case "neon":
 			guard, expr = "defined(__aarch64__)", "1"
+		case "dotprod":
+			guard, expr = "defined(__aarch64__) && defined(HWCAP_ASIMDDP)", "(getauxval(AT_HWCAP) & HWCAP_ASIMDDP) != 0"
 		case "sve":
 			guard, expr = "defined(__aarch64__) && defined(HWCAP_SVE)", "(getauxval(AT_HWCAP) & HWCAP_SVE) != 0"
 		case "sve2":

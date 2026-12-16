@@ -23,3 +23,24 @@ func TestV220AArch64(t *testing.T) {
 		runV25(t, 42, "qemu-aarch64", filepath.Join(root, "build/aarch64-linux-gnu/native-backend"))
 	}
 }
+
+func TestV221ByteDot(t *testing.T) {
+	const src = `@cpu(dotprod)
+product(a: vec[16, u8], b: vec[16, u8]) -> u32 {
+    return simd.dot_u8(a, b)
+}
+main() -> i32 {
+    a: vec[16, u8] = simd.splat(255)
+    assert(simd.dot_u8(a, a) == 1040400)
+    assert(simd.reduce_add(simd.shuffle(a, a)) == 0)
+    if cpu.has(dotprod) { assert(product(a, a) == 1040400) }
+    return 42
+}
+`
+	differentialV25(t, src, 42, "")
+	root, _ := llvmProject(t)
+	writeV26(t, root, "src/main.fy", src)
+	if asm := llvmCLI(t, root, "emit --asm --release --target aarch64-linux-gnu"); !strings.Contains(asm, "udot") {
+		t.Fatal(asm)
+	}
+}

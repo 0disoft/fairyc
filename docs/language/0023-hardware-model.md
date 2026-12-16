@@ -44,7 +44,7 @@ storage. This convention is internal and is not an external vector ABI.
 | Linux target | Queries for this architecture | Private function specializations |
 | --- | --- | --- |
 | x86-64 | sse2, avx2, fma, avx512f, avx512bw, avx512dq, avx512vl, avx512vnni | All listed except sse2 |
-| AArch64 (C) | neon, sve, sve2 | None |
+| AArch64 (C) | neon, dotprod, sve, sve2 | neon, dotprod |
 | RV64 | rvv | rvv |
 
 `cpu.has` tests an individual capability. The [fma specialization](0026-avx2.md) requires AVX2 and FMA. The AVX-512 subsets require F,
@@ -54,7 +54,7 @@ Foreign features and interpreter queries return false. The build host does
 not decide the result. A true query permits a direct call to a matching
 `@cpu` function only in the positive arm. The attribute permits instruction
 selection within that function and does not force a particular instruction.
-Probing SVE does not enable SVE vector types or an AArch64 LLVM backend.
+Probing SVE does not enable SVE vector types and does not change fixed widths.
 
 The hardware contract revision participates in LLVM unit and final cache
 keys. A change to a query or a specialized function invalidates the affected
