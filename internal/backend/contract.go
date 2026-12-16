@@ -103,7 +103,8 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 					}
 				case mir.OperationMemory:
 					if _, ok := hir.VectorOperation(o.Operator); ok && hir.IsSIMD(o.OwnerType) {
-						if VectorPolicy(k, id, o.Operator, o.OwnerType).Path == "unsupported" {
+						plan := VectorPolicy(k, id, o.Operator, o.OwnerType)
+						if plan.Path == "unsupported" || plan.Path == "guarded-only" && f.CPU != "fma" {
 							report(o.Operator)
 						}
 						continue
@@ -124,7 +125,8 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 						}
 						switch o.Operator {
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
-						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
+						case "bytes::read_u32_le", "bytes::read_u32_be":
+						case "mem::fill", "mem::copy", "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}

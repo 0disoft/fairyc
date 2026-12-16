@@ -24,6 +24,7 @@ func VectorPolicy(k Kind, id target.ID, name string, v hir.Type) VectorPlan {
 	case !Supports(k, id):
 		plan.Requirement = "backend-target"
 	case name == "simd::fma":
+		plan.Path = "guarded-only"
 		plan.Requirement = "x86_64-linux-gnu @cpu(fma)"
 		if id == target.X8664LinuxGNU && k != Interpreter {
 			plan.Path = "intrinsic"

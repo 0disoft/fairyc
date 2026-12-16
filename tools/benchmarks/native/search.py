@@ -77,7 +77,10 @@ main() -> i32 {
         data := memory.bytes(view buf)
         begin_case(3)
         end_search(scan.find(data, 10))"""
-            variants = {"safe": imports + "\n" + body.replace(old, setup)}
+            # Give every implementation the same three intervening warmup kernels.
+            prepare, timed = setup.split("        begin_case(3)")
+            body = body.replace("        begin_case(0)", prepare + "        begin_case(0)")
+            variants = {"safe": imports + "\n" + body.replace(old, "        begin_case(3)" + timed)}
             if args.compare:
                 body = raw_body
                 start = body.index("        blocks := n - n % 128")

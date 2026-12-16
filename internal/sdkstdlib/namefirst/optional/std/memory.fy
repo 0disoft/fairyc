@@ -119,3 +119,25 @@ export append(a: edit Buffer, value: u8) -> usize fails u32 {
     a.length += 1
     return a.length
 }
+
+export copy(dst: edit []u8, src: view []u8) -> usize {
+    return mem.copy(dst, src)
+}
+
+export fill(dst: edit []u8, value: u8) {
+    mem.fill(dst, value)
+}
+
+export move_within(data: edit []u8, dst: usize, src: usize, size: usize) {
+    assert(dst <= data.len && src <= data.len)
+    assert(size <= data.len - dst && size <= data.len - src)
+    if dst > src {
+        var i := size
+        for i > 0 {
+            i -= 1
+            data[dst + i] = data[src + i]
+        }
+    } else {
+        for i in 0..size { data[dst + i] = data[src + i] }
+    }
+}

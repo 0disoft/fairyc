@@ -215,6 +215,14 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			w.program = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
 		m, err := llvmbackend.GenerateApplication(w.program, w.entryName, id, false, cache, w.sdkStorage)
+		if err != nil && mode != "build" {
+			// Prefer the full inspection surface. Use the same executable SDK closure
+			// as build if a dormant SDK declaration is unsupported.
+			reduced := reachableSDK(w.program, workspace, w.sdkStorage)
+			if len(reduced.Functions) < len(w.program.Functions) {
+				m, err = llvmbackend.GenerateApplication(reduced, w.entryName, id, false, cache, w.sdkStorage)
+			}
+		}
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)

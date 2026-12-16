@@ -117,7 +117,7 @@ func vectorMatrix(id target.ID, filter backend.Kind, operation string) map[strin
 			shapes := []string{}
 			hardware.EachFixed(func(s hardware.Shape) {
 				v, _ := hir.SIMDType(s.Name(), true)
-				if backend.VectorPolicy(k, id, op.Name, v).Path != "unsupported" {
+				if path := backend.VectorPolicy(k, id, op.Name, v).Path; path != "unsupported" && path != "guarded-only" {
 					shapes = append(shapes, s.Name())
 				}
 			})

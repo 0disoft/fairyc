@@ -2,6 +2,7 @@ use sqlite as sqlite
 use search as search
 use std.bytes as bytes
 use std.fs as fs
+use std.memory as memory
 use std.io as io
 use std.process as process
 use std.text as text
@@ -53,15 +54,18 @@ scan_file(path: view str, name: view []u8) -> result[search.Scan, i32] {
         case .err(_) : { return .err(fail_input("sqlite-index: cannot open input\n", name)) }
     }
     var file: fs.File = move input
-    var buffer: [4096]u8 = [0 repeat 4096]
+    var buffer: memory.Aligned = switch (memory.aligned(65536, 64)) {
+        case .ok(value) : { move value }
+        case .err(_) : { return .err(fail_input("sqlite-index: allocation failed\n", name)) }
+    }
     var state: search.Scan = search.start()
     for (true) {
-        count: usize = switch (fs.read(edit file, edit buffer)) {
+        count: usize = switch (fs.read(edit file, memory.bytes_mut(edit buffer))) {
             case .ok(n) : { n }
             case .err(_) : { return .err(fail_input("sqlite-index: cannot read input\n", name)) }
         }
         if (count == 0) { break }
-        bytes: view []u8 = view buffer
+        bytes: view []u8 = memory.bytes(view buffer)
         state = search.feed(state, bytes[..count])
     }
     if (!fs.close(move file).is_ok) {

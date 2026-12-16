@@ -6,36 +6,13 @@ extern C index_open(output: **void) -> i32
 @effects(filesystem)
 @ffi_consume_success(handle)
 extern C index_close(handle: *void) -> i32
-@effects(filesystem)
-@ffi_borrow(database)
-@ffi_out_owned_success(output)
-extern C index_prepare(database: *void, output: **void) -> i32
-@effects(filesystem)
-@ffi_borrow(statement)
-@ffi_borrow(path)
-extern C index_put(statement: *void, path: *const u8, length: usize, lines: usize, matches: usize) -> i32
-@effects(filesystem)
-@ffi_consume(statement)
-extern C index_finalize(statement: *void) -> i32
 
 @effects(filesystem)
 export resource Database {
     handle: *void
-
     drop {
-        if (self.handle != null) {
+        if self.handle != null {
             _: i32 = unsafe { index_close(self.handle) }
-        }
-    }
-}
-
-@effects(filesystem)
-export resource Statement {
-    handle: *void
-
-    drop {
-        if (self.handle != null) {
-            _: i32 = unsafe { index_finalize(self.handle) }
         }
     }
 }
@@ -43,22 +20,46 @@ export resource Statement {
 @effects(filesystem)
 export open() -> result[Database, i32] {
     var raw: *void = null
-    status: i32 = unsafe { index_open(edit raw as **void) }
-    // SQLite can return a valid handle even when opening fails.
-    db: Database = Database { handle: raw }
-    if (status != 0 || db.handle == null) { return .err(10) }
-    return .ok(move db)
+    status := unsafe { index_open(edit raw as **void) }
+    item := Database { handle: raw }
+    if status != 0 { return .err(status) }
+    if item.handle == null { return .err(-1) }
+    return .ok(move item)
 }
 
-@depends_on(databaseRef)
 @effects(filesystem)
-export prepare(databaseRef: view Database) -> result[Statement, i32] {
-    var raw: *void = null
-    status: i32 = unsafe { index_prepare(databaseRef.handle, edit raw as **void) }
-    statement: Statement = Statement { handle: raw }
-    if (status != 0 || statement.handle == null) { return .err(20) }
-    return .ok(move statement)
+@ffi_borrow(parent)
+@ffi_out_owned_success(output)
+extern C index_prepare(parent: *void, output: **void) -> i32
+@effects(filesystem)
+@ffi_consume(handle)
+extern C index_finalize(handle: *void) -> i32
+
+@effects(filesystem)
+export resource Statement {
+    handle: *void
+    drop {
+        if self.handle != null {
+            _: i32 = unsafe { index_finalize(self.handle) }
+        }
+    }
 }
+
+@depends_on(owner)
+@effects(filesystem)
+export prepare(owner: view Database) -> result[Statement, i32] {
+    var raw: *void = null
+    status := unsafe { index_prepare(owner.handle, edit raw as **void) }
+    if status != 0 { return .err(status) }
+    item := Statement { handle: raw }
+    if item.handle == null { return .err(-1) }
+    return .ok(move item)
+}
+
+@effects(filesystem)
+@ffi_borrow(statement)
+@ffi_borrow(path)
+extern C index_put(statement: *void, path: *const u8, length: usize, lines: usize, matches: usize) -> i32
 
 @effects(filesystem)
 @ffi_borrow(database)

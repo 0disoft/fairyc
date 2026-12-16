@@ -145,3 +145,16 @@ close_db(db);  // E1101 because the first call moved db
 The demo checks the diagnostic code, the rejected argument and the related
 ownership locations. The compiler checks the Fairy lifetime contract.
 The traces show how the C implementation behaves on these five paths.
+
+## Language 22 kernel variant
+
+Run `python3 verify.py --kernels` with the development compiler. This
+uses the language22 sources and lock in an isolated workspace with the
+same C adapter. It checks the generated resource declarations against
+handles.json, then runs both profiles with the word split at a 64 KiB
+aligned buffer boundary. The default invocation retains the original
+4 KiB example. Regenerate the handle section from this directory with
+`fairyc bind native/sqlite_adapter.h --contracts handles.json` after
+reviewing any ABI or ownership changes. Keep the remaining handwritten
+query functions. Use `fairyc bind native/sqlite_adapter.h --review` to
+inspect unsupported pointer signatures without assigning ownership.

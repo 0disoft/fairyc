@@ -43,13 +43,18 @@ func checkBackend(ctx context.Context, args []string, root string, out, stderr i
 	if !backend.Supports(k, id) {
 		return invocationError(stderr, fmt.Sprintf("unsupported backend %q for %s", k, id))
 	}
-	w, code := lowerWorkspaceExecutable(root, locked, workspaceCompilePolicy{stableDiagnostics: true, selection: id}, "backend check", stderr)
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id}
+	workspace, state, digest, code := loadForLowering(root, locked, policy, stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	w, code := lowerFromSnapshot(workspace, state, digest, policy, "backend check", stderr)
 	if code != ExitSuccess {
 		return code
 	}
 	var err error
 	if k == backend.Native {
-		_, err = llvmbackend.GenerateApplication(w.program, w.entryName, id, true, nil, w.sdkStorage)
+		_, err = llvmbackend.GenerateApplication(reachableSDK(w.program, workspace, w.sdkStorage), w.entryName, id, true, nil, w.sdkStorage)
 	} else {
 		err = backend.Check(w.program, k, id)
 		if err == nil {

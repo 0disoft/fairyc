@@ -170,3 +170,27 @@ nullable void handles, int status and best-effort drop (release status
 discarded). Failed out_owned acquisition cleans any returned handle.
 out_owned_success assumes no ownership on failure. No pointer lifetime
 is inferred from C. FFI diffs list direct MIR callers for changed imports.
+
+## 2.49 — SDK and application workloads
+
+- std.search.count counts an individual byte. either finds either of two
+  bytes. pattern returns the first matching offset, zero for an empty
+  pattern and the input length on a miss.
+- std.memory.copy returns the shorter length. fill initializes a byte
+  view. move_within(data, dst, src, size) checks both ranges and allows
+  overlap. std.simd.darken saturates at zero. equal compares byte views.
+- std.numeric.min_i32 / max_i32 return none on empty input. dot_i32
+  returns error 1 for different lengths and preserves checked arithmetic.
+- Native code supports the std.bytes read_u32_le and read_u32_be builtins
+  on a view, including unaligned offsets and the original error offset.
+- Kernel SDK imports now parse the reachable source graph. Native builds
+  reverify before discarding unused SDK imports, records or drop glue.
+  Updated embedded files require refreshing affected locks.
+- The v4 capability path guarded-only means a guarded specialization may
+  be present in MIR but cannot execute on this backend.
+- Compare search implementations with tools/benchmarks/native/search.py
+  --compare --size 262144 --position absent. The size must be a multiple
+  of four in 16..262144. The SDK uses a dynamic aligned buffer above 4096.
+  run.py --metrics includes per-process peak RSS on Linux, executable bytes,
+  throughput and actual warm builds including publication. Cache eligibility
+  depends on toolchain and header inputs. No timing thresholds are implied.

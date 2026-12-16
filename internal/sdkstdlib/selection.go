@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"github.com/0disoft/fairyc/internal/packagecontent"
+	"github.com/0disoft/fairyc/internal/packagegraph"
 	"slices"
+	"strings"
 )
 
 // LoadImports follows actual SDK import edges. Source order must match the
@@ -14,50 +16,55 @@ func LoadImports(version string, roots []string) (Definition, error) {
 	if err != nil {
 		return Definition{}, err
 	}
-	var flags OptionalModules
-	for _, name := range roots {
-		flags |= OptionalModuleForImport(name)
+	if version != NameFirstVersion {
+		return Definition{}, fmt.Errorf("SDK import selection requires %s", NameFirstVersion)
 	}
-	for {
-		files, err := bundle.sourceFiles(flags)
-		if err != nil {
-			return Definition{}, err
-		}
-		all, err := loadSources(files)
-		if err != nil {
-			return Definition{}, err
-		}
-		imports := map[string][]string{}
-		for _, m := range all.Modules {
-			imports[m.Path] = m.Imports
-		}
-		seen := map[string]bool{}
-		queue := slices.Clone(roots)
-		before := flags
-		for len(queue) > 0 {
-			name := queue[0]
-			queue = queue[1:]
-			if seen[name] {
-				continue
-			}
-			seen[name] = true
-			flags |= OptionalModuleForImport(name)
-			queue = append(queue, imports[name]...)
-		}
-		if before != flags {
+	// Enumerate only the fixed embedded catalog. Never turn user imports
+	// into filesystem paths. Parse each reachable source exactly once.
+	files, err := bundle.sourceFiles(AllOptionalModules | KernelModules)
+	if err != nil {
+		return Definition{}, err
+	}
+	byName := map[string]int{}
+	for i, file := range files {
+		byName[strings.ReplaceAll(strings.TrimSuffix(file.Path, ".fy"), "/", "::")] = i
+	}
+	seen := map[int]Source{}
+	var modules []packagegraph.Module
+	queue := slices.Clone(roots)
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		index, ok := byName[name]
+		if !ok {
 			continue
 		}
-		selected := []packagecontent.File{}
-		for i, s := range all.Sources {
-			if seen[s.Module.Path] {
-				selected = append(selected, files[i])
-			}
+		if _, ok := seen[index]; ok {
+			continue
 		}
-		if len(selected) == 0 {
-			return all, nil
+		one, err := loadSources(files[index : index+1])
+		if err != nil {
+			return Definition{}, err
 		}
-		return loadSources(selected)
+		if one.Modules[0].Path != name {
+			return Definition{}, fmt.Errorf("unexpected embedded module %q", name)
+		}
+		seen[index] = one.Sources[0]
+		modules = append(modules, one.Modules[0])
+		queue = append(queue, one.Modules[0].Imports...)
 	}
+	if len(seen) == 0 {
+		return LoadWithModules(version, 0)
+	}
+	var selected []packagecontent.File
+	var sources []Source
+	for i, file := range files {
+		if source, ok := seen[i]; ok {
+			selected = append(selected, file)
+			sources = append(sources, source)
+		}
+	}
+	return assembleSources(selected, sources, modules)
 }
 
 func SourceHash(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }

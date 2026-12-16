@@ -107,6 +107,9 @@ func loadSources(files []packagecontent.File) (Definition, error) {
 		sources = append(sources, Source{Path: file.Path, Bytes: file.Bytes, Module: analysis.AST})
 		modules = append(modules, packagegraph.Module{Path: analysis.AST.Path, Imports: imports})
 	}
+	return assembleSources(files, sources, modules)
+}
+func assembleSources(files []packagecontent.File, sources []Source, modules []packagegraph.Module) (Definition, error) {
 	sort.Slice(modules, func(left, right int) bool { return modules[left].Path < modules[right].Path })
 	digest, err := packagecontent.Compute(files)
 	if err != nil {

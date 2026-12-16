@@ -69,6 +69,17 @@ void end_case(int32_t result) {
     }
     if (result != expected || !elapsed) abort();
     printf("%d %d %" PRIu64 "\n", current, N, elapsed);
+    if (current == 6 && getenv("FAIRYC_BENCH_MEMORY")) {
+        FILE *status = fopen("/proc/self/status", "r");
+        if (!status) abort();
+        char line[256];
+        unsigned long kib = 0;
+        while (fgets(line, sizeof line, status))
+            if (sscanf(line, "VmHWM: %lu kB", &kib) == 1) break;
+        fclose(status);
+        if (!kib) abort();
+        fprintf(stderr, "%lu\n", kib);
+    }
 }
 
 void end_search(uintptr_t offset) {

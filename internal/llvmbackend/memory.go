@@ -134,6 +134,21 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 		} else {
 			b.line("  store %s%s %s, ptr %s, align %d", qual, typ, y, x, align)
 		}
+	case "bytes::read_u32_le", "bytes::read_u32_be":
+		b.decodeWord(o, x, y)
+	case "mem::fill", "mem::copy":
+		n = b.temp("extractvalue %s %s, 1", viewIR, x)
+		x = b.temp("extractvalue %s %s, 0", viewIR, x)
+		if o.Operator == "mem::copy" {
+			length := b.temp("extractvalue %s %s, 1", viewIR, y)
+			y = b.temp("extractvalue %s %s, 0", viewIR, y)
+			n = b.temp("select i1 %s, i64 %s, i64 %s", b.temp("icmp ult i64 %s, %s", n, length), n, length)
+			b.store(o.DestinationLocal, n)
+			o.Operator = "mem_move"
+		} else {
+			o.Operator = "mem_set"
+		}
+		fallthrough
 	case "mem_zero", "mem_set", "mem_move", "mem_copy", "mem_compare":
 		if o.Operator == "mem_zero" {
 			n, y = y, "0"
@@ -186,4 +201,31 @@ func (b *builder) guardPointer(x string, align int) {
 		bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ne i64 %s, 0", low))
 	}
 	b.guardMemory(bad)
+}
+
+// All currently supported native targets are little endian. Test the
+// offset separately so subtraction cannot turn an invalid offset into a hit.
+func (b *builder) decodeWord(o mir.Operation, view, off string) {
+	n := b.temp("extractvalue %s %s, 1", viewIR, view)
+	valid := b.temp("icmp ule i64 %s, %s", off, n)
+	enough := b.temp("icmp uge i64 %s, 4", b.temp("sub i64 %s, %s", n, off))
+	ok := b.temp("and i1 %s, %s", valid, enough)
+	id := b.next
+	t := b.typ(o.Type)
+	b.line("  br i1 %s, label %%word%d, label %%short%d", ok, id, id)
+	b.line("word%d:", id)
+	ptr := b.temp("extractvalue %s %s, 0", viewIR, view)
+	word := b.temp("load i32, ptr %s, align 1", b.temp("getelementptr i8, ptr %s, i64 %s", ptr, off))
+	if o.Operator == "bytes::read_u32_be" {
+		b.unit.Declarations["llvm.bswap.i32"] = "declare i32 @llvm.bswap.i32(i32)"
+		word = b.temp("call i32 @llvm.bswap.i32(i32 %s)", word)
+	}
+	good := b.temp("insertvalue %s zeroinitializer, i32 %s, 1", t, word)
+	b.line("  br label %%decoded%d", id)
+	b.line("short%d:", id)
+	tag := b.temp("insertvalue %s zeroinitializer, i32 1, 0", t)
+	bad := b.temp("insertvalue %s %s, i64 %s, 2", t, tag, off)
+	b.line("  br label %%decoded%d", id)
+	b.line("decoded%d:", id)
+	b.store(o.DestinationLocal, b.temp("phi %s [ %s, %%word%d ], [ %s, %%short%d ]", t, good, id, bad, id))
 }

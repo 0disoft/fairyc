@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import argparse
 from contextlib import closing
 from pathlib import Path
 
@@ -77,6 +78,9 @@ def verify_late_rollback(exe):
                 raise RuntimeError((retry, rows, stamps))
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--kernels", action="store_true")
+kernels = parser.parse_args().kernels
 compiler = shutil.which(os.environ.get("FAIRYC", "fairyc"))
 if not compiler:
     raise SystemExit("Set FAIRYC to the installed compiler path")
@@ -88,10 +92,19 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(example / name, root)
     for name in ("src", "native"):
         shutil.copytree(example / name, root / name)
+    if kernels:
+        for name in ("fairy.toml", "fairy.lock"):
+            shutil.copy(example / "language22" / name, root)
+        shutil.rmtree(root / "src")
+        shutil.copytree(example / "language22/src", root / "src")
+        shutil.copy(example / "handles.json", root)
+        bindings = run(compiler, "bind", "native/sqlite_adapter.h", "--contracts", "handles.json")
+        if bindings not in (root / "src/sqlite.fy").read_text():
+            raise RuntimeError("SQLite bindings differ from the reviewed contract")
     files = root / "files"
     files.mkdir()
     sample = files / "A's.txt"
-    sample.write_bytes(b"a" * 4094 + b"error error\nOK\nerror")
+    sample.write_bytes(b"a" * (65534 if kernels else 4094) + b"error error\nOK\nerror")
     (files / "empty").touch()
     (files / "link").symlink_to(sample)
     (files / "nested").mkdir()
@@ -101,7 +114,7 @@ with tempfile.TemporaryDirectory() as tmp:
                  "--ownership-report")
     if "cleanup Statement.handle verified" not in report or "Database.handle conditional" not in report:
         raise RuntimeError(report)
-    trace = run(compiler, "explain", "ownership", "src/main.fy:76")
+    trace = run(compiler, "explain", "ownership", "src/main.fy:80" if kernels else "src/main.fy:76")
     if "depends on db" not in trace or "cleanup edge" not in trace:
         raise RuntimeError(trace)
     expected = [("files/A's.txt", 3, 2), ("files/empty", 0, 0)]
