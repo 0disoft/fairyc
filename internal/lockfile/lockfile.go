@@ -39,17 +39,18 @@ type Document struct {
 }
 
 type PackageRecord struct {
-	ID             string   `json:"id"`
-	Role           string   `json:"role"`
-	PackageUID     string   `json:"packageUid"`
-	SourceKind     string   `json:"sourceKind"`
-	LocalPath      string   `json:"localPath"`
-	SDKIdentity    string   `json:"sdkIdentity"`
-	RuntimeABI     string   `json:"runtimeAbi"`
-	SourceIdentity string   `json:"sourceIdentity"`
-	SourceDigest   string   `json:"sourceDigest"`
-	Version        string   `json:"version"`
-	Features       []string `json:"features"`
+	SDKFiles       map[string]string `json:"sdkFiles,omitempty"`
+	ID             string            `json:"id"`
+	Role           string            `json:"role"`
+	PackageUID     string            `json:"packageUid"`
+	SourceKind     string            `json:"sourceKind"`
+	LocalPath      string            `json:"localPath"`
+	SDKIdentity    string            `json:"sdkIdentity"`
+	RuntimeABI     string            `json:"runtimeAbi"`
+	SourceIdentity string            `json:"sourceIdentity"`
+	SourceDigest   string            `json:"sourceDigest"`
+	Version        string            `json:"version"`
+	Features       []string          `json:"features"`
 }
 
 type DependencyRecord struct {
@@ -110,6 +111,17 @@ func projectWorkspace(workspace workspaceloader.Workspace, historical bool) (Doc
 			SDKIdentity: loaded.SDKIdentity, RuntimeABI: loaded.RuntimeABI,
 			SourceIdentity: node.Identity.SourceIdentity, SourceDigest: loaded.Digest.String(),
 			Version: node.Identity.VersionIdentity, Features: cloneStrings(node.Identity.Features),
+		}
+		if loaded.SourceKind == workspaceloader.SourceKindSDK {
+			for _, m := range loaded.Modules {
+				if sdkstdlib.OptionalModuleForImport(m.Path)&sdkstdlib.KernelModules != 0 {
+					record.SDKFiles = map[string]string{}
+					for _, s := range loaded.Sources {
+						record.SDKFiles[s.Path] = sdkstdlib.SourceHash(s.Bytes)
+					}
+					break
+				}
+			}
 		}
 		document.Packages = append(document.Packages, record)
 		if node.Role == packagegraph.RoleRoot {
@@ -196,7 +208,7 @@ func (document Document) SDKPin() (*sdkstdlib.Pin, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &sdkstdlib.Pin{Version: record.Version, Digest: digest}, nil
+			return &sdkstdlib.Pin{Version: record.Version, Digest: digest, Files: record.SDKFiles}, nil
 		}
 	}
 	return nil, nil
@@ -267,7 +279,7 @@ func validate(document Document, historical bool) error {
 			if !validLocalPath(record.LocalPath) {
 				return fmt.Errorf("lock package %q has invalid local path", record.ID)
 			}
-			if record.SDKIdentity != "" || record.RuntimeABI != "" || record.Role == packagegraph.RoleStandardLibrary {
+			if record.SDKFiles != nil || record.SDKIdentity != "" || record.RuntimeABI != "" || record.Role == packagegraph.RoleStandardLibrary {
 				return fmt.Errorf("lock package %q has contradictory local source origin", record.ID)
 			}
 		case workspaceloader.SourceKindSDK:
@@ -334,6 +346,11 @@ func MatchesWorkspace(document Document, workspace workspaceloader.Workspace) er
 	expected, err := FromWorkspace(workspace)
 	if err != nil {
 		return err
+	}
+	for i, r := range document.Packages {
+		if i < len(expected.Packages) && r.SDKFiles == nil {
+			expected.Packages[i].SDKFiles = nil
+		}
 	}
 	expected.Native = document.Native
 	actualBytes, err := Marshal(document)

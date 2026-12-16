@@ -172,6 +172,7 @@ func ReadSourceByDigest(relative, digest string) ([]byte, bool) {
 // Pin identifies the exact source bundle after lockfile validation has checked
 // the standard library identity, language and runtime ABI.
 type Pin struct {
+	Files   map[string]string
 	Version string
 	Digest  packagecontent.Digest
 }
@@ -201,6 +202,9 @@ func LoadWithModules(version string, modules OptionalModules) (Definition, error
 
 // MatchesBundledDigest authenticates a pin even when editor imports have changed.
 func MatchesBundledDigest(pin Pin) bool {
+	if len(pin.Files) > 0 {
+		return pin.matchesIndex()
+	}
 	bundle, err := findBundle(pin.Version)
 	if err != nil {
 		return false

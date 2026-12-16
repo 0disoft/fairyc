@@ -115,3 +115,10 @@ implementations on matching data. Allocation and copying precede timing.
 capabilities --matrix --lowering selects v4 with per-shape paths and
 requirements. The v3 matrix and MIR preflight use the same policy. Portable
 C and LLVM IR can still be scalarized. Check actual instructions with inspect.
+
+## 2.42 — import-driven SDK selection and indexed kernel locks
+Language 22 workspaces importing kernel modules resolve transitive SDK
+imports. New kernel locks include sdkFiles (path to SHA-256); old pins
+without this index retain legacy verification. Native executable generation
+can drop unreachable SDK functions after MIR verification. Parallel jobs
+and unverifiable projections keep the complete program.

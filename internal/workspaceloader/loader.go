@@ -514,7 +514,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instances []Instance, version string, vectorCandidate bool, pin *sdkstdlib.Pin, editor bool) ([]Package, packagegraph.Graph, []Instance, error) {
 	owners := make([]string, 0)
 	var optionalModules sdkstdlib.OptionalModules
-	kernelOnly := version == sdkstdlib.NameFirstVersion
+	var roots []string
 	for _, node := range graph.Nodes {
 		needsStandardLibrary := false
 		for _, module := range node.Modules {
@@ -522,7 +522,7 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 				optionalModules |= sdkstdlib.OptionalModuleForImport(imported)
 				if imported == "std" || strings.HasPrefix(imported, "std::") {
 					needsStandardLibrary = true
-					kernelOnly = kernelOnly && sdkstdlib.OptionalModuleForImport(imported)&sdkstdlib.KernelModules != 0
+					roots = append(roots, imported)
 				}
 			}
 		}
@@ -540,10 +540,16 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		definition, err = sdkstdlib.LoadVectorCandidate()
 		sdkIdentity = sdkstdlib.VectorCandidateIdentity
 	} else {
-		if kernelOnly {
-			optionalModules |= sdkstdlib.KernelOnly
+		if version == sdkstdlib.NameFirstVersion && optionalModules&sdkstdlib.KernelModules != 0 {
+			definition, err = sdkstdlib.LoadImports(version, roots)
+			if err == nil && pin != nil && pin.Digest != definition.Digest && len(pin.Files) == 0 {
+				if old, e := sdkstdlib.LoadWithModules(version, optionalModules); e == nil && old.Digest == pin.Digest {
+					definition = old
+				}
+			}
+		} else {
+			definition, err = sdkstdlib.LoadWithModules(version, optionalModules)
 		}
-		definition, err = sdkstdlib.LoadWithModules(version, optionalModules)
 	}
 	if err != nil {
 		return nil, packagegraph.Graph{}, nil, &LoadError{Reason: ReasonStandardLibrary, Cause: err, Detail: err.Error()}

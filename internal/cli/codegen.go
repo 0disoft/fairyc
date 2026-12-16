@@ -210,6 +210,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				cache = units
 			}
 		}
+		if mode == "build" {
+			w.program = reachableSDK(w.program, workspace)
+		}
 		m, err := llvmbackend.GenerateCached(w.program, w.entryName, id, cache)
 		irReused = m.Reused
 		if err != nil {

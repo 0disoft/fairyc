@@ -34,18 +34,22 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 		load, identity = referenceVectorCandidateSDK, sdkstdlib.VectorCandidateIdentity
 	} else {
 		var modules sdkstdlib.OptionalModules
+		var names []string
 		for _, pkg := range workspace.Packages {
 			if pkg.Path != sdkstdlib.PackagePath {
 				continue
 			}
 			for _, module := range pkg.Modules {
+				names = append(names, module.Path)
 				modules |= sdkstdlib.OptionalModuleForImport(module.Path)
 			}
 		}
 		if modules&(sdkstdlib.VectorModule|sdkstdlib.AllocatorModule) == 0 {
 			return nil, nil
 		}
-		if version != sdkstdlib.Version || modules != sdkstdlib.VectorModule {
+		if modules&sdkstdlib.KernelModules != 0 {
+			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadImports(version, names) }
+		} else if version != sdkstdlib.Version || modules != sdkstdlib.VectorModule {
 			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadWithModules(version, modules) }
 		}
 	}
