@@ -23,6 +23,8 @@ var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
 	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
+	goOnly(`profile merge <input>... --output <output.profdata>`),
+	goOnly(`profile inspect <input>`),
 	goOnly(`bind <header.h> [--output <file.fy>]`),
 	goOnly(`layout <struct> [--analyze | --soa <length>] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),

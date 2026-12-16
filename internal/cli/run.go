@@ -176,6 +176,12 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		}
 		return runStableReviewBundle(ctx, args[1:], sourceRoot, stdout, stderr)
 	}
+	if args[0] == "profile" {
+		if len(args) == 2 && isHelp(args[1]) {
+			return writeHelp(stdout, stderr)
+		}
+		return runProfile(ctx, args[1:], sourceRoot, stdout, stderr)
+	}
 	if args[0] == "bind" {
 		if len(args) == 2 && isHelp(args[1]) {
 			return writeHelp(stdout, stderr)

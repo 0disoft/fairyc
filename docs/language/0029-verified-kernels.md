@@ -64,3 +64,12 @@ Native Linux @cpu(auto) dispatch uses the first scalar slice length
 in bytes before considering the legacy first usize hint. For example
 8 i32s meet the AVX2 size threshold. Use emit --ir to audit the
 extent and probe order. Thresholds are static, not a speed guarantee.
+
+## 2.38
+On x86-64 Linux build with --release --pgo-generate, then run the
+instrumented program with LLVM_PROFILE_FILE=train.profraw on representative
+inputs. Use `profile merge train.profraw --output train.profdata` (new file)
+and `profile inspect train.profdata`. Use matching clang, llvm-profdata
+and ld.lld. Build with --backend native --cache --release --pgo-use
+train.profdata --lto thin --timings. Final reuse distinguishes the profile
+snapshot, generation mode and LTO mode. Training is always explicit.

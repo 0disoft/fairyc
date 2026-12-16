@@ -27,6 +27,7 @@ import (
 type LLVMOptions struct {
 	LTO, ProfileUse  string
 	ProfileGenerate  bool
+	profile          []byte
 	Jobs             int
 	Final            *LLVMFinal
 	Project          *linuxbuild.Project
@@ -105,10 +106,10 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		linkFlags = append(linkFlags, "-fprofile-generate")
 		keyFlags += "\x00generate"
 	} else if opt.ProfileUse != "" {
-		profile, err := readArtifact(opt.ProfileUse)
-		if err != nil {
-			return r, fmt.Errorf("PGO profile: %w", err)
+		if err := opt.SnapshotProfile(); err != nil {
+			return r, err
 		}
+		profile := opt.profile
 		path := filepath.Join(dir, "input.profdata")
 		if err = os.WriteFile(path, profile, 0600); err != nil {
 			return r, err

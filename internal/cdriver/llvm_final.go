@@ -41,7 +41,13 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 	if err != nil {
 		return nil, empty, "compiler_identity"
 	}
+	if opt.ProfileUse != "" && opt.profile == nil {
+		return nil, empty, "missing_profile"
+	}
 	tools := []string{"clang", "ld"}
+	if opt.LTO != "" {
+		tools[1] = "ld.lld"
+	}
 	if id == target.AArch64LinuxGNU {
 		tools = append(tools, "aarch64-linux-gnu-gcc", "aarch64-linux-gnu-ld")
 	}
@@ -57,7 +63,7 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 	}
 	h := sha256.New()
 	enc := json.NewEncoder(h)
-	if enc.Encode([]any{"llvm-final-v1", "ownership-v1", hardware.Revision, workspace, id, opt.Release, compiler, tools, canonicalRuntimeEnvironment(os.Environ())}) != nil {
+	if enc.Encode([]any{"llvm-final-v1", "ownership-v1", hardware.Revision, workspace, id, opt.Release, opt.HostCPU, opt.LTO, opt.ProfileGenerate, opt.ProfileUse != "", sha256.Sum256(opt.profile), compiler, tools, canonicalRuntimeEnvironment(os.Environ())}) != nil {
 		return nil, empty, "identity"
 	}
 	if p := opt.Project; p != nil {
@@ -103,7 +109,11 @@ func (c *LLVMFinal) capture(ctx context.Context, dir, driver, version string, p 
 			files = append(files, dir)
 		}
 	}
-	path, err := runBoundedContext(ctx, commandTimeout, driver, "-print-prog-name=ld")
+	linker := "ld"
+	if p.LTO != "" {
+		linker = "ld.lld"
+	}
+	path, err := runBoundedContext(ctx, commandTimeout, driver, "-print-prog-name="+linker)
 	if err != nil {
 		return
 	}

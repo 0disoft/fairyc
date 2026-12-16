@@ -80,6 +80,21 @@ func TestV228OptimizationModes(t *testing.T) {
 		t.Setenv("LLVM_PROFILE_FILE", raw)
 		llvmCLI(t, root, "build --release --pgo-generate")
 		runNativeV26(t, root, targetsV25()[0], 42)
+		llvmCLI(t, root, "profile merge train.profraw --output merged.profdata")
+		if s := llvmCLI(t, root, "profile inspect merged.profdata"); !strings.Contains(s, "Total functions") {
+			t.Fatal(s)
+		}
+		const flags = "--release --lto thin --pgo-use merged.profdata"
+		if r := buildV27(t, root, flags); r.Links != 1 {
+			t.Fatal(r)
+		}
+		if r := buildV27(t, root, flags); r.FinalCache != "hit" || r.Compiled+r.CCompiled+r.Links != 0 {
+			t.Fatal(r)
+		}
+		writeV26(t, root, "merged.profdata", "invalid")
+		if code, _, _ := runForTest(strings.Fields("build --backend native --cache "+flags), root); code == 0 {
+			t.Fatal("changed profile reused")
+		}
 		runV25(t, 0, "llvm-profdata", "merge", raw, "-o", filepath.Join(root, "train.profdata"))
 		for _, mode := range []string{"thin", "full"} {
 			llvmCLI(t, root, "build --release --lto "+mode+" --pgo-use train.profdata")

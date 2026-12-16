@@ -161,9 +161,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 
 	var result cdriver.LLVMResult
 	reason := "disabled"
-	if cached && tuned {
-		reason = "profile_or_lto"
-	} else if cached {
+	if err := config.SnapshotProfile(); err != nil {
+		return buildFailure(stderr, err)
+	}
+	if cached {
 		hash := sha256.New()
 		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
 		for _, pkg := range workspace.Packages {
@@ -197,7 +198,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return ExitSuccess
 		}
 		var cache llvmbackend.UnitCache
-		if cached && !tuned {
+		if cached {
 			if units := config.Final.OpenUnits(); units != nil {
 				defer units.Close()
 				cache = units
