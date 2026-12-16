@@ -311,3 +311,10 @@ A success integer is allowed for out_owned with unconditional release.
 Use descriptor for int(void) acquisitions (negative means failure) and
 int(int) unconditional releases. Adapt variadic or stateful APIs in C.
 The v1 status and pointer contracts remain available.
+
+## 2.67 — branch-aware ownership evidence and release retry checks
+Ownership graph JSON adds observed events, FFI paths and cleanup exits.
+Branch labels identify nested then/else/case sites by source byte in
+graph events and hover. Edge summaries remain unions at joins. Direct
+zero tests of consume_success in drop distinguish failure (still owned)
+from consumption. Borrowing a definitely consumed field is rejected.

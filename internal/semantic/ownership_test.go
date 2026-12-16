@@ -179,3 +179,18 @@ twice(h: *void) {
 		t.Fatalf("double consume: %+v %+v", r.Diagnostics, r.Unsupported)
 	}
 }
+
+func TestCleanupAfterConsume(t *testing.T) {
+	const src = `module main;
+ @ffi_borrow(h) unsafe extern C fn void inspect(ptr mut void h);
+ @ffi_consume(h) unsafe extern C fn void release(ptr mut void h);
+ resource Handle {ptr mut void h;cleanup{unsafe{release(this.h);inspect(this.h);};}}
+ fn i32 main(){return 0;}`
+	r := analyzeText(t, map[string]string{"main.fy": src})
+	for _, u := range r.Unsupported {
+		if strings.Contains(u.Feature, "borrow after consuming") {
+			return
+		}
+	}
+	t.Fatalf("missing field state rejection: %v %v", r.Unsupported, r.Diagnostics)
+}

@@ -46,6 +46,7 @@ type reviewOwner struct {
 	Declaration reviewLocation `json:"declaration"`
 }
 type reviewUse struct {
+	Branch      string                 `json:"branch,omitempty"`
 	Owners      []reviewOwner          `json:"owners,omitempty"`
 	Name        string                 `json:"name"`
 	State       semantic.ResourceState `json:"state"`

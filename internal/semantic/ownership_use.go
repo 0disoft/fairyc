@@ -32,6 +32,7 @@ func (u OwnershipUse) SameEvent(v OwnershipUse) bool {
 // OwnershipUse describes a single token before its operation, without
 // retaining snapshots of unrelated locals in the editor.
 type OwnershipUse struct {
+	Branch               string
 	Owners               *[]OwnerEdge
 	At, Declaration      hir.Span
 	Name, Parent, Action string
@@ -49,7 +50,7 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 	if !a.observeOwnership {
 		return
 	}
-	fact := OwnershipUse{At: at, Declaration: state.declaration, Name: value.name, State: state.state}
+	fact := OwnershipUse{At: at, Branch: a.ownerBranch, Declaration: state.declaration, Name: value.name, State: state.state}
 	if state.parents != nil {
 		var names []string
 		var edges []OwnerEdge
@@ -106,7 +107,7 @@ func (a *analyzer) recordForeignUse(at hir.Span, fn *symbol) {
 		modes = append(modes, name+"="+string(mode))
 	}
 	if len(modes) > 0 {
-		a.ownershipUses = append(a.ownershipUses, OwnershipUse{At: at, Unchecked: fn.ownership.Unchecked, Action: "FFI ownership: " + strings.Join(modes, ", ")})
+		a.ownershipUses = append(a.ownershipUses, OwnershipUse{At: at, Branch: a.ownerBranch, Unchecked: fn.ownership.Unchecked, Action: "FFI ownership: " + strings.Join(modes, ", ")})
 	}
 }
 

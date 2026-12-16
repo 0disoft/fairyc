@@ -118,6 +118,7 @@ type analyzer struct {
 	observeResourceStates bool
 	observeOwnership      bool
 	ownershipUses         []OwnershipUse
+	ownerBranch           string
 	expressionTypes       map[*ast.Expression]hir.Type
 	integerTrees          map[*ast.Expression]bool
 	regionOrigins         []RegionOriginFact

@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -110,7 +111,9 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 		flow := ffiFlow{a: a, receiver: receiver, field: field.Name}
 		name := owner.Name + "." + field.Name
 		status := flow.analyze(module, "cleanup", name, function.Body.Span, function.Body)
-		if count == 1 && flow.repeatedCleanup {
+		if flow.borrowAfterRelease {
+			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "borrow after consuming cleanup field " + name})
+		} else if count == 1 && flow.repeatedCleanup {
 			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "cleanup loop can consume " + name + " more than once"})
 		} else if count > 1 && (flow.duplicate || flow.unknown) {
 			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "multiple consuming sites for one cleanup field: " + status})
@@ -540,6 +543,7 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 		}
 		// Option and Result bind a single payload. Enum patterns can
 		// introduce multiple named fields, each with its own consumption state.
+		restore := a.inOwnerBranch("case", arm.Span.StartByte)
 		var bindings []*symbol
 		patternScope := len(a.resourceScopes) - 1
 		pattern := arm.Children[0]
@@ -568,6 +572,7 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 			}
 			delete(branch, binding)
 		}
+		restore()
 		branches = append(branches, resourceBranch{environment: branch, reachable: reachable})
 	}
 	return a.mergeResourceBranches(span(module.file.Path, expression.Span), environment, baseline, branches)
@@ -653,11 +658,15 @@ func (a *analyzer) resourceIf(module *moduleScope, expression *ast.Expression, e
 	a.resourceExpression(module, expression.Children[0], environment, resourceRead)
 	baseline := cloneResourceEnvironment(environment)
 	thenEnvironment := cloneResourceEnvironment(baseline)
+	restore := a.inOwnerBranch("then", expression.Span.StartByte)
 	thenReachable := a.resourceExpression(module, expression.Children[1], thenEnvironment, mode)
+	restore()
 	elseEnvironment := cloneResourceEnvironment(baseline)
 	elseReachable := true
 	if len(expression.Children) > 2 {
+		restore := a.inOwnerBranch("else", expression.Span.StartByte)
 		elseReachable = a.resourceExpression(module, expression.Children[2], elseEnvironment, mode)
+		restore()
 	}
 	return a.mergeResourceBranches(span(module.file.Path, expression.Span), environment, baseline, []resourceBranch{
 		{environment: thenEnvironment, reachable: thenReachable},
@@ -1027,4 +1036,14 @@ func (a *analyzer) checkDiscardedResourceCleanup(module *moduleScope, expression
 		return
 	}
 	a.checkResourceValueEffects(&symbol{typ: value}, span(module.file.Path, expression.Span))
+}
+
+// Preserve nested branch identities for review without modifying join states.
+func (a *analyzer) inOwnerBranch(kind string, offset int) func() {
+	if !a.observeOwnership {
+		return func() {}
+	}
+	old := a.ownerBranch
+	a.ownerBranch = fmt.Sprintf("%s/%s@%d", old, kind, offset)
+	return func() { a.ownerBranch = old }
 }

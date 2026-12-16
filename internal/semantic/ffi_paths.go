@@ -40,7 +40,7 @@ const (
 type ffiFlow struct {
 	provenLoop                               bool
 	breaks                                   ffiState
-	repeatedCleanup                          bool
+	repeatedCleanup, borrowAfterRelease      bool
 	header                                   ffiState
 	proof                                    *ffiEvidence
 	a                                        *analyzer
@@ -171,6 +171,18 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			return s
 		}
 		cond := c[0]
+		if f.receiver != nil && cond.Kind == syntax.KindBinary && len(cond.Children) == 2 && (cond.Text == "==" || cond.Text == "!=") {
+			left, right := cond.Children[0], cond.Children[1]
+			if left.Kind == syntax.KindLiteral {
+				left, right = right, left
+			}
+			if call := directFFICall(left); call != nil && len(call.Children) == 2 && f.target(call.Children[1]) && right.Kind == syntax.KindLiteral && right.Text == "0" {
+				fn := f.a.resolved[call.Children[0]]
+				if fn != nil && len(fn.ownership.Slots) == 2 && fn.ownership.Slots[0] == hir.ConsumeSuccess {
+					return f.releaseEdges(fn, call, c, s)
+				}
+			}
+		}
 		yes, no := s, s
 		if truth, known := f.guard(cond); known {
 			if !truth {
@@ -256,6 +268,10 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 					}
 					continue
 				}
+				if mode == hir.Borrow && f.receiver != nil && s == finishedFFI {
+					f.borrowAfterRelease = true
+					f.remember("unknown", "borrow-after-release", arg.Span, s)
+				}
 				if mode == hir.Borrow && s == pendingFFI {
 					continue
 				}
@@ -334,6 +350,10 @@ func (f *ffiFlow) releaseBranches(binding *ast.Binding, next *ast.Statement, s f
 	if status == nil || left.Kind != syntax.KindPath || f.a.resolved[left] != status || right.Kind != syntax.KindLiteral || right.Text != "0" || cond.Text != "==" && cond.Text != "!=" {
 		return 0, false
 	}
+	return f.releaseEdges(fn, call, c, s), true
+}
+func (f *ffiFlow) releaseEdges(fn *symbol, call *ast.Expression, c []*ast.Expression, s ffiState) ffiState {
+	cond := c[0]
 	if f.proof != nil {
 		f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
 	}
@@ -345,6 +365,8 @@ func (f *ffiFlow) releaseBranches(binding *ast.Binding, next *ast.Statement, s f
 		edge := s
 		if (i == 0) == (cond.Text == "==") {
 			edge = f.consume(s, "consume-on-success", call.Span)
+		} else {
+			f.branch(f.routes(), s, "release-failed-retained", call.Span)
 		}
 		if i+1 < len(c) {
 			edge = f.expr(c[i+1], edge)
@@ -355,5 +377,5 @@ func (f *ffiFlow) releaseBranches(binding *ast.Binding, next *ast.Statement, s f
 	if f.proof != nil {
 		f.proof.routes = routes
 	}
-	return joined, true
+	return joined
 }

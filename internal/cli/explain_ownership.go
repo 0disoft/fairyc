@@ -86,7 +86,7 @@ func runExplainOwnership(ctx context.Context, args []string, root string, out, s
 		if graph {
 			edges := semantic.OwnerGraph(uses, facts.selected)
 			if asJSON {
-				if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.owner-graph/v1", "verified": result.Verified, "edges": edges}); err != nil {
+				if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.owner-graph/v1", "verified": result.Verified, "edges": edges, "events": review.Uses, "paths": review.Paths, "cleanupExits": review.CleanupExits}); err != nil {
 					return outputError(stderr)
 				}
 			} else {
@@ -196,7 +196,7 @@ func (facts ownershipLineFacts) review(uses []semantic.OwnershipUse, verified bo
 		if u.Unchecked && review.Status == "verified" {
 			review.Status = "unchecked"
 		}
-		event := reviewUse{Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
+		event := reviewUse{Branch: u.Branch, Name: u.Name, State: u.State, Parent: u.Parent, Action: u.Action, At: reviewAt(u.At)}
 		if u.Owners != nil {
 			for _, p := range *u.Owners {
 				event.Owners = append(event.Owners, reviewOwner{p.Symbol, p.Name, reviewAt(p.Declaration)})
