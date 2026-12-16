@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagegraph"
+	"maps"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // LoadImports follows actual SDK import edges. Source order must match the
@@ -24,6 +26,21 @@ func LoadImports(version string, roots []string) (Definition, error) {
 	files, err := bundle.sourceFiles(AllOptionalModules | KernelModules)
 	if err != nil {
 		return Definition{}, err
+	}
+	catalog, err := extensions()
+	if err != nil {
+		return Definition{}, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(catalog)) {
+		if OptionalModuleForImport(name) != 0 {
+			continue
+		}
+		path := catalog[name]
+		data, e := bundle.readSource(path)
+		if e != nil {
+			return Definition{}, e
+		}
+		files = append(files, packagecontent.File{Path: path, Bytes: data})
 	}
 	byName := map[string]int{}
 	for i, file := range files {
@@ -83,4 +100,41 @@ func (p Pin) matchesIndex() bool {
 	}
 	digest, err := packagecontent.Compute(files)
 	return err == nil && digest == p.Digest
+}
+
+// Catalogued extensions are discovered from embedded files. Bit positions
+// belong only to historical SDK layouts, never to new modules.
+var extensions = sync.OnceValues(func() (map[string]string, error) {
+	entries, err := bundles.ReadDir("namefirst/optional/std")
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]string{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".fy") {
+			continue
+		}
+		name := "std::" + strings.TrimSuffix(e.Name(), ".fy")
+		if OptionalModuleForImport(name)&AllOptionalModules == 0 {
+			result[name] = "std/" + e.Name()
+		}
+	}
+	return result, nil
+})
+
+func IndexedModule(name string) bool     { m, _ := extensions(); return m[name] != "" }
+func IndexedImports(names []string) bool { return slices.ContainsFunc(names, IndexedModule) }
+func RuntimeRequirement(name string) string {
+	switch name {
+	case "std::memory":
+		return "aligned_alloc, free"
+	case "std::simd":
+		return "Linux hardware helpers"
+	case "std::vec", "std::allocator":
+		return "private storage"
+	case "std::search", "std::numeric":
+		return "scalar or vector IR"
+	default:
+		return "SDK core"
+	}
 }

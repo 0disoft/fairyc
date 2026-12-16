@@ -114,7 +114,7 @@ func projectWorkspace(workspace workspaceloader.Workspace, historical bool) (Doc
 		}
 		if loaded.SourceKind == workspaceloader.SourceKindSDK {
 			for _, m := range loaded.Modules {
-				if sdkstdlib.OptionalModuleForImport(m.Path)&sdkstdlib.KernelModules != 0 {
+				if sdkstdlib.IndexedModule(m.Path) {
 					record.SDKFiles = map[string]string{}
 					for _, s := range loaded.Sources {
 						record.SDKFiles[s.Path] = sdkstdlib.SourceHash(s.Bytes)

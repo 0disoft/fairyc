@@ -102,6 +102,17 @@ func (bundle sdkBundle) readSource(relative string) ([]byte, error) {
 			return bundles.ReadFile(bundle.directory + "/optional/" + relative)
 		}
 	}
+	if bundle.version == NameFirstVersion {
+		catalog, err := extensions()
+		if err != nil {
+			return nil, err
+		}
+		for _, path := range catalog {
+			if path == relative {
+				return bundles.ReadFile(bundle.directory + "/optional/" + relative)
+			}
+		}
+	}
 	if bundle.version == PreviousNameFirstVersion && (relative == "std/process.fy" || relative == "std/io.fy") {
 		return bundles.ReadFile("namefirst/" + relative)
 	}
@@ -205,6 +216,10 @@ func MatchesBundledDigest(pin Pin) bool {
 	if len(pin.Files) > 0 {
 		return pin.matchesIndex()
 	}
+	return matchesLegacyPin(pin)
+}
+
+func matchesLegacyPin(pin Pin) bool {
 	bundle, err := findBundle(pin.Version)
 	if err != nil {
 		return false

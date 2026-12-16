@@ -199,3 +199,9 @@ is inferred from C. FFI diffs list direct MIR callers for changed imports.
 Native build --cache --explain-cache reports recordReason. A revalidated
 image follows preprocessing and object and header identity checks. It is
 distinct from an early hit. Time-dependent C inputs remain ineligible.
+
+## 2.51 — embedded extension discovery and SDK dependency reports
+inspect --dependencies [--json] [--locked] lists SDK modules, root imports,
+incoming edges and runtime requirements. Add standalone modules under
+namefirst/optional/std. Historical selection bits and unindexed pin lookup
+remain confined to compatible layouts. Storage privileges are never automatic.

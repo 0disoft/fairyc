@@ -23,6 +23,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return writeHelp(out, stderr)
 	}
 	cmd := args[0]
+	if cmd == "inspect" && len(args) >= 2 && args[1] == "--dependencies" {
+		return inspectDependencies(args[2:], root, out, stderr)
+	}
 	opts := map[string]string{}
 	var rest []string
 	for i := 1; i < len(args); i++ {

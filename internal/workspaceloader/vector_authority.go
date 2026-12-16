@@ -47,7 +47,7 @@ func (workspace Workspace) SDKStorageOwners() ([]hir.PackageID, error) {
 		if modules&(sdkstdlib.VectorModule|sdkstdlib.AllocatorModule|sdkstdlib.MemoryModule) == 0 {
 			return nil, nil
 		}
-		if modules&sdkstdlib.KernelModules != 0 {
+		if sdkstdlib.IndexedImports(names) {
 			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadImports(version, names) }
 		} else if version != sdkstdlib.Version || modules != sdkstdlib.VectorModule {
 			load = func() (sdkstdlib.Definition, error) { return sdkstdlib.LoadWithModules(version, modules) }

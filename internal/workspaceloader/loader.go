@@ -540,7 +540,7 @@ func injectStandardLibrary(packages []Package, graph packagegraph.Graph, instanc
 		definition, err = sdkstdlib.LoadVectorCandidate()
 		sdkIdentity = sdkstdlib.VectorCandidateIdentity
 	} else {
-		if version == sdkstdlib.NameFirstVersion && optionalModules&sdkstdlib.KernelModules != 0 {
+		if version == sdkstdlib.NameFirstVersion && sdkstdlib.IndexedImports(roots) {
 			definition, err = sdkstdlib.LoadImports(version, roots)
 			if err == nil && pin != nil && pin.Digest != definition.Digest && len(pin.Files) == 0 {
 				if old, e := sdkstdlib.LoadWithModules(version, optionalModules); e == nil && old.Digest == pin.Digest {
