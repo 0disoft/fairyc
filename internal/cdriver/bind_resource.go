@@ -177,7 +177,7 @@ export resource %s {
 
 %s@effects(filesystem)
 export %s(%s) -> result[%s, i32] {
-    %s    var raw: *void = null
+%s    var raw: *void = null
     status := unsafe { %s(%sedit raw as **void) }
 `, r.Type, r.Release, depends, r.Factory, param, r.Type, guard, r.Acquire, arg)
 		if r.Output == "out_owned_success" {
