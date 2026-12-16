@@ -23,6 +23,7 @@ var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
 	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
+	goOnly(`bind <header.h> [--output <file.fy>]`),
 	goOnly(`layout <struct> [--analyze] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
 	goOnly(`build --target riscv64-none-elf [--release] [--locked]`),

@@ -126,6 +126,9 @@ func generate(p mir.Program, entry string, id target.ID, check bool, cache UnitC
 		if err != nil {
 			return Module{}, err
 		}
+		if id == target.AArch64LinuxGNU {
+			continue
+		}
 		if _, err := classifier.Classify(v); err != nil {
 			return Module{}, err
 		}

@@ -24,3 +24,13 @@ raw operations, foreign calls and escaping references stay conservative.
 Consecutive successful checks of the same descriptor and index can
 share one proof. Use `inspect --optimization-report --release` for
 bounds, cost, register data and LLVM optimization remarks together.
+
+## 2.33 — C interop
+
+Native Linux AArch64 supports naturally laid out C records, including
+homogeneous floating aggregates of up to four members, nested records
+and indirect large records. Static-library ABI v1 retains its old limits.
+On Linux, `fairyc bind demo.h [--output declarations.fy]` reads Clang's
+AST for a trusted local LP64 header. It emits scalar prototypes, reports
+unsupported signatures (including pointers) for manual review and never
+overwrites an existing output. Review effects, names and ownership before use.

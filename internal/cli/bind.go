@@ -1,0 +1,58 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"github.com/0disoft/fairyc/internal/cdriver"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+)
+
+func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	if runtime.GOOS != "linux" || (len(args) != 1 && (len(args) != 3 || args[1] != "--output")) || !filepath.IsLocal(args[0]) || filepath.Ext(args[0]) != ".h" {
+		return invocationError(stderr, "expected bind <header.h> [--output <file.fy>] on Linux")
+	}
+	header, err := filepath.Abs(filepath.Join(root, args[0]))
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	src, review, err := cdriver.HeaderBindings(ctx, header)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	for _, n := range review {
+		fmt.Fprintf(stderr, "manual FFI review required for %s (omitted)\n", n)
+	}
+	if src == "" {
+		return buildFailure(stderr, fmt.Errorf("no supported scalar declarations"))
+	}
+	if len(args) == 1 {
+		if _, err = io.WriteString(out, src); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
+	}
+	if !filepath.IsLocal(args[2]) || filepath.Ext(args[2]) != ".fy" {
+		return invocationError(stderr, "expected local .fy output")
+	}
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	defer dir.Close()
+	f, err := dir.OpenFile(args[2], os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	_, err = f.WriteString(src)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		dir.Remove(args[2])
+		return buildFailure(stderr, err)
+	}
+	return ExitSuccess
+}

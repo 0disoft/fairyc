@@ -55,7 +55,7 @@ func (g *generator) layoutOf(t hir.Type) (layout.Type, error) {
 	if _, _, ok := hir.RawPointerElement(t); ok {
 		return layout.Type{Kind: layout.KindPointer}, nil
 	}
-	if t == hir.TypeISize || t == hir.TypeUSize || hir.PackableScalar(t) && t != hir.TypeF32 && t != hir.TypeF64 {
+	if g.Target == target.AArch64LinuxGNU && hir.IsFloatScalar(t) || t == hir.TypeISize || t == hir.TypeUSize || hir.PackableScalar(t) && t != hir.TypeF32 && t != hir.TypeF64 {
 		return layout.Type{Kind: layout.KindLanguageScalar, Name: t.String()}, nil
 	}
 	return layout.Type{}, fmt.Errorf("unsupported native ABI type %s", t)
@@ -98,6 +98,9 @@ func (g *generator) plan(f *mir.Function) (signature, error) {
 		if g.internalType(t) {
 			return s, nil
 		}
+	}
+	if recordBoundary && g.Target == target.AArch64LinuxGNU {
+		return g.armRecordPlan(f, s)
 	}
 	if !recordBoundary {
 		return s, nil

@@ -157,7 +157,7 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 	for i, id := range params {
 		params[i] = local(id)
 	}
-	put([]any{"llvm-unit-v6", g.access[f.Symbol], hardware.Revision, f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
+	put([]any{"llvm-unit-v7", g.access[f.Symbol], hardware.Revision, f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
 	for _, r := range f.Resources {
 		put([]any{local(mir.LocalID(r.Symbol)), r.Type, r.Parameter})
 	}
