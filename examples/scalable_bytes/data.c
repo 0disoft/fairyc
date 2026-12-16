@@ -9,6 +9,6 @@ uint8_t *data(void) {
 
 int32_t verify(uintptr_t lanes) {
     for (int i = 0; i < 131; i++)
-        if (bytes[i] != (i > 126 ? 255 : i + 129)) return 1;
+        if (bytes[i] != (i >= 126 ? 255 : i + 129 + (i % 2 == 0))) return 1;
     return bytes[131] == 251 && lanes ? 42 : 2;
 }

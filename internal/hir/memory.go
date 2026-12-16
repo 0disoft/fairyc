@@ -10,7 +10,7 @@ func MemorySignature(name string) (params []Type, result Type, safe bool) {
 	switch name {
 	case "simd::lanes_u8":
 		return []Type{}, TypeUSize, true
-	case "simd::add_sat_u8":
+	case "simd::add_sat_even_u8", "simd::add_sat_u8":
 		return []Type{RawPointer(TypeU8, true), TypeUSize, TypeU8}, TypeVoid, false
 	case "simd::scale_f32":
 		return []Type{RawPointer(TypeF32, true), TypeUSize, TypeF32}, TypeVoid, false

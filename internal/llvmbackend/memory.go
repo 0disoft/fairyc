@@ -97,6 +97,9 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 	case "simd::lanes_u8":
 		b.unit.Declarations["fy_lanes_u8"] = "declare i64 @fy_lanes_u8()"
 		b.store(o.DestinationLocal, b.temp("call i64 @fy_lanes_u8()"))
+	case "simd::add_sat_even_u8":
+		b.unit.Declarations["fy_add_sat_even_u8"] = "declare void @fy_add_sat_even_u8(ptr, i64, i8)"
+		b.line("  call void @fy_add_sat_even_u8(ptr %s, i64 %s, i8 %s)", x, y, n)
 	case "simd::add_sat_u8":
 		b.unit.Declarations["fy_add_sat_u8"] = "declare void @fy_add_sat_u8(ptr, i64, i8)"
 		b.line("  call void @fy_add_sat_u8(ptr %s, i64 %s, i8 %s)", x, y, n)

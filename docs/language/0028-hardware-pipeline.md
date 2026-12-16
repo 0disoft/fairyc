@@ -28,3 +28,11 @@ SVE2 predicates the final access. SVE uses the same tail policy for
 `simd.scale_f32`. Scalable types remain private to these helpers, with
 no public scalable vector ABI or user-declared scalable locals. See the
 [131-byte example](../../examples/scalable_bytes/src/main.fy).
+
+## 2.23 — RISC-V V
+
+GCC 15+ helpers select V at run time. Byte kernels query the actual
+e8,m1 VL for the remaining length. `simd.add_sat_even_u8(p,n,k)` applies
+the saturating update to offsets 0, 2, 4 ... below the byte length n.
+It uses strided vector loads and stores on V, and a scalar loop elsewhere.
+The same unsafe extent and write checks apply as for the dense operation.

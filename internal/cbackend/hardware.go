@@ -40,6 +40,8 @@ func emitHardware(out *strings.Builder, op mir.Operation, args [3]string) error 
 	switch op.Operator {
 	case "simd::lanes_u8":
 		fmt.Fprintf(out, "    %s = fy_lanes_u8();\n", dst)
+	case "simd::add_sat_even_u8":
+		fmt.Fprintf(out, "    fy_add_sat_even_u8(%s,%s,%s);\n", a, b, c)
 	case "simd::add_sat_u8":
 		fmt.Fprintf(out, "    fy_add_sat_u8(%s,%s,%s);\n", a, b, c)
 	case "simd::scale_f32":

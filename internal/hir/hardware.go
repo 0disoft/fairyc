@@ -43,7 +43,7 @@ func AtomicSignature(name string) ([]Type, Type, bool) {
 }
 
 func HardwareOp(name string) bool {
-	return strings.HasPrefix(name, "atomic_local::") || strings.HasPrefix(name, "atomic::") || strings.HasPrefix(name, "cpu::") || name == "simd::add_sat_u8" || name == "simd::lanes_u8" || name == "simd::scale_f32" || name == "simd::sum" || name == "thread::sum"
+	return strings.HasPrefix(name, "atomic_local::") || strings.HasPrefix(name, "atomic::") || strings.HasPrefix(name, "cpu::") || name == "simd::add_sat_even_u8" || name == "simd::add_sat_u8" || name == "simd::lanes_u8" || name == "simd::scale_f32" || name == "simd::sum" || name == "thread::sum"
 }
 
 func AtomicInteger(t Type) bool { return t == TypeU32 || t == TypeU64 || t == TypeUSize }

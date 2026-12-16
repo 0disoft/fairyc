@@ -58,6 +58,12 @@ func TestV222Scalable(t *testing.T) {
 		llvmCLI(t, root, "build --backend "+kind+" --release")
 		runV25(t, 42, filepath.Join(root, "build/native-backend"))
 	}
+	if os.Getenv("FAIRYC_V25_RV64") == "1" {
+		llvmCLI(t, root, "build --backend native --target riscv64-linux-gnu --release")
+		for _, cfg := range []string{"v=false", "v=true,vlen=128", "v=true,vlen=256", "v=true,vlen=512"} {
+			runV25(t, 42, "qemu-riscv64", "-cpu", "rv64,"+cfg, filepath.Join(root, "build/riscv64-linux-gnu/native-backend"))
+		}
+	}
 	if os.Getenv("FAIRYC_ARM64") == "1" {
 		llvmCLI(t, root, "build --backend native --target aarch64-linux-gnu --release")
 		for _, cpu := range []string{"max,sve=off", "max,sve-max-vq=1", "max,sve-max-vq=4"} {

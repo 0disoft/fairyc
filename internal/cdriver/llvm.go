@@ -225,7 +225,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 				break
 			}
 		}
-		scale = scale || unit.Declarations["fy_lanes_u8"] != "" || unit.Declarations["fy_add_sat_u8"] != "" || unit.Declarations["fy_scale_f32"] != ""
+		scale = scale || unit.Declarations["fy_add_sat_even_u8"] != "" || unit.Declarations["fy_lanes_u8"] != "" || unit.Declarations["fy_add_sat_u8"] != "" || unit.Declarations["fy_scale_f32"] != ""
 	}
 	addC := func(name, base string, data []byte, args []string) {
 		path := filepath.Join(dir, base+".c")

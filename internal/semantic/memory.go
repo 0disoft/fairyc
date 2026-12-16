@@ -112,9 +112,9 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "atomic operation requires aligned "+scalar.String()+" storage")
 		}
 		c.recordMemoryAccess(e.Children[1], origin, !strings.HasPrefix(name, "atomic::load."))
-	} else if name == "simd::scale_f32" || name == "simd::add_sat_u8" {
+	} else if name == "simd::scale_f32" || name == "simd::add_sat_even_u8" || name == "simd::add_sat_u8" {
 		width, op := int64(4), "scale"
-		if name == "simd::add_sat_u8" {
+		if name == "simd::add_sat_even_u8" || name == "simd::add_sat_u8" {
 			width, op = 1, "add_sat_u8"
 		}
 		origin := c.analyzer.rawInitializer(e.Children[1])

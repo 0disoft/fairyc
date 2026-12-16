@@ -5,6 +5,7 @@ main() -> i32 {
     unsafe {
         p := data()
         simd.add_sat_u8(p, 131, 9)
+        simd.add_sat_even_u8(p, 131, 1)
         return verify(simd.lanes_u8())
     }
 }

@@ -25,7 +25,7 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 			return CapabilityError{Function: e.functions[index].Name, Feature: "Linux hardware intrinsics"}
 		}
 		e.features["cpu-hardware"] = struct{}{}
-		if op.Operator == "simd::lanes_u8" || op.Operator == "simd::add_sat_u8" || op.Operator == "simd::scale_f32" {
+		if op.Operator == "simd::lanes_u8" || op.Operator == "simd::add_sat_even_u8" || op.Operator == "simd::add_sat_u8" || op.Operator == "simd::scale_f32" {
 			e.features["cpu-scale"] = struct{}{}
 		}
 		if op.Operator == "simd::sum" || op.Operator == "thread::sum" {
