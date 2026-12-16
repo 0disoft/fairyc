@@ -318,3 +318,18 @@ Branch labels identify nested then/else/case sites by source byte in
 graph events and hover. Edge summaries remain unions at joins. Direct
 zero tests of consume_success in drop distinguish failure (still owned)
 from consumption. Borrowing a definitely consumed field is rejected.
+
+## 2.68 — integrated training, verification and automatic PGO builds
+On trusted Linux x86-64 projects with Python 3, Clang and LLVM profdata,
+run profile train --plan plan.json, profile verify, profile report, then
+build --backend native --release --profile auto. The embedded Python
+driver runs the workload. Move build/fairyc-profile aside to retrain.
+The original plan is copied there. Example plan:
+```json
+{"program":"native-backend","runs":[[]],"exitCodes":[42],"dispatchMinBytes":[256]}
+```
+functionFloors maps exact auto names to candidate byte floors. The driver
+scores each against total workload time, retaining gains above 3 percent.
+dependencies lists additional inputs to hash. Checks include Clang, C
+dependencies reported by -M and the profile snapshot. This is not a full
+environment lock. Prefer manual --pgo-use for an externally managed profile.

@@ -9,6 +9,9 @@ import (
 )
 
 func runProfile(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == "train" || args[0] == "verify" || args[0] == "report") {
+		return trainingCommand(ctx, args, root, out, stderr)
+	}
 	n := len(args)
 	inspect := n == 2 && args[0] == "inspect"
 	var dest string

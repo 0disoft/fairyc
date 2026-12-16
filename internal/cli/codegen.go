@@ -34,7 +34,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--profile", "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -49,6 +49,26 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	var expectedProfile string
+	if v := opts["--profile"]; v != "" {
+		if v != "auto" || cmd != "build" || opts["--release"] == "" || opts["--backend"] != "native" || opts["--pgo-use"] != "" || opts["--pgo-generate"] != "" || opts["--dispatch-min"] != "" || opts["--dispatch-map"] != "" || opts["--lto"] != "" || opts["--cpu"] == "native" {
+			return invocationError(stderr, "use build --release --backend native --profile auto without other tuning flags")
+		}
+		if code := trainingCommand(ctx, []string{"verify"}, root, io.Discard, stderr); code != 0 {
+			return code
+		}
+		r, err := loadTraining(root)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		expectedProfile = r.ProfileSHA256
+		opts["--dispatch-min"] = strconv.Itoa(r.DispatchMinBytes)
+		if len(r.FunctionFloors) > 0 {
+			b, _ := json.Marshal(r.FunctionFloors)
+			opts["--dispatch-map"] = string(b)
+		}
+		opts["--pgo-use"] = filepath.Join(trainingDir, "train.profdata")
 	}
 	lto, use, generate := opts["--lto"], opts["--pgo-use"], opts["--pgo-generate"] != ""
 	tuned := lto != "" || use != "" || generate
@@ -162,6 +182,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	reason := "disabled"
 	if err := config.SnapshotProfile(); err != nil {
 		return buildFailure(stderr, err)
+	}
+	if expectedProfile != "" && config.ProfileDigest() != expectedProfile {
+		return buildFailure(stderr, fmt.Errorf("profile changed after verification"))
 	}
 	if cached {
 		hash := sha256.New()

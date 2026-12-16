@@ -2,6 +2,7 @@ package cdriver
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,3 +39,5 @@ func MergeProfiles(ctx context.Context, inputs []string) ([]byte, error) {
 	}
 	return readArtifact(path)
 }
+
+func (o LLVMOptions) ProfileDigest() string { return fmt.Sprintf("%x", sha256.Sum256(o.profile)) }
