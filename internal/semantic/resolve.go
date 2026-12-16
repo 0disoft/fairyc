@@ -18,7 +18,7 @@ type symbol struct {
 	raw           rawOrigin
 	aliasOwner    *symbol
 	closes        bool
-	parentSlot    int
+	parentSlots   []int
 	ownership     hir.OwnershipContract
 	id            hir.SymbolID
 	packageID     hir.PackageID

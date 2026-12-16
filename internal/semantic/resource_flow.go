@@ -27,7 +27,7 @@ type dropEffectRequirement struct {
 }
 
 type resourceValueState struct {
-	parent      *symbol
+	parents     *[]*symbol
 	state       ResourceState
 	declaration hir.Span
 	move        *hir.Span
@@ -148,7 +148,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 		switch {
 		case statement.Binding != nil:
 			binding := statement.Binding
-			parent := a.dependentBinding(module, binding, environment)
+			owners := a.dependentBinding(module, binding, environment)
 			a.indexAdoption(binding, ast.Block{Span: block.Span, Statements: block.Statements[index+1:], Tail: block.Tail})
 			value := a.bindingSymbols[binding]
 			mode := resourceRead
@@ -161,13 +161,17 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			}
 			a.trackSharedBinding(binding, value, environment)
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
-				if parent != nil {
+				var parents *[]*symbol
+				if len(owners) > 0 {
+					parents = &owners
+				}
+				for _, parent := range owners {
 					if a.dependentChildren == nil {
 						a.dependentChildren = make(map[*symbol][]*symbol)
 					}
 					a.dependentChildren[parent] = append(a.dependentChildren[parent], value)
 				}
-				environment[value] = resourceValueState{parent: parent,
+				environment[value] = resourceValueState{parents: parents,
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
 				}
@@ -272,7 +276,7 @@ func (a *analyzer) resourceAssignment(module *moduleScope, statement *ast.Statem
 	if !tracked {
 		return
 	}
-	if state.parent != nil {
+	if state.parents != nil {
 		a.addUnsupported(module.file.Path, statement.Target.Span, "dependent resource cannot be replaced")
 		return
 	}
@@ -428,7 +432,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 	if state.state != ResourceLive || mode == resourceRead || mode == resourceBorrow {
 		return
 	}
-	if state.parent != nil && mode != resourceClose {
+	if state.parents != nil && mode != resourceClose {
 		a.addUnsupported(value.source, expression.Span, "dependent resource "+value.name+" cannot escape its cleanup scope; pass a shared reference")
 		return
 	}
@@ -471,7 +475,7 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 			a.retainResourcePending(a.expressionTypes[field.Children[0]], mode)
 		}
 	}
-	if callee != nil && callee.parentSlot != 0 && !a.dependentCalls[expression] {
+	if callee != nil && len(callee.parentSlots) != 0 && !a.dependentCalls[expression] {
 		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let or var and propagate a fallible acquisition with ?")
 	}
 	if a.observeOwnership && callee != nil {

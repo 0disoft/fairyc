@@ -150,14 +150,19 @@ func sdkContractExports(source sdkstdlib.Source) []sdkContractExport {
 		}
 		for _, attr := range fn.Attributes {
 			index, ok := indexes[fn.Name]
-			if !ok || len(attr.Arguments) != 1 {
+			if !ok || len(attr.Arguments) == 0 || len(attr.Arguments) != 1 && attr.Name != "depends_on" {
 				continue
 			}
 			switch attr.Name {
 			case "returns_borrow":
 				exports[index].ReturnsBorrow = attr.Arguments[0].Raw
 			case "depends_on":
-				exports[index].DependsOn = attr.Arguments[0].Raw
+				for i, arg := range attr.Arguments {
+					if i > 0 {
+						exports[index].DependsOn += ","
+					}
+					exports[index].DependsOn += arg.Raw
+				}
 			}
 		}
 	}

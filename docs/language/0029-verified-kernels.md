@@ -34,3 +34,13 @@ On Linux, `fairyc bind demo.h [--output declarations.fy]` reads Clang's
 AST for a trusted local LP64 header. It emits scalar prototypes, reports
 unsupported signatures (including pointers) for manual review and never
 overwrites an existing output. Review effects, names and ownership before use.
+
+## 2.34 — Multiple resource dependencies
+
+`@depends_on(a,b)` on a concrete factory requires both arguments to
+be shared resource loans. Owners must already be bound and live. A child
+cannot escape or be reassigned. While live or possibly live, it blocks
+closing or editing either owner. Existing lexical cleanup releases the
+child before the owners. A verified close ends the dependency. Factory
+slot indices appear in the ownership report and FFI diff; the editor
+and explain-ownership show the owner names together.

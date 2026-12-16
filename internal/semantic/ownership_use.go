@@ -29,8 +29,12 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 		return
 	}
 	fact := OwnershipUse{At: at, Declaration: state.declaration, Name: value.name, State: state.state}
-	if state.parent != nil {
-		fact.Parent = state.parent.name
+	if state.parents != nil {
+		var names []string
+		for _, p := range *state.parents {
+			names = append(names, p.name)
+		}
+		fact.Parent = strings.Join(names, ", ")
 	}
 	if mode == resourceReassign {
 		fact.Action = "reacquire"

@@ -1,7 +1,9 @@
 package semantic
 
 import (
-	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -37,27 +39,33 @@ func (c *typeChecker) dependentResult(fn *hir.Function, sym *symbol) {
 		}
 		// Concrete specializations have already substituted every type.
 		concrete := len(c.function.TypeParameters) == 0
-		if concrete && len(attr.Arguments) == 1 && sym.parentSlot == 0 && a.resourceTypes[result] != nil {
-			for i, p := range fn.Parameters {
-				if c.function.Owner != "" && i != 0 {
-					break
-				}
-				elem, mutable, borrow := hir.BorrowElement(p.Type)
-				if p.Name == attr.Arguments[0].Raw && !p.Mutable && borrow && !mutable && a.resourceTypes[elem] != nil {
-					sym.parentSlot = i + 1
-					fn.BorrowOrigin = fmt.Sprintf("DependsOn(%d)", i)
-					break
+		if concrete && len(attr.Arguments) > 0 && len(sym.parentSlots) == 0 && a.resourceTypes[result] != nil {
+			var slots []int
+			var labels []string
+			for _, arg := range attr.Arguments {
+				for i, p := range fn.Parameters {
+					if c.function.Owner != "" && i != 0 {
+						break
+					}
+					elem, mutable, borrow := hir.BorrowElement(p.Type)
+					if p.Name == arg.Raw && !p.Mutable && borrow && !mutable && a.resourceTypes[elem] != nil && !slices.Contains(slots, i) {
+						slots = append(slots, i)
+						labels = append(labels, strconv.Itoa(i))
+						break
+					}
 				}
 			}
-			if sym.parentSlot != 0 {
+			if len(slots) == len(attr.Arguments) {
+				sym.parentSlots = slots
+				fn.BorrowOrigin = "DependsOn(" + strings.Join(labels, ",") + ")"
 				continue
 			}
 		}
-		a.addUnsupported(c.module.file.Path, attr.Span, "@depends_on requires one shared resource parameter and a direct resource or Result resource return on a concrete function or shared receiver method")
+		a.addUnsupported(c.module.file.Path, attr.Span, "@depends_on requires distinct shared resource parameters and a direct resource or Result resource return on a concrete function or shared receiver method")
 	}
 }
 
-func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resourceEnvironment) *symbol {
+func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resourceEnvironment) []*symbol {
 	e := b.Expression
 	propagated := e != nil && e.Kind == syntax.KindPropagate && len(e.Children) == 1
 	if propagated {
@@ -67,7 +75,7 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		return nil
 	}
 	fn := a.callableForCall(e)
-	if fn == nil || fn.parentSlot == 0 {
+	if fn == nil || len(fn.parentSlots) == 0 {
 		return nil
 	}
 	_, _, fallible := hir.ResultElements(fn.typ)
@@ -75,20 +83,26 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		return nil
 	}
 	args := a.callArguments(e)
-	if fn.parentSlot > len(args) {
-		return nil
-	}
-	arg := args[fn.parentSlot-1]
-	parent := a.sharedOwner(arg, env)
-	if parent == nil {
-		a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner, an immutable local alias or a shared resource parameter")
-		return nil
+	var parents []*symbol
+	for _, slot := range fn.parentSlots {
+		if slot >= len(args) {
+			return nil
+		}
+		arg := args[slot]
+		parent := a.sharedOwner(arg, env)
+		if parent == nil {
+			a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner, an immutable local alias or a shared resource parameter")
+			return nil
+		}
+		if !slices.Contains(parents, parent) {
+			parents = append(parents, parent)
+		}
 	}
 	if a.dependentCalls == nil {
 		a.dependentCalls = map[*ast.Expression]bool{}
 	}
 	a.dependentCalls[e] = true
-	return parent
+	return parents
 }
 
 func (a *analyzer) checkDependentWrite(e *ast.Expression, env resourceEnvironment) {
@@ -111,7 +125,7 @@ func (a *analyzer) protectParent(owner *symbol, e *ast.Expression, env resourceE
 	var first *symbol
 	for _, child := range a.dependentChildren[owner] {
 		s, tracked := env[child]
-		if tracked && s.parent == owner && s.state != ResourceDead && (first == nil || child.id < first.id) {
+		if tracked && s.parents != nil && slices.Contains(*s.parents, owner) && s.state != ResourceDead && (first == nil || child.id < first.id) {
 			first = child
 		}
 	}

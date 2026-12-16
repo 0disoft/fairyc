@@ -80,3 +80,27 @@ func TestDependentInvalidClose(t *testing.T) {
 		}
 	}
 }
+
+func TestMultipleParents(t *testing.T) {
+	const src = `module main;
+ resource DB{i32 value;cleanup{}}
+ resource Stmt{i32 value;cleanup{}}
+ @depends_on(a,b)
+ fn Stmt combine(ref DB a,ref DB b){return Stmt{.value=a.value+b.value};}
+ @closes(child) fn void finish(Stmt child){}
+ fn void close(DB db){}
+ fn i32 main(){var DB a=DB{.value=1};var DB b=DB{.value=2};
+ let s=combine(ref a,ref b);
+ `
+	for _, name := range []string{"a", "b"} {
+		r := analyzeText(t, map[string]string{"main.fy": src + "close(" + name + ");return 0;}"})
+		if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != "E1110" {
+			t.Fatal(name, r.Diagnostics, r.Unsupported)
+		}
+	}
+	r := analyzeText(t, map[string]string{"main.fy": src + "finish(s);close(a);close(b);return 0;}"})
+	assertCleanTypeResult(t, r)
+	if r.HIR.Modules[0].Functions[0].BorrowOrigin != "DependsOn(0,1)" {
+		t.Fatal("missing parents")
+	}
+}
