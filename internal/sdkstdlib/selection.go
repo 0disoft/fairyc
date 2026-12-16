@@ -126,6 +126,8 @@ func IndexedModule(name string) bool     { m, _ := extensions(); return m[name] 
 func IndexedImports(names []string) bool { return slices.ContainsFunc(names, IndexedModule) }
 func RuntimeRequirement(name string) string {
 	switch name {
+	case "std::matcher":
+		return "malloc, free"
 	case "std::memory":
 		return "aligned_alloc, free"
 	case "std::simd":

@@ -55,9 +55,10 @@ func (m Module) IR(units []Unit) string {
 var cSymbol = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 type generator struct {
-	resources map[hir.Type]mir.ResourceType
-	enums     map[hir.Type]mir.EnumType
-	private   map[hir.Type]string
+	dispatchMin int
+	resources   map[hir.Type]mir.ResourceType
+	enums       map[hir.Type]mir.EnumType
+	private     map[hir.Type]string
 	Module
 	funcs      map[hir.SymbolID]*mir.Function
 	names      map[hir.SymbolID]string
@@ -91,6 +92,9 @@ func GenerateCached(p mir.Program, entry string, id target.ID, cache UnitCache) 
 
 // GenerateApplication accepts storage admission only from authenticated SDK workspaces.
 func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool) (Module, error) {
+	return GenerateTuned(p, entry, id, check, cache, sdkStorage, 0)
+}
+func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
@@ -110,7 +114,7 @@ func GenerateApplication(p mir.Program, entry string, id target.ID, check bool, 
 	if err != nil {
 		return Module{}, err
 	}
-	g := generator{Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, records: map[hir.Type]*record{}, classifier: classifier, plans: map[hir.SymbolID]signature{}}
+	g := generator{dispatchMin: dispatchMin, Module: Module{Target: id}, funcs: map[hir.SymbolID]*mir.Function{}, names: map[hir.SymbolID]string{}, records: map[hir.Type]*record{}, classifier: classifier, plans: map[hir.SymbolID]signature{}}
 	g.access = map[hir.SymbolID][]string{}
 	g.resources = map[hir.Type]mir.ResourceType{}
 	g.enums = map[hir.Type]mir.EnumType{}

@@ -36,7 +36,7 @@ func dispatchVariants(id target.ID) []variant {
 // Clone the verified definition inside its own cache unit. All variants
 // share the baseline ABI. Recursive calls still use the public dispatcher.
 func (b *builder) dispatch(f *mir.Function) {
-	variants := variantsFor(b.Target, f)
+	variants := variantsFor(b.Target, f, b.dispatchMin)
 	if len(variants) == 0 {
 		return
 	}
@@ -103,8 +103,11 @@ func (b *builder) dispatch(f *mir.Function) {
 
 // For scans, an early hit can make probing more expensive than a baseline
 // vector. Delay feature queries until several chunks are available.
-func variantsFor(id target.ID, f *mir.Function) []variant {
+func variantsFor(id target.ID, f *mir.Function, floor int) []variant {
 	vs := dispatchVariants(id)
+	for i := range vs {
+		vs[i].minimum = max(vs[i].minimum, floor)
+	}
 	for _, block := range f.Blocks {
 		for _, op := range block.Operations {
 			if op.Kind == mir.OperationMemory && op.Operator == "simd::mask_bits" {
@@ -118,8 +121,11 @@ func variantsFor(id target.ID, f *mir.Function) []variant {
 	return vs
 }
 func DispatchThresholds(id target.ID, f *mir.Function) map[string]int {
+	return TunedThresholds(id, f, 0)
+}
+func TunedThresholds(id target.ID, f *mir.Function, floor int) map[string]int {
 	out := map[string]int{}
-	for _, v := range variantsFor(id, f) {
+	for _, v := range variantsFor(id, f, floor) {
 		out[v.name] = v.minimum
 	}
 	return out

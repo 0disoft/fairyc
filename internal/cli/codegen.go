@@ -34,7 +34,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -77,6 +77,14 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		for _, key := range []string{"--cost", "--bounds", "--vectorization", "--registers"} {
 			opts[key] = "yes"
 		}
+	}
+	var floor int
+	if raw := opts["--dispatch-min"]; raw != "" {
+		n, e := strconv.Atoi(raw)
+		if e != nil || n < 0 || n > 1<<30 || strconv.Itoa(n) != raw || opts["--backend"] == "c" || opts["--mir"] != "" || opts["--target"] == string(target.RISCV64NoneELF) {
+			return invocationError(stderr, "--dispatch-min requires Linux native code and 0..1073741824 bytes")
+		}
+		floor = n
 	}
 	var jobs int
 	if raw := opts["--jobs"]; raw != "" {
@@ -185,6 +193,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	}
 	if cached {
 		hash := sha256.New()
+		fmt.Fprintf(hash, "dispatch-v1 %d\n", floor)
 		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
 		for _, pkg := range workspace.Packages {
 			writePackageIdentity(hash, pkg)
@@ -226,7 +235,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if opts["--full"] == "" {
 			w.program = reachableSDK(w.program, workspace, w.sdkStorage)
 		}
-		m, err := llvmbackend.GenerateApplication(w.program, w.entryName, id, false, cache, w.sdkStorage)
+		m, err := llvmbackend.GenerateTuned(w.program, w.entryName, id, false, cache, w.sdkStorage, floor)
 		irReused = m.Reused
 		if err != nil {
 			return subsetCapabilityError(stderr, "native LLVM", err)
@@ -255,7 +264,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		for i := range w.program.Functions {
 			fn := &w.program.Functions[i]
 			if fn.CPU == "auto" {
-				plans[fn.Name] = llvmbackend.DispatchThresholds(id, fn)
+				plans[fn.Name] = llvmbackend.TunedThresholds(id, fn, floor)
 			}
 		}
 		lineFor := functionLines(workspace)

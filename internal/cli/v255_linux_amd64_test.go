@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestV255Matcher(t *testing.T) {
 	root, _ := llvmProject(t)
@@ -19,6 +22,12 @@ main() -> i32 {
     return 42
 }
 `)
+	if deps := llvmCLI(t, root, "inspect --dependencies --json"); !strings.Contains(deps, `"module":"std::matcher","direct":true`) || !strings.Contains(deps, `"runtime":"malloc, free"`) {
+		t.Fatal(deps)
+	}
+	if ir := llvmCLI(t, root, "emit --ir"); !strings.Contains(ir, "@malloc(") || strings.Contains(ir, "@aligned_alloc(") {
+		t.Fatal(ir)
+	}
 	for _, k := range []string{"c", "native"} {
 		llvmCLI(t, root, "check --backend "+k)
 		llvmCLI(t, root, "build --backend "+k+" --release")

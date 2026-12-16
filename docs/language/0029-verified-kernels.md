@@ -246,3 +246,18 @@ std.memory.aligned_f32, aligned_f64, aligned_i32 and aligned_u32 take
 nonzero element counts. view_T and edit_T borrow initialized elements
 from distinct 64-byte aligned resources. SIMD reads zero-fill the tail
 and writes truncate. Fixed float arrays remain transport-only.
+
+## 2.59 — measured CPU dispatch floors and training provenance
+Linux native build, inspect and emit --ir/--asm accept --dispatch-min N
+(0..1073741824 bytes). This raises the existing @cpu(auto) probe floor
+where the dispatcher has an extent. Hardware checks always remain active.
+Both IR and final artifact cache keys include the selection.
+
+The optional plan field dispatchMinBytes lists up to eight candidate floors.
+train.py compares five process samples per candidate before PGO, retaining
+the default unless a median improves by more than 3 percent. Treat this
+as a local heuristic. Reuse the report buildOptions with a release native
+build. Run the same training command with --verify to compare the plan,
+compiler, CPU, workspace Fairy manifests and .fy/.c/.h/.S files, and profile
+bytes. External dependencies, system headers, build/, training output and
+environment variables are outside this check. It is not authentication.
