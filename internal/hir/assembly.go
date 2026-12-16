@@ -29,7 +29,7 @@ func AssemblyFormOf(op string) AssemblyForm {
 		return AssemblyStore
 	case "bswap", "not", "neg":
 		return AssemblyUnary
-	case "add", "sub", "imul", "and", "or", "xor":
+	case "mul", "eor", "orr", "add", "sub", "imul", "and", "or", "xor":
 		return AssemblyBinary
 	}
 	return AssemblyInvalid
@@ -38,19 +38,41 @@ func AssemblyFormOf(op string) AssemblyForm {
 // ValidAssembly accepts one canonical instruction. Operand order is source first,
 // then the old destination for read-modify-write instructions.
 func ValidAssembly(target, op, memory string, clobbers []string, result Type, inputs []Type) bool {
-	if target == "riscv64" {
-		if len(clobbers) != 0 || memory != "none" && memory != "barrier" {
+	if target == "riscv64" || target == "aarch64" {
+		arm := target == "aarch64"
+		for i, r := range clobbers {
+			if arm && r != "x9" && r != "x10" && r != "x11" || !arm && r != "t0" && r != "t1" && r != "t2" {
+				return false
+			}
+			for _, prev := range clobbers[:i] {
+				if r == prev {
+					return false
+				}
+			}
+		}
+		if memory != "none" && memory != "barrier" {
 			return false
 		}
 		if op == "nop" {
 			return result == TypeVoid && len(inputs) == 0
 		}
 		switch op {
-		case "add", "sub", "xor", "or", "and":
+		case "add", "sub", "mul", "and":
+		case "xor", "or":
+			if arm {
+				return false
+			}
+		case "eor", "orr":
+			if !arm {
+				return false
+			}
 		default:
 			return false
 		}
 		return len(inputs) == 2 && inputs[0] == result && inputs[1] == result && (result == TypeI32 || result == TypeU32 || result == TypeI64 || result == TypeUSize)
+	}
+	if op == "mul" || op == "eor" || op == "orr" {
+		return false
 	}
 	if target != "x86_64" || len(clobbers) > 10 {
 		return false

@@ -95,7 +95,7 @@ func Check(p mir.Program, k Kind, id target.ID) error {
 				o := &b.Operations[j]
 				switch o.Kind {
 				case mir.OperationAssembly:
-					if k == Interpreter || !(id == target.X8664LinuxGNU && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
+					if k == Interpreter || !(id == target.AArch64LinuxGNU && o.Field == "aarch64" || id == target.X8664LinuxGNU && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
 						report("inline assembly " + o.Field)
 					}
 					if k == Native && (o.Operator == "load" || o.Operator == "store") {

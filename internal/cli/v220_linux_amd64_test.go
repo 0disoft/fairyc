@@ -71,3 +71,37 @@ func TestV222Scalable(t *testing.T) {
 		}
 	}
 }
+
+func TestV224Assembly(t *testing.T) {
+	root, _ := llvmProject(t)
+	const src = `main() -> i32 {
+    a := 45
+    b := 3
+    var result := 0
+    unsafe {
+        asm aarch64 {
+            "sub {result}, {a}, {b}"
+            in a
+            in b
+            out result
+            clobber x9
+            memory barrier
+        }
+    }
+    return result
+}
+`
+	for _, tc := range []struct{ arch, reg, op string }{{"aarch64", "x9", "sub"}, {"riscv64", "t0", "mul"}} {
+		s := strings.NewReplacer("aarch64", tc.arch, "x9", tc.reg, "sub", tc.op).Replace(src)
+		writeV26(t, root, "src/main.fy", s)
+		flags := " --target " + tc.arch + "-linux-gnu"
+		if ir := llvmCLI(t, root, "emit --ir"+flags); !strings.Contains(ir, "~{"+tc.reg+"}") || !strings.Contains(ir, "~{memory}") {
+			t.Fatal(ir)
+		}
+		llvmCLI(t, root, "emit --asm"+flags)
+		writeV26(t, root, "src/main.fy", strings.Replace(s, tc.reg, "sp", 1))
+		if code, _, _ := runForTest(strings.Fields("check --backend native"+flags), root); code != ExitSourceDiagnostics {
+			t.Fatal(code)
+		}
+	}
+}

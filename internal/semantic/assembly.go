@@ -49,9 +49,10 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 	opcode, operands, _ := strings.Cut(strings.TrimSpace(asm.Instruction), " ")
 	operands = strings.ReplaceAll(operands, " ", "")
 	placeholder := func(name string) string { return "{" + name + "}" }
-	if asm.Target == "riscv64" {
+	three := asm.Target == "riscv64" || asm.Target == "aarch64"
+	if three {
 		if !c.module.file.Module.V2 {
-			return reject("riscv64 requires language 22")
+			return reject(asm.Target + " requires language 22")
 		}
 		if asm.InOut && len(names) == 2 {
 			if operands != placeholder(out)+","+placeholder(out)+","+placeholder(names[0]) {
@@ -62,7 +63,7 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 	}
 	form := hir.AssemblyFormOf(opcode)
 	switch {
-	case asm.Target == "riscv64" && form == hir.AssemblyBinary && !asm.InOut && out != "" && len(names) == 2 && operands == placeholder(out)+","+placeholder(names[0])+","+placeholder(names[1]):
+	case three && form == hir.AssemblyBinary && !asm.InOut && out != "" && len(names) == 2 && operands == placeholder(out)+","+placeholder(names[0])+","+placeholder(names[1]):
 		// The canonical binary form receives the right input first.
 		names[0], names[1] = names[1], names[0]
 	case form == hir.AssemblyMove && !asm.InOut && out != "" && len(names) == 1:

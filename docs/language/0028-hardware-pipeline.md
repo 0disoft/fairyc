@@ -36,3 +36,12 @@ e8,m1 VL for the remaining length. `simd.add_sat_even_u8(p,n,k)` applies
 the saturating update to offsets 0, 2, 4 ... below the byte length n.
 It uses strided vector loads and stores on V, and a scalar loop elsewhere.
 The same unsafe extent and write checks apply as for the dense operation.
+
+## 2.24 — Checked three-register assembly
+
+Language 22 accepts AArch64 add, sub, mul, and, orr, eor and nop in
+unsafe assembly. RISC-V also gains mul. Use the three-operand destination,
+left, right order with named inputs and one output. Both targets support
+`memory barrier` and explicit scratch clobbers x9–x11 or t0–t2 respectively.
+The assembler allocates general registers. Stack, control flow, free-form
+instruction blocks and implicit memory operands remain excluded.

@@ -261,7 +261,8 @@ func (b *builder) operation(o mir.Operation) {
 
 func (b *builder) assembly(o mir.Operation, x, y string) string {
 	rv := b.Target == target.RISCV64LinuxGNU || b.Target == target.RISCV64NoneELF
-	if rv != (o.Field == "riscv64") {
+	arm := b.Target == target.AArch64LinuxGNU
+	if arm != (o.Field == "aarch64") || rv != (o.Field == "riscv64") {
 		b.fail("asm target %s does not match %s", o.Field, b.Target)
 		return ""
 	}
@@ -280,8 +281,14 @@ func (b *builder) assembly(o mir.Operation, x, y string) string {
 	case hir.AssemblyBinary:
 		constraints = []string{"=r", "r", "0"}
 		args = []string{t + " " + x, t + " " + y}
-		if rv {
-			if t == "i32" && (op == "add" || op == "sub") {
+		if arm {
+			if t == "i32" {
+				op += " ${0:w}, ${0:w}, ${1:w}"
+			} else {
+				op += " $0, $0, $1"
+			}
+		} else if rv {
+			if t == "i32" && (op == "add" || op == "sub" || op == "mul") {
 				op += "w"
 			}
 			op += " $0, $0, $1"

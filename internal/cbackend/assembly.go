@@ -11,7 +11,7 @@ import (
 )
 
 func (e *analysisBuilder) inspectAssembly(index int, op mir.Operation) error {
-	if !(e.targetSpec.ID == target.X8664LinuxGNU && op.Field == "x86_64" || e.targetSpec.ID == target.RISCV64LinuxGNU && op.Field == "riscv64") {
+	if !(e.targetSpec.ID == target.AArch64LinuxGNU && op.Field == "aarch64" || e.targetSpec.ID == target.X8664LinuxGNU && op.Field == "x86_64" || e.targetSpec.ID == target.RISCV64LinuxGNU && op.Field == "riscv64") {
 		return CapabilityError{Function: e.functions[index].Name, Feature: "x86_64 Linux inline assembly"}
 	}
 	var types []hir.Type
@@ -64,8 +64,14 @@ func emitAssembly(out *strings.Builder, op mir.Operation) error {
 		if form == hir.AssemblyUnary {
 			template += " %0"
 		} else {
-			if op.Field == "riscv64" {
-				if (op.Type == hir.TypeI32 || op.Type == hir.TypeU32) && (template == "add" || template == "sub") {
+			if op.Field == "aarch64" {
+				if op.Type == hir.TypeI32 || op.Type == hir.TypeU32 {
+					template += " %w0, %w0, %w1"
+				} else {
+					template += " %0, %0, %1"
+				}
+			} else if op.Field == "riscv64" {
+				if (op.Type == hir.TypeI32 || op.Type == hir.TypeU32) && (template == "add" || template == "sub" || template == "mul") {
 					template += "w"
 				}
 				template += " %0, %0, %1"
