@@ -113,7 +113,7 @@ func companionKey(ctx context.Context, driver, version, source, report string, i
 	if err != nil || !filepath.IsAbs(path) {
 		return zero, false
 	}
-	if id == target.RISCV64LinuxGNU {
+	if id == target.AArch64LinuxGNU || id == target.RISCV64LinuxGNU {
 		version, err = runBoundedContext(ctx, commandTimeout, path, "--version")
 		if err != nil {
 			return zero, false

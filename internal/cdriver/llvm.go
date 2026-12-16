@@ -60,7 +60,8 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	var r LLVMResult
 	bare := m.Target == target.RISCV64NoneELF
 	rv := m.Target == target.RISCV64LinuxGNU || bare
-	if runtime.GOOS != "linux" || (!rv && (runtime.GOARCH != "amd64" || m.Target != target.X8664LinuxGNU)) || rv && opt.HostCPU {
+	arm := m.Target == target.AArch64LinuxGNU
+	if runtime.GOOS != "linux" || (!arm && !rv && (runtime.GOARCH != "amd64" || m.Target != target.X8664LinuxGNU)) || (arm || rv) && opt.HostCPU {
 		return r, fmt.Errorf("unsupported LLVM host/target combination")
 	}
 	cc, err := exec.LookPath("clang")
@@ -80,6 +81,8 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	}
 	if rv {
 		flags = append(flags, "-march=rv64gc", "-mabi=lp64d")
+	} else if arm {
+		flags = append(flags, "-march=armv8-a")
 	} else if opt.HostCPU {
 		flags = append(flags, "-march=native")
 	} else {
@@ -207,7 +210,10 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	}
 	link := cc
 	exe := filepath.Join(dir, "program")
-	if rv {
+	if arm {
+		link = "aarch64-linux-gnu-gcc"
+		objects = append(objects, "-static")
+	} else if rv {
 		link = "riscv64-linux-gnu-gcc"
 		objects = append(objects, "-static", "-march=rv64gc", "-mabi=lp64d")
 	}
@@ -288,6 +294,12 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	}
 	r.LinkNS = time.Since(started).Nanoseconds()
 	r.Image, err = readArtifact(exe)
+	if err == nil && arm {
+		file, e := elf.NewFile(bytes.NewReader(r.Image))
+		if e != nil || file.Machine != elf.EM_AARCH64 || file.Class != elf.ELFCLASS64 || file.Type != elf.ET_EXEC {
+			return r, fmt.Errorf("invalid AArch64 executable")
+		}
+	}
 	if err == nil && rv {
 		err = verifyRV64(r.Image)
 	}

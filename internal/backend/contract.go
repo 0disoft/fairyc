@@ -25,7 +25,7 @@ const (
 func Supports(k Kind, id target.ID) bool {
 	switch k {
 	case Native:
-		return id == target.X8664LinuxGNU || id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF
+		return id == target.AArch64LinuxGNU || id == target.X8664LinuxGNU || id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF
 	case C:
 		_, ok := target.Lookup(id)
 		return ok

@@ -104,11 +104,11 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if id == "" {
 		id = target.X8664LinuxGNU
 	}
-	if id != target.X8664LinuxGNU && id != target.RISCV64LinuxGNU && id != target.RISCV64NoneELF {
-		return invocationError(stderr, "expected x86_64-linux-gnu, riscv64-linux-gnu or riscv64-none-elf")
+	if id != target.AArch64LinuxGNU && id != target.X8664LinuxGNU && id != target.RISCV64LinuxGNU && id != target.RISCV64NoneELF {
+		return invocationError(stderr, "expected aarch64-linux-gnu, x86_64-linux-gnu, riscv64-linux-gnu or riscv64-none-elf")
 	}
 	cpu := opts["--cpu"]
-	if cpu == "rv64gc" && id != target.X8664LinuxGNU {
+	if cpu == "rv64gc" && (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) {
 		cpu = "baseline"
 	}
 	if id == target.RISCV64NoneELF && opts["--cache"] != "" || cpu == "native" && opts["--cache"] != "" {
@@ -291,7 +291,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	case "build":
 		publication := buildPublicationOptions{Context: ctx}
 		path := "build/" + w.rootPackageName
-		if id == target.RISCV64LinuxGNU {
+		if id == target.RISCV64LinuxGNU || id == target.AArch64LinuxGNU {
 			path = "build/" + string(id) + "/" + w.rootPackageName
 		}
 		if id == target.RISCV64NoneELF {

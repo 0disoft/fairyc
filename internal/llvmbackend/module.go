@@ -305,6 +305,9 @@ func (b *builder) typ(t hir.Type) string {
 }
 func (b *builder) abi(t hir.Type, result bool) string {
 	typ := b.typ(t)
+	if b.Target == target.AArch64LinuxGNU {
+		return typ
+	}
 	ext := ""
 	switch t {
 	case hir.TypeI8, hir.TypeI16:

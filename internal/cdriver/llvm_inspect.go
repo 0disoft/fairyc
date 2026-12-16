@@ -21,6 +21,7 @@ type MachineInfo struct {
 }
 
 var x86Reg = regexp.MustCompile(`%([a-z][a-z0-9]*)\b`)
+var armReg = regexp.MustCompile(`\b(?:sp|[wx]zr|[wxvqdszp](?:[12]?[0-9]|3[01]))\b`)
 var rvReg = regexp.MustCompile(`\b(?:zero|ra|sp|gp|tp|fp|[xfv](?:[12]?[0-9]|3[01])|f?(?:a[0-7]|t[0-6]|s(?:[0-9]|1[01]))|ft(?:[789]|1[01]))\b`)
 
 func machineListings(asm string, sizes map[string]uint64, id target.ID) map[string]*MachineInfo {
@@ -30,7 +31,11 @@ func machineListings(asm string, sizes map[string]uint64, id target.ID) map[stri
 	var body strings.Builder
 	var regs map[string]bool
 	for raw := range strings.SplitSeq(asm, "\n") {
-		code, note, _ := strings.Cut(raw, "#")
+		sep := "#"
+		if id == target.AArch64LinuxGNU {
+			sep = "//"
+		}
+		code, note, _ := strings.Cut(raw, sep)
 		code = strings.TrimSpace(code)
 		if label, ok := strings.CutSuffix(code, ":"); ok && sizes[label] > 0 {
 			current = label
@@ -64,6 +69,9 @@ func machineListings(asm string, sizes map[string]uint64, id target.ID) map[stri
 		}
 		operands := code[len(mnemonic):]
 		pattern := x86Reg
+		if id == target.AArch64LinuxGNU {
+			pattern = armReg
+		}
 		if rv {
 			pattern = rvReg
 		}
@@ -77,6 +85,10 @@ func machineListings(asm string, sizes map[string]uint64, id target.ID) map[stri
 			if !rv {
 				width := 0
 				switch {
+				case id == target.AArch64LinuxGNU && (name[0] == 'v' || name[0] == 'q'):
+					width = 128
+				case id == target.AArch64LinuxGNU && name[0] == 'z':
+					vector = true
 				case strings.HasPrefix(name, "xmm"):
 					width = 128
 				case strings.HasPrefix(name, "ymm"):

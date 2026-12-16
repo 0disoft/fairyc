@@ -42,6 +42,9 @@ func LookupLLVM(workspace []byte, id target.ID, opt LLVMOptions) (*LLVMFinal, LL
 		return nil, empty, "compiler_identity"
 	}
 	tools := []string{"clang", "ld"}
+	if id == target.AArch64LinuxGNU {
+		tools = append(tools, "aarch64-linux-gnu-gcc", "aarch64-linux-gnu-ld")
+	}
 	if id == target.RISCV64LinuxGNU {
 		tools = append(tools, "riscv64-linux-gnu-gcc")
 	}
