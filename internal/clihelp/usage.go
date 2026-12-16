@@ -27,6 +27,7 @@ var commands = [...]usageLine{
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
 	goOnly(`build --target riscv64-none-elf [--release] [--locked]`),
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked] [--timings]`),
+	goOnly(`build --release [--backend native] [--lto <thin|full>] [--pgo-generate | --pgo-use <profile>] [--cache]`),
 	goOnly(`build --backend native --cache --jobs <1..16> [--timings] [--target <id>] [--locked] [--release]`),
 	goOnly(`emit <--mir|--ir|--asm> [--target <id>] [--release] [--locked]`),
 	goOnly(`inspect [source.fy] [--function <name>] [--asm] [--registers] [--allocations] [--vectorization] [--cost] [--bounds] [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--locked]`),

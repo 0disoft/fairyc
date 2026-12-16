@@ -31,13 +31,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
 			i++
 			opts[k] = args[i]
-		case "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -45,6 +45,16 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				continue
 			}
 			rest = append(rest, k)
+		}
+	}
+	lto, use, generate := opts["--lto"], opts["--pgo-use"], opts["--pgo-generate"] != ""
+	tuned := lto != "" || use != "" || generate
+	if tuned {
+		if cmd != "build" || opts["--release"] == "" || opts["--backend"] == "c" || opts["--target"] != "" && opts["--target"] != string(target.X8664LinuxGNU) || generate && use != "" || lto != "" && lto != "thin" && lto != "full" {
+			return invocationError(stderr, "PGO and LTO require a native x86-64 Linux release build, one profile mode and thin or full LTO")
+		}
+		if use != "" && !filepath.IsAbs(use) {
+			use = filepath.Join(root, use)
 		}
 	}
 	var jobs int
@@ -126,7 +136,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return code
 	}
 	var err error
-	config := cdriver.LLVMOptions{Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
+	config := cdriver.LLVMOptions{LTO: lto, ProfileUse: use, ProfileGenerate: generate, Jobs: jobs, Release: opts["--release"] != "", HostCPU: cpu == "native"}
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
 		if err != nil {
@@ -143,7 +153,9 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 
 	var result cdriver.LLVMResult
 	reason := "disabled"
-	if cached {
+	if cached && tuned {
+		reason = "profile_or_lto"
+	} else if cached {
 		hash := sha256.New()
 		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
 		for _, pkg := range workspace.Packages {
@@ -177,7 +189,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return ExitSuccess
 		}
 		var cache llvmbackend.UnitCache
-		if cached {
+		if cached && !tuned {
 			if units := config.Final.OpenUnits(); units != nil {
 				defer units.Close()
 				cache = units

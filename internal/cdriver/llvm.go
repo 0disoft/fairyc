@@ -25,6 +25,8 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	LTO, ProfileUse  string
+	ProfileGenerate  bool
 	Jobs             int
 	Final            *LLVMFinal
 	Project          *linuxbuild.Project
@@ -88,7 +90,37 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	} else {
 		flags = append(flags, "-march=x86-64")
 	}
+	var linkFlags []string
+	if opt.LTO != "" {
+		if opt.LTO != "thin" && opt.LTO != "full" {
+			return r, fmt.Errorf("unknown LTO mode")
+		}
+		flags = append(flags, "-flto="+opt.LTO)
+		linkFlags = append(linkFlags, "-fuse-ld=lld", "-flto="+opt.LTO, "-O3")
+	}
+	// Snapshot the profile once. Digest the bytes, not the temporary filename.
+	keyFlags := strings.Join(flags, "\x00")
+	if opt.ProfileGenerate {
+		flags = append(flags, "-fprofile-generate")
+		linkFlags = append(linkFlags, "-fprofile-generate")
+		keyFlags += "\x00generate"
+	} else if opt.ProfileUse != "" {
+		profile, err := readArtifact(opt.ProfileUse)
+		if err != nil {
+			return r, fmt.Errorf("PGO profile: %w", err)
+		}
+		path := filepath.Join(dir, "input.profdata")
+		if err = os.WriteFile(path, profile, 0600); err != nil {
+			return r, err
+		}
+		flags = append(flags, "-fprofile-use="+path, "-Werror=profile-instr-out-of-date", "-Werror=profile-instr-unprofiled")
+		keyFlags += fmt.Sprintf("\x00use:%x", sha256.Sum256(profile))
+	}
 	compile := func(ctx context.Context, ir, path string, extra ...string) error {
+		// Keep private function profile identities stable across temporary directories.
+		if opt.ProfileGenerate || opt.ProfileUse != "" {
+			ir = "source_filename = \"fairyc.native\"\n" + ir
+		}
 		src := path + ".ll"
 		if err := os.WriteFile(src, []byte(ir), 0600); err != nil {
 			return err
@@ -188,7 +220,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			objects = append(objects, path)
 			jobs = append(jobs, llvmJob{run: func(ctx context.Context) (bool, error) {
 				ir := m.IR([]llvmbackend.Unit{u})
-				key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+strings.Join(flags, "\x00")+"\x00"+ir)))
+				key := fmt.Sprintf("%x", sha256.Sum256([]byte(cc+"\x00"+versionKey+"\x00"+keyFlags+"\x00"+ir)))
 				cache := filepath.Join(opt.CacheDir, key)
 				if data, err := readArtifact(cache); err == nil && len(data) > sha256.Size {
 					payload := data[sha256.Size:]
@@ -289,7 +321,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 	r.CompileNS = time.Since(started).Nanoseconds()
 	started = time.Now()
 	r.Links++
-	if _, err := runBoundedContext(ctx, commandTimeout, link, append(objects, "-o", exe)...); err != nil {
+	if _, err := runBoundedContext(ctx, commandTimeout, link, append(append(objects, linkFlags...), "-o", exe)...); err != nil {
 		return r, err
 	}
 	r.LinkNS = time.Since(started).Nanoseconds()

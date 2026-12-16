@@ -77,3 +77,23 @@ in that order of preference (widest first) is selected at each call.
 NEON is baseline on AArch64. GCC Linux x86-64 uses target_clones with
 its own resolver. Other C builds and the interpreter retain baseline behavior.
 The attribute does not authorize feature-only source instructions.
+
+## 2.28 — Instrumented builds and link-time optimization
+
+On x86-64 Linux, these flags select the native release driver. Use a
+matching Clang profile runtime, llvm-profdata and ld.lld on PATH.
+
+```sh
+fairyc build --release --pgo-generate
+LLVM_PROFILE_FILE=training.profraw ./build/app
+llvm-profdata merge training.profraw -o training.profdata
+fairyc build --release --pgo-use training.profdata --lto thin
+```
+
+Replace app with the package name. Thin and full LTO also work without
+profiles. Use a representative workload and the same source and cache
+mode for both builds. Profiles are trusted local build inputs. Clang
+profile mismatch warnings are promoted to errors. Regenerate the profile
+or omit the PGO option to return to baseline optimization. The driver
+snapshots the input, keys LLVM objects by profile digest and mode, and
+bypasses the final image cache so that linking is always repeated.

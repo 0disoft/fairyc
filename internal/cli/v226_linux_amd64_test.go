@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -60,5 +62,28 @@ int32_t *data(void){static int32_t a[4097]={213}; return a;}`)
 	for _, kind := range []string{"native", "c"} {
 		llvmCLI(t, root, "build --backend "+kind+" --release")
 		runNativeV26(t, root, targetsV25()[0], 42)
+	}
+}
+
+func TestV228OptimizationModes(t *testing.T) {
+	root, _ := llvmProject(t)
+	for _, args := range []string{"build --lto full", "build --release --lto other", "build --release --backend c --pgo-generate", "build --release --pgo-use p --pgo-generate", "build --release --target riscv64-linux-gnu --lto thin"} {
+		if code, _, _ := runForTest(strings.Fields(args), root); code != ExitInvalidInvocation {
+			t.Fatal(args, code)
+		}
+	}
+	if code, _, _ := runForTest(strings.Fields("build --release --pgo-use missing.profdata"), root); code == 0 {
+		t.Fatal("missing profile accepted")
+	}
+	if os.Getenv("FAIRYC_PGO") == "1" {
+		raw := filepath.Join(root, "train.profraw")
+		t.Setenv("LLVM_PROFILE_FILE", raw)
+		llvmCLI(t, root, "build --release --pgo-generate")
+		runNativeV26(t, root, targetsV25()[0], 42)
+		runV25(t, 0, "llvm-profdata", "merge", raw, "-o", filepath.Join(root, "train.profdata"))
+		for _, mode := range []string{"thin", "full"} {
+			llvmCLI(t, root, "build --release --lto "+mode+" --pgo-use train.profdata")
+			runNativeV26(t, root, targetsV25()[0], 42)
+		}
 	}
 }
