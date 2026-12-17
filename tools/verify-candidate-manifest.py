@@ -57,7 +57,7 @@ def main():
         execution_path = args.reuse_execution.resolve()
     else:
         execution_path = output / 'execution/receipt.json'
-        argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'), '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()), '--builder', str(args.builder.resolve()), '--module', 'project_manifest', '--test', 'keeps_owned_manifest_values_and_missing_workspace', '--test', 'matches_go_manifest_documents', '--fixture', str(binary), '--output', str(execution_path.parent)]
+        argv = ['go', 'run', './tools/privatecheck', '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()), '--builder', str(args.builder.resolve()), '--module', 'project_manifest', '--test', 'keeps_owned_manifest_values_and_missing_workspace', '--test', 'matches_go_manifest_documents', '--fixture', str(binary), '--output', str(execution_path.parent)]
         result = subprocess.run(argv, cwd=ROOT, capture_output=True, timeout=600)
         assert result.returncode == 0 and not result.stderr, result.stderr
     execution = json.loads(execution_path.read_bytes())

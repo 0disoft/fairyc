@@ -40,7 +40,7 @@ def main():
     (output / 'oracle.stderr').write_bytes(oracle.stderr)
     assert oracle.returncode == 0, oracle.stdout + oracle.stderr
     before = identity(fixture)
-    argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
             '--builder', str(args.builder.resolve()), '--module', 'windows_msvc_toolchain',
             '--candidate-only', '--fixture', str(fixture), '--output', str(output / 'execution')]

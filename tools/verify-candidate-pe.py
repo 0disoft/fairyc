@@ -51,7 +51,7 @@ def main():
         assert stream.read(len(b'FYCPEVERIFY1\n')) == b'FYCPEVERIFY1\n'
         count = struct.unpack('<I', stream.read(4))[0]
     fixture_before = identity(fixture)
-    argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
             '--builder', str(args.builder.resolve()), '--module', 'native_pe',
             '--test', 'matches_go_pe_and_unwind_reports', '--isolated-native',

@@ -57,7 +57,7 @@ def main():
     inputs = [fixture, asset_pack, Path(str(fixture)+'.compile-error'), Path(str(fixture)+'.link-error')]
     before = [identity(path) for path in inputs]
     temporary = set(Path(tempfile.gettempdir()).glob('fairyc-native-*'))
-    argv = [sys.executable, '-X', 'utf8', ROOT / 'tools/verify-candidate-private-tests.py',
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', args.compiler.resolve(), '--candidate', args.candidate.resolve(),
             '--builder', args.builder.resolve(), '--module', 'native_msvc_build',
             '--candidate-only', '--fixture', fixture, '--output', output / 'execution']

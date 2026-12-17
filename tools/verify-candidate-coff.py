@@ -58,7 +58,7 @@ def main():
     assert len(artifacts) == 12
     fixture_before = identity(fixture)
     result = subprocess.run([
-        sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+        'go', 'run', './tools/privatecheck',
         '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
         '--builder', str(args.builder.resolve()), '--module', 'native_coff',
         '--test', 'matches_go_coff_reports_and_project_admission', '--isolated-native',

@@ -43,7 +43,7 @@ def main():
         receipt_path = args.reuse_execution.resolve()
     else:
         receipt_path = output / 'execution/receipt.json'
-        argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'), '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()), '--builder', str(args.builder.resolve()), '--module', 'project_toml_scalars', '--test', 'bounds_integer_float_calendar_and_token_consumption', '--test', 'matches_pinned_go_scalar_kinds', '--fixture', str(fixture), '--output', str(receipt_path.parent)]
+        argv = ['go', 'run', './tools/privatecheck', '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()), '--builder', str(args.builder.resolve()), '--module', 'project_toml_scalars', '--test', 'bounds_integer_float_calendar_and_token_consumption', '--test', 'matches_pinned_go_scalar_kinds', '--fixture', str(fixture), '--output', str(receipt_path.parent)]
         result = subprocess.run(argv, cwd=ROOT, capture_output=True, timeout=600)
         assert result.returncode == 0 and not result.stderr, result.stderr
     execution = json.loads(receipt_path.read_bytes())

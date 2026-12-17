@@ -54,7 +54,7 @@ def main():
         count = struct.unpack('<I', stream.read(4))[0]
     assert 200 < count < 1024
     fixtures = [identity(path) for path in (fixture, asset)]
-    argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
             '--builder', str(args.builder.resolve()), '--module', 'native_runtime_assets',
             '--isolated-native', '--fixture', str(fixture), '--output', str(output / 'execution')]

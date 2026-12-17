@@ -53,7 +53,7 @@ def main():
              'owns_the_decoded_bytes_and_exposes_exact_parts',
              'rejects_packet_over_the_total_bound_before_scanning',
              'reads_fresh_packet_and_rejects_nonpacket_and_missing_files']
-    argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
             '--builder', str(args.builder.resolve()), '--module', 'native_packet_decode',
             '--isolated-native', '--fixture', str(fixture), '--output', str(output / 'execution')]

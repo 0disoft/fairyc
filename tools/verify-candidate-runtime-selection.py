@@ -54,7 +54,7 @@ def main():
     fixture_before = identity(fixture)
     tests = ['matches_go_symbols_closures_order_and_diagnostics',
              'selection_is_inert_and_bounds_diagnostics']
-    argv = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/verify-candidate-private-tests.py'),
+    argv = ['go', 'run', './tools/privatecheck',
             '--compiler', str(args.compiler.resolve()), '--candidate', str(args.candidate.resolve()),
             '--builder', str(args.builder.resolve()), '--module', 'native_runtime',
             '--isolated-native', '--fixture', str(fixture), '--output', str(output / 'execution')]
