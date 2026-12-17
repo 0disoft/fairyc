@@ -1,6 +1,6 @@
 //go:build ignore
 
-// This test is overlaid into internal/genericsource only by its Python harness.
+// This test is overlaid into internal/genericsource only by its Go harness.
 // It reads the real private source adapter and immutable planner catalog.
 package genericsource
 

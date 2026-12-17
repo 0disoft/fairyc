@@ -711,7 +711,7 @@ checks as `node tools/release-downloads.mjs --verify-assets <download-directory>
 Build the [stamped archives](docs/ops/release.md#operational-contract) from the
 same clean commit. Verify both SHA-256 sidecars and the seven file hashes in
 each fresh extraction. From the matching source checkout, run the complete
-local check with Node.js, Go, Python, CMake 3.25 or newer and a working native
+local check with Node.js, Go, CMake 3.25 or newer and a working native
 CMake generator. Set `FAIRYC_CMAKE` if CMake is outside PATH:
 
 ```text
