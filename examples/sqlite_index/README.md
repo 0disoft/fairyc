@@ -41,7 +41,8 @@ printf 'hello\nerror here\n' > "$work/files/log.txt"
 (cd "$work" && "$exe" --find log.txt)
 ```
 
-Expect `lines=2 matches=1` and `a JSON record with path `files/log.txt`, two lines and one match`.
+Expect `lines=2 matches=1` and a JSON record with path `files/log.txt`, two lines and one match.
+
 ## Refresh, search and export
 
 Run the same command again from the same working directory. A scan records
