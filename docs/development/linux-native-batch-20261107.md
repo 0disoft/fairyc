@@ -1,8 +1,8 @@
 # Focused Linux native replay collector, 2026-11-07
 
-`tools/collect-linux-native-validation.py` plans existing Go test roots and,
+`go run ./tools/linuxvalidation` plans existing Go test roots and,
 only with `--execute` on Linux amd64, runs the selected groups sequentially.
-It uses only Python's standard library. A plan invokes no subprocesses, Go,
+After building the Go collector, a plan invokes no subprocesses,
 compiler, package manager or CI. Every invocation requires a new named output
 directory; existing evidence is never overwritten.
 
@@ -11,7 +11,7 @@ directory; existing evidence is never overwritten.
 From the repository root, on Windows or Linux:
 
 ```text
-python -B tools/collect-linux-native-validation.py --output .cache/linux-native-plan-20261107
+go run ./tools/linuxvalidation --output .cache/linux-native-plan-20261107
 ```
 
 The small default selects `candidatebuild` and `trap-runtime`. Repeated
@@ -53,7 +53,7 @@ Example **future Linux execution**, after preparing the local toolchain and
 dependency cache outside this collector:
 
 ```text
-python3 -B tools/collect-linux-native-validation.py --execute --group candidatebuild --group trap-runtime --group runtime --group fetch-host --group fetch-native --group cli --timeout-seconds 3600 --output .cache/linux-native-replay-20261107
+go run ./tools/linuxvalidation --execute --group candidatebuild --group trap-runtime --group runtime --group fetch-host --group fetch-native --group cli --timeout-seconds 3600 --output .cache/linux-native-replay-20261107
 ```
 
 Use a fresh directory for each attempt. The per-group Go deadline defaults to
@@ -77,7 +77,7 @@ ordinary local Go cache writes still occur. Tests retain their existing local
 socket/loopback behavior; this is not an OS network sandbox.
 
 Version probes record Git SHA/dirty state, Go version/target settings, GCC,
-Clang and libcurl's pkg-config version, plus Python/host identity. No raw
+Clang and libcurl's pkg-config version, plus Go/host identity. No raw
 environment dump or credential values are serialized. Probe failures remain
 failures in the receipt and prevent `complete`, even if selected tests pass.
 Required tools, compiler development headers/libraries and dependencies must
@@ -114,10 +114,10 @@ explicitly selected roots, without introducing a new product contract.
 ## Windows validation
 
 ```text
-python -B -m unittest discover -s tools -p test_collect_linux_native_validation.py -v
+go test -v ./tools/linuxvalidation
 ```
 
-17 portable tests pass on Windows / Python 3.14.6 (final run: 1.161s). They cover current
+Historical result before the Go port — 17 portable tests pass on Windows / Python 3.14.6 (final run: 1.161s). They cover current
 root discovery, bounded/default selection, no-subprocess planning, Windows
 execution refusal, offline child settings, fake argv/log/timing/exit recording,
 skip/partial/missing/failure handling, malformed event shapes and retained final

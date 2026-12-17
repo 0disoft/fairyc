@@ -1,17 +1,14 @@
 # Clean committed Linux validation handoff, 2026-11-07
 
-`tools/package-linux-validation-handoff.py` builds a local source ZIP and an
-**unexecuted** Linux validation plan. It does not run Go, a compiler, the native
-collector, an installer, Linux, hosted CI, push, dispatch or release. This worker
-adds only the builder, its 15 portable unit tests and this note. The coordinator
-owns commits, the shared queue/index and the actual clean-snapshot bundle.
+`go run ./tools/linuxvalidation --handoff` builds a local source ZIP and an
+**unexecuted** Linux validation plan. The Go packager runs Git only. It never runs the native tests or publishes the archive. The sole tracked ZIP exception is the verified Win32 starter, checked against its input receipt and inspected entry by entry.
 
 ## Coordinator invocation after all changes are committed
 
 From a clean repository root, using a fresh output name:
 
 ```text
-python -B tools/package-linux-validation-handoff.py --output .cache/linux-validation-handoff-20261107
+go run ./tools/linuxvalidation --handoff --output .cache/linux-validation-handoff-20261107
 ```
 
 `--timeout-seconds` configures the future per-group Go deadline (1..3600, default
@@ -56,11 +53,12 @@ not transactional isolation against hostile concurrent filesystem replacement.
 The ZIP has a single `fairyc-linux-validation/` root:
 
 - `source/`: all admitted tracked regular blobs and their original Git modes.
-- `plan.json`: the committed collector's `make_plan` output with portable cwd
+- `plan.json`: the committed collector's `makePlan` output with portable cwd
   `.` relative to `source/`, relative owner paths and existing anchored argv.
 - `remaining-observations.json`: explicit unexecuted observations and links to
   the exact included Linux authored receipts.
 - `snapshot.commit`: the original raw Git commit object, without a Git directory.
+- `restore.go`: standalone Linux receiver. Run `go run restore.go` after checksum verification.
 - `README.md`: checksum, prerequisites, Git reconstruction and concrete plan /
   later authorized native replay commands.
 - `manifest.json`: revision, tree, object format, source count/bytes and each
@@ -70,16 +68,16 @@ The ZIP has a single `fairyc-linux-validation/` root:
 
 ZIP entries are sorted, have a fixed timestamp and Unix file modes, and use
 standard DEFLATE level 6 to reduce source transfer size while preserving every
-payload byte. Identical revision, timeout and Python/zlib implementation produce
+payload byte. Identical revision, timeout and Go flate implementation produce
 identical ZIP bytes, counts and hashes; different compression implementations
 may produce different ZIP bytes with the same verified source contents.
 The external SHA-256 sidecar covers the entire ZIP.
 
 The receiver must use a new extraction directory and verify the fixed ZIP and
-payload checksums. Python ZipFile extraction does not automatically preserve
+payload checksums. ZIP extraction may not automatically preserve
 Unix executable permissions. The README's reconstruction code verifies all
 manifest paths, bytes and regular-file/single-link facts before applying
-`os.chmod` to its own extracted source files: `100644` becomes `0644` and
+`os.Chmod` to its own extracted source files: `100644` becomes `0644` and
 `100755` becomes `0755`. Symlinks/reparse points, hard links and outside paths
 are refused before any chmod. This is only for this verified, link-free ZIP.
 
@@ -91,8 +89,7 @@ identity without inventing a synthetic validation commit. Ancestor history is
 not supplied. Restoration changes only the extracted receiver tree; it is not
 run against the authored repository.
 
-Planning imports the committed collector from verified temporary source under
-the new output directory and invokes only `make_plan`. The selected groups are
+Planning uses `makePlan` on the verified in-memory Git snapshot. The selected groups are
 `candidatebuild`, `trap-runtime`, `runtime`, `fetch-host`, `fetch-native`, `cli`.
 The exact current group/root ownership remains in
 `docs/development/linux-native-batch-20261107.md`; no root or tested status is
@@ -110,10 +107,10 @@ historical Windows receipts do not become current Linux passes.
 ## Windows validation
 
 ```text
-python -B -m unittest discover -s tools -p test_package_linux_validation_handoff.py -v
+go test -v ./tools/linuxvalidation
 ```
 
-Final Windows run: **15 tests pass in 52.092s**, exit 0. Both Python sources
+Historical pre-migration Windows run: **15 tests pass in 52.092s**, exit 0. Both Python sources
 pass syntax parsing; all three authored files pass UTF-8/no-BOM, LF/final-newline
 and scoped `git diff --no-index --check` checks. There is no known test blocker.
 The tests use tiny temp Git repositories and the existing collector with tiny declaration fixtures;
@@ -150,7 +147,7 @@ The coordinator builds the final compressed snapshot from clean commit
 `981d9a0318e028093ac63b28dd65343ee9c94e24`:
 
 ```text
-python -B tools/package-linux-validation-handoff.py --output .cache/linux-validation-handoff-compressed-20261107
+go run ./tools/linuxvalidation --handoff --output .cache/linux-validation-handoff-compressed-20261107
 ```
 
 Exit 0. The ZIP contains **7,547 exact committed source blobs / 7,553 entries**,

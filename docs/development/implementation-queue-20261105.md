@@ -504,7 +504,7 @@ authorized by this queue.
   CLI/Atlas/closed-pipe replay is opt-in. Seventeen Windows fake-process/parser
   unit tests pass; no Linux execution is inferred. See
   `linux-native-batch-20261107.md` and
-  `tools/collect-linux-native-validation.py`. The complete transferable source/
+  `go run ./tools/linuxvalidation`. The complete transferable source/
   validation handoff and all native Linux/final gates remain open. No push,
   dispatch or release; the full implementation objective remains active.
 
