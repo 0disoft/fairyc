@@ -1,4 +1,4 @@
-"""Cheap isolated tests; no Go, C compiler or product execution."""
+"""Cheap isolated tests; Go packagers only, no C compiler or product execution."""
 import importlib.util
 import json
 import os
@@ -31,9 +31,8 @@ class PrepareStateCLITest(unittest.TestCase):
         self.write(self.entry, b'module main;\r\n// actual developer entry\r\n')
         # Use the real distribution-time packagers and their authoritative
         # inputs/pins in a tiny injected checkout. No fake execution/provider.
-        for kind in prepare.PACK_NAMES:
-            name = f'package-candidate-state-graph-{kind}.py'
-            self.write(self.root / 'tools' / name, (TOOLS / name).read_bytes())
+        name = "runtimepack/main.go"
+        self.write(self.root / "tools" / name, (TOOLS / name).read_bytes())
         for name in ('stage0_contract_state_overlay.h', 'stage0_contract_state_overlay.c',
                      'stage0_contract_state_graph.h', 'stage0_contract_state_graph.c',
                      'stage0_contract_state_graph_key.c'):

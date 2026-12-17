@@ -1,7 +1,6 @@
 """Build the authored native companion and its pinned runtime distribution asset."""
 import argparse
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
@@ -63,12 +62,10 @@ def main():
 
     packet = output / 'driver.bin'
     packet.write_bytes(run([args.candidate.resolve(), '--c-project-file', manifest]))
-    spec = importlib.util.spec_from_file_location('assets', ROOT / 'tools/package-candidate-runtime-assets.py')
-    assets = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(assets)
-    data, pin = assets.pack_and_pin()
-    assert assets.PIN.read_text(encoding='utf-8') == pin
-    raw_sources = [dict(path=p, sha256=sha(ROOT / p)) for p in assets.SOURCES]
+    asset = output / "runtime.pack"
+    names = json.loads(run(["go", "run", "./tools/runtimepack", "--kind", "windows", "--output", asset]))["sources"]
+    data = asset.read_bytes()
+    raw_sources = [dict(path=p, sha256=sha(ROOT / p)) for p in names]
     images = []
     for profile, flags in [('development', []), ('release', ['--release'])]:
         directory = output / profile

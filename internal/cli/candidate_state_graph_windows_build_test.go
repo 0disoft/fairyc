@@ -93,8 +93,8 @@ func TestCandidateStateGraphWindowsBuild(t *testing.T) {
 		t.Skip("Windows Fairy MSVC graph owner; Linux verification stays batched")
 	}
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	trial := stateGraphAuthoredTrial{"build-owner", stateGraphAuthoredSource("storage_read,storage_write", `storage::write("count",42);let count=storage::read("count");storage::write("count",count);storage::commit();`, ""), ""}
 	f, code := stateGraphAuthoredOracle(t, trial)
 	if code != "" {

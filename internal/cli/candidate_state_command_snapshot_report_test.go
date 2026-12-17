@@ -82,8 +82,8 @@ func TestCandidateStateCommandSnapshotReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	candidateAtlasProbeSize(t, "module_state_command_snapshot_report", commandSnapshotReportProbe(t, other), 512<<10, func(t *testing.T, image string) {
 		for _, action := range []string{"init", "snapshot"} {
 			for _, version := range []uint64{0, math.MaxUint64} {

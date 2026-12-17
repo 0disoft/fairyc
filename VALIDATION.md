@@ -798,7 +798,7 @@ python3 -B tools/prepare-candidate-linux-cli.py --output .cache/generic-companio
     --cc gcc --profile low --output build/fairyc-candidate-linux-build
 )
 cp .cache/generic-companion/build/fairyc-candidate-linux-build .cache/generic-cli/build/
-python3 -B tools/package-candidate-linux-runtime.py \
+go run ./tools/runtimepack --kind linux \
   --output .cache/generic-cli/build/fairyc-linux-runtime-assets.pack
 FAIRYC_RUN_PARITY_INTEGRATION=1 FAIRYC_GENERIC_LINUX_CLI_DIR="$PWD/.cache/generic-cli/build" \
   go test -mod=readonly -count=1 -v ./internal/cli \

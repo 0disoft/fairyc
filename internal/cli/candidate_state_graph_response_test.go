@@ -198,8 +198,8 @@ func TestCandidateStateGraphResponse(t *testing.T) {
 		t.Skip("Windows native graph response; Linux execution is batched")
 	}
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	graphResponseNativeProbe(t, func(t *testing.T, image string) {
 		processes, images := 0, 0
 		trials := append(graphTransportTrials(), stateGraphAuthoredTrial{"snapshot-above-literal-cap", stateGraphAuthoredSource("storage_read", `storage::read("blob");storage::commit();`, ""), ""})

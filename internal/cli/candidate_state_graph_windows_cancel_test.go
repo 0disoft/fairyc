@@ -109,8 +109,8 @@ func TestCandidateStateGraphWindowsCancellation(t *testing.T) {
 	}
 	schema := graphWindowsPersistentLayout(t, f)
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	t.Logf("runtime pack sha256=%x; frame pack sha256=%x", sha256.Sum256(runtimePack), sha256.Sum256(framePack))
 	candidateAtlasProbeSize(t, "module_state_graph_windows_persistent", probe, 512<<10, func(t *testing.T, image string) {
 		directory := t.TempDir()

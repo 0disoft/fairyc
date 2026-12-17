@@ -49,8 +49,8 @@ func TestCandidateStateCommandWindows(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("Go developer command build: %v %s", err, out)
 	}
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	trials := []stateGraphAuthoredTrial{{"read-after-write", stateGraphAuthoredSource("storage_read,storage_write", `storage::write("count",42);let n=storage::read("count");storage::write("count",n);storage::commit();`, ""), ""}}
 	for _, trial := range graphTransportTrials() {
 		switch trial.name {

@@ -228,7 +228,7 @@ func windowsGUIAuthoredDriver(t *testing.T) string {
 	if err := os.WriteFile(image, artifact.Bytes, 0700); err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), "python", "-B", "tools/package-candidate-runtime-assets.py", "--output", filepath.Join(home, "fairyc-runtime-assets.pack"))
+	command := exec.CommandContext(t.Context(), "go", "run", "./tools/runtimepack", "--kind", "windows", "--output", filepath.Join(home, "fairyc-runtime-assets.pack"))
 	command.Dir = "../.."
 	if out, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("runtime asset pack: %v %s", err, out)

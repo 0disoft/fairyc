@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -18,11 +17,7 @@ import (
 func TestLinuxGNUCompanionRuntimeAssets(t *testing.T) {
 	root := t.TempDir()
 	pack := filepath.Join(root, "linux.pack")
-	python := "python3"
-	if runtime.GOOS == "windows" {
-		python = "python"
-	}
-	command := exec.Command(python, "-B", "../../tools/package-candidate-linux-runtime.py", "--output", pack)
+	command := exec.Command("go", "run", "../../tools/runtimepack/main.go", "--root", "../..", "--kind", "linux", "--output", pack)
 	if data, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("package Linux assets: %s %v", data, err)
 	}

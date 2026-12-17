@@ -8,7 +8,8 @@ SDK source overlay, Go executor, source rewrite, or native build is performed.
 """
 import argparse
 import hashlib
-import importlib.util
+import subprocess
+import tempfile
 import json
 import os
 from pathlib import Path
@@ -63,8 +64,7 @@ def inventory(root):
             no_links(Path(parent) / name)
         for name in sorted(files):
             paths.append(Path(parent) / name)
-    for kind in PACK_NAMES:
-        paths.append(root / f'tools/package-candidate-state-graph-{kind}.py')
+    paths.append(root / "tools/runtimepack/main.go")
     paths.extend(root / 'internal/cstdlib' / name for name in (
         'stage0_contract_state_overlay.h', 'stage0_contract_state_overlay.c',
         'stage0_contract_state_graph.h', 'stage0_contract_state_graph.c',
@@ -76,23 +76,14 @@ def inventory(root):
 def packs(root, inputs):
     result = {}
     for kind, leaf in PACK_NAMES.items():
-        relative = f'tools/package-candidate-state-graph-{kind}.py'
-        path = root / relative
-        spec = importlib.util.spec_from_file_location(f'state_cli_pack_{kind}', path)
-        module = importlib.util.module_from_spec(spec)
-        # Execute the inventoried authored bytes, never cached .pyc code. The
-        # importlib-created module supplies the original __file__ for ROOT.
-        exec(compile(inputs[relative], str(path), 'exec'), module.__dict__)
-        data, pin = module.pack_and_pin()
-        pin_name = ('module_state_graph_native_asset_pin.fy' if kind == 'runtime'
-                    else 'module_state_graph_frame_pin.fy')
-        pin_raw = inputs[f'examples/lexer_candidate/src/{pin_name}']
-        # Match the owning packagers' existing pin comparison policies.
-        actual_pin = pin_raw.decode('utf-8').replace('\r\n', '\n') if kind == 'runtime' else pin_raw
-        expected_pin = pin if kind == 'runtime' else pin.encode('utf-8')
-        if actual_pin != expected_pin:
-            raise ValueError(f'{kind} pin drift; explicit separate pin review required')
-        result[leaf] = data
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "main.go"
+            script.write_bytes(inputs["tools/runtimepack/main.go"])
+            output = Path(tmp) / leaf
+            packaged = subprocess.run(["go", "run", script, "--root", root, "--kind", kind, "--output", output], capture_output=True, timeout=90)
+            if packaged.returncode:
+                raise ValueError(packaged.stderr.decode(errors="replace"))
+            result[leaf] = output.read_bytes()
     return result
 
 

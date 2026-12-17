@@ -36,8 +36,8 @@ func graphWindowsBuildCancelProbe() string {
 
 func TestCandidateStateGraphWindowsBuildCancellation(t *testing.T) {
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	trial := stateGraphAuthoredTrial{"build-cancel", stateGraphAuthoredSource("storage_read,storage_write", `storage::write("count",42);let count=storage::read("count");storage::write("count",count);storage::commit();`, ""), ""}
 	f, code := stateGraphAuthoredOracle(t, trial)
 	if code != "" {

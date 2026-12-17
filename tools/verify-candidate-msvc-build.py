@@ -52,7 +52,7 @@ def main():
     env['FAIRYC_MSVC_BUILD_RUNTIME_ASSETS'] = '1'
     run(['go', 'test', './internal/candidatebuild', '-run', '^TestPacketMSVCRuntimeFixture$', '-count=1'], env=env)
     asset_pack = Path(str(fixture)+'.runtime.pack')
-    run([sys.executable, ROOT / 'tools/package-candidate-runtime-assets.py', '--output', asset_pack])
+    run(['go', 'run', './tools/runtimepack', '--kind', 'windows', '--output', asset_pack])
     assert not Path(str(fixture)+'.runtime.c').exists(), 'use a fresh output directory without a Go runtime fixture'
     inputs = [fixture, asset_pack, Path(str(fixture)+'.compile-error'), Path(str(fixture)+'.link-error')]
     before = [identity(path) for path in inputs]

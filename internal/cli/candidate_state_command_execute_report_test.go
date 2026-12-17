@@ -48,8 +48,8 @@ func commandExecuteReportProbe(t *testing.T) string {
 
 func TestCandidateStateCommandExecuteReport(t *testing.T) {
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	var trials []stateGraphAuthoredTrial
 	for _, trial := range graphTransportTrials() {
 		switch trial.name {

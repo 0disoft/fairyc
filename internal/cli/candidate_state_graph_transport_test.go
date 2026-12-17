@@ -139,8 +139,8 @@ func TestCandidateStateGraphTransport(t *testing.T) {
 		t.Skip("Windows native graph transport; Linux execution is batched")
 	}
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	candidateAtlasProbeSize(t, "module_state_graph_transport_request", graphTransportProbe, 512<<10, func(t *testing.T, image string) {
 		var processes, native int
 		run := func(f stateBodyFixture, actual string, runtime, frame []byte, mode, owner uint64, work [2]uint64) graphTransportResult {

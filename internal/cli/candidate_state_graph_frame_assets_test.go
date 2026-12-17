@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,21 +20,14 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-const graphFrameTool = "tools/package-candidate-state-graph-frame.py"
+const graphFrameTool = "tools/runtimepack/main.go"
 const graphFramePin = "examples/lexer_candidate/src/module_state_graph_frame_pin.fy"
 const graphFrameSource = "internal/contractstatenative/graph_native_c.go"
 
-func graphFramePython() string {
-	if runtime.GOOS == "windows" {
-		return "python"
-	}
-	return "python3"
-}
-
 func graphFramePackage(t *testing.T, script, output string, args ...string) []byte {
 	t.Helper()
-	command := append([]string{"-B", script, "--output", output}, args...)
-	if out, err := exec.CommandContext(t.Context(), graphFramePython(), command...).CombinedOutput(); err != nil {
+	command := append([]string{"run", script, "--root", filepath.Dir(filepath.Dir(filepath.Dir(script))), "--kind", "frame", "--output", output}, args...)
+	if out, err := exec.CommandContext(t.Context(), "go", command...).CombinedOutput(); err != nil {
 		t.Fatalf("package graph frame: %v %s", err, out)
 	}
 	data, err := os.ReadFile(output)
@@ -46,7 +38,7 @@ func graphFramePackage(t *testing.T, script, output string, args ...string) []by
 }
 
 // Read the actual authority and use Go's parser and string semantics, independent
-// of the Python regex, pin offsets, and the pack's declared section length.
+// of the packager regex, pin offsets, and the pack's declared section length.
 func graphFrameExpected(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("../..", graphFrameSource))
@@ -128,8 +120,8 @@ func TestCandidateStateGraphFrameAssetsPin(t *testing.T) {
 		if err := os.Remove(output); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		command := append([]string{"-B", script, "--output", output}, args...)
-		out, err := exec.CommandContext(t.Context(), graphFramePython(), command...).CombinedOutput()
+		command := append([]string{"run", script, "--root", filepath.Dir(filepath.Dir(filepath.Dir(script))), "--kind", "frame", "--output", output}, args...)
+		out, err := exec.CommandContext(t.Context(), "go", command...).CombinedOutput()
 		if err == nil || !strings.Contains(string(out), want) {
 			t.Fatalf("want %q rejection: %v %s", want, err, out)
 		}

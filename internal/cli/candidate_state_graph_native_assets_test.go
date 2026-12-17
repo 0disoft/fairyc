@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -17,12 +16,8 @@ import (
 
 func graphNativeAssetsPackage(t *testing.T, script, output string, args ...string) []byte {
 	t.Helper()
-	python := "python3"
-	if runtime.GOOS == "windows" {
-		python = "python"
-	}
-	command := append([]string{"-B", script, "--output", output}, args...)
-	out, err := exec.Command(python, command...).CombinedOutput()
+	command := append([]string{"run", script, "--root", filepath.Dir(filepath.Dir(filepath.Dir(script))), "--kind", "runtime", "--output", output}, args...)
+	out, err := exec.Command("go", command...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("package graph assets: %v %s", err, out)
 	}
@@ -37,7 +32,7 @@ func graphNativeAssetsPackage(t *testing.T, script, output string, args ...strin
 // isolated checkout. Drift controls must never edit the live C files or pin.
 func TestCandidateStateGraphNativeAssetsPin(t *testing.T) {
 	root := t.TempDir()
-	paths := []string{"tools/package-candidate-state-graph-runtime.py", "examples/lexer_candidate/src/module_state_graph_native_asset_pin.fy"}
+	paths := []string{"tools/runtimepack/main.go", "examples/lexer_candidate/src/module_state_graph_native_asset_pin.fy"}
 	for _, name := range []string{"overlay.h", "overlay.c", "graph.h", "graph.c", "graph_key.c"} {
 		paths = append(paths, "internal/cstdlib/stage0_contract_state_"+name)
 	}
@@ -54,16 +49,12 @@ func TestCandidateStateGraphNativeAssetsPin(t *testing.T) {
 	if second := graphNativeAssetsPackage(t, script, output); !bytes.Equal(first, second) {
 		t.Fatal("graph bundle is nondeterministic")
 	}
-	python := "python3"
-	if runtime.GOOS == "windows" {
-		python = "python"
-	}
 	reject := func(want string) {
 		t.Helper()
 		if err := os.Remove(output); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		out, err := exec.Command(python, "-B", script, "--output", output).CombinedOutput()
+		out, err := exec.Command("go", "run", script, "--root", filepath.Dir(filepath.Dir(filepath.Dir(script))), "--kind", "runtime", "--output", output).CombinedOutput()
 		if err == nil || !strings.Contains(string(out), want) {
 			t.Fatalf("expected %q rejection: %v %s", want, err, out)
 		}
@@ -138,7 +129,7 @@ fn bytes::Buffer detached(ref u8[] raw,bool header){var usize work=0;let bundle=
 
 func TestCandidateStateGraphNativeAssets(t *testing.T) {
 	root := t.TempDir()
-	pack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "graph.pack"))
+	pack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "graph.pack"))
 	declarations, err := cstdlib.ContractStateGraphDeclarations()
 	if err != nil {
 		t.Fatal(err)

@@ -186,7 +186,7 @@ func TestCandidateHTTPSRuntimePackaging(t *testing.T) {
  let data=switch(files::read(ref root,b"assets.pack",1048576)){case .ok(p):{p}case .err(_):{return 2;}};let bundle=switch(assets::load(data)){case .ok(p):{p}case .err(_):{return 3;}};
  let input=switch(files::read(ref root,b"header",4096)){case .ok(p):{p}case .err(_):{return 4;}};let output=switch(assets::source(ref bundle,bytes::view(ref input),false)){case .ok(p):{p}case .err(_):{return 5;}};discard io::write_bytes(bytes::view(ref output));return 0;}`)
 	pack := filepath.Join(root, "assets.pack")
-	if out, err := exec.Command("python", "-B", "../../tools/package-candidate-runtime-assets.py", "--output", pack).CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "run", "../../tools/runtimepack/main.go", "--root", "../..", "--kind", "windows", "--output", pack).CombinedOutput(); err != nil {
 		t.Fatalf("runtime pack: %v %s", err, out)
 	}
 	build, support := candidateParityBuildPartsWithLimit(t, root, nil, 128<<10)

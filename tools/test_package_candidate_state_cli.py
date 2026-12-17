@@ -240,8 +240,8 @@ class PackageStateCLITest(unittest.TestCase):
         self.refused('pack inventory')
 
     def test_live_packager_source_change_is_stale(self):
-        path = self.root / 'tools/package-candidate-state-graph-runtime.py'
-        path.write_bytes(path.read_bytes() + b'\n# changed owner\n')
+        path = self.root / 'tools/runtimepack/main.go'
+        path.write_bytes(path.read_bytes() + b'\n// changed owner\n')
         self.refused('authored inputs')
 
     def test_pin_drift_rejected_even_with_matching_inventory_and_copies(self):

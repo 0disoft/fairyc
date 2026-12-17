@@ -148,8 +148,8 @@ func TestCandidateStateCommandWindowsBoundary(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("actual Go native command build: %v %s", err, out)
 	}
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	t.Logf("actual runtime pack sha256=%x; frame pack sha256=%x", sha256.Sum256(runtimePack), sha256.Sum256(framePack))
 	var trial stateGraphAuthoredTrial
 	for _, item := range graphTransportTrials() {

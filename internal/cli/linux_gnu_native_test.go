@@ -48,7 +48,7 @@ func TestLinuxGNUCompanionNative(t *testing.T) {
 				if err := os.WriteFile(image, companion.Artifact.Bytes, 0700); err != nil {
 					t.Fatal(err)
 				}
-				command := exec.Command("python3", "-B", "../../tools/package-candidate-linux-runtime.py", "--output", pack)
+				command := exec.Command("go", "run", "../../tools/runtimepack/main.go", "--root", "../..", "--kind", "linux", "--output", pack)
 				if data, err := command.CombinedOutput(); err != nil {
 					t.Fatalf("runtime pack: %s %v", data, err)
 				}

@@ -179,7 +179,7 @@ func TestCandidateStateGraphNativeEmission(t *testing.T) {
 		stateGraphAuthoredTrial{"present-borrow-view-copy", stateGraphAuthoredSource("storage_read,storage_write", `storage::write("blob",b"\x00\xffx");let raw=storage::borrow("blob");let part=storage::view(raw,1,2);let copied=storage::copy(part);storage::write("blob",copied);storage::commit();`, ""), ""},
 		stateGraphAuthoredTrial{"dynamic-map-key-value", stateGraphAuthoredSource("storage_read,storage_write", `storage::write("title","한글");let key=storage::read("title");storage::write("labels",key,b"\x00\xff");let value=storage::read("labels",key);storage::write("blob",value);storage::commit();`, ""), ""})
 	bundlePath := t.TempDir() + "/graph-runtime.pack"
-	cmd := exec.Command("python", "-B", "../../tools/package-candidate-state-graph-runtime.py", "--output", bundlePath)
+	cmd := exec.Command("go", "run", "../../tools/runtimepack/main.go", "--root", "../..", "--kind", "runtime", "--output", bundlePath)
 	if out, e := cmd.CombinedOutput(); e != nil {
 		t.Fatalf("runtime pack: %v %s", e, out)
 	}

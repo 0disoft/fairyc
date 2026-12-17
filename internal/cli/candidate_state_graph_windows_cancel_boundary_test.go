@@ -245,8 +245,8 @@ func TestCandidateStateGraphWindowsCancellationBoundary(t *testing.T) {
 	}
 	schema := graphWindowsPersistentLayout(t, f)
 	root := t.TempDir()
-	runtimePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-runtime.py", filepath.Join(root, "runtime.pack"))
-	framePack := graphNativeAssetsPackage(t, "../../tools/package-candidate-state-graph-frame.py", filepath.Join(root, "frame.pack"))
+	runtimePack := graphNativeAssetsPackage(t, "../../tools/runtimepack/main.go", filepath.Join(root, "runtime.pack"))
+	framePack := graphFramePackage(t, "../../"+graphFrameTool, filepath.Join(root, "frame.pack"))
 	runtimeHash, frameHash := sha256.Sum256(runtimePack), sha256.Sum256(framePack)
 	t.Logf("unchanged graph runtime pack sha256=%x; frame pack sha256=%x", runtimeHash, frameHash)
 	graphCancelBoundaryBuild(t, probe, func(t *testing.T, image, boundary string) {

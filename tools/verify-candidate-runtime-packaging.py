@@ -1,7 +1,6 @@
 """Verify authored runtime packaging against complete Go C bytes and asset tampering."""
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -26,15 +25,10 @@ def main():
         parser.error('verification requires Python without -O')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    spec = importlib.util.spec_from_file_location('runtime_assets', ROOT / 'tools/package-candidate-runtime-assets.py')
-    packer = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(packer)
-    data, pin = packer.pack_and_pin()
-    assert packer.PIN.read_text(encoding='utf-8') == pin, 'stale asset pin'
     fixture = output / 'cases.bin'
     asset = Path(str(fixture)+'.assets')
-    asset.write_bytes(data)
-    sources = [ROOT / path for path in packer.SOURCES + [
+    names = json.loads(subprocess.check_output(["go", "run", "./tools/runtimepack", "--kind", "windows", "--output", asset], cwd=ROOT, timeout=90))["sources"]
+    sources = [ROOT / path for path in names + [
         'examples/lexer_candidate/src/native_runtime_assets.fy',
         'examples/lexer_candidate/src/native_runtime_asset_pin.fy',
         'examples/lexer_candidate/tests/native_runtime_assets.fy',
@@ -43,7 +37,7 @@ def main():
         'internal/candidatebuild/runtime_selection_oracle_test.go',
         'internal/candidatebuild/runtime_packaging_oracle_test.go',
         'internal/candidatebuild/build.go', 'internal/cruntime/runtime.go',
-        'tools/package-candidate-runtime-assets.py',
+        'tools/runtimepack/main.go',
     ]] + [Path(__file__).resolve(), args.packet.resolve()]
     before = [identity(path) for path in sources]
     env = os.environ.copy()
@@ -78,7 +72,7 @@ def main():
     receipt = dict(schema='fairyc.candidate-runtime-packaging/v1', passed=True,
                    sources=before, fixtures=fixtures, goOracleCases=count,
                    comparison='complete runtime C bytes and exact admission diagnostics',
-                   rawAssets=len(packer.SOURCES), assetPack=identity(asset), execution=identity(execution),
+                   rawAssets=len(names), assetPack=identity(asset), execution=identity(execution),
                    profiles=['Go-native', 'development', 'release'], authoredTests=2,
                    runtimeGoInvokedByAuthoredPackager=False, assetDelivery='explicit pinned distribution pack',
                    cliIntegrated=False, fullCliFixedPointRefreshed=False, linuxExecuted=False,
