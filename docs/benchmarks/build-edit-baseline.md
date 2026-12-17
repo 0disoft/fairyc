@@ -53,7 +53,7 @@ native locks. The baseline is optional. Historical commands below for older
 language revisions require the matching checkout and fixtures.
 
 ```text
-python tools/measure-native-rebuild.py --baseline <before> --candidate <after>
+go run ./tools/rebuild --baseline <before> --candidate <after>
 ```
 
 The script measures release builds of the locked file-search example and a
@@ -82,7 +82,7 @@ changes the release report's version provider and checks returned metadata.
 Pass `--baseline` to compare both compilers and check identical stdout.
 
 ```text
-python tools/measure-native-rebuild.py --candidate <after> --brownie-snapshot <scratch-export> --samples 1
+go run ./tools/rebuild --candidate <after> --brownie-snapshot <scratch-export> --samples 1
 ```
 
 ### v0.53.0 Linux partition growth
@@ -92,7 +92,7 @@ Use two compilers that support `build --timings`. This variant runs the
 first edited helper. Each compiler gets its own empty cache per sample.
 
 ```sh
-python3 tools/measure-native-rebuild.py --partition-growth --baseline <v0.52.0> --candidate <v0.53.0> --samples 3
+go run ./tools/rebuild --partition-growth --baseline <v0.52.0> --candidate <v0.53.0> --samples 3
 ```
 
 On Ubuntu AMD64 with GCC 15.2.0, three alternating pairs produced the
@@ -199,7 +199,7 @@ runs every image outside the timed interval to check its exit code against
 an independent calculation.
 
 ```text
-python tools/measure-windows-partitions.py --baseline <before.exe> --candidate <after.exe>
+go run ./tools/winpartitions --baseline <before.exe> --candidate <after.exe>
 ```
 
 Across five alternating warm pairs on the same host, the median went from
@@ -245,7 +245,7 @@ paired totals when comparing the edit cycle across versions.
 Run both compilers on the same host. Use versions that support `--timings`.
 
 ```sh
-python3 -B tools/measure-native-rebuild.py --development-file-search \
+go run ./tools/rebuild --development-file-search \
   --baseline /path/to/previous/fairyc --candidate /path/to/new/fairyc --samples 5
 ```
 
@@ -259,7 +259,7 @@ and runtime throughput separate from build wall time.
 ## Development builds across modules
 
 ```sh
-python3 -B tools/measure-native-rebuild.py --development-multi-module \
+go run ./tools/rebuild --development-multi-module \
   --baseline /path/to/previous/fairyc --candidate /path/to/new/fairyc --samples 3
 ```
 
