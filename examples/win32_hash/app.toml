@@ -1,4 +1,4 @@
-# Edit app identity here, then run package_release.py --compiler <fairyc.exe>.
+# Edit app identity here, then run go run ./check release --compiler <fairyc.exe>.
 # Version stays in fairy.toml. An empty company_name omits publisher wording.
 [app]
 product_name = "Fairy Hash"

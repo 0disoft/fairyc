@@ -58,20 +58,25 @@ func TestWindowsHashUtility(t *testing.T) {
 			}
 			t.Logf("hash utility: %d bytes", len(data))
 			for _, verifier := range []struct{ file, kind string }{
-				{"verify_cli.py", "fairy-file-sha256"}, {"verify_sha.py", "fairy-sha256-vectors"}, {"verify_gui.py", guiKind},
+				{"cli", "fairy-file-sha256"}, {"sha", "fairy-sha256-vectors"}, {"gui", guiKind},
 			} {
-				if verifier.file == "verify_gui.py" && usability != "" {
+				if verifier.file == "gui" && usability != "" {
 					verifyWindowsHashUsability(t, image, usability)
 					continue
 				}
 				ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
-				args := []string{"-B", "../../examples/win32_hash/" + verifier.file, "--exe", image}
-				if slowIO && verifier.file == "verify_gui.py" {
+				driver := "go"
+				args := []string{"run", "../../examples/win32_hash/check", verifier.file, "--exe", image}
+				if verifier.file == "gui" {
+					driver = "python"
+					args = []string{"-B", "../../examples/win32_hash/verify_gui.py", "--exe", image}
+				}
+				if slowIO && verifier.file == "gui" {
 					args = append(args, "--slow-io")
-				} else if jobOnly && verifier.file == "verify_gui.py" {
+				} else if jobOnly && verifier.file == "gui" {
 					args = append(args, "--job-only")
 				}
-				out, err := exec.CommandContext(ctx, "python", args...).CombinedOutput()
+				out, err := exec.CommandContext(ctx, driver, args...).CombinedOutput()
 				cancel()
 				var report struct {
 					OK, ProcessExited, NativeOpenAndSave, CloseDuringHash, SourceProtected   bool
@@ -93,7 +98,7 @@ func TestWindowsHashUtility(t *testing.T) {
 				if err != nil || json.Unmarshal(out, &report) != nil || !report.OK || !report.ProcessExited || report.Verification != verifier.kind {
 					t.Fatalf("%s: %v %s", verifier.file, err, out)
 				}
-				if slowIO && verifier.file == "verify_gui.py" {
+				if slowIO && verifier.file == "gui" {
 					if report.Cases != 9 || !report.ActualPendingRead || !report.CloseDuringPendingRead ||
 						!report.StaleResultsIgnored || !report.CancelledWindowKept || report.WorkerLimit != 2 {
 						t.Fatalf("incomplete pending-I/O verification: %s", out)
@@ -101,13 +106,13 @@ func TestWindowsHashUtility(t *testing.T) {
 					t.Logf("pending I/O GUI: %s", out)
 					continue
 				}
-				if verifier.file == "verify_cli.py" && report.Cases != 19 || verifier.file == "verify_sha.py" && report.Cases != 24 || verifier.file == "verify_gui.py" &&
+				if verifier.file == "cli" && report.Cases != 19 || verifier.file == "sha" && report.Cases != 24 || verifier.file == "gui" &&
 					(!report.LargeJob.ProgressObserved || !report.LargeJob.CancelAndReuse || !jobOnly && (!report.NativeOpenAndSave || !report.CloseDuringHash || !report.SourceProtected ||
 						!report.TwoLineDigest || !report.ClipboardDigest || !report.ClipboardRestored || !report.ClipboardBusyRecovery ||
 						!report.NativeVisualStyles || !report.ResponsiveLayout || !report.MinimizeRestore || !report.FilenameResizeRepaint || !report.BoundedDigestLayout || !report.NativeTooltips || !report.ControlBackgrounds)) {
 					t.Fatalf("incomplete utility verification: %s", out)
 				}
-				if jobOnly && verifier.file == "verify_gui.py" {
+				if jobOnly && verifier.file == "gui" {
 					t.Logf("native GUI job: %s", out)
 				}
 			}

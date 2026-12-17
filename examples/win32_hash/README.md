@@ -16,7 +16,7 @@ argument (`FairyHash.exe "C:\data\input.bin"`), including an Explorer drop onto
 the EXE. These inputs use the same Fairy C computation/cancellation flow.
 Multiple-file drops are rejected; drops are disabled/discarded while busy.
 The native drop transport consumes/frees each Shell payload and converts bounded
-UTF-16 paths to UTF-8. `python -B verify_drop.py` checks six production decoder
+UTF-16 paths to UTF-8. `go run ./check drop` checks six production decoder
 cases without creating a window; actual desktop drops/startup are not exercised.
 Fairy
 calculates/displays its SHA-256 and byte count; **결과 저장 (Alt+S)** opens the
@@ -81,15 +81,15 @@ fairyc build --release
 .\build\win32-hash.exe
 .\build\win32-hash.exe --hash C:\data\input.bin C:\data\result.json | Out-String
 .\build\win32-hash.exe --compare C:\data\input.bin '<64-hex-expected-SHA256>' C:\data\compare.json | Out-String
-python -B verify_cli.py
-python -B verify_compare.py
-python -B verify_sha.py
+go run ./check cli
+go run ./check compare
+go run ./check sha
 python -B verify_gui.py
 python -B verify_gui.py --screenshot build/fairy-hash.png
 python -B verify_gui.py --desktop-hover
 python -B verify_gui.py --job-mib 64
 python -B verify_gui.py --job-only --job-mib 256
-python -B verify_reader.py
+go run ./check reader
 python -B verify_slow_io.py --compiler C:\tools\fairyc.exe
 python -B verify_gui.py --usability accessibility
 python -B verify_gui.py --usability display
@@ -97,9 +97,9 @@ python -B verify_gui.py --usability display --high-contrast
 python -B verify_gui.py --usability keyboard
 python -B verify_desktop.py
 python -B verify_desktop.py --mode narrator
-python -B benchmark_cli.py --mib 64
-python -B benchmark_cli.py --baseline C:\data\previous.exe --pairs 3 --mib 64
-python -B profile_costs.py --compiler <path-to-fairyc.exe> --mib 64
+go run ./check benchmark --mib 64
+go run ./check benchmark --baseline C:\data\previous.exe --pairs 3 --mib 64
+go run ./check profile --compiler <path-to-fairyc.exe> --mib 64
 fairyc test --locked --file tests/sha256.fy
 fairyc test --locked --file tests/progress.fy
 fairyc test --locked --file tests/comparison.fy
@@ -117,7 +117,7 @@ boolean `matches`. It exits **0 for match, 2 for mismatch, 1 for operational or
 argument errors**. A mismatch is a successful calculation and can save a report.
 Malformed expected values return `{"ok":false,"errorCode":12}` without touching
 the destination. Existing `--hash` JSON and exit codes are unchanged.
-`verify_compare.py` exercises 16 real CLI cases: matching, uppercase/whitespace,
+`go run ./check compare` exercises 16 real CLI cases: matching, uppercase/whitespace,
 mismatch, both report outcomes, invalid lengths/characters/Unicode, early validation,
 existing-report preservation, missing input and source protection.
 
@@ -125,7 +125,7 @@ This is a GUI-subsystem executable. CLI JSON uses inherited stdout: a capturing
 caller such as Python/Codex or a PowerShell pipeline can read it without a new
 console window. No Python/runtime/framework is required to run the EXE itself.
 
-`verify_cli.py` checks 19 real hash/save/error cases against Python SHA-256,
+`go run ./check cli` checks 19 real hash/save/error cases against Go SHA-256,
 including binary/empty input, Unicode paths, replacement, hard-link protection
 and exclusive temporary names. `verify_gui.py` opens the actual Windows
 Open/Save dialogs and controls only its own process using native messages. It
@@ -136,22 +136,22 @@ observations, GUI-thread ping/resize latency, two actual Cancel button clicks,
 removal of cancelled inputs and successful reuse of the same window. The local
 fixture bounds are 500ms for ping/cancellation and 1s for programmatic resize;
 these are verification bounds, not guarantees for stalled devices or OS reads.
-`benchmark_cli.py` measures process wall time without a GUI observer on one
-materialized local-file fixture and checks Python's SHA-256 reference. Optional
+`go run ./check benchmark` measures process wall time without a GUI observer on one
+materialized local-file fixture and checks Go's SHA-256 reference. Optional
 `--baseline <exe>` and `--reverse` allow paired measurements in either order.
 It includes process startup and filesystem caching; it does not measure disk
 bandwidth. `--pairs 1..5` alternates run order and reports median times plus EXE
-identity/size, checking every run against the same Python SHA-256 reference.
-`verify_sha.py` adds 24 differential cases: padding/read boundaries, zero/FF data,
+identity/size, checking every run against the same Go SHA-256 reference.
+`go run ./check sha` adds 24 differential cases: padding/read boundaries, zero/FF data,
 one million `a` bytes and seeded nonrepeating binary input. Benchmark/GUI fixtures
 and owned processes are cleaned up.
-`profile_costs.py` copies the example into an owned temporary workspace and builds
+`go run ./check profile` copies the example into an owned temporary workspace and builds
 a separate profiling entry point with QPC clock calls. It attributes cached file
 reads, in-memory Fairy SHA, file+SHA and actual HWND message/progress work, checking
-all digests against Python. Component intervals exclude startup/dialogs/close;
+all digests against Go. Component intervals exclude startup/dialogs/close;
 they are instrumented wall time, not CPU samples. Its repeating fixture permits
 the memory case to reuse one 64 KiB block. No profiler code or extra clock import
-is added to the production EXE. Compare production EXEs with `benchmark_cli.py`.
+is added to the production EXE. Compare production EXEs with `go run ./check benchmark`.
 The GUI verifier additionally checks
 actual side-by-side Common Controls loading, two-line digest display, exact
 64-character clipboard data, a locked clipboard followed by successful retry,
@@ -262,7 +262,7 @@ covered by normal Close cleanup; no power-loss durability guarantee is made.
 OS-native file dialogs remain synchronous. CLI report saving retains `std::fs`.
 
 ```powershell
-python -B verify_writer.py
+go run ./check writer
 python -B verify_slow_save.py --compiler C:\tools\fairyc.exe
 ```
 
@@ -290,7 +290,7 @@ records component costs and paired production-EXE speed/size measurements.
 The [slow-I/O execution record](../../docs/development/windows-hash-slow-io-20261112.md)
 records pending-read cancellation/close, resource lifetime and integration checks.
 
-`verify_reader.py` compiles the unchanged native transport with MSVC and checks
+`go run ./check reader` compiles the unchanged native transport with MSVC and checks
 chunk contents/metadata, an actual pending named-pipe ReadFile, cancellation and
 zero live contexts after cleanup. `verify_slow_io.py` copies the app into a
 temporary workspace and adds test-only named-pipe gates before open/read/metadata.
@@ -374,19 +374,15 @@ distinguishes passes, physical-input failures and monitor limitations.
 ## Portable release, without desktop automation
 
 Reusable identity/resource/PE/portable packaging code lives in
-`tools/win32_app/`. The scripts here provide Hash defaults and the 57 app-specific
-CLI checks. Generated desktop starters bundle their own copy of that tooling;
-no shared module is required on an end user's machine.
-
-Python 3.11+ and the existing Fairy C/MSVC/Windows SDK toolchain can prepare a
+`internal/desktopapp/`. From this directory, `go run ./check release` adds the 57 app-specific CLI checks before publication. Go and the existing Fairy C/MSVC/Windows SDK toolchain can prepare a
 local release. This keeps the current `fairy.toml` version; it does not bump,
 sign, publish or upload it:
 
 ```powershell
-python -B package_release.py --compiler C:\tools\fairyc.exe
+go run ./check release --compiler C:\tools\fairyc.exe
 # Or select an existing matching release image without rebuilding:
-python -B package_release.py --exe build/win32-hash.exe
-python -B verify_package.py dist/fairy-hash-0.1.0-windows-x64.zip
+go run ./check release --exe build/win32-hash.exe
+go run ./check package dist/fairy-hash-0.1.0-windows-x64.zip
 ```
 
 The ZIP contains only `FairyHash.exe`, a Korean UTF-8 BOM `README.txt`, the full
@@ -405,7 +401,7 @@ moved or key sent. For unchanged payload bytes the ZIP has stable entry order,
 timestamps and compression settings; this is not a whole-toolchain reproducible
 build claim. Failed verification leaves the previous ZIP intact.
 
-App identity is configured in `app.toml`; no Python/C source edit is needed to
+App identity is configured in `app.toml`; no Go/C source edit is needed to
 change the product/window title, company, description, distribution EXE name,
 ZIP prefix, assembly identity or ICO path:
 
@@ -430,26 +426,26 @@ an existing relative path within the project. Use at least 16/32/48/256px frames
 After editing the settings, rebuild and package:
 
 ```powershell
-python -B prepare_resources.py
+go run ./check prepare
 fairyc build --locked --release
-python -B verify_resources.py
-python -B package_release.py --exe build/win32-hash.exe
+go run ./check resources
+go run ./check release --exe build/win32-hash.exe
 ```
 
-Or use `package_release.py --compiler C:\tools\fairyc.exe` to prepare resources,
+Or use `go run ./check release --compiler C:\tools\fairyc.exe` to prepare resources,
 build and package in one command. The internal compiler output remains
 `build/win32-hash.exe`; the ZIP contains the configured distribution filename.
 Its guide and checksums use that filename too. Settings are embedded at build
 time: end users do not need `app.toml` alongside the EXE.
 
-`verify_app_settings.py --compiler C:\tools\fairyc.exe` makes a temporary branded
+`go run ./check settings --compiler C:\tools\fairyc.exe` makes a temporary branded
 copy, builds it and checks the generated PE and actual packaged CLI. It covers
 a quoted Korean title/description, blank company, alternate ICO path/content,
 EXE and ZIP renaming, and invalid-path rejection without changing the original
 settings. It launches no GUI or desktop input.
 
-The example's editable SVG is `native/app.svg`; `make_icon.py` regenerates its
-16/20/24/32/40/48/64/128/256px ICO using only the Python standard library. That
+The example's editable SVG is `native/app.svg`; `go run ./check icon` regenerates its
+16/20/24/32/40/48/64/128/256px ICO using only the Go standard library. That
 small renderer supports the example's filled rounded rectangles/polygons, not
 arbitrary SVG. Directly replacing the ICO does not require running the renderer.
 Normal builds use the checked-in ICO and RC without Python. Resource files and
@@ -457,7 +453,7 @@ included assets are native build inputs, outside the Fairy frontend lock.
 
 Window code loads separate owned large/small icons at the current DPI and
 refreshes them after a DPI change. It releases old handles after replacement and
-at teardown. `verify_resources.py` maps the EXE as resource data and checks actual
+at teardown. `go run ./check resources` maps the EXE as resource data and checks actual
 Windows icon decoding without executing its entry point; visible window wiring
 was not exercised in this release work.
 
@@ -490,7 +486,7 @@ Saving uses the existing asynchronous safe publication and source protection.
 .\build\win32-hash.exe --checksum C:\data\input.bin C:\data\input.sha256 | Out-String
 .\build\win32-hash.exe --compare-file C:\data\input.bin C:\data\input.sha256 C:\data\compare.json | Out-String
 fairyc test --locked --file tests/checksum.fy
-python -B verify_checksum.py
+go run ./check checksum
 ```
 
 Both final destination paths are optional. `--checksum` writes standard checksum
@@ -504,7 +500,7 @@ For a hash-free GUI starter, use `fairyc new my-tool --uid example.my-tool --tem
 with the Go Stage 0 CLI. See [shared desktop tooling](../../tools/win32_app/README.md). It generates
 a standalone project with editable title/icon/company, native input/button/result
 controls, Fairy C domain/event/layout code, a headless CLI and portable packaging.
-Default console creation is unchanged; the repository Python generator remains
+Default console creation is unchanged; the Go generator remains
 available for initial branding options. Fairy Hash remains the richer
 reference for asynchronous file I/O, hashing, progress and safe publication.
 
