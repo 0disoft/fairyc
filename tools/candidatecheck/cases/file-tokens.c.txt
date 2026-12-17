@@ -1,0 +1,34 @@
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <stdio.h>
+static size_t attempts,live;
+static unsigned buffer_drops,vector_releases,errors;
+static unsigned file_opened,file_closed,file_dropped,file_auto_closed;
+static void *test_malloc(size_t size){++attempts;const char *failure=getenv("FY_TEST_HEAP_FAIL_AT");if(failure&&strtoul(failure,NULL,10)==attempts)return NULL;void *p=malloc(size);if(p)++live;return p;}
+static void test_free(void *p){if(p){if(!live)abort();--live;}free(p);}
+#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) test_malloc(size)
+#define FY_STD_SYSTEM_HEAP_FREE_V0(raw) test_free(raw)
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+#define fy_std_buffer_drop_v0 test_actual_buffer_drop
+#define fy_private_vector_release_empty_v0 test_actual_vector_release
+#define fy_std_file_open_v0 test_actual_file_open
+#define fy_std_file_open_utf8_v0 test_actual_file_open_utf8
+#define fy_std_file_close_v0 test_actual_file_close
+#define fy_std_file_drop_v0 test_actual_file_drop
+@@COMPONENTS@@
+#undef fy_std_buffer_drop_v0
+#undef fy_private_vector_release_empty_v0
+#undef fy_std_file_open_v0
+#undef fy_std_file_open_utf8_v0
+#undef fy_std_file_close_v0
+#undef fy_std_file_drop_v0
+uint32_t fy_std_buffer_drop_v0(struct fy_std_buffer_v0 *b){uint32_t s=test_actual_buffer_drop(b);++buffer_drops;if(s)++errors;return s;}
+uint32_t fy_private_vector_release_empty_v0(void *p){uint32_t s=test_actual_vector_release(p);++vector_releases;if(s)++errors;return s;}
+struct fy_std_windows_file_result_v0 fy_std_file_open_v0(const uint8_t *p,const struct fy_std_windows_open_options_v0 *o,void *s){struct fy_std_windows_file_result_v0 r=test_actual_file_open(p,o,s);if(!r.status)++file_opened;return r;}
+struct fy_std_windows_file_result_v0 fy_std_file_open_utf8_v0(const uint8_t *p,size_t n,const struct fy_std_windows_open_options_v0 *o,void *s){struct fy_std_windows_file_result_v0 r=test_actual_file_open_utf8(p,n,o,s);if(!r.status)++file_opened;return r;}
+struct fy_std_windows_file_result_v0 fy_std_file_close_v0(void *s){struct fy_std_windows_file_result_v0 r=test_actual_file_close(s);if(!r.status)++file_closed;return r;}
+uint32_t fy_std_file_drop_v0(void *s){struct fy_std_windows_file_v0 before,after;int valid=fy_std_windows_file_load_v0(s,&before);uint32_t status=test_actual_file_drop(s);++file_dropped;if(status)++errors;if(valid&&before.open){++file_auto_closed;if(!fy_std_windows_file_load_v0(s,&after)||after.open||after.handle)++errors;if(GetHandleInformation((HANDLE)before.handle,&(DWORD){0})||GetLastError()!=ERROR_INVALID_HANDLE)++errors;}return status;}
+_Static_assert(sizeof(struct fy_std_windows_file_v0)==16&&_Alignof(struct fy_std_windows_file_v0)==8&&offsetof(struct fy_std_windows_file_v0,open)==8,"runtime File layout");
+extern int32_t fy_candidate_entry(void);
+int main(void){int32_t status=fy_candidate_entry();const char *path=getenv("FY_TEST_RECEIPT");FILE *file=path?fopen(path,"wb"):NULL;if(!file)return 91;fprintf(file,"{\"heapAttempts\":%zu,\"heapLive\":%zu,\"bufferDrops\":%u,\"vectorReleases\":%u,\"cleanupErrors\":%u,\"fileOpened\":%u,\"fileClosed\":%u,\"fileDrops\":%u,\"fileAutomaticClose\":%u}\n",attempts,live,buffer_drops,vector_releases,errors,file_opened,file_closed,file_dropped,file_auto_closed);if(fclose(file))return 92;return status;}

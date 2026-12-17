@@ -104,6 +104,7 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	source, tokenMode                                                                                       string
 	reports                                                                                                 []string
 	sourceFile                                                                                              string
 	baseline, operation, vcvars                                                                             string
@@ -151,6 +152,8 @@ func main() {
 	flag.StringVar(&o.baseline, "baseline", "", "baseline image")
 	flag.StringVar(&o.operation, "operation", "rename-file", "file operation")
 	flag.StringVar(&o.vcvars, "vcvars", "", "MSVC environment script")
+	flag.StringVar(&o.source, "source", "", "source path")
+	flag.StringVar(&o.tokenMode, "mode", "file-tokens", "file-tokens or scanner-budgets")
 	flag.StringVar(&o.sourceFile, "source-file", "", "external emitted C")
 	flag.Func("report", "native JSON report", func(s string) error { o.reports = append(o.reports, s); return nil })
 	flag.BoolVar(&o.checkOnly, "check-only", false, "frontend only")

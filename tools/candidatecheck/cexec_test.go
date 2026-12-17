@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -45,4 +46,25 @@ func TestModuleSuites(t *testing.T) {
 		t.Fatal("literal")
 	}
 	rejects(t, func() { literals([][][]byte{{nil, []byte(strings.Repeat("0", 64)), []byte("65")}}) })
+}
+func TestScannerRecords(t *testing.T) {
+	m := scannerObservation("2 0 0 1 1 255 1 0 1 1 0 0", 1)
+	if m["tokens"].([]M)[0]["cooked"] != "ff" {
+		t.Fatal(m)
+	}
+	for _, s := range []string{"1 0 1 1 0 0", "1 0 0 0 0 0 0", "2 0 0 1 2 255", "1 0 0 0 0 1 0 0 0 0 1"} {
+		rejects(t, func() { scannerObservation(s, 0) })
+	}
+}
+func TestBundle(t *testing.T) {
+	h := "#ifndef FY_CANDIDATE_PROJECT_HEADER_V1\n#endif\n"
+	p := "/* fairyc.candidate-project-literals-c/v1 */\n#include \"fy_project.h\"\n"
+	u := "/* fairyc.candidate-project-unit-c/v1 */\n#include \"fy_project.h\"\nextern int fy_fn_1(void){return 0;}\nint32_t fy_candidate_entry(void){return 0;}\n"
+	s := fmt.Sprintf("FYCPARTS1\n%d\n%s%d\n%s1\n%d\n%s", len(h), h, len(p), p, len(u), u)
+	if parseParts([]byte(s), true).frames != 1 {
+		t.Fatal("frame")
+	}
+	for _, bad := range []string{s + "x", s[:len(s)-1], strings.ReplaceAll(s, "fn_1", "fn_2"), strings.ReplaceAll(s, "entry", "extra")} {
+		rejects(t, func() { parseParts([]byte(bad), true) })
+	}
 }

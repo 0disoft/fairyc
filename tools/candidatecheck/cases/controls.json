@@ -1,0 +1,24 @@
+[
+  [
+    "duplicate-empty-nul",
+    [
+      [
+        "main.fy",
+        "module main;fn i32 main(){let ref u8[] a=b\"shared\\x00bytes\";let ref u8[] b=b\"shared\\x00bytes\";let ref str empty=\"\";return if(a.len==12 && b[6]==0 && empty.len==0){0}else{1};}\n"
+      ]
+    ]
+  ],
+  [
+    "shared-unicode",
+    [
+      [
+        "main.fy",
+        "module main;import dependency as dep;fn i32 main(){let ref str a=\"한글😀\";let b=dep::value();return if(a.len==10 && b.len==10){0}else{1};}\n"
+      ],
+      [
+        "dependency.fy",
+        "module dependency;pub fn ref str value(){return \"한글😀\";}\n"
+      ]
+    ]
+  ]
+]
