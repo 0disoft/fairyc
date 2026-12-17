@@ -1,0 +1,51 @@
+[
+  {
+    "name": "trap-assertion",
+    "source": "resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};defer mark(66);mark(88);assert(false);}",
+    "trace": "X",
+    "value": 0,
+    "trap": 5
+  },
+  {
+    "name": "trap-overflow",
+    "source": "resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};defer mark(66);mark(88);var i32 n=2147483647;return n+1;}",
+    "trace": "X",
+    "value": 0,
+    "trap": 1
+  },
+  {
+    "name": "trap-division",
+    "source": "resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};defer mark(66);mark(88);var i32 zero=0;return 7/zero;}",
+    "trace": "X",
+    "value": 0,
+    "trap": 2
+  },
+  {
+    "name": "trap-deferred-call",
+    "source": "resource R{cleanup{mark(65);}}fn void fail(){mark(88);assert(false);}fn i32 main(){let R r=R{};defer mark(66);defer fail();return 0;}",
+    "trace": "X",
+    "value": 0,
+    "trap": 5
+  },
+  {
+    "name": "trap-cleanup-stops",
+    "source": "resource R{i32 n;cleanup{mark(this.n);assert(false);}}fn i32 main(){let R a=R{.n=65};let R b=R{.n=66};defer mark(88);return 0;}",
+    "trace": "XB",
+    "value": 0,
+    "trap": 5
+  },
+  {
+    "name": "trap-partial-constructor",
+    "source": "resource S{cleanup{mark(65);}}resource R{S s;i32 n;cleanup{mark(66);}}fn i32 main(){var i32 n=2147483647;let R r=R{.s=S{},.n=n+1};return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 1
+  },
+  {
+    "name": "trap-linear-obligation",
+    "source": "@abilities(store)resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};mark(88);assert(false);}",
+    "trace": "X",
+    "value": 0,
+    "trap": 5
+  }
+]

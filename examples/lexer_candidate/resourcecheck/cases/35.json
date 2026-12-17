@@ -1,0 +1,54 @@
+[
+  {
+    "name": "mut-child-resume",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;*child=8;let i32 value=*child;*p=9;return value+n;}",
+    "trace": "",
+    "value": 17,
+    "trap": 0
+  },
+  {
+    "name": "mut-descendant-resume",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;let ref mut i32 grand=ref mut *child;*grand=8;let i32 value=*grand;*child=9;*p=10;return value+n;}",
+    "trace": "",
+    "value": 18,
+    "trap": 0
+  },
+  {
+    "name": "mut-call-return-resume",
+    "source": "fn ref mut i32 id(ref mut i32 p){return p;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=id(p);*child=8;let i32 value=*child;*p=9;return value+n;}",
+    "trace": "",
+    "value": 17,
+    "trap": 0
+  },
+  {
+    "name": "shared-explicit-deref",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref i32 child=ref *p;let i32 value=*child;*p=9;return value+n;}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "mut-child-parent-write",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;*p=9;return *child;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mut-child-parent-read",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;let i32 value=*p;return value+*child;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mut-child-parent-alias",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 alias=p;let ref mut i32 child=ref mut *p;*alias=9;return *child;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mut-from-shared-deref",
+    "source": "fn i32 main(){var i32 n=7;var ref i32 p=ref n;let ref mut i32 child=ref mut *p;return *child;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

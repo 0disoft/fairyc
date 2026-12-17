@@ -1,0 +1,132 @@
+[
+  {
+    "name": "identity",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){return id<i32>(7);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "two-types",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){assert(id<bool>(true));let usize n=id<usize>(7);return if(n==7){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "ordered-parameters",
+    "source": "fn B second<A,B>(A a,B b){return b;}fn i32 main(){return second<bool,i32>(true,7);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "forward",
+    "source": "fn T id<T>(T n){return n;}fn T forward<T>(T n){return id<T>(n);}fn i32 main(){return forward<i32>(7);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "generic-loop",
+    "source": "fn T repeat<T>(T n){var T total=n;var i32 i=0;while(i<2){total+=n;i+=1;}return total;}fn i32 main(){return repeat<i32>(7);}",
+    "trace": "",
+    "value": 21,
+    "trap": 0
+  },
+  {
+    "name": "generic-if",
+    "source": "fn T select<T>(bool yes,T a,T b){return if(yes){a}else{b};}fn i32 main(){return select<i32>(true,7,9)+select<i32>(false,7,9);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "generic-u8",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){let u8 n=id<u8>(255);return if(n==255){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "generic-u32",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){let u32 n=id<u32>(4294967295);return if(n==4294967295){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "generic-i64",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){let i64 n=id<i64>(4000000000);return if(n==4000000000){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unused-template",
+    "source": "fn T unused<T>(T n){return unknown(n);}fn i32 main(){return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "arity",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){return id<i32,bool>(7);}",
+    "rejected": true,
+    "problem": "E4501"
+  },
+  {
+    "name": "nominal-argument",
+    "source": "struct S{i32 n;}fn T id<T>(T n){return n;}fn i32 main(){let S s=id<S>(S{.n=7});return s.n;}",
+    "rejected": true,
+    "problem": "E4502"
+  },
+  {
+    "name": "recursive-request",
+    "source": "fn T recurse<T>(T n){return recurse<T>(n);}fn i32 main(){return recurse<i32>(7);}",
+    "rejected": true,
+    "problem": "E4503"
+  },
+  {
+    "name": "mutual-recursion",
+    "source": "fn T a<T>(T n){return b<T>(n);}fn T b<T>(T n){return a<T>(n);}fn i32 main(){return a<i32>(7);}",
+    "rejected": true,
+    "problem": "E4503"
+  },
+  {
+    "name": "implicit-inference",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){return id(7);}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "inference-after-explicit",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){discard id<i32>(1);return id(7);}",
+    "rejected": true,
+    "problem": "E4501"
+  },
+  {
+    "name": "template-shadow",
+    "source": "fn T id<T>(T n){return n;}fn i32 main(){let i32 id=7;return id;}",
+    "rejected": true,
+    "problem": "E4501"
+  },
+  {
+    "name": "template-collision",
+    "source": "fn T id<T>(T n){return n;}fn i32 id(i32 n){return n;}fn i32 main(){return id<i32>(7);}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "bad-concrete-body",
+    "source": "fn T add<T>(T n){return n+1;}fn i32 main(){assert(add<bool>(true));return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "duplicate-parameters",
+    "source": "fn T id<T,T>(T n){return n;}fn i32 main(){return id<i32,i32>(7);}",
+    "rejected": true,
+    "problem": "E4501"
+  }
+]

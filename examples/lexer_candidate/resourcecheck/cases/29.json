@@ -1,0 +1,76 @@
+[
+  {
+    "name": "defer-scope",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){{let R r=R{.n=65};defer mark(66);defer mark(67);mark(88);};return 0;}",
+    "trace": "XCBA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "defer-return-capture",
+    "source": "resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};var i32 n=66;defer mark(n);n=67;defer mark(n);return n;}",
+    "trace": "CBA",
+    "value": 67,
+    "trap": 0
+  },
+  {
+    "name": "defer-crossed",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let R outer=R{.n=79};defer mark(68);{let R inner=R{.n=65};defer mark(66);return 7;};return 0;}",
+    "trace": "BDAO",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "defer-loop",
+    "source": "resource R{cleanup{mark(65);}}fn i32 main(){defer mark(79);var i32 n=0;while(n<2){let R r=R{};defer mark(66);n+=1;if(n==1){continue;}break;}return n;}",
+    "trace": "BABAO",
+    "value": 2,
+    "trap": 0
+  },
+  {
+    "name": "defer-question-error",
+    "source": "resource R{cleanup{mark(65);}}fn Result<i32,bool> bad(){mark(88);return .err(true);}fn Result<i32,bool> f(){let R r=R{};defer mark(66);let i32 n=bad()?;return .ok(n);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XBA",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "defer-question-success",
+    "source": "resource R{cleanup{mark(65);}}fn Result<i32,bool> good(){mark(88);return .ok(7);}fn Result<i32,bool> f(){let R r=R{};defer mark(66);let i32 n=good()?;mark(89);return .ok(n);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XYBA",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "defer-argument-order",
+    "source": "resource R{cleanup{mark(65);}}fn i32 arg(i32 n){mark(n);return n+2;}fn void final(i32 a,i32 b){mark(a);mark(b);}fn i32 main(){let R r=R{};defer final(arg(66),arg(67));mark(88);return 0;}",
+    "trace": "BCXDEA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "defer-in-cleanup",
+    "source": "resource R{cleanup{defer mark(65);mark(66);}}fn i32 main(){let R r=R{};defer mark(67);return 0;}",
+    "trace": "CBA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "defer-resource",
+    "source": "resource R{cleanup{}}fn void take(R r){}fn i32 main(){let R r=R{};defer take(r);return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "defer-aggregate",
+    "source": "struct S{i32 n;}fn void take(S s){}fn i32 main(){defer take(S{.n=1});return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "defer-result",
+    "source": "fn i32 give(){return 1;}fn i32 main(){defer give();return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

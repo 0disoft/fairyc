@@ -1,0 +1,140 @@
+{
+  "unit": 17,
+  "schema": "fairyc.resource-move-hir/v1",
+  "executionBoundary": "Typed whole-root transfer metadata and partial-field rejection only; liveness checks follow in units 18..20, resource MIR/native stays closed until cleanup.",
+  "tests": [
+    {
+      "name": "binding",
+      "source": "resource R{cleanup{}}fn R relay(R x){let R y=x;return y;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "assignment",
+      "source": "resource R{cleanup{}}fn R relay(R x){var R y=R{};y=x;return y;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "argument",
+      "source": "resource R{cleanup{}}fn void take(R x){}fn void main(){let R r=R{};take(r);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "return",
+      "source": "resource R{cleanup{}}fn R relay(R x){return x;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "parenthesized",
+      "source": "resource R{cleanup{}}fn R relay(R x){return (x);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "block-tail",
+      "source": "resource R{cleanup{}}fn R relay(R x){return {x};}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "copy-field",
+      "source": "resource R{i32 n;cleanup{}}fn R relay(R x){let i32 n=x.n;return x;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "nested-field-read",
+      "source": "resource R{i32 n;cleanup{}}resource Box{R child;cleanup{}}fn i32 read(Box b){return b.child.n;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ],
+        "child": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "resource-field-install",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn Box make(R r){return Box{.child=r};}",
+      "expected": {
+        "child": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "option-root",
+      "source": "resource R{cleanup{}}fn Option<R> relay(Option<R> x){return x;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "result-root",
+      "source": "resource R{cleanup{}}fn Result<R,i32> relay(Result<R,i32> x){return x;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "capture",
+      "source": "resource R{cleanup{}}fn Option<R> relay(Option<R> x){return switch(x){case .some(r):{.some(r)}case .none:{.none}};}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "propagation",
+      "source": "resource R{cleanup{}}fn Result<R,i32> relay(Result<R,i32> x){let R r=x?;return .ok(r);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "is-ok-consumes",
+      "source": "resource R{cleanup{}}fn bool check(Result<R,i32> x){return x.is_ok;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "field-return",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn R bad(Box b){return b.child;}",
+      "expected": "E1103",
+      "rejected": true
+    },
+    {
+      "name": "field-binding",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn void bad(Box b){let R r=b.child;}",
+      "expected": "E1103",
+      "rejected": true
+    },
+    {
+      "name": "field-argument",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn void take(R x){}fn void bad(Box b){take(b.child);}",
+      "expected": "E1103",
+      "rejected": true
+    },
+    {
+      "name": "field-construction",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn Box bad(Box b){return Box{.child=b.child};}",
+      "expected": "E1103",
+      "rejected": true
+    },
+    {
+      "name": "tagged-field",
+      "source": "resource R{cleanup{}}resource Box{Option<R> child;cleanup{}}fn Option<R> bad(Box b){return b.child;}",
+      "expected": "E1103",
+      "rejected": true
+    }
+  ]
+}

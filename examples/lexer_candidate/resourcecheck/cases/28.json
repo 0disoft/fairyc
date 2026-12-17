@@ -1,0 +1,116 @@
+[
+  {
+    "name": "burn-no-glue",
+    "source": "@abilities(store,key)resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let R r=R{.n=65};burn r;mark(88);return 7;}",
+    "trace": "X",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "burn-parameter",
+    "source": "@abilities(store)resource R{i32 n;cleanup{mark(this.n);}}fn void destroy(R r){burn r;mark(88);}fn i32 main(){destroy(R{.n=65});return 0;}",
+    "trace": "X",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "burn-moved-local",
+    "source": "@abilities(store)resource R{cleanup{mark(65);}}fn i32 main(){let R a=R{};let R b=a;burn b;return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "explicit-drop",
+    "source": "@abilities(drop,store,key)resource R{cleanup{mark(65);}}fn i32 main(){let R r=R{};return 0;}",
+    "trace": "A",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "burn-branches",
+    "source": "@abilities(store)resource R{cleanup{mark(65);}}fn void destroy(R r,bool yes){if(yes){burn r;}else{burn r;};}fn i32 main(){destroy(R{},true);destroy(R{},false);return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "burn-loop",
+    "source": "@abilities(store)resource R{cleanup{mark(65);}}fn i32 main(){var i32 n=0;while(n<2){let R r=R{};burn r;n+=1;}return n;}",
+    "trace": "",
+    "value": 2,
+    "trap": 0
+  },
+  {
+    "name": "implicit-no-drop",
+    "source": "@abilities(store)resource R{cleanup{}}fn i32 main(){let R r=R{};return 0;}",
+    "rejected": true,
+    "problem": "E1108"
+  },
+  {
+    "name": "overwrite-no-drop",
+    "source": "@abilities(store)resource R{cleanup{}}fn i32 main(){var R r=R{};r=R{};burn r;return 0;}",
+    "rejected": true,
+    "problem": "E1108"
+  },
+  {
+    "name": "nested-no-drop",
+    "source": "@abilities(store)resource S{cleanup{}}resource R{S s;cleanup{}}fn i32 main(){let R r=R{.s=S{}};return 0;}",
+    "rejected": true,
+    "problem": "E1108"
+  },
+  {
+    "name": "option-no-drop",
+    "source": "@abilities(store)resource S{cleanup{}}fn i32 main(){let Option<S> s=.some(S{});return 0;}",
+    "rejected": true,
+    "problem": "E1108"
+  },
+  {
+    "name": "burn-drop",
+    "source": "resource R{cleanup{}}fn i32 main(){let R r=R{};burn r;return 0;}",
+    "rejected": true,
+    "problem": "E1109"
+  },
+  {
+    "name": "burn-nested",
+    "source": "@abilities(store)resource S{cleanup{}}@abilities(store)resource R{S s;cleanup{}}fn i32 main(){let R r=R{.s=S{}};burn r;return 0;}",
+    "rejected": true,
+    "problem": "E1109"
+  },
+  {
+    "name": "burn-twice",
+    "source": "@abilities(store)resource R{cleanup{}}fn i32 main(){let R r=R{};burn r;burn r;return 0;}",
+    "rejected": true,
+    "problem": "E1101"
+  },
+  {
+    "name": "burn-temporary",
+    "source": "@abilities(store)resource R{cleanup{}}fn i32 main(){burn R{};return 0;}",
+    "rejected": true,
+    "problem": "E1109"
+  },
+  {
+    "name": "burn-wrapper",
+    "source": "@abilities(store)resource R{cleanup{}}fn i32 main(){let Option<R> r=.some(R{});burn r;return 0;}",
+    "rejected": true,
+    "problem": "E1109"
+  },
+  {
+    "name": "bad-ability",
+    "source": "@abilities(copy)resource R{cleanup{}}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E1107"
+  },
+  {
+    "name": "duplicate-ability",
+    "source": "@abilities(drop,drop)resource R{cleanup{}}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E1107"
+  },
+  {
+    "name": "key-without-store",
+    "source": "@abilities(key)resource R{cleanup{}}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E1107"
+  }
+]

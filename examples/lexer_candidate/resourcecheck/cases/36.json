@@ -1,0 +1,60 @@
+[
+  {
+    "name": "args-source-order",
+    "source": "fn i32 read(ref i32 p){return *p;}fn i32 value(i32 n){mark(n);return n-65;}fn i32 pair(ref i32 p,i32 n){return *p+n;}fn i32 main(){let i32 n=7;return pair(ref n,value(65));}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "arg-read-before-edit",
+    "source": "fn i32 pair(i32 a,i32 b){return a+b;}fn i32 edit(ref mut i32 p){*p=9;return 1;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(*p,edit(p));}",
+    "trace": "",
+    "value": 8,
+    "trap": 0
+  },
+  {
+    "name": "nested-returned-arg",
+    "source": "fn ref i32 id(ref i32 p){return p;}fn i32 pair(ref i32 p,i32 n){return *p+n;}fn i32 main(){let i32 n=7;return pair(id(ref n),1);}",
+    "trace": "",
+    "value": 8,
+    "trap": 0
+  },
+  {
+    "name": "distinct-arg-owners",
+    "source": "fn i32 pair(ref i32 p,ref mut i32 q){*q=9;return *p+*q;}fn i32 main(){var i32 a=7;var i32 b=1;return pair(ref a,ref mut b);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "arg-shared-then-mutable",
+    "source": "fn i32 pair(ref i32 a,ref mut i32 b){return *a+*b;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(p,p);}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "arg-mutable-then-shared",
+    "source": "fn i32 pair(ref mut i32 a,ref i32 b){return *a+*b;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(p,p);}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "arg-first-then-nested-edit",
+    "source": "fn i32 pair(ref i32 p,i32 n){return *p+n;}fn i32 edit(ref mut i32 p){*p=9;return 1;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(p,edit(p));}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "arg-returned-then-edit",
+    "source": "fn ref i32 id(ref i32 p){return p;}fn i32 pair(ref i32 p,i32 n){return *p+n;}fn i32 edit(ref mut i32 p){*p=9;return 1;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(id(p),edit(p));}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "arg-exclusive-parent-read",
+    "source": "fn i32 pair(ref mut i32 p,i32 n){return *p+n;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;return pair(p,*p);}",
+    "rejected": true,
+    "problem": "E2101"
+  }
+]

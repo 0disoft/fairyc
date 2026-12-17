@@ -1,0 +1,220 @@
+{
+  "unit": 20,
+  "schema": "fairyc.resource-loop-flow/v1",
+  "executionBoundary": "Each reachable normal/break/continue edge preserves post-condition root state after exited scopes are killed. Returns/propagation error paths are terminal; resource MIR/native stays closed until cleanup.",
+  "tests": [
+    {
+      "name": "while-read",
+      "source": "resource R{i32 n;cleanup{}}fn R f(bool b,R r){while(b){let i32 n=r.n;}return r;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "while-local",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b){while(b){let R local=R{};take(local);}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "while-restore",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool b,R input){var R r=input;while(b){take(r);r=R{};}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "continue-restore",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool b,R input){var R r=input;while(b){take(r);r=R{};continue;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "break-restore",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool b,R input){var R r=input;while(b){take(r);r=R{};break;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "dead-stays-dead",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R r){take(r);while(b){continue;}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "dead-revive-consume",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R input){var R r=input;take(r);while(b){r=R{};take(r);}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "return-excludes-edge",
+      "source": "resource R{cleanup{}}fn R f(bool b,R r){while(b){return r;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "nested-local-break",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool a,bool b,R r){while(a){let R local=R{};while(b){break;}take(local);continue;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "for-read",
+      "source": "resource R{i32 n;cleanup{}}fn R f(R r){for(var i32 i=0;i<3;i+=1){let i32 n=r.n;continue;}return r;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "for-local-break",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(R r){for(var i32 i=0;i<3;i+=1){let R local=R{};take(local);break;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "for-restore",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(R input){var R r=input;for(var i32 i=0;i<3;i+=1){take(r);r=R{};continue;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "for-omitted-return",
+      "source": "resource R{cleanup{}}fn R f(R r){for(;;){return r;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "loop-in-capture",
+      "source": "resource R{i32 n;cleanup{}}fn void f(bool b,Option<R> x){switch(x){case .some(r):{while(b){let i32 n=r.n;break;}}case .none:{}};}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "capture-in-loop",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b){while(b){let Option<R> x=.some(R{});switch(x){case .some(r):{take(r);continue;}case .none:{break;}};}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "propagation-local",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn Result<R,i32> make(){return .ok(R{});}fn Result<i32,i32> f(bool b){while(b){let R local=make()?;take(local);continue;}return .ok(0);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "condition-restores",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool b,R input){var R r=input;take(r);while({r=R{};b}){let R next=r;r=next;break;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "condition-restores-reentry",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R f(bool b,R input){var R r=input;take(r);while({r=R{};b}){let R next=r;r=next;continue;}return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "condition-once-break",
+      "source": "resource R{cleanup{}}fn bool inspect(R r){return true;}fn void f(R r){while(inspect(r)){break;}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "condition-once-return",
+      "source": "resource R{cleanup{}}fn bool inspect(R r){return true;}fn void f(R r){while(inspect(r)){return;}}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "while-normal",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R r){while(b){take(r);}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "while-break",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R r){while(b){take(r);break;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "while-continue",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R r){while(b){take(r);continue;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "dead-revived",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,R input){var R r=input;take(r);while(b){r=R{};break;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "nested-inner",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool a,bool b,R r){while(a){while(b){take(r);break;}}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "nearest-outer",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool a,bool b,R r){while(a){while(b){break;}take(r);continue;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "for-normal",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(R r){for(var i32 i=0;i<3;i+=1){take(r);}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "for-break",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(R r){for(var i32 i=0;i<3;i+=1){take(r);break;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "for-continue",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(R r){for(var i32 i=0;i<3;i+=1){take(r);continue;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "for-omitted-break",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(R r){for(;;){take(r);break;}}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "capture-outer-consumed",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void f(bool b,Option<R> x){switch(x){case .some(r):{while(b){take(r);break;}}case .none:{}};}",
+      "expected": "E1105",
+      "rejected": true
+    },
+    {
+      "name": "condition-second-use",
+      "source": "resource R{cleanup{}}fn bool inspect(R r){return true;}fn void f(R r){while(inspect(r)){}}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "condition-continue-use",
+      "source": "resource R{cleanup{}}fn bool inspect(R r){return true;}fn void f(R r){while(inspect(r)){continue;}}",
+      "expected": "E1101",
+      "rejected": true
+    }
+  ]
+}

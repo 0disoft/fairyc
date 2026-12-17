@@ -1,0 +1,208 @@
+{
+  "unit": 16,
+  "schema": "fairyc.resource-factory-hir/v1",
+  "executionBoundary": "Same-module explicit record construction and ordinary factory HIR only; move flow and cleanup follow. All resource MIR/C stays closed. Cross-module ownership visibility follows in module integration.",
+  "tests": [
+    {
+      "name": "empty",
+      "source": "resource R{cleanup{}}fn R make(){return R{};}fn R main(){return make();}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "large",
+      "source": "resource R{i64 n;cleanup{}}fn R from_amount(i64 n){return R{.n=n};}fn R main(){return from_amount(4000000000);}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "written-order",
+      "source": "resource R{i64 x;bool y;cleanup{}}fn bool second(){return true;}fn i64 first(){return 9;}fn R make(){return R{.y=second(),.x=first()};}",
+      "expected": {
+        "x": [
+          1,
+          0
+        ],
+        "y": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "shorthand",
+      "source": "resource R{i64 n;cleanup{}}fn R make(i64 n){return R{.n};}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "inferred-binding",
+      "source": "resource R{i32 n;cleanup{}}fn R make(){return R{.n=7};}fn i32 main(){let r=make();return r.n;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "nested",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn R leaf(){return R{};}fn Box make(){return Box{.child=leaf()};}",
+      "expected": {
+        "child": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "option",
+      "source": "resource R{i32 n;cleanup{}}fn Option<R> make(bool ok){return if(ok){.some(R{.n=7})}else{.none};}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "fallible",
+      "source": "resource R{i64 n;cleanup{}}pub fn Result<R,i32> checked(bool ok){if(!ok){return .err(3);}return .ok(R{.n=4000000000});}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "factory-propagation",
+      "source": "resource R{cleanup{}}fn Result<R,i32> make(){return .ok(R{});}fn Result<R,i32> forward(){let R r=make()?;return .ok(r);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "enum-array-fields",
+      "source": "enum E{One;Two;}resource R{E kind;i32[2] values;cleanup{}}fn R make(){return R{.values=[1,2],.kind=.One};}",
+      "expected": {
+        "kind": [
+          1,
+          0
+        ],
+        "values": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "nested-tag-fields",
+      "source": "resource R{cleanup{}}resource Box{Option<R> child;Result<R,i32> outcome;cleanup{}}fn Box make(){return Box{.child=.some(R{}),.outcome=.ok(R{})};}",
+      "expected": {
+        "child": [
+          0,
+          1
+        ],
+        "outcome": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "public-factory",
+      "source": "pub resource R{cleanup{}}pub fn R create(){return R{};}fn R main(){return create();}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "missing-field",
+      "source": "resource R{i32 n;bool ready;cleanup{}}fn R make(){return R{.n=1};}",
+      "expected": "missing struct fields",
+      "rejected": true
+    },
+    {
+      "name": "unknown-field",
+      "source": "resource R{i32 n;cleanup{}}fn R make(){return R{.n=1,.extra=2};}",
+      "expected": "unknown field",
+      "rejected": true
+    },
+    {
+      "name": "duplicate-field",
+      "source": "resource R{i32 n;cleanup{}}fn R make(){return R{.n=1,.n=2};}",
+      "expected": "duplicate field",
+      "rejected": true
+    },
+    {
+      "name": "wrong-field-type",
+      "source": "resource R{i64 n;cleanup{}}fn R make(){return R{.n=true};}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "wrong-resource-field",
+      "source": "resource A{cleanup{}}resource B{cleanup{}}resource Box{A child;cleanup{}}fn Box make(){return Box{.child=B{}};}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "wrong-factory-result",
+      "source": "resource A{cleanup{}}resource B{cleanup{}}fn A make(){return B{};}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "wrong-factory-argument",
+      "source": "resource R{cleanup{}}fn R make(i32 n){return R{};}fn R main(){return make(true);}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "wrong-factory-arity",
+      "source": "resource R{cleanup{}}fn R make(i32 n){return R{};}fn R main(){return make();}",
+      "expected": "call argument count mismatch",
+      "rejected": true
+    },
+    {
+      "name": "not-constructor-call",
+      "source": "resource R{cleanup{}}fn R main(){return R();}",
+      "expected": "expression is not callable",
+      "rejected": true
+    },
+    {
+      "name": "wrong-error-payload",
+      "source": "resource R{cleanup{}}fn Result<R,i32> make(){return .err(true);}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "nonempty-cleanup",
+      "source": "resource R{cleanup{assert(true);}}fn R make(){return R{};}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "resource-array",
+      "source": "resource R{cleanup{}}fn i32 main(){let a=[R{}];return 0;}",
+      "expected": "type mismatch",
+      "rejected": true
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+[
+  {
+    "name": "must-use-discard-once",
+    "source": "@must_use fn i32 token(){mark(65);return 7;}fn i32 main(){discard token();return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-bound",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){let i32 n=token();return n;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-operator",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){token()+1;return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-condition",
+    "source": "@must_use fn bool test(){return true;}fn i32 main(){return if(test()){7}else{0};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-argument",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 id(i32 n){return n;}fn i32 main(){return id(token());}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-cast",
+    "source": "@must_use fn u8 token(){return 7;}fn i32 main(){return token() as i32;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-aggregate",
+    "source": "struct P{i32 n;}@must_use fn i32 token(){return 7;}fn i32 main(){let P p=P{.n=token()};return p.n;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-option",
+    "source": "@must_use fn Option<i32> token(){return .some(7);}fn i32 main(){return switch(token()){case .some(n):{n}case .none:{0}};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-generic-effects",
+    "source": "@must_use @effects(clock)fn T id<T>(T n){return n;}@effects(clock)fn i32 main(){return id<i32>(7);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "must-use-ignored",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){token();return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "must-use-group",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){((token()));return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "must-use-block",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){{token()};return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "must-use-if-tail",
+    "source": "@must_use fn i32 token(){return 7;}fn i32 main(){if(true){token()}else{0};return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "must-use-switch-tail",
+    "source": "enum E{A;B;}@must_use fn i32 token(){return 7;}fn i32 main(){let E e=.A;switch(e){case .A:{token()}case .B:{0}};return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "must-use-resource",
+    "source": "resource R{cleanup{}}@must_use fn R token(){return R{};}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-borrow",
+    "source": "@must_use fn ref u8[] token(){return b\"x\";}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-result",
+    "source": "@must_use fn Result<i32,i32> token(){return .ok(7);}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-void",
+    "source": "@must_use fn void token(){}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-arguments",
+    "source": "@must_use(1)fn i32 token(){return 7;}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-duplicate",
+    "source": "@must_use @must_use fn i32 token(){return 7;}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  },
+  {
+    "name": "must-use-wrong-target",
+    "source": "@must_use resource R{cleanup{}}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E4201"
+  }
+]

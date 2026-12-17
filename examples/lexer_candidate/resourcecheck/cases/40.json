@@ -1,0 +1,202 @@
+[
+  {
+    "name": "zero-iteration-borrow-return",
+    "source": "fn ref i32 f(ref i32 p,bool go){while(go){return p;}return p;}fn i32 main(){let i32 n=7;return *f(ref n,false);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "mutable-join-call-return",
+    "source": "fn ref mut i32 pick(ref mut i32 p,bool yes){return if(yes){ref mut *p}else{ref mut *p};}fn i32 f(bool yes){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 q=pick(p,yes);*q=9;*p=11;return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 22,
+    "trap": 0
+  },
+  {
+    "name": "mutable-if-join",
+    "source": "fn i32 f(bool yes){var i32 n=7;let ref mut i32 p=if(yes){ref mut n}else{ref mut n};*p=9;return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 18,
+    "trap": 0
+  },
+  {
+    "name": "mutable-child-if-join",
+    "source": "fn i32 f(bool yes){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 q=if(yes){ref mut *p}else{ref mut *p};*q=9;*p=11;return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 22,
+    "trap": 0
+  },
+  {
+    "name": "mutable-switch-join",
+    "source": "enum E{A;B;C;}fn i32 f(E e){var i32 n=7;let ref mut i32 p=switch(e){case .A:{ref mut n}case .B:{ref mut n}case .C:{ref mut n}};*p=9;return n;}fn i32 main(){return f(.A)+f(.B)+f(.C);}",
+    "trace": "",
+    "value": 27,
+    "trap": 0
+  },
+  {
+    "name": "mutable-nested-join",
+    "source": "fn i32 f(bool a,bool b){var i32 n=7;let ref mut i32 p=if(a){if(b){ref mut n}else{ref mut n}}else{ref mut n};*p=9;return n;}fn i32 main(){return f(true,true)+f(true,false)+f(false,true);}",
+    "trace": "",
+    "value": 27,
+    "trap": 0
+  },
+  {
+    "name": "mutable-loop-join",
+    "source": "fn i32 main(){var i32 n=0;while(n<3){let ref mut i32 p=if(n==0){ref mut n}else{ref mut n};*p=*p+1;}return n;}",
+    "trace": "",
+    "value": 3,
+    "trap": 0
+  },
+  {
+    "name": "mutable-option-join",
+    "source": "fn i32 f(bool yes){var i32 n=7;let Option<ref mut i32> p=if(yes){.some(ref mut n)}else{.none};switch(p){case .some(p):{*p=9;}case .none:{}};n=n+1;return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 18,
+    "trap": 0
+  },
+  {
+    "name": "loop-child-break-resume",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;while(*child==7){*p=9;break;}return n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "branch-shared-loan",
+    "source": "fn i32 f(bool yes){var i32 n=7;let ref i32 p=ref n;if(yes){n=9;}else{return *p;};return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "branch-exclusive-loan",
+    "source": "fn i32 f(bool yes){var i32 n=7;let ref mut i32 p=ref mut n;if(yes){n=9;}else{return *p;};return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "switch-loan",
+    "source": "enum E{A;B;}fn i32 f(E e){var i32 n=7;let ref i32 p=ref n;return switch(e){case .A:{n=9;n}case .B:{*p}};}fn i32 main(){return f(.A)+f(.B);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "early-return-release",
+    "source": "fn i32 f(bool yes){var i32 n=7;let ref i32 p=ref n;if(yes){return *p;};n=9;return n;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "loop-fresh-loans",
+    "source": "fn i32 main(){var i32 n=0;while(n<3){let ref mut i32 p=ref mut n;*p=*p+1;}return n;}",
+    "trace": "",
+    "value": 3,
+    "trap": 0
+  },
+  {
+    "name": "loop-break-no-backedge",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;while(*p==7){n=9;break;}return n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "loop-last-use-release",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;var i32 i=0;while(i<2){assert(*p==7);i+=1;continue;}n=9;return n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "branch-resource-move",
+    "source": "resource R{i32 n;cleanup{mark(65);}}fn void take(R r){}fn i32 f(bool yes){let R r=R{.n=7};let ref i32 p=ref r.n;if(yes){take(r);return 9;}else{return *p;};return 0;}fn i32 main(){return f(true)+f(false);}",
+    "trace": "AA",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "unreachable-last-use",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;n=9;return n;discard *p;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "for-break-no-backedge",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;for(;*p==7;){n=9;break;}return n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "unreachable-origin",
+    "source": "fn ref i32 id(ref i32 p){return p;let i32 n=7;return ref n;}fn i32 main(){let i32 n=7;return *id(ref n);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "for-backedge-post-owner-write",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;for(;*p==7;n=9){}return n;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mutable-join-holds-owner",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=if(true){ref mut n}else{ref mut n};n=9;return *p;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mutable-join-holds-parent",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 q=if(true){ref mut *p}else{ref mut *p};*p=9;return *q;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mutable-switch-holds-parent",
+    "source": "enum E{A;B;C;}fn i32 main(){let E e=.A;var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 q=switch(e){case .A:{ref mut *p}case .B:{ref mut *p}case .C:{ref mut *p}};*p=9;return *q;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "branch-loan-after-join",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;if(true){n=9;}else{};return *p;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "continue-dead-break",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;while(*p==7){n=9;continue;break;}return n;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "branch-continue-dead-break",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;while(*p==7){n=9;if(true){continue;}else{break;};break;}return n;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "loop-reentrant-owner-write",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;while(*p==7){n=9;continue;}return n;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "loop-child-parent-write",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref mut i32 child=ref mut *p;while(*child==7){*p=9;return *child;}return n;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mixed-input-return",
+    "source": "fn ref i32 f(ref i32 a,ref i32 b,bool yes){return if(yes){a}else{b};}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E2103"
+  }
+]

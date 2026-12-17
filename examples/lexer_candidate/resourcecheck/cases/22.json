@@ -1,0 +1,76 @@
+[
+  {
+    "name": "lifo",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){{let R a=R{.n=65};let R b=R{.n=66};};return 0;}",
+    "trace": "BA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "nested",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){{let R a=R{.n=65};{let R b=R{.n=66};let R c=R{.n=67};};};return 0;}",
+    "trace": "CBA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "move-binding",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){{let R a=R{.n=65};let R b=a;};return 0;}",
+    "trace": "A",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "call-transfer",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn void take(R r){mark(88);}fn i32 main(){{let R a=R{.n=65};take(a);};return 0;}",
+    "trace": "XA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "receiver-store",
+    "source": "resource R{i32 n;cleanup{this.n+=1;mark(this.n);}}fn i32 main(){{let R a=R{.n=65};};return 0;}",
+    "trace": "B",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "empty",
+    "source": "resource R{cleanup{}}fn void take(R r){}fn i32 main(){{let R a=R{};let R b=a;take(b);};return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "shadow",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){{let R r=R{.n=65};{let R r=R{.n=66};};};return 0;}",
+    "trace": "BA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "wide-field",
+    "source": "resource R{i64 n;cleanup{assert(this.n==4000000000);mark(65);}}fn i32 main(){{let R r=R{.n=4000000000};assert(r.n==4000000000);};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "break-live",
+    "source": "resource R{cleanup{}}fn i32 main(){while(true){let R r=R{};break;}return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "overwrite-live",
+    "source": "resource R{cleanup{}}fn i32 main(){{var R r=R{};r=R{};};return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "nested-field",
+    "source": "resource S{cleanup{}}resource R{S s;cleanup{}}fn i32 main(){{let R r=R{.s=S{}};};return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

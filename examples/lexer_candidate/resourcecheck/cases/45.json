@@ -1,0 +1,28 @@
+[
+  {
+    "name": "dedup-keeps-calls",
+    "source": "fn T id<T>(T n){mark(65);return n;}fn i32 main(){return id<i32>(3)+id<i32>(4);}",
+    "trace": "AA",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "two-definitions",
+    "source": "fn T a<T>(T n){return n;}fn T b<T>(T n){return n+1;}fn i32 main(){return a<i32>(3)+b<i32>(3);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "depth-limit",
+    "source": "fn T f0<T>(T n){return f1<T>(n);}fn T f1<T>(T n){return f2<T>(n);}fn T f2<T>(T n){return f3<T>(n);}fn T f3<T>(T n){return f4<T>(n);}fn T f4<T>(T n){return f5<T>(n);}fn T f5<T>(T n){return f6<T>(n);}fn T f6<T>(T n){return f7<T>(n);}fn T f7<T>(T n){return f8<T>(n);}fn T f8<T>(T n){return f9<T>(n);}fn T f9<T>(T n){return f10<T>(n);}fn T f10<T>(T n){return f11<T>(n);}fn T f11<T>(T n){return f12<T>(n);}fn T f12<T>(T n){return f13<T>(n);}fn T f13<T>(T n){return f14<T>(n);}fn T f14<T>(T n){return f15<T>(n);}fn T f15<T>(T n){return f16<T>(n);}fn T f16<T>(T n){return f17<T>(n);}fn T f17<T>(T n){return f18<T>(n);}fn T f18<T>(T n){return f19<T>(n);}fn T f19<T>(T n){return f20<T>(n);}fn T f20<T>(T n){return f21<T>(n);}fn T f21<T>(T n){return f22<T>(n);}fn T f22<T>(T n){return f23<T>(n);}fn T f23<T>(T n){return f24<T>(n);}fn T f24<T>(T n){return f25<T>(n);}fn T f25<T>(T n){return f26<T>(n);}fn T f26<T>(T n){return f27<T>(n);}fn T f27<T>(T n){return f28<T>(n);}fn T f28<T>(T n){return f29<T>(n);}fn T f29<T>(T n){return f30<T>(n);}fn T f30<T>(T n){return f31<T>(n);}fn T f31<T>(T n){return f32<T>(n);}fn T f32<T>(T n){return f33<T>(n);}fn T f33<T>(T n){return n;}fn i32 main(){return f0<i32>(7);}",
+    "rejected": true,
+    "problem": "E4503"
+  },
+  {
+    "name": "per-declaration-limit",
+    "source": "fn i32 many<A,B,C,D,E>(A a){return 7;}fn i32 main(){discard many<i32,i32,i32,i32,i32>(7);discard many<bool,i32,i32,i32,i32> (true);discard many<i32,bool,i32,i32,i32>(7);discard many<bool,bool,i32,i32,i32> (true);discard many<i32,i32,bool,i32,i32>(7);discard many<bool,i32,bool,i32,i32> (true);discard many<i32,bool,bool,i32,i32>(7);discard many<bool,bool,bool,i32,i32> (true);discard many<i32,i32,i32,bool,i32>(7);discard many<bool,i32,i32,bool,i32> (true);discard many<i32,bool,i32,bool,i32>(7);discard many<bool,bool,i32,bool,i32> (true);discard many<i32,i32,bool,bool,i32>(7);discard many<bool,i32,bool,bool,i32> (true);discard many<i32,bool,bool,bool,i32>(7);discard many<bool,bool,bool,bool,i32> (true);discard many<i32,i32,i32,i32,bool>(7);return 0;}",
+    "rejected": true,
+    "problem": "E4503"
+  }
+]

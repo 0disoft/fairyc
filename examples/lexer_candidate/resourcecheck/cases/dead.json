@@ -1,0 +1,120 @@
+{
+  "unit": 18,
+  "schema": "fairyc.resource-dead-flow/v1",
+  "executionBoundary": "Root use-after-move rejection with exact transfer provenance; branch join and loop-edge equality gates are units 19/20. Resource MIR/native remains closed until cleanup.",
+  "tests": [
+    {
+      "name": "move-once",
+      "source": "resource R{cleanup{}}fn R relay(R r){let R next=r;return next;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "replace-dead",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R main(){var R r=R{};take(r);r=R{};return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "self-reinstall",
+      "source": "resource R{cleanup{}}fn R main(){var R r=R{};r=r;return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "copy-field-repeated",
+      "source": "resource R{i32 n;cleanup{}}fn i32 read(R r){let i32 n=r.n;return n+r.n;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "distinct-donors",
+      "source": "resource R{cleanup{}}fn void take(R a,R b){}fn void main(){let R a=R{};let R b=R{};take(a,b);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "shadow",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R main(){let R r=R{};{let R r=R{};take(r);};return r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "unreachable",
+      "source": "resource R{cleanup{}}fn R relay(R r){return r;r;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "propagate-once",
+      "source": "resource R{cleanup{}}fn Result<R,i32> relay(Result<R,i32> x){let R r=x?;return .ok(r);}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "captured-once",
+      "source": "resource R{cleanup{}}fn Option<R> relay(Option<R> x){return switch(x){case .some(r):{.some(r)}case .none:{.none}};}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "second-argument",
+      "source": "resource R{cleanup{}}fn void take(R a,R b){}fn void main(){let R r=R{};take(r,r);}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "second-binding",
+      "source": "resource R{cleanup{}}fn void main(){let R r=R{};let R next=r;let R again=r;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "second-return",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn R main(){let R r=R{};take(r);return r;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "field-after-move",
+      "source": "resource R{i32 n;cleanup{}}fn void take(R r){}fn i32 main(){let R r=R{.n=7};take(r);return r.n;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "rhs-after-move",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn void main(){var R r=R{};take(r);r=r;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "record-after-move",
+      "source": "resource R{cleanup{}}resource Box{R child;cleanup{}}fn Box bad(R r){let R next=r;return Box{.child=r};}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "is-ok-after-move",
+      "source": "resource R{cleanup{}}fn bool bad(Result<R,i32> x){let bool ok=x.is_ok;return x.is_ok;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "propagated-owner",
+      "source": "resource R{cleanup{}}fn Result<R,i32> bad(Result<R,i32> x){let R r=x?;return x;}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "moved-capture",
+      "source": "resource R{cleanup{}}fn void take(R r){}fn Option<R> bad(Option<R> x){return switch(x){case .some(r):{take(r);.some(r)}case .none:{.none}};}",
+      "expected": "E1101",
+      "rejected": true
+    }
+  ]
+}

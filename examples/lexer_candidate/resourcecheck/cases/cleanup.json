@@ -1,0 +1,109 @@
+{
+  "unit": 21,
+  "schema": "fairyc.resource-cleanup-check/v1",
+  "executionBoundary": "Cleanup source type/ownership checks are active. Nonempty cleanup HIR/MIR/C fails closed until unit 22 owns private glue.",
+  "tests": [
+    {
+      "name": "read-write",
+      "source": "resource R{i32 n;cleanup{let i32 x=this.n;this.n=x+1;}}fn i32 main(){return 0;}",
+      "expected": null,
+      "rejected": false
+    },
+    {
+      "name": "nested-shadow",
+      "source": "struct P{i32 n;}resource R{P p;cleanup{{let i32 this=4;let i32 x=this;};let i32 y=this.p.n;}}",
+      "expected": null,
+      "rejected": false
+    },
+    {
+      "name": "nested-write",
+      "source": "struct P{i32 n;}resource R{P p;cleanup{this.p.n=3;}}",
+      "expected": "assignment target is immutable",
+      "rejected": true
+    },
+    {
+      "name": "loop-return",
+      "source": "resource R{i32 n;cleanup{var i32 i=0;while(i<2){this.n+=1;i+=1;}return;}}",
+      "expected": null,
+      "rejected": false
+    },
+    {
+      "name": "local-transfer",
+      "source": "resource S{cleanup{}}resource R{cleanup{let S s=S{};take(s);}}fn void take(S s){}",
+      "expected": null,
+      "rejected": false
+    },
+    {
+      "name": "move-call",
+      "source": "resource R{cleanup{take(this);}}fn void take(R r){}",
+      "expected": "E1102",
+      "rejected": true
+    },
+    {
+      "name": "move-binding",
+      "source": "resource R{cleanup{let R other=this;}}",
+      "expected": "E1102",
+      "rejected": true
+    },
+    {
+      "name": "overwrite-receiver",
+      "source": "resource R{cleanup{this=R{};}}",
+      "expected": "E1102",
+      "rejected": true
+    },
+    {
+      "name": "partial-move",
+      "source": "resource S{cleanup{}}resource R{S s;cleanup{take(this.s);}}fn void take(S s){}",
+      "expected": "E1103",
+      "rejected": true
+    },
+    {
+      "name": "wrong-field-type",
+      "source": "resource R{i32 n;cleanup{this.n=true;}}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "return-value",
+      "source": "resource R{cleanup{return 1;}}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "tail-value",
+      "source": "resource R{cleanup{1}}",
+      "expected": "expected ;",
+      "rejected": true
+    },
+    {
+      "name": "fallible-cleanup",
+      "source": "resource R{cleanup{let i32 x=f()?;}}fn Result<i32,bool> f(){return .ok(1);}",
+      "expected": "? requires enclosing Result",
+      "rejected": true
+    },
+    {
+      "name": "local-reuse",
+      "source": "resource S{cleanup{}}resource R{cleanup{let S s=S{};take(s);take(s);}}fn void take(S s){}",
+      "expected": "E1101",
+      "rejected": true
+    },
+    {
+      "name": "local-result",
+      "source": "resource R{cleanup{let Result<i32,bool> x=f();}}fn Result<i32,bool> f(){return .ok(1);}",
+      "expected": "Result value must be handled",
+      "rejected": true
+    },
+    {
+      "name": "out-of-scope",
+      "source": "resource R{i32 n;cleanup{let i32 x=this.n;}}fn void f(){let i32 n=this.n;}",
+      "expected": "unresolved",
+      "rejected": true
+    },
+    {
+      "name": "unknown-field",
+      "source": "resource R{cleanup{let i32 n=this.missing;}}",
+      "expected": "unknown field",
+      "rejected": true
+    }
+  ]
+}

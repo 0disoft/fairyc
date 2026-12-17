@@ -1,0 +1,274 @@
+{
+  "unit": 15,
+  "schema": "fairyc.resource-type-hir/v1",
+  "executionBoundary": "Resource MIR/C stays closed until the subsequent move/cleanup units; API native tests execute compiler logic, not source resource programs.",
+  "tests": [
+    {
+      "name": "empty",
+      "source": "resource Empty{cleanup{}}fn i32 main(){return 7;}",
+      "expected": {},
+      "rejected": false
+    },
+    {
+      "name": "scalar",
+      "source": "resource R{i64 amount;bool ready;cleanup{}}fn R forward(R r){return r;}fn i32 main(){return 7;}",
+      "expected": {
+        "amount": [
+          1,
+          0
+        ],
+        "ready": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "distinct",
+      "source": "resource A{i32 first;cleanup{}}resource B{i32 second;cleanup{}}fn A left(A a){return a;}fn B right(B b){return b;}fn i32 main(){return 7;}",
+      "expected": {
+        "first": [
+          1,
+          0
+        ],
+        "second": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "nested",
+      "source": "resource R{i64 amount;cleanup{}}resource Box{R owned;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "amount": [
+          1,
+          0
+        ],
+        "owned": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "option-field",
+      "source": "resource R{cleanup{}}resource Box{Option<R> owned;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "owned": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "result-fields",
+      "source": "resource R{cleanup{}}resource Box{Result<R,i32> success;Result<i32,R> failure;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "success": [
+          0,
+          1
+        ],
+        "failure": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "copy-field",
+      "source": "struct Pair{i64 value;}resource Box{Pair plain;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "value": [
+          1,
+          0
+        ],
+        "plain": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "array-field",
+      "source": "resource R{i32[2] values;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "values": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "enum-field",
+      "source": "enum E{One;Two;}resource R{E kind;cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "kind": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "field-read",
+      "source": "resource R{i64 amount;cleanup{}}fn i64 inspect(R r){return r.amount;}fn i32 main(){return 7;}",
+      "expected": {
+        "amount": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "forward-declaration",
+      "source": "resource Outer{Inner owned;cleanup{}}resource Inner{cleanup{}}fn i32 main(){return 7;}",
+      "expected": {
+        "owned": [
+          0,
+          1
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "construction",
+      "source": "resource R{i32 n;cleanup{}}fn i32 main(){let R r=R{.n=1};return 0;}",
+      "expected": {
+        "n": [
+          1,
+          0
+        ]
+      },
+      "rejected": false
+    },
+    {
+      "name": "missing-cleanup",
+      "source": "resource Empty{}fn i32 main(){return 7;}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "wrong-resource-return",
+      "source": "resource A{i32 n;cleanup{}}resource B{i32 n;cleanup{}}fn A wrong(B x){return x;}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "wrong-resource-argument",
+      "source": "resource A{cleanup{}}resource B{cleanup{}}fn void take(A x){}fn void wrong(B x){take(x);}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "resource-struct-identity",
+      "source": "struct S{i32 n;}resource R{i32 n;cleanup{}}fn S wrong(R x){return x;}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "inert-direct",
+      "source": "resource R{cleanup{}}struct Bad{R owned;}fn i32 main(){return 0;}",
+      "expected": "resource-bearing inert struct",
+      "rejected": true
+    },
+    {
+      "name": "inert-option",
+      "source": "resource R{cleanup{}}struct Bad{Option<R> owned;}fn i32 main(){return 0;}",
+      "expected": "resource-bearing inert struct",
+      "rejected": true
+    },
+    {
+      "name": "inert-result",
+      "source": "resource R{cleanup{}}struct Bad{Result<i32,R> owned;}fn i32 main(){return 0;}",
+      "expected": "resource-bearing inert struct",
+      "rejected": true
+    },
+    {
+      "name": "duplicate-field",
+      "source": "resource R{i32 n;i64 n;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "duplicate field",
+      "rejected": true
+    },
+    {
+      "name": "missing-field-type",
+      "source": "resource R{Unknown n;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "invalid nominal type",
+      "rejected": true
+    },
+    {
+      "name": "safe-borrow-field",
+      "source": "resource R{ref u8[] bytes;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "invalid nominal type",
+      "rejected": true
+    },
+    {
+      "name": "direct-cycle",
+      "source": "resource R{R next;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "rejected": true
+    },
+    {
+      "name": "tagged-cycle",
+      "source": "resource R{Option<R> next;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "rejected": true
+    },
+    {
+      "name": "mutual-cycle",
+      "source": "resource A{B next;cleanup{}}resource B{A next;cleanup{}}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "rejected": true
+    },
+    {
+      "name": "resource-array",
+      "source": "resource R{cleanup{}}fn i32 main(){let R[1] a=[0];return 0;}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "tagged-resource-array",
+      "source": "resource R{cleanup{}}fn i32 main(){let Option<R>[1] a=[.none];return 0;}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "inferred-resource-array",
+      "source": "resource R{cleanup{}}fn i32 wrong(R r){let a=[r];return 0;}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "inferred-tagged-resource-array",
+      "source": "resource R{cleanup{}}fn i32 wrong(Option<R> r){let a=[r];return 0;}",
+      "expected": "type mismatch",
+      "rejected": true
+    },
+    {
+      "name": "nonempty-cleanup",
+      "source": "resource R{cleanup{assert(true);}}fn i32 main(){return 0;}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "abilities-later",
+      "source": "@abilities(drop)resource R{cleanup{}}fn i32 main(){return 0;}",
+      "expected": "unsupported",
+      "rejected": true
+    },
+    {
+      "name": "unknown-field",
+      "source": "resource R{i32 n;cleanup{}}fn i32 wrong(R x){return x.other;}",
+      "expected": "unknown field",
+      "rejected": true
+    }
+  ]
+}

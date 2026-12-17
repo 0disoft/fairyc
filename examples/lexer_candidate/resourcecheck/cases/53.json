@@ -1,0 +1,110 @@
+[
+  {
+    "name": "declared-call",
+    "source": "@effects(console)fn i32 f(){mark(65);return 7;}@effects(console)fn i32 main(){return f();}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "canonical-union",
+    "source": "@effects(console,filesystem)fn i32 f(){return 7;}@effects(filesystem,console,random)fn i32 main(){return f();}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "wrapper-forward",
+    "source": "@effects(clock)fn i32 wrap(){return f();}@effects(clock)fn i32 f(){return 7;}@effects(clock)fn i32 main(){return wrap();}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "pure-recursion",
+    "source": "@effects(random)fn i32 count(i32 n){return if(n==0){7}else{count(n-1)};}@effects(random)fn i32 main(){return count(3);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "generic-authority",
+    "source": "@effects(clock)fn T id<T>(T n){return n;}@effects(clock)fn i32 main(){return id<i32>(7);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "onchain-set",
+    "source": "@effects(storage_write,storage_read,external_call,emit,block_context)fn i32 f(){return 7;}@effects(block_context,emit,external_call,storage_read,storage_write)fn i32 main(){return f();}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "missing-call",
+    "source": "@effects(console)fn i32 f(){return 7;}fn i32 main(){return f();}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "missing-wrapper",
+    "source": "@effects(clock)fn i32 f(){return 7;}fn i32 wrapper(){return f();}fn i32 main(){return wrapper();}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "unexecuted-call",
+    "source": "@effects(console)fn bool f(){return true;}fn i32 main(){discard false&&f();return 0;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "write-not-read",
+    "source": "@effects(storage_read)fn i32 f(){return 7;}@effects(storage_write)fn i32 main(){return f();}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "empty-effects",
+    "source": "@effects()fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "duplicate-argument",
+    "source": "@effects(console,console)fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "duplicate-attribute",
+    "source": "@effects(console)@effects(clock)fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "unknown-effect",
+    "source": "@effects(allocate)fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "literal-effect",
+    "source": "@effects(1)fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "qualified-effect",
+    "source": "@effects(std::console)fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "unused-template-effects",
+    "source": "@effects(unknown)fn T id<T>(T n){return n;}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E7101"
+  }
+]

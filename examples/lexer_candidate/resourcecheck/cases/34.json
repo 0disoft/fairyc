@@ -1,0 +1,48 @@
+[
+  {
+    "name": "shared-call-from-mut",
+    "source": "fn i32 read(ref i32 p){return *p;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let i32 value=read(p);*p=9;return value+n;}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "shared-child-resumes",
+    "source": "fn ref i32 share(ref i32 p){return p;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref i32 child=share(p);let ref i32 alias=child;let i32 value=*alias;*p=9;return value+n;}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "shared-field-through-mut",
+    "source": "struct S{i32 n;}fn i32 main(){var S s=S{.n=7};let ref mut S p=ref mut s;let ref i32 child=ref p.n;let i32 value=p.n+*child;p.n=9;return value+s.n;}",
+    "trace": "",
+    "value": 23,
+    "trap": 0
+  },
+  {
+    "name": "owner-after-last-use",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;let i32 value=*p;n=9;return value+n;}",
+    "trace": "",
+    "value": 16,
+    "trap": 0
+  },
+  {
+    "name": "shared-return-parent-write",
+    "source": "fn ref i32 share(ref i32 p){return p;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref i32 child=share(p);*p=9;return *child;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "shared-return-parent-call",
+    "source": "fn ref i32 share(ref i32 p){return p;}fn void edit(ref mut i32 p){*p=9;}fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref i32 child=share(p);edit(p);return *child;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "shared-implicit-binding",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;let ref i32 child=p;return *child;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

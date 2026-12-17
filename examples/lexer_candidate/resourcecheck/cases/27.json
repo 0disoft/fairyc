@@ -1,0 +1,98 @@
+[
+  {
+    "name": "wildcard-scope-order",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let Option<R> x=.some(R{.n=65});discard switch(x){case .some(_):{let R b=R{.n=66};mark(88);}case .none:{mark(89);}};return 0;}",
+    "trace": "XBA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "wildcard-continue",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){var i32 n=0;while(n<2){let Option<R> x=.some(R{.n=65});n+=1;discard switch(x){case .some(_):{let R b=R{.n=66};continue;}case .none:{break;}};}return 0;}",
+    "trace": "BABA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "option-some-move",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let Option<R> x=.some(R{.n=65});let Option<R> y=x;return switch(y){case .some(r):{r.n}case .none:{0}};}",
+    "trace": "A",
+    "value": 65,
+    "trap": 0
+  },
+  {
+    "name": "option-none",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let Option<R> x=.none;return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "option-wildcard",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let Option<R> x=.some(R{.n=65});discard switch(x){case .some(_):{mark(88);}case .none:{mark(89);}};return 0;}",
+    "trace": "XA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "option-nested",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let Option<Option<R>> x=.some(.some(R{.n=65}));return 0;}",
+    "trace": "A",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "resource-tag-field",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{Option<S> s;cleanup{mark(82);}}fn i32 main(){let R r=R{.s=.some(S{.n=65})};return 0;}",
+    "trace": "RA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "result-ok",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<R,bool> make(){return .ok(R{.n=65});}fn i32 main(){return switch(make()){case .ok(r):{r.n}case .err(_):{0}};}",
+    "trace": "A",
+    "value": 65,
+    "trap": 0
+  },
+  {
+    "name": "result-err-resource",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<i32,R> make(){return .err(R{.n=69});}fn Result<i32,R> f(){let R a=R{.n=65};let i32 n=make()?;return .ok(n);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(e):{e.n}};}",
+    "trace": "AE",
+    "value": 69,
+    "trap": 0
+  },
+  {
+    "name": "replace-question-ok",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<R,bool> make(){mark(88);return .ok(R{.n=66});}fn Result<i32,bool> f(){var R old=R{.n=65};old=make()?;return .ok(old.n);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XAB",
+    "value": 66,
+    "trap": 0
+  },
+  {
+    "name": "replace-question-err",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<R,bool> make(){mark(88);return .err(true);}fn Result<i32,bool> f(){var R old=R{.n=65};old=make()?;return .ok(old.n);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XA",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "tagged-if-return",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Option<R> f(bool yes){return if(yes){.some(R{.n=65})}else{.none};}fn i32 main(){let Option<R> a=f(true);let Option<R> b=f(false);return 0;}",
+    "trace": "A",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "partial-field-move",
+    "source": "resource S{cleanup{}}resource R{S s;cleanup{}}fn void take(S s){}fn i32 main(){let R r=R{.s=S{}};take(r.s);return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "tag-use-after-move",
+    "source": "resource R{cleanup{}}fn void take(Option<R> r){}fn i32 main(){let Option<R> r=.some(R{});take(r);take(r);return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

@@ -1,0 +1,80 @@
+[
+  {
+    "name": "u8-widenings",
+    "source": "fn i32 main(){let u8 n=255;assert(n as i32==255 && n as i64==255 && n as u32==255 && n as usize==255);return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "i32-negative",
+    "source": "fn i32 main(){let i32 n=-2147483648;let i64 wide=n as i64;assert(wide==-2147483648);return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "u32-maximum",
+    "source": "fn i32 main(){let u32 n=4294967295;assert(n as i64==4294967295 && n as usize==4294967295);return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "operand-once",
+    "source": "fn u8 next(){mark(65);return 7;}fn i32 main(){return next() as i32;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "generic-cast",
+    "source": "fn i64 wide<T>(T n){return n as i64;}fn i32 main(){assert(wide<i32>(-7)==-7 && wide<u32>(4294967295)==4294967295);return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "widen-then-overflow",
+    "source": "fn i32 main(){let u8 n=1;return (n as i32)+2147483647;}",
+    "trace": "",
+    "value": 0,
+    "trap": 1
+  },
+  {
+    "name": "narrowing",
+    "source": "fn i32 main(){let i64 n=7;discard n as i32;return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "sign-change",
+    "source": "fn i32 main(){let i32 n=7;discard n as u32;return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "bool-cast",
+    "source": "fn i32 main(){discard true as i32;return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "same-type-cast",
+    "source": "fn i32 main(){let i32 n=7;discard n as i32;return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "pointer-without-unsafe",
+    "source": "fn i32 main(){let u8[2] a=[1,2];let ref u8[] b=ref a;discard b as ptr u8;return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "enum-cast",
+    "source": "enum E{A;}fn i32 main(){let E e=.A;discard e as i32;return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

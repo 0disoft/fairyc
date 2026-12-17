@@ -1,0 +1,74 @@
+[
+  {
+    "name": "mut-scalar-store",
+    "source": "fn void edit(ref mut i64 p){*p=*p+1;}fn i32 main(){var i64 n=4000000000;edit(ref mut n);assert(n==4000000001);return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "mut-field",
+    "source": "struct S{i32 n;i32 other;}fn void edit(ref mut i32 p){*p=9;}fn i32 main(){var S s=S{.n=7,.other=3};edit(ref mut s.n);return s.n+s.other;}",
+    "trace": "",
+    "value": 12,
+    "trap": 0
+  },
+  {
+    "name": "mut-nested",
+    "source": "struct S{i32 n;}struct T{S s;}fn void edit(ref mut i32 p){*p=9;}fn i32 main(){var T t=T{.s=S{.n=7}};edit(ref mut t.s.n);return t.s.n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "mut-index",
+    "source": "fn void edit(ref mut i32 p){*p=9;}fn i32 main(){var i32[2] a=[1,2];edit(ref mut a[1]);return a[0]+a[1];}",
+    "trace": "",
+    "value": 10,
+    "trap": 0
+  },
+  {
+    "name": "mut-reference-field",
+    "source": "struct S{i32 n;}fn void edit(ref mut S s){s.n+=2;}fn i32 main(){var S s=S{.n=7};edit(ref mut s);return s.n;}",
+    "trace": "",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "mut-resource-reference-field",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn void edit(ref mut R p){p.n+=1;}fn i32 main(){var R r=R{.n=65};edit(ref mut r);return r.n;}",
+    "trace": "B",
+    "value": 66,
+    "trap": 0
+  },
+  {
+    "name": "mut-shared-write",
+    "source": "fn i32 main(){let i32 n=7;let ref i32 p=ref n;*p=9;return *p;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "mut-field-immutable",
+    "source": "struct S{i32 n;}fn i32 main(){let S s=S{.n=7};let ref mut i32 p=ref mut s.n;return *p;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "mut-field-siblings",
+    "source": "struct S{i32 a;i32 b;}fn i32 main(){var S s=S{.a=1,.b=2};let ref mut i32 a=ref mut s.a;let ref mut i32 b=ref mut s.b;return *a+*b;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "mut-resource-field-address",
+    "source": "resource R{i32 n;cleanup{}}fn i32 main(){var R r=R{.n=7};let ref mut i32 p=ref mut r.n;return *p;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "mut-deref-compound",
+    "source": "fn i32 main(){var i32 n=7;let ref mut i32 p=ref mut n;*p+=1;return *p;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

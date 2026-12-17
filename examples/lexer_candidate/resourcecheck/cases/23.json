@@ -1,0 +1,90 @@
+[
+  {
+    "name": "return-root",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let R r=R{.n=65};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "return-nested",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let R a=R{.n=65};{let R b=R{.n=66};return 9;};return 0;}",
+    "trace": "BA",
+    "value": 9,
+    "trap": 0
+  },
+  {
+    "name": "return-frozen",
+    "source": "resource R{i32 n;cleanup{this.n+=1;mark(this.n);}}fn i32 main(){let R r=R{.n=65};return r.n;}",
+    "trace": "B",
+    "value": 65,
+    "trap": 0
+  },
+  {
+    "name": "return-donor",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn R make(){return R{.n=65};}fn R id(R r){return r;}fn i32 main(){let R r=id(make());return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "return-if",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn R select(bool yes){return if(yes){R{.n=65}}else{R{.n=66}};}fn i32 main(){let R a=select(true);let R b=select(false);return 0;}",
+    "trace": "BA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "return-switch",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}enum E{A;B;}fn R select(E e){return switch(e){case .A:{R{.n=65}}case .B:{R{.n=66}}};}fn i32 main(){let R r=select(.B);return 0;}",
+    "trace": "B",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "question-ok",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<i32,bool> f(bool ok){let R r=R{.n=65};let Result<i32,bool> input=if(ok){.ok(7)}else{.err(true)};let i32 n=input?;mark(88);return .ok(n);}fn i32 main(){return switch(f(true)){case .ok(n):{n}case .err(_):{99}};}",
+    "trace": "XA",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "question-err",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn Result<i32,bool> f(bool ok){let R r=R{.n=65};let Result<i32,bool> input=if(ok){.ok(7)}else{.err(true)};let i32 n=input?;mark(88);return .ok(n);}fn i32 main(){return switch(f(false)){case .ok(n):{n}case .err(e):{if(e){1}else{2}}};}",
+    "trace": "A",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "short-return",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 f(bool yes){let R r=R{.n=65};discard yes && {return 7;true};return 8;}fn i32 main(){return f(false)+f(true);}",
+    "trace": "AA",
+    "value": 15,
+    "trap": 0
+  },
+  {
+    "name": "cleanup-local",
+    "source": "resource S{cleanup{mark(83);}}resource R{cleanup{let S s=S{};mark(82);return;}}fn i32 main(){let R r=R{};return 0;}",
+    "trace": "RS",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "break-live",
+    "source": "resource R{cleanup{}}fn i32 main(){while(true){let R r=R{};break;}return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "overwrite-live",
+    "source": "resource R{cleanup{}}fn i32 main(){var R r=R{};r=R{};return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "nested-field",
+    "source": "resource S{cleanup{}}resource R{S s;cleanup{}}fn i32 main(){let R r=R{.s=S{}};return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

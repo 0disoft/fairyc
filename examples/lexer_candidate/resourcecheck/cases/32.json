@@ -1,0 +1,68 @@
+[
+  {
+    "name": "shared-field",
+    "source": "struct S{i32 n;}fn i32 main(){let S s=S{.n=7};let ref i32 p=ref s.n;return *p;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "shared-nested",
+    "source": "struct S{i32 n;}struct T{S s;}fn ref i32 field(ref T t){return ref t.s.n;}fn i32 main(){let T t=T{.s=S{.n=7}};return *field(ref t);}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "shared-index",
+    "source": "fn i32 main(){let i64[2] a=[4000000000,7];let ref i64 p=ref a[0];assert(*p==4000000000);return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "shared-index-field",
+    "source": "struct S{i32 n;}fn i32 main(){let S[2] a=[S{.n=7};2];let ref i32 p=ref a[1].n;return *p;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "shared-resource-field",
+    "source": "resource R{i32 n;cleanup{mark(this.n);}}fn i32 main(){let R r=R{.n=65};let ref i32 p=ref r.n;return *p;}",
+    "trace": "A",
+    "value": 65,
+    "trap": 0
+  },
+  {
+    "name": "shared-index-bounds",
+    "source": "fn i32 main(){let i32[2] a=[1,2];let usize i=2;let ref i32 p=ref a[i];return *p;}",
+    "trace": "",
+    "value": 0,
+    "trap": 6
+  },
+  {
+    "name": "shared-field-owner-write",
+    "source": "struct S{i32 n;}fn i32 main(){var S s=S{.n=7};let ref i32 p=ref s.n;s.n=9;return *p;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "shared-index-owner-write",
+    "source": "fn i32 main(){var i32[2] a=[1,2];let ref i32 p=ref a[0];a[1]=9;return *p;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "shared-field-escape",
+    "source": "struct S{i32 n;}fn ref i32 bad(){let S s=S{.n=7};return ref s.n;}fn i32 main(){return 0;}",
+    "rejected": true,
+    "problem": "E2102"
+  },
+  {
+    "name": "shared-field-temporary",
+    "source": "struct S{i32 n;}fn S make(){return S{.n=7};}fn i32 main(){let ref i32 p=ref make().n;return *p;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

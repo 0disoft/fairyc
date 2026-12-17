@@ -1,0 +1,73 @@
+[
+  {
+    "name": "child-last-use",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[1..];q[0]=9;p[0]=7;return if(a[0]==7 && a[1]==9){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "empty-at-end",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[3..3];assert(q.is_empty && q.len==0);p[0]=7;return if(a[0]==7){7}else{1};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "reversed-bounds",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;discard p[2..1];return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 6
+  },
+  {
+    "name": "past-end",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;discard p[..4];return 0;}",
+    "trace": "",
+    "value": 0,
+    "trap": 6
+  },
+  {
+    "name": "bound-once",
+    "source": "fn usize start(){mark(65);return 0;}fn usize end(){mark(66);return 2;}fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[start()..end()];assert(q.len==2);return 7;}",
+    "trace": "AB",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "disjoint-siblings",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[..1];let r=p[1..];q[0]=9;r[0]=8;return 0;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "copied-parent-read",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let alias=p;let q=p[1..];assert(alias[0]==1);q[0]=9;return 0;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "empty-child-hold",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[3..3];p[0]=9;assert(q.is_empty);return 0;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "grandchild-hold",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[1..];let r=q[..1];q[0]=9;assert(r[0]==2);return 0;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "owner-write",
+    "source": "fn i32 main(){var u8[3] a=[1,2,3];let ref mut u8[] p=ref mut a;let q=p[1..];a[0]=9;assert(q[0]==2);return 0;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "shared-escalation",
+    "source": "fn i32 main(){let ref u8[] p=b\"abc\";let ref mut u8[] q=p[..];return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]

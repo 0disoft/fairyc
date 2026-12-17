@@ -1,0 +1,113 @@
+[
+  {
+    "name": "unsafe-block",
+    "source": "unsafe fn i32 host(i32 n){return n+1;}fn i32 main(){return unsafe{host(6)};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-function",
+    "source": "unsafe fn i32 host(){return 7;}unsafe fn i32 wrapper(){return host();}fn i32 main(){return unsafe{wrapper()};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-generic",
+    "source": "unsafe fn T id<T>(T n){return unsafe{n};}fn i32 main(){return unsafe{id<i32>(7)};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-nested",
+    "source": "unsafe fn i32 host(){return 7;}fn i32 main(){return unsafe{if(true){{host()}}else{0}};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-defer",
+    "source": "unsafe fn void host(i32 n){mark(n);}fn i32 main(){unsafe{defer host(65);mark(88);};mark(89);return 7;}",
+    "trace": "XAY",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-cleanup",
+    "source": "unsafe fn void host(){mark(65);}resource R{cleanup{unsafe{host();};}}fn i32 main(){let R r=R{};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-must-use",
+    "source": "@must_use unsafe fn i32 host(){return 7;}fn i32 main(){return unsafe{host()};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-owner-borrow",
+    "source": "unsafe fn i32 read(ref i32 n){return *n;}fn i32 main(){let i32 n=7;return unsafe{read(ref n)};}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-resource-flow",
+    "source": "resource R{cleanup{mark(65);}}unsafe fn void take(R r){}fn i32 main(){let R r=R{};unsafe{take(r);};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "unsafe-direct-call",
+    "source": "unsafe fn i32 host(){return 7;}fn i32 main(){return host();}",
+    "rejected": true,
+    "problem": "E5101"
+  },
+  {
+    "name": "unsafe-call-after-block",
+    "source": "unsafe fn i32 host(){return 7;}fn i32 main(){unsafe{discard host();};return host();}",
+    "rejected": true,
+    "problem": "E5101"
+  },
+  {
+    "name": "unsafe-body-not-caller",
+    "source": "unsafe fn i32 host(){return 7;}fn i32 wrapper(){return host();}fn i32 main(){return unsafe{wrapper()};}",
+    "rejected": true,
+    "problem": "E5101"
+  },
+  {
+    "name": "unsafe-effects-independent",
+    "source": "@effects(console)unsafe fn i32 host(){return 7;}fn i32 main(){return unsafe{host()};}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "unsafe-must-use-tail",
+    "source": "@must_use unsafe fn i32 host(){return 7;}fn i32 main(){unsafe{host()};return 0;}",
+    "rejected": true,
+    "problem": "E4202"
+  },
+  {
+    "name": "unsafe-loan-conflict",
+    "source": "fn i32 main(){var i32 n=7;let ref i32 p=ref n;unsafe{n=8;};return *p;}",
+    "rejected": true,
+    "problem": "E2101"
+  },
+  {
+    "name": "unsafe-move-conflict",
+    "source": "resource R{cleanup{}}unsafe fn void take(R r){}fn i32 main(){let R r=R{};unsafe{take(r);};unsafe{take(r);};return 0;}",
+    "rejected": true,
+    "problem": "E1101"
+  },
+  {
+    "name": "unsafe-defer-outside",
+    "source": "unsafe fn void host(i32 n){mark(n);}fn i32 main(){defer host(65);return 0;}",
+    "rejected": true,
+    "problem": "E5101"
+  }
+]

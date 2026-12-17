@@ -1,0 +1,127 @@
+[
+  {
+    "name": "effect-scope",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){let R r=R{.id=65};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-transfer",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn R make(){return R{.id=65};}@effects(console)fn i32 take(R r){return 7;}@effects(console)fn i32 main(){return take(make());}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-tagged",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){let Option<R> r=.some(R{.id=65});return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-temporary",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){discard R{.id=65};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-nested",
+    "source": "@effects(console)resource Inner{i32 id;cleanup{mark(this.id);}}resource Outer{Inner inner;cleanup{}}@effects(console)fn i32 main(){let Outer r=Outer{.inner=Inner{.id=65}};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-overwrite",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){var R r=R{.id=65};r=R{.id=66};return 7;}",
+    "trace": "AB",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-loop",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){var i32 i=0;while(i<2){let R r=R{.id=65+i};i+=1;continue;}return 7;}",
+    "trace": "AB",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "effect-order-with-abilities",
+    "source": "@effects(console)@abilities(drop,store)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){let R r=R{.id=65};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "abilities-first",
+    "source": "@abilities(drop,store)@effects(console)resource R{i32 id;cleanup{mark(this.id);}}@effects(console)fn i32 main(){let R r=R{.id=65};return 7;}",
+    "trace": "A",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "no-drop-burn",
+    "source": "@abilities(store)@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){let R r=R{.id=65};burn r;return 7;}",
+    "trace": "",
+    "value": 7,
+    "trap": 0
+  },
+  {
+    "name": "trap-does-not-drop",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){let R r=R{.id=65};assert(false);return 7;}",
+    "trace": "",
+    "value": 0,
+    "trap": 5
+  },
+  {
+    "name": "missing-scope-effect",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){let R r=R{.id=65};return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "missing-temporary-effect",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){discard R{.id=65};return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "missing-nested-effect",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}resource Outer{R r;cleanup{}}fn i32 main(){let Outer o=Outer{.r=R{.id=65}};return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "missing-overwrite-effect",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn R replace(R r){var R v=r;v=R{.id=66};return v;}fn i32 main(){return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "cleanup-call-effect",
+    "source": "@effects(console)fn void f(){mark(65);}resource R{i32 id;cleanup{f();}}fn i32 main(){return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  },
+  {
+    "name": "empty-cleanup-effect",
+    "source": "@effects(console)resource R{i32 id;cleanup{}}fn i32 main(){return 7;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "duplicate-resource-effect",
+    "source": "@effects(console)@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){return 7;}",
+    "rejected": true,
+    "problem": "E7101"
+  },
+  {
+    "name": "tagged-none-still-requires",
+    "source": "@effects(console)resource R{i32 id;cleanup{mark(this.id);}}fn i32 main(){let Option<R> r=.none;return 7;}",
+    "rejected": true,
+    "problem": "E7102"
+  }
+]

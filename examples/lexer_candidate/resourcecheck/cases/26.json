@@ -1,0 +1,70 @@
+[
+  {
+    "name": "partial-factory",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{S s;i32 n;cleanup{mark(82);}}fn S make(){return S{.n=65};}fn Result<i32,bool> bad(){return .err(true);}fn Result<i32,bool> f(){let R r=R{.s=make(),.n=bad()?};return .ok(0);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "A",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "nested-success",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{S a;S b;cleanup{mark(82);}}fn i32 main(){let R r=R{.a=S{.n=65},.b=S{.n=66}};return 0;}",
+    "trace": "RBA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "partial-middle",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{S a;S b;i32 n;cleanup{mark(82);}}fn Result<i32,bool> bad(){mark(88);return .err(true);}fn Result<i32,bool> f(){let S outer=S{.n=79};let R r=R{.b=S{.n=66},.a=S{.n=65},.n=bad()?};return .ok(0);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XABO",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "partial-first",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{i32 n;S a;cleanup{mark(82);}}fn Result<i32,bool> bad(){return .err(true);}fn Result<i32,bool> f(){let R r=R{.n=bad()?,.a=S{.n=65}};return .ok(0);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "partial-nested",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource Inner{S s;cleanup{mark(73);}}resource R{Inner a;i32 n;cleanup{mark(82);}}fn Result<i32,bool> bad(){return .err(true);}fn Result<i32,bool> f(){let R r=R{.a=Inner{.s=S{.n=65}},.n=bad()?};return .ok(0);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "IA",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "later-argument-fails",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}fn void take(S a,S b,i32 n){mark(84);}fn Result<i32,bool> bad(){mark(88);return .err(true);}fn Result<i32,bool> f(){take(S{.n=65},S{.n=66},bad()?);return .ok(0);}fn i32 main(){return switch(f()){case .ok(n):{n}case .err(_):{1}};}",
+    "trace": "XBA",
+    "value": 1,
+    "trap": 0
+  },
+  {
+    "name": "nested-move",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}resource R{S a;cleanup{mark(82);}}fn R make(){return R{.a=S{.n=65}};}fn i32 main(){let R a=make();let R b=a;return 0;}",
+    "trace": "RA",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "temporary-expression",
+    "source": "resource S{i32 n;cleanup{mark(this.n);}}fn i32 main(){discard S{.n=65};mark(88);return 0;}",
+    "trace": "AX",
+    "value": 0,
+    "trap": 0
+  },
+  {
+    "name": "owned-tag",
+    "source": "resource S{cleanup{}}fn i32 main(){let Option<S> s=.some(S{});return 0;}",
+    "rejected": true,
+    "problem": ""
+  },
+  {
+    "name": "field-transfer",
+    "source": "resource S{cleanup{}}resource R{S s;cleanup{}}fn void take(S s){}fn i32 main(){let R r=R{.s=S{}};take(r.s);return 0;}",
+    "rejected": true,
+    "problem": ""
+  }
+]
