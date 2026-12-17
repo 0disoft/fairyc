@@ -16,7 +16,7 @@ import (
 func TestCandidateAtlasCopiedClosureCommand(t *testing.T) {
 	enumRoots := candidateAtlasEnumOwnerFixtures(t)
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyCandidateAtlasCopiedClosureCommand(t, image)
 		verifyCandidateAtlasEnumOwners(t, image, enumRoots)
 	})
@@ -29,7 +29,7 @@ func verifyCandidateAtlasCopiedClosureCommand(t *testing.T, image string) {
 	prepare := func() (atlasmap.Partition, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("closure command oracle: %d %s", code, &diagnostic)
 		}

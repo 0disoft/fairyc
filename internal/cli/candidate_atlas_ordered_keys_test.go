@@ -16,7 +16,7 @@ let rows=switch(model::rows(ref t,wire::field(ref t,0,b"rows"),4096,ref mut mete
 meter=if(process::arg_count()==2){16777216}else{0};let initial=meter;
 let position=model::key_position(ref t,ref rows,b"key",wire::field(ref t,0,b"key"),ref mut meter);
 discard io::write_usize(position);discard io::write("/");discard io::write_usize(meter-initial);return 0;}`
-	candidateAtlasProbe(t, "project_atlas_model", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_model", main, func(t *testing.T, image string) {
 		key := func(name string) map[string]string {
 			return map[string]string{"package_instance": "p", "module": "m", "kind": "function", "name": name}
 		}

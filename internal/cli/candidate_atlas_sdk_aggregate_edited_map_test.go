@@ -37,7 +37,7 @@ func TestCandidateAtlasSDKAggregateEditedMap(t *testing.T) {
 	}
 	writeWorkspaceFile(t, root, "src/main.fy", edited)
 	var diagnostic bytes.Buffer
-	current, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+	current, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess || diagnostic.Len() != 0 {
 		t.Fatalf("fresh edited whole-map Go oracle: %d %s", code, &diagnostic)
 	}
@@ -63,7 +63,7 @@ func TestCandidateAtlasSDKAggregateEditedMap(t *testing.T) {
 	}
 	global := candidateAtlasSDKVectorGlobalOracle(t, want)
 	t.Logf("exact edited source sha256=%x; packages=%d implementations=%d resolved-calls=%d", sha256.Sum256([]byte(edited)), len(want), global.implementations, global.calls)
-	candidateAtlasProbeSize(t, "project_atlas_source", atlasSDKAggregateCleanupMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", atlasSDKAggregateCleanupMain, 2<<20, func(t *testing.T, image string) {
 		imageBytes, err := os.ReadFile(image)
 		if err != nil {
 			t.Fatal(err)

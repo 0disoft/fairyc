@@ -66,7 +66,7 @@ func candidatePackChecksum(t *testing.T, data []byte, version int) {
 
 func TestCandidatePackOverview(t *testing.T) {
 	fixtures := candidateCatalogFixtures(t)
-	candidateAtlasProbe(t, "project_pack", candidatePackOverviewMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_pack", candidatePackOverviewMain, func(t *testing.T, image string) {
 		processes := 0
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

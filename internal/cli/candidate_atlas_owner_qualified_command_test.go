@@ -17,7 +17,7 @@ import (
 func TestCandidateAtlasOwnerQualifiedCommand(t *testing.T) {
 	enumRoots := candidateAtlasEnumOwnerFixtures(t)
 	const main = `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyCandidateAtlasOwnerQualifiedCommand(t, image)
 		verifyCandidateAtlasEnumOwners(t, image, enumRoots)
 	})
@@ -37,7 +37,7 @@ func verifyCandidateAtlasOwnerQualifiedCommand(t *testing.T, image string) {
 			prepare := func() (atlasmap.Partition, string, string, *atlasmap.WorkspaceCallIndex) {
 				t.Helper()
 				var diagnostic bytes.Buffer
-				prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+				prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 				if code != ExitSuccess {
 					t.Fatalf("owner command oracle: %d %s", code, &diagnostic)
 				}

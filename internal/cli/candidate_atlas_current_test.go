@@ -77,7 +77,7 @@ func TestCandidateAtlasCurrent(t *testing.T) {
 			fixtures = append(fixtures, fixture{data, candidateAtlasCurrent(t, p.expectations[partition.Header().PackageInstance])})
 		}
 	}
-	candidateAtlasProbe(t, "project_atlas_current", atlasCurrentMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_current", atlasCurrentMain, func(t *testing.T, image string) {
 		for _, f := range fixtures {
 			run := func(expected []byte, want int) {
 				t.Helper()

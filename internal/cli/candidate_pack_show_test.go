@@ -99,7 +99,7 @@ func candidatePackQueryProcess(t *testing.T, image string, f candidateCatalogFix
 
 func TestCandidatePackShow(t *testing.T) {
 	fixtures := candidatePackRelationFixtures(t)
-	candidateAtlasProbe(t, "project_pack", candidatePackShowMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_pack", candidatePackShowMain, func(t *testing.T, image string) {
 		processes := 0
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

@@ -131,7 +131,7 @@ func TestCandidateAtlasImpact(t *testing.T) {
 	main := strings.Replace(atlasImpactMain, "fn Result<bytes::Buffer,u32> query(", "@effects(console) fn Result<bytes::Buffer,u32> query(", 1)
 	main = strings.Replace(main, "let result=impact::explore(", "let start=meter;let result=impact::explore(", 1)
 	main = strings.Replace(main, ";return output::render(", `;if(process::arg_count()>1){discard io::write_usize(meter-start);discard io::write("\n");}return output::render(`, 1)
-	candidateAtlasProbe(t, "project_atlas_impact_json", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_impact_json", main, func(t *testing.T, image string) {
 		t.Run("reverse-work", func(t *testing.T) { verifyCandidateAtlasReverseWork(t, image) })
 		for fi, f := range fixtures {
 			t.Run(fmt.Sprintf("fixture-%d", fi), func(t *testing.T) {

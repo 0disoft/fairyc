@@ -10,7 +10,7 @@ import (
 
 func TestCandidateMCPCopiedClosureCommand(t *testing.T) {
 	main := `module main;import project_mcp_cli as mcp;@effects(filesystem,environment,console)fn i32 main(){return mcp::arguments();}`
-	candidateAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPCopiedClosureCommand)
+	currentAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPCopiedClosureCommand)
 }
 
 func verifyCandidateMCPCopiedClosureCommand(t *testing.T, image string) {
@@ -20,7 +20,7 @@ func verifyCandidateMCPCopiedClosureCommand(t *testing.T, image string) {
 			source := atlasCopiedClosureSource(t, family)
 			root := writeWorkspaceSessionFixture(t, source)
 			var diagnostic bytes.Buffer
-			prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+			prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 			if code != ExitSuccess {
 				t.Fatalf("MCP closure selector oracle: %d %s", code, &diagnostic)
 			}

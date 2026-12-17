@@ -76,7 +76,7 @@ func prepareAtlasEnumOwnerOracle(t *testing.T, fixture atlasEnumOwnerFixture) at
 	t.Helper()
 	root := atlasOwnerQualifiedWorkspace(t, fixture.atlasOwnerQualifiedFixture)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("CURRENT Go Atlas v3 positive oracle %s: %d %s", fixture.name, code, &diagnostic)
 	}
@@ -268,7 +268,7 @@ func TestCandidateAtlasEnumOwnerProduction(t *testing.T) {
 		negatives = append(negatives, negative{fixture.name, atlasOwnerQualifiedWorkspace(t, fixture)})
 	}
 	main := candidateAtlasEnumOwnerProduceMain(t)
-	candidateAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
 		imageBytes, err := os.ReadFile(image)
 		if err != nil {
 			t.Fatal(err)

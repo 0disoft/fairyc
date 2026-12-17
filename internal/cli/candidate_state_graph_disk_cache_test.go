@@ -125,7 +125,7 @@ func TestCandidateStateGraphDiskCache(t *testing.T) {
 	}
 	want := stateGraphMemoryWant(t, trial, nil)
 	base := graphDiskRequest{owner: 7, entries: 64, total: 64 << 20, record: 8 << 20, coordinate: fixture.coordinate.String(), source: trial.text}
-	candidateAtlasProbeSize(t, "project_state_graph_disk_cache", stateGraphDiskCacheProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_state_graph_disk_cache", stateGraphDiskCacheProbe, 512<<10, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		nativeCalls := 0
 		run := func(root string, request graphDiskRequest) graphDiskResult {

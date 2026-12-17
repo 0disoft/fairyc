@@ -23,6 +23,7 @@ func TestLinuxCEmissionWindows(t *testing.T) {
 	}
 	root := t.TempDir()
 	copyLexerFileCLIExample(t, root)
+	selectLinuxWorkspaceContracts(t, root)
 	selectLinuxCEmission(t, root)
 	writeTestSource(t, root, "src/main.fy", `module main;
 import project_emit_cli as workspace;

@@ -57,7 +57,7 @@ func candidatePackAroundFixtures(t *testing.T) []candidateCatalogFixture {
 func TestCandidatePackAround(t *testing.T) {
 	fixtures := candidatePackAroundFixtures(t)
 	main := strings.Replace(candidatePackShowMain, "pack::encode_show(", "pack::encode_around(", 1)
-	candidateAtlasProbe(t, "project_pack", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_pack", main, func(t *testing.T, image string) {
 		processes := 0
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

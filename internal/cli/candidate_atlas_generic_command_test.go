@@ -16,7 +16,7 @@ import (
 func TestCandidateAtlasGenericCommand(t *testing.T) {
 	enumRoots := candidateAtlasEnumOwnerFixtures(t)
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment) fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyCandidateAtlasGenericCommand(t, image)
 		verifyCandidateAtlasEnumOwners(t, image, enumRoots)
 	})
@@ -28,7 +28,7 @@ func verifyCandidateAtlasGenericCommand(t *testing.T, image string) {
 	prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("generic command oracle: %d %s", code, &diagnostic)
 		}

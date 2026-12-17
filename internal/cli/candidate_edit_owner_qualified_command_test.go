@@ -24,7 +24,7 @@ func TestAtlasOwnerQualifiedEditOracle(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasOwnerQualifiedEditSource)
 	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("owner edit original oracle: %d %s", code, &diagnostic)
 	}
@@ -66,7 +66,7 @@ func TestAtlasOwnerQualifiedEditOracle(t *testing.T) {
 
 func TestCandidateEditOwnerQualifiedCommand(t *testing.T) {
 	const main = `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditOwnerQualifiedCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditOwnerQualifiedCommand)
 }
 
 func verifyCandidateEditOwnerQualifiedCommand(t *testing.T, image string) {

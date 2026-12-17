@@ -109,7 +109,7 @@ func TestCandidateAtlasBorrowObservations(t *testing.T) {
 			writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer;pub resource Box<T>{T value;cleanup{let i32 value=9;let ref i32 view=ref value;discard view;}}pub fn Box<i32> make(){return Box<i32>{.value=1};}pub fn i32 observe<T>(T input){discard input;let i32 value=7;let ref i32 view=ref value;return *view;}pub fn ref i32 relay(ref i32 input){return input;}")
 		}
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("borrow owner oracle %s: %d %s", f.name, code, &diagnostic)
 		}
@@ -129,7 +129,7 @@ func TestCandidateAtlasBorrowObservations(t *testing.T) {
 		}
 		fixtures = append(fixtures, fixture{f.name, root, want})
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasBorrowObservationsMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasBorrowObservationsMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {
@@ -213,7 +213,7 @@ fn Result<bool,u32> verify(usize total){
 }
 @effects(console) fn i32 main(){var usize total=65535;while(total<=65537){switch(verify(total)){case .ok(_):{}case .err(e):{discard io::write_usize(total);discard io::write("/");discard io::write_usize(e as usize);return 7;}};total+=1;}return 0;}
 `
-	candidateAtlasProbeSize(t, "module_borrow_observations", main, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "module_borrow_observations", main, 32<<10, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		if code, out := candidateAtlasProcess(t, image, nil); code != 0 || out != "" {
 			t.Fatalf("whole-project borrow count boundary: exit=%d stdout=%q", code, out)

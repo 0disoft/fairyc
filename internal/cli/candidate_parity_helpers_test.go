@@ -17,7 +17,7 @@ func candidateUsage() string {
 
 // Copy only the actual authored import closure. Whole-compiler rebuilding is a
 // separate acceptance gate, not a prerequisite for every small parity probe.
-func copyCandidateParityModules(t *testing.T, root string, names ...string) {
+func copyCandidateParityModules(t *testing.T, root string, names ...string) map[string]bool {
 	t.Helper()
 	seen := map[string]bool{}
 	for len(names) > 0 {
@@ -43,4 +43,5 @@ func copyCandidateParityModules(t *testing.T, root string, names ...string) {
 		}
 		writeTestSource(t, root, "src/"+name+".fy", string(data))
 	}
+	return seen
 }

@@ -49,7 +49,7 @@ func candidateMCPProcess(t *testing.T, image, root string, args []string, input 
 
 func TestCandidateMCPCommand(t *testing.T) {
 	main := `module main;import project_mcp_cli as mcp;@effects(filesystem,environment,console) fn i32 main(){return mcp::arguments();}`
-	candidateAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, func(t *testing.T, image string) { verifyCandidateMCPCommand(t, image) })
+	currentAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, func(t *testing.T, image string) { verifyCandidateMCPCommand(t, image) })
 }
 
 func verifyCandidateMCPCommand(t *testing.T, image string) {

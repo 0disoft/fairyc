@@ -25,13 +25,13 @@ pub fn Empty<i32> empty(){return Empty<i32>{};}`
 
 func TestCandidateAtlasAggregateCommand(t *testing.T) {
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasAggregateCommand)
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasAggregateCommand)
 }
 
 func candidateAtlasAggregateCommandOracle(t *testing.T, root string) (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 	t.Helper()
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("aggregate command oracle: %d %s", code, &diagnostic)
 	}
@@ -54,7 +54,7 @@ func compareCandidateAtlasAggregateImpact(t *testing.T, got, want atlasmap.Impac
 
 func verifyCandidateAtlasAggregateCommand(t *testing.T, image string) {
 	t.Helper()
-	root := candidateAggregateCacheWorkspace(t, candidateAggregateLayoutFixture{root: atlasAggregateCommandRoot, maker: atlasAggregateCommandMaker})
+	root := aggregateCacheWorkspaceForLanguage(t, candidateAggregateLayoutFixture{root: atlasAggregateCommandRoot, maker: atlasAggregateCommandMaker}, "fairyc-language/21")
 	prepared, index := candidateAtlasAggregateCommandOracle(t, root)
 	data, err := os.ReadFile(image)
 	if err != nil {

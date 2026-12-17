@@ -45,7 +45,7 @@ func TestCandidateAtlasAggregateProduction(t *testing.T) {
 	for _, source := range cases {
 		root := aggregateCacheWorkspaceForLanguage(t, source, "fairyc-language/21")
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			candidateAtlasAggregateOracleFailure(t, root)
 			t.Fatalf("aggregate production oracle %s: %d %s", source.name, code, &diagnostic)
@@ -64,7 +64,7 @@ func TestCandidateAtlasAggregateProduction(t *testing.T) {
 		}
 		fixtures = append(fixtures, f)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasAggregateProduceMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasAggregateProduceMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

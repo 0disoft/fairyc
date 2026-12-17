@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"strconv"
 	"strings"
 	"testing"
@@ -196,7 +197,7 @@ func TestCandidateAtlasGenericValidation(t *testing.T) {
 	mutate("ordinary-call-id", seed, fmt.Sprintf("map/functions/%d/calls/0/specialization", mainFunction), `"g0_`+strings.Repeat("0", 64)+`"`, false)
 	mutate("specialization-count", seed, "map/header/counts/specializations", "1", false)
 	mutate("relation-count", seed, "map/header/counts/relations", "0", false)
-	mutate("generic-hash-zero", seed, "map/header/generic_interface_hash", `"fygif0-sha256-`+strings.Repeat("0", 64)+`"`, false)
+	mutate("generic-hash-zero", seed, "map/header/generic_interface_hash", `"`+moduleinterface.GenericHashPrefix+strings.Repeat("0", 64)+`"`, false)
 	mutate("duplicate-binding", seed, record(function, "type_arguments"), string(atlasGenericGet(t, records[otherFunction], "type_arguments")), false)
 	mutate("duplicate-id", seed, record(function, "id"), string(atlasGenericGet(t, records[otherFunction], "id")), false)
 	callPath := fmt.Sprintf("map/functions/%d/calls/0", mainFunction)
@@ -243,7 +244,7 @@ func TestCandidateAtlasGenericValidation(t *testing.T) {
  @effects(console) fn i32 main(){var usize meter=0;let doc=switch(wire::read(input(),4194304,ref mut meter)){case .ok(p):{p}case .err(e):{discard io::write_u32(e.code);return 7;}};
  if(process::arg_count()>1){meter=16777216;}
  return switch(validate::validate_generics(doc,ref mut meter)){case .ok(p):{discard io::write_usize(validate::specialization_count(ref p));0}case .err(e):{discard io::write_u32(e);7}};}`
-	candidateAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, c.data)

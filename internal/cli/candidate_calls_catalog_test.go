@@ -124,7 +124,7 @@ func candidateCallsOracle(t *testing.T, f candidateCallsFixture, budget atlasmap
 
 func TestCandidateCallsCatalog(t *testing.T) {
 	fixtures := candidateCallsFixtures(t)
-	candidateAtlasProbeSize(t, "project_calls_catalog", candidateCallsCatalogMain, 128<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_calls_catalog", candidateCallsCatalogMain, 128<<10, func(t *testing.T, image string) {
 		processes := 0
 		for _, f := range fixtures {
 			t.Run(fmt.Sprintf("v%d", f.version), func(t *testing.T) {

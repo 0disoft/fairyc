@@ -32,7 +32,7 @@ func TestCandidateAtlasSDKAggregateCleanupCommands(t *testing.T) {
 	if os.Getenv("FAIRYC_RUN_PARITY_INTEGRATION") != "1" {
 		t.Skip("set FAIRYC_RUN_PARITY_INTEGRATION=1 for bounded SDK/cleanup MCP and edit replay")
 	}
-	candidateAtlasProbeSize(t, "project_atlas_cli", atlasSDKAggregateCleanupCommandsMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", atlasSDKAggregateCleanupCommandsMain, 2<<20, func(t *testing.T, image string) {
 		t.Run("mcp", func(t *testing.T) { verifyCandidateMCPSDKAggregateCleanupCommand(t, image) })
 		t.Run("edit", func(t *testing.T) { verifyCandidateEditSDKAggregateCleanupCommandSelection(t, image, "main") })
 		t.Run("current-sdk", func(t *testing.T) {
@@ -47,7 +47,7 @@ func TestCandidateAtlasSDKAggregateCleanupCommands(t *testing.T) {
 			root, before := atlasSDKAggregateCleanupOracle(t)
 			writeWorkspaceFile(t, root, "src/main.fy", atlasSDKAggregateCleanupEditedSource())
 			var diagnostic bytes.Buffer
-			current, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+			current, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 			if code != 0 {
 				t.Fatalf("current SDK resume oracle: %d %s", code, &diagnostic)
 			}

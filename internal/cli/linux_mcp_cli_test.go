@@ -10,7 +10,7 @@ import (
 
 func TestLinuxAtlasMCPCommand(t *testing.T) {
 	main := `module main;import project_mcp_cli as mcp;import linux_cli_data as linux;@effects(filesystem,console,environment) fn i32 main(){return mcp::arguments_with_help(linux::help());}`
-	candidateAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyLinuxAtlasMCP(t, image)
 	}, "linux_cli_data")
 }

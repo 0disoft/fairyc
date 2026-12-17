@@ -21,7 +21,7 @@ func TestAtlasCopiedClosureEditOracle(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasCopiedClosureEditSource)
 	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("closure edit source oracle: %d %s", code, &diagnostic)
 	}
@@ -83,7 +83,7 @@ func TestAtlasCopiedClosureEditOracle(t *testing.T) {
 
 func TestCandidateEditCopiedClosureCommand(t *testing.T) {
 	main := `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditCopiedClosureCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditCopiedClosureCommand)
 }
 
 func verifyCandidateEditCopiedClosureCommand(t *testing.T, image string) {

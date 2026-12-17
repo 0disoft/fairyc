@@ -101,7 +101,7 @@ func TestCandidateStateGraphComplete(t *testing.T) {
 		namespace := "fypc1-sha256-" + strings.Repeat("0", 64)
 		trials = append(trials, trial{fmt.Sprintf("zero-coordinate-owner-%d", owner), stateSourceIdentityPacket(owner, []stateSourceIdentityRow{{owner, 0, uint64(len(namespace))}}, namespace, base), []byte(code)})
 	}
-	candidateAtlasProbeSize(t, "project_compiler_core", stateGraphCompleteProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_compiler_core", stateGraphCompleteProbe, 512<<10, func(t *testing.T, image string) {
 		for _, trial := range trials {
 			t.Run(trial.name, func(t *testing.T) {
 				code, output := candidateAtlasProcess(t, image, trial.input)

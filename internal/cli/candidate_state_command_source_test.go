@@ -125,7 +125,7 @@ func TestCandidateStateCommandSource(t *testing.T) {
 		}
 		item.want = [][]byte{[]byte(item.text), coordinate[:], fixture.descriptor, fixture.canonical, []byte(fixture.hash), []byte(ordinary.String()), []byte(sourceHash.String()), encoded}
 	}
-	candidateAtlasProbeSize(t, "module_state_command_source", stateCommandSourceProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "module_state_command_source", stateCommandSourceProbe, 512<<10, func(t *testing.T, image string) {
 		for _, item := range trials {
 			t.Run(item.name, func(t *testing.T) {
 				exit, output := candidateAtlasProcess(t, image, []byte(item.text))

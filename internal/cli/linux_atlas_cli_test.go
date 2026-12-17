@@ -13,7 +13,7 @@ import (
 // attached to that entry's existing per-profile image below.
 func TestLinuxAtlasImpactCommand(t *testing.T) {
 	main := `module main;import project_atlas_cli as atlas;import linux_cli_data as linux;@effects(filesystem,console,environment) fn i32 main(){return atlas::arguments_with_help(linux::help());}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyLinuxAtlasImpact(t, image)
 	}, "linux_cli_data")
 }

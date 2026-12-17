@@ -34,12 +34,28 @@ func candidateAtlasProbe(t *testing.T, module, main string, verify func(*testing
 }
 func candidateAtlasProbeSize(t *testing.T, module, main string, partBytes int, verify func(*testing.T, string), fixtureModules ...string) {
 	t.Helper()
+	runAtlasProbe(t, false, module, main, partBytes, verify, fixtureModules...)
+}
+func currentAtlasProbe(t *testing.T, module, main string, verify func(*testing.T, string)) {
+	t.Helper()
+	currentAtlasProbeSize(t, module, main, 128<<10, verify)
+}
+func currentAtlasProbeSize(t *testing.T, module, main string, partBytes int, verify func(*testing.T, string), fixtureModules ...string) {
+	t.Helper()
+	runAtlasProbe(t, true, module, main, partBytes, verify, fixtureModules...)
+}
+func runAtlasProbe(t *testing.T, current bool, module, main string, partBytes int, verify func(*testing.T, string), fixtureModules ...string) {
+	t.Helper()
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
 		t.Skip("Windows Atlas native probe; Linux execution is batched")
 	}
 	root := t.TempDir()
 	copyLexerExample(t, root)
-	copyCandidateParityModules(t, root, append([]string{module}, fixtureModules...)...)
+	modules := copyCandidateParityModules(t, root, append([]string{module}, fixtureModules...)...)
+	if current {
+		selectCurrentContracts(t, root, modules)
+		selectCurrentProbeSDK(t, root, modules)
+	}
 	writeTestSource(t, root, "src/main.fy", main)
 	build, support := candidateParityBuildPartsWithLimit(t, root, nil, partBytes)
 	tc, err := cdriver.ResolveWindowsHostMSVC()
@@ -150,7 +166,7 @@ func TestCandidateAtlasWire(t *testing.T) {
 		}
 	}
 	main := `module main;import project_atlas_wire as wire;` + atlasReadInput + `@effects(console) fn i32 main(){var usize meter=0;let result=wire::read(input(),if(process::arg_count()==1){4194304}else{1},ref mut meter);return switch(result){case .ok(d):{discard io::write_usize(wire::header(ref d));0}case .err(p):{discard io::write_u32(p.code);7}};}`
-	candidateAtlasProbe(t, "project_atlas_wire", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_wire", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, c.data)

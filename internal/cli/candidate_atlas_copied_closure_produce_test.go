@@ -20,7 +20,7 @@ func TestCandidateAtlasCopiedClosureProduction(t *testing.T) {
 	for _, source := range atlasCopiedClosureSources() {
 		root := writeWorkspaceSessionFixture(t, source.source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("closure producer oracle: %d %s", code, &diagnostic)
 		}
@@ -57,7 +57,7 @@ func TestCandidateAtlasCopiedClosureProduction(t *testing.T) {
 		}
 		fixtures = append(fixtures, f)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasGenericProduceMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasGenericProduceMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

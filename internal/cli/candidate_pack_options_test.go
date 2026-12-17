@@ -283,7 +283,7 @@ func TestCandidatePackOptions(t *testing.T) {
 		}
 	}
 	t.Logf("Go/Fairy Atlas pack argument cases: %d per profile", len(cases))
-	candidateAtlasProbeSize(t, "project_pack_options", candidatePackOptionsMain, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_pack_options", candidatePackOptionsMain, 32<<10, func(t *testing.T, image string) {
 		observations := 0
 		for _, c := range cases {
 			want, oracleErr := candidatePackOptionsOracle(c.action, c.args)

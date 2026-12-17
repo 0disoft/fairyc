@@ -15,7 +15,7 @@ import (
 
 func TestCandidateEditGenericCommand(t *testing.T) {
 	const main = `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditGenericCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditGenericCommand)
 }
 
 func verifyCandidateEditGenericCommand(t *testing.T, image string) {
@@ -27,7 +27,7 @@ fn i32 main(){if(transform<bool>(true)){return transform<i32>(42);}return 0;}
 	const replacement = "{let T copy=value;return copy;}"
 	root := writeWorkspaceSessionFixture(t, source)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("prepare edit oracle: %d %s", code, &diagnostic)
 	}

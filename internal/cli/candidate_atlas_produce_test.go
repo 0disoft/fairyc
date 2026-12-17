@@ -43,7 +43,7 @@ import project_compiler_image_hash as image;`, 1)
 func TestCandidateAtlasProduction(t *testing.T) {
 	root := candidateAtlasFamilyWorkspace(t)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("production oracle: %d %s", code, &diagnostic)
 	}
@@ -63,7 +63,7 @@ func TestCandidateAtlasProduction(t *testing.T) {
 		want[p.Header().PackageInstance] = atlasDeclarationRows(t, envelope.Map.Declarations)
 		wantFunctions[p.Header().PackageInstance] = p.Functions()
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasProduceMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasProduceMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		before := remoteTree(t, root)
 		code, out, stderr := fetchCLIProcess(t, image, root, nil, "")

@@ -52,7 +52,7 @@ func candidateAtlasSDKCLIProcessLimit(t *testing.T, image, root string, args []s
 
 func TestCandidateAtlasSDKCommand(t *testing.T) {
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasSDKCommand)
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasSDKCommand)
 }
 
 func verifyCandidateAtlasSDKCommand(t *testing.T, image string) {
@@ -66,7 +66,7 @@ func verifyCandidateAtlasSDKCommandSource(t *testing.T, image, source, module, n
 	prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		p, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+		p, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("SDK command oracle: %d %s", code, &diagnostic)
 		}

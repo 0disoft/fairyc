@@ -20,12 +20,12 @@ import (
 
 func TestCandidateMCPAggregateCommand(t *testing.T) {
 	main := `module main;import project_mcp_cli as mcp;@effects(filesystem,environment,console)fn i32 main(){return mcp::arguments();}`
-	candidateAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPAggregateCommand)
+	currentAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPAggregateCommand)
 }
 
 func verifyCandidateMCPAggregateCommand(t *testing.T, image string) {
 	t.Helper()
-	root := candidateAggregateCacheWorkspace(t, candidateAggregateLayoutFixture{root: atlasAggregateCommandRoot, maker: atlasAggregateCommandMaker})
+	root := aggregateCacheWorkspaceForLanguage(t, candidateAggregateLayoutFixture{root: atlasAggregateCommandRoot, maker: atlasAggregateCommandMaker}, "fairyc-language/21")
 	prepared, index := candidateAtlasAggregateCommandOracle(t, root)
 	var selected atlasmap.Partition
 	var symbol string

@@ -45,7 +45,7 @@ func TestCandidateMCPProtocol(t *testing.T) {
 	for _, size := range []int{65535, 65536, 65537} {
 		cases = append(cases, fixture{fmt.Sprintf("frame-%d", size), prefix + strings.Repeat("x", size-len(prefix)-2) + `"}` + "\n"})
 	}
-	candidateAtlasProbeSize(t, "project_mcp_protocol", mcpProtocolMain, 128<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_mcp_protocol", mcpProtocolMain, 128<<10, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				var want bytes.Buffer

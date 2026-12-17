@@ -161,7 +161,7 @@ func candidateAggregatePublicReplay(t *testing.T, mode string) {
 	if mode == "restore" {
 		modules = append(modules, "module_project_complete_c")
 	}
-	candidateAtlasProbeSize(t, "project_compiler_core", main, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_compiler_core", main, 512<<10, func(t *testing.T, image string) {
 		if mode != "restore" {
 			t.Setenv("PATH", "")
 			if code, out := candidateAtlasProcess(t, image, wire.Bytes()); code != 0 || out != "" {

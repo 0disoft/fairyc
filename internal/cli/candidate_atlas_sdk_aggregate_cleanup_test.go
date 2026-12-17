@@ -51,7 +51,7 @@ func TestCandidateAtlasSDKAggregateCleanupSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", atlasSDKAggregateCleanupMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", atlasSDKAggregateCleanupMain, 2<<20, func(t *testing.T, image string) {
 		imageBytes, err := os.ReadFile(image)
 		if err != nil {
 			t.Fatal(err)

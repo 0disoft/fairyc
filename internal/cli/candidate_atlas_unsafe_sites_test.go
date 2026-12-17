@@ -144,7 +144,7 @@ func TestCandidateAtlasUnsafeSites(t *testing.T) {
 		t.Fatal("missing independent nonempty unsafe boundary fixture")
 	}
 	main := candidateAtlasUnsafeSitesMain(t)
-	candidateAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

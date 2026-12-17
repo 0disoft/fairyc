@@ -67,7 +67,7 @@ fn i32 main(){let item=Item{.value=1};var i32 x=item.value;let ref mut i32 view=
 
 func TestCandidatePackRelations(t *testing.T) {
 	fixtures := candidatePackRelationFixtures(t)
-	candidateAtlasProbe(t, "project_pack_relation_order", candidatePackRelationsMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_pack_relation_order", candidatePackRelationsMain, func(t *testing.T, image string) {
 		processes, comparisons := 0, 0
 		seen := map[atlasmap.RelationKind]bool{}
 		facts := map[string]bool{}

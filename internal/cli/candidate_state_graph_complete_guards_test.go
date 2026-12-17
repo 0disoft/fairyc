@@ -75,7 +75,7 @@ func TestCandidateStateGraphCompleteGuards(t *testing.T) {
 		t.Fatalf("prepare locked input fixture: exit=%d diagnostics=%s", code, diagnostic)
 	}
 	const want = "c-owner=1001\npartition=1001\npartition-entry=1001\npartition-test=1001\nemit-test=1001\nprepare-tests=1001\ncache-workspace=9\ncache=9\ncache-aggregates=9\natlas=7\natlas-aggregates=7\natlas-version=7\n"
-	candidateAtlasProbeSize(t, "project_compiler_core", stateGraphCompleteGuardsProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_compiler_core", stateGraphCompleteGuardsProbe, 512<<10, func(t *testing.T, image string) {
 		t.Run("ordinary-consumers", func(t *testing.T) {
 			code, out, stderr := fetchCLIProcess(t, image, root, nil, "")
 			if code != 0 || out != want || stderr != "" {

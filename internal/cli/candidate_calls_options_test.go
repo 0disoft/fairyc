@@ -40,7 +40,7 @@ func TestCandidateCallsOptions(t *testing.T) {
 		}
 	}
 	t.Logf("Go/Fairy call argument cases: %d per profile", len(cases))
-	candidateAtlasProbeSize(t, "project_calls_options", candidateCallsOptionsMain, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_calls_options", candidateCallsOptionsMain, 32<<10, func(t *testing.T, image string) {
 		for _, args := range cases {
 			want, err := parseAtlasCallsOptions(args)
 			code, output := candidateAtlasProcess(t, image, nil, append([]string{"experimental", "atlas-calls", "list"}, args...)...)

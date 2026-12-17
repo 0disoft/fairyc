@@ -15,7 +15,7 @@ func TestCandidateAtlasBorrowCompleteness(t *testing.T) {
  let observed=switch(header::completeness_observed_version(3,0,0,0,3,true,ref mut work)){case .ok(p):{p}case .err(_):{return 7;}};
  discard io::write("[");discard io::write_bytes(bytes::view(ref legacy));discard io::write(",");discard io::write_bytes(bytes::view(ref observed));discard io::write("]");return 0;}
 `
-	candidateAtlasProbeSize(t, "project_atlas_header", main, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_header", main, 32<<10, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		code, out := candidateAtlasProcess(t, image, nil)
 		if code != 0 {

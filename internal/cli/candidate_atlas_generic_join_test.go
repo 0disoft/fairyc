@@ -90,7 +90,7 @@ fn i32 main(){let a=Token<i32>{.value=1};let b=Token<u8>{.value=2};discard wrap<
  discard io::write_bytes(join::instance(ref graph,e.source.package));discard io::write_bytes(b"\t");discard io::write_bytes(join::visible(ref graph,e.source));discard io::write_bytes(b"\t");discard io::write_bytes(join::source_specialization(ref graph,e));discard io::write_bytes(b"\t");discard io::write_bytes(if(e.resource_body){b"cleanup"}else{b""});discard io::write_bytes(b"\t");
  discard io::write_bytes(join::instance(ref graph,e.target.package));discard io::write_bytes(b"\t");discard io::write_bytes(join::visible(ref graph,e.target));discard io::write_bytes(b"\t");discard io::write_bytes(join::target_specialization(ref graph,e));discard io::write_bytes(b"\t");discard io::write_bytes(wire::string(t,span,b"source"));discard io::write_bytes(b"\t");discard io::write_usize(wire::integer(t,span,b"start_byte"));discard io::write_bytes(b"\t");discard io::write_usize(wire::integer(t,span,b"end_byte"));discard io::write_bytes(b"\n");i+=1;
  }return .ok(bytes::empty());}let result=impact::explore(`, 1)
-	candidateAtlasProbe(t, "project_atlas_impact_json", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_impact_json", main, func(t *testing.T, image string) {
 		run := func(maps, expected [][]byte, order []int, instance, symbol string, depth, symbols, packages, calls, output int, edges bool) (int, string) {
 			t.Helper()
 			q, _ := json.Marshal(struct {

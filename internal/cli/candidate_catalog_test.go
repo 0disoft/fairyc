@@ -125,7 +125,7 @@ func candidateCatalogOracle(t *testing.T, f candidateCatalogFixture, r atlasmap.
 
 func TestCandidateCatalog(t *testing.T) {
 	fixtures := candidateCatalogFixtures(t)
-	candidateAtlasProbe(t, "project_catalog", candidateCatalogMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_catalog", candidateCatalogMain, func(t *testing.T, image string) {
 		calls := 0
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

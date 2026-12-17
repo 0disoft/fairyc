@@ -67,7 +67,7 @@ return switch(n::parse_i64_decimal(b::view(ref buffer))){case .ok(v):{if(v==42){
   discard io::write_usize(meter-start);discard io::write("\n");return if(io::write_bytes(facts::value(ref f,b"generic_interface_hash")).is_ok){0}else{4};
  }
  let observed=`, 1)
-	candidateAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		ordinary := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
 		var diagnostic bytes.Buffer

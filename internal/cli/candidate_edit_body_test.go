@@ -72,7 +72,7 @@ func TestCandidateEditBody(t *testing.T) {
 		cases = append(cases, fixture{name: fmt.Sprint("body-bytes-", n), body: "{return 43;}" + strings.Repeat(" ", n-len("{return 43;}"))})
 	}
 
-	candidateAtlasProbeSize(t, "project_edit_body", candidateEditBodyMain, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_body", candidateEditBodyMain, 512<<10, func(t *testing.T, image string) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				original := tc.source
@@ -102,7 +102,7 @@ func TestCandidateEditBody(t *testing.T) {
 				// complete semantic verification for the positive bodies below.
 				root := writeWorkspaceSessionFixture(t, original)
 				var diagnostic bytes.Buffer
-				prepared, status := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+				prepared, status := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 				if status != 0 {
 					t.Fatalf("prepare Go edit oracle: %d %s", status, &diagnostic)
 				}

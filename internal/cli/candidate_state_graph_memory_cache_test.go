@@ -144,7 +144,7 @@ func TestCandidateStateGraphMemoryCache(t *testing.T) {
 			trials = append(trials, trial)
 		}
 	}
-	candidateAtlasProbeSize(t, "project_state_graph_memory_cache", stateGraphMemoryCacheProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_state_graph_memory_cache", stateGraphMemoryCacheProbe, 512<<10, func(t *testing.T, image string) {
 		run := func(entries, limit uint64, req ...stateGraphMemoryRequest) []stateGraphMemoryResult {
 			t.Helper()
 			code, output := candidateAtlasProcess(t, image, stateGraphMemoryPacket(entries, limit, req...))

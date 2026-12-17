@@ -174,7 +174,7 @@ func TestCandidateAtlasBinders(t *testing.T) {
  @effects(console) fn i32 main(){var usize meter=0;let t=switch(json::parse(input(),ref mut meter)){case .ok(p):{p}case .err(_):{return 7;}};
  if(process::arg_count()>1){meter=16777216;}let result=symbols::derive(ref t,wire::field(ref t,0,b"header"),wire::field(ref t,0,b"declaration"),ref mut meter);
  return switch(result){case .ok(p):{if(io::write_bytes(bytes::view(ref p)).is_ok){0}else{4}}case .err(code):{discard io::write_u32(code);7}};}`
-	candidateAtlasProbe(t, "project_atlas_symbols", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_symbols", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, c.data)

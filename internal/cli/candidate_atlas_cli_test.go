@@ -178,7 +178,7 @@ func TestCandidateAtlasEnumOwnerFixturesHaveValidSource(t *testing.T) {
 func TestCandidateAtlasEnumOwnerCommand(t *testing.T) {
 	roots := candidateAtlasEnumOwnerFixtures(t)
 	const main = `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyCandidateAtlasEnumOwners(t, image, roots)
 	})
 }

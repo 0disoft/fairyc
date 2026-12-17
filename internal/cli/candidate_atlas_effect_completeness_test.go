@@ -21,7 +21,7 @@ func TestCandidateAtlasEffectCompleteness(t *testing.T) {
   discard io::write_bytes(bytes::view(ref legacy));discard io::write(",");discard io::write_bytes(bytes::view(ref collected));borrowed+=1;
  }external+=1;}version+=1;}
  discard io::write("]");return 0;}`
-	candidateAtlasProbeSize(t, "project_atlas_header", main, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_header", main, 32<<10, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		code, out := candidateAtlasProcess(t, image, nil)
 		if code != 0 {

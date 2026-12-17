@@ -121,7 +121,7 @@ func TestCandidateAtlasV2Wire(t *testing.T) {
  return if(wire::version(ref document)==2 && io::write_bytes(json::source(wire::tree(ref document))).is_ok){0}else{7};
 }`
 	t.Logf("explicit v2 framing cases: %d per profile", len(cases))
-	candidateAtlasProbe(t, "project_atlas_wire", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_wire", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, output := candidateAtlasProcess(t, image, c.data)

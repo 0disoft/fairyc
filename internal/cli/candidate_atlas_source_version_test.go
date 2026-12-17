@@ -167,7 +167,7 @@ fn i32 main(){let u8 n=1;let ptr u8 p=unsafe{ref n as ptr u8};let ref u8[] data=
 			f.versions = append(f.versions, prepared)
 		}
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasSourceVersionMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasSourceVersionMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		imageBytes, err := os.ReadFile(image)
 		if err != nil {

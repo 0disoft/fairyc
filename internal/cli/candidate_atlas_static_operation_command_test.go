@@ -15,7 +15,7 @@ import (
 
 func TestCandidateAtlasStaticOperationCommand(t *testing.T) {
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasStaticOperationCommand)
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasStaticOperationCommand)
 }
 
 func verifyCandidateAtlasStaticOperationCommand(t *testing.T, image string) {
@@ -24,7 +24,7 @@ func verifyCandidateAtlasStaticOperationCommand(t *testing.T, image string) {
 	prepare := func() (atlasmap.Partition, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("static operation command oracle: %d %s", code, &diagnostic)
 		}

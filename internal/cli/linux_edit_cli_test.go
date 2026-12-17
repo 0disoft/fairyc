@@ -24,7 +24,7 @@ import std::bytes as bytes;import std::process as process;
  if(bytes::equal(prefix[..n],b"default-help")){return edit::arguments();}
  return edit::arguments_with_help(linux::help());
 }`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyLinuxAtlasEdit(t, image)
 		verifyLinuxAtlasCommandHelp(t, image, "default-help", "atlas-edit", candidateUsage(), [][]string{nil})
 		verifyLinuxEditApplication(t, image)

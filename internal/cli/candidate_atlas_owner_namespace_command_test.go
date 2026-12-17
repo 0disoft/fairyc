@@ -41,7 +41,7 @@ func verifyCandidateAtlasOwnerNamespaceCommand(t *testing.T, image string) {
 		t.Run(fmt.Sprint("ordinary=", ordinary), func(t *testing.T) {
 			root := writeWorkspaceSessionFixture(t, atlasOwnerNamespaceCommandSource(t, ordinary))
 			var diagnostic bytes.Buffer
-			prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+			prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 			if code != ExitSuccess {
 				t.Fatalf("namespace command oracle: %d %s", code, &diagnostic)
 			}

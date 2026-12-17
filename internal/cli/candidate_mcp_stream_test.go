@@ -14,7 +14,7 @@ const mcpStreamMain = `module main;import project_mcp_stream as stream;import st
 @effects(console) fn i32 main(){var reader=switch(stream::open()){case .ok(p):{p}case .err(_):{return 2;}};while(true){var bytes::Buffer line=bytes::empty();let more=switch(stream::next(ref mut reader,ref mut line)){case .ok(p):{p}case .err(_):{return 2;}};if(!more){break;}if(stream::write(bytes::view(ref line))!=0 || stream::write(b"\n")!=0){return 4;}}return 0;}`
 
 func TestCandidateMCPStream(t *testing.T) {
-	candidateAtlasProbeSize(t, "project_mcp_stream", mcpStreamMain, 16<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_mcp_stream", mcpStreamMain, 16<<10, func(t *testing.T, image string) {
 		for _, c := range []struct {
 			name, input, output string
 			code                int
@@ -107,7 +107,7 @@ func TestCandidateMCPOptions(t *testing.T) {
 		}
 	}
 	root := t.TempDir()
-	candidateAtlasProbeSize(t, "project_mcp_options", main, 16<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_mcp_options", main, 16<<10, func(t *testing.T, image string) {
 		for _, args := range cases {
 			command := append([]string{"experimental", "atlas-mcp"}, args...)
 			want, _, _ := runForTest(command, root) // Empty input grants no workspace read.

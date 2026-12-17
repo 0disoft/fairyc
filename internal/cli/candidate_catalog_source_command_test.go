@@ -33,7 +33,7 @@ func verifyCandidateCatalogSourceCommand(t *testing.T, image string) {
 				root = writeWorkspaceSessionFixture(t, fixture.source)
 			}
 			var diagnostic bytes.Buffer
-			if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
+			if _, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
 				t.Fatalf("source setup: %d %s", code, &diagnostic)
 			}
 			f := candidateCatalogCommandFixture(t, image, root, fixture.version)
@@ -79,7 +79,7 @@ func verifyCandidateCatalogSDKCommand(t *testing.T, image string) {
 		t.Run(fixture.name, func(t *testing.T) {
 			root := writeWorkspaceSessionFixture(t, fixture.source)
 			var diagnostic bytes.Buffer
-			if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
+			if _, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
 				t.Fatalf("SDK source setup: %d %s", code, &diagnostic)
 			}
 			f := candidateCatalogCommandFixture(t, image, root, fixture.version)

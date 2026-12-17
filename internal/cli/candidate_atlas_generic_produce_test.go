@@ -67,7 +67,7 @@ fn i32 main(){return a::value();}`},
 	} {
 		root := candidateAtlasGenericProductionWorkspace(t, source.main)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("generic production oracle %s: %d %s", source.name, code, &diagnostic)
 		}
@@ -90,7 +90,7 @@ fn i32 main(){return a::value();}`},
 		}
 		fixtures = append(fixtures, f)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasGenericProduceMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasGenericProduceMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

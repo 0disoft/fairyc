@@ -41,7 +41,7 @@ func TestCandidateEditOptions(t *testing.T) {
 	command[2] = "rename"
 	rejected = append(rejected, command)
 
-	candidateAtlasProbeSize(t, "project_edit_options", main, 16<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_options", main, 16<<10, func(t *testing.T, image string) {
 		for _, tc := range accepted {
 			// Preview syntax acceptance is also checked against the real Go CLI.
 			// Apply is parsed only here; the fixture must remain unchanged.

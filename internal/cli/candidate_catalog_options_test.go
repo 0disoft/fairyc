@@ -45,7 +45,7 @@ func TestCandidateCatalogOptions(t *testing.T) {
 	all := add("--catalog-version", "3", "--module", "main", "--name", "get", "--after", "fysym1-sha256-256-"+strings.Repeat("a", 64), "--kind", "struct", "--kind", "enum", "--kind", "resource", "--kind", "foreign-function", "--locked")
 	cases = append(cases, all)
 	t.Logf("Go/Fairy argument cases: %d per profile", len(cases))
-	candidateAtlasProbeSize(t, "project_catalog_options", candidateCatalogOptionsMain, 32<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_catalog_options", candidateCatalogOptionsMain, 32<<10, func(t *testing.T, image string) {
 		for _, args := range cases {
 			want, err := parseAtlasSymbolsOptions(args)
 			code, output := candidateAtlasProcess(t, image, nil, append([]string{"experimental", "atlas-symbols", "list"}, args...)...)

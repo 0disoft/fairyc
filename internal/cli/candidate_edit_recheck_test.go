@@ -98,7 +98,7 @@ func candidateEditBarrier(t *testing.T, image, root string, args []string, mutat
 }
 
 func TestCandidateEditRecheck(t *testing.T) {
-	candidateAtlasProbeSize(t, "project_edit_preview", candidateEditRecheckMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_preview", candidateEditRecheckMain, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, scenario := range []string{"unchanged", "source-stale", "dependency-stale", "root-manifest", "member-manifest", "graph-lock", "dependency-relocked", "body-file"} {
 			t.Run(scenario, func(t *testing.T) {
@@ -129,7 +129,7 @@ func TestCandidateEditRecheck(t *testing.T) {
 					}
 					if scenario == "dependency-relocked" {
 						var diagnostic bytes.Buffer
-						if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
+						if _, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3); code != 0 {
 							t.Fatal(code, &diagnostic)
 						}
 					}

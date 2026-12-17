@@ -64,7 +64,7 @@ func TestCandidateAtlasAggregateInstances(t *testing.T) {
 	for _, source := range cases {
 		root := aggregateCacheWorkspaceForLanguage(t, source, "fairyc-language/21")
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			candidateAtlasAggregateOracleFailure(t, root)
 			t.Fatalf("aggregate instance oracle %s: %d %s", source.name, code, &diagnostic)
@@ -97,7 +97,7 @@ func TestCandidateAtlasAggregateInstances(t *testing.T) {
 		f.changed = aggregateCacheWorkspaceForLanguage(t, changed, "fairyc-language/21")
 		fixtures = append(fixtures, f)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_instances", candidateAtlasAggregateInstancesMain(), 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_instances", candidateAtlasAggregateInstancesMain(), 512<<10, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

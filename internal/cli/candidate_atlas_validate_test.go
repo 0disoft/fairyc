@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/0disoft/fairyc/internal/atlasmap"
+	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"strings"
 	"testing"
 )
@@ -54,7 +55,7 @@ func TestCandidateAtlasValidation(t *testing.T) {
 				{"unsupported-generic", `"key":{`, `"type_parameters":["T"],"key":{`},
 				{"compiler-algorithm", `"compiler_build_algorithm":"` + h.CompilerBuildAlgorithm + `"`, `"compiler_build_algorithm":"unknown"`},
 				{"instance-zero", `"package_instance":"` + h.PackageInstance + `"`, `"package_instance":"fypi1-sha256-` + strings.Repeat("0", 64) + `"`},
-				{"interface-zero", `"interface_hash":"` + h.InterfaceHash + `"`, `"interface_hash":"fyif5-sha256-` + strings.Repeat("0", 64) + `"`},
+				{"interface-zero", `"interface_hash":"` + h.InterfaceHash + `"`, `"interface_hash":"` + moduleinterface.HashPrefix + strings.Repeat("0", 64) + `"`},
 				{"count", fmt.Sprintf(`"files":%d`, h.Counts.Files), `"files":0`},
 				{"file-digest", `"digest":"` + f.Digest + `"`, `"digest":"fyfile1-sha256-` + strings.Repeat("0", 64) + `"`},
 				{"line-map", `"line_map":"` + f.LineMap + `"`, `"line_map":"fylm1-sha256-` + strings.Repeat("0", 64) + `"`},
@@ -101,7 +102,7 @@ func TestCandidateAtlasValidation(t *testing.T) {
 		}
 	}
 	main := `module main;import project_atlas_wire as wire;import project_atlas_validate as validate;` + atlasReadInput + `@effects(console) fn i32 main(){var usize meter=0;let doc=switch(wire::read(input(),4194304,ref mut meter)){case .ok(p):{p}case .err(e):{discard io::write_u32(e.code);return 7;}};return switch(validate::validate(doc,ref mut meter)){case .ok(p):{discard io::write_usize(validate::symbol_count(ref p));0}case .err(e):{discard io::write_u32(e);7}};}`
-	candidateAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, c.data)

@@ -25,7 +25,7 @@ type candidateEditSDKFixture struct {
 
 func TestCandidateEditSDKCommand(t *testing.T) {
 	main := `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditSDKCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditSDKCommand)
 }
 
 func verifyCandidateEditSDKCommand(t *testing.T, image string) {
@@ -52,7 +52,7 @@ func verifyCandidateEditSDKCommandFixture(t *testing.T, image string, fixture ca
 	prepare := func(root string) preparedAtlasWorkspace {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		p, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+		p, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("SDK edit source oracle: %d %s", code, &diagnostic)
 		}

@@ -64,7 +64,7 @@ func editSnapshotDigest(t *testing.T, root string) string {
 }
 
 func TestCandidateEditSnapshot(t *testing.T) {
-	candidateAtlasProbeSize(t, "project_edit_snapshot", candidateEditSnapshotMain, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_snapshot", candidateEditSnapshotMain, 512<<10, func(t *testing.T, image string) {
 		root, _ := editFixture(t)
 		run := func() string {
 			t.Helper()

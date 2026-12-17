@@ -129,7 +129,7 @@ func TestCandidateAtlasBorrowSites(t *testing.T) {
 	for _, f := range cases {
 		root := writeWorkspaceSessionFixture(t, f.source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("borrow source oracle %s: %d %s", f.name, code, &diagnostic)
 		}
@@ -196,7 +196,7 @@ func TestCandidateAtlasBorrowSites(t *testing.T) {
 		}
 		fixtures = append(fixtures, fixture{f.name, root, want})
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasBorrowSitesMain(t), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasBorrowSitesMain(t), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

@@ -17,7 +17,7 @@ import std::bytes as bytes;import std::process as process;
  if(bytes::equal(prefix[..n],b"default-help")){return calls::arguments();}
  return calls::arguments_with_help(linux::help());
 }`
-	candidateAtlasProbeSize(t, "project_calls_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_calls_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyLinuxAtlasCalls(t, image)
 		verifyLinuxAtlasCommandHelp(t, image, "default-help", "atlas-calls", candidateUsage(), [][]string{nil, {"list"}})
 	}, "linux_cli_data")

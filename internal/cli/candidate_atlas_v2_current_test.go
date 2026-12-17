@@ -75,7 +75,7 @@ func TestCandidateAtlasV2Current(t *testing.T) {
  let ready=switch(if(mode==1){current::read(source,expected,ref mut meter)}else if(mode==2){current::read_generics(source,expected,ref mut meter)}else{current::read_v2(source,expected,ref mut meter)}){case .ok(p):{p}case .err(_):{return 7;}};
  let p=current::partition(ref ready);if(validate::version(p)!=2){return 7;}return if(io::write_usize(validate::symbol_count(p)).is_ok){0}else{4};
 }`
-	candidateAtlasProbe(t, "project_atlas_current", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_current", main, func(t *testing.T, image string) {
 		calls := 0
 		run := func(name string, f candidateAtlasV2AdmissionFixture, expected []byte, ok bool, args ...string) {
 			t.Helper()

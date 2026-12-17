@@ -136,7 +136,8 @@ func TestCandidateClosureValuePublicText(t *testing.T) {
 	program := strings.Replace(string(raw), "module tests::closure_value_public_text;", "module main;", 1)
 	program = strings.ReplaceAll(program, "@test", "") + "\n@effects(filesystem) fn i32 main(){closure_public_text_matches_go_and_preserves_legacy_bytes();closure_public_text_exact_work_and_errors();closure_public_text_rejects_forged_payloads_and_wrappers();closure_public_text_keeps_source_and_name_authentication();return 0;}\n"
 	writeTestSource(t, root, "src/main.fy", program)
-	copyCandidateParityModules(t, root, "module_public_type_text", "module_public_type_ids", "module_public_interface_model", "module_public_interface_extract", "module_public_interface", "module_signatures", "module_catalog", "module_types", "module_unit_interfaces", "module_unit_bind", "syntax", "scanner", "file_source")
+	modules := copyCandidateParityModules(t, root, "module_public_type_text", "module_public_type_ids", "module_public_interface_model", "module_public_interface_extract", "module_public_interface", "module_signatures", "module_catalog", "module_types", "module_unit_interfaces", "module_unit_bind", "syntax", "scanner", "file_source")
+	selectCurrentContracts(t, root, modules)
 	if code, out, diagnostic := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostic != "" {
 		t.Fatalf("small public text source check: %d %s %s", code, out, diagnostic)
 	}

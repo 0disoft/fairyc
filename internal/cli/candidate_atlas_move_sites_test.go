@@ -50,7 +50,7 @@ func TestCandidateAtlasMoveSites(t *testing.T) {
 	for _, item := range atlasMoveCollectorCases() {
 		root := writeWorkspaceSessionFixture(t, item.source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("move oracle %s: %d %s", item.name, code, &diagnostic)
 		}
@@ -81,7 +81,7 @@ func TestCandidateAtlasMoveSites(t *testing.T) {
 	main = strings.ReplaceAll(main, "return switch(drops::collect", "return .ok(switch(drops::collect")
 	main = strings.ReplaceAll(main, "io::write_usize(code as usize);7}};", "io::write_usize(code as usize);7}});")
 	main += "\n@effects(filesystem,console,environment) fn i32 main(){return switch(execute()){case .ok(p):{p}case .err(_):{7}};}"
-	candidateAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

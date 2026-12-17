@@ -25,12 +25,12 @@ const editAggregateBody = "{let copy=value;let flag=m::Cell<bool>{.value=true};a
 
 func TestCandidateEditAggregateCommand(t *testing.T) {
 	main := `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditAggregateCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditAggregateCommand)
 }
 
 func verifyCandidateEditAggregateCommand(t *testing.T, image string) {
 	t.Helper()
-	root := candidateAggregateCacheWorkspace(t, candidateAggregateLayoutFixture{root: editAggregateSource})
+	root := aggregateCacheWorkspaceForLanguage(t, candidateAggregateLayoutFixture{root: editAggregateSource}, "fairyc-language/21")
 	prepared, _ := candidateAtlasAggregateCommandOracle(t, root)
 	symbols := map[string]string{}
 	for _, p := range prepared.partitions {

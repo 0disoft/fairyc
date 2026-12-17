@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"strconv"
 	"strings"
 	"testing"
@@ -80,7 +81,7 @@ func TestCandidateAtlasV2Validation(t *testing.T) {
 	mutate("wrong-summary", "map/specializations/0/function/function/name", `"main"`, false)
 	mutate("wrong-provenance", "map/specializations/0/function/provenance", `"compiler-declared"`, false)
 	mutate("wrong-count", "map/header/counts/specializations", `1`, false)
-	mutate("zero-source-interface", "map/header/generic_interface_hash", `"fygif0-sha256-`+strings.Repeat("0", 64)+`"`, false)
+	mutate("zero-source-interface", "map/header/generic_interface_hash", `"`+moduleinterface.GenericHashPrefix+strings.Repeat("0", 64)+`"`, false)
 	otherArgs := atlasGenericGet(t, seed.data, "map", "specializations", "1", "type_arguments")
 	mutate("duplicate-binding", "map/specializations/0/type_arguments", string(otherArgs), false)
 	var records []json.RawMessage
@@ -177,7 +178,7 @@ func TestCandidateAtlasV2Validation(t *testing.T) {
  if(!io::write_usize(validate::symbol_count(ref part)).is_ok || !io::write("/").is_ok || !io::write_usize(validate::specialization_count(ref part)).is_ok){return 4;}return 0;
 }`
 	t.Logf("v2 semantic cases: %d per profile plus three entry/budget controls", len(cases))
-	candidateAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, output := candidateAtlasProcess(t, image, c.data)

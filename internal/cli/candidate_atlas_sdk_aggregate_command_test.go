@@ -12,7 +12,7 @@ fn i32 main(){return leaf();}`
 
 func TestCandidateAtlasSDKUserAggregateCommand(t *testing.T) {
 	main := `module main;import project_atlas_cli as atlas;@effects(filesystem,console,environment)fn i32 main(){return atlas::arguments();}`
-	candidateAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasSDKUserAggregateCommand)
+	currentAtlasProbeSize(t, "project_atlas_cli", main, 2<<20, verifyCandidateAtlasSDKUserAggregateCommand)
 }
 
 func verifyCandidateAtlasSDKUserAggregateCommand(t *testing.T, image string) {

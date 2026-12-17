@@ -123,7 +123,7 @@ func TestCandidateAtlasTypes(t *testing.T) {
 	if len(want) != 16 {
 		t.Fatalf("oracle callable count=%d", len(want))
 	}
-	candidateAtlasProbeSize(t, "project_atlas_types", candidateAtlasTypesMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_types", candidateAtlasTypesMain, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		before := remoteTree(t, root)
 		code, out, stderr := fetchCLIProcess(t, image, root, nil, "")

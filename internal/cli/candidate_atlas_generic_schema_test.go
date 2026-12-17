@@ -87,7 +87,7 @@ func candidateAtlasGenericSchemaOracle(t *testing.T, root, main string, template
 	if templates != templateCount {
 		t.Fatalf("original generic headers: got %d want %d", templates, templateCount)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_schema", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_schema", main, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		before := remoteTree(t, root)
 		code, out, stderr := fetchCLIProcess(t, image, root, nil, "")

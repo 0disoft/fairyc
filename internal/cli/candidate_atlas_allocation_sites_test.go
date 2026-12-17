@@ -83,8 +83,10 @@ fn u32 allocation_all(ref ir::Program p,usize count,usize initial){
 
 func TestCandidateAtlasAllocationSites(t *testing.T) {
 	items := atlasAllocationCollectorCases()
-	emptyRoot := writeAtlasProbeWorkspace(t, items[0].source, false)
-	controlRoot := writeAtlasProbeWorkspace(t, items[2].source, false)
+	emptyRoot := writeWorkspaceSessionFixture(t, items[0].source)
+	controlRoot := writeWorkspaceSessionFixture(t, items[2].source)
+	lockTestWorkspace(t, emptyRoot)
+	lockTestWorkspace(t, controlRoot)
 	root := writeWorkspaceSessionFixture(t, items[0].source)
 	modules := make(map[string]bool, len(items)-1)
 	for _, item := range items[1:] {
@@ -133,7 +135,7 @@ func TestCandidateAtlasAllocationSites(t *testing.T) {
 	main = strings.Replace(main, "return allocation_controls(p,ref all,frame,r.end-r.start,bulk_work);", "return .ok(allocation_controls(p,ref all,frame,r.end-r.start,bulk_work));", 1)
 	main = strings.ReplaceAll(main, "io::write_usize(code as usize);7}};", "io::write_usize(code as usize);7}});")
 	main += "\n@effects(filesystem,console,environment) fn i32 main(){return switch(execute()){case .ok(p):{p}case .err(_):{7}};}"
-	candidateAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", main, 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		t.Run("corpus", func(t *testing.T) {
 			before := remoteTree(t, root)

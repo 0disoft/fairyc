@@ -54,7 +54,7 @@ func TestCandidateRegionBytesExecution(t *testing.T) {
 		}
 		root := writeWorkspaceSessionFixture(t, source)
 		var diagnostics bytes.Buffer
-		if _, code := prepareCandidateSDKAtlas(root, &diagnostics, atlasmap.LogicalSchema); code != ExitSuccess {
+		if _, code := prepareCurrentAtlasOracle(t, root, &diagnostics, atlasmap.LogicalSchema); code != ExitSuccess {
 			t.Fatalf("Go source %s: %d %s", f.name, code, &diagnostics)
 		}
 		roots = append(roots, root)
@@ -67,7 +67,7 @@ func TestCandidateRegionBytesExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateRegionBytesMain(), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateRegionBytesMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for i, root := range roots {
 			t.Run(fixtures[i].name, func(t *testing.T) {

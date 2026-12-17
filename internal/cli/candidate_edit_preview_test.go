@@ -32,10 +32,10 @@ const candidateEditPreviewMain = `module main;import project_edit_preview as pre
 
 func TestCandidateEditPreview(t *testing.T) {
 	const source = "module main;\r\nimport answer as answer;\r\n// 보존할 주석\r\nfn i32 leaf(){return answer::value();}\r\nfn i32 main(){return leaf();}\r\n"
-	candidateAtlasProbeSize(t, "project_edit_preview", candidateEditPreviewMain, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_edit_preview", candidateEditPreviewMain, 2<<20, func(t *testing.T, image string) {
 		root := writeWorkspaceSessionFixture(t, source)
 		var diagnostic bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatal(code, &diagnostic)
 		}

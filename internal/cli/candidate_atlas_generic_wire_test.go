@@ -135,7 +135,7 @@ func TestCandidateAtlasGenericWire(t *testing.T) {
  let doc=switch(wire::read(data,if(bytes::equal(mode[..length],b"size")){size-1}else{4194304},ref mut meter)){case .ok(p):{p}case .err(p):{discard io::write_u32(p.code);return 7;}};
  if(bytes::equal(mode[..length],b"admit")){return switch(validate::validate(doc,ref mut meter)){case .ok(_):{0}case .err(code):{discard io::write_u32(code);7}};}
  return if(io::write_bytes(json::source(wire::tree(ref doc))).is_ok){0}else{4};}`
-	candidateAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_atlas_validate", main, func(t *testing.T, image string) {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				code, out := candidateAtlasProcess(t, image, c.data)

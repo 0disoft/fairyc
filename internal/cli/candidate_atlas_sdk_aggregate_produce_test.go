@@ -63,7 +63,7 @@ func TestCandidateAtlasSDKUserAggregateProduction(t *testing.T) {
 		}
 		fixtures = append(fixtures, f)
 	}
-	candidateAtlasProbeSize(t, "project_atlas_source", candidateAtlasSDKUserAggregateProduceMain(t), 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_source", candidateAtlasSDKUserAggregateProduceMain(t), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

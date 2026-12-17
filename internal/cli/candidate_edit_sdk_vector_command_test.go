@@ -41,7 +41,7 @@ func TestAtlasSDKVectorEditOracle(t *testing.T) {
 
 func TestCandidateEditSDKVectorCommand(t *testing.T) {
 	main := `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditSDKVectorCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditSDKVectorCommand)
 }
 
 func verifyCandidateEditSDKVectorCommand(t *testing.T, image string) {

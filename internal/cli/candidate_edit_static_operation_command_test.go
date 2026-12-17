@@ -19,7 +19,7 @@ func TestAtlasStaticOperationEditOracle(t *testing.T) {
 	root := atlasStaticOperationWorkspace(t, atlasStaticOperationEditSource, atlasStaticOperationProvider)
 	lockTestWorkspace(t, root)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != ExitSuccess {
 		t.Fatalf("operation edit source oracle: %d %s", code, &diagnostic)
 	}
@@ -69,7 +69,7 @@ func TestAtlasStaticOperationEditOracle(t *testing.T) {
 
 func TestCandidateEditStaticOperationCommand(t *testing.T) {
 	main := `module main;import project_edit_cli as edit;@effects(filesystem,environment,console)fn i32 main(){return edit::arguments();}`
-	candidateAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditStaticOperationCommand)
+	currentAtlasProbeSize(t, "project_edit_cli", main, 2<<20, verifyCandidateEditStaticOperationCommand)
 }
 
 func verifyCandidateEditStaticOperationCommand(t *testing.T, image string) {

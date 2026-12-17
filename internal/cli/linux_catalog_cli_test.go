@@ -19,7 +19,7 @@ import std::bytes as bytes;import std::process as process;
  if(bytes::equal(prefix[..n],b"default-help")){return catalog::arguments();}
  return catalog::arguments_with_help(linux::help());
 }`
-	candidateAtlasProbeSize(t, "project_catalog_cli", main, 2<<20, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_catalog_cli", main, 2<<20, func(t *testing.T, image string) {
 		verifyLinuxAtlasSymbols(t, image)
 		help := candidateUsage()
 		for _, alias := range []string{"--help", "-h", "help"} {

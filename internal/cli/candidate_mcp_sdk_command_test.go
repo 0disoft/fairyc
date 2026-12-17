@@ -46,7 +46,7 @@ type candidateMCPSDKReply struct {
 
 func TestCandidateMCPSDKCommand(t *testing.T) {
 	main := `module main;import project_mcp_cli as mcp;@effects(filesystem,environment,console) fn i32 main(){return mcp::arguments();}`
-	candidateAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPSDKCommand)
+	currentAtlasProbeSize(t, "project_mcp_cli", main, 2<<20, verifyCandidateMCPSDKCommand)
 }
 
 func verifyCandidateMCPSDKCommand(t *testing.T, image string) {
@@ -67,7 +67,7 @@ func verifyCandidateMCPWorkspaceFixture(t *testing.T, image, root, source, membe
 	prepare := func() (preparedAtlasWorkspace, *atlasmap.WorkspaceCallIndex) {
 		t.Helper()
 		var diagnostic bytes.Buffer
-		prepared, code := prepareCandidateSDKAtlas(root, &diagnostic, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 		if code != 0 {
 			t.Fatalf("MCP SDK oracle: %d %s", code, &diagnostic)
 		}

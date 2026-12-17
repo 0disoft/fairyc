@@ -65,7 +65,7 @@ fn Token<T> make<T>(T value){return Token<T>{.payload=Box<T>{.value=value}};}`
 
 func TestCandidatePackNode(t *testing.T) {
 	fixtures := candidatePackNodeFixtures(t)
-	candidateAtlasProbe(t, "project_pack_node", candidatePackNodeMain, func(t *testing.T, image string) {
+	currentAtlasProbe(t, "project_pack_node", candidatePackNodeMain, func(t *testing.T, image string) {
 		observations, nodes := 0, 0
 		for _, f := range fixtures {
 			t.Run(f.name, func(t *testing.T) {

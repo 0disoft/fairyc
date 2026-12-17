@@ -166,7 +166,7 @@ func TestCandidateStateGraphInterface(t *testing.T) {
 			want       string
 		}{name, seven, mode, true, ""})
 	}
-	candidateAtlasProbeSize(t, "module_generic_interface", stateGraphInterfaceProbe, 512<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "module_generic_interface", stateGraphInterfaceProbe, 512<<10, func(t *testing.T, image string) {
 		for _, trial := range trials {
 			t.Run(trial.name, func(t *testing.T) {
 				dynamic := byte(0)

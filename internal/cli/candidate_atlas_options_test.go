@@ -19,7 +19,7 @@ func TestCandidateAtlasOptions(t *testing.T) {
 			}
 		}
 	}
-	candidateAtlasProbeSize(t, "project_atlas_options", main, 16<<10, func(t *testing.T, image string) {
+	currentAtlasProbeSize(t, "project_atlas_options", main, 16<<10, func(t *testing.T, image string) {
 		for _, args := range cases {
 			_, err := parseImpact(args)
 			want := 0

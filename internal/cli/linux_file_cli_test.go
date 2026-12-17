@@ -392,6 +392,12 @@ func linuxGoReference(t *testing.T, root string) string {
 // candidate probes still consume the original language 20 modules.
 func selectLinuxWorkspaceContracts(t *testing.T, root string) {
 	t.Helper()
+	selectCurrentContracts(t, root, nil)
+}
+
+// The full dispatcher requires every marker. Small probes only copy their import closure.
+func selectCurrentContracts(t *testing.T, root string, modules map[string]bool) {
+	t.Helper()
 	var contracts map[string]map[string]string
 	data, err := os.ReadFile("../../tools/linux-candidate-contracts.json")
 	if err != nil {
@@ -401,6 +407,9 @@ func selectLinuxWorkspaceContracts(t *testing.T, root string) {
 		t.Fatal(err)
 	}
 	for module, changes := range contracts {
+		if modules != nil && !modules[module] {
+			continue
+		}
 		name := "src/" + module + ".fy"
 		raw := string(readSourceFixture(t, root, name))
 		for old, current := range changes {
