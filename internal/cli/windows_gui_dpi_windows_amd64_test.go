@@ -14,10 +14,7 @@ import (
 // Controlled messages verify real native geometry/fonts without changing
 // desktop scale settings or claiming a hardware monitor transition.
 func TestWindowsGUIDPI(t *testing.T) {
-	python, err := exec.LookPath("python")
-	if err != nil {
-		t.Skip("DPI CLI verification requires Python 3")
-	}
+	controller := windowsGUIController(t)
 	root := windowsGUIExample(t)
 	image := filepath.Join(root, "build/win32-minimal.exe")
 	for _, profile := range []struct {
@@ -30,7 +27,7 @@ func TestWindowsGUIDPI(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py",
+			out, err := exec.CommandContext(ctx, controller, "control",
 				"--exe", image, "--verify-dpi").CombinedOutput()
 			if err != nil {
 				t.Fatalf("native DPI verification: %v %s", err, out)
@@ -66,7 +63,7 @@ func TestWindowsGUIDPI(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py",
+	out, err := exec.CommandContext(ctx, controller, "control",
 		"--exe", image, "--verify-dpi").CombinedOutput()
 	var report struct {
 		OK    bool

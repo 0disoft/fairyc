@@ -30,7 +30,7 @@ func TestWindowsGUIDesktopClose(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "python", "-B", "../../examples/win32_minimal/control.py",
+	out, err := exec.CommandContext(ctx, windowsGUIController(t), "control",
 		"--exe", filepath.Join(root, "build/win32-minimal.exe"), "--verify-desktop-close").CombinedOutput()
 	var report struct {
 		OK    bool
@@ -48,10 +48,7 @@ func windowsGUIDesktopProfiles(t *testing.T, flag, verification string, count in
 	if os.Getenv("FAIRYC_RUN_DESKTOP_INTEGRATION") != "1" {
 		t.Skip("set FAIRYC_RUN_DESKTOP_INTEGRATION=1 on an idle interactive Windows desktop")
 	}
-	python, err := exec.LookPath("python")
-	if err != nil {
-		t.Fatal("desktop close verification requires Python 3", err)
-	}
+	controller := windowsGUIController(t)
 	root := windowsGUIExample(t)
 	for _, profile := range []struct {
 		name  string
@@ -63,7 +60,7 @@ func windowsGUIDesktopProfiles(t *testing.T, flag, verification string, count in
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py",
+			out, err := exec.CommandContext(ctx, controller, "control",
 				"--exe", filepath.Join(root, "build/win32-minimal.exe"), flag).CombinedOutput()
 			if err != nil {
 				t.Fatalf("desktop close: %v %s", err, out)
@@ -117,7 +114,7 @@ func TestWindowsGUILiveDrag(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "python", "-B", "../../examples/win32_minimal/control.py",
+	out, err := exec.CommandContext(ctx, windowsGUIController(t), "control",
 		"--exe", filepath.Join(root, "build/win32-minimal.exe"), "--verify-drag").CombinedOutput()
 	var report struct {
 		OK    bool

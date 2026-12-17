@@ -62,17 +62,14 @@ func TestWindowsGUIExample(t *testing.T) {
 			name = "release-control"
 		}
 		t.Run(name, func(t *testing.T) {
-			python, err := exec.LookPath("python")
-			if err != nil {
-				t.Skip("optional Win32 JSONL controller requires Python 3")
-			}
+			controller := windowsGUIController(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			for _, mode := range []struct{ flag, verification string }{
 				{"--verify", "real-win32-controls"},
 				{"--verify-resize", "real-win32-resize"},
 			} {
-				out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py", "--exe", image, mode.flag).CombinedOutput()
+				out, err := exec.CommandContext(ctx, controller, "control", "--exe", image, mode.flag).CombinedOutput()
 				if err != nil {
 					t.Fatalf("CLI control events: %v %s", err, out)
 				}
@@ -119,45 +116,10 @@ func TestWindowsGUIEventFailure(t *testing.T) {
 				t.Fatalf("broken Fairy event must fail smoke with 5: %v %s", err, out)
 			}
 			if mutation.name == "close-policy" {
-				python, err := exec.LookPath("python")
-				if err != nil {
-					t.Skip("optional Win32 close-denial control requires Python 3")
-				}
+				controller := windowsGUIController(t)
 				// Change only Fairy policy: the same WM_CLOSE must now leave
 				// the window open and interactive, including repeated requests.
-				probe := `import os
-import sys
-sys.path.insert(0, sys.argv[1])
-from control import Session
-session = Session(sys.argv[2])
-try:
-    for _ in range(2):
-        assert session.request({'command': 'close'}) == {'ok': True, 'closed': False}
-        assert session.request({'command': 'state'}) == session.initial
-        assert session.process.poll() is None
-    edited = session.request({'command': 'input', 'text': 'after declined close'})
-    assert edited['edits'] == 1 and edited['status'] == 'WM_COMMAND: EN_CHANGE'
-    applied = session.request({'command': 'click'})
-    assert applied['clicks'] == 1 and applied['result'] == 'Result: after declined close'
-    if os.environ.get('FAIRYC_RUN_DESKTOP_INTEGRATION') == '1':
-        for command in ('close-button', 'alt-f4'):
-            denied = session.request({'command': command})
-            assert denied['closed'] is False and denied['systemClose'] is True
-            assert denied['desktopInput']['method'] == command
-            # Native caption activation can change live focus after denial.
-            # Preserve all application data; focus navigation has its own test.
-            observed = session.request({'command': 'state'})
-            assert {k:v for k,v in observed.items() if k != 'focus'} == {k:v for k,v in applied.items() if k != 'focus'}
-            assert session.process.poll() is None
-        edited = session.request({'command': 'input', 'text': 'after desktop close denial'})
-        assert edited['edits'] == 2
-        applied = session.request({'command': 'click'})
-        assert applied['clicks'] == 2 and applied['result'] == 'Result: after desktop close denial'
-finally:
-    session.finish()
-`
-				out, err := exec.CommandContext(ctx, python, "-B", "-c", probe,
-					"../../examples/win32_minimal", filepath.Join(root, "build/win32-minimal.exe")).CombinedOutput()
+				out, err := exec.CommandContext(ctx, controller, "control", "--deny-close", "--exe", filepath.Join(root, "build/win32-minimal.exe")).CombinedOutput()
 				if err != nil || len(out) != 0 {
 					t.Fatalf("Fairy close denial must preserve interactive GUI: %v %s", err, out)
 				}

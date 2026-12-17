@@ -19,10 +19,7 @@ func TestWindowsGUIFocusPolicy(t *testing.T) {
 	if os.Getenv("FAIRYC_RUN_DESKTOP_INTEGRATION") != "1" {
 		t.Skip("set FAIRYC_RUN_DESKTOP_INTEGRATION=1 on an idle interactive Windows desktop")
 	}
-	python, err := exec.LookPath("python")
-	if err != nil {
-		t.Fatal(err)
-	}
+	controller := windowsGUIController(t)
 	for _, mutation := range []struct{ name, from, to string }{
 		{"forward", "return if (focused == 201) { 202 } else { 201 };", "return 201;"},
 		{"reverse", "if (flags == 1) {", "if (flags == 99) {"},
@@ -43,7 +40,7 @@ func TestWindowsGUIFocusPolicy(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
-			out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py",
+			out, err := exec.CommandContext(ctx, controller, "control",
 				"--exe", filepath.Join(root, "build/win32-minimal.exe"), "--verify-focus").CombinedOutput()
 			var report struct {
 				OK    bool

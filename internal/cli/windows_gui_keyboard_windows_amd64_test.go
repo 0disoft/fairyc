@@ -19,10 +19,7 @@ func TestWindowsGUIKeyboardPolicy(t *testing.T) {
 	if os.Getenv("FAIRYC_RUN_DESKTOP_INTEGRATION") != "1" {
 		t.Skip("set FAIRYC_RUN_DESKTOP_INTEGRATION=1 on an idle interactive Windows desktop")
 	}
-	python, err := exec.LookPath("python")
-	if err != nil {
-		t.Fatal("keyboard verification requires Python 3", err)
-	}
+	controller := windowsGUIController(t)
 	for _, mutation := range []struct{ name, from, to, failure string }{
 		{"enter", "if (code == 13) { return 1; }", "if (code == 13) { return 0; }", "Enter did not run Fairy"},
 		{"modified-enter", "if (flags != 0) { return 0; }", "if (flags != 0) { return 1; }", "modified Enter must leave"},
@@ -48,34 +45,13 @@ func TestWindowsGUIKeyboardPolicy(t *testing.T) {
 			defer cancel()
 			image := filepath.Join(root, "build/win32-minimal.exe")
 			if mutation.failure == "" {
-				probe := `import sys
-sys.path.insert(0, sys.argv[1])
-from control import Session
-session = Session(sys.argv[2])
-try:
-    initial = session.initial
-    for command in (b'arm-key\t0\t201', b'arm-key\t13\t999', b'arm-key\t27junk\t201'):
-        assert session.wire(command)['ok'] is False
-    assert session.request({'command': 'state'}) == initial
-    for focus in ('input', 'apply'):
-        denied = session.request({'command': 'key', 'key': 'escape', 'focus': focus})
-        assert denied['closed'] is False and denied['keyAction'] == 3
-        assert session.process.poll() is None
-    edited = session.request({'command': 'input', 'text': 'after Escape denial'})
-    applied = session.request({'command': 'key', 'key': 'enter'})
-    assert applied['clicks'] == 1 and applied['edits'] == edited['edits']
-    assert applied['result'] == 'Result: after Escape denial'
-    assert session.request({'command': 'state'})['clicks'] == 1
-finally:
-    session.finish()
-`
-				out, err := exec.CommandContext(ctx, python, "-B", "-c", probe, "../../examples/win32_minimal", image).CombinedOutput()
+				out, err := exec.CommandContext(ctx, controller, "control", "--deny-escape", "--exe", image).CombinedOutput()
 				if err != nil || len(out) != 0 {
 					t.Fatalf("Escape denial must preserve interactive GUI: %v %s", err, out)
 				}
 				return
 			}
-			out, err := exec.CommandContext(ctx, python, "-B", "../../examples/win32_minimal/control.py",
+			out, err := exec.CommandContext(ctx, controller, "control",
 				"--exe", image, "--verify-keyboard").CombinedOutput()
 			var report struct {
 				OK    bool

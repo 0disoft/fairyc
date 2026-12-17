@@ -47,7 +47,7 @@ injected-DPI requests, diagnostic argument parsing, mouse delivery probes and
 IME state reporting. It retains the normal Fairy event policies, UTF conversion,
 native IME composition priority, live resize, DPI handling, resources and static
 CRT initialization. `--smoke` and `--automation-stdio` have no diagnostic effect
-on this image. Python is a build/verification helper only; the GUI runs alone.
+on this image. Go is a build/verification helper only; the GUI runs alone.
 
 Verify the actual distribution executable using external native reads/input:
 
@@ -64,7 +64,7 @@ It also checks that private probe/argument markers and specific diagnostic
 imports are absent and that the app writes no pipe output. It uses native
 `WM_SETTEXT`/`BM_CLICK` for the initial programmatic button case; keyboard/IME
 actions use real `SendInput`. It does not certify physical keyboard hardware
-or physical cross-monitor DPI transitions. Existing `control.py` checks still
+or physical cross-monitor DPI transitions. Existing `go run ./check control` checks still
 target the ordinary diagnostic image.
 
 The [size and verification record](../../docs/development/windows-gui-slim-20261111.md)
@@ -73,12 +73,12 @@ CRT/runtime code; they do not independently attribute each CRT function.
 
 ## CLI control for agents
 
-Python 3 is needed only for this optional controller, not for the GUI executable.
+Go is needed only for this optional controller, not for the GUI executable.
 From this folder:
 
 ```powershell
-python -B control.py --verify
-python -B control.py
+go run ./check control --verify
+go run ./check control
 ```
 
 `--verify` opens a real window, verifies the title and visibility, empty input,
@@ -112,7 +112,7 @@ physical keyboard/mouse delivery, IME, screen rendering or accessibility.
 On an idle, unlocked interactive desktop:
 
 ```powershell
-python -B control.py --verify-keyboard
+go run ./check control --verify-keyboard
 ```
 
 This sends real `SendInput` key-down/key-up pairs to the owned window. It checks
@@ -154,7 +154,7 @@ Fairy action and confirms the key/count/focus. An accepted Esc returns
 ### Tab and Shift+Tab through Fairy
 
 ```powershell
-python -B control.py --verify-focus
+go run ./check control --verify-focus
 ```
 
 This sends real Tab/Shift+Tab pairs, checks both directions and wraparound
@@ -181,7 +181,7 @@ With the Korean two-set input layout selected on an idle, unlocked Windows
 desktop:
 
 ```powershell
-python -B control.py --verify-ime
+go run ./check control --verify-ime
 ```
 
 This sends actual virtual-key down/up pairs through `SendInput`: `gksrmf`
@@ -241,7 +241,7 @@ This ordering prevents an old high-DPI minimum from blocking a later shrink.
 Pending DPI work precedes resize work, including during the modal drag loop.
 
 ```powershell
-python -B control.py --verify-dpi
+go run ./check control --verify-dpi
 ```
 
 This is explicitly an **injected `WM_DPICHANGED` test on a real GUI**, not a
@@ -267,7 +267,7 @@ physical cross-monitor or OS non-client scaling behavior.
 ### Resize and Fairy layout
 
 ```powershell
-python -B control.py --verify-resize
+go run ./check control --verify-resize
 ```
 
 This changes the real window through Windows
@@ -307,7 +307,7 @@ applied its layout. There is no extra OS thread or retained Fairy callback.
 On an idle, unlocked interactive desktop:
 
 ```powershell
-python -B control.py --verify-drag
+go run ./check control --verify-drag
 ```
 
 The controller hit-tests the owned window's bottom-right border as
@@ -340,7 +340,7 @@ not inject desktop input.
 On an idle, unlocked interactive Windows desktop, run:
 
 ```powershell
-python -B control.py --verify-desktop-close
+go run ./check control --verify-desktop-close
 ```
 
 This opens two owned GUI processes sequentially, applies input, then closes one
@@ -412,7 +412,7 @@ replies retain their existing shape.
 The GUI needs no Python or extra runtime dependency for normal use.
 
 The GUI enables this private example protocol only with `--automation-stdio`
-and inherited pipe stdin/stdout. The Python controller owns that process and
+and inherited pipe stdin/stdout. The Go controller owns that process and
 closes it on stdin EOF or error. It opens no socket, contacts no service and
 targets only its owned child process. Native requests use LF
 lines `state`, `input<TAB>UTF-8`, `resize<TAB>width<TAB>height`, `click`, `close`,
@@ -420,7 +420,7 @@ lines `state`, `input<TAB>UTF-8`, `resize<TAB>width<TAB>height`, `click`, `close
 `dpi-test<TAB>dpi<TAB>width<TAB>height`;
 replies are JSON lines.
 The native buffer is bounded to 1023 bytes and validates UTF-8, NUL and input
-length before mutation. The Python JSON request limit is 4096 bytes; multiline
+length before mutation. The Go JSON request limit is 4096 bytes; multiline
 input and unknown fields reject. There is one outstanding request at a time.
 An alternate built example image can be selected with `--exe <path>`.
 

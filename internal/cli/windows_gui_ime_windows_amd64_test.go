@@ -42,7 +42,7 @@ func TestWindowsGUIIMEPolicy(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
 			defer cancel()
-			out, err := exec.CommandContext(ctx, "python", "-B", "../../examples/win32_minimal/control.py",
+			out, err := exec.CommandContext(ctx, windowsGUIController(t), "control",
 				"--exe", filepath.Join(root, "build/win32-minimal.exe"), "--verify-ime").CombinedOutput()
 			var report struct {
 				OK    bool

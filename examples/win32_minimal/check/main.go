@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -168,10 +169,23 @@ func main() {
 	dev := flag.Bool("development", false, "development build")
 	exe := flag.String("exe", defaultImage, "image")
 	launch := flag.String("launch-flag", "", "smoke or automation-stdio")
+	var mode string
+	for _, k := range strings.Fields("verify verify-keyboard verify-focus verify-ime verify-resize verify-dpi verify-drag verify-desktop-close deny-escape deny-close mouse-target") {
+		flag.BoolFunc(k, k, func(string) error { require(mode == "", "multiple modes"); mode = k; return nil })
+	}
 	require(len(os.Args) > 1, "select size, build or distribution")
 	check(flag.CommandLine.Parse(os.Args[2:]))
 	var r obj
 	switch os.Args[1] {
+	case "control":
+		require(control != nil, "requires Windows AMD64")
+		if *exe == defaultImage {
+			*exe = "build/win32-minimal.exe"
+		}
+		r = control(abs(*exe), mode)
+		if r == nil {
+			return
+		}
 	case "size":
 		require(flag.NArg() == 1, "expected image")
 		r = inspect(flag.Arg(0), read(flag.Arg(0)))
