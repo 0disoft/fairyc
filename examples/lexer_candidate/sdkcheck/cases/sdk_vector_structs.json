@@ -1,0 +1,79 @@
+{
+  "suite": "vector-structs",
+  "sdk": "internal/sdkstdlib/sources/optional/std/vec.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::vec as v;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "token-copy-lifecycle",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\n\nfn i32 main(){\n    {\n        var v::Vec<Token> x=v::empty<Token>();let Token original=token(11,17);\n        assert(v::push<Token>(ref mut x,original).is_ok && original.kind==11 && original.start==17);\n        assert(v::push<Token>(ref mut x,token(23,41)).is_ok);\n        let usize capacity=v::capacity<Token>(ref x);assert(v::reserve<Token>(ref mut x,capacity+1).is_ok);\n        let ref Token a=v::at<Token>(ref x,0);assert(a.kind==11 && a.trivia==2 && a.start==17 && a.end==20 && a.cooked_index==5);\n        let ref mut Token b=v::at_mut<Token>(ref mut x,1);b.kind=37;b.end=47;assert(b.kind==37 && b.start==41 && b.end==47);\n        assert(switch(v::pop<Token>(ref mut x)){case .some(t):{t.kind==37 && t.start==41 && t.end==47}case .none:{false}});\n        assert(v::truncate<Token>(ref mut x,0)==1 && v::clear<Token>(ref mut x)==0);\n        assert(switch(v::pop<Token>(ref mut x)){case .none:{true}case .some(_):{false}});\n        assert(v::push<Token>(ref mut x,original).is_ok);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "struct-oom-preserves-copy",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\n\nfn i32 main(){\n    {\n        var v::Vec<Token> x=v::empty<Token>();let Token original=token(11,17);unsafe{fixture_fail_next();}\n        let Result<usize,Token> failed=v::push<Token>(ref mut x,original);\n        assert(switch(failed){case .err(t):{t.kind==11 && t.start==17 && t.end==20}case .ok(_):{false}});\n        assert(original.kind==11 && original.start==17 && v::len<Token>(ref x)==0 && v::capacity<Token>(ref x)==0);\n        assert(v::push<Token>(ref mut x,original).is_ok);let usize capacity=v::capacity<Token>(ref x);\n        unsafe{fixture_fail_next();}assert(!v::reserve<Token>(ref mut x,capacity+1).is_ok);\n        assert(v::len<Token>(ref x)==1 && v::capacity<Token>(ref x)==capacity && v::at<Token>(ref x,0).end==20);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "padded-nested-struct",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nstruct Padded{u8 byte;i64 wide;bool flag;}\nstruct Packet{Padded value;Option<i32> code;}\nfn i32 main(){\n    {\n        var v::Vec<Packet> x=v::empty<Packet>();let Packet p=Packet{.value=Padded{.byte=255,.wide=-9223372036854775808,.flag=true},.code=.some(37)};\n        assert(v::push<Packet>(ref mut x,p).is_ok);\n        assert(switch(v::pop<Packet>(ref mut x)){case .some(t):{t.value.byte==255 && t.value.wide==-9223372036854775808 && t.value.flag && switch(t.code){case .some(n):{n==37}case .none:{false}}}case .none:{false}});\n        assert(v::push<Packet>(ref mut x,p).is_ok);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "bounds-empty-struct",
+      "body": "\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\nfn i32 main(){var v::Vec<Token> x=v::empty<Token>();discard v::at<Token>(ref x,0);return 7;}",
+      "trap": 5,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "wrong-nominal-identity",
+      "body": "\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\nstruct Other{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}fn i32 main(){var v::Vec<Token> x=v::empty<Token>();discard v::push<Token>(ref mut x,Other{.kind=1,.trivia=2,.start=3,.end=4,.cooked_index=5});return 7;}",
+      "diagnostic": "phase 5 code 1"
+    },
+    {
+      "name": "retained-struct-borrow",
+      "body": "\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\nfn i32 main(){var v::Vec<Token> x=v::empty<Token>();assert(v::push<Token>(ref mut x,token(11,17)).is_ok);let ref Token a=v::at<Token>(ref x,0);discard v::clear<Token>(ref mut x);discard a.kind;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "struct-owned-field",
+      "body": "resource Item{i32 n;cleanup{}}struct Bad{Item value;}fn i32 main(){var v::Vec<Bad> x=v::empty<Bad>();return 7;}",
+      "diagnostic": "phase 5 code 43"
+    },
+    {
+      "name": "stolen-struct-storage",
+      "body": "\nstruct Token{u32 kind;u32 trivia;usize start;usize end;usize cooked_index;}\nfn Token token(u32 kind,usize start){return Token{.kind,.trivia=2,.start,.end=start+3,.cooked_index=5};}\nfn i32 main(){discard unsafe{storage_size<Token>()};return 7;}",
+      "diagnostic": "phase 5 code 5102"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "suite": "vector-borrows",
+  "sdk": "internal/sdkstdlib/sources/optional/std/vec.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::vec as v;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "shared-last-use",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn ref i32 forwarded(ref i32 value){return value;}\nfn i32 main(){\n    {\n        var v::Vec<i32> x=v::empty<i32>();\n        assert(v::push<i32>(ref mut x,17).is_ok && v::push<i32>(ref mut x,29).is_ok);\n        let ref i32 first=v::at<i32>(ref x,0);\n        let ref i32 alias=forwarded(first);\n        let ref i32 second=v::at<i32>(ref x,1);\n        assert(v::len<i32>(ref x)==2 && *alias==17 && *second==29);\n        let usize grown=v::capacity<i32>(ref x)+1;\n        assert(v::reserve<i32>(ref mut x,grown).is_ok);\n        assert(v::push<i32>(ref mut x,41).is_ok);\n        assert(*v::at<i32>(ref x,0)==17 && *v::at<i32>(ref x,2)==41);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "exclusive-resume",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn ref i32 forwarded(ref i32 value){return value;}\nfn i32 main(){\n    {\n        var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);\n        let ref mut i32 element=v::at_mut<i32>(ref mut x,0);\n        let ref mut i32 alias=element;\n        let ref i32 child=forwarded(alias);assert(*child==11);\n        *alias=37;assert(*element==37);\n        assert(v::push<i32>(ref mut x,43).is_ok);\n        assert(switch(v::pop<i32>(ref mut x)){case .some(n):{n==43}case .none:{false}});\n        assert(*v::at<i32>(ref x,0)==37);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "scalar-elements",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var v::Vec<u8> a=v::empty<u8>();assert(v::push<u8>(ref mut a,255).is_ok);\n        assert(*v::at<u8>(ref a,0)==255);let ref mut u8 aa=v::at_mut<u8>(ref mut a,0);*aa=7;assert(*aa==7);\n        var v::Vec<i64> b=v::empty<i64>();assert(v::push<i64>(ref mut b,-9223372036854775808).is_ok);\n        assert(*v::at<i64>(ref b,0)==-9223372036854775808);let ref mut i64 bb=v::at_mut<i64>(ref mut b,0);*bb=9223372036854775807;assert(*bb==9223372036854775807);\n        var v::Vec<u32> c=v::empty<u32>();assert(v::push<u32>(ref mut c,4294967295).is_ok);\n        assert(*v::at<u32>(ref c,0)==4294967295);let ref mut u32 cc=v::at_mut<u32>(ref mut c,0);*cc=19;assert(*cc==19);\n        var v::Vec<usize> d=v::empty<usize>();assert(v::push<usize>(ref mut d,18446744073709551615).is_ok);\n        assert(*v::at<usize>(ref d,0)==18446744073709551615);let ref mut usize dd=v::at_mut<usize>(ref mut d,0);*dd=23;assert(*dd==23);\n        var v::Vec<bool> e=v::empty<bool>();assert(v::push<bool>(ref mut e,true).is_ok);\n        assert(*v::at<bool>(ref e,0));let ref mut bool ee=v::at_mut<bool>(ref mut e,0);*ee=false;assert(!*ee);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "independent-owners",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var v::Vec<i32> a=v::empty<i32>();var v::Vec<i32> b=v::empty<i32>();\n        assert(v::push<i32>(ref mut a,11).is_ok && v::push<i32>(ref mut b,13).is_ok);\n        let ref mut i32 aa=v::at_mut<i32>(ref mut a,0);let ref mut i32 bb=v::at_mut<i32>(ref mut b,0);\n        *aa=19;*bb=23;assert(*aa==19 && *bb==23);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "bounds-empty",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();discard *v::at<i32>(ref x,0);return 7;}",
+      "trap": 5,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "bounds-length",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);discard *v::at_mut<i32>(ref mut x,1);return 7;}",
+      "trap": 5,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "bounds-max",
+      "body": "fn i32 main(){var v::Vec<i64> x=v::empty<i64>();assert(v::push<i64>(ref mut x,11).is_ok);discard *v::at<i64>(ref x,18446744073709551615);return 7;}",
+      "trap": 5,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "shared-push",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);discard v::push<i32>(ref mut x,23);assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-reserve",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);discard v::reserve<i32>(ref mut x,64);assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-pop",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);discard v::pop<i32>(ref mut x);assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-clear",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);discard v::clear<i32>(ref mut x);assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-replace",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);x=v::empty<i32>();assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-move",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);let v::Vec<i32> moved=x;assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-exclusive",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);let ref mut i32 other=v::at_mut<i32>(ref mut x,0);*other=3;assert(*a==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "exclusive-owner-read",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref mut i32 a=v::at_mut<i32>(ref mut x,0);discard v::len<i32>(ref x);*a=3;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "exclusive-second",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref mut i32 a=v::at_mut<i32>(ref mut x,0);let ref mut i32 b=v::at_mut<i32>(ref mut x,0);*a=3;*b=5;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "child-freezes-parent",
+      "body": "fn ref i32 forwarded(ref i32 value){return value;}fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref mut i32 a=v::at_mut<i32>(ref mut x,0);let ref i32 child=forwarded(a);*a=3;assert(*child==3);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "escaped-owner",
+      "body": "fn ref i32 escaped(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);return v::at<i32>(ref x,0);}fn i32 main(){return 7;}",
+      "diagnostic": "code 2102"
+    },
+    {
+      "name": "stolen-borrow",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);discard unsafe{storage_borrow<i32>(ref x,null)};return 7;}",
+      "diagnostic": "code 5102"
+    },
+    {
+      "name": "stolen-address",
+      "body": "fn i32 main(){discard unsafe{storage_element_address<i32>(null,0)};return 7;}",
+      "diagnostic": "code 5102"
+    },
+    {
+      "name": "retained-call-alias",
+      "body": "fn ref i32 forwarded(ref i32 value){return value;}fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);let ref i32 alias=forwarded(a);discard v::push<i32>(ref mut x,23);assert(*alias==11);return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "loop-reentry",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);let ref i32 a=v::at<i32>(ref x,0);var usize i=0;while(i<2){assert(*a==11);discard v::push<i32>(ref mut x,23);i+=1;}return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "later-argument",
+      "body": "fn i32 combined(ref i32 a,usize count){return *a;}fn i32 main(){var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,11).is_ok);discard combined(v::at<i32>(ref x,0),v::clear<i32>(ref mut x));return 7;}",
+      "diagnostic": "code 2101"
+    }
+  ]
+}

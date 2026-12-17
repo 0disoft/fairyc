@@ -1,0 +1,85 @@
+{
+  "suite": "sdk-buffer",
+  "sdk": "internal/sdkstdlib/sources/std/bytes.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c",
+    "stage0_buffer.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::bytes as b;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "buffer-decimal-formatting",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var b::Buffer x=b::empty();\n        assert(b::append_i32(ref mut x,-2147483648).is_ok && b::append_byte(ref mut x,44).is_ok);\n        assert(b::append_i64(ref mut x,-9223372036854775808).is_ok && b::append_byte(ref mut x,44).is_ok);\n        assert(b::append_u32(ref mut x,4294967295).is_ok && b::append_byte(ref mut x,44).is_ok);\n        assert(b::append_usize(ref mut x,18446744073709551615).is_ok);\n        assert(b::equal(b::view(ref x),b\"-2147483648,-9223372036854775808,4294967295,18446744073709551615\"));\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "buffer-lifecycle",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var b::Buffer x=b::empty();assert(b::is_empty(ref x) && b::capacity(ref x)==0 && b::view(ref x)[..].is_empty);\n        assert(b::append(ref mut x,b\"ab\").is_ok && b::append_byte(ref mut x,99).is_ok);\n        assert(b::equal(b::view(ref x),b\"abc\"));let usize capacity=b::capacity(ref x);\n        assert(b::reserve(ref mut x,capacity+1).is_ok && b::equal(b::view(ref x),b\"abc\"));\n        assert(b::resize_zeroed(ref mut x,6).is_ok);let ref u8[] a=b::view(ref x);assert(a.len==6 && a[0]==97 && a[3]==0 && a[5]==0);\n        let ref mut u8[] m=b::view_mut(ref mut x);let ref mut u8[] child=m[1..3];child[0]=120;assert(child[0]==120);m[2]=121;assert(m[2]==121);\n        assert(b::truncate(ref mut x,3).is_ok && b::equal(b::view(ref x),b\"axy\"));\n        assert(b::clear(ref mut x).is_ok && b::len(ref x)==0);assert(b::append_bool(ref mut x,true).is_ok);\n        assert(b::equal(b::view(ref x),b\"true\"));\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "buffer-copy-and-move",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn b::Buffer copied(){return switch(b::copy(b\"a\\0z\")){case .ok(x):{x}case .err(_):{assert(false);b::empty()}};}\nfn i32 main(){\n    {\n        let b::Buffer x=copied();assert(b::equal(b::view(ref x),b\"a\\0z\"));let b::Buffer moved=x;\n        assert(b::len(ref moved)==3 && b::view(ref moved)[1]==0);\n        var b::Buffer reserved=switch(b::with_capacity(17)){case .ok(x):{x}case .err(_):{assert(false);b::empty()}};\n        assert(b::capacity(ref reserved)>=17 && b::is_empty(ref reserved));assert(b::append(ref mut reserved,b::view(ref moved)).is_ok);\n        assert(b::equal(b::view(ref reserved),b\"a\\0z\"));\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "buffer-allocation-failure",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        unsafe{fixture_fail_next();}assert(!b::with_capacity(17).is_ok);assert(unsafe{fixture_live()}==0);\n        var b::Buffer x=b::empty();assert(b::append(ref mut x,b\"hello\").is_ok);let usize capacity=b::capacity(ref x);\n        unsafe{fixture_fail_next();}assert(!b::resize_zeroed(ref mut x,capacity+1).is_ok);\n        assert(b::len(ref x)==5 && b::capacity(ref x)==capacity && b::equal(b::view(ref x),b\"hello\"));\n        assert(!b::truncate(ref mut x,6).is_ok && b::equal(b::view(ref x),b\"hello\"));\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "retained-buffer-view",
+      "body": "fn i32 main(){var b::Buffer x=b::empty();let ref u8[] a=b::view(ref x);discard b::clear(ref mut x);discard a.len;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "retained-buffer-move",
+      "body": "fn i32 main(){let b::Buffer x=b::empty();let ref u8[] a=b::view(ref x);let b::Buffer y=x;discard a.len;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "shared-buffer-store",
+      "body": "fn i32 main(){var b::Buffer x=b::empty();let ref u8[] a=b::view(ref x);a[0]=7;return 7;}",
+      "diagnostic": "phase 5 code 4"
+    },
+    {
+      "name": "buffer-local-escape",
+      "body": "fn ref u8[] escaped(){let b::Buffer x=b::empty();return b::view(ref x);}fn i32 main(){return 7;}",
+      "diagnostic": "code 2102"
+    },
+    {
+      "name": "stolen-buffer-symbol",
+      "body": "@link_name(\"fy_std_buffer_drop_v0\")unsafe extern C fn u32 stolen(ptr mut void p);fn i32 main(){return 7;}",
+      "diagnostic": "code 5106"
+    }
+  ]
+}

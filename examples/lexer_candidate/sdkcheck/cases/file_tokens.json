@@ -1,0 +1,40 @@
+{
+  "suite": "file-tokens",
+  "sdk": "examples/lexer_candidate/src/file_tokens.fy",
+  "dependencies": [
+    "examples/lexer_candidate/src/file_source.fy",
+    "examples/lexer_candidate/src/scanner.fy",
+    "examples/lexer_candidate/src/candidate_limits.fy",
+    "examples/lexer_candidate/src/numbers.fy",
+    "examples/lexer_candidate/src/diagnostics.fy",
+    "examples/lexer_candidate/src/utf8.fy",
+    "examples/lexer_candidate/src/strings.fy",
+    "examples/lexer_candidate/src/budget.fy",
+    "examples/lexer_candidate/src/token_output.fy",
+    "internal/sdkstdlib/sources/std/fs.fy",
+    "internal/sdkstdlib/sources/std/text.fy",
+    "internal/sdkstdlib/sources/std/bytes.fy",
+    "internal/sdkstdlib/sources/std/io.fy",
+    "internal/sdkstdlib/sources/optional/std/vec.fy"
+  ],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_buffer.c",
+    "stage0_windows_file.c",
+    "stage0_windows_file_portable.c",
+    "stage0_windows_file_metadata.c",
+    "stage0_windows_file_link.c",
+    "stage0_windows_file_remove_tree.c",
+    "stage0_windows_file_buffer.c",
+    "stage0_windows_directory.c",
+    "stage0_text_view.c",
+    "stage0_owned_text.c",
+    "stage0_vector_storage.c",
+    "stage0_windows_console.c"
+  ],
+  "includes": true,
+  "preamble": "module main;import file_tokens as tokens;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n\n",
+  "suffix": "",
+  "cases": []
+}

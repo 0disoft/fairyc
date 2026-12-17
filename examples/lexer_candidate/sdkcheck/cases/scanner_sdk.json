@@ -1,0 +1,38 @@
+{
+  "suite": "scanner-sdk",
+  "sdk": "examples/lexer_candidate/src/scanner.fy",
+  "dependencies": [
+    "examples/lexer_candidate/src/candidate_limits.fy",
+    "examples/lexer_candidate/src/numbers.fy",
+    "examples/lexer_candidate/src/diagnostics.fy",
+    "examples/lexer_candidate/src/utf8.fy",
+    "examples/lexer_candidate/src/strings.fy",
+    "examples/lexer_candidate/src/budget.fy",
+    "internal/sdkstdlib/sources/std/bytes.fy",
+    "internal/sdkstdlib/sources/std/io.fy",
+    "internal/sdkstdlib/sources/optional/std/vec.fy"
+  ],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c",
+    "stage0_buffer.c",
+    "stage0_windows_console.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import scanner as s;import std::bytes as b;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "owned-tokens-cooked-diagnostics-and-limits",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 exercise(){\n    let ref u8[] source=b\"true \\\"a\\\\n\\\" b\\\"\\\\x41\\\" 0x1f /* unclosed\";\n    let input=switch(b::copy(source)){case .ok(x):{x}case .err(_):{return 0;}};\n    let stream=switch(s::collect(input,false,65536,1048576,256,16777216)){case .ok(x):{x}case .err(_):{return 0;}};\n    assert(b::equal(s::source_view(ref stream),source));\n    var usize position=0;var usize i=0;var bool keyword=false;var bool string=false;var bool bytes=false;var bool integer=false;\n    while(i<s::token_count(ref stream)){\n        let info=s::token_info(ref stream,i);let raw=s::token_raw(ref stream,i);let cooked=s::token_cooked(ref stream,i);\n        assert(info.start==position && info.end>=info.start && b::equal(raw,source[info.start..info.end]));position=info.end;\n        if(info.kind==4){keyword=true;assert(b::equal(cooked,b\"true\"));}\n        // The private Stream stores cooked literal payloads as hex text, as in\n        // the scanner report protocol consumed by the parser/literal modules.\n        if(info.kind==7){string=true;assert(b::equal(cooked,b\"610a\"));}\n        if(info.kind==8){bytes=true;assert(b::equal(cooked,b\"41\"));}\n        if(info.kind==5){integer=true;assert(b::equal(raw,b\"0x1f\"));}\n        if(info.kind==1){assert(i+1==s::token_count(ref stream) && info.start==source.len && info.end==source.len);}\n        i+=1;\n    }\n    assert(position==source.len && keyword && string && bytes && integer);\n    assert(s::diagnostic_count(ref stream)==1);let problem=s::diagnostic_info(ref stream,0);\n    assert(problem.code==1 && problem.exit_repair && b::equal(s::diagnostic_token(ref stream,0),b\"*/\"));\n    let storage=s::storage(ref stream);assert(storage.source_bytes==source.len && storage.cooked_bytes>=3 && storage.diagnostic_bytes==2 && storage.diagnostics==1);\n    s::release(stream);\n    let limited_input=switch(b::copy(b\"abcdef\")){case .ok(x):{x}case .err(_):{return 0;}};\n    let limited=switch(s::collect(limited_input,false,3,1048576,256,16777216)){case .ok(x):{x}case .err(_):{return 0;}};\n    assert(s::diagnostic_count(ref limited)==1 && s::diagnostic_info(ref limited,0).code==10);\n    assert(s::token_count(ref limited)==2 && b::equal(s::token_raw(ref limited,0),b\"abcdef\") && s::token_info(ref limited,1).kind==1);\n    s::release(limited);return 7;\n}\nfn i32 main(){assert(exercise()==7);assert(unsafe{fixture_live()}==0);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    }
+  ]
+}

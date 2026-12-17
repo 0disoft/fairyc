@@ -1,0 +1,40 @@
+{
+  "suite": "file-source",
+  "sdk": "examples/lexer_candidate/src/file_source.fy",
+  "dependencies": [
+    "examples/lexer_candidate/src/candidate_limits.fy",
+    "internal/sdkstdlib/sources/std/fs.fy",
+    "internal/sdkstdlib/sources/std/text.fy",
+    "internal/sdkstdlib/sources/std/bytes.fy"
+  ],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_buffer.c",
+    "stage0_windows_file.c",
+    "stage0_windows_file_portable.c",
+    "stage0_windows_file_metadata.c",
+    "stage0_windows_file_link.c",
+    "stage0_windows_file_remove_tree.c",
+    "stage0_windows_file_buffer.c",
+    "stage0_windows_directory.c",
+    "stage0_text_view.c",
+    "stage0_owned_text.c"
+  ],
+  "includes": true,
+  "preamble": "module main;import file_source as files;import std::bytes as b;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n\n#include <windows.h>\nstatic size_t fixture_open_files;\nstatic HANDLE fixture_create_file(LPCWSTR path,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES security,DWORD mode,DWORD flags,HANDLE template_file){\n    HANDLE file=CreateFileW(path,access,share,security,mode,flags,template_file);\n    if(file!=INVALID_HANDLE_VALUE)fixture_open_files++;\n    return file;\n}\nstatic BOOL fixture_close_handle(HANDLE file){\n    BOOL closed=CloseHandle(file);\n    if(closed){if(!fixture_open_files)abort();fixture_open_files--;}\n    return closed;\n}\nsize_t fixture_open_count(void){return fixture_open_files;}\n#define CreateFileW fixture_create_file\n#define CloseHandle fixture_close_handle\n",
+  "suffix": "",
+  "cases": [
+    {
+      "name": "bounded-inputs-and-cleanup",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn usize fixture_open_count();\nfn bool error(Result<b::Buffer,u32> result,u32 expected){return switch(result){case .ok(_):{false}case .err(code):{code==expected}};}\n@effects(filesystem) fn i32 main(){\n    {\n        let b::Buffer input=switch(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/정상.fy\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n        assert(b::equal(b::view(ref input),b\"module main;\\nfn i32 main(){return 7;}\\n\"));\n        assert(unsafe{fixture_open_count()}==0 && unsafe{fixture_live()}==1);\n    }\n    {\n        let b::Buffer input=switch(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/empty.fy\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n        assert(b::len(ref input)==0 && unsafe{fixture_open_count()}==0);\n    }\n    {\n        let b::Buffer input=switch(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/boundary.fy\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n        assert(b::len(ref input)==65536 && b::view(ref input)[0]==65 && b::view(ref input)[65535]==90);\n    }\n    assert(error(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/overflow.fy\"),4));\n    assert(error(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/missing.fy\"),1));\n    assert(error(files::load(b\"\\xff\"),1));\n    assert(error(files::load(b\"\"),1));\n    unsafe{fixture_fail_next();}assert(error(files::load(b\"@ROOT@/.cache/candidate-tagged/file-source/정상.fy\"),3));\n    assert(unsafe{fixture_open_count()}==0 && unsafe{fixture_live()}==0);\n    {\n        let b::Buffer input=switch(files::manifest(b\"@ROOT@/.cache/candidate-tagged/file-source/정상.fy\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n        assert(b::len(ref input)==38);\n    }\n    assert(error(files::manifest(b\"@ROOT@/.cache/candidate-tagged/file-source/overflow.fy\"),4));\n    var u8[4096] long_path=[65;4096];assert(error(files::manifest(ref long_path),1));\n    assert(unsafe{fixture_open_count()}==0 && unsafe{fixture_live()}==0);\n    return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    }
+  ]
+}

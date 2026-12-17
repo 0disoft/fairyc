@@ -1,0 +1,90 @@
+{
+  "suite": "vector-resources",
+  "sdk": "internal/sdkstdlib/sources/optional/std/vec.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::vec as v;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n\nstatic int32_t fixture_drop_log[64];\nstatic size_t fixture_drop_size;\nvoid fixture_drop(int32_t n){if(fixture_drop_size>=64)abort();fixture_drop_log[fixture_drop_size++]=n;}\nsize_t fixture_drops(void){return fixture_drop_size;}\nint32_t fixture_drop_at(size_t i){if(i>=fixture_drop_size)abort();return fixture_drop_log[i];}\n",
+  "cases": [
+    {
+      "name": "resource-element-borrows",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\n\nfn i32 main(){\n    {\n        var v::Vec<Item> x=v::empty<Item>();assert(v::push<Item>(ref mut x,item(11)).is_ok && v::push<Item>(ref mut x,item(23)).is_ok);\n        let ref Item a=v::at<Item>(ref x,0);assert(a.n==11);\n        let ref mut Item b=v::at_mut<Item>(ref mut x,0);b.n=17;assert(b.n==17);\n        assert(v::clear<Item>(ref mut x)==2 && unsafe{fixture_drops()}==2);\n        assert(unsafe{fixture_drop_at(0)}==23 && unsafe{fixture_drop_at(1)}==17);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "short-circuit-owned-temporaries",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\n\nfn i32 main(){\n    {\n        var v::Vec<Item> x=v::empty<Item>();\n        assert(!(false && v::push<Item>(ref mut x,item(11)).is_ok));\n        assert(true || v::push<Item>(ref mut x,item(23)).is_ok);\n        assert(v::is_empty<Item>(ref x) && unsafe{fixture_drops()}==0);\n        unsafe{fixture_fail_next();}assert(!(true && v::push<Item>(ref mut x,item(41)).is_ok));\n        assert(v::is_empty<Item>(ref x) && unsafe{fixture_drops()}==1 && unsafe{fixture_drop_at(0)}==41);\n        assert(false || v::push<Item>(ref mut x,item(37)).is_ok);\n        assert(v::len<Item>(ref x)==1 && unsafe{fixture_drops()}==1);\n    }\n    assert(unsafe{fixture_live()}==0 && unsafe{fixture_drops()}==2 && unsafe{fixture_drop_at(1)}==37);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "resource-lifecycle",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\n\nfn i32 main(){\n    {\n        var v::Vec<Item> x=v::empty<Item>();assert(v::is_empty<Item>(ref x));\n        assert(v::push<Item>(ref mut x,item(11)).is_ok && v::push<Item>(ref mut x,item(23)).is_ok && v::push<Item>(ref mut x,item(37)).is_ok);\n        assert(unsafe{fixture_drops()}==0);\n        assert(switch(v::pop<Item>(ref mut x)){case .some(n):{n.n==37}case .none:{false}});\n        assert(unsafe{fixture_drops()}==1 && unsafe{fixture_drop_at(0)}==37);\n        let usize capacity=v::capacity<Item>(ref x);assert(v::reserve<Item>(ref mut x,capacity+1).is_ok);\n        assert(unsafe{fixture_drops()}==1 && v::len<Item>(ref x)==2);\n        assert(v::truncate<Item>(ref mut x,1)==1);assert(unsafe{fixture_drops()}==2 && unsafe{fixture_drop_at(1)}==23);\n        assert(v::clear<Item>(ref mut x)==1 && v::clear<Item>(ref mut x)==0);\n        assert(unsafe{fixture_drops()}==3 && unsafe{fixture_drop_at(2)}==11);\n        assert(v::push<Item>(ref mut x,item(41)).is_ok);\n    }\n    assert(unsafe{fixture_live()}==0 && unsafe{fixture_drops()}==4 && unsafe{fixture_drop_at(3)}==41);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "resource-oom-donor",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\n\nfn i32 main(){\n    {\n        var v::Vec<Item> x=v::empty<Item>();unsafe{fixture_fail_next();}\n        let Result<usize,Item> failed=v::push<Item>(ref mut x,item(17));\n        assert(v::len<Item>(ref x)==0 && v::capacity<Item>(ref x)==0 && unsafe{fixture_drops()}==0);\n        let Item donor=switch(failed){case .err(n):{n}case .ok(_):{assert(false);item(0)}};\n        assert(donor.n==17 && unsafe{fixture_drops()}==0);assert(v::push<Item>(ref mut x,donor).is_ok);\n        let usize capacity=v::capacity<Item>(ref x);var usize i=1;while(i<capacity){assert(v::push<Item>(ref mut x,item(23)).is_ok);i+=1;}\n        unsafe{fixture_fail_next();}let Result<usize,Item> growth=v::push<Item>(ref mut x,item(41));\n        assert(v::len<Item>(ref x)==capacity && v::capacity<Item>(ref x)==capacity && unsafe{fixture_drops()}==0);\n        assert(switch(growth){case .err(n):{n.n==41}case .ok(_):{false}});\n        assert(unsafe{fixture_drops()}==1 && unsafe{fixture_drop_at(0)}==41);\n        assert(v::clear<Item>(ref mut x)==capacity);assert(unsafe{fixture_drops()}==capacity+1);\n        assert(unsafe{fixture_drop_at(capacity)}==17);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "nested-resource-cleanup",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\n\nresource Diagnostic{Item token;Item message;cleanup{}}\nfn Diagnostic diagnostic(i32 token,i32 message){return Diagnostic{.token=item(token),.message=item(message)};}\nfn i32 main(){\n    {\n        var v::Vec<Diagnostic> x=v::empty<Diagnostic>();\n        assert(v::push<Diagnostic>(ref mut x,diagnostic(11,12)).is_ok && v::push<Diagnostic>(ref mut x,diagnostic(21,22)).is_ok);\n        let usize capacity=v::capacity<Diagnostic>(ref x);assert(v::reserve<Diagnostic>(ref mut x,capacity+1).is_ok);\n        assert(unsafe{fixture_drops()}==0);\n    }\n    assert(unsafe{fixture_live()}==0 && unsafe{fixture_drops()}==4);\n    assert(unsafe{fixture_drop_at(0)}==22 && unsafe{fixture_drop_at(1)}==21 && unsafe{fixture_drop_at(2)}==12 && unsafe{fixture_drop_at(3)}==11);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "retained-resource-borrow",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\nfn i32 main(){var v::Vec<Item> x=v::empty<Item>();assert(v::push<Item>(ref mut x,item(11)).is_ok);let ref Item a=v::at<Item>(ref x,0);discard v::clear<Item>(ref mut x);discard a.n;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "moved-donor",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\nfn i32 main(){var v::Vec<Item> x=v::empty<Item>();let Item donor=item(11);discard v::push<Item>(ref mut x,donor);discard donor.n;return 7;}",
+      "diagnostic": "phase 5 code 45"
+    },
+    {
+      "name": "wrong-resource",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\nresource Other{i32 n;cleanup{}}fn i32 main(){var v::Vec<Item> x=v::empty<Item>();discard v::push<Item>(ref mut x,Other{.n=7});return 7;}",
+      "diagnostic": "code 1"
+    },
+    {
+      "name": "stolen-put",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nunsafe extern C fn void fixture_drop(i32 value);\nunsafe extern C fn usize fixture_drops();\nunsafe extern C fn i32 fixture_drop_at(usize index);\nresource Item{i32 n;cleanup{unsafe{fixture_drop(this.n);}}}\nfn Item item(i32 n){return Item{.n=n};}\nfn i32 main(){discard unsafe{storage_put<Item>(null,item(7))};return 7;}",
+      "diagnostic": "code 5102"
+    }
+  ]
+}

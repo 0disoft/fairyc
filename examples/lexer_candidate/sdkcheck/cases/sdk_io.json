@@ -1,0 +1,89 @@
+{
+  "suite": "sdk-io",
+  "sdk": "internal/sdkstdlib/sources/std/io.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_windows_console.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::io as io;",
+  "prefix": "",
+  "suffix": "\nvoid fixture_disable_console(void){\n    SetStdHandle(STD_OUTPUT_HANDLE,INVALID_HANDLE_VALUE);\n    SetStdHandle(STD_ERROR_HANDLE,INVALID_HANDLE_VALUE);\n    SetStdHandle(STD_INPUT_HANDLE,INVALID_HANDLE_VALUE);\n}\n",
+  "cases": [
+    {
+      "name": "stdout-text-bytes",
+      "body": "\n@effects(console) fn i32 main(){\n    assert(switch(io::write(\"한글\")){case .ok(n):{n==6}case .err(_):{false}});\n    assert(switch(io::write_bytes(b\"A\\0B\")){case .ok(n):{n==3}case .err(_):{false}});\n    assert(switch(io::write(\"\")){case .ok(n):{n==0}case .err(_):{false}});return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "한글A\u0000B",
+        ""
+      ]
+    },
+    {
+      "name": "stdout-scalars",
+      "body": "\n@effects(console) fn i32 main(){\n    assert(switch(io::write_i32(-2147483648)){case .ok(n):{n==11}case .err(_):{false}});\n    assert(io::write(\"|\").is_ok && io::write_u32(4294967295).is_ok && io::write(\"|\").is_ok);\n    assert(io::write_usize(18446744073709551615).is_ok && io::write(\"|\").is_ok);\n    assert(switch(io::write_i64(-9223372036854775808)){case .ok(n):{n==20}case .err(_):{false}});\n    assert(io::write(\"|\").is_ok && io::write_i64(9223372036854775807).is_ok && io::write(\"|\").is_ok);\n    assert(io::write_i64(0).is_ok && io::write_bool(true).is_ok && io::write_bool(false).is_ok);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "-2147483648|4294967295|18446744073709551615|-9223372036854775808|9223372036854775807|0truefalse",
+        ""
+      ]
+    },
+    {
+      "name": "stderr-all",
+      "body": "\n@effects(console) fn i32 main(){\n    assert(io::write_stderr(\"한\").is_ok && io::write_stderr_bytes(b\"A\\0B\").is_ok);\n    assert(io::write_stderr_i32(-2147483648).is_ok && io::write_stderr(\"|\").is_ok);\n    assert(io::write_stderr_u32(4294967295).is_ok && io::write_stderr(\"|\").is_ok);\n    assert(io::write_stderr_usize(18446744073709551615).is_ok && io::write_stderr(\"|\").is_ok);\n    assert(io::write_stderr_i64(-9223372036854775808).is_ok && io::write_stderr_bool(false).is_ok);\n    assert(switch(io::write_stderr(\"\")){case .ok(n):{n==0}case .err(_):{false}});return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        "한A\u0000B-2147483648|4294967295|18446744073709551615|-9223372036854775808false"
+      ]
+    },
+    {
+      "name": "stdin-partial-eof",
+      "body": "\n@effects(console) fn i32 main(){\n    var u8[16] data=[0;16];data[9]=99;let ref mut u8[] view=ref mut data;var usize used=0;\n    assert(switch(io::read_stdin(view[..0])){case .ok(n):{n==0}case .err(_):{false}});\n    while(used<9){let usize n=switch(io::read_stdin(view[used..used+2])){case .ok(n):{n}case .err(_):{assert(false);0}};assert(n>0 && n<=2);used+=n;}\n    assert(used==9 && view[0]==237 && view[6]==65 && view[7]==0 && view[8]==66 && view[9]==99);\n    assert(switch(io::read_stdin(view[9..])){case .ok(n):{n==0}case .err(_):{false}});\n    assert(view[1]==149 && view[2]==156 && view[3]==234 && view[4]==184 && view[5]==128);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "한글A\u0000B",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "unavailable-stream-errors",
+      "body": "\nunsafe extern C fn void fixture_disable_console();\n@effects(console) fn i32 main(){\n    unsafe{fixture_disable_console();}\n    assert(switch(io::write(\"x\")){case .err(e):{e.status==2 && e.written==0}case .ok(_):{false}});\n    assert(switch(io::write_stderr_i32(7)){case .err(e):{e.status==2 && e.written==0}case .ok(_):{false}});\n    var u8[2] data=[0;2];data[0]=99;data[1]=99;let ref mut u8[] view=ref mut data;\n    assert(switch(io::read_stdin(view)){case .err(e):{e.status==2 && e.read==0}case .ok(_):{false}});\n    assert(view[0]==99 && view[1]==99);\n    assert(switch(io::write(\"\")){case .ok(n):{n==0}case .err(_):{false}});\n    assert(switch(io::read_stdin(view[..0])){case .ok(n):{n==0}case .err(_):{false}});return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "missing-console-effect",
+      "body": "fn i32 main(){discard io::write(\"x\");return 7;}",
+      "diagnostic": "code 7102"
+    },
+    {
+      "name": "missing-transitive-effect",
+      "body": "@effects(console)fn void emit(){discard io::write(\"x\");}fn i32 main(){emit();return 7;}",
+      "diagnostic": "code 7102"
+    },
+    {
+      "name": "shared-stdin",
+      "body": "@effects(console)fn i32 main(){let u8[2] data=[0;2];discard io::read_stdin(ref data);return 7;}",
+      "diagnostic": "code 1"
+    },
+    {
+      "name": "stolen-console-symbol",
+      "body": "@effects(console)@link_name(\"fy_std_stdout_write_i32_v0\")unsafe extern C fn usize stolen(i32 value);fn i32 main(){return 7;}",
+      "diagnostic": "code 5106"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "suite": "nominal-pointers",
+  "sdk": "examples/lexer_candidate/samples/nominal-pointer-provider.fy",
+  "dependencies": [],
+  "runtime": [],
+  "includes": false,
+  "preamble": "module main;import pointer_provider as p;",
+  "prefix": "\n#include <stdint.h>\nstruct Packet { int32_t value; };\nconst struct Packet *fixture_packet(const struct Packet *p) { return p; }\nint32_t fixture_read_packet(const struct Packet *p) { return p ? p->value : 7; }\nvoid fixture_write_packet(struct Packet *p) { p->value = 7; }\nvoid fixture_slot(void **p) { static int32_t value = 7; *p = &value; }\n",
+  "suffix": "",
+  "cases": [
+    {
+      "name": "opaque-output-regression",
+      "body": "\nunsafe extern C fn void fixture_slot(ptr mut ptr mut void x);\nfn i32 main(){var ptr mut void x=null;unsafe{fixture_slot(ref mut x as ptr mut ptr mut void);};assert(x!=null);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "imported-shared-pointer",
+      "body": "\nunsafe extern C fn i32 fixture_read_packet(ptr p::Packet x);\nfn i32 main(){let p::Packet x=p::Packet{.value=7};return unsafe{fixture_read_packet(ref x as ptr p::Packet)};}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "imported-mutable-pointer",
+      "body": "\nunsafe extern C fn void fixture_write_packet(ptr mut p::Packet x);\nfn i32 main(){var p::Packet x=p::Packet{.value=1};unsafe{fixture_write_packet(ref mut x as ptr mut p::Packet);};return x.value;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "imported-pointer-result",
+      "body": "\nunsafe extern C fn ptr p::Packet fixture_packet(ptr p::Packet x);\nunsafe extern C fn i32 fixture_read_packet(ptr p::Packet x);\nfn i32 main(){let p::Packet x=p::Packet{.value=7};let ptr p::Packet a=unsafe{ref x as ptr p::Packet};let ptr p::Packet b=unsafe{fixture_packet(a)};assert(a==b && p::identity(b)==a);return unsafe{fixture_read_packet(b)};}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "typed-null",
+      "body": "\nunsafe extern C fn i32 fixture_read_packet(ptr p::Packet x);\nfn i32 main(){let ptr p::Packet x=null;assert(x==null);return unsafe{fixture_read_packet(x)};}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "wrong-pointee",
+      "body": "fn i32 main(){let p::Packet x=p::Packet{.value=7};let ptr p::Other a=unsafe{ref x as ptr p::Other};return 7;}",
+      "diagnostic": "code 52"
+    },
+    {
+      "name": "strengthened-borrow",
+      "body": "fn i32 main(){let p::Packet x=p::Packet{.value=7};let ptr mut p::Packet a=unsafe{ref x as ptr mut p::Packet};return 7;}",
+      "diagnostic": "code 52"
+    },
+    {
+      "name": "missing-unsafe",
+      "body": "fn i32 main(){let p::Packet x=p::Packet{.value=7};let ptr p::Packet a=ref x as ptr p::Packet;return 7;}",
+      "diagnostic": "code 5101"
+    },
+    {
+      "name": "ordinary-struct-extern",
+      "body": "struct Local{i32 value;}unsafe extern C fn i32 fixture_read_packet(ptr Local x);fn i32 main(){return 7;}",
+      "diagnostic": "code 5102"
+    },
+    {
+      "name": "resource-pointer",
+      "body": "resource R{i32 value;cleanup{}}fn i32 main(){let ptr R x=null;return 7;}",
+      "diagnostic": "phase 4 code 3"
+    }
+  ]
+}

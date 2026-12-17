@@ -1,0 +1,46 @@
+{
+  "suite": "sdk-file",
+  "sdk": "internal/sdkstdlib/sources/std/fs.fy",
+  "dependencies": [
+    "internal/sdkstdlib/sources/std/bytes.fy"
+  ],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_buffer.c",
+    "stage0_windows_file.c",
+    "stage0_windows_file_portable.c",
+    "stage0_windows_file_metadata.c",
+    "stage0_windows_file_link.c",
+    "stage0_windows_file_remove_tree.c",
+    "stage0_windows_file_buffer.c",
+    "stage0_windows_directory.c",
+    "stage0_text_view.c"
+  ],
+  "includes": true,
+  "preamble": "module main;import std::fs as f;",
+  "prefix": "#include <stddef.h>\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n",
+  "suffix": "",
+  "cases": [
+    {
+      "name": "write-sync-replace-read-close",
+      "body": "\n@effects(filesystem) fn i32 main(){\n    let f::File original=switch(f::create_truncate_utf8(\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-target.tmp\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n    assert(f::close(original).is_ok);\n    var f::File next=switch(f::create_truncate_utf8(\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-replacement.tmp\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n    let ref u8[] payload=b\"한\\0Z\";\n    assert(switch(f::write(ref mut next,payload[..3])){case .ok(n):{n==3}case .err(_):{false}});\n    assert(switch(f::write_all(ref mut next,payload[3..])){case .ok(n):{n==payload.len-3}case .err(_):{false}});\n    assert(f::sync(ref mut next).is_ok);assert(f::close(next).is_ok);\n    assert(f::replace_file(c\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-replacement.tmp\",c\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-target.tmp\").is_ok);\n    assert(switch(f::open_read_utf8(\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-replacement.tmp\")){case .ok(_):{false}case .err(e):{e.status!=0}});\n    var f::File file=switch(f::open_read_utf8(\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-target.tmp\")){case .ok(x):{x}case .err(_):{assert(false);return 1;}};\n    assert(switch(f::kind(ref file)){case .ok(k):{switch(k){case .Disk:{true}case .Character:{false}case .Pipe:{false}case .Unknown:{false}}}case .err(_):{false}});\n    var u8[8] data=[99;8];let ref mut u8[] view=ref mut data;\n    assert(switch(f::read(ref mut file,view)){case .ok(n):{n==payload.len}case .err(_):{false}});\n    var usize i=0;while(i<payload.len){assert(view[i]==payload[i]);i+=1;}assert(view[5]==99);\n    assert(switch(f::read(ref mut file,view)){case .ok(n):{n==0}case .err(_):{false}});\n    assert(f::close(file).is_ok && f::remove_file(c\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-target.tmp\").is_ok);\n    assert(switch(f::open_read_utf8(\"@ROOT@/.cache/candidate-tagged/sdk-file/파일-target.tmp\")){case .ok(_):{false}case .err(e):{e.status!=0}});\n    assert(switch(f::open_read_utf8(\"bad\\0path\")){case .ok(_):{false}case .err(e):{e.status==2}});\n    return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "missing-filesystem-effect",
+      "body": "fn i32 main(){discard f::open_read_utf8(\"x\");return 7;}",
+      "diagnostic": "code 7102"
+    },
+    {
+      "name": "stolen-file-symbol",
+      "body": "@effects(filesystem)@link_name(\"fy_std_file_open_utf8_v0\")unsafe extern C fn usize stolen(i32 value);fn i32 main(){return 7;}",
+      "diagnostic": "code 5106"
+    }
+  ]
+}

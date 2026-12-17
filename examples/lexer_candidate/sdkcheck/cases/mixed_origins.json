@@ -1,0 +1,112 @@
+{
+  "suite": "mixed-origins",
+  "sdk": "internal/sdkstdlib/sources/std/bytes.fy",
+  "dependencies": [
+    "internal/sdkstdlib/sources/optional/std/vec.fy"
+  ],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c",
+    "stage0_buffer.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::bytes as b;import std::vec as v;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "input-or-cooked-vector",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn ref u8[] identity(ref u8[] data){return data;}\nfn usize count(ref u8[] input,bool cooked){\n    var v::Vec<b::Buffer> values=v::empty<b::Buffer>();\n    let b::Buffer text=switch(b::copy(b\"\\x03\\x04\")){case .ok(x):{x}case .err(_):{return 0;}};\n    assert(v::push<b::Buffer>(ref mut values,text).is_ok);\n    let ref u8[] payload=if(cooked){b::view(v::at<b::Buffer>(ref values,0))}else{input};\n    let ref u8[] alias=identity(payload);var usize sum=0;\n    for(let u8 byte in alias){sum+=byte as usize;}return sum;\n}\nfn i32 main(){assert(count(b\"\\x01\\x02\",false)==3 && count(b\"\\x01\\x02\",true)==7);assert(unsafe{fixture_live()}==0);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "tagged-and-static",
+      "body": "\nfn i32 run(bool first){var u8[2] a=[2,3];var u8[2] b=[4,5];\n    let ref u8[] av=ref a;let ref u8[] bv=ref b;\n    let Option<ref u8[]> selected=if(first){.some(av)}else{.some(bv)};\n    let ref u8[] data=switch(selected){case .some(x):{x}case .none:{b\"\\x00\"}};\n    assert(data.len==2 && data[0]==if(first){2}else{4});\n    a[0]=9;b[0]=9;let ref u8[] after=if(first){ref a}else{b\"\\x09\"};assert(after[0]==9);return 7;\n}fn i32 main(){assert(run(true)==7 && run(false)==7);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "exclusive-selection",
+      "body": "\nfn i32 edit(ref mut u8[] a,ref mut u8[] b,bool first){\n    let ref mut u8[] selected=if(first){a}else{b};selected[0]=7;assert(selected[0]==7);return 7;\n}\nfn i32 main(){var u8[1] a=[1];var u8[1] b=[2];assert(edit(ref mut a,ref mut b,true)==7 && a[0]==7 && b[0]==2);\n    assert(edit(ref mut a,ref mut b,false)==7 && b[0]==7);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "nested-and-generic",
+      "body": "\nfn T pick<T>(T marker,ref u8[] a,ref u8[] b,ref u8[] c,bool first,bool second){\n    let ref u8[] selected=if(first){if(second){a}else{b}}else{c};assert(selected[0]>=1 && selected[0]<=3);return marker;\n}fn i32 main(){let ref u8[] a=b\"\\x01\";let ref u8[] b=b\"\\x02\";let ref u8[] c=b\"\\x03\";\n    assert(pick<i32>(7,a,b,c,true,true)==7 && pick<bool>(true,a,b,c,true,false) && pick<i32>(7,a,b,c,false,false)==7);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "recursive-return-unknown",
+      "body": "fn ref u8[] bad(ref u8[] data){return bad(data);}fn i32 main(){return 7;}",
+      "diagnostic": "code 2103"
+    },
+    {
+      "name": "cached-origin-depth",
+      "body": "fn i32 main(){let u8[1] a=[1];let ref u8[] p0=ref a;let ref u8[] p1=p0;let ref u8[] p2=p1;let ref u8[] p3=p2;let ref u8[] p4=p3;let ref u8[] p5=p4;let ref u8[] p6=p5;let ref u8[] p7=p6;let ref u8[] p8=p7;let ref u8[] p9=p8;let ref u8[] p10=p9;let ref u8[] p11=p10;let ref u8[] p12=p11;let ref u8[] p13=p12;let ref u8[] p14=p13;let ref u8[] p15=p14;let ref u8[] p16=p15;let ref u8[] p17=p16;let ref u8[] p18=p17;let ref u8[] p19=p18;let ref u8[] p20=p19;let ref u8[] p21=p20;let ref u8[] p22=p21;let ref u8[] p23=p22;let ref u8[] p24=p23;let ref u8[] p25=p24;let ref u8[] p26=p25;let ref u8[] p27=p26;let ref u8[] p28=p27;let ref u8[] p29=p28;let ref u8[] p30=p29;let ref u8[] p31=p30;let ref u8[] p32=p31;let ref u8[] p33=p32;let ref u8[] p34=p33;let ref u8[] p35=p34;let ref u8[] p36=p35;let ref u8[] p37=p36;let ref u8[] p38=p37;let ref u8[] p39=p38;let ref u8[] p40=p39;let ref u8[] p41=p40;let ref u8[] p42=p41;let ref u8[] p43=p42;let ref u8[] p44=p43;let ref u8[] p45=p44;let ref u8[] p46=p45;let ref u8[] p47=p46;let ref u8[] p48=p47;let ref u8[] p49=p48;let ref u8[] p50=p49;let ref u8[] p51=p50;let ref u8[] p52=p51;let ref u8[] p53=p52;let ref u8[] p54=p53;let ref u8[] p55=p54;let ref u8[] p56=p55;let ref u8[] p57=p56;let ref u8[] p58=p57;let ref u8[] p59=p58;let ref u8[] p60=p59;let ref u8[] p61=p60;let ref u8[] p62=p61;let ref u8[] p63=p62;let ref u8[] p64=p63;let ref u8[] p65=p64;let ref u8[] p66=p65;let ref u8[] p67=p66;let ref u8[] p68=p67;let ref u8[] p69=p68;let ref u8[] p70=p69;return p70[0] as i32;}",
+      "diagnostic": "code 2 ("
+    },
+    {
+      "name": "left-owner-write",
+      "body": "fn i32 main(){var u8[1] a=[1];var u8[1] b=[2];let ref u8[] p=if(true){ref a}else{ref b};a[0]=9;return p[0] as i32;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "right-owner-write",
+      "body": "fn i32 main(){var u8[1] a=[1];var u8[1] b=[2];let ref u8[] p=if(true){ref a}else{ref b};b[0]=9;return p[0] as i32;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "resource-move-held",
+      "body": "fn i32 main(){let b::Buffer a=b::empty();let b::Buffer other=b::empty();let ref u8[] p=if(true){b::view(ref a)}else{b::view(ref other)};let b::Buffer moved=other;discard p.len;return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "inner-owner-escape",
+      "body": "fn i32 main(){let u8[1] a=[1];let ref u8[] p={let u8[1] b=[2];if(true){ref a}else{ref b}};return p[0] as i32;}",
+      "diagnostic": "code 2102"
+    },
+    {
+      "name": "ambiguous-input-return",
+      "body": "fn ref u8[] bad(ref u8[] a,ref u8[] b,bool first){return if(first){a}else{b};}fn i32 main(){return 7;}",
+      "diagnostic": "code 2103"
+    },
+    {
+      "name": "mixed-local-return",
+      "body": "fn ref u8[] bad(ref u8[] a,bool first){let u8[1] b=[2];return if(first){a}else{ref b};}fn i32 main(){return 7;}",
+      "diagnostic": "code 2103"
+    },
+    {
+      "name": "exclusive-left-parent",
+      "body": "fn i32 bad(ref mut u8[] a,ref mut u8[] b,bool first){let ref mut u8[] selected=if(first){a}else{b};a[0]=9;return selected[0] as i32;}fn i32 main(){return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "exclusive-right-parent",
+      "body": "fn i32 bad(ref mut u8[] a,ref mut u8[] b,bool first){let ref mut u8[] selected=if(first){a}else{b};b[0]=9;return selected[0] as i32;}fn i32 main(){return 7;}",
+      "diagnostic": "code 2101"
+    }
+  ]
+}

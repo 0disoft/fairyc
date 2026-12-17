@@ -1,0 +1,138 @@
+{
+  "suite": "array-field-views",
+  "sdk": "internal/sdkstdlib/sources/std/bytes.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c",
+    "stage0_buffer.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::bytes as b;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "mutable-record-parameter",
+      "body": "\nstruct Index{usize[4] slots;}\nfn void set(ref mut Index p,usize at,usize value){let ref mut usize[] slots=ref mut p.slots;slots[at]=value;}\nfn i32 main(){var Index p=Index{.slots=[0;4]};set(ref mut p,2,7);assert(p.slots[2]==7 && p.slots[0]==0);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "nested-shared-origin",
+      "body": "\nstruct Inner{u8[4] bytes;}struct Packet{Inner inner;usize length;}\nfn ref u8[] tail(ref Packet p){return ref p.inner.bytes[1..p.length];}\nfn i32 main(){let Packet p=Packet{.inner=Inner{.bytes=[1,2,3,4]},.length=3};\n    let ref u8[] full=ref p.inner.bytes;let ref u8[] again=ref p.inner.bytes[..];\n    assert(unsafe{full as ptr u8}==unsafe{again as ptr u8});\n    let ref u8[] data=tail(ref p);assert(data.len==2 && data[0]==2 && data[1]==3);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "exclusive-original-storage",
+      "body": "\nstruct Inner{u8[4] bytes;}struct Packet{Inner inner;usize length;}\nfn i32 main(){var Packet p=Packet{.inner=Inner{.bytes=[1,2,3,4]},.length=4};\n    let ref mut u8[] data=ref mut p.inner.bytes[1..];data[0]=7;assert(data.len==3 && data[0]==7);\n    assert(p.inner.bytes[1]==7 && p.inner.bytes[0]==1 && p.length==4);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "once-and-empty",
+      "body": "\nstruct S{u8[4] bytes;}\nfn usize low(ref mut usize calls){*calls=*calls+1;return 1;}\nfn usize high(ref mut usize calls){*calls=*calls+1;return 3;}\nfn i32 main(){let S s=S{.bytes=[1,2,3,4]};var usize calls=0;\n    let ref u8[] data=ref s.bytes[low(ref mut calls)..high(ref mut calls)];\n    assert(calls==2 && data.len==2 && data[0]==2 && data[1]==3);\n    let ref u8[] empty=ref s.bytes[4..];assert(empty.len==0);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "named-array-subranges",
+      "body": "\nfn i32 main(){var u8[4] a=[1,2,3,4];let ref mut u8[] data=ref mut a[1..3];data[0]=7;\n    assert(data.len==2 && data[0]==7);assert(a[1]==7);\n    let i64[3] nums=[1,4000000000,3];let ref i64[] wide=ref nums[1..];assert(wide.len==2 && wide[0]==4000000000);return 7;}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "reversed",
+      "body": "struct S{u8[4] bytes;}fn i32 main(){let S s=S{.bytes=[1,2,3,4]};let ref u8[] data=ref s.bytes[2..1];return 7;}",
+      "trap": 6,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "past-end",
+      "body": "struct S{u8[4] bytes;}fn i32 main(){let S s=S{.bytes=[1,2,3,4]};let ref u8[] data=ref s.bytes[..5];return 7;}",
+      "trap": 6,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "shared-record-parameter",
+      "body": "struct Index{usize[4] slots;}fn void bad(ref Index p){let ref mut usize[] slots=ref mut p.slots;slots[0]=1;}fn i32 main(){return 7;}",
+      "diagnostic": "phase 5 code 4"
+    },
+    {
+      "name": "record-parameter-sibling-held",
+      "body": "struct Index{usize[4] slots;usize count;}fn void bad(ref mut Index p){let ref mut usize[] slots=ref mut p.slots;p.count=1;discard slots[0];}fn i32 main(){return 7;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "local-escape",
+      "body": "struct S{u8[4] bytes;}fn ref u8[] bad(){let S s=S{.bytes=[1,2,3,4]};return ref s.bytes[1..];}fn i32 main(){return 7;}",
+      "diagnostic": "code 2102"
+    },
+    {
+      "name": "sibling-write-held",
+      "body": "struct S{u8[4] bytes;usize count;}fn i32 main(){var S s=S{.bytes=[1,2,3,4],.count=0};let ref u8[] data=ref s.bytes[1..];s.count=2;return data[0] as i32;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "replacement-held",
+      "body": "struct S{u8[4] bytes;}fn i32 main(){var S s=S{.bytes=[1,2,3,4]};let ref u8[] data=ref s.bytes[1..];s=S{.bytes=[0;4]};return data[0] as i32;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "bound-mutates-owner",
+      "body": "struct S{u8[4] bytes;usize count;}fn usize bound(ref mut S s){s.count=2;return 2;}fn i32 main(){var S s=S{.bytes=[1,2,3,4],.count=0};let ref u8[] data=ref s.bytes[..bound(ref mut s)];return data[0] as i32;}",
+      "diagnostic": "code 2101"
+    },
+    {
+      "name": "immutable-mutable-borrow",
+      "body": "struct S{u8[4] bytes;}fn i32 main(){let S s=S{.bytes=[1,2,3,4]};let ref mut u8[] data=ref mut s.bytes[..];return 7;}",
+      "diagnostic": "phase 5 code 4"
+    },
+    {
+      "name": "temporary-field",
+      "body": "struct S{u8[4] bytes;}fn S make(){return S{.bytes=[1,2,3,4]};}fn i32 main(){let ref u8[] data=ref make().bytes[..];return 7;}",
+      "diagnostic": "phase 5 code 16"
+    },
+    {
+      "name": "wrong-bound",
+      "body": "struct S{u8[4] bytes;}fn i32 main(){let S s=S{.bytes=[1,2,3,4]};let ref u8[] data=ref s.bytes[true..];return 7;}",
+      "diagnostic": "phase 5 code 1"
+    }
+  ]
+}

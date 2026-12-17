@@ -1,0 +1,89 @@
+{
+  "suite": "vector-storage",
+  "sdk": "internal/sdkstdlib/sources/optional/std/vec.fy",
+  "dependencies": [],
+  "runtime": [
+    "stage0_system_heap.c",
+    "stage0_vector_storage.c"
+  ],
+  "includes": false,
+  "preamble": "module main;import std::vec as v;",
+  "prefix": "\n#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic size_t fixture_live_blocks;\nstatic int fixture_fail;\nstatic int32_t fixture_trace[64];\nstatic size_t fixture_trace_size;\nstatic void *fixture_malloc(size_t size){\n    if(fixture_fail){fixture_fail=0;return NULL;}\n    void *p=malloc(size);if(p)fixture_live_blocks++;return p;\n}\nstatic void fixture_free(void *p){if(p){if(!fixture_live_blocks)abort();fixture_live_blocks--;free(p);}}\nsize_t fixture_live(void){return fixture_live_blocks;}\nvoid fixture_fail_next(void){fixture_fail=1;}\nsize_t fixture_trace_count(void){return fixture_trace_size;}\nint32_t fixture_trace_at(size_t i){if(i>=fixture_trace_size)abort();return fixture_trace[i];}\n#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)\n#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) fixture_malloc(size)\n#define FY_STD_SYSTEM_HEAP_FREE_V0(data) fixture_free(data)\n#define fy_private_vector_pop_slot_v0 fixture_pop_impl\n",
+  "suffix": "\n#undef fy_private_vector_pop_slot_v0\nvoid *fy_private_vector_pop_slot_v0(void *storage,size_t size){\n    void *p=fixture_pop_impl(storage,size);\n    if(p && size==sizeof(int32_t)){\n        if(fixture_trace_size>=64)abort();\n        memcpy(&fixture_trace[fixture_trace_size++],p,size);\n    }\n    return p;\n}\n",
+  "cases": [
+    {
+      "name": "scalar-lifecycle",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var v::Vec<i32> x=v::empty<i32>();\n        assert(v::len<i32>(ref x)==0 && v::capacity<i32>(ref x)==0 && v::is_empty<i32>(ref x));\n        assert(switch(v::pop<i32>(ref mut x)){case .none:{true}case .some(_):{false}});\n        assert(v::reserve<i32>(ref mut x,0).is_ok);\n        assert(v::reserve<i32>(ref mut x,3).is_ok);\n        assert(v::push<i32>(ref mut x,11).is_ok && v::push<i32>(ref mut x,22).is_ok && v::push<i32>(ref mut x,33).is_ok);\n        assert(v::len<i32>(ref x)==3 && !v::is_empty<i32>(ref x));\n        assert(switch(v::pop<i32>(ref mut x)){case .some(n):{n==33}case .none:{false}});\n        assert(v::push<i32>(ref mut x,44).is_ok);\n        let usize capacity=v::capacity<i32>(ref x);\n        assert(v::clear<i32>(ref mut x)==3 && v::capacity<i32>(ref x)==capacity);\n        assert(v::push<i32>(ref mut x,55).is_ok);\n        assert(v::reserve<i32>(ref mut x,capacity+1).is_ok);\n        assert(unsafe{fixture_live()}==1);\n    }\n    assert(unsafe{fixture_live()}==0 && unsafe{fixture_trace_count()}==5);\n    assert(unsafe{fixture_trace_at(0)}==33 && unsafe{fixture_trace_at(1)}==44 && unsafe{fixture_trace_at(2)}==22 && unsafe{fixture_trace_at(3)}==11 && unsafe{fixture_trace_at(4)}==55);\n    return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "oom-preserves-value",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var v::Vec<i32> x=v::empty<i32>();unsafe{fixture_fail_next();}\n        let Result<usize,i32> failed=v::push<i32>(ref mut x,-17);\n        let i32 donor=switch(failed){case .err(n):{n}case .ok(_):{assert(false);0}};\n        assert(donor==-17 && v::len<i32>(ref x)==0 && v::capacity<i32>(ref x)==0);\n        assert(v::push<i32>(ref mut x,donor).is_ok);\n        let usize capacity=v::capacity<i32>(ref x);unsafe{fixture_fail_next();}\n        assert(!v::reserve<i32>(ref mut x,capacity+1).is_ok);\n        assert(v::len<i32>(ref x)==1 && v::capacity<i32>(ref x)==capacity);\n        assert(switch(v::pop<i32>(ref mut x)){case .some(n):{n==-17}case .none:{false}});\n        var usize i=0;while(i<capacity){assert(v::push<i32>(ref mut x,9).is_ok);i+=1;}\n        unsafe{fixture_fail_next();}\n        assert(switch(v::push<i32>(ref mut x,42)){case .err(n):{n==42}case .ok(_):{false}});\n        assert(v::len<i32>(ref x)==capacity && v::capacity<i32>(ref x)==capacity);\n        assert(v::clear<i32>(ref mut x)==capacity);\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "scalar-layouts",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nfn i32 main(){\n    {\n        var v::Vec<u8> bytes=v::empty<u8>();assert(v::push<u8>(ref mut bytes,255).is_ok);\n        assert(switch(v::pop<u8>(ref mut bytes)){case .some(n):{n==255}case .none:{false}});\n        var v::Vec<i64> wide=v::empty<i64>();assert(v::push<i64>(ref mut wide,-9223372036854775808).is_ok);\n        assert(switch(v::pop<i64>(ref mut wide)){case .some(n):{n==-9223372036854775808}case .none:{false}});\n        var v::Vec<bool> flags=v::empty<bool>();assert(v::push<bool>(ref mut flags,true).is_ok);\n        assert(switch(v::pop<bool>(ref mut flags)){case .some(n):{n}case .none:{false}});\n        var v::Vec<u32> integers=v::empty<u32>();assert(v::push<u32>(ref mut integers,4294967295).is_ok);\n        assert(switch(v::pop<u32>(ref mut integers)){case .some(n):{n==4294967295}case .none:{false}});\n        var v::Vec<usize> sizes=v::empty<usize>();assert(v::push<usize>(ref mut sizes,18446744073709551615).is_ok);\n        assert(switch(v::pop<usize>(ref mut sizes)){case .some(n):{n==18446744073709551615}case .none:{false}});\n    }\n    assert(unsafe{fixture_live()}==0);return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "provider-first-fields",
+      "body": "\nunsafe extern C fn usize fixture_live();\nunsafe extern C fn void fixture_fail_next();\nunsafe extern C fn usize fixture_trace_count();\nunsafe extern C fn i32 fixture_trace_at(usize index);\n\nstruct Packet{i32 code;}\nenum Kind{Some{i32 item;};None;}\nfn Kind make(){return .Some{.item=9};}\nfn i32 code(Kind k){return switch(k){case .Some{.item=t}:{t}case .None:{0}};}\nfn i32 main(){\n    let Packet packet=Packet{.code=9};var v::Vec<i32> x=v::empty<i32>();assert(v::push<i32>(ref mut x,packet.code+code(make())).is_ok);\n    assert(switch(v::pop<i32>(ref mut x)){case .some(n):{n==18}case .none:{false}});\n    return 7;\n}\n",
+      "trap": 0,
+      "value": 7,
+      "streams": [
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "name": "private-field",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();discard x.length;return 7;}",
+      "diagnostic": "phase 5 code 6201"
+    },
+    {
+      "name": "enum-element",
+      "body": "enum Item{A;B;}fn i32 main(){var v::Vec<Item> x=v::empty<Item>();return 7;}",
+      "diagnostic": "code 4502"
+    },
+    {
+      "name": "stolen-storage",
+      "body": "fn i32 main(){discard unsafe{storage_size<i32>()};return 7;}",
+      "diagnostic": "phase 5 code 5102"
+    },
+    {
+      "name": "stolen-runtime",
+      "body": "@link_name(\"fy_private_vector_initialize_v0\")unsafe extern C fn u32 stolen(ptr mut void p,usize size,usize alignment);fn i32 main(){return 7;}",
+      "diagnostic": "phase 1 code 5106"
+    },
+    {
+      "name": "wrong-element",
+      "body": "fn i32 main(){var v::Vec<i32> x=v::empty<i32>();discard v::push<i32>(ref mut x,true);return 7;}",
+      "diagnostic": "phase 5 code 1"
+    },
+    {
+      "name": "immutable-borrow",
+      "body": "fn i32 main(){let v::Vec<i32> x=v::empty<i32>();discard v::pop<i32>(ref mut x);return 7;}",
+      "diagnostic": "phase 5 code 4"
+    }
+  ]
+}
