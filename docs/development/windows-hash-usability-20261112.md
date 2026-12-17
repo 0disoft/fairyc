@@ -119,7 +119,7 @@ python -B examples/win32_hash/verify_cli.py
 python -B examples/win32_hash/verify_gui.py --usability accessibility
 python -B examples/win32_hash/verify_gui.py --usability display
 python -B examples/win32_hash/verify_gui.py --usability display --high-contrast
-python -B examples/win32_minimal/size_report.py examples/win32_hash/build/win32-hash.exe
+go run ./examples/win32_minimal/check size examples/win32_hash/build/win32-hash.exe
 ```
 
 CLI passes all **19 cases**. Accessibility passes initial/completed/busy native

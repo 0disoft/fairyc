@@ -29,7 +29,7 @@ The ordinary `fairyc build` / `fairyc build --release` image retains the optiona
 agent CLI and smoke scenarios. To build a separate distribution executable:
 
 ```powershell
-python -B build_distribution.py --compiler fairyc
+go run ./check build --compiler fairyc
 .\build\win32-minimal-distribution.exe
 ```
 
@@ -52,8 +52,8 @@ on this image. Python is a build/verification helper only; the GUI runs alone.
 Verify the actual distribution executable using external native reads/input:
 
 ```powershell
-python -B verify_distribution.py
-python -B size_report.py build/win32-minimal-distribution.exe
+go run ./check distribution
+go run ./check size build/win32-minimal-distribution.exe
 ```
 
 The first command requires an idle, unlocked Windows desktop with Korean

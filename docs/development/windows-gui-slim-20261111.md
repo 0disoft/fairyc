@@ -9,7 +9,7 @@ native bridge. Native build inputs continue to follow
 The authored release image verified at code revision `b15fe506` is 144,384
 bytes (141 KiB), SHA-256
 `ed05eee2b0e38cf67dbe794961ce57f344f85b038e13ed527453e25fe2d6c945`.
-`python -B size_report.py <image>` reads PE sections and named DLL imports using
+`go run ./check size <image>` reads PE sections and named DLL imports using
 only Python's standard library. It does not execute the image.
 
 | File component | Bytes |
@@ -54,7 +54,7 @@ private smoke/JSONL helpers and is included only in the ordinary translation
 unit. `window.c` shrank from 39,652 to 23,294 source bytes; the diagnostic include
 is 17,935 bytes. Source sizes are maintenance information, not EXE savings.
 
-`build_distribution.py` uses an isolated temporary copy of the same Fairy
+`go run ./check build` uses an isolated temporary copy of the same Fairy
 source, native files, manifest and lock, substitutes only the two native source
 entries, and invokes the selected Go or authored CLI with `build --locked`.
 Release is the default. Only a successfully built/inspected image is atomically
@@ -91,7 +91,7 @@ IME priority, application handler or resource was removed to obtain the saving.
 
 ## External verification of the distribution image
 
-`verify_distribution.py` launches an owned image with pipe handles but reads
+`go run ./check distribution` launches an owned image with pipe handles but reads
 native text, focus and geometry externally; it never relies on JSONL or the
 private mouse probe. Actual `SendInput` delivers Enter/Tab/Shift+Tab, Hangul
 two-set strokes and Esc. The setup button case uses native `WM_SETTEXT` and
@@ -140,7 +140,7 @@ also passes its public CLI build/run smoke checks with the split native files.
 
 The reused authored CLI's final development/release images separately pass
 ordinary `control.py --verify`, actual Korean `--verify-ime` (four cases per
-profile), and external `verify_distribution.py` on the distribution image.
+profile), and external `go run ./check distribution` on the distribution image.
 Receipts are `authored-{development,release}-{control,ime,distribution}-final.json`
 under `.cache/windows-gui-slim-20261111/`. `summary.json` records revision
 `4b4cf66b`, source/image/compiler/companion/runtime-pack/controller-receipt/log

@@ -11,10 +11,20 @@ import (
 	"time"
 )
 
+func windowsGUIController(t *testing.T) string {
+	t.Helper()
+	exe := filepath.Join(t.TempDir(), "control.exe")
+	if b, e := exec.CommandContext(t.Context(), "go", "build", "-o", exe, "../../examples/win32_minimal/check").CombinedOutput(); e != nil {
+		t.Fatalf("build GUI controller: %v %s", e, b)
+	}
+	return exe
+}
+
 func TestWindowsGUIDistribution(t *testing.T) {
 	if os.Getenv("FAIRYC_RUN_DESKTOP_INTEGRATION") != "1" {
 		t.Skip("set FAIRYC_RUN_DESKTOP_INTEGRATION=1 with Korean two-set IME on an idle Windows desktop")
 	}
+	controller := windowsGUIController(t)
 	root := windowsGUIExample(t)
 	config, err := os.ReadFile(filepath.Join(root, "fairy.windows.json"))
 	if err != nil {
@@ -45,12 +55,12 @@ func TestWindowsGUIDistribution(t *testing.T) {
 			}
 			t.Logf("diagnostic %d bytes; distribution %d bytes; saved %d", len(diagnostic), len(distribution), len(diagnostic)-len(distribution))
 			for _, flag := range []string{"", "smoke", "automation-stdio"} {
-				args := []string{"-B", "../../examples/win32_minimal/verify_distribution.py", "--exe", filepath.Join(root, "build/win32-minimal.exe")}
+				args := []string{"distribution", "--exe", filepath.Join(root, "build/win32-minimal.exe")}
 				if flag != "" {
 					args = append(args, "--launch-flag", flag)
 				}
 				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-				out, err := exec.CommandContext(ctx, "python", args...).CombinedOutput()
+				out, err := exec.CommandContext(ctx, controller, args...).CombinedOutput()
 				cancel()
 				var report struct {
 					OK, ProcessExited, PrivateProbeAbsent, DiagnosticImportsAbsent bool
