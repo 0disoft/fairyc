@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/0disoft/fairyc/examples/lexer_candidate/internal/nativechecks"
+	"github.com/0disoft/fairyc/internal/nativechecks"
 	"os"
 	"os/exec"
 	"path/filepath"

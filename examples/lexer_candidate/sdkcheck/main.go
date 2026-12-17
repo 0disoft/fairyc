@@ -7,7 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/0disoft/fairyc/examples/lexer_candidate/internal/nativechecks"
+	"github.com/0disoft/fairyc/internal/nativechecks"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"os"
 	"os/exec"

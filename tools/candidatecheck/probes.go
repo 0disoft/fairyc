@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/nativechecks"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -347,7 +349,7 @@ func limits(o options) {
 	call(0, abs(o.runner), req, report)
 	var native []M
 	check(json.Unmarshal(read(report), &native))
-	must(len(native) == len(jobs)*2, "native run count")
+	check(nativechecks.Matrix(jobs, native))
 	seen := map[string]int{}
 	for _, m := range native {
 		n := str(m, "name")
@@ -359,12 +361,12 @@ func limits(o options) {
 		}
 	}
 	for n := range expected {
-		must(seen[n] == 2, n)
+		must(seen[n] > 0, n)
 	}
 	for _, m := range inputs {
 		verify(m)
 	}
-	r := M{"schema": "fairyc.candidate-" + o.mode + "-cli/v1", "passed": true, "images": images, "raw": id(o.file("raw.json")), "sourceInputs": inputs, "native": native, "linuxValidated": false}
+	r := M{"schema": "fairyc.candidate-" + o.mode + "-cli/v1", "passed": true, "images": images, "raw": id(o.file("raw.json")), "sourceInputs": inputs, "native": native, "linuxValidated": runtime.GOOS == "linux"}
 	if o.mode == "large-arrays" {
 		r["fixtures"] = inputs
 		r["sources"] = ids(glob(project + "/src/*.fy"))
