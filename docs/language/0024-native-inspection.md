@@ -42,7 +42,7 @@ command executes the program or publishes build artifacts.
 
 ## Linux AMD64 benchmarks
 
-Run from the repository root with Python 3, a C toolchain and Clang.
+Run from the repository root with Go, a C toolchain and Clang.
 
 ```sh
 go run ./tools/benchmarks/native/runner run --compiler /absolute/path/to/fairyc --samples 9 > results.json

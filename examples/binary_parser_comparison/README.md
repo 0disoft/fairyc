@@ -6,10 +6,10 @@ This example compares the same length-prefixed binary parser in
 bytes and returns status 2 for a truncated header or 3 for a truncated payload.
 
 On Windows AMD64 with x64 MSVC and the Windows SDK installed, run from the
-repository root with Python, Fairy C preview.3, and Zig 0.17.1:
+repository root with Go, Fairy C, and Zig 0.17.1:
 
 ```powershell
-python -B examples/binary_parser_comparison/verify.py --fairyc C:\path\to\fairyc.exe --zig C:\path\to\zig.exe
+go run ./examples/binary_parser_comparison/verify --fairyc C:\path\to\fairyc.exe --zig C:\path\to\zig.exe
 ```
 
 The verifier builds both programs in a temporary directory, checks their results
