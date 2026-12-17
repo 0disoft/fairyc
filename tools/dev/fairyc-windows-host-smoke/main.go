@@ -174,6 +174,9 @@ func run(arguments []string) error {
 			},
 		}
 	}
+	if err := lockProofWorkspace(root); err != nil {
+		return err
+	}
 	workspaceBuildExecutions := 0
 	for _, profile := range []string{"low", "optimized"} {
 		for _, condition := range []string{buildmeasure.ConditionOrdinary, buildmeasure.ConditionLocked} {
@@ -201,10 +204,7 @@ func run(arguments []string) error {
 			}
 			lockState := "verified"
 			if condition == buildmeasure.ConditionOrdinary {
-				lockState = "unchanged"
-				if profile == "low" {
-					lockState = "updated"
-				}
+				lockState = "unlocked"
 			}
 			if workspaceBuildCode != cli.ExitSuccess || workspaceBuildStderr.Len() != 0 ||
 				!strings.HasPrefix(workspaceBuildStdout.String(), "built workspace: "+output+" (x86_64-windows-msvc, msvc ") ||
@@ -346,11 +346,14 @@ func run(arguments []string) error {
 	}
 	targetExecExecutions++
 	stdIORoot := filepath.Join(root, "examples", "std_io_quickstart")
+	if err := lockProofWorkspace(stdIORoot); err != nil {
+		return err
+	}
 	var stdIOBuildStdout bytes.Buffer
 	var stdIOBuildStderr bytes.Buffer
 	stdIOBuildCode := cli.Run([]string{"build", "--release"}, stdIORoot, &stdIOBuildStdout, &stdIOBuildStderr)
 	if stdIOBuildCode != cli.ExitSuccess || stdIOBuildStderr.Len() != 0 ||
-		stdIOBuildStdout.String() != "built: build/std-io-quickstart.exe (x86_64-windows-msvc, release, lock updated)\n" {
+		stdIOBuildStdout.String() != "built: build/std-io-quickstart.exe (x86_64-windows-msvc, release, lock unlocked)\n" {
 		return fmt.Errorf("std::io stable build returned code %d, stdout %q, stderr %q", stdIOBuildCode, stdIOBuildStdout.String(), stdIOBuildStderr.String())
 	}
 	stdIOArtifactPath := filepath.Join(stdIORoot, "build", "std-io-quickstart.exe")
@@ -393,7 +396,7 @@ func run(arguments []string) error {
 	var stdIORunStdout bytes.Buffer
 	var stdIORunStderr bytes.Buffer
 	stdIORunCode := cli.RunWithInput(
-		[]string{"run", "--release", "--locked"},
+		[]string{"run", "--release"},
 		stdIORoot,
 		strings.NewReader("stdin!\n"),
 		&stdIORunStdout,

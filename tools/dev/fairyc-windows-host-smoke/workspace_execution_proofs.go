@@ -19,7 +19,7 @@ func runStableWorkspaceBuildProof(root string) (int, error) {
 	var developmentStderr bytes.Buffer
 	developmentCode := cli.Run([]string{"build"}, root, &developmentStdout, &developmentStderr)
 	if developmentCode != cli.ExitSuccess || developmentStderr.Len() != 0 ||
-		developmentStdout.String() != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, development, lock unchanged)\n" {
+		developmentStdout.String() != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, development, lock unlocked)\n" {
 		return 0, fmt.Errorf("stable development build returned code %d, stdout %q, stderr %q", developmentCode, developmentStdout.String(), developmentStderr.String())
 	}
 	developmentArtifact, err := os.ReadFile(artifactPath)
@@ -62,11 +62,14 @@ func runStableWorkspaceBuildProof(root string) (int, error) {
 		return 0, fmt.Errorf("failed stable build modified the previous executable")
 	}
 
+	if err := checkProofWorkspace(root); err != nil {
+		return 0, err
+	}
 	var releaseStdout bytes.Buffer
 	var releaseStderr bytes.Buffer
-	releaseCode := cli.Run([]string{"build", "--release", "--locked"}, root, &releaseStdout, &releaseStderr)
+	releaseCode := cli.Run([]string{"build", "--release"}, root, &releaseStdout, &releaseStderr)
 	if releaseCode != cli.ExitSuccess || releaseStderr.Len() != 0 ||
-		releaseStdout.String() != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, release, lock verified)\n" {
+		releaseStdout.String() != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, release, lock unlocked)\n" {
 		return 0, fmt.Errorf("stable release build returned code %d, stdout %q, stderr %q", releaseCode, releaseStdout.String(), releaseStderr.String())
 	}
 	releaseArtifact, err := os.ReadFile(artifactPath)
@@ -153,6 +156,9 @@ fn i32 main() {
 		return 0, fmt.Errorf("stable trap run returned code %d, stdout %q, stderr %q", trapCode, trapStdout.String(), trapStderr.String())
 	}
 
+	if err := checkProofWorkspace(root); err != nil {
+		return 0, err
+	}
 	var releaseStdout bytes.Buffer
 	var releaseStderr bytes.Buffer
 	releaseCode := cli.Run([]string{"run", "--release"}, root, &releaseStdout, &releaseStderr)

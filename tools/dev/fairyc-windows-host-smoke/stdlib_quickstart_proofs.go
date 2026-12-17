@@ -30,14 +30,17 @@ func runStdlibQuickstartProofWithReadOnly(root string, directory string, artifac
 
 func runStdlibQuickstartProofWithFixtures(root string, directory string, artifactBase string, module string, expectedResult int32, readOnlyFiles []string, hardLinks []hardLinkFixture, freshFiles ...string) (int, error) {
 	workspaceRoot := filepath.Join(root, "examples", directory)
+	if err := lockProofWorkspace(workspaceRoot); err != nil {
+		return 0, err
+	}
 	artifactPath := filepath.Join(workspaceRoot, "build", artifactBase+".exe")
 	profiles := []struct {
 		name       string
 		arguments  []string
 		lockStatus string
 	}{
-		{name: "development", arguments: []string{"build"}, lockStatus: "lock updated"},
-		{name: "release", arguments: []string{"build", "--release", "--locked"}, lockStatus: "lock verified"},
+		{name: "development", arguments: []string{"build"}, lockStatus: "lock unlocked"},
+		{name: "release", arguments: []string{"build", "--release"}, lockStatus: "lock unlocked"},
 	}
 	for _, profile := range profiles {
 		var stdout bytes.Buffer
@@ -129,6 +132,9 @@ func runStdlibQuickstartProofWithFixtures(root string, directory string, artifac
 
 func runStdIoScalarQuickstartProof(root string) (int, error) {
 	workspaceRoot := filepath.Join(root, "examples", "std_io_scalar_quickstart")
+	if err := lockProofWorkspace(workspaceRoot); err != nil {
+		return 0, err
+	}
 	artifactPath := filepath.Join(workspaceRoot, "build", "std-io-scalar-quickstart.exe")
 	expectedStdout := "0\n1\n4294967295\n0\n1\n18446744073709551615\ntrue\nfalse\n"
 	expectedStderr := "0\n-42\n-2147483648\n2147483647\n0\n4294967295\n0\n18446744073709551615\ntrue\nfalse\n"
@@ -137,8 +143,8 @@ func runStdIoScalarQuickstartProof(root string) (int, error) {
 		arguments  []string
 		lockStatus string
 	}{
-		{name: "development", arguments: []string{"build"}, lockStatus: "lock updated"},
-		{name: "release", arguments: []string{"build", "--release", "--locked"}, lockStatus: "lock verified"},
+		{name: "development", arguments: []string{"build"}, lockStatus: "lock unlocked"},
+		{name: "release", arguments: []string{"build", "--release"}, lockStatus: "lock unlocked"},
 	}
 	for _, profile := range profiles {
 		var stdout bytes.Buffer
@@ -167,14 +173,17 @@ func runStdIoScalarQuickstartProof(root string) (int, error) {
 
 func runProcessArgsQuickstartProof(root string) (int, int, error) {
 	workspaceRoot := filepath.Join(root, "examples", "process_args_quickstart")
+	if err := lockProofWorkspace(workspaceRoot); err != nil {
+		return 0, 0, err
+	}
 	artifactPath := filepath.Join(workspaceRoot, "build", "process-args-quickstart.exe")
 	profiles := []struct {
 		name       string
 		arguments  []string
 		lockStatus string
 	}{
-		{name: "development", arguments: []string{"build"}, lockStatus: "lock updated"},
-		{name: "release", arguments: []string{"build", "--release", "--locked"}, lockStatus: "lock verified"},
+		{name: "development", arguments: []string{"build"}, lockStatus: "lock unlocked"},
+		{name: "release", arguments: []string{"build", "--release"}, lockStatus: "lock unlocked"},
 	}
 	executions := 0
 	for _, profile := range profiles {
@@ -208,7 +217,7 @@ func runProcessArgsQuickstartProof(root string) (int, int, error) {
 		return 0, 0, fmt.Errorf("stable development run with program arguments returned code %d, stdout %q, stderr %q", developmentCode, developmentStdout.String(), developmentStderr.String())
 	}
 	executions++
-	releaseRunArguments := append([]string{"run", "--release", "--locked", "--"}, processArgsProofArguments...)
+	releaseRunArguments := append([]string{"run", "--release", "--"}, processArgsProofArguments...)
 	var releaseStdout bytes.Buffer
 	var releaseStderr bytes.Buffer
 	releaseCode := cli.RunWithInput(releaseRunArguments, workspaceRoot, strings.NewReader(""), &releaseStdout, &releaseStderr)

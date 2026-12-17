@@ -10,6 +10,9 @@ import (
 
 func runStableNativeTestOutputProof(root string) (int, error) {
 	testRoot := filepath.Join(root, "examples", "native_test_output_quickstart")
+	if err := lockProofWorkspace(testRoot); err != nil {
+		return 0, err
+	}
 	cases := []struct {
 		name      string
 		arguments []string
@@ -20,7 +23,7 @@ func runStableNativeTestOutputProof(root string) (int, error) {
 			name:      "development",
 			arguments: []string{"test", "--native", "--json", "--capture-output"},
 			profile:   "development",
-			lockState: "updated",
+			lockState: "unlocked",
 		},
 		{
 			name:      "release",

@@ -72,3 +72,19 @@ func validReport() buildmeasure.Report {
 		},
 	}
 }
+
+func TestExplicitSourceLockMeasurements(t *testing.T) {
+	report := validReport()
+	for i, s := range report.Samples {
+		if s.Condition == buildmeasure.ConditionOrdinary {
+			report.Samples[i].LockState = "unlocked"
+		}
+	}
+	if _, err := buildmeasure.Marshal(report); err != nil {
+		t.Fatal(err)
+	}
+	report.Samples[1].LockState = "unlocked"
+	if _, err := buildmeasure.Marshal(report); err == nil {
+		t.Fatal("accepted unlocked measurement as locked")
+	}
+}

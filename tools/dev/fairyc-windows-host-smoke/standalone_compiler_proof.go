@@ -90,7 +90,7 @@ func runStandaloneCompiler(
 	newCode, newStdout, newStderr, err := runStandaloneCommand(
 		temporaryRoot,
 		executablePath,
-		"new", starterName, "--uid", "smoke.starter",
+		"new", starterName, "--uid", "smoke.starter", "--template", "v1",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler starter creation: %w", err)
@@ -102,7 +102,7 @@ func runStandaloneCompiler(
 	duplicateCode, duplicateStdout, duplicateStderr, err := runStandaloneCommand(
 		temporaryRoot,
 		executablePath,
-		"new", starterName, "--uid", "smoke.starter",
+		"new", starterName, "--uid", "smoke.starter", "--template", "v1",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler duplicate starter rejection: %w", err)
@@ -128,8 +128,11 @@ func runStandaloneCompiler(
 		return 0, fmt.Errorf("execute standalone compiler generated starter check: %w", err)
 	}
 	if starterCheckCode != cli.ExitSuccess || starterCheckStderr != "" ||
-		starterCheckStdout != "check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock updated\n" {
+		starterCheckStdout != "check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock unlocked\n" {
 		return 0, fmt.Errorf("standalone compiler starter check returned code %d, stdout %q, stderr %q", starterCheckCode, starterCheckStdout, starterCheckStderr)
+	}
+	if err := lockProofWorkspace(starterRoot); err != nil {
+		return 0, err
 	}
 	starterTestCode, starterTestStdout, starterTestStderr, err := runStandaloneCommand(
 		starterRoot,
@@ -153,6 +156,9 @@ fn void second_passes() { assert(true); }
 `
 	if err := os.WriteFile(filepath.Join(starterRoot, "tests", "main.fy"), []byte(starterNativeTestSource), 0o600); err != nil {
 		return 0, fmt.Errorf("write standalone compiler native trap-isolation test: %w", err)
+	}
+	if err := lockProofWorkspace(starterRoot); err != nil {
+		return 0, err
 	}
 	starterListCode, starterListStdout, starterListStderr, err := runStandaloneCommand(
 		starterRoot,
@@ -316,7 +322,7 @@ fn void directory_excluded_fails() { assert(false); }
 	starterRunCode, starterRunStdout, starterRunStderr, err := runStandaloneCommand(
 		starterRoot,
 		executablePath,
-		"run", "--locked",
+		"run",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler generated starter run: %w", err)
@@ -347,13 +353,13 @@ fn void directory_excluded_fails() { assert(false); }
 	stableBuildCode, stableBuildStdout, stableBuildStderr, err := runStandaloneCommand(
 		sourceRoot,
 		executablePath,
-		"build", "--release", "--locked",
+		"build", "--release",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler stable workspace build: %w", err)
 	}
 	if stableBuildCode != cli.ExitSuccess || stableBuildStderr != "" ||
-		stableBuildStdout != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, release, lock verified)\n" {
+		stableBuildStdout != "built: "+stableWorkspaceOutputPath+" (x86_64-windows-msvc, release, lock unlocked)\n" {
 		return 0, fmt.Errorf("standalone compiler stable build returned code %d, stdout %q, stderr %q", stableBuildCode, stableBuildStdout, stableBuildStderr)
 	}
 	stableArtifactPath := filepath.Join(sourceRoot, filepath.FromSlash(stableWorkspaceOutputPath))
@@ -373,7 +379,7 @@ fn void directory_excluded_fails() { assert(false); }
 	stableRunCode, stableRunStdout, stableRunStderr, err := runStandaloneCommand(
 		sourceRoot,
 		executablePath,
-		"run", "--release", "--locked",
+		"run", "--release",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler stable workspace run: %w", err)
@@ -550,7 +556,7 @@ fn void directory_excluded_fails() { assert(false); }
 		stdIORoot,
 		executablePath,
 		"stdin!\n",
-		"run", "--release", "--locked",
+		"run", "--release",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler std::io workspace run: %w", err)
@@ -562,13 +568,13 @@ fn void directory_excluded_fails() { assert(false); }
 	stdIOBuildCode, stdIOBuildStdout, stdIOBuildStderr, err := runStandaloneCommand(
 		stdIORoot,
 		executablePath,
-		"build", "--release", "--locked",
+		"build", "--release",
 	)
 	if err != nil {
 		return 0, fmt.Errorf("execute standalone compiler std::io workspace build: %w", err)
 	}
 	if stdIOBuildCode != cli.ExitSuccess || stdIOBuildStderr != "" ||
-		stdIOBuildStdout != "built: build/std-io-quickstart.exe (x86_64-windows-msvc, release, lock verified)\n" {
+		stdIOBuildStdout != "built: build/std-io-quickstart.exe (x86_64-windows-msvc, release, lock unlocked)\n" {
 		return 0, fmt.Errorf("standalone compiler std::io build returned code %d, stdout %q, stderr %q", stdIOBuildCode, stdIOBuildStdout, stdIOBuildStderr)
 	}
 	stdIOArtifactPath := filepath.Join(stdIORoot, "build", "std-io-quickstart.exe")

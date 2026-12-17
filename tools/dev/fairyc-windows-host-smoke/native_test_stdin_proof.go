@@ -11,6 +11,9 @@ import (
 func runStableNativeTestStdinProof(root string) (int, error) {
 	const identity = "tests::stdin::caller_input_is_forwarded"
 	testRoot := filepath.Join(root, "examples", "native_test_stdin_quickstart")
+	if err := lockProofWorkspace(testRoot); err != nil {
+		return 0, err
+	}
 	input := []byte{'F', 'a', 'i', 'r', 'y', 0, '\n'}
 	cases := []struct {
 		name      string
@@ -20,7 +23,7 @@ func runStableNativeTestStdinProof(root string) (int, error) {
 		{
 			name:      "development",
 			arguments: []string{"test", "--native", "--stdin", "--exact", identity},
-			lockState: "updated",
+			lockState: "unlocked",
 		},
 		{
 			name:      "release",
@@ -43,7 +46,7 @@ func runStableNativeTestStdinProof(root string) (int, error) {
 		arguments []string
 		lockState string
 	}{
-		{name: "development", arguments: []string{"test", "--native", "--stdin-file", "tests/fixtures/input.txt"}, lockState: "unchanged"},
+		{name: "development", arguments: []string{"test", "--native", "--stdin-file", "tests/fixtures/input.txt"}, lockState: "unlocked"},
 		{name: "release", arguments: []string{"test", "--native", "--release", "--stdin-file", "tests/fixtures/input.txt", "--locked"}, lockState: "verified"},
 	}
 	for _, testCase := range replayCases {

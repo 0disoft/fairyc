@@ -92,7 +92,7 @@ func Validate(report Report) error {
 		if !slices.Contains([]string{ConditionOrdinary, ConditionLocked}, sample.Condition) {
 			return fmt.Errorf("build measurement sample %d has unsupported condition %q", sample.Sequence, sample.Condition)
 		}
-		if !slices.Contains([]string{"updated", "unchanged", "verified"}, sample.LockState) {
+		if !(sample.Condition == ConditionOrdinary && sample.LockState == "unlocked") && !slices.Contains([]string{"updated", "unchanged", "verified"}, sample.LockState) {
 			return fmt.Errorf("build measurement sample %d has unsupported lock state %q", sample.Sequence, sample.LockState)
 		}
 		if sample.DurationNS <= 0 || sample.ArtifactBytes <= 0 || sample.NativeResult != 42 {

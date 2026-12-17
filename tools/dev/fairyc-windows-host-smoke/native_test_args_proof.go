@@ -11,6 +11,9 @@ import (
 func runStableNativeTestArgsProof(root string) (int, error) {
 	const identity = "tests::process_args::program_arguments_are_forwarded"
 	testRoot := filepath.Join(root, "examples", "native_test_args_quickstart")
+	if err := lockProofWorkspace(testRoot); err != nil {
+		return 0, err
+	}
 	programArguments := []string{"--locked", "", "한글λ"}
 	cases := []struct {
 		name      string
@@ -23,7 +26,7 @@ func runStableNativeTestArgsProof(root string) (int, error) {
 				"test", "--native", "--exact", identity,
 				"--", programArguments[0], programArguments[1], programArguments[2],
 			},
-			lockState: "updated",
+			lockState: "unlocked",
 		},
 		{
 			name: "release",
