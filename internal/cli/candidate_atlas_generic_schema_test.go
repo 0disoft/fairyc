@@ -60,7 +60,7 @@ func TestCandidateAtlasGenericFunctionSchema(t *testing.T) {
 func candidateAtlasGenericSchemaOracle(t *testing.T, root, main string, templateCount int, complete bool) {
 	t.Helper()
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("generic source declaration oracle: %d %s", code, &diagnostic)
 	}

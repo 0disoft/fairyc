@@ -38,7 +38,7 @@ func verifyCandidateAtlasFamilies(t *testing.T, image string) {
 	t.Helper()
 	root := candidateAtlasFamilyWorkspace(t)
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("Go family oracle: %d %s", code, &diagnostic)
 	}

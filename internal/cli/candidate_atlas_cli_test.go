@@ -206,7 +206,7 @@ func verifyCandidateAtlasEnumOwners(t *testing.T, image string, roots []string) 
 	compiler := fmt.Sprintf("fairyc.compiler-executable-sha256/v1:%x", sha256.Sum256(data))
 	for _, root := range roots {
 		var diagnostics bytes.Buffer
-		prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostics, atlasmap.LogicalSchemaV3)
+		prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostics, atlasmap.LogicalSchemaV3)
 		if code != ExitSuccess {
 			t.Fatalf("enum-owned Atlas oracle: %d %s", code, &diagnostics)
 		}

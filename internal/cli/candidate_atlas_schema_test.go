@@ -89,7 +89,7 @@ func TestCandidateAtlasSchema(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, atlasTypeSource+atlasSchemaExtra)
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer;pub struct Pair{i32 value;}pub fn i32 value(){return 42;}")
 	var diagnostic bytes.Buffer
-	prepared, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3)
+	prepared, code := prepareCurrentAtlasOracle(t, root, &diagnostic, atlasmap.LogicalSchemaV3)
 	if code != 0 {
 		t.Fatalf("Go declaration oracle: %d %s", code, &diagnostic)
 	}
