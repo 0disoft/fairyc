@@ -34,7 +34,7 @@ The standalone generator copies `src/`, `native/` and `tests/` into new apps.
 After editing this bundle, run `python -B tools/bundle_win32_starter.py` from
 the repository root to refresh the embedded ZIP and its input checksums.
 
-`tools/verify_win32_ui.py` compiles production common C with MSVC /W4 /WX and
+`go run ./tools/verifydesktop --ui` compiles production common C with MSVC /W4 /WX and
 checks Unicode conversion, copied DPI suggestions and invalid-argument guards
 without creating a window, acquiring foreground, setting focus or injecting
 input. Pure Fairy tests cover layout/navigation. Build/CLI evidence does not

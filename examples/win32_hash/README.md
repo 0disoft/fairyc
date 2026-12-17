@@ -520,5 +520,5 @@ compiled; only headless jobs/native transport and existing CLI cases were run.
 Common Win32 window/control/text/focus/DPI/icon/accessibility operations now use
 `modules/win32_ui` snapshots (`go run ./tools/win32sync --module ui --check`). Hash retains its
 paint/tooltips/drop/command policy and uses shared Fairy window metrics. The
-production common C probe is `python -B tools/verify_win32_ui.py`; it does not
+production common C probe is `go run ./tools/verifydesktop --ui`; it does not
 create a window or use foreground/keyboard/clipboard operations.

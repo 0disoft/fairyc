@@ -42,7 +42,18 @@ func main() {
 	compiler := flag.String("compiler", "fairyc.exe", "compiler image")
 	companion := flag.String("companion", "", "optional candidate companion")
 	standalone := flag.Bool("standalone", false, "exercise the standalone generator")
+	embedded := flag.Bool("embedded", false, "verify isolated creation, console compatibility and branding")
+	creationOnly := flag.Bool("creation-only", false, "only run portable creation checks")
+	ui := flag.Bool("ui", false, "build and run the MSVC UI core probe")
 	flag.Parse()
+	if *ui {
+		verifyUI()
+		return
+	}
+	if *creationOnly {
+		*embedded = true
+	}
+	require(!*embedded || (!*standalone && *companion == ""), "embedded mode requires only the compiler")
 	parent, e := os.MkdirTemp("", "package-cli-한글-")
 	check(e)
 	defer os.RemoveAll(parent)
@@ -69,16 +80,26 @@ func main() {
 		}
 		return out
 	}
-	if *standalone {
-		out, e := exec.Command("go", "run", "./tools/win32starter", project, "--name", "my-tool", "--uid", "example.my-tool", "--title", `검증 "도구" Ω`).CombinedOutput()
-		if e != nil {
-			panic(string(out))
+	if *embedded {
+		verifyCreation(command, parent, binary, project)
+		if *creationOnly {
+			fmt.Println(`{"ok":true,"rejectedCreations":10,"consoleBytesPreserved":true}`)
+			return
 		}
 	} else {
-		command(parent, binary, "", 0, "new", "my-tool", "--uid", "example.my-tool", "--template", "win32")
+		if *standalone {
+			out, e := exec.Command("go", "run", "./tools/win32starter", project, "--name", "my-tool", "--uid", "example.my-tool", "--title", `검증 "도구" Ω`).CombinedOutput()
+			if e != nil {
+				panic(string(out))
+			}
+		} else {
+			command(parent, binary, "", 0, "new", "my-tool", "--uid", "example.my-tool", "--template", "win32")
+		}
 	}
 	run := func(code int, args ...string) []byte { return command(project, binary, minimal, code, args...) }
 	command(project, binary, os.Getenv("PATH"), 0, "check")
+	command(project, binary, os.Getenv("PATH"), 0, "lock")
+	command(project, binary, os.Getenv("PATH"), 0, "check", "--locked")
 	command(project, binary, os.Getenv("PATH"), 0, "test", "--locked")
 	file := func(name string) string { return filepath.Join(project, name) }
 	marker := file("fairy.desktop.json")
@@ -91,7 +112,15 @@ func main() {
 	settings := file("app.toml")
 	original := read(settings)
 	configured := bytes.Replace(original, []byte(`product_name = "my-tool"`), []byte(`product_name = "CLI 포장 Ω"`), 1)
+	member := "my-tool.exe"
+	if *embedded {
+		member = "CliTool.exe"
+		configured = bytes.Replace(configured, []byte(`executable_name = "my-tool.exe"`), []byte(`executable_name = "CliTool.exe"`), 1)
+		require(bytes.Contains(configured, []byte(`company_name = ""`)), "invented company")
+	}
+
 	write(settings, configured)
+	run(0, "prepare", "--all")
 	run(0, "build", "--locked", "--release")
 	raw := run(0, "package", "--locked", "--json")
 	var report desktopapp.Report
@@ -123,7 +152,7 @@ func main() {
 		data, e := io.ReadAll(f)
 		check(e)
 		check(f.Close())
-		if entry.Name == "my-tool.exe" {
+		if entry.Name == member {
 			require(bytes.Equal(data, image) && int64(len(data)) == report.ExeBytes, "packaged image")
 			check(desktopapp.VerifyImage(project, data))
 			write(extracted, data)
@@ -148,6 +177,7 @@ func main() {
 	write(settings, bytes.Replace(original, []byte(`executable_name = "my-tool.exe"`), []byte(`executable_name = "../escape.exe"`), 1))
 	run(6, "package", "--locked")
 	unchanged()
+
 	write(settings, configured)
 	domain := file("src/domain.fy")
 	write(domain, append(read(domain), "\n// stale lock\n"...))
@@ -158,5 +188,9 @@ func main() {
 	var legacy desktopapp.Report
 	check(json.Unmarshal(run(0, "package", "--locked", "--json"), &legacy))
 	require(legacy.Schema == report.Schema && legacy.Archive == report.Archive, "markerless report")
+	if *embedded {
+		check(json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "verification": "embedded-win32-cli", "standaloneCompiler": true, "creationWithEmptyPath": true, "rejectedCreations": 10, "consoleBytesPreserved": true, "lockedCheckAndPolicyTest": true, "cliCases": cases.CLICases, "asyncCases": cases.AsyncCases, "saveCases": cases.SaveCases, "exeBytes": report.ExeBytes, "zipBytes": report.ZipBytes, "zipSha256": report.SHA256, "guiLaunched": false, "inputInjected": false, "published": false}))
+		return
+	}
 	check(json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "verification": "win32-package-cli", "cliCases": cases.CLICases, "saveCases": cases.SaveCases, "asyncCases": cases.AsyncCases, "markerless": true, "candidateCompanion": *companion != "", "resourcePreparation": true, "preflightPreservesOutput": true, "lockedFailurePreservesLock": true, "jsonAndPlainReport": true, "exeBytes": report.ExeBytes, "zipBytes": report.ZipBytes, "guiLaunched": false, "inputInjected": false, "published": false}))
 }

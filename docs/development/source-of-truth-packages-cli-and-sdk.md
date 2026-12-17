@@ -143,7 +143,6 @@ Part 2 of 3 of the [source index](source-of-truth.md).
   - `modules/win32_jobs/`
   - `modules/win32_ui/`
   - `tools/win32sync/`
-  - `tools/verify_win32_ui.py`
 - **Local workspace loader and fixtures**
   - `internal/workspaceloader/`
   - `internal/workspaceloaderfixture/`
