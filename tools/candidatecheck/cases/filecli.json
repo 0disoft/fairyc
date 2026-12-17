@@ -1,0 +1,130 @@
+{
+  "KINDS": [
+    "invalid",
+    "eof",
+    "trivia",
+    "identifier",
+    "keyword",
+    "integer",
+    "float",
+    "string",
+    "byte-string",
+    "c-string",
+    "symbol"
+  ],
+  "TRIVIA": [
+    "none",
+    "preamble",
+    "whitespace",
+    "line-comment",
+    "block-comment",
+    "documentation-line"
+  ],
+  "HEADER": "kind\ttrivia\tstart\tend\traw_hex\tcooked_hex\n",
+  "USAGE": "usage: lexer-candidate --tokens-file <path>\n       lexer-candidate --declarations-file <path>\n       lexer-candidate --check-names-file <path>\n       lexer-candidate --bindings-file <path>\n       lexer-candidate --check-types-file <path>\n       lexer-candidate --check-modules-file <manifest>\n       lexer-candidate --hir-file <path>\n       lexer-candidate --mir-file <path>\n       lexer-candidate --c-file <path>\n",
+  "DECLARATION_HEADER": "kind\tname\tstart\tend\tname_start\tname_end\n",
+  "DIAGNOSTIC_MESSAGES": {
+    "type mismatch": [
+      "E1006",
+      "E1009"
+    ],
+    "integer literal out of range": [
+      "E1013"
+    ],
+    "expected bool operand": [
+      "E1007"
+    ],
+    "assignment target is immutable": [
+      "E1008"
+    ],
+    "call argument count mismatch": [
+      "E1010"
+    ],
+    "loop control outside loop": [
+      "E1012"
+    ],
+    "unresolved name": [
+      "E0101",
+      "E0103"
+    ],
+    "duplicate name in scope": [
+      "E0102"
+    ]
+  },
+  "UNSUPPORTED_MESSAGES": {
+    "missing return value": [
+      "non-void function without a checked return value"
+    ],
+    "unsupported for header": [
+      "for initializer outside ",
+      "for condition with ",
+      "for post clause outside "
+    ],
+    "unsupported defer call": [
+      "defer outside an internal void call with copy-scalar arguments"
+    ],
+    "expression is not callable": [
+      "call target that is not a function"
+    ]
+  },
+  "codes": {
+    "type mismatch": [
+      "E1006",
+      "E1009"
+    ],
+    "integer literal out of range": [
+      "E1013"
+    ],
+    "expected bool operand": [
+      "E1007"
+    ],
+    "assignment target is immutable": [
+      "E1008"
+    ],
+    "call argument count mismatch": [
+      "E1010"
+    ],
+    "unresolved name": [
+      "E0101"
+    ],
+    "loop control outside loop": [
+      "E1012"
+    ]
+  },
+  "categories": {
+    "unresolved name": [
+      "E0101"
+    ],
+    "unresolved import": [
+      "E0101"
+    ],
+    "unresolved imported item": [
+      "E0101"
+    ],
+    "private imported item": [
+      "E0103"
+    ],
+    "unresolved import module": [
+      "E0101"
+    ],
+    "unresolved import alias": [
+      "E0101"
+    ],
+    "duplicate name in scope": [
+      "E0102"
+    ],
+    "duplicate import alias": [
+      "E0102"
+    ],
+    "type mismatch": [
+      "E1006",
+      "E1009"
+    ],
+    "call argument count mismatch": [
+      "E1010"
+    ],
+    "integer literal out of range": [
+      "E1013"
+    ]
+  }
+}

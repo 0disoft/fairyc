@@ -104,6 +104,9 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	refs                                                                                                    map[string]string
+	phase, lane                                                                                             string
+	cliOnly                                                                                                 bool
 	sdkSource, probe, testReport, base, parser, runner, legacy                                              string
 	appendPrior                                                                                             bool
 	imagesList, exact, inputs, probeArgs                                                                    []string
@@ -143,6 +146,13 @@ func main() {
 	}()
 	must(len(os.Args) >= 2, "expected a candidate check command")
 	o := options{mode: os.Args[1]}
+	o.refs = map[string]string{}
+	for _, k := range []string{"declarations", "names", "types", "modules", "hir", "mir"} {
+		flag.Func(k+"-reference", "Go oracle file", func(s string) error { o.refs[k] = abs(s); return nil })
+	}
+	flag.StringVar(&o.phase, "phase", "", "verification phase")
+	flag.StringVar(&o.lane, "lane", "", "verification lane")
+	flag.BoolVar(&o.cliOnly, "cli-only", false, "only verify CLI output")
 	for k, v := range map[string]*string{"output": &o.out, "candidate": &o.candidate, "builder": &o.builder, "reference": &o.reference, "seed": &o.seed, "authored-driver-receipt": &o.driver, "reuse-frontend": &o.reuse, "reuse-receipt": &o.prior, "fixtures": &o.fixtures, "stage1": &o.stage1, "stage2": &o.stage2, "build-receipt": &o.receipt} {
 		flag.StringVar(v, k, "", k+" path")
 	}
