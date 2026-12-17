@@ -41,13 +41,13 @@ the low execution uses a test-only 90-second allowance.
 
 ## Exact input and companion closure
 
-`build-candidate-native-probe.py` discovers `module` declarations from
+`go run ./tools/candidatecheck native-probe` discovers `module` declarations from
 `examples/lexer_candidate/src/**/*.fy` and
 `internal/sdkstdlib/sources/**/*.fy`, recursively follows imports from its
 generated entry, and writes `sources.list`: entry first, then module-name order.
 The full entry calls `file_cli::run` with filesystem, console, environment,
 network and clock effects. `public_cli_data` is replaced with the generated
-current version module. `candidate_build_version.py` builds a fresh Go version
+current version module. `go run ./tools/candidatecheck version` builds a fresh Go version
 oracle and checks CLI metadata; it does not use the Go frontend on Fairy input.
 
 For comparison, the inspected private compiler-only closure has 490 inputs,
@@ -72,8 +72,8 @@ $env:FAIRYC_RUN_PARITY_INTEGRATION = '1'
 $env:FAIRYC_CLOSURE_CLI_ARTIFACTS = '.cache/current-source-whole-cli-20261107'
 go test -mod=readonly -count=1 -failfast -timeout 10m -v ./internal/cli -run '^TestCandidateInlineLocalsFullCLI$/^low$'
 go build -mod=readonly -o .cache/current-bootstrap-builder.exe ./tools/candidate/fairyc-candidate-build
-python -B tools/build-candidate-native-probe.py --candidate .cache/current-source-whole-cli-20261107/low/fairyc.exe --builder .cache/current-bootstrap-builder.exe --output .cache/current-selfbuild-20261107 --profile release
-python -B tools/verify-candidate-native-fixed-point.py --build-receipt .cache/current-selfbuild-20261107/receipt.json --output .cache/current-selfbuild-fixed-20261107
+go run ./tools/candidatecheck native-probe --candidate .cache/current-source-whole-cli-20261107/low/fairyc.exe --builder .cache/current-bootstrap-builder.exe --output .cache/current-selfbuild-20261107 --profile release
+go run ./tools/candidatecheck native-fixed-point --build-receipt .cache/current-selfbuild-20261107/receipt.json --output .cache/current-selfbuild-fixed-20261107
 ```
 
 The probe automatically builds the authored companion unless an authenticated
@@ -99,7 +99,7 @@ implementation and executed bridge checks.
 The installed Fairy companion still consumes ordinary runtime-target packets
 with a 2 MiB part cap. This stage uses the Go C-only bridge for compiler images;
 it does not give the authored companion an 8 MiB compiler-host mode. Its own
-separate `verify-candidate-companion-fixed-point.py` gate must reproduce and
+separate `go run ./tools/candidatecheck companion-fixed-point` gate must reproduce and
 rebuild the companion packet using ordinary companion admission. A future
 authored compiler-host opt-in is a separate change.
 

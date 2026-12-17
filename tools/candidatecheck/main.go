@@ -1,0 +1,200 @@
+// Command candidatecheck runs private candidate verification from the repository root.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+type M = map[string]any
+
+const project = "examples/lexer_candidate"
+const sdk = "internal/sdkstdlib/sources"
+
+var join = filepath.Join
+
+func must(ok bool, a ...any) {
+	if !ok {
+		panic(fmt.Sprint(a...))
+	}
+}
+func check(e error) {
+	if e != nil {
+		panic(e)
+	}
+}
+func abs(p string) string { must(p != "", "missing path"); v, e := filepath.Abs(p); check(e); return v }
+func rel(p string) string {
+	s, e := filepath.Rel(abs("."), abs(p))
+	check(e)
+	must(filepath.IsLocal(s), "outside repository: ", p)
+	return filepath.ToSlash(s)
+}
+func mkdir(p string) { check(os.MkdirAll(p, 0755)) }
+func fresh(p string) {
+	r := rel(p)
+	must(strings.HasPrefix(r, ".cache/"), "expected repository cache output")
+	mkdir(filepath.Dir(p))
+	check(os.Mkdir(p, 0755))
+}
+func read(p string) []byte     { b, e := os.ReadFile(p); check(e); return b }
+func write(p string, b []byte) { mkdir(filepath.Dir(p)); check(os.WriteFile(p, b, 0644)) }
+func put(p, s string)          { write(p, []byte(s)) }
+func encode(x any) []byte      { b, e := json.MarshalIndent(x, "", "  "); check(e); return append(b, 10) }
+func save(p string, x any)     { write(p, encode(x)) }
+func decode(b []byte) (x M)    { check(json.Unmarshal(b, &x)); return }
+func load(p string) M          { return decode(read(p)) }
+func rows(x any) (r []M) {
+	for _, u := range x.([]any) {
+		r = append(r, u.(M))
+	}
+	return
+}
+func str(m M, k string) string { return m[k].(string) }
+func path(m M) string          { return str(m, "path") }
+func sum(b []byte) string      { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func sha(p string) string      { return sum(read(p)) }
+func id(p string) M            { return M{"path": p, "sha256": sha(p)} }
+func artifact(p string) M      { b := read(p); return M{"path": abs(p), "bytes": len(b), "sha256": sum(b)} }
+func verify(m M) string        { p := path(m); must(sha(p) == m["sha256"], "source changed: ", p); return p }
+func same(x, y any) bool       { return bytes.Equal(encode(x), encode(y)) }
+
+type result struct {
+	out, diag []byte
+	code      int
+	elapsed   float64
+	err       error
+}
+
+func execute(cwd string, timeout int, input []byte, args ...string) result {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Dir = cwd
+	cmd.Stdin = bytes.NewReader(input)
+	var b, d bytes.Buffer
+	cmd.Stdout = &b
+	cmd.Stderr = &d
+	start := time.Now()
+	e := cmd.Run()
+	elapsed := time.Since(start).Seconds()
+	if ctx.Err() != nil {
+		e = ctx.Err()
+	}
+	return result{b.Bytes(), d.Bytes(), cmd.ProcessState.ExitCode(), elapsed, e}
+}
+func isExit(e error) bool { var x *exec.ExitError; return errors.As(e, &x) }
+func (r result) want(code int) []byte {
+	must(r.code == code && (r.err == nil || isExit(r.err)), r.err, " exit ", r.code, " expected ", code, " ", string(r.diag))
+	return r.out
+}
+func (r result) clean() []byte                     { r.want(0); must(len(r.diag) == 0, string(r.diag)); return r.out }
+func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
+
+type options struct {
+	mode, out, candidate, builder, reference, seed, driver, reuse, prior, fixtures, stage1, stage2, receipt string
+	compilerOnly, commandsOnly, emitterOnly                                                                 bool
+	timeout, compile, stack                                                                                 int
+	profiles                                                                                                []string
+}
+
+func (o options) file(name string) string { return join(o.out, name) }
+
+var actions = map[string]func(options){}
+
+func main() {
+	defer func() {
+		if e := recover(); e != nil {
+			fmt.Fprintln(os.Stderr, e)
+			os.Exit(1)
+		}
+	}()
+	must(len(os.Args) >= 2, "expected a candidate check command")
+	o := options{mode: os.Args[1]}
+	for k, v := range map[string]*string{"output": &o.out, "candidate": &o.candidate, "builder": &o.builder, "reference": &o.reference, "seed": &o.seed, "authored-driver-receipt": &o.driver, "reuse-frontend": &o.reuse, "reuse-receipt": &o.prior, "fixtures": &o.fixtures, "stage1": &o.stage1, "stage2": &o.stage2, "build-receipt": &o.receipt} {
+		flag.StringVar(v, k, "", k+" path")
+	}
+	defaultTimeout := 60
+	if o.mode == "native-fixed-point" {
+		defaultTimeout = 900
+	}
+	flag.IntVar(&o.timeout, "frontend-timeout", defaultTimeout, "frontend seconds")
+	flag.IntVar(&o.compile, "compile-timeout", 900, "builder seconds")
+	flag.IntVar(&o.stack, "stack-reserve-bytes", -1, "compiler stack reservation")
+	flag.BoolVar(&o.compilerOnly, "compiler-only", false, "emitter only")
+	flag.BoolVar(&o.commandsOnly, "commands-only", false, "check/build/run")
+	flag.BoolVar(&o.emitterOnly, "seed-emitter-only", false, "seed has no lexer stdin")
+	flag.Func("profile", "development or release", func(p string) error {
+		must(p == "development" || p == "release", "invalid profile")
+		o.profiles = append(o.profiles, p)
+		return nil
+	})
+	check(flag.CommandLine.Parse(os.Args[2:]))
+	must(flag.NArg() == 0, "unexpected positional arguments")
+	must(!o.compilerOnly || !o.commandsOnly, "conflicting entries")
+	must(o.stack == -1 || o.stack >= 0 && o.stack <= 16<<20 && o.stack%65536 == 0, "invalid stack reservation")
+	_, e := os.Stat(project + "/fairy.toml")
+	check(e)
+	o.out = abs(o.out)
+	f, ok := actions[o.mode]
+	must(ok, "unknown candidate check ", o.mode)
+	f(o)
+}
+
+var modulePattern = regexp.MustCompile(`^module\s+([\w:]+);`)
+var imports = regexp.MustCompile(`(?m)^import\s+([\w:]+)`)
+
+func closure(entry, version string, bases ...string) []string {
+	modules := map[string]string{}
+	for _, base := range bases {
+		check(filepath.WalkDir(base, func(p string, d os.DirEntry, e error) error {
+			if e != nil {
+				return e
+			}
+			if !d.IsDir() && strings.HasSuffix(p, ".fy") {
+				m := modulePattern.FindSubmatch(read(p))
+				must(m != nil && modules[string(m[1])] == "", "invalid or duplicate module ", p)
+				modules[string(m[1])] = p
+			}
+			return nil
+		}))
+	}
+	if entry != "" {
+		modules["main"] = entry
+	}
+	if version != "" {
+		modules["public_cli_data"] = version
+	}
+	seen := map[string]bool{}
+	names := []string{}
+	var visit func(string)
+	visit = func(n string) {
+		if seen[n] {
+			return
+		}
+		seen[n] = true
+		must(modules[n] != "", "missing module ", n)
+		names = append(names, n)
+		for _, m := range imports.FindAllSubmatch(read(modules[n]), -1) {
+			visit(string(m[1]))
+		}
+	}
+	visit("main")
+	slices.Sort(names[1:])
+	for i, n := range names {
+		names[i] = rel(modules[n])
+	}
+	return names
+}

@@ -2581,7 +2581,7 @@ callable declarations and generic specializations keep their independent
 Source, byte, type, field, stack and execution-deadline bounds are unchanged.
 `tests/module_unit_ir_budgets.fy` retains exact work ceiling and unit tests.
 
-`tools/build-candidate-native-probe.py --compiler-only` can build a smaller
+`go run ./tools/candidatecheck native-probe --compiler-only` can build a smaller
 private C-project transport when the available seed predates this frame limit.
 Its receipt identifies that restricted scope and is rejected by full CLI checks.
 Runtime capability and validation are documented in

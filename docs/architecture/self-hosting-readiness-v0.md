@@ -381,9 +381,9 @@ remain pending. General link-map, archive and PDB proof migration is not claimed
 `build`, `run` and `test --native`. Its 31-source import closure is built as
 `fairyc-candidate-build.exe`; the public dispatcher's closure remains at 512
 files. Keeping this process boundary preserves the existing CLI calls without
-raising source admission limits. `tools/build-candidate-native-probe.py` now
+raising source admission limits. `go run ./tools/candidatecheck native-probe` now
 packages the authored companion by default, with optional reuse of an
-authenticated `tools/build-candidate-native-driver.py` receipt. Its explicit
+authenticated `go run ./tools/candidatecheck native-driver` receipt. Its explicit
 Go builder is used to bootstrap images rather than shipped as the companion.
 
 The companion reads fresh `FYCPARTS1` packets, resolves MSVC/SDK, assembles runtime

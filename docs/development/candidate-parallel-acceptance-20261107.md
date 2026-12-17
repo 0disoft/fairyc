@@ -25,7 +25,7 @@ Their work did not change production source. All four workers are closed.
 ## Latest-source full builds did not complete
 
 Both attempts below compile revision **7237dd67** with the unchanged 900-second
-frontend watchdog in `tools/build-candidate-native-probe.py`. The implementation
+frontend watchdog in `go run ./tools/candidatecheck native-probe`. The implementation
 of both seed images is based on b4008e0e; their compilation routes differ.
 
 | Seed image | Attempt directory under `.cache/` | Result |

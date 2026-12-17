@@ -75,7 +75,7 @@ functions and largest original frame ID 8,236, explaining why the previous
 8,192 decoder ceiling rejected it. Its C packet is 41,406,363 bytes.
 No language, SDK ABI, stable schema or CI workflow changes are required.
 
-Build with `tools/build-candidate-native-probe.py`, then verify with
+Build with `go run ./tools/candidatecheck native-probe`, then verify with
 `tools/verify-candidate-semantic-tests-cli.py --build-receipt <receipt>
 --reference <Go compiler> --output <new .cache directory>`.
 The verifier authenticates source/image hashes, copies only each candidate
@@ -110,7 +110,7 @@ Validation notes:
   rerun for this change. No CI workflow, public Go API, SDK ABI or database is
   changed, and no push or release is performed.
 
-`tools/build-candidate-native-probe.py --reuse-frontend <previous output>`
+`go run ./tools/candidatecheck native-probe --reuse-frontend <previous output>`
 rebuilds native images from a successful C emission. Reuse validates the full
 current source graph, generated entry bytes, seed executable, production lock,
 original invocation and C packet digest. The reused original entry path stays

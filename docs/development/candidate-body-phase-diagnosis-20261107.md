@@ -105,7 +105,7 @@ are quantized to 15.625ms; a zero CPU delta does not mean no computation.
 
 ## Failed invocation evidence preservation
 
-`tools/build-candidate-native-probe.py` now uses
+`go run ./tools/candidatecheck native-probe` now uses
 `candidate_native_probe_invocation.run_invocation`. A timed-out/failed command
 retains its invocation row and raw binary stdout/stderr before propagating the
 original exception. Diagnostic-write failure adds a note without replacing that

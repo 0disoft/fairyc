@@ -41,7 +41,7 @@ Native execution is not compiler promotion. The candidate also has an
 [initial scalar semantic test interpreter](candidate-semantic-tests-20261017.md).
 Full interpreter coverage and Linux native command transport remain separate work.
 
-Reproduce a fresh candidate build with `tools/build-candidate-native-probe.py`,
+Reproduce a fresh candidate build with `go run ./tools/candidatecheck native-probe`,
 then run `tools/verify-candidate-native-tests-cli.py` with its `--build-receipt`,
 a Go `--reference` image and a new `--output` directory under `.cache`.
 The verifier checks source/image hashes, compares actual native outcomes and

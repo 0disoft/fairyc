@@ -42,8 +42,8 @@ validation. Atlas evidence retains its existing extraction-before-relation
 validation through explicit token forwarding. Invocation error prefixes, help
 bytes, status classification, and schema selection retain their existing contracts.
 
-Candidate source builds made by `tools/build-candidate-native-probe.py` or
-`tools/verify-candidate-bootstrap.py` freeze a fresh source Go build's `--version`
+Candidate source builds made by `go run ./tools/candidatecheck native-probe` or
+`go run ./tools/candidatecheck bootstrap` freeze a fresh source Go build's `--version`
 report into an isolated `public_cli_data.fy` before candidate C emission. No extra
 flag is required. This includes Go's module version (tags or pseudo-version and
 `+dirty`), revision, modified status, SDK, language, and runtime identities. The
@@ -55,12 +55,12 @@ older unstamped packet must be rebuilt. Both bootstrap generations use the same
 generated module to preserve their image-equality comparison.
 
 For a manually assembled source manifest, run
-`python tools/candidate_build_version.py --output .cache/<build-directory>` and
+`go run ./tools/candidatecheck version --output .cache/<build-directory>` and
 replace the manifest's authored `public_cli_data.fy` path with the returned
 `generated.path`; include exactly one copy of that module. The checked-in module
 is a deterministic template: a direct build that bypasses this step retains
 `development` and unknown VCS fields. The narrow executable regression is
-`python tools/verify-candidate-build-version.py --candidate <seed.exe> --builder <builder.exe> --output .cache/<new-directory>`;
+`go run ./tools/candidatecheck verify-version --candidate <seed.exe> --builder <builder.exe> --output .cache/<new-directory>`;
 it compares both native profiles in the repository and an unrelated workspace.
 
 ## Exit taxonomy
