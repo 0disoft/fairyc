@@ -1,0 +1,47 @@
+[
+  [
+    "outside-break",
+    "fn i32 main(){break;return 0;}",
+    "E1012"
+  ],
+  [
+    "outside-continue",
+    "fn i32 main(){continue;return 0;}",
+    "E1012"
+  ],
+  [
+    "expression-block",
+    "fn i32 main(){return if(true){{break;0}}else{1};}",
+    "E1012"
+  ],
+  [
+    "loop-condition",
+    "fn i32 main(){while({break;true}){}return 0;}",
+    "E1012"
+  ],
+  [
+    "other-function",
+    "fn i32 valid(){while(true){break;}return 0;}fn i32 main(){continue;return 0;}",
+    "E1012"
+  ],
+  [
+    "nested-body",
+    "fn i32 main(){while(true){if(true){break;}continue;}return 0;}",
+    null
+  ],
+  [
+    "outer-loop-condition",
+    "fn i32 main(){while(true){while({break;true}){}break;}return 0;}",
+    null
+  ],
+  [
+    "classic-for",
+    "fn i32 main(){for(var usize i=0;i<4;i+=1){continue;break;}return 0;}",
+    null
+  ],
+  [
+    "byte-for",
+    "fn void each(ref u8[] data){for(let u8 byte in data){continue;break;}}fn i32 main(){return 0;}",
+    null
+  ]
+]
