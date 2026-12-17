@@ -53,7 +53,29 @@ fn Result<Package,u32> package_mode(facts::Facts facts,ref input::Input source,r
 // This collects declared function/drop effects even for unused templates and
 // foreign declarations; it does not count them as executable relations.
 pub fn Result<bytes::Buffer,u32> encode(ref Package p,usize total_resolved,usize total_external,ref mut usize meter){let count=v::len<bytes::Buffer>(ref p.declarations);let h=header::header_collected_version(ref p.facts,count,calls::function_count(ref p.summaries),call_count(p)+calls::drop_count(ref p.summaries)+calls::trap_count(ref p.summaries)+calls::unsafe_count(ref p.summaries)+calls::move_count(ref p.summaries)+calls::allocation_count(ref p.summaries)+calls::return_error_count(ref p.summaries)+calls::borrow_count(ref p.summaries),total_external,calls::omitted_cleanup_count(ref p.summaries),calls::specialization_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;let complete=header::completeness_collected_version(total_resolved,total_external,calls::omitted_cleanup_count(ref p.summaries),calls::template_count(ref p.summaries),calls::implementation_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;var bytes::Buffer map=bytes::empty();discard w::raw(ref mut map,b"{",meter)?;if(calls::specialization_count(ref p.summaries)>0){discard w::raw(ref mut map,b"\"specializations\":",meter)?;discard w::raw(ref mut map,calls::specializations(ref p.summaries),meter)?;discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,b"\"header\":",meter)?;discard w::raw(ref mut map,bytes::view(ref h),meter)?;discard w::raw(ref mut map,b",\"files\":",meter)?;discard w::raw(ref mut map,facts::array(ref p.facts,b"files"),meter)?;discard w::raw(ref mut map,b",\"modules\":",meter)?;discard w::raw(ref mut map,facts::modules(ref p.facts),meter)?;discard w::raw(ref mut map,b",\"symbols\":[",meter)?;
- var v::Vec<usize> ordered=v::empty<usize>();var usize i=0;while(i<count){if(!v::push<usize>(ref mut ordered,i).is_ok){return .err(2);}var usize at=i;while(at>0){let old=*v::at<usize>(ref ordered,at-1);let left=bytes::view(v::at<bytes::Buffer>(ref p.full,i));let right=bytes::view(v::at<bytes::Buffer>(ref p.full,old));if(!work::charge(meter,left.len+right.len+1)){return .err(3);}if(!model::before(left,right)){break;}{let slot=v::at_mut<usize>(ref mut ordered,at);*slot=old;}{let slot=v::at_mut<usize>(ref mut ordered,at-1);*slot=i;}at-=1;}i+=1;}
+ // Find the stable insertion point before shifting indices. Re-comparing the
+ // full symbol at every shift exhausted the shared SDK query budget.
+ var v::Vec<usize> ordered=v::empty<usize>();var usize i=0;
+ while(i<count){
+    let key=bytes::view(v::at<bytes::Buffer>(ref p.full,i));
+    var usize lo=0;var usize hi=i;
+    while(lo<hi){
+        let mid=lo+(hi-lo)/2;
+        let other=bytes::view(v::at<bytes::Buffer>(ref p.full,*v::at<usize>(ref ordered,mid)));
+        if(!work::charge(meter,key.len+other.len+1)){return .err(3);}
+        if(model::before(key,other)){hi=mid;}else{lo=mid+1;}
+    }
+    if(!work::charge(meter,i-lo+1)){return .err(3);}
+    if(!v::push<usize>(ref mut ordered,i).is_ok){return .err(2);}
+    var usize at=i;
+    while(at>lo){
+        let old=*v::at<usize>(ref ordered,at-1);
+        {let slot=v::at_mut<usize>(ref mut ordered,at);*slot=old;}
+        at-=1;
+    }
+    {let slot=v::at_mut<usize>(ref mut ordered,lo);*slot=i;}
+    i+=1;
+ }
  i=0;while(i<count){let at=*v::at<usize>(ref ordered,i);let full=bytes::view(v::at<bytes::Buffer>(ref p.full,at));var bytes::Buffer visible=bytes::empty();discard w::raw(ref mut visible,b"fysym1-sha256-128-",meter)?;discard w::raw(ref mut visible,full[18..50],meter)?;if(i>0){discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,b"{\"declaration\":",meter)?;discard w::raw(ref mut map,bytes::view(v::at<bytes::Buffer>(ref p.keys,at)),meter)?;discard w::raw(ref mut map,b",",meter)?;discard w::pair(ref mut map,b"visible",bytes::view(ref visible),meter)?;discard w::raw(ref mut map,b",",meter)?;discard w::pair(ref mut map,b"full",full,meter)?;discard w::raw(ref mut map,b"}",meter)?;i+=1;}
  discard w::raw(ref mut map,b"],\"declarations\":[",meter)?;i=0;while(i<count){if(i>0){discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,bytes::view(v::at<bytes::Buffer>(ref p.declarations,i)),meter)?;i+=1;}discard w::raw(ref mut map,b"],\"functions\":",meter)?;discard w::raw(ref mut map,calls::text(ref p.summaries),meter)?;discard w::raw(ref mut map,b",\"completeness\":",meter)?;discard w::raw(ref mut map,bytes::view(ref complete),meter)?;discard w::raw(ref mut map,b"}",meter)?;return w::envelope_version(bytes::view(ref map),p.version,meter);
 }
