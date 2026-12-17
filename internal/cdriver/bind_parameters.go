@@ -72,11 +72,19 @@ func factoryParameters(schema string, raw []json.RawMessage) (factoryArgs, error
 		} else {
 			a.types = append(a.types, "const char *")
 			a.guard += strings.ReplaceAll(`    if NAME.len == 0 || NAME[NAME.len - 1] != 0 { return .err(-1) }
-    for i in 0..NAME.len - 1 {
-        if NAME[i] == 0 { return .err(-1) }
+    for INDEX in 0..NAME.len - 1 {
+        if NAME[INDEX] == 0 { return .err(-1) }
     }
 `, "NAME", n)
 		}
+	}
+	// A later argument may also occupy the loop variable's name.
+	if a.guard != "" {
+		index := "i"
+		for suffix := 1; used[index]; suffix++ {
+			index = fmt.Sprintf("i%d", suffix)
+		}
+		a.guard = strings.ReplaceAll(a.guard, "INDEX", index)
 	}
 	return a, nil
 }
