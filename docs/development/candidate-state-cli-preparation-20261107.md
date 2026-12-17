@@ -9,7 +9,7 @@ below is separate from the subsequent actual native observations.
 Run from the repository root, choosing a previously unused output directory:
 
 ```powershell
-python -B tools/prepare-candidate-state-cli.py --output .cache/state-cli-next --bootstrap .cache/fairyc-bootstrap-state-graph-cache.exe
+go run ./tools/statecli --output .cache/state-cli-next --bootstrap .cache/fairyc-bootstrap-state-graph-cache.exe
 ```
 
 `--bootstrap` is explicit and required. Preparation hashes the executable but
@@ -73,7 +73,7 @@ the complete current sources.
 Executed preparation command:
 
 ```powershell
-python -B tools/prepare-candidate-state-cli.py --output .cache/state-cli-prepared-20261107-worker02 --bootstrap .cache/fairyc-bootstrap-state-graph-cache.exe
+go run ./tools/statecli --output .cache/state-cli-prepared-20261107-worker02 --bootstrap .cache/fairyc-bootstrap-state-graph-cache.exe
 ```
 
 It exited 0. Evidence files:
@@ -119,7 +119,7 @@ they do not retroactively change this evidence.
 ## Unit-test evidence
 
 ```powershell
-python -B -m unittest discover -s tools -p test_prepare_candidate_state_cli.py -v
+go test -v ./tools/statecli
 ```
 
 **9 tests passed in 0.722s**, with no skips, recorded in

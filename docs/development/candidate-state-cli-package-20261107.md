@@ -12,7 +12,7 @@ From the repository root, choose a new ZIP filename outside the prepared
 workspace, strictly below repository `.cache`:
 
 ```powershell
-python -B tools/package-candidate-state-cli.py --workspace .cache/state-cli-host-low --build-record .cache/state-cli-host-build-low.json --output .cache/state-cli-private-low-next.zip
+go run ./tools/statecli --workspace .cache/state-cli-host-low --build-record .cache/state-cli-host-build-low.json --output .cache/state-cli-private-low-next.zip
 ```
 
 The tool reads an existing `prepare-manifest.json` and the coordinator's JSON
@@ -95,7 +95,7 @@ bytes independent of output filename or input file modification timestamps.
 ## Executed checks and artifacts
 
 ```powershell
-python -B -m unittest discover -s tools -p 'test_*candidate_state_cli.py' -v
+go test -v ./tools/statecli
 ```
 
 **30 tests passed in 5.855s, no skips**: 21 packaging tests and the existing
@@ -114,8 +114,8 @@ The following commands each exited 0 against the coordinator's already-built
 workspaces and records:
 
 ```powershell
-python -B tools/package-candidate-state-cli.py --workspace .cache/state-cli-host-low --build-record .cache/state-cli-host-build-low.json --output .cache/state-cli-private-low-package-worker-20261107-01.zip
-python -B tools/package-candidate-state-cli.py --workspace .cache/state-cli-host-optimized --build-record .cache/state-cli-host-build-optimized.json --output .cache/state-cli-private-optimized-package-worker-20261107-01.zip
+go run ./tools/statecli --workspace .cache/state-cli-host-low --build-record .cache/state-cli-host-build-low.json --output .cache/state-cli-private-low-package-worker-20261107-01.zip
+go run ./tools/statecli --workspace .cache/state-cli-host-optimized --build-record .cache/state-cli-host-build-optimized.json --output .cache/state-cli-private-optimized-package-worker-20261107-01.zip
 ```
 
 | ZIP profile | ZIP bytes | ZIP SHA-256 |

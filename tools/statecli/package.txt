@@ -1,0 +1,13 @@
+# Private Windows state developer CLI
+
+Keep fairyc-state.exe, fairyc-state-graph-runtime.pack and
+fairyc-state-graph-frame.pack together in this directory.
+From this directory in PowerShell: .\fairyc-state.exe --help
+See LICENSE, metadata.json and SHA256SUMS in this directory.
+
+This is a local-only Windows x64 developer snapshot. Packaging verifies the
+recorded native build and exact current source, bootstrap, image and pack bytes.
+Source hashes authenticate that snapshot, not a Git commit. Packaging does not
+execute the image or establish clean-machine, installed, Linux, hosted or public
+release acceptance. The private native graph command needs its existing local
+native toolchain; this ZIP does not install that toolchain or dependencies.

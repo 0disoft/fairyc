@@ -3,7 +3,7 @@
 - Status: Accepted for preparation and the existing explicit native-graph command
 - Date: 2026-11-07
 
-`tools/prepare-candidate-state-cli.py` prepares a fresh isolated workspace under
+`go run ./tools/statecli` prepares a fresh isolated workspace under
 repository `.cache` from exact authored sources and `tools/dev/fairyc-state/main.fy`.
 It preserves the example manifest and embedded-SDK selection, copies no lock,
 rewrites no source and generates the two existing pinned graph packs next to the
@@ -34,7 +34,7 @@ installed distribution support, clean-machine acceptance or a completed queue.
 
 Evidence: `docs/development/candidate-state-cli-preparation-20261107.md`.
 
-The follow-up `tools/package-candidate-state-cli.py` consumes only an already
+The follow-up `go run ./tools/statecli` consumes only an already
 verified preparation/build record and exact current image/packs. It creates a
 fresh deterministic seven-file local developer ZIP with relative metadata,
 license, instructions and checksums; it never builds, executes or installs a
