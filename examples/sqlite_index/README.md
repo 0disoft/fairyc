@@ -10,7 +10,7 @@ shared-memory files are skipped.
 ## Run a local build
 
 Install GCC, SQLite with JSON support, zlib, development headers for
-both libraries and Python 3. Put the current Fairy C compiler on PATH. From this example directory run
+both libraries and Go with cgo enabled for the verifier. Put the current Fairy C compiler on PATH. From this example directory run
 
 ```sh
 fairyc --version
@@ -38,13 +38,10 @@ work=$(mktemp -d)
 mkdir "$work/files"
 printf 'hello\nerror here\n' > "$work/files/log.txt"
 (cd "$work" && "$exe" files)
-python3 - "$work/index.sqlite3" <<'PY'
-import sqlite3, sys
-print(sqlite3.connect(sys.argv[1]).execute("SELECT * FROM file_index").fetchall())
-PY
+(cd "$work" && "$exe" --find log.txt)
 ```
 
-Expect `lines=2 matches=1` and `[('files/log.txt', 2, 1)]`.
+Expect `lines=2 matches=1` and `a JSON record with path `files/log.txt`, two lines and one match`.
 ## Refresh, search and export
 
 Run the same command again from the same working directory. A scan records
@@ -66,7 +63,7 @@ gzip -dc "$work/results.jsonl.gz"
 Search matches a literal case-sensitive path substring. Export streams
 all rows as gzip-compressed JSON Lines. Both operations open the database
 read-only and sort by path. Keep the export outside the indexed tree.
-Run `python3 verify.py` for both profiles, nested files, unchanged scans,
+Run `CGO_ENABLED=1 go run ./_verify` for both profiles, nested files, unchanged scans,
 query and gzip checks, forced insertion failure, rollback and stale rows.
 
 The local header is listed in `fairy.native-inputs.json`. To exercise the
@@ -96,12 +93,12 @@ commit does not undo the index.
 
 ## Trace ownership during a real scan
 
-Run the [ownership demo](ownership_demo.py) from this directory with the
+Run the [ownership demo](_verify/ownership.go) from this directory with the
 same dependencies as the regular build. Set `FAIRYC` to an absolute compiler
 path if needed.
 
 ```sh
-python3 ownership_demo.py
+CGO_ENABLED=1 go run ./_verify --ownership
 ```
 
 The demo builds a temporary copy in development and release modes. It creates
@@ -148,7 +145,7 @@ The traces show how the C implementation behaves on these five paths.
 
 ## Language 22 kernel variant
 
-Run `python3 verify.py --kernels` with the development compiler. This
+Run `CGO_ENABLED=1 go run ./_verify --kernels` with the development compiler. This
 uses the language22 sources and lock in an isolated workspace with the
 same C adapter. It checks the generated resource declarations against
 handles.json, then runs both profiles with the word split at a 64 KiB
