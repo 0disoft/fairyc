@@ -94,8 +94,12 @@ func check(exe string, input, split []byte, want int) error {
 }
 func main() {
 	compiler := flag.String("fairyc", "fairyc", "compiler path")
+	project := flag.String("project", ".", "working copy of the packet ledger project")
 	full := flag.Bool("full", false, "check 1024 inputs per profile")
 	flag.Parse()
+	if err := os.Chdir(*project); err != nil {
+		panic(err)
+	}
 	inputs := corpus(*full)
 	exe := filepath.Join("build", "packet-ledger")
 	if runtime.GOOS == "windows" {
@@ -120,6 +124,7 @@ func main() {
 				panic(fmt.Sprintf("%s fragmented input %d: %v", profile, count, e))
 			}
 		}
+		fmt.Printf("%s: complete fragmented stdin and three early EOF cases passed\n", profile)
 		rejected := 0
 		for _, v := range inputs {
 			want := expected(v.data)
@@ -130,6 +135,6 @@ func main() {
 				panic(fmt.Sprintf("%s %s/%d (seed %d): %v; input=%x", profile, v.name, v.index, seed, e, v.data))
 			}
 		}
-		fmt.Printf("%s: fragmented stdin and %d inputs matched (%d rejected, %d accepted)\n", profile, len(inputs), rejected, len(inputs)-rejected)
+		fmt.Printf("%s: %d inputs matched (%d rejected, %d accepted)\n", profile, len(inputs), rejected, len(inputs)-rejected)
 	}
 }

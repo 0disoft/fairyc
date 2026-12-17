@@ -173,7 +173,7 @@ if (releaseTarget.optIn) {
   }
   const packet = join(root, 'packet-ledger');
   mkdirSync(packet);
-  for (const name of ['fairy.toml', 'fairy.lock', 'src', 'verify.py']) {
+  for (const name of ['fairy.toml', 'fairy.lock', 'src']) {
     cpSync(join(repo, 'examples', 'packet_ledger', name), join(packet, name), { recursive: true });
   }
   if (!windows) {
@@ -197,8 +197,8 @@ if (releaseTarget.optIn) {
     assert.equal(health.lock, 'matched');
     assert.equal(health.sourceSha256, createHash('sha256').update(source).digest('hex'));
   }
-  const corpus = run('packet-ledger', windows ? 'python' : 'python3', ['-B', 'verify.py', '--full', '--fairyc', exe], {
-    cwd: packet, timeout: 480_000,
+  const corpus = run('packet-ledger', 'go', ['run', '-mod=readonly', './examples/packet_ledger/verify', '--project', packet, '--full', '--fairyc', exe], {
+    timeout: 480_000,
   });
   packetLedger = corpus.split(/\r?\n/u).filter(line => /^(development|release): /u.test(line));
   assert.equal(packetLedger.length, 4, 'expected full corpus and fragmented input results for both profiles');
