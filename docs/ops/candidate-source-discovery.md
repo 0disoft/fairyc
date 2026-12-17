@@ -17,7 +17,7 @@ canonicalization or filesystem snapshot is claimed by this leaf.
 `project_path` implements UTF-8 decoding/encoding and the separate Go lower-case
 and EqualFold rules in Fairy. The metadata comes from the installed Go reference
 (Unicode 17.0.0): 191 lower ranges and 30 fold exceptions, including singleton
-SimpleFold cycles such as dotted I. `tools/generate-candidate-path-unicode.py`
+SimpleFold cycles such as dotted I. `go run ./tools/candidatedata --update --reference spec/fixtures/workspace-loader/candidate-path-unicode-v1.json`
 regenerates the balanced lower lookup from
 `spec/fixtures/workspace-loader/candidate-path-unicode-v1.json`. The reference
 helper uses Go only for data/oracle generation; runtime comparison is Fairy.
