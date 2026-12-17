@@ -1,0 +1,194 @@
+{
+  "hir": {
+    "N": [
+      "id",
+      "binding",
+      "field_start",
+      "field_count",
+      "public"
+    ],
+    "D": [
+      "id",
+      "owner",
+      "type",
+      "start",
+      "end"
+    ],
+    "F": [
+      "id",
+      "binding",
+      "start",
+      "end",
+      "scope",
+      "body",
+      "parameter_start",
+      "parameter_count",
+      "public"
+    ],
+    "B": [
+      "id",
+      "kind",
+      "type",
+      "start",
+      "end",
+      "owner",
+      "scope",
+      "module_index",
+      "declaration",
+      "signature_start",
+      "signature_count"
+    ],
+    "E": [
+      "id",
+      "kind",
+      "type",
+      "operator",
+      "start",
+      "end",
+      "left",
+      "right",
+      "alternative",
+      "block",
+      "binding",
+      "edge_start",
+      "edge_count",
+      "boolean",
+      "value"
+    ],
+    "S": [
+      "id",
+      "kind",
+      "start",
+      "end",
+      "scope",
+      "expression",
+      "target",
+      "binding",
+      "operator",
+      "body",
+      "initial",
+      "post",
+      "loop_target"
+    ],
+    "K": [
+      "id",
+      "start",
+      "end",
+      "owner",
+      "scope",
+      "parent_scope",
+      "edge_start",
+      "edge_count",
+      "tail"
+    ],
+    "A": [
+      "id",
+      "value"
+    ],
+    "T": [
+      "id",
+      "type"
+    ]
+  },
+  "mir": {
+    "T": [
+      "id",
+      "binding",
+      "module",
+      "declaration",
+      "result",
+      "signature_start",
+      "signature_count",
+      "start",
+      "end",
+      "external"
+    ],
+    "S": [
+      "id",
+      "type"
+    ],
+    "F": [
+      "id",
+      "target",
+      "entry",
+      "local_start",
+      "local_count",
+      "block_start",
+      "block_count",
+      "parameter_start",
+      "parameter_count",
+      "start",
+      "end",
+      "public"
+    ],
+    "L": [
+      "id",
+      "function",
+      "binding",
+      "type",
+      "parameter",
+      "mutable",
+      "start",
+      "end"
+    ],
+    "B": [
+      "id",
+      "function",
+      "first",
+      "last",
+      "kind",
+      "value",
+      "left",
+      "right",
+      "operator",
+      "type",
+      "target",
+      "alternative",
+      "check",
+      "callee",
+      "destination",
+      "argument_start",
+      "argument_count",
+      "trap_mask",
+      "start",
+      "end"
+    ],
+    "O": [
+      "id",
+      "function",
+      "block",
+      "kind",
+      "result",
+      "type",
+      "owner_type",
+      "operator",
+      "left",
+      "right",
+      "next",
+      "payload_start",
+      "payload_end",
+      "boolean",
+      "start",
+      "end",
+      "literal"
+    ],
+    "A": [
+      "id",
+      "value"
+    ],
+    "N": [
+      "id",
+      "binding",
+      "field_start",
+      "field_count",
+      "public"
+    ],
+    "D": [
+      "id",
+      "owner",
+      "type",
+      "start",
+      "end"
+    ]
+  }
+}
