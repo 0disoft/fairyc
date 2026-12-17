@@ -1,0 +1,418 @@
+{
+  "manifest": "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"probe.native-tests\"\nname = \"native-tests\"\nversion = \"0.1.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n",
+  "homes": {
+    "mixed": {
+      "files": {
+        "tests/mixed.fy": "module tests::mixed;\n@test fn void a_fails(){assert(false);}\n@test fn void z_passes(){assert(true);}\n"
+      },
+      "example": null
+    },
+    "empty": {
+      "files": {},
+      "example": null
+    },
+    "eof": {
+      "files": {
+        "tests/eof.fy": "module tests::eof;\nimport std::io as io;\n@test @effects(console) fn void empty(){var u8[1] b=[7];let bool eof=switch(io::read_stdin(ref mut b)){case .ok(n):{n==0}case .err(_):{false}};assert(eof);}\n"
+      },
+      "example": null
+    },
+    "traps": {
+      "files": {
+        "tests/traps.fy": "module tests::traps;\nimport std::process as process;\n@test fn void a_bounds(){let i32[1] a=[42];discard a[process::arg_count()];}\n@test fn void b_overflow(){var i32 n=2147483647;n+=1;}\n@test fn void c_division(){let u32 n=42;discard n/0;}\n@test fn void d_signed_division(){let i32 n=-2147483648;discard n/-1;}\n@test fn void e_shift(){var u8 n=1;n>>=8;}\n@test fn void z_after_traps(){assert(true);}\n"
+      },
+      "example": null
+    },
+    "workspace": {
+      "files": {},
+      "example": "workspace_quickstart"
+    },
+    "vector": {
+      "files": {},
+      "example": "std_vec_quickstart"
+    },
+    "vector-reuse": {
+      "files": {
+        "tests/reuse.fy": "module tests::reuse;\nimport std::vec as v;\nimport std::bytes as bytes;\n@test fn void a_scalar(){var v::Vec<i32> values=v::empty<i32>();assert(v::push<i32>(ref mut values,7).is_ok);assert(*v::at<i32>(ref values,0)==7);v::clear<i32>(ref mut values);assert(v::len<i32>(ref values)==0);}\n@test fn void z_owned(){var v::Vec<bytes::Buffer> values=v::empty<bytes::Buffer>();let item=switch(bytes::copy(b\"sdk\")){case .ok(p):{p}case .err(_):{assert(false);return;}};assert(v::push<bytes::Buffer>(ref mut values,item).is_ok);assert(bytes::len(v::at<bytes::Buffer>(ref values,0))==3);v::clear<bytes::Buffer>(ref mut values);assert(v::len<bytes::Buffer>(ref values)==0);}\n"
+      },
+      "example": "std_vec_quickstart"
+    },
+    "args": {
+      "files": {},
+      "example": "native_test_args_quickstart"
+    },
+    "output": {
+      "files": {},
+      "example": "native_test_output_quickstart"
+    },
+    "stdin": {
+      "files": {},
+      "example": "native_test_stdin_quickstart"
+    },
+    "timeout": {
+      "files": {},
+      "example": "native_test_timeout_quickstart"
+    }
+  },
+  "cases": [
+    {
+      "name": "mixed-text",
+      "home": "mixed",
+      "argv": [
+        "--native"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "mixed-json",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--json"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "mixed-locations",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--locations",
+        "--json"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "mixed-located-text",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--locations"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "mixed-release",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--release",
+        "--json"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "mixed-capture",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--capture-output",
+        "--json",
+        "--locations"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "exact-pass",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--exact",
+        "tests::mixed::z_passes"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "exact-fail",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--exact",
+        "tests::mixed::a_fails"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-exact",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--exact",
+        "tests::mixed::missing"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "file-selection",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--file",
+        "tests/mixed.fy",
+        "--json"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "dir-selection",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--dir",
+        "tests",
+        "--json"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "stdin-ambiguous",
+      "home": "mixed",
+      "argv": [
+        "--native",
+        "--stdin"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-json",
+      "home": "empty",
+      "argv": [
+        "--native",
+        "--json"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-release",
+      "home": "empty",
+      "argv": [
+        "--native",
+        "--release"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "default-eof",
+      "home": "eof",
+      "argv": [
+        "--native"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": "Y2FsbGVyIGlucHV0IG11c3QgcmVtYWluIHVudXNlZA=="
+    },
+    {
+      "name": "trap-categories",
+      "home": "traps",
+      "argv": [
+        "--native",
+        "--json",
+        "--capture-output"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-locations",
+      "home": "workspace",
+      "argv": [
+        "--native",
+        "--workspace",
+        "--json",
+        "--locations"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "package",
+      "home": "workspace",
+      "argv": [
+        "--native",
+        "--package",
+        "example.workspace-quickstart.answer",
+        "--json"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "resource-sdk",
+      "home": "vector",
+      "argv": [
+        "--native",
+        "--json"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "resource-sdk-reuse",
+      "home": "vector-reuse",
+      "argv": [
+        "--native",
+        "--json"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "args",
+      "home": "args",
+      "argv": [
+        "--native",
+        "--json",
+        "--",
+        "--locked",
+        "",
+        "한글λ"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "binary-output",
+      "home": "output",
+      "argv": [
+        "--native",
+        "--json",
+        "--capture-output"
+      ],
+      "exit": 5,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "unrequested-output",
+      "home": "output",
+      "argv": [
+        "--native"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "stdin-binary",
+      "home": "stdin",
+      "argv": [
+        "--native",
+        "--stdin",
+        "--exact",
+        "tests::stdin::caller_input_is_forwarded"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": "RmFpcnkACg=="
+    },
+    {
+      "name": "stdin-replay-each",
+      "home": "stdin",
+      "argv": [
+        "--native",
+        "--stdin-file",
+        "tests/fixtures/input.txt",
+        "--json"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "stdin-missing",
+      "home": "stdin",
+      "argv": [
+        "--native",
+        "--stdin-file",
+        "missing.bin"
+      ],
+      "exit": 7,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "stdin-parent",
+      "home": "stdin",
+      "argv": [
+        "--native",
+        "--stdin-file",
+        "../escape.bin"
+      ],
+      "exit": 7,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "stdin-oversize",
+      "home": "stdin",
+      "argv": [
+        "--native",
+        "--stdin-file",
+        "large.bin"
+      ],
+      "exit": 7,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "deadline",
+      "home": "timeout",
+      "argv": [
+        "--native",
+        "--timeout-seconds",
+        "1"
+      ],
+      "exit": 6,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "deadline-nonhanging",
+      "home": "timeout",
+      "argv": [
+        "--native",
+        "--timeout-seconds",
+        "1",
+        "--",
+        "skip"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    }
+  ]
+}

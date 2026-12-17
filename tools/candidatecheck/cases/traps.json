@@ -1,0 +1,14 @@
+{
+  "assertion": "module main;\nfn i32 main(){\n    assert(false);return 0;\n}\n",
+  "unicode": "module main;\nfn i32 main(){\n    let label=\"한글🧚\"; assert(label.len==10); assert(false);return 0;\n}\n",
+  "bounds": "module main;fn usize index(){return 2;}\nfn i32 main(){let i32[2] data=[1,2];return data[index()];}\n",
+  "slice": "module main;fn usize index(){return 3;}\nfn i32 main(){let u8[2] data=[1,2];let ref u8[] view=ref data;discard view[..index()];return 0;}\n",
+  "compound-overflow": "module main;\nfn i32 main(){var u8 n=255;n+=1;return 0;}\n",
+  "negation-overflow": "module main;\nfn i32 main(){var i32 n=-2147483648;return -n;}\n",
+  "division-zero": "module main;\nfn i32 main(){var i32 n=0;return 1/n;}\n",
+  "division-overflow": "module main;\nfn i32 main(){var i32 n=-2147483648;return n / -1;}\n",
+  "shift": "module main;\nfn i32 main(){var u32 n=32;discard n<<n;return 0;}\n",
+  "dependency": "module main;import dep as dep;fn i32 main(){return dep::value();}\n",
+  "long-source-key": null,
+  "source-replaced": null
+}

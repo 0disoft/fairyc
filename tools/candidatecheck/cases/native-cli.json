@@ -1,0 +1,16 @@
+{
+  "io": "module main;\nimport std::process as process;\nimport std::io as io;\nimport std::fs as fs;\nimport std::bytes as bytes;\n@effects(filesystem,console) fn i32 main(){var bytes::Buffer data=bytes::empty();assert(bytes::resize_zeroed(ref mut data,10000).is_ok);var usize i=1;while(i<process::arg_count()){let n=switch(process::arg(i,bytes::view_mut(ref mut data))){case .ok(n):{n}case .err(_):{return 90;}};let ref u8[] view=bytes::view(ref data);assert(io::write_bytes(view[..n]).is_ok);assert(io::write(\"\\n\").is_ok);i+=1;}let file=switch(fs::create_new(c\"ran.txt\")){case .ok(p):{p}case .err(_):{return 91;}};assert(fs::close(file).is_ok);let n=switch(io::read_stdin(bytes::view_mut(ref mut data))){case .ok(n):{n}case .err(_):{return 92;}};let ref u8[] input=bytes::view(ref data);assert(io::write_bytes(input[..n]).is_ok);assert(io::write_stderr(\"child stderr\\n\").is_ok);return 134;}\n",
+  "generics": [
+    [
+      "identified-vector",
+      "module main;import helper as a;import helper as b;import std::vec as vec;fn i32 main(){var vec::Vec<i32> values=vec::empty<i32>();assert(vec::push<i32>(ref mut values,a::id<i32>(20)).is_ok);assert(vec::push<i32>(ref mut values,b::id<i32>(22)).is_ok);return *vec::at<i32>(ref values,0)+*vec::at<i32>(ref values,1);}",
+      "module helper;pub fn T id<T>(T value){return value;}"
+    ],
+    [
+      "identified-phantom",
+      "module main;import helper as a;import helper as b;fn i32 main(){discard a::constant<u16>();discard b::constant<u64>();return b::constant<u16>();}",
+      "module helper;pub fn i32 constant<T>(){return 42;}"
+    ]
+  ],
+  "oversized": "module main;import std::io as io;@effects(console) fn i32 main(){var u8[4096] data=[65;4096];var usize i=0;while(i<17){assert(io::write_bytes(ref data).is_ok);i+=1;}return 0;}"
+}

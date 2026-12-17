@@ -42,13 +42,13 @@ Native execution is not compiler promotion. The candidate also has an
 Full interpreter coverage and Linux native command transport remain separate work.
 
 Reproduce a fresh candidate build with `go run ./tools/candidatecheck native-probe`,
-then run `tools/verify-candidate-native-tests-cli.py` with its `--build-receipt`,
+then run `go run ./tools/candidatecheck native-tests-cli` with its `--build-receipt`,
 a Go `--reference` image and a new `--output` directory under `.cache`.
 The verifier checks source/image hashes, compares actual native outcomes and
 rejects changes to locked fixture files. Every selected comparison, including
 deadline diagnostics, requires exact exit status, stdout and stderr equality.
 Existing test-list regression coverage uses
-`tools/verify-candidate-test-list-cli.py` with the same build receipt.
+`go run ./tools/candidatecheck test-list-cli` with the same build receipt.
 
 ## 2026-10-17 checkpoint
 

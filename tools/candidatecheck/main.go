@@ -104,6 +104,10 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	referenceReceipt                                                                                        string
+	listTimeout                                                                                             float64
+	kind, dev, release, workspaceBuilder, reuseBuild                                                        string
+	releaseProfile, reuseNative                                                                             bool
 	manifest, packet, digest, within, bootstrap, editor, input                                              string
 	functions                                                                                               []string
 	requireProfile                                                                                          bool
@@ -148,6 +152,14 @@ func main() {
 	}
 	flag.IntVar(&o.timeout, "frontend-timeout", defaultTimeout, "frontend seconds")
 	flag.IntVar(&o.timeout, "timeout", defaultTimeout, "process timeout")
+	if o.mode == "native-cli" {
+		defaultTimeout = 900
+	} else if o.mode == "native-tests-cli" {
+		defaultTimeout = 120
+	}
+	flag.IntVar(&o.timeout, "invocation-timeout-seconds", defaultTimeout, "invocation seconds")
+	flag.Float64Var(&o.listTimeout, "timeout-seconds", 90, "test list timeout")
+	flag.StringVar(&o.referenceReceipt, "reference-receipt", "", "previous oracle report")
 	flag.StringVar(&o.suite, "suite", "", "comparison suite")
 	flag.StringVar(&o.receipt, "candidate-build-receipt", "", "candidate receipt")
 	flag.Func("family", "fixture family", func(s string) error { o.families = append(o.families, s); return nil })
@@ -166,6 +178,17 @@ func main() {
 	flag.Func("report", "native JSON report", func(s string) error { o.reports = append(o.reports, s); return nil })
 	flag.BoolVar(&o.checkOnly, "check-only", false, "frontend only")
 	flag.BoolVar(&o.gaps, "observe-gaps", false, "collect all gaps")
+	flag.StringVar(&o.driver, "driver-receipt", "", "driver receipt")
+	flag.StringVar(&o.kind, "kind", "values", "values or strings")
+	flag.BoolVar(&o.reuseNative, "reuse-native", false, "reuse native report")
+	if o.mode == "native-cli" {
+		flag.StringVar(&o.release, "release", "", "release image")
+	} else {
+		flag.BoolVar(&o.releaseProfile, "release", false, "release profile")
+	}
+	flag.StringVar(&o.dev, "development", "", "development image")
+	flag.StringVar(&o.workspaceBuilder, "workspace-builder", "", "workspace builder")
+	flag.StringVar(&o.reuseBuild, "reuse-build", "", "prior build")
 	flag.StringVar(&o.image, "image", "", "image to test")
 	flag.StringVar(&o.compiler, "compiler", "", "lock compiler")
 	flag.StringVar(&o.label, "label", "", "report label")
@@ -177,6 +200,9 @@ func main() {
 	flag.BoolVar(&o.commandsOnly, "commands-only", false, "check/build/run")
 	flag.BoolVar(&o.emitterOnly, "seed-emitter-only", false, "seed has no lexer stdin")
 	flag.Func("profile", "development or release", func(p string) error {
+		if p == "both" && o.mode == "native-cli" {
+			return nil
+		}
 		must(p == "development" || p == "release", "invalid profile")
 		o.profiles = append(o.profiles, p)
 		return nil

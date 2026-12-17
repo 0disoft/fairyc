@@ -1,0 +1,1225 @@
+{
+  "manifest": "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"probe.test-list\"\nname = \"test-list-probe\"\nversion = \"0.1.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n",
+  "homes": {
+    "workspace": {
+      "files": {},
+      "example": "workspace_quickstart"
+    },
+    "empty": {
+      "files": {},
+      "example": null
+    },
+    "trap": {
+      "files": {
+        "tests/trap.fy": "module tests::trap;\n@test\nfn void stops(){assert(false);}\n"
+      },
+      "example": null
+    },
+    "nested": {
+      "files": {
+        "tests/zero.fy": "module tests::zero;\nfn void helper(){}\n",
+        "tests/unit/nested/b.fy": "module tests::unit::nested::b;\r\n// 한글 😀\r\n@test\r\nfn void zulu(){assert(true);}\r\n@test\r\nfn void alpha(){}\r\n",
+        "tests/unit_other/a.fy": "module tests::unit_other::a;\n@test fn void other(){}\n",
+        "tests/a.fy": "module tests::a;\n@test fn void beta(){}\n"
+      },
+      "example": null
+    },
+    "invalid-arguments": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test(\"extra\")\nfn void bad(){}\n"
+      },
+      "example": null
+    },
+    "invalid-duplicate": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\n@test\nfn void bad(){}\n"
+      },
+      "example": null
+    },
+    "invalid-public": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\npub fn void bad(){}\n"
+      },
+      "example": null
+    },
+    "invalid-unsafe": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\nunsafe fn void bad(){}\n"
+      },
+      "example": null
+    },
+    "invalid-parameters": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\nfn void bad(i32 value){}\n"
+      },
+      "example": null
+    },
+    "invalid-result": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\nfn i32 bad(){return 0;}\n"
+      },
+      "example": null
+    },
+    "invalid-record": {
+      "files": {
+        "tests/invalid.fy": "module tests::invalid;\n@test\nstruct Bad{i32 n;}\n"
+      },
+      "example": null
+    },
+    "sdk-tests-only": {
+      "files": {
+        "tests/sdk.fy": "module tests::sdk;\nimport std::io as io;\n@test\n@effects(console)\nfn void writes(){discard io::write(\"not executed\");}\n"
+      },
+      "example": null
+    },
+    "vector": {
+      "files": {},
+      "example": "std_vec_quickstart"
+    },
+    "semantic": {
+      "files": {
+        "tests/good.fy": "module tests::good;\n@test fn void good(){}\n",
+        "tests/bad.fy": "module tests::bad;\n@test fn void bad(){let i32 n=true;}\n"
+      },
+      "example": null
+    }
+  },
+  "cases": [
+    {
+      "name": "root-text",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "root-json",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "root-locations",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "root-located-text",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-text",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--workspace",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-json",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--workspace",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-locations",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--workspace",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "member",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--package",
+        "example.workspace-quickstart.answer",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "member-locations",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--package",
+        "example.workspace-quickstart.answer",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--workspace",
+        "--file",
+        "libs/answer/tests/answer.fy",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--workspace",
+        "--dir",
+        "libs/answer/tests",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "root-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/answer.fy",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "root-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-list",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--list"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-json",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--json",
+        "--json"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-locations",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--locations",
+        "--locations"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-locked",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--locked",
+        "--locked"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-exact",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--exact",
+        "tests::answer::dependency_answer_is_42"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-native",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--native"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-release",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--release"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-stdin",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--stdin"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-input",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--stdin-file",
+        "input.bin"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-timeout",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--timeout-seconds",
+        "1"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "list-capture",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--capture-output"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "workspace-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--workspace",
+        "--package",
+        "p.q"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "file-exact",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/answer.fy",
+        "--exact",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "dir-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests",
+        "--file",
+        "tests/answer.fy"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "dir-exact",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests",
+        "--exact",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "a",
+        "--file",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        "a",
+        "--dir",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-exact",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--exact",
+        "a",
+        "--exact",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--package",
+        "a.b",
+        "--package",
+        "c.d"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--package"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-exact",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--exact"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-input",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--stdin-file"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-timeout",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--timeout-seconds"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "flag-instead-value",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--package",
+        "--locked"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "bad-timeout",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--timeout-seconds",
+        "01"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "unknown-flag",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--bad"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "unknown-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--package",
+        "missing.package"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "unknown-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/missing.fy"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "unknown-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests/missing"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "noncanonical-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "tests\\answer.fy"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "missing-order",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "z",
+        "--file",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "delimiter",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--",
+        "a"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-0",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "<>&\""
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-0",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "<>&\"",
+        "--file",
+        "<>&\""
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-1",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "\u0007\b\f\n\r\t\u000b\u0001\u001f"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-1",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "\u0007\b\f\n\r\t\u000b\u0001\u001f",
+        "--file",
+        "\u0007\b\f\n\r\t\u000b\u0001\u001f"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-2",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        " ­"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-2",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        " ­",
+        "--file",
+        " ­"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-3",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "한글😀"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-3",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "한글😀",
+        "--file",
+        "한글😀"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-4",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "​  "
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-4",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "​  ",
+        "--file",
+        "​  "
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-file-5",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "𐀌󠀁"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "quoted-duplicate-5",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        "𐀌󠀁",
+        "--file",
+        "𐀌󠀁"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--package",
+        ""
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-workspace-package",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--workspace",
+        "--package",
+        ""
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-input",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--stdin-file",
+        ""
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-file",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--file",
+        ""
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-dir",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--dir",
+        ""
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "duplicate-timeout",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--timeout-seconds",
+        "1",
+        "--timeout-seconds",
+        "2"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "long-timeout",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--timeout-seconds",
+        "999999999999999999999999"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-delimiter",
+      "home": "workspace",
+      "argv": [
+        "--list",
+        "--"
+      ],
+      "exit": 2,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-1",
+      "home": "empty",
+      "argv": [
+        "--list",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-2",
+      "home": "empty",
+      "argv": [
+        "--list",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-3",
+      "home": "empty",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-4",
+      "home": "empty",
+      "argv": [
+        "--list",
+        "--json",
+        "--workspace",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "trap-list",
+      "home": "trap",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "nested-locations",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--locations",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "nested-dir",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests/unit",
+        "--locations",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "nested-file",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/unit/nested/b.fy",
+        "--locations",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "repeated-dirs",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests/unit",
+        "--dir",
+        "tests/unit/nested",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "repeated-files",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/a.fy",
+        "--file",
+        "tests/unit/nested/b.fy",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-test-file",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/zero.fy",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "empty-module-dir",
+      "home": "nested",
+      "argv": [
+        "--list",
+        "--dir",
+        "tests",
+        "--json",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-arguments",
+      "home": "invalid-arguments",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-duplicate",
+      "home": "invalid-duplicate",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-public",
+      "home": "invalid-public",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-unsafe",
+      "home": "invalid-unsafe",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-parameters",
+      "home": "invalid-parameters",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-result",
+      "home": "invalid-result",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "invalid-record",
+      "home": "invalid-record",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "sdk-tests-only",
+      "home": "sdk-tests-only",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "vector",
+      "home": "vector",
+      "argv": [
+        "--list",
+        "--json",
+        "--locations",
+        "--locked"
+      ],
+      "exit": 0,
+      "limit": null,
+      "stdin": ""
+    },
+    {
+      "name": "semantic-outside-file-filter",
+      "home": "semantic",
+      "argv": [
+        "--list",
+        "--file",
+        "tests/good.fy",
+        "--locked"
+      ],
+      "exit": 3,
+      "limit": null,
+      "stdin": ""
+    }
+  ]
+}

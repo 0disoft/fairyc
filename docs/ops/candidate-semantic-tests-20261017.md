@@ -76,7 +76,7 @@ functions and largest original frame ID 8,236, explaining why the previous
 No language, SDK ABI, stable schema or CI workflow changes are required.
 
 Build with `go run ./tools/candidatecheck native-probe`, then verify with
-`tools/verify-candidate-semantic-tests-cli.py --build-receipt <receipt>
+`go run ./tools/candidatecheck semantic-tests-cli --build-receipt <receipt>
 --reference <Go compiler> --output <new .cache directory>`.
 The verifier authenticates source/image hashes, copies only each candidate
 compiler image without its native build companion, compares real reports with
