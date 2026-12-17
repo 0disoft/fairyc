@@ -81,24 +81,29 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 			reason = p.Err.Error()
 		}
 	}
+	symbols := p.Module.SDKSymbols
 	if selected == "c" {
 		profile, ok := workspaceEmissionProfile(id)
 		if !ok {
 			return invocationError(stderr, "unsupported C target")
 		}
-		if err := cbackend.CheckApplication(ctx, w.program, w.entryName, profile, w.sdkStorage); err != nil {
+		var err error
+		symbols, err = cbackend.ApplicationForeignSymbols(ctx, w.program, w.entryName, profile, w.sdkStorage)
+		if err != nil {
 			return subsetCapabilityError(stderr, "C", err)
 		}
 		p.Program = w.program
 		p.Projection = "full"
 	}
-	components, _ := cstdlibcontract.ComponentsForSymbols(p.Module.SDKSymbols)
+	components, err := cstdlibcontract.ComponentsForSymbols(symbols)
+	if err != nil {
+		return subsetCapabilityError(stderr, selected, err)
+	}
 	count := 0
 	if selected == "native" {
 		count = len(p.Program.Functions)
 	}
 	report := map[string]any{"schema": "fairyc.build-plan/v1", "target": id, "requested": requested, "backend": selected, "reason": reason, "projection": p.Projection, "nativeFunctions": count, "runtime": components, "cacheRequested": opts["--cache"] != "", "cacheSupported": id != target.RISCV64NoneELF}
-	var err error
 	if opts["--json"] != "" {
 		err = json.NewEncoder(out).Encode(report)
 	} else {

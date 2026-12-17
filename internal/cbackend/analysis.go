@@ -3,6 +3,7 @@ package cbackend
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -317,4 +318,14 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 func CheckApplication(ctx context.Context, p mir.Program, entry string, profile Profile, storage bool) error {
 	_, err := prepareEmission(ctx, p, profile, emissionRequest{entry: entry, storageTransfers: storage})
 	return err
+}
+
+// ApplicationForeignSymbols reports the foreign calls reachable by C emission
+// without generating source or counting unreferenced SDK declarations.
+func ApplicationForeignSymbols(ctx context.Context, p mir.Program, entry string, profile Profile, storage bool) ([]string, error) {
+	plan, err := prepareEmission(ctx, p, profile, emissionRequest{entry: entry, storageTransfers: storage})
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(plan.usedForeignSymbols)), nil
 }
