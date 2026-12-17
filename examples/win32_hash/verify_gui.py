@@ -37,7 +37,7 @@ def themed_controls(pid):
         kernel.CloseHandle(process)
 
 
-def verify(image, screenshot=None, desktop_hover=False, job_mib=16, job_only=False, usability=None, high_contrast=False, slow_io=False, slow_save=None, source_changes=False, process_factory=None):
+def verify(image, screenshot=None, desktop_hover=False, job_mib=16, usability=None, high_contrast=False, process_factory=None):
     user = c.WinDLL('user32', use_last_error=True)
     def api(name, result, *types):
         fn = getattr(user, name)
@@ -368,35 +368,6 @@ def verify(image, screenshot=None, desktop_hover=False, job_mib=16, job_only=Fal
                     choose=choose, text=text, enabled=enabled, wait=wait, layout=layout,
                     visible=visible, process=process, screenshot=screenshot,
                     resize=lambda: resize(main, None, 0, 0, 1000, 600, 0x16)), job_mib)
-            if source_changes:
-                from types import SimpleNamespace
-                from source_change_probe import verify as verify_changes
-                result = verify_changes(SimpleNamespace(root=root, main=main, process=process, child=child,
-                    message=message, text=text, enabled=enabled, visible=visible, wait=wait, choose=choose, windows=windows))
-                stdout, stderr = process.communicate(timeout=3)
-                if stdout or stderr or process.returncode:
-                    raise RuntimeError('source-change window did not exit cleanly')
-                return dict(ok=True, verification='actual-win32-hash-source-changes', processExited=True, **result)
-            if slow_save:
-                from types import SimpleNamespace
-                from slow_save_probe import verify as verify_save
-                result = verify_save(SimpleNamespace(root=root, main=main, process=process, child=child,
-                    message=message, text=text, enabled=enabled, visible=visible, wait=wait,
-                    layout=layout, choose=choose, resize=resize), slow_save)
-                stdout, stderr = process.communicate(timeout=3)
-                if stdout or stderr or process.returncode:
-                    raise RuntimeError('slow-save window did not exit cleanly')
-                return dict(ok=True, verification='actual-win32-hash-slow-save', processExited=True, **result)
-            if slow_io:
-                from types import SimpleNamespace
-                from slow_io_probe import verify as verify_pending
-                result = verify_pending(SimpleNamespace(root=root, main=main, process=process, child=child,
-                    message=message, text=text, enabled=enabled, visible=visible, wait=wait,
-                    layout=layout, choose=choose, resize=resize))
-                stdout, stderr = process.communicate(timeout=2)
-                if stdout or stderr:
-                    raise RuntimeError('slow-I/O window wrote unexpected output')
-                return dict(ok=True, verification='actual-win32-hash-slow-io', processExited=True, **result)
             if usability:
                 from types import SimpleNamespace
                 from usability_probe import run
@@ -411,21 +382,6 @@ def verify(image, screenshot=None, desktop_hover=False, job_mib=16, job_only=Fal
                 if stdout or stderr:
                     raise RuntimeError('usability window wrote unexpected output')
                 return dict(ok=True, verification='actual-win32-hash-usability', processExited=True, **result)
-            if job_only:
-                from types import SimpleNamespace
-                from file_actions_probe import verify as verify_files
-                file_actions = verify_files(SimpleNamespace(root=root, main=main, child=child, message=message,
-                    choose=choose, text=text, enabled=enabled, wait=wait))
-                large_job = measure_job()
-                message(main, 0x10)
-                if process.wait(timeout=12) != 0:
-                    raise RuntimeError('owned job window did not close cleanly')
-                stdout, stderr = process.communicate(timeout=2)
-                if stdout or stderr:
-                    raise RuntimeError('ordinary job window wrote CLI output')
-                return dict(ok=True, verification='actual-win32-hash-job', largeJob=large_job, fileActions=file_actions,
-                            pixelInspection=False, physicalInput=False, privateAutomationProtocol=False,
-                            processExited=True)
             # Expose once, before the measured sequence. Revealing/activating
             # again at each sample could itself repair stale window pixels.
             activate_owned()
@@ -651,33 +607,15 @@ if __name__ == '__main__':
     parser.add_argument('--desktop-hover', action='store_true', help='also require physical cursor hover on an unobstructed desktop')
     parser.add_argument('--job-mib', type=int, choices=range(16, 257), metavar='16..256', default=16,
                         help='also measure a real large-file GUI job')
-    parser.add_argument('--job-only', action='store_true', help='native job/cancel checks without foreground or pixel inspection')
     parser.add_argument('--usability', choices=('keyboard', 'accessibility', 'display', 'all'))
     parser.add_argument('--high-contrast', action='store_true', help='temporarily toggle OS high contrast and restore it')
-    parser.add_argument('--slow-io', action='store_true', help='verify pending I/O on the test-only gate build')
-    parser.add_argument('--slow-save', choices=('main', 'close-write', 'close-publish', 'close-cleanup'), help='internal test-only save gate mode')
-    parser.add_argument('--source-changes', action='store_true', help='internal test-only source-change gate mode')
     args = parser.parse_args()
     try:
-        if args.job_only and (args.screenshot or args.desktop_hover):
-            raise ValueError('--job-only cannot certify screenshots or desktop hover')
-        if args.usability and (args.job_only or args.screenshot or args.desktop_hover):
+        if args.usability and (args.screenshot or args.desktop_hover):
             raise ValueError('--usability cannot be combined with --job-only, --screenshot or --desktop-hover')
         if args.high_contrast and args.usability not in ('display', 'all'):
             raise ValueError('--high-contrast requires --usability display or all')
-        if args.slow_io and (args.job_only or args.usability or args.screenshot or args.desktop_hover or args.high_contrast):
-            raise ValueError('--slow-io cannot be combined with other verification modes')
-        if args.slow_io and not os.environ.get('FAIRY_HASH_TEST_PIPE'):
-            raise ValueError('--slow-io requires the test-only gate build; run verify_slow_io.py --compiler <fairyc.exe>')
-        if args.slow_save and (args.slow_io or args.job_only or args.usability or args.screenshot or args.desktop_hover or args.high_contrast):
-            raise ValueError('--slow-save cannot be combined with other verification modes')
-        if args.slow_save and not os.environ.get('FAIRY_HASH_SAVE_TEST_PIPE'):
-            raise ValueError('--slow-save requires the test-only gate build; run verify_slow_save.py --compiler <fairyc.exe>')
-        if args.source_changes and (args.slow_save or args.slow_io or args.job_only or args.usability or args.screenshot or args.desktop_hover or args.high_contrast):
-            raise ValueError('--source-changes cannot be combined with other modes')
-        if args.source_changes and not os.environ.get('FAIRY_HASH_CHANGE_PIPE'):
-            raise ValueError('--source-changes requires the test-only build; run verify_source_changes.py')
-        print(json.dumps(verify(args.exe.resolve(), args.screenshot, args.desktop_hover, args.job_mib, args.job_only, args.usability, args.high_contrast, args.slow_io, args.slow_save, args.source_changes), ensure_ascii=True))
+        print(json.dumps(verify(args.exe.resolve(), args.screenshot, args.desktop_hover, args.job_mib, args.usability, args.high_contrast), ensure_ascii=True))
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
         print(json.dumps(dict(ok=False, error=str(error))))
         raise SystemExit(1)

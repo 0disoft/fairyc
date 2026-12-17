@@ -297,6 +297,9 @@ func main() {
 		}
 	}()
 	output := flag.String("output", "", "archive directory or ICO path")
+	var guiConfig guiOptions
+	guiConfig.flags()
+	retain := flag.String("gate-exe", "", "keep temporary gate image")
 	gate := flag.String("gate", "", "test-only I/O gate")
 	compiler := flag.String("compiler", "", "Fairy C compiler")
 	source := flag.String("source", ".", "source project")
@@ -316,6 +319,10 @@ func main() {
 	require(flag.NArg() == 0, "unexpected argument")
 	var result obj
 	switch mode {
+	case "gui":
+		result = guiConfig.run(abs(*exe))
+	case "slow-io", "slow-save", "source-changes":
+		result = gateTest(*compiler, mode, *retain)
 	case "gate-build":
 		result = gateBuild(*compiler, *gate, *output)
 	case "prepare":

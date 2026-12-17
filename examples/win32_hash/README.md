@@ -88,9 +88,9 @@ python -B verify_gui.py
 python -B verify_gui.py --screenshot build/fairy-hash.png
 python -B verify_gui.py --desktop-hover
 python -B verify_gui.py --job-mib 64
-python -B verify_gui.py --job-only --job-mib 256
+go run ./check gui --job-only --job-mib 256
 go run ./check reader
-python -B verify_slow_io.py --compiler C:\tools\fairyc.exe
+go run ./check slow-io --compiler C:\tools\fairyc.exe
 python -B verify_gui.py --usability accessibility
 python -B verify_gui.py --usability display
 python -B verify_gui.py --usability display --high-contrast
@@ -226,7 +226,7 @@ Coarse/stale metadata or a backend bypassing sharing and restoring all observed
 fields may escape detection. Real filesystem behavior governs those limits.
 
 ```powershell
-python -B verify_source_changes.py --compiler C:\tools\fairyc.exe
+go run ./check source-changes --compiler C:\tools\fairyc.exe
 ```
 
 The source-change verifier uses an isolated named-pipe-gated build. Production
@@ -263,7 +263,7 @@ OS-native file dialogs remain synchronous. CLI report saving retains `std::fs`.
 
 ```powershell
 go run ./check writer
-python -B verify_slow_save.py --compiler C:\tools\fairyc.exe
+go run ./check slow-save --compiler C:\tools\fairyc.exe
 ```
 
 The writer probe uses production C with MSVC `/W4 /WX`, checking cancellation,
@@ -292,7 +292,7 @@ records pending-read cancellation/close, resource lifetime and integration check
 
 `go run ./check reader` compiles the unchanged native transport with MSVC and checks
 chunk contents/metadata, an actual pending named-pipe ReadFile, cancellation and
-zero live contexts after cleanup. `verify_slow_io.py` copies the app into a
+zero live contexts after cleanup. `go run ./check slow-io` copies the app into a
 temporary workspace and adds test-only named-pipe gates before open/read/metadata.
 It observes GetThreadIOPendingFlag and the client's owned PID, then checks nine
 GUI cases including elapsed time, cancellation, close, delayed completion and

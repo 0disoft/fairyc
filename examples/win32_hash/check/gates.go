@@ -1,9 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type hook struct {
@@ -50,4 +57,67 @@ func gateBuild(compiler, mode, output string) obj {
 	check(os.MkdirAll(filepath.Dir(output), 0755))
 	check(os.Rename(filepath.Join(root, "build/win32-hash.exe"), output))
 	return obj{"ok": true, "gate": mode, "image": abs(output)}
+}
+func gateTest(compiler, mode, retain string) obj {
+	require(runGUI != nil, "requires Windows AMD64")
+	root := temp()
+	defer os.RemoveAll(root)
+	image := filepath.Join(root, "build/win32-hash.exe")
+	gateBuild(compiler, mode, image)
+	if retain != "" {
+		check(os.MkdirAll(filepath.Dir(retain), 0755))
+		save(retain, read(image))
+	}
+	runner, e := os.Executable()
+	check(e)
+	profiles := []string{""}
+	env, prefix := "FAIRY_HASH_TEST_PIPE", "fairy-hash-"
+	if mode == "slow-save" {
+		profiles = []string{"main", "close-write", "close-publish", "close-cleanup"}
+		env, prefix = "FAIRY_HASH_SAVE_TEST_PIPE", "fairy-save-"
+	}
+	if mode == "source-changes" {
+		env, prefix = "FAIRY_HASH_CHANGE_PIPE", "fairy-change-"
+	}
+	var reports []obj
+	total := 0
+	for _, profile := range profiles {
+		pipe := `\\.\pipe\` + prefix + strings.ToLower(rand.Text())
+		args := []string{"gui", "--exe", image, "--" + mode}
+		if profile != "" {
+			args = append(args, profile)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+		cmd := exec.CommandContext(ctx, runner, args...)
+		cmd.Env = append(os.Environ(), env+"="+pipe)
+		var diag bytes.Buffer
+		cmd.Stderr = &diag
+		b, e := cmd.Output()
+		cancel()
+		if e != nil || diag.Len() != 0 {
+			panic(fmt.Sprintf("gate: %v %s %s", e, b, diag.String()))
+		}
+		var r obj
+		check(json.Unmarshal(b, &r))
+		require(r["ok"] == true && r["verification"] == "actual-win32-hash-"+mode, "missing gate receipt")
+		total += int(r["cases"].(float64))
+		if mode == "source-changes" {
+			old, present := os.LookupEnv(env)
+			if present {
+				defer os.Setenv(env, old)
+			} else {
+				defer os.Unsetenv(env)
+			}
+			check(os.Setenv(env, pipe))
+			r["cli"] = changeGuard(image, root, pipe)
+			r["cases"] = total + 1
+			r["relaxedSharingIsTestOnly"] = true
+		}
+		if mode != "slow-save" {
+			r["testOnlyGateBuild"] = true
+			return r
+		}
+		reports = append(reports, r)
+	}
+	return obj{"ok": true, "verification": "actual-win32-hash-slow-save", "testOnlyGateBuild": true, "cases": total, "profiles": reports}
 }
