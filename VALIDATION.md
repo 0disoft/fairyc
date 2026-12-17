@@ -785,13 +785,13 @@ each C compiler in development and release.
 ```bash
 mkdir -p .cache
 go build -mod=readonly -o .cache/fairyc-bootstrap ./cmd/fairyc
-python3 -B tools/prepare-candidate-linux-cli.py --output .cache/generic-cli
+go run ./tools/linuxworkspace --output .cache/generic-cli
 (
   cd .cache/generic-cli
   ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu \
     --cc gcc --profile low --output build/fairyc
 )
-python3 -B tools/prepare-candidate-linux-cli.py --output .cache/generic-companion --companion
+go run ./tools/linuxworkspace --output .cache/generic-companion --companion
 (
   cd .cache/generic-companion
   ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu \

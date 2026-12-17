@@ -92,7 +92,7 @@ still run. Persistent reuse remains opt-in.
 To reproduce, pass the local executables built from the two revisions:
 
 ```text
-python -B tools/measure-locked-check.py --fairyc <candidate> --baseline <v0.7.0-compiler> --json
+go run ./tools/lockedcheck --fairyc <candidate> --baseline <v0.7.0-compiler> --json
 ```
 
 ## Shared semantic input in v0.17.0
@@ -146,7 +146,7 @@ or incomplete records still take the existing fallback path.
 
 Paired fresh compiler processes built with Go 1.27.4, CGO disabled, compared
 the candidate with `68cc0473`. The warm columns use 11 pairs from
-`tools/measure-locked-check.py --json`. The first cached check uses nine
+`go run ./tools/lockedcheck --json`. The first cached check uses nine
 alternating pairs, with a fresh fixture and a generated lock for every run.
 Every pair compares the complete JSON report.
 

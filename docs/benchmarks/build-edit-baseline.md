@@ -70,7 +70,7 @@ isolated cache and local MIR tree. The ZIP contains just the executable
 (DEFLATE level 6). This is a size proxy, not a release archive. File Search
 also checks three separate 1 MiB scans per stage and records median throughput
 including process startup. For check-only comparisons use
-`python3 tools/measure-locked-check.py --fairyc /path/to/fairyc --small`.
+`go run ./tools/lockedcheck --fairyc /path/to/fairyc --small`.
 Its initial and edit lock samples are separate from plain and cached checks. Each executable
 must return the expected status and stdout. The JSON contains command
 medians, raw samples and the candidate's `build --timings` records.

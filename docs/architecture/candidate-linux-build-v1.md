@@ -24,7 +24,7 @@ The existing Go bootstrap companion remains the default and retains its original
 
 ### Runtime assets and plan selection
 
-`tools/package-candidate-linux-runtime.py` reads 37 authoritative raw C sources from the
+`go run ./tools/runtimepack --kind linux` reads 37 authoritative raw C sources from the
 repository and verifies their exact bytes while producing a 203,541-byte asset pack. The
 loader accepts at most 1 MiB, checks the generated pin, and assembles at most 8 MiB of
 runtime C. Windows dependencies and unknown target markers fail admission.
@@ -91,7 +91,7 @@ The runtime pack is read fresh from the fixed sibling
 `fairyc-linux-runtime-assets.pack` through the Linux rooted reader, avoiding Windows
 `FileKind` selection.
 
-`tools/prepare-candidate-linux-cli.py --companion` writes an isolated `main.fy` that selects
+`go run ./tools/linuxworkspace --companion` writes an isolated `main.fy` that selects
 `linux_gnu_companion`, without applying the unrelated frontend/cache platform rewrites.
 Installation of the matching companion and runtime pack beside a
 Linux CLI is an explicit opt-in operation. Nothing automatically replaces the Go backend.
@@ -100,11 +100,11 @@ From the repository root on a supported Linux host:
 
 ```sh
 go build -o .cache/fairyc-bootstrap ./cmd/fairyc
-python3 tools/prepare-candidate-linux-cli.py --output .cache/linux-gnu-companion --companion
+go run ./tools/linuxworkspace --output .cache/linux-gnu-companion --companion
 (cd .cache/linux-gnu-companion && ../fairyc-bootstrap experimental build-workspace \
   --target x86_64-linux-gnu --cc gcc --profile low \
   --output build/fairyc-candidate-linux-build)
-python3 tools/package-candidate-linux-runtime.py \
+go run ./tools/runtimepack --kind linux \
   --output .cache/linux-gnu-companion/build/fairyc-linux-runtime-assets.pack
 ```
 
@@ -239,7 +239,7 @@ On the supported Linux host, from the repository root:
 ```sh
 go build -o .cache/fairyc-bootstrap ./cmd/fairyc
 go build -o .cache/fairyc-candidate-linux-build ./tools/candidate/fairyc-candidate-linux-build
-python3 tools/prepare-candidate-linux-cli.py --output .cache/linux-build-cli
+go run ./tools/linuxworkspace --output .cache/linux-build-cli
 cd .cache/linux-build-cli
 ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu --cc gcc --profile low --output build/lexer-candidate-linux
 cp ../fairyc-candidate-linux-build build/fairyc-candidate-linux-build

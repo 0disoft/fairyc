@@ -19,7 +19,7 @@ report after encoding it in memory.
 
 ## Platform selection
 
-`tools/prepare-candidate-linux-cli.py` prepares the isolated Linux source snapshot:
+`go run ./tools/linuxworkspace` prepares the isolated Linux source snapshot:
 
 | Authored module | Linux selection |
 | --- | --- |

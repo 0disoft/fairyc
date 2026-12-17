@@ -57,7 +57,7 @@ On a supported Linux amd64 host, from the repository root:
 
 ```sh
 go build -o .cache/fairyc-bootstrap ./cmd/fairyc
-python3 tools/prepare-candidate-linux-cli.py --output .cache/linux-file-cli
+go run ./tools/linuxworkspace --output .cache/linux-file-cli
 cd .cache/linux-file-cli
 ../fairyc-bootstrap experimental build-workspace --target x86_64-linux-gnu --cc gcc --profile low --output build/lexer-candidate-linux
 ./build/lexer-candidate-linux --help
