@@ -97,3 +97,17 @@ func assertStableInvalidBuildPreservesImage(t *testing.T, root, image string) {
 	}
 	practicalFileEquals(t, image, string(before))
 }
+
+func TestColdBuildHasPublicationTargetBeforeCompile(t *testing.T) {
+	host, err := stableNativeTargetOptions(t.Context(), stableNativeOptions{})
+	if err != nil {
+		t.Skip(err)
+	}
+	root := t.TempDir()
+	writeNativeWorkspace(t, root, true)
+	var diag strings.Builder
+	plan, workspace, code := prepareWorkspaceNativeBuild(root, host, workspaceCompilePolicy{stableDiagnostics: true}, &diag)
+	if code != 0 || diag.Len() != 0 || workspace.target.ID != host.targetID || workspace.target.ExecutableSuffix != plan.target.ExecutableSuffix {
+		t.Fatalf("prepare: %d target=%q suffix=%q want %q %q: %s", code, workspace.target.ID, workspace.target.ExecutableSuffix, host.targetID, plan.target.ExecutableSuffix, diag.String())
+	}
+}

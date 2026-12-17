@@ -590,7 +590,8 @@ func prepareWorkspaceNativeBuild(sourceRoot string, options workspaceTargetOptio
 		state.attachRecorder(&plan, options)
 	}
 	return plan, compiledNativeWorkspace{
-		lockState: lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
+		nativeCompilation: nativeCompilation{target: native},
+		lockState:         lowered.lockState, rootPackageName: lowered.rootPackageName, trapSources: lowered.trapSources, inputs: lowered.inputs,
 	}, code
 }
 
