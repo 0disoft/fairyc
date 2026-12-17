@@ -104,6 +104,7 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	goReceipt                                                                                               string
 	mode, out, candidate, builder, reference, seed, driver, reuse, prior, fixtures, stage1, stage2, receipt string
 	compilerOnly, commandsOnly, emitterOnly                                                                 bool
 	timeout, compile, stack                                                                                 int
@@ -132,6 +133,7 @@ func main() {
 	}
 	flag.IntVar(&o.timeout, "frontend-timeout", defaultTimeout, "frontend seconds")
 	flag.IntVar(&o.compile, "compile-timeout", 900, "builder seconds")
+	flag.StringVar(&o.goReceipt, "go-reference-build-receipt", "", "private Go reference build")
 	flag.IntVar(&o.stack, "stack-reserve-bytes", -1, "compiler stack reservation")
 	flag.BoolVar(&o.compilerOnly, "compiler-only", false, "emitter only")
 	flag.BoolVar(&o.commandsOnly, "commands-only", false, "check/build/run")

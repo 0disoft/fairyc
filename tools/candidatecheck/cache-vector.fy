@@ -1,0 +1,1 @@
+module main;import helper as h;import std::vec as v;fn i32 main(){var v::Vec<i32> values=v::empty<i32>();assert(v::push<i32>(ref mut values,h::id<i32>(20)).is_ok);assert(v::push<i32>(ref mut values,h::id<i32>(22)).is_ok);return *v::at<i32>(ref values,0)+*v::at<i32>(ref values,1);}
