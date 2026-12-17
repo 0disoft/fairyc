@@ -5,12 +5,12 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
-	"maps"
 
 	"os"
 
+	"bytes"
 	"path/filepath"
-	"slices"
+	"reflect"
 )
 
 func trainingHash(path string) (string, error) {
@@ -24,28 +24,49 @@ func trainingHash(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), e
 }
 
-func verifyLocalTraining(ctx context.Context, root, exe string) (bool, error) {
-	dir := filepath.Join(root, trainingDir)
-	r, e := loadTraining(root)
+func verifyLocalTraining(ctx context.Context, root, exe, dest, plan string) error {
+	dir := filepath.Join(root, dest)
+	r, e := loadTrainingDir(dir)
 	if e != nil {
-		return true, e
+		return e
 	}
-	if r.Schema == "fairyc.training/v1" {
-		return false, nil
+	if r.Schema != "fairyc.training/v1" && r.Schema != "fairyc.training/v2" {
+		return fmt.Errorf("unknown training schema")
 	}
-	if r.Schema != "fairyc.training/v2" {
-		return true, fmt.Errorf("unknown training schema")
-	}
-	current, e := trainingInputs(ctx, root, exe, filepath.Join(dir, "plan.json"))
+	saved := filepath.Join(dir, "plan.json")
+	current, e := trainingInputs(ctx, root, exe, saved)
 	if e != nil {
-		return true, e
+		return e
+	}
+	if plan != "" || r.Schema == "fairyc.training/v1" {
+		_, canonical, e := readTrainingPlan(saved)
+		if e != nil {
+			return e
+		}
+		if plan != "" {
+			_, external, e := readTrainingPlan(filepath.Join(root, plan))
+			if e != nil {
+				return e
+			}
+			if !bytes.Equal(external, canonical) {
+				return fmt.Errorf("training inputs changed: planSHA256")
+			}
+		}
+		if r.Schema == "fairyc.training/v1" {
+			current["planSHA256"] = fmt.Sprintf("%x", sha256.Sum256(canonical))
+		}
 	}
 	hash, e := trainingHash(filepath.Join(dir, "train.profdata"))
 	if e != nil {
-		return true, e
+		return e
 	}
-	if hash != r.ProfileSHA256 || current["target"] != r.Target || current["compiler"] != r.Compiler || current["compilerSHA256"] != r.CompilerSHA256 || current["clang"] != r.Clang || current["planSHA256"] != r.PlanSHA256 || !maps.Equal(current["sources"].(map[string]string), r.Sources) || !slices.Equal(current["cpu"].([]string), r.CPU) {
-		return true, fmt.Errorf("training inputs changed")
+	if hash != r.ProfileSHA256 {
+		return fmt.Errorf("training inputs changed: profileSHA256")
 	}
-	return true, nil
+	for k, v := range map[string]any{"target": r.Target, "compiler": r.Compiler, "compilerSHA256": r.CompilerSHA256, "clang": r.Clang, "planSHA256": r.PlanSHA256, "sources": r.Sources, "cpu": r.CPU} {
+		if !reflect.DeepEqual(current[k], v) {
+			return fmt.Errorf("training inputs changed: %s", k)
+		}
+	}
+	return nil
 }

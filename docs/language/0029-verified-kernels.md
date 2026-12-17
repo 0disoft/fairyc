@@ -156,10 +156,10 @@ until four vectors. GCC uses the same x86 clone inventory with GCC's own
 resolver. Explicit --backend native --release --target aarch64-linux-gnu
 or riscv64-linux-gnu accepts --lto thin/full. ld.lld combines Fairy IR
 before the cross GCC link. C companions stay ordinary objects.
-Run tools/benchmarks/native/train.py --plan plan.json --output newdir in
+Run fairyc profile train --plan plan.json --output newdir in
 a trusted x86-64 workspace with {"program":"app","runs":[["input"]]}.
 It builds and executes the program repeatedly, records process timings,
-and hashes the plan and merged profile. Use only repeatable workloads.
+and hashes the plan and merged profile. Use only repeatable workloads. Run `fairyc profile verify --plan plan.json --output newdir` to compare both plans.
 
 ## 2.48 — reviewable C declarations and explicit handle adapters
 bind api.h --review returns Clang spellings and review-only suggestions.
@@ -254,7 +254,7 @@ where the dispatcher has an extent. Hardware checks always remain active.
 Both IR and final artifact cache keys include the selection.
 
 The optional plan field dispatchMinBytes lists up to eight candidate floors.
-train.py compares five process samples per candidate before PGO, retaining
+`profile train` compares five process samples per candidate before PGO, retaining
 the default unless a median improves by more than 3 percent. Treat this
 as a local heuristic. Reuse the report buildOptions with a release native
 build. Run the same training command with --verify to compare the plan,
@@ -320,9 +320,9 @@ zero tests of consume_success in drop distinguish failure (still owned)
 from consumption. Borrowing a definitely consumed field is rejected.
 
 ## 2.68 — integrated training, verification and automatic PGO builds
-On trusted Linux x86-64 projects with Python 3, Clang and LLVM profdata,
+On trusted Linux x86-64 projects with Clang and LLVM profdata,
 run profile train --plan plan.json, profile verify, profile report, then
-build --backend native --release --profile auto. The embedded Python
+build --backend native --release --profile auto. The built-in Go
 driver runs the workload. Move build/fairyc-profile aside to retrain.
 The original plan is copied there. Example plan:
 ```json
@@ -382,7 +382,7 @@ Conditional build receipts replay the ordered SDK, CPU and project preprocessors
 Graph JSON adds branchEdges for selected branch events. Hover uses the lexical branch plus enclosing observations. Joined borrows after a possible consume are rejected. Immutable literal declarations may separate the release status from its zero test.
 
 ## 2.78 — Unify search kernels and evaluate held-out PGO runs
-The SDK dispatches one private vector kernel with an 8192-byte default floor. A positive explicit tuning floor overrides it subject to architecture minima. Training plans can supply evaluationRuns and evaluationExitCodes. With those fields auto applies the tuned profile only for at least 5% median improvement on evaluation. New local plans without a C manifest verify in Go. C dependencies and older unsorted plans use Python verification.
+The SDK dispatches one private vector kernel with an 8192-byte default floor. A positive explicit tuning floor overrides it subject to architecture minima. Training plans can supply evaluationRuns and evaluationExitCodes. With those fields auto applies the tuned profile only for at least 5% median improvement on evaluation. The Go verifier checks C dependencies and legacy plans.
 
 ## 2.79 — Select backends explicitly and pin native tool identities
 build --backend auto accepts Linux target, cache, locked and release options. Only typed backend capability blockers select C. Frontend, verification, generation and tool failures remain visible. Explicit native stays strict.
@@ -410,7 +410,7 @@ Conditional cleanup recognizes immutable status copies, comparisons, negation an
 handles/v3 requires named parameter objects. Scalars support i32/u32, i64/u64, usize/isize and f32/f64 with matching LP64 headers. A bytes parameter with ownership borrow expands to const unsigned char * and unsigned long. A borrowed cstring requires a NUL-terminated byte view without interior NUL. Pointers cannot be retained by the callee. See examples/handle_factories/verify.py for libpng and libcurl without network I/O. Earlier schemas retain their scalar rules.
 
 ## 2.87 — Share training identity and gate tuning on paired measurements
-New training/v2 reports use Go profile inputs for both measurement and verification, including Clang dependencies. Legacy reports retain their original verifier. Seven alternating pairs must show at least six wins, median ratio <= 0.95 and ratio median absolute deviation <= 0.05. Evaluation runs are optional and heldOut records whether supplied. Training still uses Python. The first-hit dispatch policy recognizes verified mask and trailing-zero operations instead of SDK paths.
+New training/v2 reports use Go profile inputs for both measurement and verification, including Clang dependencies. Legacy plans retain their original hash format. Seven alternating pairs must show at least six wins, median ratio <= 0.95 and ratio median absolute deviation <= 0.05. Evaluation runs are optional and heldOut records whether supplied. The first-hit dispatch policy recognizes verified mask and trailing-zero operations instead of SDK paths.
 
 ## 2.88 — Scan four safe vectors with verified constant-offset loads
 std.search.find checks four vectors per 128-byte window and replays a matching window in order. Remaining vectors and scalar tails retain first-match semantics. Only a unique true predecessor proving the same view length can authorize complete constant-offset reads. Other reads retain the bounded partial-vector path.

@@ -2,18 +2,13 @@ package cli
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 )
-
-//go:embed training.py
-var trainingScript string
 
 const trainingDir = "build/fairyc-profile"
 
@@ -28,8 +23,11 @@ type trainingResult struct {
 }
 
 func loadTraining(root string) (trainingResult, error) {
+	return loadTrainingDir(filepath.Join(root, trainingDir))
+}
+func loadTrainingDir(dir string) (trainingResult, error) {
 	var r trainingResult
-	f, e := os.Open(filepath.Join(root, trainingDir, "report.json"))
+	f, e := os.Open(filepath.Join(dir, "report.json"))
 	if e != nil {
 		return r, e
 	}
@@ -41,12 +39,30 @@ func loadTraining(root string) (trainingResult, error) {
 	return r, e
 }
 func trainingCommand(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	train := args[0] == "train"
-	if train && (len(args) != 3 || args[1] != "--plan" || !filepath.IsLocal(args[2])) || !train && len(args) != 1 {
-		return invocationError(stderr, "profile train --plan FILE | verify | report")
+	const usage = "profile train --plan FILE [--output DIR] | verify [--plan FILE] [--output DIR] | report [--output DIR]"
+	action := args[0]
+	var plan, dest string
+	for args = args[1:]; len(args) > 0; args = args[2:] {
+		if len(args) < 2 || !filepath.IsLocal(args[1]) {
+			return invocationError(stderr, usage)
+		}
+		switch {
+		case args[0] == "--plan" && plan == "" && action != "report":
+			plan = args[1]
+		case args[0] == "--output" && dest == "":
+			dest = filepath.Clean(args[1])
+		default:
+			return invocationError(stderr, usage)
+		}
 	}
-	if args[0] == "report" {
-		f, err := os.Open(filepath.Join(root, trainingDir, "report.json"))
+	if dest == "" {
+		dest = trainingDir
+	}
+	if action == "train" && plan == "" {
+		return invocationError(stderr, usage)
+	}
+	if action == "report" {
+		f, err := os.Open(filepath.Join(root, dest, "report.json"))
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
@@ -60,33 +76,19 @@ func trainingCommand(ctx context.Context, args []string, root string, out, stder
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	if !train {
-		if handled, e := verifyLocalTraining(ctx, root, exe); handled {
-			if e != nil {
-				return buildFailure(stderr, e)
-			}
-			if _, e = fmt.Fprintln(out, "training inputs match"); e != nil {
-				return outputError(stderr)
-			}
-			return ExitSuccess
-		}
-	}
-	argv := []string{"-I", "-c", trainingScript, "--compiler", exe, "--output", trainingDir}
-	if train {
-		if err = os.MkdirAll(filepath.Join(root, "build"), 0755); err != nil {
-			return buildFailure(stderr, err)
-		}
-		argv = append(argv, "--plan="+args[2])
-	} else {
-		argv = append(argv, "--verify", "--plan", filepath.Join(trainingDir, "plan.json"))
-	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", argv...)
-	cmd.Dir = root
-	cmd.Stdout = out
-	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
+	if action == "train" {
+		err = trainProfile(ctx, root, exe, plan, dest, stderr)
+	} else {
+		err = verifyLocalTraining(ctx, root, exe, dest, plan)
+		if err == nil {
+			if _, err = fmt.Fprintln(out, "training inputs match"); err != nil {
+				return outputError(stderr)
+			}
+		}
+	}
+	if err != nil {
 		return buildFailure(stderr, err)
 	}
 	return ExitSuccess
