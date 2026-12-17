@@ -1,0 +1,632 @@
+{
+  "suites": {
+    "scalar": [
+      {
+        "module_c_executes_calls_loops_and_lazy_branch_values": [
+          0,
+          ""
+        ],
+        "module_c_freezes_defer_arguments_before_reassignment_and_return": [
+          0,
+          ""
+        ],
+        "module_c_emits_closed_integer_widths_and_normalized_literals": [
+          0,
+          ""
+        ],
+        "module_c_emits_overflow_trap": [
+          101,
+          ""
+        ],
+        "module_c_emits_divide_by_zero_trap": [
+          102,
+          ""
+        ]
+      },
+      [
+        "module_c_rejects_foreign_text_abi_and_bad_entry_without_partial_output"
+      ]
+    ],
+    "owned": [
+      {
+        "owned_c_replaces_owners_after_rhs_and_mutates_cleanup_receiver": [
+          0,
+          "102,103,"
+        ],
+        "owned_c_drops_active_tagged_payloads_and_nested_fields_in_reverse_order": [
+          0,
+          "5,4,3,100,2,1,"
+        ],
+        "owned_c_moves_returns_and_unwinds_completed_partial_values_on_propagation": [
+          0,
+          "20,1,2,3,9,4,"
+        ],
+        "owned_c_invokes_loop_defer_suffix_before_drops_and_keeps_outer_owner": [
+          0,
+          "20,10,0,21,11,1,100,"
+        ],
+        "owned_c_keeps_provider_nominal_identity_and_shared_foreign_linkage": [
+          0,
+          "30,10,"
+        ]
+      },
+      [
+        "owned_c_rejects_foreign_text_abi_without_partial_output"
+      ]
+    ],
+    "references": [
+      {
+        "reference_c_reborrows_fields_from_shared_and_mutable_call_results": [
+          0,
+          ""
+        ],
+        "reference_c_snapshots_root_and_projected_values_before_rhs_mutation": [
+          0,
+          "3,6,"
+        ],
+        "reference_c_mutates_borrowed_resource_without_dropping_the_reference": [
+          0,
+          "10,3,"
+        ],
+        "reference_c_retains_shared_projection_and_generic_reference_returns": [
+          0,
+          ""
+        ],
+        "reference_c_snapshots_indirect_compound_target_before_aliasing_rhs": [
+          0,
+          "5,"
+        ],
+        "reference_c_allows_sequential_mutable_and_shared_scopes": [
+          0,
+          "8,"
+        ]
+      },
+      [
+        "reference_c_rejects_missing_duplicate_and_malformed_compound_snapshots"
+      ]
+    ],
+    "reference-call-fields": [
+      {
+        "reference_c_reborrows_fields_from_shared_and_mutable_call_results": [
+          0,
+          ""
+        ]
+      },
+      []
+    ],
+    "arrays": [
+      {
+        "array_c_copies_values_across_calls_and_returns": [
+          0,
+          "1,9,3,6,"
+        ],
+        "array_c_evaluates_repeated_values_once_and_orders_literal_effects": [
+          0,
+          "4,1,3,4,9,1,"
+        ],
+        "array_c_preserves_indexed_storage_and_old_values_before_rhs": [
+          0,
+          "77,5,8,8,"
+        ],
+        "array_c_traps_read_at_extent": [
+          106,
+          ""
+        ],
+        "array_c_checks_target_bounds_before_rhs_effects": [
+          106,
+          "1,"
+        ]
+      },
+      [
+        "module_c_rejects_foreign_text_abi_and_bad_entry_without_partial_output",
+        "owned_c_rejects_foreign_text_abi_without_partial_output"
+      ]
+    ],
+    "borrowed-arrays": [
+      {
+        "array_c_reads_borrowed_fields_without_recursive_stack_copies": [
+          0,
+          ""
+        ],
+        "array_c_keeps_borrowed_field_snapshot_before_effectful_index": [
+          0,
+          ""
+        ],
+        "array_c_traps_borrowed_field_index_at_extent": [
+          106,
+          ""
+        ]
+      },
+      []
+    ],
+    "projection-reads": [
+      {
+        "array_c_reads_borrowed_fields_without_recursive_stack_copies": [
+          0,
+          ""
+        ],
+        "array_c_keeps_borrowed_field_snapshot_before_effectful_index": [
+          0,
+          ""
+        ],
+        "array_c_traps_borrowed_field_index_at_extent": [
+          106,
+          ""
+        ],
+        "array_c_reads_inert_struct_fields_without_recursive_stack_copies": [
+          0,
+          ""
+        ],
+        "reference_c_snapshots_root_and_projected_values_before_rhs_mutation": [
+          0,
+          "3,6,"
+        ],
+        "view_c_selects_original_plain_struct_field_storage": [
+          0,
+          "6,7,"
+        ]
+      },
+      []
+    ],
+    "views": [
+      {
+        "view_c_mutates_owner_and_shares_call_arguments": [
+          0,
+          "7,4,5,"
+        ],
+        "view_c_selects_original_plain_struct_field_storage": [
+          0,
+          "6,7,"
+        ],
+        "view_c_executes_generic_scalar_view_specializations": [
+          0,
+          ""
+        ],
+        "view_c_orders_bounds_and_retains_nested_empty_ranges": [
+          0,
+          "11,22,2,33,"
+        ],
+        "view_c_traps_reversed_slice_without_unwinding": [
+          106,
+          "1,"
+        ],
+        "view_c_traps_upper_bound_beyond_view_extent": [
+          106,
+          "2,"
+        ],
+        "view_c_traps_index_into_empty_end_view": [
+          106,
+          ""
+        ],
+        "array_c_evaluates_repeated_values_once_and_orders_literal_effects": [
+          0,
+          "4,1,3,4,9,1,"
+        ],
+        "owned_c_drops_active_tagged_payloads_and_nested_fields_in_reverse_order": [
+          0,
+          "5,4,3,100,2,1,"
+        ]
+      },
+      [
+        "module_c_rejects_foreign_text_abi_and_bad_entry_without_partial_output",
+        "owned_c_rejects_foreign_text_abi_without_partial_output"
+      ]
+    ],
+    "casts": [
+      {
+        "cast_c_preserves_all_admitted_integer_ranges": [
+          0,
+          ""
+        ],
+        "cast_c_roundtrips_signed32_through_separate_c_functions": [
+          0,
+          "-2147483648,2147483647,42,"
+        ],
+        "cast_c_projects_operands_and_evaluates_calls_once": [
+          0,
+          "1,7,9,"
+        ],
+        "cast_c_widened_arithmetic_keeps_checked_overflow": [
+          101,
+          ""
+        ],
+        "module_c_emits_closed_integer_widths_and_normalized_literals": [
+          0,
+          ""
+        ],
+        "view_c_mutates_owner_and_shares_call_arguments": [
+          0,
+          "7,4,5,"
+        ]
+      },
+      [
+        "cast_c_rejects_other_c_scalars_and_malformed_casts_transactionally"
+      ]
+    ],
+    "pointers": [
+      {
+        "pointer_c_transports_null_foreign_results_and_void_output_slots": [
+          0,
+          "42,77,"
+        ],
+        "pointer_c_forwards_mutable_and_shared_scalar_storage": [
+          0,
+          "9,6,"
+        ],
+        "pointer_c_uses_owner_and_view_data_for_opaque_crossings": [
+          0,
+          "8,5,9,9,"
+        ],
+        "pointer_c_preserves_nominal_identity_across_internal_calls": [
+          0,
+          ""
+        ],
+        "cast_c_roundtrips_signed32_through_separate_c_functions": [
+          0,
+          "-2147483648,2147483647,42,"
+        ],
+        "view_c_mutates_owner_and_shares_call_arguments": [
+          0,
+          "7,4,5,"
+        ]
+      },
+      [
+        "pointer_c_rejects_unverified_nominal_abi_and_forged_unsafe_casts",
+        "pointer_casts_preserve_the_single_opaque_void_output_slot"
+      ]
+    ],
+    "literals": [
+      {
+        "literal_c_preserves_exact_bytes_empty_views_and_cstr_storage": [
+          0,
+          ""
+        ],
+        "literal_c_keeps_static_returns_and_provider_internal_transport": [
+          0,
+          ""
+        ],
+        "literal_c_deduplicates_numeric_storage_across_types_and_functions": [
+          0,
+          ""
+        ],
+        "literal_c_traps_byte_index_at_literal_length": [
+          106,
+          ""
+        ],
+        "pointer_c_transports_null_foreign_results_and_void_output_slots": [
+          0,
+          "42,77,"
+        ],
+        "view_c_mutates_owner_and_shares_call_arguments": [
+          0,
+          "7,4,5,"
+        ]
+      },
+      [
+        "literal_c_rejects_foreign_descriptor_abi_transactionally",
+        "module_c_rejects_foreign_text_abi_and_bad_entry_without_partial_output",
+        "owned_c_rejects_foreign_text_abi_without_partial_output"
+      ]
+    ],
+    "enum-transport": [
+      {
+        "enum_c_transports_provider_nested_and_copy_tagged_payloads": [
+          0,
+          ""
+        ],
+        "enum_c_orders_payload_effects_copies_values_and_defers_pointer_cycles": [
+          0,
+          "1,2,2,"
+        ],
+        "owned_c_drops_active_tagged_payloads_and_nested_fields_in_reverse_order": [
+          0,
+          "5,4,3,100,2,1,"
+        ],
+        "literal_c_preserves_exact_bytes_empty_views_and_cstr_storage": [
+          0,
+          ""
+        ]
+      },
+      [
+        "enum_c_keeps_foreign_enum_abi_closed"
+      ]
+    ],
+    "switches": [
+      {
+        "switch_c_executes_provider_nested_enums_and_copy_tagged_payloads": [
+          0,
+          "1,1,"
+        ],
+        "switch_c_preserves_named_and_anonymous_owned_cleanup_and_transfers": [
+          0,
+          "30,3,1,40,2,4,99,50,5,60,6,70,7,80,8,80,9,"
+        ],
+        "switch_c_freezes_subject_once_and_skips_unselected_effects": [
+          0,
+          "1,7,"
+        ],
+        "switch_c_traps_invalid_enum_tag_before_payload_effects": [
+          107,
+          ""
+        ],
+        "switch_c_traps_invalid_option_tag_before_payload_effects": [
+          107,
+          ""
+        ],
+        "switch_c_traps_invalid_result_tag_before_payload_effects": [
+          107,
+          ""
+        ],
+        "enum_c_transports_provider_nested_and_copy_tagged_payloads": [
+          0,
+          ""
+        ],
+        "enum_c_orders_payload_effects_copies_values_and_defers_pointer_cycles": [
+          0,
+          "1,2,2,"
+        ]
+      },
+      [
+        "enum_c_keeps_foreign_enum_abi_closed"
+      ]
+    ],
+    "project": [
+      {
+        "project_c_links_three_ordinary_units_with_different_type_graphs": [
+          0,
+          ""
+        ],
+        "project_c_namespaces_generic_instances_from_distinct_units": [
+          0,
+          ""
+        ],
+        "project_c_coalesces_shared_cleanup_bodies_and_preserves_drops": [
+          0,
+          "7,"
+        ]
+      },
+      [
+        "project_link_rejects_missing_and_duplicate_ordinary_bodies"
+      ]
+    ],
+    "constants": [
+      {
+        "folded_literals_link_and_execute_as_scalar_operands": [
+          0,
+          ""
+        ]
+      },
+      [
+        "constant_argument_type_mismatch_is_rejected",
+        "private_literals_keep_declared_type_value_and_reject_unused_invalid_items"
+      ]
+    ],
+    "all": [
+      {
+        "module_c_executes_calls_loops_and_lazy_branch_values": [
+          0,
+          ""
+        ],
+        "module_c_freezes_defer_arguments_before_reassignment_and_return": [
+          0,
+          ""
+        ],
+        "module_c_emits_closed_integer_widths_and_normalized_literals": [
+          0,
+          ""
+        ],
+        "module_c_emits_overflow_trap": [
+          101,
+          ""
+        ],
+        "module_c_emits_divide_by_zero_trap": [
+          102,
+          ""
+        ],
+        "owned_c_replaces_owners_after_rhs_and_mutates_cleanup_receiver": [
+          0,
+          "102,103,"
+        ],
+        "owned_c_drops_active_tagged_payloads_and_nested_fields_in_reverse_order": [
+          0,
+          "5,4,3,100,2,1,"
+        ],
+        "owned_c_moves_returns_and_unwinds_completed_partial_values_on_propagation": [
+          0,
+          "20,1,2,3,9,4,"
+        ],
+        "owned_c_invokes_loop_defer_suffix_before_drops_and_keeps_outer_owner": [
+          0,
+          "20,10,0,21,11,1,100,"
+        ],
+        "owned_c_keeps_provider_nominal_identity_and_shared_foreign_linkage": [
+          0,
+          "30,10,"
+        ],
+        "reference_c_reborrows_fields_from_shared_and_mutable_call_results": [
+          0,
+          ""
+        ],
+        "reference_c_snapshots_root_and_projected_values_before_rhs_mutation": [
+          0,
+          "3,6,"
+        ],
+        "reference_c_mutates_borrowed_resource_without_dropping_the_reference": [
+          0,
+          "10,3,"
+        ],
+        "reference_c_retains_shared_projection_and_generic_reference_returns": [
+          0,
+          ""
+        ],
+        "reference_c_snapshots_indirect_compound_target_before_aliasing_rhs": [
+          0,
+          "5,"
+        ],
+        "reference_c_allows_sequential_mutable_and_shared_scopes": [
+          0,
+          "8,"
+        ],
+        "array_c_copies_values_across_calls_and_returns": [
+          0,
+          "1,9,3,6,"
+        ],
+        "array_c_evaluates_repeated_values_once_and_orders_literal_effects": [
+          0,
+          "4,1,3,4,9,1,"
+        ],
+        "array_c_preserves_indexed_storage_and_old_values_before_rhs": [
+          0,
+          "77,5,8,8,"
+        ],
+        "array_c_traps_read_at_extent": [
+          106,
+          ""
+        ],
+        "array_c_checks_target_bounds_before_rhs_effects": [
+          106,
+          "1,"
+        ],
+        "array_c_reads_borrowed_fields_without_recursive_stack_copies": [
+          0,
+          ""
+        ],
+        "array_c_keeps_borrowed_field_snapshot_before_effectful_index": [
+          0,
+          ""
+        ],
+        "array_c_traps_borrowed_field_index_at_extent": [
+          106,
+          ""
+        ],
+        "array_c_reads_inert_struct_fields_without_recursive_stack_copies": [
+          0,
+          ""
+        ],
+        "view_c_selects_original_plain_struct_field_storage": [
+          0,
+          "6,7,"
+        ],
+        "view_c_mutates_owner_and_shares_call_arguments": [
+          0,
+          "7,4,5,"
+        ],
+        "view_c_executes_generic_scalar_view_specializations": [
+          0,
+          ""
+        ],
+        "view_c_orders_bounds_and_retains_nested_empty_ranges": [
+          0,
+          "11,22,2,33,"
+        ],
+        "view_c_traps_reversed_slice_without_unwinding": [
+          106,
+          "1,"
+        ],
+        "view_c_traps_upper_bound_beyond_view_extent": [
+          106,
+          "2,"
+        ],
+        "view_c_traps_index_into_empty_end_view": [
+          106,
+          ""
+        ],
+        "cast_c_preserves_all_admitted_integer_ranges": [
+          0,
+          ""
+        ],
+        "cast_c_roundtrips_signed32_through_separate_c_functions": [
+          0,
+          "-2147483648,2147483647,42,"
+        ],
+        "cast_c_projects_operands_and_evaluates_calls_once": [
+          0,
+          "1,7,9,"
+        ],
+        "cast_c_widened_arithmetic_keeps_checked_overflow": [
+          101,
+          ""
+        ],
+        "pointer_c_transports_null_foreign_results_and_void_output_slots": [
+          0,
+          "42,77,"
+        ],
+        "pointer_c_forwards_mutable_and_shared_scalar_storage": [
+          0,
+          "9,6,"
+        ],
+        "pointer_c_uses_owner_and_view_data_for_opaque_crossings": [
+          0,
+          "8,5,9,9,"
+        ],
+        "pointer_c_preserves_nominal_identity_across_internal_calls": [
+          0,
+          ""
+        ],
+        "literal_c_preserves_exact_bytes_empty_views_and_cstr_storage": [
+          0,
+          ""
+        ],
+        "literal_c_keeps_static_returns_and_provider_internal_transport": [
+          0,
+          ""
+        ],
+        "literal_c_deduplicates_numeric_storage_across_types_and_functions": [
+          0,
+          ""
+        ],
+        "literal_c_traps_byte_index_at_literal_length": [
+          106,
+          ""
+        ],
+        "enum_c_transports_provider_nested_and_copy_tagged_payloads": [
+          0,
+          ""
+        ],
+        "enum_c_orders_payload_effects_copies_values_and_defers_pointer_cycles": [
+          0,
+          "1,2,2,"
+        ],
+        "switch_c_executes_provider_nested_enums_and_copy_tagged_payloads": [
+          0,
+          "1,1,"
+        ],
+        "switch_c_preserves_named_and_anonymous_owned_cleanup_and_transfers": [
+          0,
+          "30,3,1,40,2,4,99,50,5,60,6,70,7,80,8,80,9,"
+        ],
+        "switch_c_freezes_subject_once_and_skips_unselected_effects": [
+          0,
+          "1,7,"
+        ],
+        "switch_c_traps_invalid_enum_tag_before_payload_effects": [
+          107,
+          ""
+        ],
+        "switch_c_traps_invalid_option_tag_before_payload_effects": [
+          107,
+          ""
+        ],
+        "switch_c_traps_invalid_result_tag_before_payload_effects": [
+          107,
+          ""
+        ]
+      },
+      [
+        "cast_c_rejects_other_c_scalars_and_malformed_casts_transactionally",
+        "enum_c_keeps_foreign_enum_abi_closed",
+        "literal_c_rejects_foreign_descriptor_abi_transactionally",
+        "module_c_rejects_foreign_text_abi_and_bad_entry_without_partial_output",
+        "owned_c_rejects_foreign_text_abi_without_partial_output",
+        "pointer_c_rejects_unverified_nominal_abi_and_forged_unsafe_casts",
+        "reference_c_rejects_missing_duplicate_and_malformed_compound_snapshots"
+      ]
+    ]
+  },
+  "literals": [
+    "literal_c_preserves_exact_bytes_empty_views_and_cstr_storage",
+    "literal_c_keeps_static_returns_and_provider_internal_transport",
+    "literal_c_deduplicates_numeric_storage_across_types_and_functions",
+    "literal_c_traps_byte_index_at_literal_length"
+  ]
+}

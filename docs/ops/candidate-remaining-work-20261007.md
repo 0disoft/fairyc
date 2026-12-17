@@ -5857,7 +5857,7 @@ Receipt: `docs/ops/evidence/candidate-sdk-call-authority-20261010.json`. New pri
 Receipt: `docs/ops/evidence/candidate-sdk-c-execution-20261010.json`. Authenticated SDK process, console and Arena calls now execute through the private Fairy emitter and the local C verifier; every other SDK storage component remains closed.
 
 - Source check: locked candidate check passes 265 source files and 3360 MIR functions; `tests/module_unit_c_sdk.fy` native locked SDK 4/4 and `tests/module_unit_c_emit.fy` native locked scalar regression 6/6 both pass.
-- Emitter: the core emitter is entirely Fairy `.fy`; Python (`tools/verify-candidate-sdk-c.py`) only compiles and runs the generated programs against the actual internal/cstdlib runtime inputs.
+- Emitter: the core emitter is entirely Fairy `.fy`; the Go harness (`go run ./tools/candidatecheck sdk-c`) only compiles and runs the generated programs against the actual internal/cstdlib runtime inputs.
 - Execution: MSVC `/Od` and `/O2` each run three programs (6/6 passes).
 - Process: argc 3 with args `abc` and `λ` preserves exact bytes; out-of-range and undersized argument cases fail.
 - Arena: create/switch/discard plus `Result<Arena, AllocError>` discard cleanup execute; the bridge keeps a real typed C prototype and a `memcpy` adapter around the SDK pointer-mut-void signature. The verification TU renames the real `stage0_arena.c` initialize/drop symbols so the wrapper calls the genuine functions; a separate main over the `FY_CANDIDATE_NO_MAIN` generated C asserts exactly 2 initialize, exactly 2 drop and 0 state errors, and both MSVC `/Od` and `/O2` profiles pass 6/6 runs including this check with no fake runtime replacement.

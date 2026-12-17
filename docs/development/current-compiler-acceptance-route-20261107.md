@@ -108,7 +108,7 @@ authored compiler-host opt-in is a separate change.
 Use a fresh current Go reference from the parent, and the new probe receipt:
 
 ```text
-python -B tools/compare-candidate-go-behavior.py --reference <current-Go.exe> --candidate-build-receipt <new-receipt.json> --suite <check|run|cli> --output <fresh-.cache-directory>
+go run ./tools/candidatecheck go-behavior --reference <current-Go.exe> --candidate-build-receipt <new-receipt.json> --suite <check|run|cli> --output <fresh-.cache-directory>
 go run ./tools/candidatecheck go-workspaces --reference <current-Go.exe> --candidate-build-receipt <new-receipt.json> --suite <examples|cli> --output <fresh-.cache-directory>
 ```
 

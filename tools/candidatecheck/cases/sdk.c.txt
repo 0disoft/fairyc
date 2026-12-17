@@ -1,0 +1,4 @@
+#include <stdint.h>
+#include <stdlib.h>
+_Noreturn void fy_runtime_trap(uint32_t category){exit(100+(int)category);}
+_Noreturn void fy_runtime_trap_at_v0(uint32_t category,const char *source,uint32_t length,uint64_t start,uint64_t end){(void)source;(void)length;(void)start;(void)end;fy_runtime_trap(category);}

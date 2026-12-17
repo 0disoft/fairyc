@@ -1,0 +1,27 @@
+#include <stddef.h>
+#include <stdlib.h>
+static size_t heap_attempts,heap_live;
+static void *test_heap_malloc(size_t size){++heap_attempts;const char *fail=getenv("FY_TEST_HEAP_FAIL_AT");if(fail&&strtoul(fail,NULL,10)==heap_attempts)return NULL;void *raw=malloc(size);if(raw)++heap_live;return raw;}
+static void test_heap_free(void *raw){if(raw){if(!heap_live)abort();--heap_live;}free(raw);}
+#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) test_heap_malloc(size)
+#define FY_STD_SYSTEM_HEAP_FREE_V0(raw) test_heap_free(raw)
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+#define fy_std_arena_initialize_v0 fy_test_actual_arena_initialize_v0
+#define fy_std_arena_drop_v0 fy_test_actual_arena_drop_v0
+#define fy_std_region_begin_v0 fy_test_actual_region_begin_v0
+#define fy_std_region_reset_v0 fy_test_actual_region_reset_v0
+@@COMPONENTS@@
+#undef fy_std_arena_initialize_v0
+#undef fy_std_arena_drop_v0
+static unsigned initialized,dropped,invalid_status;
+uint32_t fy_std_arena_initialize_v0(struct fy_std_arena_v0 *arena){uint32_t status=fy_test_actual_arena_initialize_v0(arena);++initialized;if(status)++invalid_status;return status;}
+uint32_t fy_std_arena_drop_v0(struct fy_std_arena_v0 *arena){uint32_t status=fy_test_actual_arena_drop_v0(arena);++dropped;if(status)++invalid_status;return status;}
+#undef fy_std_region_begin_v0
+#undef fy_std_region_reset_v0
+#include <stdio.h>
+static unsigned begun,resets;
+void test_report(int32_t n){printf("%d,",(int)n);}
+uint32_t fy_std_region_begin_v0(struct fy_std_arena_v0 *a,struct fy_std_region_v0 *r){uint32_t status=fy_test_actual_region_begin_v0(a,r);++begun;if(status)++invalid_status;printf("B,");return status;}
+uint32_t fy_std_region_reset_v0(struct fy_std_region_v0 *r){uint32_t status=fy_test_actual_region_reset_v0(r);++resets;if(status)++invalid_status;printf("S,");return status;}
+extern int32_t fy_candidate_entry(void);
+int main(void){int32_t result=fy_candidate_entry();return result?result:(initialized==1&&dropped==1&&begun==1&&resets==1&&heap_live==0&&heap_attempts==10&&!invalid_status?0:90);}

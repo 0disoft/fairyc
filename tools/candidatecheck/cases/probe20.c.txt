@@ -1,0 +1,18 @@
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+#define fy_std_file_open_v0 fy_test_actual_file_open_v0
+#define fy_std_file_open_utf8_v0 fy_test_actual_file_open_utf8_v0
+#define fy_std_file_close_v0 fy_test_actual_file_close_v0
+#define fy_std_file_drop_v0 fy_test_actual_file_drop_v0
+@@COMPONENTS@@
+#undef fy_std_file_open_v0
+#undef fy_std_file_open_utf8_v0
+#undef fy_std_file_close_v0
+#undef fy_std_file_drop_v0
+static unsigned file_opened,file_closed,file_dropped,file_auto_closed,file_drop_errors;
+struct fy_std_windows_file_result_v0 fy_std_file_open_v0(const uint8_t *p,const struct fy_std_windows_open_options_v0 *o,void *s){struct fy_std_windows_file_result_v0 r=fy_test_actual_file_open_v0(p,o,s);if(!r.status)++file_opened;return r;}
+struct fy_std_windows_file_result_v0 fy_std_file_open_utf8_v0(const uint8_t *p,size_t n,const struct fy_std_windows_open_options_v0 *o,void *s){struct fy_std_windows_file_result_v0 r=fy_test_actual_file_open_utf8_v0(p,n,o,s);if(!r.status)++file_opened;return r;}
+struct fy_std_windows_file_result_v0 fy_std_file_close_v0(void *s){struct fy_std_windows_file_result_v0 r=fy_test_actual_file_close_v0(s);if(!r.status)++file_closed;return r;}
+uint32_t fy_std_file_drop_v0(void *s){struct fy_std_windows_file_v0 before,after;int valid=fy_std_windows_file_load_v0(s,&before);uint32_t status=fy_test_actual_file_drop_v0(s);++file_dropped;if(status)++file_drop_errors;if(valid&&before.open){++file_auto_closed;if(!fy_std_windows_file_load_v0(s,&after)||after.open||after.handle)++file_drop_errors;if(GetHandleInformation((HANDLE)before.handle,&(DWORD){0})||GetLastError()!=ERROR_INVALID_HANDLE)++file_drop_errors;}return status;}
+_Static_assert(sizeof(struct fy_std_windows_file_v0)==16&&_Alignof(struct fy_std_windows_file_v0)==8&&offsetof(struct fy_std_windows_file_v0,open)==8,"runtime File layout");
+extern int32_t fy_candidate_entry(void);
+int main(void){int32_t result=fy_candidate_entry();return result?result:(file_opened==7&&file_closed==7&&file_dropped==7&&file_auto_closed==0&&!file_drop_errors?0:90);}

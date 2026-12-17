@@ -1,0 +1,11 @@
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+#define fy_std_arena_initialize_v0 fy_test_actual_arena_initialize_v0
+#define fy_std_arena_drop_v0 fy_test_actual_arena_drop_v0
+@@COMPONENTS@@
+#undef fy_std_arena_initialize_v0
+#undef fy_std_arena_drop_v0
+static unsigned initialized,dropped,invalid_status;
+uint32_t fy_std_arena_initialize_v0(struct fy_std_arena_v0 *arena){uint32_t status=fy_test_actual_arena_initialize_v0(arena);++initialized;if(status)++invalid_status;return status;}
+uint32_t fy_std_arena_drop_v0(struct fy_std_arena_v0 *arena){uint32_t status=fy_test_actual_arena_drop_v0(arena);++dropped;if(status)++invalid_status;return status;}
+extern int32_t fy_candidate_entry(void);
+int main(void){int32_t result=fy_candidate_entry();return result?result:(initialized==2&&dropped==2&&!invalid_status?0:90);}

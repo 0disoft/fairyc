@@ -1,0 +1,1436 @@
+{
+  "proofs": [
+    "byte_loop_c_rejects_forged_iteration_cfg",
+    "pointer_c_rejects_forged_raw_view_metadata",
+    "rejected_import_expansion_rolls_back_borrow_types",
+    "sdk_c_plan_respects_work_budget_before_authority_or_output",
+    "sdk_c_region_plan_respects_placement_budget_before_output",
+    "sdk_c_rejects_forged_cstring_view_authority",
+    "sdk_c_rejects_forged_storage_metadata"
+  ],
+  "cases": {
+    "sdk_c_compares_exact_byte_views_with_authenticated_bulk_reads": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 0,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 0,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_keeps_user_byte_comparison_bodies_ordinary": {
+      "components": [],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "byte_loop_c_evaluates_view_once_empty_and_nested_control": {
+      "components": [],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "byte_loop_c_preserves_iteration_defer_and_owner_cleanup": {
+      "components": [],
+      "argv": [],
+      "stdout": "101,1,102,2,103,3,9,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 2,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "sdk_c_executes_nested_vector_move_and_cleanup": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "102,22,21,900,101,12,11,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 3,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_nested_vector_failed_push_donor": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "107,72,71,900,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 3,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_vector_storage_and_views": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 4,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_vector_resource_cleanup": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "3,2,1,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 3,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_vector_failed_push_returns_donor": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "7,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 3,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_vector_growth_failure_preserves_prefix": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "9,8,7,6,5,4,3,2,1,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 4,
+      "stats": [
+        {
+          "heapFailureAt": 2,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_vector_struct_slices": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_vector_storage.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 3,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": {
+            "release": 1,
+            "releaseStatusErrors": 0
+          },
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_buffer_owned_views_and_cleanup": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 5,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 3,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 2,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_buffer_initial_allocation_failure": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 6,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_buffer_growth_failure_preserves_bytes": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 7,
+      "stats": [
+        {
+          "heapFailureAt": 2,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "pointer_c_executes_owned_raw_parts_and_zero_extent": {
+      "components": [],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "root_only_transitive_imports_keep_owned_identity": {
+      "components": [],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "sdk_c_executes_process_arguments_through_exact_result_bridge": {
+      "components": [
+        "stage0_windows_process_args.c"
+      ],
+      "argv": [
+        "abc",
+        "λ"
+      ],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "sdk_c_executes_arena_factory_switch_and_owned_cleanup": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_arena.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 8,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": {
+            "initialize": 2,
+            "drop": 2,
+            "nonzeroStatus": 0
+          },
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_console_numbers_bytes_and_record_result_bridges": {
+      "components": [
+        "stage0_windows_console.c"
+      ],
+      "argv": [],
+      "stdout": "42|-7|9|-9223372036854775808|λ\n",
+      "stderr": "",
+      "stdin": "",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "sdk_c_executes_stdin_and_stderr_byte_results": {
+      "components": [
+        "stage0_windows_console.c"
+      ],
+      "argv": [],
+      "stdout": "A\u0000λZ",
+      "stderr": "42|-7|9|-9223372036854775808|true|λ\n",
+      "stdin": "QQDOu1o=",
+      "probe": 1,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": false
+    },
+    "sdk_c_executes_region_lifecycle_and_cleanup_edges": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_arena.c"
+      ],
+      "argv": [],
+      "stdout": "B,2,1,S,B,4,3,S,B,B,6,S,5,S,B,11,S,B,12,S,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 9,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": {
+            "initialize": 2,
+            "drop": 2,
+            "nonzeroStatus": 0
+          },
+          "regionCounts": {
+            "begin": 6,
+            "reset": 6,
+            "nonzeroStatus": 0
+          }
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_region_placement_and_param_origin": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_arena.c"
+      ],
+      "argv": [],
+      "stdout": "B,7,S,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 10,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 10,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": {
+            "initialize": 1,
+            "drop": 1,
+            "nonzeroStatus": 0
+          },
+          "regionCounts": {
+            "begin": 1,
+            "reset": 1,
+            "nonzeroStatus": 0
+          }
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_region_storage_or_tracking_failure_as_result": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_arena.c"
+      ],
+      "argv": [],
+      "stdout": "B,7,S,",
+      "stderr": "",
+      "stdin": "",
+      "probe": 11,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": {
+            "initialize": 1,
+            "drop": 1,
+            "nonzeroStatus": 0
+          },
+          "regionCounts": {
+            "begin": 1,
+            "reset": 1,
+            "nonzeroStatus": 0
+          }
+        },
+        {
+          "heapFailureAt": 2,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": {
+            "initialize": 1,
+            "drop": 1,
+            "nonzeroStatus": 0
+          },
+          "regionCounts": {
+            "begin": 1,
+            "reset": 1,
+            "nonzeroStatus": 0
+          }
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_string_utf8_views_append_and_empty": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 12,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 2,
+            "cstringDrop": 0,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 0,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_string_initial_allocation_failure": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 13,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 1,
+            "cstringDrop": 0,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 0,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_string_append_failure_preserves_owner": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 14,
+      "stats": [
+        {
+          "heapFailureAt": 2,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 1,
+            "cstringDrop": 0,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 0,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_string_buffer_transfers_without_copy": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 15,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 2,
+            "cstringDrop": 0,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 3,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_cstring_termination_and_interior_nul": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 16,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 0,
+            "cstringDrop": 3,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 0,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_cstring_initial_allocation_failure": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_owned_text.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 17,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": {
+            "stringDrop": 0,
+            "cstringDrop": 1,
+            "dropStatusErrors": 0
+          },
+          "fileCounts": null,
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 0,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": false,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_metadata_readonly_links_and_allocation": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c",
+        "stage0_windows_file_link.c",
+        "stage0_windows_file_metadata.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 18,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 3,
+            "close": 3,
+            "drop": 3,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_copy_bytes_count_and_destination_preservation": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 19,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 10,
+            "close": 10,
+            "drop": 10,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_hard_link_shared_writes_and_alias_survival": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c",
+        "stage0_windows_file_link.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 20,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 7,
+            "close": 7,
+            "drop": 7,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_rename_preserves_paths_and_live_owner": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 21,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 6,
+            "close": 6,
+            "drop": 6,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_utf8_roundtrip_seek_and_close": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 22,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 2,
+            "close": 2,
+            "drop": 2,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_partial_eof_and_scope_cleanup": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 23,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 2,
+            "close": 0,
+            "drop": 2,
+            "automaticClose": 2,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": true
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_open_error_and_exclusive_preservation": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 24,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 2,
+            "close": 2,
+            "drop": 5,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_replace_and_append": {
+      "components": [
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 25,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": false,
+          "heapCounts": null,
+          "textCounts": null,
+          "fileCounts": {
+            "open": 4,
+            "close": 4,
+            "drop": 5,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": null,
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_buffer_read_to_end": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c",
+        "stage0_file_buffer.c",
+        "stage0_windows_file_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 26,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 3,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": {
+            "open": 2,
+            "close": 2,
+            "drop": 2,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_file_buffer_failure_preserves_cursor": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c",
+        "stage0_file_buffer.c",
+        "stage0_windows_file_buffer.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 27,
+      "stats": [
+        {
+          "heapFailureAt": 2,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 2,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": {
+            "open": 2,
+            "close": 2,
+            "drop": 2,
+            "automaticClose": 0,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": false
+          },
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": false,
+      "noMain": true
+    },
+    "sdk_c_executes_original_file_loader_limits_and_errors": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 28,
+      "stats": [
+        {
+          "heapFailureAt": null,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 4,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": {
+            "open": 4,
+            "close": 3,
+            "drop": 6,
+            "automaticClose": 1,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": true
+          },
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 4,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": true,
+      "noMain": true
+    },
+    "sdk_c_executes_original_file_loader_allocation_failure": {
+      "components": [
+        "stage0_system_heap.c",
+        "stage0_buffer.c",
+        "stage0_text_view.c",
+        "stage0_windows_path.inc",
+        "stage0_windows_file.c",
+        "stage0_windows_file_portable.c"
+      ],
+      "argv": [],
+      "stdout": "",
+      "stderr": "",
+      "stdin": "",
+      "probe": 29,
+      "stats": [
+        {
+          "heapFailureAt": 1,
+          "heapBalanceVerified": true,
+          "heapCounts": {
+            "attempts": 1,
+            "liveAfter": 0
+          },
+          "textCounts": null,
+          "fileCounts": {
+            "open": 1,
+            "close": 0,
+            "drop": 1,
+            "automaticClose": 1,
+            "dropStatusErrors": 0,
+            "closedHandleVerified": true
+          },
+          "vectorCounts": null,
+          "bufferCounts": {
+            "drop": 1,
+            "dropStatusErrors": 0
+          },
+          "arenaCounts": null,
+          "regionCounts": null
+        }
+      ],
+      "filing": true,
+      "loading": true,
+      "noMain": true
+    }
+  }
+}

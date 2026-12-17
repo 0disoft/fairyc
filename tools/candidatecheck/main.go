@@ -104,6 +104,8 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	reports                                                                                                 []string
+	sourceFile                                                                                              string
 	baseline, operation, vcvars                                                                             string
 	checkOnly, gaps                                                                                         bool
 	suite                                                                                                   string
@@ -149,6 +151,8 @@ func main() {
 	flag.StringVar(&o.baseline, "baseline", "", "baseline image")
 	flag.StringVar(&o.operation, "operation", "rename-file", "file operation")
 	flag.StringVar(&o.vcvars, "vcvars", "", "MSVC environment script")
+	flag.StringVar(&o.sourceFile, "source-file", "", "external emitted C")
+	flag.Func("report", "native JSON report", func(s string) error { o.reports = append(o.reports, s); return nil })
 	flag.BoolVar(&o.checkOnly, "check-only", false, "frontend only")
 	flag.BoolVar(&o.gaps, "observe-gaps", false, "collect all gaps")
 	flag.StringVar(&o.image, "image", "", "image to test")
@@ -182,6 +186,9 @@ var modulePattern = regexp.MustCompile(`^module\s+([\w:]+);`)
 var imports = regexp.MustCompile(`(?m)^import\s+([\w:]+)`)
 
 func closure(entry, version string, bases ...string) []string {
+	return rootedClosure("main", entry, version, bases...)
+}
+func rootedClosure(root, entry, version string, bases ...string) []string {
 	modules := map[string]string{}
 	for _, base := range bases {
 		check(filepath.WalkDir(base, func(p string, d os.DirEntry, e error) error {
@@ -216,7 +223,7 @@ func closure(entry, version string, bases ...string) []string {
 			visit(string(m[1]))
 		}
 	}
-	visit("main")
+	visit(root)
 	slices.Sort(names[1:])
 	for i, n := range names {
 		names[i] = rel(modules[n])

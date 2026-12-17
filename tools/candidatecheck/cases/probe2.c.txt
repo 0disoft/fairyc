@@ -1,0 +1,5 @@
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+@@COMPONENTS@@
+#include <stdint.h>
+#include <stdio.h>
+void test_iteration_report(int32_t n){printf("%d,",(int)n);}

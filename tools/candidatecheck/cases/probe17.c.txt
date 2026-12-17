@@ -1,0 +1,24 @@
+#include <stddef.h>
+#include <stdlib.h>
+static size_t heap_attempts,heap_live;
+static void *test_heap_malloc(size_t size){++heap_attempts;const char *fail=getenv("FY_TEST_HEAP_FAIL_AT");if(fail&&strtoul(fail,NULL,10)==heap_attempts)return NULL;void *raw=malloc(size);if(raw)++heap_live;return raw;}
+static void test_heap_free(void *raw){if(raw){if(!heap_live)abort();--heap_live;}free(raw);}
+#define FY_STD_SYSTEM_HEAP_MALLOC_V0(size) test_heap_malloc(size)
+#define FY_STD_SYSTEM_HEAP_FREE_V0(raw) test_heap_free(raw)
+#define FY_STD_SYSTEM_HEAP_MAX_ALIGNMENT_V0 ((size_t)16)
+#define fy_std_string_drop_storage_v0 fy_test_actual_string_drop_storage_v0
+#define fy_std_cstring_drop_storage_v0 fy_test_actual_cstring_drop_storage_v0
+#define fy_std_buffer_drop_v0 fy_test_actual_buffer_drop_v0
+@@COMPONENTS@@
+#undef fy_std_string_drop_storage_v0
+#undef fy_std_cstring_drop_storage_v0
+#undef fy_std_buffer_drop_v0
+static unsigned string_dropped,cstring_dropped,buffer_dropped,text_drop_errors;
+struct fy_std_owned_text_result_v0 fy_std_string_drop_storage_v0(void *owner){struct fy_std_owned_text_result_v0 result=fy_test_actual_string_drop_storage_v0(owner);++string_dropped;if(result.status||result.allocation_status)++text_drop_errors;return result;}
+struct fy_std_owned_text_result_v0 fy_std_cstring_drop_storage_v0(void *owner){struct fy_std_owned_text_result_v0 result=fy_test_actual_cstring_drop_storage_v0(owner);++cstring_dropped;if(result.status||result.allocation_status)++text_drop_errors;return result;}
+uint32_t fy_std_buffer_drop_v0(struct fy_std_buffer_v0 *owner){uint32_t status=fy_test_actual_buffer_drop_v0(owner);++buffer_dropped;if(status)++text_drop_errors;return status;}
+int32_t test_cstring_probe(uint8_t const *data,size_t length){if(!data)return 0;return length==0?data[0]==0:length==3&&data[0]==206&&data[1]==187&&data[2]==90&&data[3]==0;}
+_Static_assert(sizeof(struct fy_std_string_v0)==32&&_Alignof(struct fy_std_string_v0)==8,"runtime String storage");
+_Static_assert(sizeof(struct fy_std_cstring_v0)==32&&_Alignof(struct fy_std_cstring_v0)==8,"runtime CString storage");
+extern int32_t fy_candidate_entry(void);
+int main(void){int32_t result=fy_candidate_entry();return result?result:(string_dropped==0&&cstring_dropped==1&&buffer_dropped==0&&!text_drop_errors&&heap_live==0&&heap_attempts==1?0:90);}

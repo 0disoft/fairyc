@@ -1,0 +1,16 @@
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdio.h>
+void observe_cleanup(int32_t n){printf("%d,",(int)n);}
+int produce_c_int(int32_t n){return (int)n;}
+int consume_c_int(int n){printf("%d,",n);return n;}
+const int32_t *provide_i32(void){static const int32_t n=42;return &n;}
+int32_t read_i32(const int32_t *n){return *n;}
+void write_i32(int32_t *n,int32_t value){*n=value;}
+void write_opaque_i32(void *n,int32_t value){*(int32_t *)n=value;}
+void write_u8(uint8_t *n,uint8_t value){*n=value;}
+int32_t read_u8(const uint8_t *n){return *n;}
+void fill_void_slot(void **out){static int32_t n=42;*out=&n;}
+int32_t check_literals(const uint8_t *t,uintptr_t tl,const uint8_t *b,uintptr_t bl,const uint8_t *c,const uint8_t *et,const uint8_t *eb,const uint8_t *ec){static const uint8_t text[]={65,0,206,187,10,34,92},bytes[]={0,255,57},cstr[]={65,255,57,0};if(!t||!b||!c||!et||!eb||!ec||tl!=7||bl!=3||ec[0]!=0)return 0;for(uintptr_t i=0;i<tl;i++)if(t[i]!=text[i])return 0;for(uintptr_t i=0;i<bl;i++)if(b[i]!=bytes[i])return 0;for(uintptr_t i=0;i<4;i++)if(c[i]!=cstr[i])return 0;return 42;}
+_Noreturn void fy_runtime_trap(uint32_t category){exit(100+(int)category);}
+_Noreturn void fy_runtime_trap_at_v0(uint32_t category,const char *source,uint32_t length,uint64_t start,uint64_t end){(void)source;(void)length;(void)start;(void)end;fy_runtime_trap(category);}

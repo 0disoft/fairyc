@@ -41,10 +41,15 @@ func launch(scratch string, t int, args []string) result {
 	return process(".", scratch, t, args)
 }
 func process(dir, scratch string, t int, args []string) result {
+	return processEnv(dir, scratch, t, args, nil, nil)
+}
+func processEnv(dir, scratch string, t int, args []string, env []string, input []byte) result {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(t)*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, args[0], args[1:]...)
 	c.Dir = dir
+	c.Env = env
+	c.Stdin = bytes.NewReader(input)
 	if scratch != "" {
 		c.Env = append(os.Environ(), "TEMP="+scratch, "TMP="+scratch)
 	}
