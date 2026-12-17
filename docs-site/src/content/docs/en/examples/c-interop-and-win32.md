@@ -97,7 +97,7 @@ In the `2026-11-13` Windows x64 locked release build (`fairyc-go.exe build --loc
 
 ## 5. End-to-End Win32 App Workflow (`new --template win32` to `package`)
 
-With a current Stage 0 source build (`main`), you can scaffold a Win32 desktop project, customize its icon and version metadata, build a release executable, and package an unsigned portable ZIP. (Building and packaging desktop resources require Windows x64, MSVC + Windows SDK, and **Python 3.11+** on `PATH`.)
+With a current Stage 0 source build (`main`), you can scaffold a Win32 desktop project, customize its icon and version metadata, build a release executable, and package an unsigned portable ZIP. (Building and packaging desktop resources require Windows x64, MSVC + Windows SDK.)
 
 1. **Create the Win32 project**: Generates `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc`, and starter source/tests.
 

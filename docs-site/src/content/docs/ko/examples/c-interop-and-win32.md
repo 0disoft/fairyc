@@ -99,7 +99,7 @@ fairyc build --release
 
 ## 5. Win32 앱 생성부터 ZIP 패키징까지 (`new --template win32` → `package`)
 
-최신 소스 빌드(`main`)에서는 `--template win32`로 데스크톱 앱 프로젝트를 생성하고 `fairyc package`로 배포용 무서명 로컬 ZIP까지 한 번에 만들 수 있습니다. (`build`와 `package` 단계에는 Windows x64, MSVC + Windows SDK, 그리고 <strong>Python 3.11+</strong>이 `PATH`에 필요합니다.)
+최신 소스 빌드(`main`)에서는 `--template win32`로 데스크톱 앱 프로젝트를 생성하고 `fairyc package`로 배포용 무서명 로컬 ZIP까지 한 번에 만들 수 있습니다. (`build`와 `package` 단계에는 Windows x64와 MSVC 및 Windows SDK가 필요합니다.)
 
 1. **프로젝트 생성**: `--template win32`로 기본 C 브리지, `fairy.windows.json`, `app.toml`, 기본 아이콘(`native/app.ico`), 리소스 스크립트(`native/app.rc`)가 포함된 스켈레톤을 만듭니다.
 

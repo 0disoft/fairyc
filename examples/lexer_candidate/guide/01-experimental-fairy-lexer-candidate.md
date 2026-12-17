@@ -13,7 +13,7 @@ for the source-list rules, execution evidence and remaining SDK/package limits.
 The scanner can also be tested after the Fairy candidate emits its C transport:
 
 ```sh
-python examples/lexer_candidate/verify_scanner_corpus.py --images /path/to/candidate-dev /path/to/candidate-release --receipt /path/to/corpus-receipt.json
+go run ./examples/lexer_candidate/sdkcheck scanner_corpus --images /path/to/candidate-dev /path/to/candidate-release --receipt /path/to/corpus-receipt.json
 ```
 
 Run from the repository root on Windows AMD64 with MSVC, Bun and Go. The observer
@@ -125,12 +125,12 @@ front end over the existing candidate. The default diagnostic budget and the
 `E0010` exhaustion contract described above are unchanged.
 
 Portable verification uses a test-only Go reference fixture producer plus
-`examples/lexer_candidate/verify.py` (Python standard library); both commands run from
+`go run ./tools/candidatecheck file-cli`; both commands run from
 the repository root:
 
 ```sh
 go run ./tools/dev/fairyc-lexer-file-oracle .cache/lexer-file-cli/reference.json
-python examples/lexer_candidate/verify.py --compiler /absolute/path/to/fairyc --reference .cache/lexer-file-cli/reference.json --receipt /path/to/evidence/receipt.json
+go run ./tools/candidatecheck file-cli --compiler /absolute/path/to/fairyc --reference .cache/lexer-file-cli/reference.json --receipt /path/to/evidence/receipt.json
 ```
 
 The `go run` form is the portable default; an optional workspace wrapper is:
@@ -202,7 +202,7 @@ repository root and needs both references:
 ```sh
 go run ./tools/dev/fairyc-lexer-file-oracle .cache/declarations-file-cli/tokens-reference.json
 go run ./tools/dev/fairyc-lexer-file-oracle --declarations .cache/declarations-file-cli/declarations-reference.json
-python examples/lexer_candidate/verify.py --compiler /absolute/path/to/fairyc --reference .cache/declarations-file-cli/tokens-reference.json --declarations-reference .cache/declarations-file-cli/declarations-reference.json --receipt /path/to/evidence/receipt.json
+go run ./tools/candidatecheck file-cli --compiler /absolute/path/to/fairyc --reference .cache/declarations-file-cli/tokens-reference.json --declarations-reference .cache/declarations-file-cli/declarations-reference.json --receipt /path/to/evidence/receipt.json
 ```
 
 The Windows development and release profiles pass 156 CLI executions (78 per profile),
@@ -265,7 +265,7 @@ harness against the desired native compiler:
 go run ./tools/dev/fairyc-lexer-file-oracle .cache/names-file-cli/tokens-reference.json
 go run ./tools/dev/fairyc-lexer-file-oracle --declarations .cache/names-file-cli/declarations-reference.json
 go run ./tools/dev/fairyc-lexer-file-oracle --names .cache/names-file-cli/reference.json
-python examples/lexer_candidate/verify.py --compiler /absolute/path/to/fairyc --reference .cache/names-file-cli/tokens-reference.json --declarations-reference .cache/names-file-cli/declarations-reference.json --names-reference .cache/names-file-cli/reference.json --receipt /path/to/evidence/receipt.json
+go run ./tools/candidatecheck file-cli --compiler /absolute/path/to/fairyc --reference .cache/names-file-cli/tokens-reference.json --declarations-reference .cache/names-file-cli/declarations-reference.json --names-reference .cache/names-file-cli/reference.json --receipt /path/to/evidence/receipt.json
 ```
 
 Windows dev/release pass 276 CLI executions (138/profile). Each profile includes
@@ -368,7 +368,7 @@ go run ./tools/dev/fairyc-lexer-file-oracle .cache/types-file-cli/tokens-referen
 go run ./tools/dev/fairyc-lexer-file-oracle --declarations .cache/types-file-cli/declarations-reference.json
 go run ./tools/dev/fairyc-lexer-file-oracle --names .cache/types-file-cli/names-reference.json
 go run ./tools/dev/fairyc-lexer-file-oracle --types .cache/types-file-cli/reference.json
-python examples/lexer_candidate/verify.py --compiler /absolute/path/to/fairyc --reference .cache/types-file-cli/tokens-reference.json --declarations-reference .cache/types-file-cli/declarations-reference.json --names-reference .cache/types-file-cli/names-reference.json --types-reference .cache/types-file-cli/reference.json --receipt /path/to/evidence/receipt.json
+go run ./tools/candidatecheck file-cli --compiler /absolute/path/to/fairyc --reference .cache/types-file-cli/tokens-reference.json --declarations-reference .cache/types-file-cli/declarations-reference.json --names-reference .cache/types-file-cli/names-reference.json --types-reference .cache/types-file-cli/reference.json --receipt /path/to/evidence/receipt.json
 ```
 
 The type fixtures compare pass/fail and the selected error span against Go
@@ -484,10 +484,10 @@ Generate Go semantic reference observations and verify both native profiles:
 
 ```text
 go run ./tools/dev/fairyc-lexer-file-oracle --modules .cache/modules-file-cli/reference.json
-python examples/lexer_candidate/verify.py --compiler /absolute/path/to/fairyc --reference .cache/modules-file-cli/tokens-reference.json --declarations-reference .cache/modules-file-cli/declarations-reference.json --names-reference .cache/modules-file-cli/names-reference.json --types-reference .cache/modules-file-cli/types-reference.json --modules-reference .cache/modules-file-cli/reference.json --receipt /path/to/evidence/receipt.json
+go run ./tools/candidatecheck file-cli --compiler /absolute/path/to/fairyc --reference .cache/modules-file-cli/tokens-reference.json --declarations-reference .cache/modules-file-cli/declarations-reference.json --names-reference .cache/modules-file-cli/names-reference.json --types-reference .cache/modules-file-cli/types-reference.json --modules-reference .cache/modules-file-cli/reference.json --receipt /path/to/evidence/receipt.json
 ```
 
-The portable Python harness prepares files only; registry/resolution/typing run in
+The portable Go harness prepares files only; registry/resolution/typing run in
 the Fairy executable. Semantic rejection categories are compared to Go diagnostics,
 and candidate byte ranges are checked against the selected source. Candidate
 messages are private, not the stable Go diagnostic schema. Manifest/IO/syntax

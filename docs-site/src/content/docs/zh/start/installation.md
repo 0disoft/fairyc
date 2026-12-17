@@ -16,7 +16,7 @@ description: 从源码构建 Stage 0 fairyc 编译器，并确认你的 C 工具
 
 `fairyc check` 与解释器模式的 `fairyc test` 不调用 C 编译器，但生成原生可执行文件的 `fairyc build`、`fairyc run` 与 `fairyc test --native` 需要宿主平台 C 工具链：
 
-- <strong>Windows</strong>：安装带有 <strong>MSVC x64 C/C++ 编译器</strong> 和 <strong>Windows SDK</strong> 的 Visual Studio / Build Tools。（若使用 Win32 桌面资源与 `fairyc package`，还需在 `PATH` 中安装 <strong>Python 3.11+</strong>。）
+- <strong>Windows</strong>：安装带有 <strong>MSVC x64 C/C++ 编译器</strong> 和 <strong>Windows SDK</strong> 的 Visual Studio / Build Tools。
 - <strong>Linux</strong>：确保 `PATH` 中有可用的 `gcc` 或 `clang`。
 
 ## 方式 A：使用 Windows 预览版 ZIP（`v0.1.0-preview.1`）

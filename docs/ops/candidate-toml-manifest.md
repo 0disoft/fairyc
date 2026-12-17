@@ -227,7 +227,7 @@ assertions now require that observed result. Inline maps remain extensible under
 the pinned decoder rather than being sealed by the candidate parser.
 
 The separate 111-transition corpus also matches Go acceptance (49 accepted,
-62 rejected). `tools/verify-candidate-toml-contexts.py` regenerates its binary
+62 rejected). `go run ./tools/tomlcheck --kind contexts` regenerates its binary
 oracle and checks one authored native test and both candidate C profiles. This
 corpus proves acceptance, not all generic decoded values. The manifest corpus's
 104 acceptance/reason/full-value comparisons still pass. Source check passes

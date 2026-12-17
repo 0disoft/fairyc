@@ -250,7 +250,7 @@ physical monitor transition or a display-setting change. It round-trips
 rectangles, selected font heights, Fairy's event count, preserved text/click
 state and rejected malformed requests. Result JSON uses
 `verification:"injected-win32-dpi"`, includes the read-only monitor inventory
-from `dpi_inventory.py`, and reports `physicalMonitorTransitionTested:false`.
+from `check/layout_windows_amd64.go`, and reports `physicalMonitorTransitionTested:false`.
 It does not modify system display scaling.
 
 Interactive JSON supports
@@ -359,7 +359,7 @@ for the other action. If Fairy declines, the reply instead has `closed:false`
 and the same session remains usable.
 
 Desktop actions take foreground focus and briefly move the mouse. The optional
-`desktop_input.py` helper locates only the spawned process's visible Fairy
+`check/input_windows_amd64.go` helper locates only the spawned process's visible Fairy
 window and retries activation for up to two seconds, temporarily attaching
 input queues when needed. Access denied on an unrelated foreground queue is
 recorded without preventing activation through the owned GUI thread; every

@@ -77,7 +77,7 @@ alignment-changing resize failure preservation, recovery, empty with no platform
 zero-live cleanup. Prepared publication exercises exact-read early EOF, remove, and replace
 semantics. These close focused Linux evidence gaps only, not complete runtime or standard-library
 coverage. The existing Linux `go test -json` stream is checked by
-`.github/scripts/linux_phase2_evidence.py`, so no tests are duplicated.
+`go run ./.github/scripts/evidence linux`, so no tests are duplicated.
 
 The v3 validator required `fairyc.phase2-linux-evidence/v3`, with 28 compiler/profile cases.
 Its seventh root, [TestLinuxTrapReceiptProgressNative](../../internal/cruntime/trap_receipt_progress_test.go),

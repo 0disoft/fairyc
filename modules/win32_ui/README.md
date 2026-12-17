@@ -31,7 +31,7 @@ This is a vendored source bundle, not a public GUI SDK or template updater.
 `go run ./tools/win32sync --module ui` refreshes Hash copies; `--check` detects drift.
 The standalone generator copies `src/`, `native/` and `tests/` into new apps.
 `fairyc new --template win32` uses an embedded snapshot of those same files.
-After editing this bundle, run `python -B tools/bundle_win32_starter.py` from
+After editing this bundle, run `go generate ./internal/projectscaffold` from
 the repository root to refresh the embedded ZIP and its input checksums.
 
 `go run ./tools/verifydesktop --ui` compiles production common C with MSVC /W4 /WX and

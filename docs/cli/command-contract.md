@@ -357,9 +357,9 @@ the project. No absolute parent path or raw operating-system error is part of st
 `--template win32` applies the same identity/containment/no-overwrite/rollback,
 output and exit-code rules. Its embedded snapshot adds a hash-free native
 input/button/result app, pure navigation test, IME guard, Windows build config,
-prepared title/icon/version resources, `app.toml`, `fairy.desktop.json`, standalone Python resource/
-packaging/CLI-verification helpers, ignore rules and license. Generation does
-not invoke Python, inspect MSVC/SDK, fetch files or create a GUI. A repository
+prepared title/icon/version resources, `app.toml`, `fairy.desktop.json`, an optional
+Go CLI verifier, ignore rules and license. Generation does not invoke external
+tools, inspect MSVC/SDK, fetch files or create a GUI. A repository
 checkout is unnecessary. Its initial product/EXE/ZIP names use the validated
 package name, assembly identity uses the UID, and company is blank. Name is
 bounded to 127 ASCII bytes and UID to 255 for resource compatibility. Edit
@@ -389,23 +389,12 @@ A configured desktop `fairyc build` prepares resources from app/manifest setting
 before native compilation. [ADR 0563](../adr/0563-built-in-win32-packaging.md)
 defines the optional root `fairy.desktop.json` marker. The object
 `{"schema":"fairyc.desktop-tools/v1"}` selects built-in tools for build and package.
-Markerless projects use the contained `prepare_resources.py` and
-`package_release.py` with Python 3.11+. Both workflows require x64 MSVC/SDK.
-Console and unconfigured Win32 builds retain their existing path. Project-owned
-helpers are executable build code. Generated helpers run resource and CLI checks.
+Markerless projects also use the built-in resource and ZIP tools. Both workflows
+require x64 MSVC/SDK. Console and unconfigured Win32 builds retain their existing
+path. The compiler no longer executes project scripts for resource preparation
+or packaging. Move custom build steps into an explicit external workflow.
 
-Each helper retains a three-minute execution deadline and a 65,536-byte cap
-per output stream (the exact cap is accepted; one extra byte fails). Output-pipe
-draining has a separate two-second bound after helper exit or cancellation, so
-a descendant retaining a pipe cannot keep build/package waiting indefinitely.
-Cancellation uses the existing host process-tree handling; incomplete output,
-pipe-drain failure and cancellation never produce a successful helper result.
-The internal Go `RunHelperWithOptions` entry accepts optional caller context and
-process runner, defaulting to `context.Background` and `exec.Cmd.Run`; the
-existing `RunHelper` signature is unchanged. Errors preserve process, context
-and cancellation causes for `errors.Is`, without including captured output.
-The pipe bound does not sandbox or guarantee termination of detached descendants
-that outlive an already-exited helper.
+The optional Go verifier uses the bounded runner in `tools/desktopcheck`.
 
 Package always builds release and refreshes or verifies the lock according to
 `--locked`. The built-in packager verifies the release PE and its resources
@@ -413,7 +402,7 @@ without starting the app. It builds a ZIP containing the EXE, rendered guide,
 license and member SHA-256 list. It reads back each compressed member to check
 its size, CRC and contents before writing the ZIP and a SHA-256 sidecar to
 `dist/`. ZIP payload is bounded to 32 MiB and the archive to 33 MiB. The
-bundled starter CLI verifier is an optional separate Python command.
+bundled starter CLI verifier is an optional separate Go command.
 
 The markerless path calls the existing helper with the built EXE and root/dist
 and verifies the retained archive's SHA-256, size and containment from the helper

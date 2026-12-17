@@ -16,7 +16,7 @@ Todavía no existe un instalador independiente (`.msi`) ni paquetes precompilado
 
 `fairyc check` y `fairyc test` en modo intérprete no invocan un compilador de C, pero `fairyc build`, `fairyc run` y `fairyc test --native` sí requieren una cadena de herramientas C nativa:
 
-- **Windows**: Visual Studio / Build Tools con el **compilador C/C++ MSVC x64** y el **Windows SDK**. (Para recursos Win32 y `fairyc package` también se requiere **Python 3.11+** en `PATH`.)
+- **Windows**: Visual Studio / Build Tools con el **compilador C/C++ MSVC x64** y el **Windows SDK**.
 - **Linux**: `gcc` o `clang` disponible en `PATH`.
 
 ## Opción A: Usar el ZIP de vista previa en Windows (`v0.1.0-preview.1`)

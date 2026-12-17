@@ -377,7 +377,7 @@ Receipt: `docs/ops/evidence/candidate-region-c-place-20261010.json`. This supers
 
 ## Candidate root-only SDK ordinary bodies (2026-10-10)
 
-Receipt: `docs/ops/evidence/candidate-root-sdk-bodies-20261010.json`, written by `record-imports.py` with 14 current source identity hashes, 11 final native outcomes plus 2 reused regressions and 18 generated-C executions. This implementation supersedes earlier root-only SDK-body deferrals within the stated scope; historical results remain unchanged.
+Receipt: `docs/ops/evidence/candidate-root-sdk-bodies-20261010.json`, originally written by the retired imports recorder with 14 source identity hashes at that revision, 11 final native outcomes plus 2 reused regressions and 18 generated-C executions. This implementation supersedes earlier root-only SDK-body deferrals within the stated scope; historical results remain unchanged.
 
 - Collector: `module_unit_generics.extend_imports` gathers exact outside-range ordinary declarations from bound call targets and closure seeds into owned concrete bodies with zero type arguments. It preserves signatures, effects, unsafe flags, parameters and source IDs, forwards generic dependencies and deduplicates instances. The retained table is bounded at 256 ordinary plus generic bodies; generic specializations remain limited to 64 total and 16 per declaration with the unchanged 1M-work budget; failures roll back the appended graph.
 - Closure and origins: existing call closure adds transitive ordinary/private/foreign targets; C targets require a non-template ordinary callable. Origin input lookup includes the owned ordinary lane without retyping the entire provider.

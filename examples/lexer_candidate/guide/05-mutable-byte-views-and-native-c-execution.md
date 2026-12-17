@@ -25,7 +25,7 @@ buffer. Public grammar, SDK and runtime contracts are unchanged.
 
 `samples/mutable-view-c-demo.fy` updates a returned payload slice, resumes the
 parent and verifies the original array. Emit it with `build/lexer-candidate.exe
---c-file samples/mutable-view-c-demo.fy`. `verify_c.py --mutable` compares both
+--c-file samples/mutable-view-c-demo.fy`. `go run ./tools/candidatecheck c-files --lane mutable` compares both
 candidate profiles with independent Go MIR interpreter outcomes and executes the
 C in MSVC low/optimized profiles. The mutable lane covers 20 Go-oracle programs,
 102 C CLI checks and 46 native executions; the sample adds two native runs.
@@ -92,7 +92,7 @@ types, checked-index provenance and definite initialization for each layer.
 values and field-read shapes; failed rendering preserves the existing buffer.
 
 Emit `samples/aggregate-array-c-demo.fy` using `--c-file`. The
-`verify_c.py --aggregate-arrays` lane uses explicit fixed expectations and
+`go run ./tools/candidatecheck c-files --lane aggregate-arrays` lane uses explicit fixed expectations and
 source assertions from `--aggregate-array-cases` in the test utility: 21
 programs, 106 CLI checks and 48 native runs; the sample adds two native runs.
 These are
@@ -134,7 +134,7 @@ once; written arm order and arm-local scopes survive HIR lowering. Positional
 `.Member` arguments are distinguished from unsupported labeled call arguments.
 
 `tests/hir_enums.fy` checks owned layouts and retained arm order after the input
-arenas are released. `verify_enums.py --phase hir` checks accepted values and
+arenas are released. `go run ./tools/candidatecheck enums --phase hir` checks accepted values and
 rejected empty enums and unsupported payload field types, duplicate members/cases, missing/unknown cases,
 integer coercion, distinct declarations, equality, aggregate enum storage,
 immutable assignments and borrowed-view joins. Types, HIR, MIR and C execution
@@ -158,7 +158,7 @@ and direct enum defer arguments are rejected explicitly.
 
 `tests/mir_enums.fy` checks retained tags/branches and rejects forged tags,
 wrong declarations/operands, non-bool tests and uninitialized values. Failed MIR
-or C rendering preserves existing output bytes. `verify_enums.py --phase full`
+or C rendering preserves existing output bytes. `go run ./tools/candidatecheck enums --phase full`
 checks all four CLI modes in both candidate profiles and runs emitted C in both
 native profiles. Fixed expectations are independently compared with Go MIR
 interpreter results produced by the test-only `--enum-mir` oracle. This work also
@@ -228,7 +228,7 @@ structurally valid MIR extraction whose active member differs at runtime.
 Use `--mir-file` or `--c-file` on `samples/enum-payload-demo.fy`. As with the
 existing C entry contract, native main returns i32; i64 payload computations
 remain available inside functions. The sample asserts its i64 result then
-returns 0. Run `verify_enum_payloads.py --images <dev-image> <release-image>
+returns 0. Run `go run ./tools/candidatecheck enum-payloads --images <dev-image> --images <release-image>
 --phase full --native-runner <native-runner> --receipt <path>` for deterministic
 HIR/MIR/C, malformed inputs, fixed expected native results, and a test-only
 corrupted C active-tag case. The latter must trap 7 in both native profiles and
@@ -254,7 +254,7 @@ The owned payload HIR/MIR wire formats remain `fairyc.enum-payload-hir/v1` and
 `fairyc.enum-payload-mir/v1`. MIR operations 21/22/23 preserve construction,
 tag tests and typed captures. Synthetic layouts are bounded by the same field
 and shape arenas and validated before publication. See `samples/option-demo.fy`,
-`tests/hir_options.fy` and `verify_options.py --phase mir`.
+`tests/hir_options.fy` and `go run ./examples/lexer_candidate/resultcheck option-mir`.
 
 Evidence: `docs/ops/evidence/candidate-option-mir-20261007.json`. Native Option
 acceptance is recorded below; structured/resource payloads and Result
@@ -276,7 +276,7 @@ returns. `.none` sets its tag without evaluating or extracting a payload; each
 `.some` capture checks the active tag before a union read. Generated C is
 identified as `fairyc.candidate-option-c/v1`.
 
-`verify_options.py --phase native --images <dev> <release> --native-runner <runner>
+`go run ./examples/lexer_candidate/resultcheck options --images <dev> <release> --native-runner <runner>
 --receipt <path>` compares type/HIR/MIR/C output bytes from both candidate images,
 fixed native return values in both C profiles, source preservation and artifact
 hashes. It also deliberately corrupts a generated tag and branch decision,
@@ -297,7 +297,7 @@ separate Result arm exception. No general never type is introduced.
 
 `tests/mir_option_flow.fy` checks that early payload returns publish no orphan
 construction/call edges and that literal-assert arms lower without value joins.
-`verify_options.py` adds normal control-flow outcomes plus overflow, division,
+`go run ./examples/lexer_candidate/resultcheck options` adds normal control-flow outcomes plus overflow, division,
 payload assertion and assertion-arm traps. Both candidate profiles must emit
 identical HIR/MIR/C; emitted code executes in both native C profiles. Evidence:
 `docs/ops/evidence/candidate-option-flow-20261007.json`. Linux execution remains
@@ -312,7 +312,7 @@ share an ID, and Option, user enums and structs remain distinct. Parameters,
 locals, assignments, calls and returns preserve these types and reject a
 different success/error component without implicit conversion.
 
-`verify_results.py --phase types --images <dev> <release> --receipt <path>`
+`go run ./examples/lexer_candidate/resultcheck types --images <dev> <release> --receipt <path>`
 checks all pairs plus changes to either component, malformed arity, invalid
 payload types and existing closed storage boundaries. `tests/result_types.fy`
 also checks the canonical mapping, retained symbol types and field rejection.
@@ -336,7 +336,7 @@ Following the Go reference, no-tail arms ending in direct return or literal
 the switch has void type. This does not change the narrower Option arm rules.
 Builtin pattern/capture facts now live in `tagged_check.fy` rather than adding
 another independent switch implementation to the general type checker.
-`verify_results.py --phase patterns` covers every scalar pair, both construction
+`go run ./examples/lexer_candidate/resultcheck patterns` covers every scalar pair, both construction
 alternatives and malformed/terminal-arm controls. `tests/result_patterns.fy`
 checks retained capture types and field targets. Evidence:
 `docs/ops/evidence/candidate-result-patterns-20261007.json`.
@@ -355,8 +355,7 @@ publication.
 
 `tests/hir_results.fy` reads the retained graph after input-owner destruction,
 checks both payloads/captures and determinism, and rejects seven forged builtin
-layouts plus mismatched Result/enum type categories. `verify_results.py --phase
-hir` compares typed acceptance and HIR bytes in both candidate profiles.
+layouts plus mismatched Result/enum type categories. `go run ./examples/lexer_candidate/resultcheck hir` compares typed acceptance and HIR bytes in both candidate profiles.
 Evidence: `docs/ops/evidence/candidate-result-hir-20261007.json`.
 Version 0.36.0 retained HIR only; the following unit adds MIR/native acceptance.
 Propagation and must-use Flow remain later units.
@@ -382,7 +381,7 @@ their separate C types. This is internal C11 transport, not a public tagged ABI.
 `tests/mir_results.fy` rejects 18 executable MIR mutations for each alternative,
 covering instance/tag/payload/type and initialization errors, and verifies that
 failed MIR/C output preserves the existing buffer. Both development and release
-native API tests pass. `verify_result_execution.py` observes both candidate
+native API tests pass. `go run ./examples/lexer_candidate/resultcheck result` observes both candidate
 profiles in all four CLI modes, then executes the generated C in low/optimized
 MSVC profiles. Its 657 CLI observations and 116 native executions cover all 36
 pairs in both alternatives, copy/call/return, written arm order, frozen subjects,
@@ -417,7 +416,7 @@ enclosing return and point to the single question-mark byte. The retained
 expected/actual fields record the exact error components; integer widening does
 not make them compatible. `tests/result_propagation_types.fy` verifies these
 facts and spans through native API tests in both candidate profiles.
-`verify_results.py --phase propagation-types` covers 43 accepted and 52 rejected
+`go run ./examples/lexer_candidate/resultcheck propagation-types` covers 43 accepted and 52 rejected
 inputs in both profiles (190 CLI observations), including all ordered scalar
 pairs, error mismatches, calls, repeated `?`, and header positions. Three actual
 Go-bootstrap reference checks independently confirm a compatible differing
@@ -451,8 +450,7 @@ Registration metadata remains intact for sibling branches. Ordinary traps retain
 the existing trap behavior, including traps during a deferred call.
 
 `tests/mir_propagation.fy` checks retained HIR, eight forged-node/owner/type
-rejections, verified MIR and C rendering. `verify_result_execution.py
---propagation` checks all 36 ordered scalar pairs, both alternatives, differing
+rejections, verified MIR and C rendering. `go run ./examples/lexer_candidate/resultcheck propagation` checks all 36 ordered scalar pairs, both alternatives, differing
 success types, once-only evaluation, frozen earlier arguments, skipped later
 arguments, conditions, loops, early operand returns and short circuiting.
 Generated native executions also check nested/sibling `defer` order and failed

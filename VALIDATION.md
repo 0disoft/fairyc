@@ -280,9 +280,9 @@ also builds the replayed consumer after switching its SDK pin.
 For Brownie C, use an isolated committed snapshot and the locally built Go
 Fairy C compiler. Run `check --locked` and `build --locked` with the original
 lock. Then run `experimental sdk-pin 1.0.0`, `check --locked` and
-`build --locked` in the snapshot. Use Brownie C's `tools/check-cli-contract.py`
-on Windows and `tools/verify-linux-cli.py --configured-isolation` on Linux
-with the resulting executable. The source digest in the SDK pin must match
+`build --locked` in the snapshot. Run Brownie C’s platform-specific CLI contract
+checks with the resulting executable in its own isolated environment.
+The source digest in the SDK pin must match
 the baseline. Pin back to `0.9.0` and compare the complete original lock bytes.
 
 ### Ubuntu 24.04 native toolchain baseline

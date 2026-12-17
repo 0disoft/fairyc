@@ -16,7 +16,7 @@ There is no standalone installer wizard (`.msi`) or prebuilt Linux archive yet. 
 
 `fairyc check` and interpreter-mode `fairyc test` run without a C compiler, whereas native `fairyc build`, `fairyc run`, and `fairyc test --native` require a platform C toolchain:
 
-- **Windows**: Visual Studio / Build Tools with the **MSVC x64 C/C++ compiler** and **Windows SDK**. (Win32 desktop resources and `fairyc package` also require **Python 3.11+** on `PATH`.)
+- **Windows**: Visual Studio / Build Tools with the **MSVC x64 C/C++ compiler** and **Windows SDK**.
 - **Linux**: `gcc` or `clang` available on `PATH`.
 
 ## Option A: Windows Preview ZIP (`v0.1.0-preview.1`)

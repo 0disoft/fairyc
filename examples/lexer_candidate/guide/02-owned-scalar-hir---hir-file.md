@@ -39,11 +39,11 @@ From the repository root, regenerate the independent Go HIR oracle with:
 go run ./tools/dev/fairyc-lexer-file-oracle --hir .cache/hir-file-cli/reference.json
 ```
 
-Pass that file as `--hir-reference` to `verify.py`, together with the earlier
-token/declaration/name/type/module references. `verify_hir.py` reconstructs nested
+Pass that file as `--hir-reference` to `go run ./tools/candidatecheck file-cli`, together with the earlier
+token/declaration/name/type/module references. `tools/candidatecheck/hir.go` reconstructs nested
 semantic trees from the native TSV and compares them with Go HIR; it also rejects
 cycles and unreachable retained nodes. `tests/hir.fy` exercises the owned API
-directly. The Go oracle and Python comparator are test utilities; the candidate
+directly. The Go oracle and Go comparator are test utilities; the candidate
 runtime uses Fairy C and public SDK only.
 
 `samples/hir-demo.fy` demonstrates a contextual i64 literal, ordered call
@@ -155,8 +155,8 @@ From the repository root, regenerate the independent Go MIR oracle with:
 go run ./tools/dev/fairyc-lexer-file-oracle --mir .cache/mir-file-cli/reference.json
 ```
 
-Pass that file as `--mir-reference` to `verify.py`, together with the earlier
-token/declaration/name/type/module/HIR references. `verify_mir.py` is a test-only
+Pass that file as `--mir-reference` to `go run ./tools/candidatecheck file-cli`, together with the earlier
+token/declaration/name/type/module/HIR references. `tools/candidatecheck/mir.go` is a test-only
 reader and scalar executor: it reconstructs the tables from the native TSV, checks
 the block and edge graph, and executes admitted programs to compare the observed
 return value, trap category and fixture-only deferred-call trace with the verified

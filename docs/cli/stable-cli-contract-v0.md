@@ -187,6 +187,6 @@ Adding or removing experimental commands does not by itself revise this stable c
 Stable Windows desktop `package [--locked] [--json]` and automatic configured
 resource preparation during build are owned by ADR 0554. Packaging emits only
 relative-path `fairyc.package-report/v1` when --json is selected. It requires
-Windows amd64 with MSVC/SDK. Projects with the built-in desktop tooling marker
-need no Python. Markerless projects retain the Python 3.11+ helper workflow.
+Windows amd64 with MSVC/SDK. Resource preparation and packaging use the
+built-in tools with or without the desktop tooling marker.
 The command performs no signing or remote publication.

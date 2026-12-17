@@ -15,7 +15,7 @@ matching the existing plain-struct-only store contract. Declaration/cleanup
 attributes remain outside this milestone.
 
 `tests/resource_cleanup.fy` executes four native compiler API tests and
-`verify_resource_cleanup.py` observes 17 source fixtures with UTF-8 output
+`go run ./examples/lexer_candidate/resourcecheck cleanup` observes 17 source fixtures with UTF-8 output
 readers. At unit 21 nonempty cleanup failed closed in owned HIR/MIR/C. Unit 22
 adds the owned glue and normal-exit execution described at the top of this file.
 Evidence is `docs/ops/evidence/candidate-resource-cleanup-20261007.json`.

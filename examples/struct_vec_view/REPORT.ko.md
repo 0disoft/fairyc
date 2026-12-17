@@ -8,7 +8,7 @@ copy.position.start = 10;
 copy.position.end += 1;
 ```
 
-`src/tokens.fy`의 `rebase` 함수는 복사된 토큰의 시작·끝 위치에서 기준점(origin) 오프셋을 차감하고, `analyze` 함수에서 해당 지역 위치값을 검증합니다. 렉서가 파싱하여 저장한 원본 토큰 데이터와 출력 결과는 안전하게 보존됩니다. 실제 핵심 연산 로직은 Fairy C로 작성되었으며, Python 스크립트는 공개 CLI 검증 용도로만 사용됩니다.
+`src/tokens.fy`의 `rebase` 함수는 복사된 토큰의 시작·끝 위치에서 기준점(origin) 오프셋을 차감하고, `analyze` 함수에서 해당 지역 위치값을 검증합니다. 렉서가 파싱하여 저장한 원본 토큰 데이터와 출력 결과는 안전하게 보존됩니다. 실제 핵심 연산 로직은 Fairy C로 작성되었으며, Go 도구는 공개 CLI 검증 용도로만 사용됩니다.
 
 이름이 명시된 가변 루트와 일반(plain) 중첩 구조체의 스칼라 리프(leaf) 필드에 한해 수정을 허용합니다. 공유 또는 불변 루트이거나, 활성 상태의 루트·필드 대여가 남아있는 경우에는 변경이 엄격히 제한됩니다. 배열 원소, 함수 호출 결과, 리소스 루트, 참조나 포인터를 경유하는 경로, 구조체 필드 전체 대입 및 가변 필드 대여는 이번 단계의 지원 범위에 포함되지 않습니다. 기존 직접 스칼라 필드/리소스 및 단일 usize 래퍼 대상 대입 규격은 그대로 유지됩니다.
 
@@ -29,7 +29,7 @@ MIR 단계에서는 루트 식별자와 조상 필드 목록, 리프 이름을 �
 ## 실행 방법
 
 ```sh
-python verify.py /absolute/path/to/fairyc
+go run ./verify /absolute/path/to/fairyc
 bun tools/run-go.ts test ./internal/cli -run '^TestNestedFieldStore(Native|Cache)$' -count=1
 ```
 

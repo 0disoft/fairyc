@@ -700,7 +700,7 @@ The complete prototype boundary is in `docs/runtime/runtime-stdlib-v0.md`.
 - ADR 0554 adds Windows amd64 desktop `fairyc package [--locked] [--json]`: a
   release build plus verified unsigned local ZIP. Configured desktop build
   prepares resources automatically. New starters select built-in tooling
-  (ADR 0563). Legacy markerless projects retain their Python 3.11+ helpers.
+  (ADR 0563). Markerless projects use the same built-in tools.
   The workflow adds no signing, remote publication or app runtime dependency.
 - Stable `fairyc check [--locked]` loads the current directory's strict manifest-owned local
   workspace, selects the compiler-bundled SDK only when imported, maintains canonical `fairy.lock`

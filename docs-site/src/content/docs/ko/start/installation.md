@@ -16,7 +16,7 @@ description: 소스에서 fairyc를 빌드하고 C 툴체인을 연결하는 방
 
 문법·빌림 검사(`fairyc check`)와 인터프리터 테스트(`fairyc test`)는 C 컴파일러 없이도 실행되지만, 실제 네이티브 바이너리를 만드는 `build`, `run`, `test --native`에는 운영체제 C 툴체인이 필요합니다.
 
-- **Windows**: Visual Studio 또는 Build Tools에서 **MSVC x64 C/C++ 컴파일러**와 **Windows SDK**를 설치해 주세요. (`new --template win32` 리소스 준비 및 `fairyc package`를 쓰려면 <strong>Python 3.11+</strong>도 필요합니다.)
+- **Windows**: Visual Studio 또는 Build Tools에서 **MSVC x64 C/C++ 컴파일러**와 **Windows SDK**를 설치해 주세요.
 - **Linux**: `PATH`에서 `gcc` 또는 `clang`을 실행할 수 있어야 합니다.
 
 ## 방법 A: Windows 프리뷰 ZIP으로 바로 실행하기 (`v0.1.0-preview.1`)

@@ -97,7 +97,7 @@ fairyc build --release
 
 ## 5. Win32 应用端到端工作流（从 `new --template win32` 到 `package`）
 
-使用最新源码构建（`main`）的编译器，你可以直接通过 `--template win32` 生成桌面应用骨架、配置图标与版本，并构建及打包为本地未签名便携 ZIP。（桌面资源准备与打包步骤需要 Windows x64、MSVC + Windows SDK，以及在 `PATH` 中安装 <strong>Python 3.11+</strong>。）
+使用最新源码构建（`main`）的编译器，你可以直接通过 `--template win32` 生成桌面应用骨架、配置图标与版本，并构建及打包为本地未签名便携 ZIP。（桌面资源准备与打包步骤需要 Windows x64、MSVC + Windows SDK。）
 
 1. <strong>创建 Win32 项目</strong>：自动生成 `fairy.toml`、`app.toml`、`fairy.windows.json`、`native/app.ico`、`native/app.rc` 以及初始源码和测试。
 

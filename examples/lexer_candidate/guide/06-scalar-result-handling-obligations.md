@@ -19,8 +19,7 @@ function without Result locals. The existing conservative literal-condition and
 ordinary-trap handling rules remain visible rather than being optimized away.
 
 `tests/result_handling.fy` covers exact diagnostic spans, branch/loop obligations,
-propagation exits and retained `.is_ok` HIR/MIR. `verify_result_execution.py
---must-use` checks both candidate images in all four semantic/HIR/MIR/C modes and
+propagation exits and retained `.is_ok` HIR/MIR. `go run ./examples/lexer_candidate/resultcheck must-use` checks both candidate images in all four semantic/HIR/MIR/C modes and
 compiles their actual generated C through the shared native driver. The 29 normal
 fixtures and 27 rejection fixtures passed 449 CLI observations and 58 low/optimized
 native executions. Both profiles passed check/build and seven selected native API
@@ -74,7 +73,7 @@ storage with `memset`, set the tag, and assign the active payload from frozen MI
 operands. This applies only to nested integer/bool tagged layouts; pointer-bearing
 or resource payload initialization is not admitted by this change.
 
-`verify_result_execution.py --nested-tagged` compares type/HIR/MIR/C output in
+`go run ./examples/lexer_candidate/resultcheck nested-tagged` compares type/HIR/MIR/C output in
 development and release, then executes generated C under both MSVC profiles.
 Fixtures cover nested success and error alternatives together, scalar boundary
 values, copy order, nested propagation, capture handling, exhaustive patterns,
@@ -125,7 +124,7 @@ Children are emitted before parent C records.
 
 `samples/struct-payload-demo.fy` constructs both a Token and a source-span Problem.
 Emit it with `build/lexer-candidate.exe --c-file samples/struct-payload-demo.fy`.
-`verify_result_execution.py --struct-payloads --images <dev> <release>
+`go run ./examples/lexer_candidate/resultcheck struct-payloads --images <dev> <release>
 --native-runner <runner> --receipt <path>` verifies the feature. Windows
 check/build/native-test, both candidate profiles, generated-C execution and the
 sample are recorded in `docs/ops/evidence/candidate-struct-payloads-20261007.json`.
@@ -160,8 +159,8 @@ initializer limit. Resource and pointer-bearing layouts remain outside this
 subset and need their own construction and ownership rules.
 
 `tests/tagged_fields.fy` checks retained layouts, MIR field operations, recursive
-types and unused Result reads. `verify_result_execution.py --tagged-fields`
-uses `verify_tagged_field_cases.py` to observe both candidate profiles and actual
+types and unused Result reads. `go run ./examples/lexer_candidate/resultcheck tagged-fields`
+uses `examples/lexer_candidate/resultcheck/cases/tagged-fields.json` to observe both candidate profiles and actual
 generated-C native execution. Its normal cases cover nominal enum identity,
 copies, i64 values, nested ordinary structs, RHS sibling mutation, propagation
 and a twelve-deep Option field; errors cover mismatched payloads, reversed Result
@@ -202,12 +201,12 @@ HIR construction/indexing uses these element records rather than a scalar-only
 radix. A repeated Result initializer transfers its handling obligation to storage.
 
 The ordinary source CLI accepts `--check-types-file` and `--hir-file` for the
-cases in `verify_tagged_array_cases.py`. `--mir-file` and `--c-file` deliberately
+cases in `examples/lexer_candidate/resultcheck/cases/tagged-arrays.json`. `--mir-file` and `--c-file` deliberately
 return an error without stdout for this new representation: executable array
 lowering and dependency-first C definitions are the next unit-14 part. Existing
 scalar arrays and field behavior keep their executable paths.
 
-`verify_tagged_arrays_hir.py --images <dev> <release> --receipt <path>` observes
+`go run ./examples/lexer_candidate/resultcheck array-hir --images <dev> <release> --receipt <path>` observes
 25 source cases and 160 CLI results in both profiles. Four native API tests
 exercise the Fairy type/HIR implementation, including retained element facts,
 wrong/missing layouts, cycles and the temporary MIR gate; these are not native
@@ -243,7 +242,7 @@ Type-node keys use their own 4096-node bound rather than the 1024-entry
 declaration conversion. A 350-field source with a late nested-tag array reproduces
 the prior assertion exit and now checks, lowers and executes normally.
 
-`verify_result_execution.py --tagged-arrays --images <dev> <release>
+`go run ./examples/lexer_candidate/resultcheck tagged-arrays --images <dev> <release>
 --native-runner <runner> --receipt <path>` checks source diagnostics, HIR/MIR/C
 output and actual generated native programs. Test-only observation of emitted
 `mark` calls measures initializer ordering without replacing product logic.
@@ -272,7 +271,7 @@ the MIR assembly API reject resource tables before the copy-only backend can
 publish them. Native API tests execute compiler logic, not resource programs.
 Construction HIR, moves and lifetime execution follow in units 16..30.
 
-The maintained `verify_resource_types.py` observes 11 positive and 21 negative
+The maintained `go run ./examples/lexer_candidate/resourcecheck types` observes 11 positive and 21 negative
 fixtures in dev and release: 256 CLI observations. Five native compiler API tests
 pass in each profile, and a focused prior array regression adds 57 CLI
 observations and 10 generated native executions. Source, lock/SDK, bootstrap and
@@ -296,7 +295,7 @@ constructors and no implicit conversion is introduced.
 
 `tests/resource_factories.fy` checks initializer/call order, nested ownership,
 both Result alternatives and six forged construction/layout mutations.
-`verify_resource_factories.py --images <dev> <release> --receipt <path>` observes
+`go run ./examples/lexer_candidate/resourcecheck factories --images <dev> <release> --receipt <path>` observes
 the source fixtures through type/HIR/MIR/C CLI modes. Resource MIR/C publication
 remains closed until movement and cleanup are connected. Cross-module resource
 visibility and imported factories remain part of later module integration;
@@ -321,7 +320,7 @@ nested copy-field reads remain admitted. HIR assembly refuses Move records with
 copyable types, missing/non-value donor bindings or forged operand metadata.
 `tests/resource_moves.fy` exercises ownership classification after the source
 owner is discarded and checks partial-field diagnostics.
-`verify_resource_moves.py` observes source CLI acceptance and rejection in both
+`go run ./examples/lexer_candidate/resourcecheck moves` observes source CLI acceptance and rejection in both
 profiles. Evidence is `docs/ops/evidence/candidate-resource-moves-20261007.json`.
 This is unit 17 transfer representation, not liveness or cleanup execution:
 units 18..20 add use-after-move and branch/loop flow, and resource MIR/C remains
@@ -340,7 +339,7 @@ shadowed bindings keep separate identities and unreachable uses are ignored.
 The bounded worklist retains Live/Dead reachability and the earliest transfer
 span. E1101 diagnostics identify both the rejected use and original move.
 `tests/resource_dead.fy` checks exact spans, replacement, shadowing, argument
-order, propagation and consuming Result inspection. `verify_resource_dead.py`
+order, propagation and consuming Result inspection. `go run ./examples/lexer_candidate/resourcecheck dead`
 observes the source CLI and requires the related move range in each rejection.
 Evidence is `docs/ops/evidence/candidate-resource-dead-20261007.json`.
 Unit 18 establishes root-use rejection. Units 19/20 add explicit rejection of
@@ -366,7 +365,7 @@ path does not participate in the join.
 
 `tests/resource_branches.fy` executes three compiler API tests per native profile
 for exact join/move spans, equal or exited paths and short-circuit consumption.
-`verify_resource_branches.py` checks 17 source fixtures across both profiles and
+`go run ./examples/lexer_candidate/resourcecheck branches` checks 17 source fixtures across both profiles and
 all four check/HIR/MIR/C observation modes (136 observations). The unit-18 lane
 passes another 18 fixtures / 144 observations with the same images.
 Evidence is `docs/ops/evidence/candidate-resource-branches-20261007.json`.
@@ -398,7 +397,7 @@ transfer instead of reporting only a contaminated outer fixed point. Reading a
 condition-consumed owner on the next iteration remains E1101 at the exact use.
 
 `tests/resource_loops.fy` executes five native compiler API tests per profile;
-`verify_resource_loops.py` observes 33 accepted/rejected source fixtures in both
+`go run ./examples/lexer_candidate/resourcecheck loops` observes 33 accepted/rejected source fixtures in both
 profiles and all four CLI modes (264 observations). Unit-19 branch and unit-18
 use-after-move regressions retain their own raw observations with these images.
 Evidence is `docs/ops/evidence/candidate-resource-loops-20261007.json`.

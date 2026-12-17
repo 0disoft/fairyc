@@ -97,7 +97,7 @@ En la compilación release bloqueada para Windows x64 del `2026-11-13` (`fairyc-
 
 ## 5. Flujo completo de aplicación Win32 (de `new --template win32` a `package`)
 
-Con la compilación actual desde `main`, puedes generar una aplicación de escritorio Win32, configurar su icono y versión, compilar en release y empaquetar un ZIP portátil sin firmar. (Preparar recursos de escritorio y empaquetar requiere Windows x64, MSVC + Windows SDK y **Python 3.11+** en `PATH`.)
+Con la compilación actual desde `main`, puedes generar una aplicación de escritorio Win32, configurar su icono y versión, compilar en release y empaquetar un ZIP portátil sin firmar. (Preparar recursos de escritorio y empaquetar requiere Windows x64, MSVC + Windows SDK.)
 
 1. **Crear el proyecto Win32**: Genera `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc` y el código/pruebas iniciales.
 

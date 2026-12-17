@@ -283,7 +283,7 @@ execution remains deferred.
 
 The private `native_runtime_assets.fy` module and the generated
 `native_runtime_asset_pin.fy` pin now authenticate and assemble runtime C assets. The
-`tools/package-candidate-runtime-assets.py` packer encodes the 20 authoritative C
+`go run ./tools/runtimepack --kind windows` packer encodes the 20 authoritative C
 sources as an `FYCRUNTIMEASSETS1` binary pack of 145,272 bytes with SHA-256
 `937b2e9b6dc3006a237d8839d62b7377737dcdf1918dd2575737454f4288f066`. Fairy
 accepts the complete pack only when its digest matches the pin. It reads

@@ -35,7 +35,9 @@ OpenSSL Ed25519 key, the signing command and detached JSON conversion are:
 
 ```sh
 openssl pkeyutl -sign -rawin -inkey "$publisher_key" -in catalog-signing.bin -out catalog.sig
-python -c 'import json, pathlib; sig = pathlib.Path("catalog.sig").read_bytes(); assert len(sig) == 64; pathlib.Path("signature.json").write_text(json.dumps({"schema":"fairyc.registry-signature/v1","keyId":"publisher","signature":sig.hex()}), encoding="utf-8")'
+test "$(wc -c < catalog.sig)" -eq 64 || exit 1
+signature=$(od -An -v -tx1 catalog.sig | tr -d "[:space:]")
+printf '{"schema":"fairyc.registry-signature/v1","keyId":"publisher","signature":"%s"}\n' "$signature" > signature.json
 ```
 
 Use the reviewed trust file's key ID in `signature.json`. Hand off the exact

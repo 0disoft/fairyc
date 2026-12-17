@@ -70,12 +70,12 @@ existing Buffer. A later writer allocation/size failure may leave an unpublished
 prefix in that internal Buffer; CLI failures still emit no C bytes. The writer
 also rejects caller buffers already above its cap without arithmetic underflow.
 
-Portable verification uses Python only for fixtures and observation, with a Go
+Portable verification uses Go only for fixtures and observation, with a Go
 test runner invoking the shared C driver; code generation remains Fairy C:
 
 ```sh
 go build -o .cache/c-file-cli/native-runner ./tools/candidate/fairyc-candidate-c-native
-python examples/lexer_candidate/verify_c.py --images /path/to/dev /path/to/release --reference .cache/mir-defer-file-cli/reference.json --native-runner .cache/c-file-cli/native-runner --receipt .cache/c-file-cli/c-receipt.json
+go run ./tools/candidatecheck c-files --images /path/to/dev --images /path/to/release --reference .cache/mir-defer-file-cli/reference.json --native-runner .cache/c-file-cli/native-runner --receipt .cache/c-file-cli/c-receipt.json
 ```
 
 Both candidate images emit byte-identical C for 106 Go-reference fixtures.
@@ -127,7 +127,7 @@ not execute input struct operations.
 
 ```sh
 go run ./tools/dev/fairyc-lexer-file-oracle --nominal .cache/nominal-types-file-cli/reference.json
-python examples/lexer_candidate/verify_nominal.py --images /path/to/dev /path/to/release --reference .cache/nominal-types-file-cli/reference.json --receipt .cache/nominal-types-file-cli/nominal-receipt.json
+go run ./tools/candidatecheck nominal --images /path/to/dev --images /path/to/release --reference .cache/nominal-types-file-cli/reference.json --receipt .cache/nominal-types-file-cli/nominal-receipt.json
 ```
 
 Windows development/release verification compares 23 semantic outcomes per
@@ -184,7 +184,7 @@ are unchanged. This is an example-private format, not a stable CLI/SDK/ABI chang
 
 ```sh
 go run ./tools/dev/fairyc-lexer-file-oracle --nominal-hir .cache/nominal-hir-file-cli/reference.json
-python examples/lexer_candidate/verify_nominal_hir.py --images /path/to/dev /path/to/release --reference .cache/nominal-hir-file-cli/reference.json --receipt .cache/nominal-hir-file-cli/hir-receipt.json
+go run ./tools/candidatecheck nominal-hir --images /path/to/dev --images /path/to/release --reference .cache/nominal-hir-file-cli/reference.json --receipt .cache/nominal-hir-file-cli/hir-receipt.json
 ```
 
 Independent Go semantic HIR supplies 15 positive fixtures. Both native candidate
@@ -239,10 +239,10 @@ Scalar-only output keeps `fairyc.scalar-mir/v1` and its columns unchanged.
 Version 0.18.0 belongs to this example; it adds no public SDK, stable CLI or ABI
 change.
 
-`verify_nominal_mir.py` compares 20 Go oracle seeds across development/release
+`go run ./tools/candidatecheck nominal-mir` compares 20 Go oracle seeds across development/release
 candidate images: **40 comparisons passed**. The candidate is native compiled
 Fairy C. The script checks layouts and signatures, then independently executes
-emitted MIR through the test-only Python observer against expected Go MIR
+emitted MIR through the test-only Go observer against expected Go MIR
 interpreter outcomes. Cases cover initializer order and
 early return, copied call arguments, nested/sibling mutation, branches, loops,
 arithmetic traps and defer traces. The separate Go call-argument snapshot fix is
@@ -281,13 +281,13 @@ build/lexer-candidate.exe --c-file samples/nominal-c-demo.fy
 ```
 
 The generated unit still needs the private trap runtime when compiled. The
-portable `verify_c.py --nominal` harness invokes the existing native C runner;
+portable `go run ./tools/candidatecheck c-files --lane nominal` harness invokes the existing native C runner;
 scripts provide fixtures and observations, not product parsing or C generation.
 It compares Go-interpreter outcomes for constructors, initializer ordering,
 copied arguments, nested/sibling updates, control flow, traps and defer traces.
 The initial run used a fixed native expectation for an empty-field RHS because
 the Go bootstrap rejected that store. The field-store correction now admits it,
-and `verify_c.py` takes that expectation from the Go MIR interpreter, alongside
+and `go run ./tools/candidatecheck c-files` takes that expectation from the Go MIR interpreter, alongside
 empty-field early return and nested replacement. `@repr(C)`, resources, arrays/views, enums, generics
 and multi-file nominal types remained outside version 0.19.0. Version 0.21.0
 adds the scalar fixed arrays described below; views remain a separate step.
@@ -353,7 +353,7 @@ build/lexer-candidate.exe --c-file samples/array-c-demo.fy
 
 The sample copies an array, updates the original and returns 3 from the copy.
 Generated C still requires the private trap runtime when compiled. The portable
-`verify_c.py --arrays` harness compares output from separate development/release
+`go run ./tools/candidatecheck c-files --lane arrays` harness compares output from separate development/release
 candidate images and runs emitted C against Go MIR-interpreter expectations.
 It covers all six scalar elements, lengths 1 and 64, evaluation order, early
 returns, loops, bounds and overflow traps. Scripts supply fixtures and observe
@@ -409,7 +409,7 @@ contracts are unchanged.
 
 `samples/literal-c-demo.fy` demonstrates Korean text, binary bytes and a
 literal-returning function. For example, `build/lexer-candidate.exe --c-file
-samples/literal-c-demo.fy` emits its C unit. `verify_c.py --literals` compares
+samples/literal-c-demo.fy` emits its C unit. `go run ./tools/candidatecheck c-files --lane literals` compares
 development/release candidate output and Windows native execution with the Go
 MIR interpreter. Exact observations are recorded in
 `docs/ops/evidence/literal-c-file-cli-20261006.json`.
@@ -462,7 +462,7 @@ shape and flow checks. Failed rendering preserves the caller's output buffer.
 
 `samples/shared-view-c-demo.fy` demonstrates a local array, a parameter-derived
 return and slicing. Run `build/lexer-candidate.exe --c-file
-samples/shared-view-c-demo.fy` to emit its C unit. `verify_c.py --views` compares
+samples/shared-view-c-demo.fy` to emit its C unit. `go run ./tools/candidatecheck c-files --lane views` compares
 both candidate profiles with the Go MIR interpreter and runs the emitted C in
 MSVC low/optimized profiles. The source, tool hashes and exact observations
 are recorded in `docs/ops/evidence/view-c-file-cli-20261006.json`.
