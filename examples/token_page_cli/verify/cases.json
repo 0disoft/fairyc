@@ -1,0 +1,1938 @@
+[
+  {
+    "name": "demo",
+    "args": [],
+    "want": [
+      0,
+      "tokens\t10\nidentifiers\t3\nnumbers\t2\nsum\t4000000007\nfirst_tokens\t6\nfirst_identifiers\t2\nfirst_numbers\t1\nfirst_sum\t4000000000\n",
+      ""
+    ]
+  },
+  {
+    "name": "help",
+    "args": [
+      "--help"
+    ],
+    "want": [
+      0,
+      "usage: token-page-cli [ASCII-source]\n       token-page-cli --eval <ASCII-source>\n       token-page-cli --eval-file <path>\n",
+      ""
+    ]
+  },
+  {
+    "name": "empty",
+    "args": [
+      ""
+    ],
+    "want": [
+      0,
+      "tokens\t0\nidentifiers\t0\nnumbers\t0\nsum\t0\nfirst_tokens\t0\nfirst_identifiers\t0\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "whitespace",
+    "args": [
+      " \t\r\n"
+    ],
+    "want": [
+      0,
+      "tokens\t0\nidentifiers\t0\nnumbers\t0\nsum\t0\nfirst_tokens\t0\nfirst_identifiers\t0\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "leading-space",
+    "args": [
+      " \tprice = 4000000000 + fee; other = 7;"
+    ],
+    "want": [
+      0,
+      "tokens\t10\nidentifiers\t3\nnumbers\t2\nsum\t4000000007\nfirst_tokens\t6\nfirst_identifiers\t2\nfirst_numbers\t1\nfirst_sum\t4000000000\n",
+      ""
+    ]
+  },
+  {
+    "name": "line-endings",
+    "args": [
+      "a=12;\r\n b=34;\n"
+    ],
+    "want": [
+      0,
+      "tokens\t8\nidentifiers\t2\nnumbers\t2\nsum\t46\nfirst_tokens\t4\nfirst_identifiers\t1\nfirst_numbers\t1\nfirst_sum\t12\n",
+      ""
+    ]
+  },
+  {
+    "name": "no-semicolon",
+    "args": [
+      "abc=12+34"
+    ],
+    "want": [
+      0,
+      "tokens\t5\nidentifiers\t1\nnumbers\t2\nsum\t46\nfirst_tokens\t5\nfirst_identifiers\t1\nfirst_numbers\t2\nfirst_sum\t46\n",
+      ""
+    ]
+  },
+  {
+    "name": "punctuation",
+    "args": [
+      "+=;;"
+    ],
+    "want": [
+      0,
+      "tokens\t4\nidentifiers\t0\nnumbers\t0\nsum\t0\nfirst_tokens\t3\nfirst_identifiers\t0\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "empty-first",
+    "args": [
+      ";abc"
+    ],
+    "want": [
+      0,
+      "tokens\t2\nidentifiers\t1\nnumbers\t0\nsum\t0\nfirst_tokens\t1\nfirst_identifiers\t0\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "zero",
+    "args": [
+      "x=0;"
+    ],
+    "want": [
+      0,
+      "tokens\t4\nidentifiers\t1\nnumbers\t1\nsum\t0\nfirst_tokens\t4\nfirst_identifiers\t1\nfirst_numbers\t1\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "leading-zero",
+    "args": [
+      "00000000000000000000000000000000000000000000000000000000000000001"
+    ],
+    "want": [
+      0,
+      "tokens\t1\nidentifiers\t0\nnumbers\t1\nsum\t1\nfirst_tokens\t1\nfirst_identifiers\t0\nfirst_numbers\t1\nfirst_sum\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "i64-max",
+    "args": [
+      "9223372036854775807"
+    ],
+    "want": [
+      0,
+      "tokens\t1\nidentifiers\t0\nnumbers\t1\nsum\t9223372036854775807\nfirst_tokens\t1\nfirst_identifiers\t0\nfirst_numbers\t1\nfirst_sum\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "sum-max",
+    "args": [
+      "9223372036854775800 7"
+    ],
+    "want": [
+      0,
+      "tokens\t2\nidentifiers\t0\nnumbers\t2\nsum\t9223372036854775807\nfirst_tokens\t2\nfirst_identifiers\t0\nfirst_numbers\t2\nfirst_sum\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "integer-overflow",
+    "args": [
+      "9223372036854775808"
+    ],
+    "want": [
+      2,
+      "",
+      "error: integer overflow\n"
+    ]
+  },
+  {
+    "name": "sum-overflow",
+    "args": [
+      "9223372036854775807 1"
+    ],
+    "want": [
+      2,
+      "",
+      "error: sum overflow\n"
+    ]
+  },
+  {
+    "name": "late-sum-overflow",
+    "args": [
+      "1;9223372036854775807"
+    ],
+    "want": [
+      2,
+      "",
+      "error: sum overflow\n"
+    ]
+  },
+  {
+    "name": "invalid-character",
+    "args": [
+      "a@"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "late-invalid",
+    "args": [
+      "a;@"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "non-ASCII",
+    "args": [
+      "한글"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "negative",
+    "args": [
+      "-1"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "vertical-tab",
+    "args": [
+      "\u000b"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "capacity",
+    "args": [
+      "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a"
+    ],
+    "want": [
+      0,
+      "tokens\t128\nidentifiers\t128\nnumbers\t0\nsum\t0\nfirst_tokens\t128\nfirst_identifiers\t128\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "capacity-numbers",
+    "args": [
+      "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+    ],
+    "want": [
+      0,
+      "tokens\t128\nidentifiers\t0\nnumbers\t128\nsum\t0\nfirst_tokens\t128\nfirst_identifiers\t0\nfirst_numbers\t128\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "capacity-trailing-whitespace",
+    "args": [
+      "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a \r\n"
+    ],
+    "want": [
+      0,
+      "tokens\t128\nidentifiers\t128\nnumbers\t0\nsum\t0\nfirst_tokens\t128\nfirst_identifiers\t128\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "capacity-overflow",
+    "args": [
+      "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a"
+    ],
+    "want": [
+      2,
+      "",
+      "error: token limit (128)\n"
+    ]
+  },
+  {
+    "name": "capacity-late-invalid",
+    "args": [
+      "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a @"
+    ],
+    "want": [
+      2,
+      "",
+      "error: token limit (128)\n"
+    ]
+  },
+  {
+    "name": "input-max",
+    "args": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "want": [
+      0,
+      "tokens\t1\nidentifiers\t1\nnumbers\t0\nsum\t0\nfirst_tokens\t1\nfirst_identifiers\t1\nfirst_numbers\t0\nfirst_sum\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "input-overflow",
+    "args": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "want": [
+      2,
+      "",
+      "error: input limit (4095 UTF-8 bytes)\n"
+    ]
+  },
+  {
+    "name": "UTF8-byte-limit",
+    "args": [
+      "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+    ],
+    "want": [
+      2,
+      "",
+      "error: input limit (4095 UTF-8 bytes)\n"
+    ]
+  },
+  {
+    "name": "extra-argument",
+    "args": [
+      "a",
+      "b"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "extra-argument-long-source",
+    "args": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "b"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "analysis-rejects-multiply",
+    "args": [
+      "x=2*3;"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "analysis-rejects-open-parenthesis",
+    "args": [
+      "x=(1);"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "analysis-rejects-close-parenthesis",
+    "args": [
+      "x=1);"
+    ],
+    "want": [
+      2,
+      "",
+      "error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-missing-path",
+    "args": [
+      "--eval-file"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "file-extra-argument",
+    "args": [
+      "--eval-file",
+      "source.calc",
+      "extra"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "eval-demo",
+    "args": [
+      "--eval",
+      "price = 4000000000 + 7; total = price + 3;"
+    ],
+    "want": [
+      0,
+      "price\t4000000007\ntotal\t4000000010\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-empty",
+    "args": [
+      "--eval",
+      ""
+    ],
+    "want": [
+      0,
+      "",
+      ""
+    ]
+  },
+  {
+    "name": "eval-whitespace",
+    "args": [
+      "--eval",
+      " \t\r\n"
+    ],
+    "want": [
+      0,
+      "",
+      ""
+    ]
+  },
+  {
+    "name": "eval-zero",
+    "args": [
+      "--eval",
+      "x=0;"
+    ],
+    "want": [
+      0,
+      "x\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-large",
+    "args": [
+      "--eval",
+      "x=4000000000;"
+    ],
+    "want": [
+      0,
+      "x\t4000000000\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-i64-max",
+    "args": [
+      "--eval",
+      "x=9223372036854775807;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-sum-max",
+    "args": [
+      "--eval",
+      "x=9223372036854775800+7;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-separate-max-values",
+    "args": [
+      "--eval",
+      "x=9223372036854775807;y=9223372036854775807;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\ny\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-reassignment",
+    "args": [
+      "--eval",
+      "x=1; x=x+2; y=x+3; x=0;"
+    ],
+    "want": [
+      0,
+      "x\t0\ny\t6\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-repeated-reference",
+    "args": [
+      "--eval",
+      "x=4;y=x+x+1;"
+    ],
+    "want": [
+      0,
+      "x\t4\ny\t9\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-case-sensitive",
+    "args": [
+      "--eval",
+      "A=1;a=2;B=A+a;"
+    ],
+    "want": [
+      0,
+      "A\t1\na\t2\nB\t3\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-prefix-names",
+    "args": [
+      "--eval",
+      "ab=2;a=1;abc=ab+a;"
+    ],
+    "want": [
+      0,
+      "ab\t2\na\t1\nabc\t3\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-identifier-characters",
+    "args": [
+      "--eval",
+      "_x1=1; x1=_x1+2;"
+    ],
+    "want": [
+      0,
+      "_x1\t1\nx1\t3\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-first-definition-order",
+    "args": [
+      "--eval",
+      "z=1;a=2;z=a+1;"
+    ],
+    "want": [
+      0,
+      "z\t3\na\t2\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-offsets-and-lines",
+    "args": [
+      "--eval",
+      " \tfirst=1;\r\n second = first + 2;\n"
+    ],
+    "want": [
+      0,
+      "first\t1\nsecond\t3\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-leading-zero",
+    "args": [
+      "--eval",
+      "x=00000000000000000000000000000000000000000000000000000000000000001;"
+    ],
+    "want": [
+      0,
+      "x\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-integer-overflow",
+    "args": [
+      "--eval",
+      "x=9223372036854775808;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:21: error: integer overflow\n"
+    ]
+  },
+  {
+    "name": "eval-addition-overflow",
+    "args": [
+      "--eval",
+      "x=9223372036854775807+1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:22: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "eval-reference-overflow",
+    "args": [
+      "--eval",
+      "x=9223372036854775807;y=x+1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:26: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "eval-late-overflow",
+    "args": [
+      "--eval",
+      "x=1;y=9223372036854775807;x=x+y;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:30: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "eval-undefined",
+    "args": [
+      "--eval",
+      "x=missing;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "eval-forward-reference",
+    "args": [
+      "--eval",
+      "x=y;y=1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "eval-new-self-reference",
+    "args": [
+      "--eval",
+      "x=x+1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "eval-late-undefined",
+    "args": [
+      "--eval",
+      "x=1;y=missing;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:7: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "eval-missing-semicolon",
+    "args": [
+      "--eval",
+      "x=1"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-late-missing-semicolon",
+    "args": [
+      "--eval",
+      "x=1;y=2"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:8: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-missing-equal",
+    "args": [
+      "--eval",
+      "x 1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-missing-term",
+    "args": [
+      "--eval",
+      "x=;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-trailing-plus",
+    "args": [
+      "--eval",
+      "x=1+;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-double-plus",
+    "args": [
+      "--eval",
+      "x=1++2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-bare-number",
+    "args": [
+      "--eval",
+      "1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:1: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-extra-term",
+    "args": [
+      "--eval",
+      "x=1 2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-empty-statement",
+    "args": [
+      "--eval",
+      ";"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:1: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-extra-semicolon",
+    "args": [
+      "--eval",
+      "x=1;;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-missing-statement",
+    "args": [
+      "--eval",
+      "x=1;y"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:6: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-double-equal",
+    "args": [
+      "--eval",
+      "x==1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "eval-negative",
+    "args": [
+      "--eval",
+      "x=-1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "eval-parentheses",
+    "args": [
+      "--eval",
+      "x=(1);"
+    ],
+    "want": [
+      0,
+      "x\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-late-invalid",
+    "args": [
+      "--eval",
+      "x=1;@"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "eval-non-ASCII",
+    "args": [
+      "--eval",
+      "한글=1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:1: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "eval-variable-limit",
+    "args": [
+      "--eval",
+      "v0=0;v1=0;v2=0;v3=0;v4=0;v5=0;v6=0;v7=0;v8=0;v9=0;v10=0;v11=0;v12=0;v13=0;v14=0;v15=0;"
+    ],
+    "want": [
+      0,
+      "v0\t0\nv1\t0\nv2\t0\nv3\t0\nv4\t0\nv5\t0\nv6\t0\nv7\t0\nv8\t0\nv9\t0\nv10\t0\nv11\t0\nv12\t0\nv13\t0\nv14\t0\nv15\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-variable-overflow",
+    "args": [
+      "--eval",
+      "v0=0;v1=0;v2=0;v3=0;v4=0;v5=0;v6=0;v7=0;v8=0;v9=0;v10=0;v11=0;v12=0;v13=0;v14=0;v15=0;v16=0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:87: error: variable limit (16)\n"
+    ]
+  },
+  {
+    "name": "eval-update-at-limit",
+    "args": [
+      "--eval",
+      "v0=0;v1=0;v2=0;v3=0;v4=0;v5=0;v6=0;v7=0;v8=0;v9=0;v10=0;v11=0;v12=0;v13=0;v14=0;v15=0;v0=v15+1;"
+    ],
+    "want": [
+      0,
+      "v0\t1\nv1\t0\nv2\t0\nv3\t0\nv4\t0\nv5\t0\nv6\t0\nv7\t0\nv8\t0\nv9\t0\nv10\t0\nv11\t0\nv12\t0\nv13\t0\nv14\t0\nv15\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-token-limit",
+    "args": [
+      "--eval",
+      "x=0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0;"
+    ],
+    "want": [
+      0,
+      "x\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-token-overflow",
+    "args": [
+      "--eval",
+      "x=0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:129: error: token limit (128)\n"
+    ]
+  },
+  {
+    "name": "eval-input-max",
+    "args": [
+      "--eval",
+      "x=1;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           "
+    ],
+    "want": [
+      0,
+      "x\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-input-overflow",
+    "args": [
+      "--eval",
+      "x=1;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            "
+    ],
+    "want": [
+      2,
+      "",
+      "error: input limit (4095 UTF-8 bytes)\n"
+    ]
+  },
+  {
+    "name": "eval-long-name",
+    "args": [
+      "--eval",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=0;"
+    ],
+    "want": [
+      0,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "eval-help-as-source",
+    "args": [
+      "--eval",
+      "--help"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:1: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "eval-missing-source",
+    "args": [
+      "--eval"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "eval-extra-argument",
+    "args": [
+      "--eval",
+      "x=1;",
+      "extra"
+    ],
+    "want": [
+      2,
+      "",
+      "usage: token-page-cli [ASCII-source]\n"
+    ]
+  },
+  {
+    "name": "arithmetic-precedence",
+    "args": [
+      "--eval",
+      "a=2+3*4;b=(2+3)*4;"
+    ],
+    "want": [
+      0,
+      "a\t14\nb\t20\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-multiple-products",
+    "args": [
+      "--eval",
+      "x=2*3+4*5+6;"
+    ],
+    "want": [
+      0,
+      "x\t32\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-left-associated-products",
+    "args": [
+      "--eval",
+      "x=2*3*4;"
+    ],
+    "want": [
+      0,
+      "x\t24\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-grouped-products",
+    "args": [
+      "--eval",
+      "x=(2+3)*(4+5);"
+    ],
+    "want": [
+      0,
+      "x\t45\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-nested",
+    "args": [
+      "--eval",
+      "x=2*(3+(4*5))+1;"
+    ],
+    "want": [
+      0,
+      "x\t47\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-reassignment",
+    "args": [
+      "--eval",
+      "a=2+3*4;b=(a+1)*2;a=(a+b)*2;"
+    ],
+    "want": [
+      0,
+      "a\t88\nb\t30\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-whitespace",
+    "args": [
+      "--eval",
+      "x = ( 2 + 3 ) *\r\n 4 ;"
+    ],
+    "want": [
+      0,
+      "x\t20\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-zero-left",
+    "args": [
+      "--eval",
+      "x=0*9223372036854775807;"
+    ],
+    "want": [
+      0,
+      "x\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-zero-right",
+    "args": [
+      "--eval",
+      "x=9223372036854775807*0;"
+    ],
+    "want": [
+      0,
+      "x\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-multiply-one",
+    "args": [
+      "--eval",
+      "x=9223372036854775807*1;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-exact-product-max",
+    "args": [
+      "--eval",
+      "x=7*1317624576693539401;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-near-product-max",
+    "args": [
+      "--eval",
+      "x=3037000499*3037000500;"
+    ],
+    "want": [
+      0,
+      "x\t9223372033963249500\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-product-overflow",
+    "args": [
+      "--eval",
+      "x=3037000500*3037000500;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:13: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-late-product-overflow",
+    "args": [
+      "--eval",
+      "a=1;b=9223372036854775807*2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:26: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-reference-overflow",
+    "args": [
+      "--eval",
+      "a=9223372036854775807;b=a*2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:26: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-zero-after-overflow",
+    "args": [
+      "--eval",
+      "x=9223372036854775807*2*0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:22: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-zero-times-overflow-group",
+    "args": [
+      "--eval",
+      "x=0*(9223372036854775807+1);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:25: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-precedence-avoids-add-overflow",
+    "args": [
+      "--eval",
+      "x=9223372036854775807+1*0;"
+    ],
+    "want": [
+      0,
+      "x\t9223372036854775807\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-grouped-add-overflow",
+    "args": [
+      "--eval",
+      "x=(9223372036854775807+1)*0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:23: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "arithmetic-depth-limit",
+    "args": [
+      "--eval",
+      "x=((((((((((((((((1))))))))))))))));"
+    ],
+    "want": [
+      0,
+      "x\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-depth-overflow",
+    "args": [
+      "--eval",
+      "x=(((((((((((((((((1)))))))))))))))));"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:19: error: parenthesis limit (16)\n"
+    ]
+  },
+  {
+    "name": "arithmetic-depth-reset",
+    "args": [
+      "--eval",
+      "x=(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1)+(1);"
+    ],
+    "want": [
+      0,
+      "x\t17\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-stack-pressure",
+    "args": [
+      "--eval",
+      "x=(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*(1+2*1))))))))))))))));"
+    ],
+    "want": [
+      0,
+      "x\t131071\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-multiply-token-limit",
+    "args": [
+      "--eval",
+      "x=0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0;"
+    ],
+    "want": [
+      0,
+      "x\t0\n",
+      ""
+    ]
+  },
+  {
+    "name": "arithmetic-multiply-token-overflow",
+    "args": [
+      "--eval",
+      "x=0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0*0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:129: error: token limit (128)\n"
+    ]
+  },
+  {
+    "name": "arithmetic-missing-close",
+    "args": [
+      "--eval",
+      "x=(1+2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:7: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-extra-close",
+    "args": [
+      "--eval",
+      "x=1+2);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:6: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-empty-group",
+    "args": [
+      "--eval",
+      "x=();"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-trailing-group-operator",
+    "args": [
+      "--eval",
+      "x=(1+);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:6: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-adjacent-groups",
+    "args": [
+      "--eval",
+      "x=(1)(2);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:6: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-implicit-multiply",
+    "args": [
+      "--eval",
+      "x=2(3);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-leading-multiply",
+    "args": [
+      "--eval",
+      "x=*1;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:3: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-double-multiply",
+    "args": [
+      "--eval",
+      "x=1**2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-trailing-multiply",
+    "args": [
+      "--eval",
+      "x=1*;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-mixed-operators",
+    "args": [
+      "--eval",
+      "x=1+*2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:5: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-group-undefined",
+    "args": [
+      "--eval",
+      "x=(missing+1)*0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "arithmetic-late-syntax",
+    "args": [
+      "--eval",
+      "a=14;b=2*(3+);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "arithmetic-late-lexical",
+    "args": [
+      "--eval",
+      "a=14;b=2*(3+4);@"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:16: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "arithmetic-division-rejected",
+    "args": [
+      "--eval",
+      "x=6/2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "arithmetic-subtraction-rejected",
+    "args": [
+      "--eval",
+      "x=6-2;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:4: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "diagnostics-syntax-LF",
+    "args": [
+      "--eval",
+      "price=10;\ntotal=price+;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-syntax-CRLF",
+    "args": [
+      "--eval",
+      "price=10;\r\ntotal=price+;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-syntax-CR",
+    "args": [
+      "--eval",
+      "price=10;\rtotal=price+;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-tabs",
+    "args": [
+      "--eval",
+      "x=1;\n\ty=missing;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:4: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "diagnostics-EOF",
+    "args": [
+      "--eval",
+      "x=1;\r\ny=2"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:4: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-EOF-after-newline",
+    "args": [
+      "--eval",
+      "x=1;\r\ny=2\r\n"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:3:1: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-EOF-after-CR",
+    "args": [
+      "--eval",
+      "x=1;\ry=2\r"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:3:1: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-EOF-open-group",
+    "args": [
+      "--eval",
+      "x=(1+2"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:7: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "diagnostics-byte-invalid",
+    "args": [
+      "--eval",
+      "x=1;\r\n\t@"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:2: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "diagnostics-UTF8-invalid",
+    "args": [
+      "--eval",
+      "x=1;\n\t한"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:2: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "diagnostics-overflow-digit",
+    "args": [
+      "--eval",
+      "x=1;\ny=9223372036854775808;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:21: error: integer overflow\n"
+    ]
+  },
+  {
+    "name": "diagnostics-overflow-product",
+    "args": [
+      "--eval",
+      "x=1;\ny=3037000500*3037000500;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:13: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "diagnostics-overflow-earlier-plus",
+    "args": [
+      "--eval",
+      "x=9223372036854775807+1+0;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:22: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "diagnostics-overflow-group",
+    "args": [
+      "--eval",
+      "x=0*(9223372036854775807+1);"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:1:25: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "diagnostics-mixed-newlines",
+    "args": [
+      "--eval",
+      "x=1;\r\n\ny=2;\r\tz=missing;"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:4:4: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "diagnostics-variable-limit",
+    "args": [
+      "--eval",
+      "v0=0;\nv1=0;\nv2=0;\nv3=0;\nv4=0;\nv5=0;\nv6=0;\nv7=0;\nv8=0;\nv9=0;\nv10=0;\nv11=0;\nv12=0;\nv13=0;\nv14=0;\nv15=0;\nv16=0;\n"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:17:1: error: variable limit (16)\n"
+    ]
+  },
+  {
+    "name": "diagnostics-token-limit",
+    "args": [
+      "--eval",
+      "x=0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0;\n@"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:1: error: token limit (128)\n"
+    ]
+  },
+  {
+    "name": "diagnostics-paren-limit",
+    "args": [
+      "--eval",
+      "x=\n(((((((((((((((((1)))))))))))))))));"
+    ],
+    "want": [
+      2,
+      "",
+      "<argument>:2:17: error: parenthesis limit (16)\n"
+    ]
+  },
+  {
+    "name": "file-empty",
+    "file": "empty.calc",
+    "data": "",
+    "want": [
+      0,
+      "",
+      ""
+    ]
+  },
+  {
+    "name": "file-whitespace",
+    "file": "whitespace.calc",
+    "data": "IAkNCg==",
+    "want": [
+      0,
+      "",
+      ""
+    ]
+  },
+  {
+    "name": "file-syntax-LF",
+    "file": "syntax-LF.calc",
+    "data": "cHJpY2U9MTA7CnRvdGFsPXByaWNlKzs=",
+    "want": [
+      2,
+      "",
+      "@FILE@:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "file-syntax-CRLF",
+    "file": "syntax-CRLF.calc",
+    "data": "cHJpY2U9MTA7DQp0b3RhbD1wcmljZSs7",
+    "want": [
+      2,
+      "",
+      "@FILE@:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "file-syntax-CR",
+    "file": "syntax-CR.calc",
+    "data": "cHJpY2U9MTA7DXRvdGFsPXByaWNlKzs=",
+    "want": [
+      2,
+      "",
+      "@FILE@:2:13: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "file-EOF-newline",
+    "file": "EOF-newline.calc",
+    "data": "eD0xOw0KeT0yDQo=",
+    "want": [
+      2,
+      "",
+      "@FILE@:3:1: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "file-tabs-undefined",
+    "file": "tabs-undefined.calc",
+    "data": "eD0xOwoJeT1taXNzaW5nOw==",
+    "want": [
+      2,
+      "",
+      "@FILE@:2:4: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "file-invalid-byte-after-newline",
+    "file": "invalid-byte-after-newline.calc",
+    "data": "eD0xOw0KCf8=",
+    "want": [
+      2,
+      "",
+      "@FILE@:2:2: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-LF",
+    "file": "LF.calc",
+    "data": "cHJpY2U9NDAwMDAwMDAwMCs3Owp0b3RhbD0ocHJpY2UrMykqMjsK",
+    "want": [
+      0,
+      "price\t4000000007\ntotal\t8000000020\n",
+      ""
+    ]
+  },
+  {
+    "name": "file-CRLF",
+    "file": "CRLF.calc",
+    "data": "cHJpY2U9NDAwMDAwMDAwMCs3Ow0KdG90YWw9KHByaWNlKzMpKjI7DQo=",
+    "want": [
+      0,
+      "price\t4000000007\ntotal\t8000000020\n",
+      ""
+    ]
+  },
+  {
+    "name": "file-no-final-newline",
+    "file": "no-final-newline.calc",
+    "data": "YT0yKzMqNDtiPSgyKzMpKjQ7",
+    "want": [
+      0,
+      "a\t14\nb\t20\n",
+      ""
+    ]
+  },
+  {
+    "name": "file-korean-and-space-path",
+    "file": "한글 계산.calc",
+    "data": "YT0xNDtiPWEqMjs=",
+    "want": [
+      0,
+      "a\t14\nb\t28\n",
+      ""
+    ]
+  },
+  {
+    "name": "file-max-size",
+    "file": "max-size.calc",
+    "data": "eD0xOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg",
+    "want": [
+      0,
+      "x\t1\n",
+      ""
+    ]
+  },
+  {
+    "name": "file-size-overflow",
+    "file": "size-overflow.calc",
+    "data": "eD0xOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA==",
+    "want": [
+      2,
+      "",
+      "error: input limit (4095 UTF-8 bytes)\n"
+    ]
+  },
+  {
+    "name": "file-larger-file",
+    "file": "larger-file.calc",
+    "data": "ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA=",
+    "want": [
+      2,
+      "",
+      "error: input limit (4095 UTF-8 bytes)\n"
+    ]
+  },
+  {
+    "name": "file-invalid-byte",
+    "file": "invalid-byte.calc",
+    "data": "YT0xNDv/",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:6: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-UTF8-BOM",
+    "file": "UTF8-BOM.calc",
+    "data": "77u/eD0xOw==",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:1: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-non-ASCII",
+    "file": "non-ASCII.calc",
+    "data": "7ZWc6riAPTE7",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:1: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-embedded-NUL",
+    "file": "embedded-NUL.calc",
+    "data": "YT0xNDsA",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:6: error: invalid ASCII input\n"
+    ]
+  },
+  {
+    "name": "file-late-syntax",
+    "file": "late-syntax.calc",
+    "data": "YT0xNDtiPSgyKyk7",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:11: error: invalid evaluation syntax\n"
+    ]
+  },
+  {
+    "name": "file-undefined",
+    "file": "undefined.calc",
+    "data": "YT0xNDtiPW1pc3Npbmc7",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:8: error: undefined variable\n"
+    ]
+  },
+  {
+    "name": "file-overflow",
+    "file": "overflow.calc",
+    "data": "YT0xNDtiPTkyMjMzNzIwMzY4NTQ3NzU4MDcqMjs=",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:27: error: evaluation overflow\n"
+    ]
+  },
+  {
+    "name": "file-token-overflow",
+    "file": "token-overflow.calc",
+    "data": "eD0wKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowKjAqMCowOw==",
+    "want": [
+      2,
+      "",
+      "@FILE@:1:129: error: token limit (128)\n"
+    ]
+  }
+]

@@ -331,7 +331,7 @@ Feature locations:
 - `tests/diagnostics.fy` is a source `@test` covering located offsets for an invalid byte,
   numeric overflow, syntax and EOF, an undefined name, and `+`/`*` overflow, plus LF, CRLF,
   CR, tab, and empty-source locations and the scanner error-offset reset. The token-limit,
-  variable-limit, and parenthesis-limit locations are covered by the `verify.py` CLI goldens
+  variable-limit, and parenthesis-limit locations are covered by the `go run ./verify` CLI goldens
   instead.
 
 Token storage uses the fixed array field, so scanning, rebasing and analysis neither
@@ -340,13 +340,13 @@ allocate per token nor copy the whole token array; constructing the page returns
 allocate. This example does not claim that the whole CLI is allocation-free, and it makes
 no performance claim.
 
-Portable verification (Python 3.10 or later, standard library only) requires the compiler
+Portable verification (Go, standard library only) requires the compiler
 executable and runs `check`, `check --locked`, the locked development and release builds with
 their actual EXEs, the interpreter source tests, and the whole-stdout, error and boundary
 cases for the analysis, evaluation, arithmetic, and file-input modes. Evaluation outputs and
 their byte line/column locations are checked against an independent recursive-descent oracle
-written in Python, covering precedence, 16-level parenthesis nesting, mixed-operator stack
-pressure, and the per-code diagnostic offsets. File-input cases use Python `tempfile`
+written in Go, covering precedence, 16-level parenthesis nesting, mixed-operator stack
+pressure, and the per-code diagnostic offsets. File-input cases use temporary
 fixtures for LF and CRLF endings, empty content, invalid bytes, a BOM, over-limit content, a
 missing file, a directory, and empty and over-long paths, and they sha-check that every
 regular input file is unchanged, including `samples/program.calc`. The interpreter source
@@ -359,9 +359,10 @@ logs or image copies are saved, while the ordinary `check` and `build` outputs (
 file and the executable) are still written:
 
 ```sh
-python verify.py --compiler /absolute/path/to/fairyc
-python verify.py --compiler /absolute/path/to/fairyc --receipt /path/to/evidence/receipt.json
-python verify.py --compiler C:\path\to\fairyc.exe --receipt C:\path\to\evidence\receipt.json
+fairyc prepare --all
+go run ./verify --compiler /absolute/path/to/fairyc
+go run ./verify --compiler /absolute/path/to/fairyc --receipt /path/to/evidence/receipt.json
+go run ./verify --compiler C:\path\to\fairyc.exe --receipt C:\path\to\evidence\receipt.json
 ```
 
 The full suite passes on Windows amd64 for analysis, `--eval`, `--eval-file`, and the
