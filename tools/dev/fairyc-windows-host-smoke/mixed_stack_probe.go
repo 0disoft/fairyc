@@ -11,29 +11,14 @@ import (
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/cruntime"
 	"github.com/0disoft/fairyc/internal/frontend"
+	"github.com/0disoft/fairyc/internal/mixedstack"
 	"github.com/0disoft/fairyc/internal/pecoff"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/windowsunwindprobe"
 )
 
-type mixedStackObservation struct {
-	Case              string            `json:"case"`
-	Profile           string            `json:"profile"`
-	Toolchain         string            `json:"toolchain"`
-	FairySourceSHA256 string            `json:"fairySourceSHA256"`
-	GeneratedCSHA256  string            `json:"generatedCSHA256"`
-	CompanionSHA256   string            `json:"companionSourceSHA256"`
-	ImageSHA256       string            `json:"imageSHA256"`
-	CallerSHA256      string            `json:"callerSHA256"`
-	CalleeSHA256      string            `json:"calleeSHA256"`
-	RuntimeFunctions  int               `json:"runtimeFunctions"`
-	Exit              int32             `json:"exit"`
-	TrapCode          uint8             `json:"trapCode"`
-	TrapCategory      string            `json:"trapCategory"`
-	TrapControlHex    string            `json:"trapControlHex"`
-	Trace             []mixedStackEvent `json:"trace"`
-}
+type mixedStackObservation = mixedstack.Observation
 
 func runWindowsMixedStackProbe(toolchain cdriver.WindowsHostToolchain) ([]mixedStackObservation, error) {
 	runtimeSource, err := cruntime.WindowsRunSource(cruntime.NativeTrapExitBase)

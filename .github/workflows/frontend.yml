@@ -41,14 +41,14 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Test CI scripts
-        if: runner.os == 'Linux'
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
+      - name: Test CI scripts
+        if: runner.os == 'Linux'
+        run: go test -mod=readonly -count=1 ./.github/scripts/evidence
       - name: Vet
         run: go vet -mod=readonly ./...
       - name: Provision Linux HTTPS headers
@@ -62,7 +62,7 @@ jobs:
       - name: Test
         if: runner.os == 'Linux'
         shell: bash
-        run: go test -mod=readonly -count=1 -timeout 75m -json ./... | python3 -B .github/scripts/linux_phase2_evidence.py
+        run: go test -mod=readonly -count=1 -timeout 75m -json ./... | go run ./.github/scripts/evidence linux
       - name: Test Windows core packages
         if: runner.os == 'Windows'
         run: |
@@ -160,7 +160,7 @@ jobs:
           SOURCE_SHA: ${{ steps.revision.outputs.source_sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
           SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
-        run: python -B .github/scripts/windows_mixed_stack_evidence.py "$env:RUNNER_TEMP/fairyc-mixed-stack.json"
+        run: go run ./.github/scripts/evidence windows "$env:RUNNER_TEMP/fairyc-mixed-stack.json"
       - name: Record Windows native verification identity
         id: receipt
         if: ${{ always() && steps.revision.outcome == 'success' }}

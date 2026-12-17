@@ -69,7 +69,7 @@ cost three seconds. The current Go test listing determines coverage.
 
 To refresh the weights, save each successful Windows CLI job log in a separate
 `.log` file using `gh run view RUN_ID --job JOB_ID --log`. Run
-`python -B .github/scripts/windows_cli_timings.py RUN_ID LOG_DIRECTORY` and save
+`go run ./.github/scripts/evidence timings RUN_ID LOG_DIRECTORY` and save
 its output as UTF-8 in the timings file. The extractor requires one result for
 each reported entry and all shards from the same matrix. Inspect the complete
 assignment with `.github/scripts/test-windows-cli.ps1 -ShardCount 12 -PlanOnly`.
@@ -96,7 +96,7 @@ Each Windows-native attempt whose revision check succeeds writes a
 `smokeOutcome`, `mixedStackOutcome` and `passed`; `passed` requires both outcomes to be `success`.
 The same smoke execution writes `fairyc.windows-mixed-stack/v1` with ten low/optimized native
 observations. The existing job removes stale output before the run and supplies its verified
-checkout SHA. `windows_mixed_stack_evidence.py` requires that receipt SHA, current HEAD and
+checkout SHA. `go run ./.github/scripts/evidence windows` requires that receipt SHA, current HEAD and
 `source_sha` to agree, and the requested candidate to match when specified. It validates the
 complete case/profile set, source/object/image hashes, ordered live frames, handler/data/caller
 addresses, callback result, C-contained catch/finally and private assertion-trap mapping.
@@ -126,7 +126,7 @@ Package patch versions remain unpinned. The full native fixture command still va
 headers, linking, startup, and sanitizers; version preflight is not a replacement for that execution.
 
 The Linux Go suite runs exactly once, with `go test -mod=readonly -count=1 -timeout 75m -json ./...` piped
-into `python3 -B .github/scripts/linux_phase2_evidence.py`, which streams selected test output,
+into `go run ./.github/scripts/evidence linux`, which streams selected test output,
 package summaries and failures. If a package fails with tests still running, the log names them.
 The same stream supplies a log ranking of up to 20 completed tests and subtests by Go's
 `Elapsed` value. Parent and subtest durations can overlap.
@@ -159,7 +159,7 @@ The Go suite command and runner count are unchanged, and no native tests are
 repeated.
 The explicit Bash shell preserves pipeline failure if either the Go suite or receipt checker fails.
 
-Local CI helper checks: `python -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
+Local CI helper checks: `go test -count=1 ./.github/scripts/evidence` (PowerShell 7 runs the workflow blocks).
 Workflow syntax: `actionlint` from the repository root.
 
 Local Windows cache-only measurements:
