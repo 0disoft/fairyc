@@ -109,7 +109,7 @@ Absence returns the length.
 On Linux AMD64, run the following from the repository root.
 
 ```sh
-python3 tools/benchmarks/native/search.py --compiler fairyc --samples 21
+go run ./tools/benchmarks/native/runner search --compiler fairyc --samples 21
 ```
 
 The runner rotates execution order and records individual nanosecond

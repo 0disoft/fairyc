@@ -98,7 +98,7 @@ main() -> i32 {
 
 find returns the first offset or length. sum_i32 uses checked ordered
 addition. chunk_len(remaining) clamps the runtime lane count. brighten
-uses saturating addition. Run tools/benchmarks/native/search.py with
+uses saturating addition. Run go run ./tools/benchmarks/native/runner search with
 --position first, middle, last or absent. The default compares raw kernels
 on 256 KiB. --safe compares std.search on 4096 bytes (the fixed array
 limit), excluding preparation. Both include dispatch and timing overhead.
@@ -108,7 +108,7 @@ general parity with assembly.
 ## 2.40 — paired measurements and optimization decisions
 Use inspect --optimization-report --json or --missed for function-level
 decisions. Bounds proofs precede LLVM. LLVM pass remarks are separate.
-search.py --compare --size 4096 measures SDK, raw 32-byte and scalar-source
+go run ./tools/benchmarks/native/runner search --compare --size 4096 measures SDK, raw 32-byte and scalar-source
 implementations on matching data. Allocation and copying precede timing.
 
 ## 2.41 — shared vector support policy
@@ -188,10 +188,10 @@ is inferred from C. FFI diffs list direct MIR callers for changed imports.
   Updated embedded files require refreshing affected locks.
 - The v4 capability path guarded-only means a guarded specialization may
   be present in MIR but cannot execute on this backend.
-- Compare search implementations with tools/benchmarks/native/search.py
+- Compare search implementations with go run ./tools/benchmarks/native/runner search
   --compare --size 262144 --position absent. The size must be a multiple
   of four in 16..262144. The SDK uses a dynamic aligned buffer above 4096.
-  run.py --metrics includes per-process peak RSS on Linux, executable bytes,
+  go run ./tools/benchmarks/native/runner run --metrics includes per-process peak RSS on Linux, executable bytes,
   throughput and actual warm builds including publication. Cache eligibility
   depends on toolchain and header inputs. No timing thresholds are implied.
 
@@ -263,7 +263,7 @@ bytes. External dependencies, system headers, build/, training output and
 environment variables are outside this check. It is not authentication.
 
 ## 2.60 — search diagnostics and optimization reason codes
-search.py --diagnose compares raw, scalar, auto, a forced baseline floor
+go run ./tools/benchmarks/native/runner search --diagnose compares raw, scalar, auto, a forced baseline floor
 and a local copy of the direct SDK kernel (which can inline). Use sizes
 16..1048576 divisible by four. Compare aligned and tail sizes separately.
 --baseline FILE checks compiler, model, affinity and workload before
@@ -348,7 +348,7 @@ dependencies are checked. This does not pin system libraries, tools or
 link inputs and does not replace GCC --verify-native. To revert use the
 existing C path with its own lock. No cache reuse of verified C objects.
 
-tools/benchmarks/native/workloads.py compares C and native builds for
+go run ./tools/benchmarks/native/runner workloads compares C and native builds for
 SQLite resource handling, zlib, numeric reductions and the original file
 scanner with a small C reader. --full-file-cli requests the complete
 filesystem CLI, currently outside the LLVM subset. The runner reports
@@ -370,7 +370,7 @@ The verified owner stays in MIR. Native code preserves pointer and length, norma
 A verified SDK package identity admits only registered Linux symbols. Programs using process arguments receive a main wrapper. Private record layout recursion is bounded and stays outside the foreign ABI. Cast source types come from verified MIR OwnerType.
 
 ## 2.74 — Exercise full file search by default
-The scanner skips runs without candidates while retaining cross-chunk partial matches. workloads.py checks CLI arguments, directories, missing inputs and matches across 4096-byte reads. Use --scanner-only for historical C I/O.
+The scanner skips runs without candidates while retaining cross-chunk partial matches. go run ./tools/benchmarks/native/runner workloads checks CLI arguments, directories, missing inputs and matches across 4096-byte reads. Use --scanner-only for historical C I/O.
 
 ## 2.75 — Validate parameterized C factories and native SQLite transactions
 In handles/v2, parameters is an optional array of up to 16 i32 or u32 arguments matching C int or unsigned int. Arguments follow the parent and precede the output pointer. Run `CGO_ENABLED=1 go run ./_verify --kernels --backend native` from examples/sqlite_index for both profiles.

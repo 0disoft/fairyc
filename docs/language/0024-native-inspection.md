@@ -45,10 +45,10 @@ command executes the program or publishes build artifacts.
 Run from the repository root with Python 3, a C toolchain and Clang.
 
 ```sh
-python3 tools/benchmarks/native/run.py --compiler /absolute/path/to/fairyc --samples 9 > results.json
+go run ./tools/benchmarks/native/runner run --compiler /absolute/path/to/fairyc --samples 9 > results.json
 ```
 
-The [runner](../../tools/benchmarks/native/run.py) builds the same language 22
+The [runner](../../tools/benchmarks/native/runner/) builds the same language 22
 workspace twice in a temporary directory with release flags. It compares Fairy
 C's C and native LLVM backends. The C companion supplies disjoint static arrays,
 a monotonic clock and reference checks. Only the four static address getters
