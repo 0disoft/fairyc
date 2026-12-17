@@ -37,7 +37,7 @@ assert(v::push<model::Field>(ref mut fields,model::Field{.name=payloadvariant0_1
 let payloadvariant0_1=model::Range{.first=first_payloadvariant0_1,.count=2};
 assert(v::push<model::Variant>(ref mut variants,model::Variant{.name=variant0_1,.fields=payloadvariant0_1}).is_ok);
 let variants0=model::Range{.first=first_variants0,.count=2};
-var item0=model::Item{.kind=kind0,.name=name0,.abi=abi0,.link=link0,.owner=owner0,.result=result0,.effects=effects0,.abilities=abilities0,.parameters=parameters0,.fields=fields0,.variants=variants0,.repr_c=false,.unsafe_call=false,.must_use=false};
+var item0=model::Item{.origin=0,.kind=kind0,.name=name0,.abi=abi0,.link=link0,.owner=owner0,.result=result0,.effects=effects0,.abilities=abilities0,.parameters=parameters0,.fields=fields0,.variants=variants0,.repr_c=false,.unsafe_call=false,.must_use=false};
 if(mode==12){item0.name.end=1048577;}
 assert(v::push<model::Item>(ref mut items,item0).is_ok);
 let kind1=text(ref mut names,b"foreign-function");
@@ -60,7 +60,7 @@ let first_fields1=v::len<model::Field>(ref fields);
 let fields1=model::Range{.first=first_fields1,.count=0};
 let first_variants1=v::len<model::Variant>(ref variants);
 let variants1=model::Range{.first=first_variants1,.count=0};
-var item1=model::Item{.kind=kind1,.name=name1,.abi=abi1,.link=link1,.owner=owner1,.result=result1,.effects=effects1,.abilities=abilities1,.parameters=parameters1,.fields=fields1,.variants=variants1,.repr_c=false,.unsafe_call=true,.must_use=true};
+var item1=model::Item{.origin=0,.kind=kind1,.name=name1,.abi=abi1,.link=link1,.owner=owner1,.result=result1,.effects=effects1,.abilities=abilities1,.parameters=parameters1,.fields=fields1,.variants=variants1,.repr_c=false,.unsafe_call=true,.must_use=true};
 if(mode==8){item1.abilities=model::Range{.first=0,.count=1};}
 assert(v::push<model::Item>(ref mut items,item1).is_ok);
 let kind2=text(ref mut names,b"function");
@@ -84,7 +84,7 @@ let first_fields2=v::len<model::Field>(ref fields);
 let fields2=model::Range{.first=first_fields2,.count=0};
 let first_variants2=v::len<model::Variant>(ref variants);
 let variants2=model::Range{.first=first_variants2,.count=0};
-var item2=model::Item{.kind=kind2,.name=name2,.abi=abi2,.link=link2,.owner=owner2,.result=result2,.effects=effects2,.abilities=abilities2,.parameters=parameters2,.fields=fields2,.variants=variants2,.repr_c=false,.unsafe_call=true,.must_use=true};
+var item2=model::Item{.origin=0,.kind=kind2,.name=name2,.abi=abi2,.link=link2,.owner=owner2,.result=result2,.effects=effects2,.abilities=abilities2,.parameters=parameters2,.fields=fields2,.variants=variants2,.repr_c=false,.unsafe_call=true,.must_use=true};
 if(mode==2){item2.must_use=false;}if(mode==5){item2.parameters.first=32768;}
 assert(v::push<model::Item>(ref mut items,item2).is_ok);
 let kind3=text(ref mut names,b"resource");
@@ -108,7 +108,7 @@ let first_fields3=v::len<model::Field>(ref fields);
 let fields3=model::Range{.first=first_fields3,.count=0};
 let first_variants3=v::len<model::Variant>(ref variants);
 let variants3=model::Range{.first=first_variants3,.count=0};
-var item3=model::Item{.kind=kind3,.name=name3,.abi=abi3,.link=link3,.owner=owner3,.result=result3,.effects=effects3,.abilities=abilities3,.parameters=parameters3,.fields=fields3,.variants=variants3,.repr_c=false,.unsafe_call=false,.must_use=false};
+var item3=model::Item{.origin=0,.kind=kind3,.name=name3,.abi=abi3,.link=link3,.owner=owner3,.result=result3,.effects=effects3,.abilities=abilities3,.parameters=parameters3,.fields=fields3,.variants=variants3,.repr_c=false,.unsafe_call=false,.must_use=false};
 if(mode==4){item3.kind=kind2;item3.name=name2;item3.abilities=model::Range{.first=0,.count=0};}if(mode==7){item3.abilities.count=0;}if(mode==9){item3.abilities.first=first_abilities3+2;item3.abilities.count=1;}
 assert(v::push<model::Item>(ref mut items,item3).is_ok);
 let kind4=text(ref mut names,b"struct");
@@ -133,7 +133,7 @@ assert(v::push<model::Field>(ref mut fields,model::Field{.name=fields4_n1,.type=
 let fields4=model::Range{.first=first_fields4,.count=2};
 let first_variants4=v::len<model::Variant>(ref variants);
 let variants4=model::Range{.first=first_variants4,.count=0};
-var item4=model::Item{.kind=kind4,.name=name4,.abi=abi4,.link=link4,.owner=owner4,.result=result4,.effects=effects4,.abilities=abilities4,.parameters=parameters4,.fields=fields4,.variants=variants4,.repr_c=true,.unsafe_call=false,.must_use=false};
+var item4=model::Item{.origin=0,.kind=kind4,.name=name4,.abi=abi4,.link=link4,.owner=owner4,.result=result4,.effects=effects4,.abilities=abilities4,.parameters=parameters4,.fields=fields4,.variants=variants4,.repr_c=true,.unsafe_call=false,.must_use=false};
 assert(v::push<model::Item>(ref mut items,item4).is_ok);
 let alpha=text(ref mut names,if(mode==3){b"zeta"}else{b"alpha"});let zeta=text(ref mut names,if(mode==3 || mode==10){b"alpha"}else{b"zeta"});if(mode!=11){assert(v::push<model::Module>(ref mut modules,model::Module{.path=alpha,.items=model::Range{.first=0,.count=5}}).is_ok);assert(v::push<model::Module>(ref mut modules,model::Module{.path=zeta,.items=model::Range{.first=5,.count=0}}).is_ok);}return model::assemble(names,lists,fields,variants,items,modules);}
 fn bytes::Buffer encoded(ref state::Plan layouts,ref model::Descriptor p){var usize work=0;return switch(public_interface::encode(layouts,7,p,ref mut work)){case .ok(b):{b}case .err(_):{assert(false);return encoded(layouts,p);}};}

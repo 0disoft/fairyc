@@ -9,6 +9,7 @@ import module_signatures as signatures;
 import module_registry as registry;
 import module_state_layout as budget;
 import syntax as syntax;
+import sdk_authority as sdk;
 import std::bytes as bytes;
 import std::vec as v;
 import module_state_graph_source as authored;
@@ -32,10 +33,46 @@ fn Result<model::Text,u32> type(ref mut bytes::Buffer names,ref v::Vec<syntax::P
 fn Result<model::Range,u32> effects(ref mut bytes::Buffer names,ref mut v::Vec<model::Text> lists,u32 bits,bool abilities,ref mut usize work){let first=v::len<model::Text>(lists);let ref u8[] labels=if(abilities){b"drop|store|key|"}else{b"block_context|clock|console|emit|environment|external_call|filesystem|network|process|random|storage_read|storage_write|"};var usize start=0;var usize end=0;var usize i=0;let u32[3] ability_flags=[1,2,4];let u32[12] flags=[128,32,1,256,4,512,2,16,8,64,1024,2048];if(abilities && (bits==0 || bits>7 || (bits&4)!=0 && (bits&2)==0) || !abilities && bits>4095){return .err(9);}while(end<labels.len){if(!budget::charge(work,1)){return .err(10);}if(labels[end]==124){let u32 bit=if(abilities){ability_flags[i]}else{flags[i]};if((bits&bit)!=0){let name=switch(text(names,labels[start..end],work)){case .ok(t):{t}case .err(code):{return .err(code);}};if(v::len<model::Text>(lists)>=32768){return .err(10);}if(!v::push<model::Text>(lists,name).is_ok){return .err(11);}}i+=1;start=end+1;}end+=1;}return .ok(model::Range{.first,.count=v::len<model::Text>(lists)-first});}
 fn Result<usize,u32> shape(ref v::Vec<typed::Shape> graph_shapes,usize source,usize declaration,ref mut usize work){var usize i=0;while(i<v::len<typed::Shape>(graph_shapes)){if(!budget::charge(work,1)){return .err(10);}let s=*v::at<typed::Shape>(graph_shapes,i);if(s.module_index==source && s.declaration==declaration){return .ok(i);}i+=1;}return .err(9);}
 fn Result<model::Field,u32> field(ref mut bytes::Buffer names,ref v::Vec<syntax::Parsed> sources,ref signatures::Program metadata,ref v::Vec<types::Type> graph,ref v::Vec<typed::Shape> graph_shapes,ref v::Vec<typed::Field> graph_fields,ref bytes::Buffer graph_names,bool source_current,ref type_text::Coordinates coordinates,ref ids::Table named,usize owner,usize id,ref mut usize work){if(!budget::charge(work,1)){return .err(10);}let f=*v::at<typed::Field>(graph_fields,id);let name=switch(text(names,bytes::view(graph_names)[f.name_start..f.name_end],work)){case .ok(t):{t}case .err(code):{return .err(code);}};let value=switch(type(names,sources,metadata,graph,source_current,coordinates,named,owner,f.type,work)){case .ok(t):{t}case .err(code):{return .err(code);}};return .ok(model::Field{.name,.type=value});}
+// Only a direct return of the first argument or an authenticated SDK
+// projection establishes this origin. A result type alone is insufficient.
+fn u32 borrow_origin(ref syntax::Parsed p,syntax::Declaration d,ref u8[] result){
+    var usize at=0;
+    while(at+7<=result.len && (bytes::equal(result[at..at+7],b"Result<") || bytes::equal(result[at..at+7],b"Option<"))){at+=7;}
+    if(at+4>result.len || !bytes::equal(result[at..at+4],b"ref ") || d.body==0 || d.entry_count==0){return 0;}
+    let mutable=at+8<=result.len && bytes::equal(result[at..at+8],b"ref mut ");
+    let arg=syntax::entry_at(p,d.entry_start);
+    if(arg.kind!=1){return 0;}
+    let raw=syntax::source_view(p);
+    let name=raw[arg.name_start..arg.name_end];
+    let body=syntax::statement_at(p,d.body);
+    if(body.first!=0 && body.expression==0){
+        let link=syntax::statement_at(p,body.first);
+        if(link.kind==7 && link.second==0 && link.first!=0){
+            let ret=syntax::statement_at(p,link.first);
+            if(ret.kind==3 && ret.expression!=0 && bytes::equal(syntax::expression_text(p,ret.expression),name)){
+                return if(mutable){2}else{1};
+            }
+        }
+    }
+    var usize i=0;
+    while(i<d.attribute_count){
+        let attr=syntax::attribute_at(p,d.attribute_start+i);
+        if(attr.argument_count==1 && bytes::equal(raw[attr.name_start..attr.name_end],b"returns_borrow") && bytes::equal(syntax::attribute_argument_text(p,attr.argument_start),name)){
+            let first=syntax::declaration_at(p,0);
+            let path=raw[first.name_start..first.name_end];
+            if(first.kind==1 && sdk::authentic(path,raw)){
+                if(!mutable){return 1;}
+                return if(bytes::equal(path,b"std::vec")){3}else{2};
+            }
+        }
+        i+=1;
+    }
+    return 0;
+}
 fn Result<model::Item,u32> item(ref mut bytes::Buffer names,ref mut v::Vec<model::Text> lists,ref mut v::Vec<model::Field> fields,ref mut v::Vec<model::Variant> variants,ref v::Vec<syntax::Parsed> sources,ref signatures::Program metadata,ref v::Vec<types::Type> graph,ref v::Vec<typed::Shape> graph_shapes,ref v::Vec<typed::Field> graph_fields,ref bytes::Buffer graph_names,bool source_current,ref type_text::Coordinates coordinates,ref ids::Table named,usize owner,usize source,usize declaration,ref mut usize work){
     let p=v::at<syntax::Parsed>(sources,source);let d=syntax::declaration_at(p,declaration-1);let kind=if(d.kind==4){b"struct"}else if(d.kind==6){b"resource"}else if(d.kind==11){b"enum"}else if(d.kind==9){b"foreign-function"}else{b"function"};
     let kind_name=switch(text(names,kind,work)){case .ok(t):{t}case .err(code):{return .err(code);}};let name=switch(text(names,syntax::source_view(p)[d.name_start..d.name_end],work)){case .ok(t):{t}case .err(code):{return .err(code);}};
-    var model::Item result=model::Item{.kind=kind_name,.name,.repr_c=false,.unsafe_call=false,.must_use=false,.abi=blank(),.link=blank(),.owner=blank(),.effects=none(),.abilities=none(),.parameters=none(),.result=blank(),.fields=none(),.variants=none()};
+    var model::Item result=model::Item{.origin=0,.kind=kind_name,.name,.repr_c=false,.unsafe_call=false,.must_use=false,.abi=blank(),.link=blank(),.owner=blank(),.effects=none(),.abilities=none(),.parameters=none(),.result=blank(),.fields=none(),.variants=none()};
     if(d.kind==3 || d.kind==9){let id=signatures::identity(metadata,source,declaration);if(id==0){return .err(4501);}let s=signatures::at(metadata,id);result.unsafe_call=s.unsafe_call;result.must_use=s.must_use;result.effects=switch(effects(names,lists,s.effects,false,work)){case .ok(r):{r}case .err(code):{return .err(code);}};
         if(d.owner_end!=0){
             if(!budget::charge(work,signatures::type_count(metadata)+1)){return .err(10);}
@@ -46,7 +83,9 @@ fn Result<model::Item,u32> item(ref mut bytes::Buffer names,ref mut v::Vec<model
             result.name=switch(text(names,bytes::view(ref qualified),work)){case .ok(t):{t}case .err(code):{return .err(code);}};
         }
         if(d.kind==9){result.abi=switch(text(names,b"C",work)){case .ok(t):{t}case .err(code):{return .err(code);}};result.link=switch(text(names,signatures::linker_name(metadata,id),work)){case .ok(t):{t}case .err(code):{return .err(code);}};}
-        let first=v::len<model::Text>(lists);var usize i=0;while(i<s.parameter_count){if(!budget::charge(work,1)){return .err(10);}let value=switch(type(names,sources,metadata,graph,source_current,coordinates,named,owner,signatures::parameter_at(metadata,s.parameter_start+i),work)){case .ok(t):{t}case .err(code):{return .err(code);}};if(v::len<model::Text>(lists)>=32768){return .err(10);}if(!v::push<model::Text>(lists,value).is_ok){return .err(11);}i+=1;}result.parameters=model::Range{.first,.count=v::len<model::Text>(lists)-first};result.result=switch(type(names,sources,metadata,graph,source_current,coordinates,named,owner,s.result,work)){case .ok(t):{t}case .err(code):{return .err(code);}};return .ok(result);
+        let first=v::len<model::Text>(lists);var usize i=0;while(i<s.parameter_count){if(!budget::charge(work,1)){return .err(10);}let value=switch(type(names,sources,metadata,graph,source_current,coordinates,named,owner,signatures::parameter_at(metadata,s.parameter_start+i),work)){case .ok(t):{t}case .err(code):{return .err(code);}};if(v::len<model::Text>(lists)>=32768){return .err(10);}if(!v::push<model::Text>(lists,value).is_ok){return .err(11);}i+=1;}result.parameters=model::Range{.first,.count=v::len<model::Text>(lists)-first};result.result=switch(type(names,sources,metadata,graph,source_current,coordinates,named,owner,s.result,work)){case .ok(t):{t}case .err(code):{return .err(code);}};
+        if(d.kind==3){result.origin=borrow_origin(p,d,bytes::view(names)[result.result.start..result.result.end]);}
+        return .ok(result);
     }
     let selected=switch(shape(graph_shapes,source,declaration,work)){case .ok(id):{id}case .err(code):{return .err(code);}};let s=*v::at<typed::Shape>(graph_shapes,selected);
     if(d.kind==6){result.effects=switch(effects(names,lists,s.cleanup_effects,false,work)){case .ok(r):{r}case .err(code):{return .err(code);}};result.abilities=switch(effects(names,lists,s.abilities,true,work)){case .ok(r):{r}case .err(code):{return .err(code);}};return .ok(result);}

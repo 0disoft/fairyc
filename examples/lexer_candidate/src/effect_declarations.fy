@@ -1,5 +1,6 @@
 module effect_declarations;
 import syntax as syntax;
+import sdk_authority as sdk;
 import module_const_eval_declarations as const_eval;
 import module_inline_declarations as inline;
 import std::bytes as bytes;
@@ -24,7 +25,8 @@ pub fn Info read(ref syntax::Parsed p,usize declaration){
             if((d.kind!=3 && d.kind!=9 && d.kind!=12) || info.must_use || a.argument_count!=0){info.code=4201;info.start=a.start;info.end=a.end;return info;}
             info.must_use=true;info.must_start=a.start;info.must_end=a.end;i+=1;continue;
         }
-        if(bytes::equal(name,b"link_name") && d.kind==9){i+=1;continue;}
+        if((bytes::equal(name,b"ffi_unchecked") && d.kind==9 && a.argument_count==0 || bytes::equal(name,b"returns_borrow") && d.kind==3 && a.argument_count==1) && syntax::declaration_count(p)>0){let first=syntax::declaration_at(p,0);if(first.kind==1 && sdk::authentic(syntax::source_view(p)[first.name_start..first.name_end],syntax::source_view(p))){i+=1;continue;}}
+if(bytes::equal(name,b"link_name") && d.kind==9){i+=1;continue;}
         // The module signature owner validates const_eval placement and shape.
         if(bytes::equal(name,b"const_eval") && d.kind==3){i+=1;continue;}
         if(bytes::equal(name,b"inline") && d.kind==3){i+=1;continue;}

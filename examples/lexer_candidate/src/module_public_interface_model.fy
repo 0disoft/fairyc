@@ -9,7 +9,7 @@ pub struct Range{usize first;usize count;}
 pub struct Module{Text path;Range items;}
 pub struct Field{Text name;Text type;}
 pub struct Variant{Text name;Range fields;}
-pub struct Item{Text kind;Text name;bool repr_c;bool unsafe_call;bool must_use;Text abi;Text link;Text owner;Range effects;Range abilities;Range parameters;Text result;Range fields;Range variants;}
+pub struct Item{u32 origin;Text kind;Text name;bool repr_c;bool unsafe_call;bool must_use;Text abi;Text link;Text owner;Range effects;Range abilities;Range parameters;Text result;Range fields;Range variants;}
 pub resource Descriptor{bytes::Buffer names;v::Vec<Text> lists;v::Vec<Field> fields;v::Vec<Variant> variants;v::Vec<Item> items;v::Vec<Module> modules;cleanup{}}
 pub fn Descriptor assemble(bytes::Buffer names,v::Vec<Text> lists,v::Vec<Field> fields,v::Vec<Variant> variants,v::Vec<Item> items,v::Vec<Module> modules){return Descriptor{.names,.lists,.fields,.variants,.items,.modules};}
 pub fn usize text_bytes(ref Descriptor p){return bytes::len(ref p.names);}
