@@ -78,9 +78,14 @@ func (s *session) write(name, body string) string {
 	return p
 }
 func invoke(limit int, args ...string) object {
+	return invokeEnv(limit, nil, args...)
+}
+func invokeEnv(limit int, env []string, args ...string) object {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(limit)*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Env = append(os.Environ(), env...)
 	cdriver.ConfigureCommandCancellation(cmd)
 	var diag bytes.Buffer
 	cmd.Stderr = &diag
@@ -89,6 +94,7 @@ func invoke(limit int, args ...string) object {
 		check(err)
 	}
 	row := object{"argv": args, "cwd": absolute("."), "exit": cmd.ProcessState.ExitCode(), "stdout": strings.ReplaceAll(string(out), "\r\n", "\n"), "stderr": strings.ReplaceAll(diag.String(), "\r\n", "\n")}
+	row["seconds"] = time.Since(start).Seconds()
 	if ctx.Err() != nil {
 		row["timedOut"] = true
 		row["timeoutSeconds"] = limit
@@ -226,6 +232,11 @@ func main() {
 		default:
 			panic(a[0])
 		}
+	}
+	if os.Args[1] == "scanner_corpus" {
+		require(len(s.images) > 0 && receipt != "", "expected --images FILE... --receipt FILE")
+		s.scannerCorpus(receipt)
+		return
 	}
 	require(len(s.images) > 0 && receipt != "" && s.runner != "", "expected --images FILE... --native-runner FILE --receipt FILE")
 	check(os.MkdirAll(filepath.Dir(receipt), 0755))

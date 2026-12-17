@@ -36,3 +36,14 @@ func TestSDKInputs(t *testing.T) {
 		t.Fatal(count, len(paths))
 	}
 }
+
+func TestScannerEvidence(t *testing.T) {
+	b := `{"passed":true,"framedCases":1,"profiles":[{"passed":true,"batches":1,"malformedFrames":23},{"passed":true,"batches":2,"malformedFrames":23}]}`
+	validateCorpus([]byte(b))
+	defer func() {
+		if recover() == nil {
+			t.Fatal("partial corpus accepted")
+		}
+	}()
+	validateCorpus([]byte(strings.Replace(b, "23", "22", 1)))
+}

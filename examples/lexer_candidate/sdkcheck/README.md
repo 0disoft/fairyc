@@ -12,3 +12,5 @@ The Go runner writes Fairy C source files and manifests, checks compiler diagnos
 and compares both native profiles with the recorded expectations. File suites use the
 Windows runtime. The file_tokens suite also requires the reference loader under
 `.cache/candidate-fs/candidate-loader-dev.exe`. Use separate runs for each suite.
+
+Run the emitted scanner corpus with `go run ./examples/lexer_candidate/sdkcheck scanner_corpus --images IMAGE... --receipt FILE`. This uses the Windows native Go test and requires both compiler profiles.
