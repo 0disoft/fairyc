@@ -10,6 +10,9 @@ import (
 
 func runStableNativeTestTimeoutProof(root string) (int, error) {
 	testRoot := filepath.Join(root, "examples", "native_test_timeout_quickstart")
+	if err := lockProofWorkspace(testRoot); err != nil {
+		return 0, err
+	}
 	cases := []struct {
 		name      string
 		arguments []string

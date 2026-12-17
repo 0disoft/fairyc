@@ -38,15 +38,7 @@ func runWindowsMixedStackProbe(toolchain cdriver.WindowsHostToolchain) ([]mixedS
 		{"reject-caller-stack", "40", true, "#define FY_MIXED_STACK_SHIFT 8\n"},
 	} {
 		input := strings.ReplaceAll(windowsunwindprobe.MixedFairySource, "INPUT_VALUE", item.value)
-		parsed, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
-		if err != nil || parsed.AST == nil || len(parsed.Tree.Diagnostics) != 0 {
-			return nil, fmt.Errorf("mixed stack parse: %v %+v", err, parsed.Tree.Diagnostics)
-		}
-		checked, err := compiler.Check([]semantic.File{{Path: "main.fy", Module: parsed.AST}})
-		if err != nil || !checked.Verified || len(checked.Semantic.Diagnostics) != 0 || len(checked.Semantic.Unsupported) != 0 {
-			return nil, fmt.Errorf("mixed stack MIR: %v %+v", err, checked.Semantic.Diagnostics)
-		}
-		unit, err := cbackend.Emit(checked.MIR, "main::main", cbackend.Stage0WindowsMSVCProfile())
+		unit, err := mixedStackUnit(input)
 		if err != nil {
 			return nil, err
 		}
@@ -107,4 +99,20 @@ func runWindowsMixedStackProbe(toolchain cdriver.WindowsHostToolchain) ([]mixedS
 		}
 	}
 	return observations, nil
+}
+
+func mixedStackUnit(input string) (cbackend.Unit, error) {
+	parsed, err := frontend.AnalyzeSyntax(source.NewFile("main.fy", []byte(input)), source.DefaultLimits())
+	if err != nil || parsed.AST == nil || len(parsed.Tree.Diagnostics) != 0 {
+		return cbackend.Unit{}, fmt.Errorf("mixed stack parse: %v %+v", err, parsed.Tree.Diagnostics)
+	}
+	checked, err := compiler.Check([]semantic.File{{Path: "main.fy", Module: parsed.AST}})
+	if err != nil || !checked.Verified || len(checked.Semantic.Diagnostics) != 0 || len(checked.Semantic.Unsupported) != 0 {
+		return cbackend.Unit{}, fmt.Errorf("mixed stack MIR: %v diagnostics=%+v unsupported=%+v", err, checked.Semantic.Diagnostics, checked.Semantic.Unsupported)
+	}
+	unit, err := cbackend.Emit(checked.MIR, "main::main", cbackend.Stage0WindowsMSVCProfile())
+	if err != nil {
+		return cbackend.Unit{}, err
+	}
+	return unit, nil
 }

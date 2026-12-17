@@ -4,8 +4,10 @@ package windowsunwindprobe
 // exits the process; foreign SEH is caught before returning through Fairy.
 const MixedFairySource = `module main;
 @link_name("fairyc_fixture_mixed_outer")
+@ffi_borrow(data)
 unsafe extern C fn i32 outer(i32 value, unsafe extern C fn i32(i32, ptr mut void) callback, ptr mut void data);
 @link_name("fairyc_fixture_mixed_inspect")
+@ffi_borrow(data)
 unsafe extern C fn i32 inspect(i32 value, ptr mut void data);
 @link_name("fairyc_fixture_mixed_observe")
 unsafe extern C fn i32 observe();
