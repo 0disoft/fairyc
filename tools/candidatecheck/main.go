@@ -104,6 +104,9 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	manifest, packet, digest, within, bootstrap, editor, input                                              string
+	functions                                                                                               []string
+	requireProfile                                                                                          bool
 	source, tokenMode                                                                                       string
 	reports                                                                                                 []string
 	sourceFile                                                                                              string
@@ -137,7 +140,7 @@ func main() {
 		flag.StringVar(v, k, "", k+" path")
 	}
 	defaultTimeout := 60
-	if o.mode == "std-fs" {
+	if o.mode == "std-fs" || o.mode == "observe-frontend" {
 		defaultTimeout = 180
 	}
 	if o.mode == "native-fixed-point" {
@@ -152,6 +155,11 @@ func main() {
 	flag.StringVar(&o.baseline, "baseline", "", "baseline image")
 	flag.StringVar(&o.operation, "operation", "rename-file", "file operation")
 	flag.StringVar(&o.vcvars, "vcvars", "", "MSVC environment script")
+	for k, v := range map[string]*string{"manifest": &o.manifest, "packet": &o.packet, "packet-sha256": &o.digest, "within": &o.within, "bootstrap": &o.bootstrap, "native-stack-editor": &o.editor, "input": &o.input} {
+		flag.StringVar(v, k, "", k)
+	}
+	flag.BoolVar(&o.requireProfile, "require-profile", false, "require phase markers")
+	flag.Func("function", "LABEL=SYMBOL", func(s string) error { o.functions = append(o.functions, s); return nil })
 	flag.StringVar(&o.source, "source", "", "source path")
 	flag.StringVar(&o.tokenMode, "mode", "file-tokens", "file-tokens or scanner-budgets")
 	flag.StringVar(&o.sourceFile, "source-file", "", "external emitted C")

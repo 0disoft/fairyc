@@ -13,7 +13,7 @@ type bundle struct {
 	frames, definitions int
 }
 
-func parseParts(b []byte, complete bool) bundle {
+func decodeParts(b []byte) bundle {
 	const magic = "FYCPARTS1\n"
 	must(bytes.HasPrefix(b, []byte(magic)), "packet magic")
 	b = b[len(magic):]
@@ -34,6 +34,16 @@ func parseParts(b []byte, complete bool) bundle {
 	h, p := text(), text()
 	n := number()
 	must(n > 0 && n <= 4096, "unit count")
+	r := bundle{header: h, pool: p}
+	for range n {
+		r.units = append(r.units, text())
+	}
+	must(len(b) == 0, "trailing packet data")
+	return r
+}
+func parseParts(b []byte, complete bool) bundle {
+	r := decodeParts(b)
+	h, p := r.header, r.pool
 	must(bytes.HasPrefix(h, []byte("#ifndef FY_CANDIDATE_PROJECT_HEADER_V1\n")) && bytes.HasSuffix(h, []byte("#endif\n")) && !bytes.Contains(h, []byte("static const uint8_t fy_unit_literal_")), "header")
 	must(bytes.HasPrefix(p, []byte("/* fairyc.candidate-project-literals-c/v1 */\n#include \"fy_project.h\"\n")), "literal pool")
 	declarations := regexp.MustCompile(`extern const uint8_t fy_unit_literal_([0-9a-f]{64})\[\];`).FindAllSubmatch(h, -1)
@@ -42,11 +52,10 @@ func parseParts(b []byte, complete bool) bundle {
 	for i, s := range defs {
 		must(string(declarations[i][1]) == s, "literal order")
 	}
-	r := bundle{header: h, pool: p, definitions: len(defs)}
+	r.definitions = len(defs)
 	pattern := regexp.MustCompile(`(?m)^extern [^\n]+ fy_fn_([0-9]+)\([^\n]*\)\{`)
 	last, entries := -1, 0
-	for range n {
-		u := text()
+	for _, u := range r.units {
 		must(bytes.HasPrefix(u, []byte("/* fairyc.candidate-project-unit-c/v1 */\n#include \"fy_project.h\"\n")) && !bytes.Contains(u, []byte("const uint8_t fy_unit_literal_")), "unit")
 		for _, m := range pattern.FindAllSubmatch(u, -1) {
 			id := asInt(string(m[1]))
@@ -55,9 +64,8 @@ func parseParts(b []byte, complete bool) bundle {
 			last = id
 		}
 		entries += bytes.Count(u, []byte("int32_t fy_candidate_entry(void){"))
-		r.units = append(r.units, u)
 	}
-	must(len(b) == 0 && entries == 1 && r.frames > 0, "incomplete bundle")
+	must(entries == 1 && r.frames > 0, "incomplete bundle")
 	return r
 }
 func init() { actions["project-c-parts"] = projectParts }
