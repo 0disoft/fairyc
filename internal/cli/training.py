@@ -124,7 +124,8 @@ def main():
             if train:
                 env["LLVM_PROFILE_FILE"] = str(raw[i].absolute())
             start = time.perf_counter_ns()
-            result = subprocess.run([program or exe, *argv], env=env, timeout=60,
+            # The baseline copy must see the same argv[0] as the trained binary.
+            result = subprocess.run([exe, *argv], executable=program, env=env, timeout=60,
                                     stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
             elapsed.append(time.perf_counter_ns() - start)
             if result.returncode != (expected if evaluate else codes)[i]:
