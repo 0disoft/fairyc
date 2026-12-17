@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/examples/lexer_candidate/internal/nativechecks"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,13 +116,11 @@ func lifetime(root, dest, runner string, images []string, binaries, sources []ob
 	save(request, object{"schema": "fairyc.candidate-c-native-request/v1", "output": path("native"), "jobs": jobs})
 	run([]string{runner, request, report}, 0, 300)
 	check(json.Unmarshal(read(report), &native))
-	require(len(native) == 2*len(jobs), "incomplete observations")
-	seen := map[string]int{}
+	check(nativechecks.Matrix(jobs, native))
 	for _, row := range native {
 		name := row["name"].(string)
 		tc, ok := expected[name]
-		seen[name]++
-		require(ok && seen[name] <= 2 && (row["error"] == nil || row["error"] == "") && row["trap"] == float64(tc.Trap) && row["stdout"] == tc.Trace, row)
+		require(ok && (row["error"] == nil || row["error"] == "") && row["trap"] == float64(tc.Trap) && row["stdout"] == tc.Trace, row)
 		if tc.Trap == 0 {
 			require(row["exit"] == float64(0) && row["value"] == float64(tc.Value), row)
 		}

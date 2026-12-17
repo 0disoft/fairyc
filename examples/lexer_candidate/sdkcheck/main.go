@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/0disoft/fairyc/examples/lexer_candidate/internal/nativechecks"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"os"
 	"os/exec"
@@ -124,13 +125,11 @@ func (s *session) native() []object {
 	require(r["exit"] == 0 && r["stderr"] == "", r)
 	var rows []object
 	check(json.Unmarshal(read(report), &rows))
-	require(len(rows) == 2*len(s.jobs), "missing native results")
-	seen := map[string]int{}
+	check(nativechecks.Matrix(s.jobs, rows))
 	for _, row := range rows {
 		name := row["name"].(string)
 		tc, ok := s.expected[name]
-		seen[name]++
-		require(ok && seen[name] <= 2 && (row["error"] == nil || row["error"] == "") && row["trap"] == float64(tc.Trap) && (tc.Trap != 0 || row["value"] == float64(tc.Value)) && row["stdout"] == tc.Streams[1] && row["stderr"] == tc.Streams[2], row)
+		require(ok && (row["error"] == nil || row["error"] == "") && row["trap"] == float64(tc.Trap) && (tc.Trap != 0 || row["value"] == float64(tc.Value)) && row["stdout"] == tc.Streams[1] && row["stderr"] == tc.Streams[2], row)
 	}
 	return rows
 }
