@@ -53,6 +53,12 @@ func TestSDKInfoJSONContract(t *testing.T) {
 	if len(report.Modules) != len(wantModules) {
 		t.Fatalf("SDK module count = %d", len(report.Modules))
 	}
+	// Runtime admission is separate from native execution coverage. ARM64
+	// Linux accepts the Linux SDK symbols but not the private vector ABI.
+	foreignNames := map[string]int{
+		"std::alloc": 2, "std::allocator": 5, "std::bytes": 7, "std::fs": 40, "std::io": 9,
+		"std::json": 0, "std::num": 0, "std::process": 2, "std::text": 9, "std::vec": 6,
+	}
 	for i, module := range report.Modules {
 		want := wantModules[i]
 		if module.Name != want || module.SourcePath != "std/"+strings.TrimPrefix(want, "std::")+".fy" || module.Optional != (want == "std::allocator" || want == "std::vec" || want == "std::json") {
@@ -62,14 +68,14 @@ func TestSDKInfoJSONContract(t *testing.T) {
 			t.Fatalf("incomplete SDK module %q", module.Name)
 		}
 		for j, row := range module.Targets {
-			if row.ID != wantTargets[j].ID || row.AdmittedForeignNames > row.DeclaredForeignNames {
-				t.Fatalf("invalid admission for %s: %+v", module.Name, row)
+			declared, ok := foreignNames[want]
+			wantID := wantTargets[j].ID
+			admitted := declared
+			if wantID == target.AArch64AppleDarwin || (wantID == target.AArch64LinuxGNU && (want == "std::allocator" || want == "std::vec")) {
+				admitted = 0
 			}
-			if (wantTargets[j].OptIn || module.Name == "std::num") && row.AdmittedForeignNames != 0 {
-				t.Fatalf("foreign names incorrectly admitted for %s: %+v", module.Name, row)
-			}
-			if (module.Name == "std::fs" || module.Name == "std::vec") && !wantTargets[j].OptIn && row.AdmittedForeignNames == 0 {
-				t.Fatalf("missing native runtime admissions for %s: %+v", module.Name, row)
+			if !ok || row.ID != wantID || row.DeclaredForeignNames != declared || row.AdmittedForeignNames != admitted {
+				t.Fatalf("%s on %s: want %d declared and %d admitted, got %+v", want, wantID, declared, admitted, row)
 			}
 		}
 		for _, exported := range module.Exports {
