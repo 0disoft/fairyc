@@ -377,7 +377,7 @@ source/signature authentication remains required; the public API, runtime ABI,
 stack and deadline policies are unchanged. Behavior follows ADR 0296 and the
 current bundled filesystem source.
 
-The CLI regression in `tools/verify-candidate-create-dir-all.py` uses the authored
+The CLI regression in `go run ./tools/candidatecheck create-dir-all` uses the authored
 `tools/fixtures/candidate-create-dir-all.fy` program. It covers Unicode nested
 paths, existing directories, invalid arguments rejected before effects, retained
 prefixes after a later failure, file collisions and exact error fields. It also

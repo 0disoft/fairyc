@@ -104,6 +104,10 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	baseline, operation, vcvars                                                                             string
+	checkOnly, gaps                                                                                         bool
+	suite                                                                                                   string
+	families                                                                                                []string
 	image, compiler, label, language                                                                        string
 	cases                                                                                                   []string
 	goReceipt                                                                                               string
@@ -130,11 +134,23 @@ func main() {
 		flag.StringVar(v, k, "", k+" path")
 	}
 	defaultTimeout := 60
+	if o.mode == "std-fs" {
+		defaultTimeout = 180
+	}
 	if o.mode == "native-fixed-point" {
 		defaultTimeout = 900
 	}
 	flag.IntVar(&o.timeout, "frontend-timeout", defaultTimeout, "frontend seconds")
+	flag.IntVar(&o.timeout, "timeout", defaultTimeout, "process timeout")
+	flag.StringVar(&o.suite, "suite", "", "comparison suite")
+	flag.StringVar(&o.receipt, "candidate-build-receipt", "", "candidate receipt")
+	flag.Func("family", "fixture family", func(s string) error { o.families = append(o.families, s); return nil })
 	flag.IntVar(&o.compile, "compile-timeout", 900, "builder seconds")
+	flag.StringVar(&o.baseline, "baseline", "", "baseline image")
+	flag.StringVar(&o.operation, "operation", "rename-file", "file operation")
+	flag.StringVar(&o.vcvars, "vcvars", "", "MSVC environment script")
+	flag.BoolVar(&o.checkOnly, "check-only", false, "frontend only")
+	flag.BoolVar(&o.gaps, "observe-gaps", false, "collect all gaps")
 	flag.StringVar(&o.image, "image", "", "image to test")
 	flag.StringVar(&o.compiler, "compiler", "", "lock compiler")
 	flag.StringVar(&o.label, "label", "", "report label")

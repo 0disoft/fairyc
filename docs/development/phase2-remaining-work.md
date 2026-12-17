@@ -159,7 +159,7 @@ allocation span. The two other Region negatives agree.
 
 The [Region workspace record](../ops/evidence/candidate-region-workspace-gaps-20261023.json)
 contains 12 comparisons (six per profile): four exact matches and eight differences. The
-[adapter](../../tools/compare-candidate-region-workspaces.py) preserves each original `main.fy`,
+[adapter](../../tools/candidatecheck/comparison.go) preserves each original `main.fy`,
 replaces the fixture SDK stub with the real SDK, and exits 1 for the unresolved differences.
 
 Implementation slices identified by that audit:

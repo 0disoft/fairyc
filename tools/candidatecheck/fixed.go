@@ -38,9 +38,13 @@ func companion(build, image M) M {
 type launcher func(string, int, []string) result
 
 func launch(scratch string, t int, args []string) result {
+	return process(".", scratch, t, args)
+}
+func process(dir, scratch string, t int, args []string) result {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(t)*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, args[0], args[1:]...)
+	c.Dir = dir
 	if scratch != "" {
 		c.Env = append(os.Environ(), "TEMP="+scratch, "TMP="+scratch)
 	}
