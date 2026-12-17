@@ -15,13 +15,13 @@ Sources from [Google Fonts](https://github.com/google/fonts/tree/main/ofl):
 | `notosansdevanagari/NotoSansDevanagari[wdth,wght].ttf` | `14ec4af41f27482216d1c2229f417ff9b1425e1babb014e57d1d40d03229853e` |
 
 To rebuild subsets after adding translated characters, download those files, rename them
-`NotoSans.ttf`, `NotoSansSC.ttf`, `NotoSansKR.ttf` and `NotoSansDevanagari.ttf`, install `fonttools`, and run:
+`NotoSans.ttf`, `NotoSansSC.ttf`, `NotoSansKR.ttf` and `NotoSansDevanagari.ttf`, install HarfBuzz `hb-subset` (tested with 12.3.2 via Ubuntu libharfbuzz-bin), and run:
 
 ```text
-python tools/dev/fairyc-bench/fonts/subset.py SOURCE_DIRECTORY
+go run ./tools/dev/fairyc-bench/fonts/subset SOURCE_DIRECTORY
 ```
 
-The script keeps regular weight and the characters used in the locale catalogs, plus Latin
+The Go command keeps regular weight and the characters used in the locale catalogs, plus Latin
 and punctuation. It preserves OpenType substitution tables for Hindi shaping and renames the
 modified families to `BenchSans`, `BenchChinese`, `BenchKorean` and `BenchDevanagari`.
 
