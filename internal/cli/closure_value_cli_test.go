@@ -161,10 +161,11 @@ func TestClosureValueCLIWindowsNative(t *testing.T) {
 		t.Run(profile, func(t *testing.T) {
 			for _, command := range []string{"build", "run"} {
 				t.Run(command, func(t *testing.T) {
-					args := []string{command, "--locked"}
+					var flags []string
 					if release {
-						args = append(args, "--release")
+						flags = []string{"--release"}
 					}
+					args, _ := nativeProofCommand(t, root, command, flags...)
 					code, out, diag := runForTest(args, root)
 					if command == "build" {
 						if code != ExitSuccess || !strings.HasPrefix(out, "built: build/app.exe (x86_64-windows-msvc, ") || diag != "" {
@@ -209,10 +210,11 @@ func TestClosureValueCLIWindowsRunTraps(t *testing.T) {
 			writeWorkspaceFile(t, root, "src/main.fy", "module main;import answer as a;fn i32 main(){"+tc.body+"}")
 			closureValueCLICheck(t, root)
 			for _, release := range []bool{false, true} {
-				args := []string{"run", "--locked"}
+				var flags []string
 				if release {
-					args = append(args, "--release")
+					flags = []string{"--release"}
 				}
+				args, _ := nativeProofCommand(t, root, "run", flags...)
 				code, out, diag := runForTest(args, root)
 				if code != ExitProgramTrap || out != "" || !strings.HasPrefix(diag, "trap: division-by-zero\n  at ") || !strings.HasSuffix(diag, "\n") {
 					t.Fatalf("%v trap: (%d, %q, %q)", args, code, out, diag)

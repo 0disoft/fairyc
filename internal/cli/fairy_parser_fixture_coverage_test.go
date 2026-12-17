@@ -119,6 +119,7 @@ func TestWindowsFairyParserFixtureCoverage(t *testing.T) {
 	}
 	writeTestSource(t, root, "src/main.fy", parserFileCorpusProgram(t))
 	baseline := map[string]string{}
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		var stderr strings.Builder
 		compiled, code := compileWindowsWorkspace(root, workspaceTargetOptions{targetID: target.X8664WindowsMSVC, profile: profile, locked: profile == cdriver.OptimizedProfile}, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, &stderr)

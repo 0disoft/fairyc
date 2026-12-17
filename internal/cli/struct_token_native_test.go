@@ -68,7 +68,7 @@ func TestStructTokenAnalyzerNative(t *testing.T) {
 		args := []string{"build"}
 		profile := "dev"
 		if release {
-			args = append(args, "--release", "--locked")
+			args, _ = nativeProofCommand(t, root, "build", "--release")
 			profile = "release"
 		}
 		code, out, diag := runForTest(args, root)

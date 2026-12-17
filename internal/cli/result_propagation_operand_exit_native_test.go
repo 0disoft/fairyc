@@ -24,6 +24,7 @@ func TestWindowsResultPropagationOperandExit(t *testing.T) {
 		t.Run(f.name, func(t *testing.T) {
 			source := "module main;fn Result<i32,i32> read(){return .ok(7);}fn i32 take(i32 a,i32 b){return a+b;}fn Result<i32,i32> exercise(){" + f.body + "}fn i32 main(){return switch(exercise()){case .ok(n):{n}case .err(e):{e}};}"
 			root := writeWorkspaceSessionFixture(t, source)
+			lockTestWorkspace(t, root)
 			for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 				t.Run(profile.Name, func(t *testing.T) {
 					var diagnostics strings.Builder

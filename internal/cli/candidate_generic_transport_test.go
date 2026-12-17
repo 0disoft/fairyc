@@ -71,7 +71,7 @@ func TestCandidateGenericTransportAdmission(t *testing.T) {
 				fixture.modules = append(fixture.modules, imported.Path)
 			}
 			copyCandidateParityModules(t, root, fixture.modules...)
-			for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+			for _, args := range proofRuns(t, root) {
 				if input != "" {
 					args = append(args, "--", input)
 				}

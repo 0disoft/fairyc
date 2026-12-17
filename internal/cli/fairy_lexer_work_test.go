@@ -91,11 +91,8 @@ func testWindowsLexerWorkInputs(t *testing.T, inputs []string, extra, diagnostic
 		t.Fatal("work-budget observations exceed native output bound")
 	}
 	writeTestSource(t, root, "src/main.fy", program.String())
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" {
 			t.Fatalf("work budget release=%v code=%d stderr=%s", release, code, stderr)

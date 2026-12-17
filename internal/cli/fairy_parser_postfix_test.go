@@ -52,7 +52,7 @@ func runParserProbe(t *testing.T, program string) {
 	}
 	writeTestSource(t, root, "src/file_syntax.fy", string(identity))
 	writeTestSource(t, root, "src/main.fy", parserProbePrelude+program)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		t.Logf("native parser probe %v", args)
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {

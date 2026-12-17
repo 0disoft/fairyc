@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -105,13 +106,17 @@ func testLockedWorkspaceCompatibility(t *testing.T, fixture fs.FS, pinnedLock []
 		for _, profile := range []string{"development", "release"} {
 			t.Run(profile, func(t *testing.T) {
 				root := migratedWorkspace(t, fixture, pinnedLock)
-				args := []string{"build", "--locked"}
+				var flags []string
 				if profile == "release" {
-					args = append(args, "--release")
+					flags = append(flags, "--release")
+
 				}
-				prepareNativeProfile(t, root, args[2:]...)
+				if runtime.GOOS != "windows" {
+					prepareNativeProfile(t, root, flags...)
+				}
+				args, state := nativeProofCommand(t, root, "build", flags...)
 				code, stdout, stderr := runForTest(args, root)
-				want := fmt.Sprintf("built: %s (%s, %s, lock verified)\n", output, id, profile)
+				want := fmt.Sprintf("built: %s (%s, %s, lock %s)\n", output, id, profile, state)
 				if code != ExitSuccess || stdout != want || stderr != "" {
 					t.Fatalf("locked build: exit=%d stdout=%q stderr=%q; want stdout=%q", code, stdout, stderr, want)
 				}

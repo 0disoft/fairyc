@@ -112,7 +112,7 @@ func TestCandidateClosureUnitNamesNative(t *testing.T) {
 		t.Skip("Windows AMD64 focused probe; Linux remains batched")
 	}
 	root := closureUnitNamesWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || out != closureUnitNamesReceipt || diagnostic != "" {
 			t.Fatalf("original unit-name probe %v: %d %q %s", args, code, out, diagnostic)
 		}

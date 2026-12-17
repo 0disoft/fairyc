@@ -20,6 +20,7 @@ func TestWindowsRegionAllocationOperandTrap(t *testing.T) {
 	} {
 		t.Run(f.name, func(t *testing.T) {
 			root := writeWorkspaceSessionFixture(t, "module main;import std::alloc as alloc;fn i32 main(){var alloc::Arena arena=switch(alloc::create()){case .ok(a):{a}case .err(_):{return 1;}};region r in ref mut arena{discard "+f.expression+";}return 0;}")
+			lockTestWorkspace(t, root)
 			for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 				t.Run(profile.Name, func(t *testing.T) {
 					var diagnostics strings.Builder

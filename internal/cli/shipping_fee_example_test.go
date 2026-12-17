@@ -51,7 +51,8 @@ func TestShippingFeeExampleCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	prepareLockedBuildFixture(t, root)
-	code, stdout, stderr := runForTest([]string{"build", "--locked"}, root)
+	args, _ := nativeProofCommand(t, root, "build")
+	code, stdout, stderr := runForTest(args, root)
 	if code != ExitSuccess || stderr != "" {
 		t.Fatalf("build: exit=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}

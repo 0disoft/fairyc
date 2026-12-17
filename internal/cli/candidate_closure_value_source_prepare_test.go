@@ -155,7 +155,7 @@ func TestCandidateClosureValueSourcePrepareNative(t *testing.T) {
 	}
 	program, expected := closureSourcePrepareProgram(t)
 	root := closureSourcePrepareWorkspace(t, program)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || diagnostic != "" || out != expected {
 			t.Fatalf("focused source preparation %v: %d diagnostics=%s\nactual=%s\nexpected=%s", args, code, diagnostic, out, expected)
 		}

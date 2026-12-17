@@ -26,7 +26,8 @@ fn i32 main() {
     assert(take(.value = value) == 42);
     return 0;
 }`)
-	for _, args := range [][]string{{"check"}, {"run", "--locked"}, {"run", "--release", "--locked"}} {
+	lockTestWorkspace(t, root)
+	for _, args := range [][]string{{"check"}, {"check", "--locked"}, {"run"}, {"run", "--release"}} {
 		code, out, err := runForTest(args, root)
 		if code != ExitSuccess || err != "" {
 			t.Fatalf("%v: %d %q %s", args, code, out, err)

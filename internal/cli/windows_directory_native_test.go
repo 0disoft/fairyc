@@ -102,6 +102,7 @@ fn i32 main() {
 `
 	replace := strings.NewReplacer("TREE", strconv.Quote(filepath.ToSlash(tree)), "EMPTY", strconv.Quote(filepath.ToSlash(empty)), "MISSING", strconv.Quote(filepath.ToSlash(filepath.Join(root, "missing"))), "FILE", strconv.Quote(filepath.ToSlash(filepath.Join(tree, "plain.bin"))), "LINK_PROOF", linkProof, "CHILD_LINKS", childLinks)
 	writeTestSource(t, root, "src/main.fy", replace.Replace(program))
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		t.Run(profile.Name, func(t *testing.T) {
 			var diagnostics strings.Builder

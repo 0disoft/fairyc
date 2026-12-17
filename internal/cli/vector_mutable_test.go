@@ -20,11 +20,8 @@ language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", vectorMutableSource)
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("mutable vector release=%v: %d %q %s", release, code, stdout, stderr)
@@ -55,11 +52,8 @@ source = "src"
 	}
 
 	writeTestSource(t, root, "src/main.fy", vectorMutableScalarSource)
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("mutable scalar vector release=%v: %d %q %s", release, code, stdout, stderr)

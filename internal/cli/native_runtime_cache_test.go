@@ -38,7 +38,7 @@ func TestStableNativeRuntimeCache(t *testing.T) {
 			var diag strings.Builder
 			// Linux locked builds partition the runtime. Exercise standalone runtime
 			// reuse here and the locked CLI with the same program below.
-			options := workspaceTargetOptions{profile: profile, locked: runtime.GOOS == "windows"}
+			options := workspaceTargetOptions{profile: profile}
 			policy := workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true, overlapRuntimePreprocessing: true}
 			options.targetID = nativeWorkspaceTarget()
 			compiled, code := compileWorkspace(root, options, policy, &diag)
@@ -56,10 +56,11 @@ func TestStableNativeRuntimeCache(t *testing.T) {
 				t.Fatalf("%s %s: cache=%s exit=%d stdout=%q stderr=%q", profile.Name, want, status, exit, stdout, stderr)
 			}
 		}
-		args := []string{"run", "--locked"}
+		var flags []string
 		if profile == cdriver.OptimizedProfile {
-			args = append(args, "--release")
+			flags = append(flags, "--release")
 		}
+		args, _ := nativeProofCommand(t, root, "run", flags...)
 		var out, diag strings.Builder
 		code := RunWithInput(args, root, strings.NewReader("B"), &out, &diag)
 		if code != ExitProgramTrap || out.String() != "" || diag.String() != "trap: assertion-failed\n  at src/main.fy:6:5\n" {

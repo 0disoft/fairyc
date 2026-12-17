@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -52,8 +53,11 @@ func TestSDKJSONRetainedLocks(t *testing.T) {
 			if _, err := cdriver.HostNativeTarget(); err != nil {
 				t.Skip(err)
 			}
-			for _, args := range [][]string{{"run", "--locked"}, {"run", "--locked", "--release"}} {
-				prepareNativeProfile(t, root, args[2:]...)
+			for _, flags := range [][]string{nil, {"--release"}} {
+				if runtime.GOOS != "windows" {
+					prepareNativeProfile(t, root, flags...)
+				}
+				args, _ := nativeProofCommand(t, root, "run", flags...)
 				if code, output, err := runForTest(args, root); code != ExitSuccess || output != "" || err != "" {
 					t.Fatalf("%v: exit=%d stdout=%q stderr=%q", args, code, output, err)
 				}

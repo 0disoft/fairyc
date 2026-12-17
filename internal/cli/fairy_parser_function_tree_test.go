@@ -152,6 +152,7 @@ pub unsafe fn Pair<T,U> Owner::make<T,U>(ref mut T value,U extra,){
 	}
 	program = program[:a] + " return switch(parsed){case .ok(value):{report(value)}case .err(_):{4}};\n}\n"
 	writeTestSource(t, root, "src/main.fy", program)
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		var stderr strings.Builder
 		compiled, code := compileWindowsWorkspace(root, workspaceTargetOptions{targetID: target.X8664WindowsMSVC, profile: profile, locked: profile == cdriver.OptimizedProfile}, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, &stderr)

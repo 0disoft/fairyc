@@ -60,7 +60,7 @@ func TestCandidateClosureCleanupMIRNative(t *testing.T) {
 		t.Skip("small native cleanup probe requires Windows AMD64; Linux remains batched")
 	}
 	root := candidateClosureCleanupMIRWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || out != "" || diagnostic != "" {
 			t.Fatalf("closure cleanup native %v: %d %q %s", args, code, out, diagnostic)
 		}

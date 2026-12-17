@@ -75,11 +75,8 @@ language = "fairyc-language/21"
 source = "src"
 `)
 	writeTestSource(t, root, "src/main.fy", program.String())
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" || stdout != expected.String() {
 			t.Fatalf("roundtrip release=%v: code=%d stderr=%s\ngot %q\nwant %q", release, code, stderr, stdout, expected.String())

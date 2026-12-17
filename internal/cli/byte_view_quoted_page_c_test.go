@@ -46,6 +46,7 @@ import pages as pages;
 		{"long-first-page", `"` + strings.Repeat("a", 10000) + `"`, false, 0},
 		{"long-later-page", `"` + strings.Repeat("a", 10000) + `"`, false, 4096},
 	}
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		var diagnostics strings.Builder
 		fairy, code := compileWindowsWorkspace(root, workspaceTargetOptions{targetID: target.X8664WindowsMSVC, profile: profile, locked: profile == cdriver.OptimizedProfile}, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, &diagnostics)

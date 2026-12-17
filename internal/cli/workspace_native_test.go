@@ -485,7 +485,8 @@ source = "src"
 				t.Fatalf("check: %d %q %q", code, out, diag)
 			}
 			prepareLockedBuildFixture(t, root)
-			if code, out, diag := runForTest([]string{"run", "--locked"}, root); code != ExitSuccess || out != "" || diag != "" {
+			args, _ := nativeProofCommand(t, root, "run")
+			if code, out, diag := runForTest(args, root); code != ExitSuccess || out != "" || diag != "" {
 				t.Fatalf("run: %d %q %q", code, out, diag)
 			}
 		})

@@ -127,7 +127,7 @@ func TestCandidateClosureSourceDependenciesNative(t *testing.T) {
 		t.Skip("Windows AMD64 probe; Linux remains batched")
 	}
 	root := closureSourceDependenciesWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || out != "" || diagnostic != "" {
 			t.Fatalf("original dependency probe %v: %d %q %s", args, code, out, diagnostic)
 		}

@@ -87,6 +87,7 @@ func TestWindowsFairyParserSDKCorpus(t *testing.T) {
 	}
 	writeTestSource(t, root, "src/main.fy", parserSourceCorpusProgram(t, parserFileCorpusProgram(t)))
 	baseline := map[string]string{}
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		missing := requiredParserSDKFiles()
 		var stderr strings.Builder

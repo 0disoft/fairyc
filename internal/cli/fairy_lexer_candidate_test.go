@@ -236,11 +236,8 @@ func TestWindowsFairyLexerCandidate(t *testing.T) {
 	}
 	program.WriteString("return 0; }\n")
 	writeTestSource(t, root, "src/main.fy", program.String())
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" {
 			t.Fatalf("candidate release=%v code=%d stderr=%s output_bytes=%d tail=%q", release, code, stderr, len(stdout), stdout[max(0, len(stdout)-200):])

@@ -63,7 +63,7 @@ fn i32 main() {
 	appendCase(`"`+unicode+`"`, []byte(unicode), 7)
 	program.WriteString("return 0; }\n")
 	writeTestSource(t, root, "src/main.fy", program.String())
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("%v: %d %q %s", args, code, stdout, stderr)
@@ -144,7 +144,7 @@ fn i32 main() {
     if (normal != 0) { return normal; }
     return switch (make(b"true 42", 0)) { case .ok(value): { check_limit(value) } case .err(_): { 2 } };
 }`)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("%v: %d %q %s", args, code, stdout, stderr)

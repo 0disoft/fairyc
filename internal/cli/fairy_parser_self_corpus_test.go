@@ -109,6 +109,7 @@ func TestWindowsFairyParserSelfCorpus(t *testing.T) {
 	writeTestSource(t, root, "src/file_syntax.fy", string(identity))
 	writeTestSource(t, root, "src/main.fy", parserSourceCorpusProgram(t, parserCorpusProgram))
 	baseline := map[string]string{}
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		// These unchanged sources have passed complete syntax. Keep this explicit
 		// set so deletion or a newly unsupported construct cannot silently regress it.

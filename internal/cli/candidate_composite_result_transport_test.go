@@ -166,7 +166,7 @@ func TestCandidateCompositeResultGraph(t *testing.T) {
 	if code, out, diagnostics := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostics != "" {
 		t.Fatalf("Result graph cheap source check: %d %q %s", code, out, diagnostics)
 	}
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostics := runForTest(args, root); code != ExitSuccess || out != "" || diagnostics != "" {
 			t.Fatalf("Result graph %v: %d %q %s", args, code, out, diagnostics)
 		}

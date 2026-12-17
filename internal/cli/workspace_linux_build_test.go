@@ -33,7 +33,8 @@ func checkLockedNativeWorkspaceStatus(t *testing.T, root string, status int) {
 		}
 		return
 	}
-	for _, args := range [][]string{{"run", "--locked"}, {"run", "--release", "--locked"}} {
+	for _, flags := range [][]string{nil, {"--release"}} {
+		args, _ := nativeProofCommand(t, root, "run", flags...)
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
 			code, out, stderr := runForTest(args, root)
 			if code != status || out != "" || stderr != "" {

@@ -140,7 +140,7 @@ func TestCandidateClosureValuePublicText(t *testing.T) {
 	if code, out, diagnostic := runForTest([]string{"check"}, root); code != ExitSuccess || diagnostic != "" {
 		t.Fatalf("small public text source check: %d %s %s", code, out, diagnostic)
 	}
-	for _, args := range [][]string{{"run", "--", input}, {"run", "--release", "--locked", "--", input}} {
+	for _, args := range proofRuns(t, root, "--", input) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || out != "" || diagnostic != "" {
 			t.Fatalf("small public text probe %v: %d %q %s", args, code, out, diagnostic)
 		}

@@ -169,6 +169,9 @@ func runWindowsFairyLexerCorpus(t *testing.T, emittedC string, report *candidate
 	report.ProjectFiles = len(paths) - fixtureCount
 	report.FramedCases = len(names)
 	candidateScannerCorpusIdentity(report, stdin.Bytes(), expected.String())
+	if emittedC == "" {
+		lockTestWorkspace(t, root)
+	}
 	for _, release := range []bool{false, true} {
 		profile := cdriver.LowProfile
 		if release {

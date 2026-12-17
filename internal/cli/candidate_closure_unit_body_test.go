@@ -54,7 +54,7 @@ func TestCandidateClosureUnitBodyNative(t *testing.T) {
 		t.Skip("closure unit body native probe requires Windows AMD64; Linux remains batched")
 	}
 	root, count := candidateClosureUnitBodyWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostic := runForTest(args, root); code != ExitSuccess || out != "" || diagnostic != "" {
 			t.Fatalf("closure unit body native %v: %d %q %s", args, code, out, diagnostic)
 		}

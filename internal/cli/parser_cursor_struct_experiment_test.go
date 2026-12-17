@@ -115,6 +115,7 @@ func TestWindowsParserCursorStructFieldStoreNative(t *testing.T) {
         case .err(_): { 1 }
     };
 }`)
+		lockTestWorkspace(t, root)
 		for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 			var diagnostics strings.Builder
 			compiled, code := compileWindowsWorkspace(root,

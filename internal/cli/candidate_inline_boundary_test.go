@@ -48,7 +48,7 @@ func TestCandidateInlineAdmissionBoundary(t *testing.T) {
 	program.WriteString("return 0;}\n")
 	writeTestSource(t, root, "src/main.fy", program.String())
 	prepareLockedBuildFixture(t, root, "--release")
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, out, diagnostics := runForTest(args, root)
 		if code != ExitSuccess || out != "" || diagnostics != "" {
 			t.Fatalf("%v: %d %q %s", args, code, out, diagnostics)

@@ -33,12 +33,14 @@ source = "src"
 	if code != ExitSuccess || stderr != "" || !strings.Contains(stdout, "check ok:") {
 		t.Fatalf("check: %d %s %s", code, stdout, stderr)
 	}
+	lockTestWorkspace(t, root)
 	for _, release := range []bool{false, true} {
 		for _, command := range []string{"build", "run"} {
-			args := []string{command, "--locked"}
+			var flags []string
 			if release {
-				args = append(args, "--release")
+				flags = []string{"--release"}
 			}
+			args, _ := nativeProofCommand(t, root, command, flags...)
 			code, stdout, stderr := runForTest(args, root)
 			if stderr != "" {
 				t.Fatalf("%s: %s", command, stderr)
@@ -57,6 +59,7 @@ source = "src"
 	}
 	testSource := strings.NewReplacer("module main;", "module tests::vector;", "@effects(console)", "@test\n@effects(console)", "fn i32 main()", "fn void works()", "    return 41;", "").Replace(nativeVectorClient)
 	writeTestSource(t, root, "tests/vector.fy", testSource)
+	lockTestWorkspace(t, root)
 	code, _, stderr = runForTest([]string{"test", "--locked"}, root)
 	if code != ExitInvalidInvocation || !strings.Contains(stderr, "require --native") {
 		t.Fatalf("interpreter boundary: %d %s", code, stderr)
@@ -95,11 +98,13 @@ func TestWindowsVectorQuickstart(t *testing.T) {
 	if code != ExitSuccess || stderr != "" {
 		t.Fatalf("quickstart check: %d %s %s", code, stdout, stderr)
 	}
+	lockTestWorkspace(t, root)
 	for _, release := range []bool{false, true} {
-		args := []string{"run", "--locked"}
+		var flags []string
 		if release {
-			args = append(args, "--release")
+			flags = []string{"--release"}
 		}
+		args, _ := nativeProofCommand(t, root, "run", flags...)
 		code, stdout, stderr = runForTest(args, root)
 		if code != ExitSuccess || stdout != "42" || stderr != "" {
 			t.Fatalf("quickstart run: %d %s %s", code, stdout, stderr)
@@ -252,6 +257,7 @@ source = "src"
 		}
 		if !trap {
 			writeTestSource(t, root, "src/main.fy", nativeVectorClient+`
+@ffi_borrow(value)
 @link_name("fy_private_vector_release_empty_v0")
 unsafe extern C fn u32 forged(ptr mut void value);
 `)

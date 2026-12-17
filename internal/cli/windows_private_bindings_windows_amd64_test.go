@@ -12,6 +12,7 @@ import (
 func TestWindowsPrivateApplicationBindings(t *testing.T) {
 	const source = `module main;
 resource Number { i32 value; cleanup {} }
+@ffi_borrow(value)
 unsafe extern C fn i32 bridge(ptr void value);
 fn i32 decode(ref Number n){return n.value;}
 fn i32 main(){let Number n=Number{.value=41};return unsafe{bridge(ref n as ptr void)};}`
@@ -36,7 +37,9 @@ int32_t bridge(const void *value){
 		}
 	}
 	check([]string{"check"}, ExitSuccess, "")
-	check([]string{"run", "--locked"}, 41, "")
+	lockTestWorkspace(t, root)
+	checkProofSources(t, root)
+	check([]string{"run"}, 41, "")
 
 	// Reorder the retained functions without changing the C companion.
 	writeWorkspaceFile(t, root, "src/earlier.fy", "module earlier;pub fn i32 another(){return 1;}\n")
@@ -44,20 +47,22 @@ int32_t bridge(const void *value){
 	updated = strings.Replace(updated, "bridge(ref n as ptr void)};", "bridge(ref n as ptr void)}+earlier::another();", 1)
 	writeWorkspaceFile(t, root, "src/main.fy", updated)
 	check([]string{"check"}, ExitSuccess, "")
-	check([]string{"run", "--release", "--locked"}, 42, "")
-	check([]string{"build", "--release", "--locked"}, ExitSuccess, "")
+	lockTestWorkspace(t, root)
+	checkProofSources(t, root)
+	check([]string{"run", "--release"}, 42, "")
+	check([]string{"build", "--release"}, ExitSuccess, "")
 	image := filepath.Join(root, "build", "app.exe")
 	before, err := os.ReadFile(image)
 	if err != nil {
 		t.Fatal(err)
 	}
 	configure(`"main::absent"`)
-	check([]string{"build", "--locked"}, ExitBuildFailure, "missing or unsupported private application function")
+	check([]string{"build"}, ExitBuildFailure, "missing or unsupported private application function")
 	configure(`"main::decode","main::decode"`)
-	check([]string{"build", "--locked"}, ExitBuildFailure, "invalid/duplicate private Windows function")
+	check([]string{"build"}, ExitBuildFailure, "invalid/duplicate private Windows function")
 	configure(`"main::decode"`)
 	writeWorkspaceFile(t, root, "bridge.c", "invalid C code\n")
-	check([]string{"build", "--locked"}, ExitBuildFailure, "compile")
+	check([]string{"build"}, ExitBuildFailure, "compile")
 	after, err := os.ReadFile(image)
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("failed application build replaced executable", err)

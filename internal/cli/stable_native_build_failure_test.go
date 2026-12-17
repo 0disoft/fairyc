@@ -59,10 +59,15 @@ func TestStableNativeRunUsesCurrentLockedSourcesWithRetainedImage(t *testing.T) 
 	practicalFileEquals(t, lockPath, string(lock))
 	practicalFileEquals(t, imagePath, string(image))
 
-	if code, stdout, stderr := runForTest([]string{"lock", "--native"}, root); code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
+	refresh := []string{"lock", "--native"}
+	if runtime.GOOS == "windows" {
+		refresh = []string{"lock"}
+	}
+	if code, stdout, stderr := runForTest(refresh, root); code != ExitSuccess || !strings.HasSuffix(stdout, "lock updated\n") || stderr != "" {
 		t.Fatalf("refresh lock: %d %q %q", code, stdout, stderr)
 	}
 	refreshedLock := readSourceFixture(t, root, "fairy.lock")
+	run, _ = nativeProofCommand(t, root, "run")
 	if code, stdout, stderr := runForTest(run, root); code != 43 || stdout != "" || stderr != "" {
 		t.Fatalf("run after refreshing the lock: %d %q %q", code, stdout, stderr)
 	}

@@ -96,7 +96,7 @@ func TestCandidateClosureValueSourcePolicyNative(t *testing.T) {
 	}
 	oracle := closureSourcePolicyOracle(t)
 	root := closureSourcePolicyWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, out, diagnostic := runForTest(args, root)
 		if code != ExitSuccess || diagnostic != "" {
 			t.Fatalf("Fairy source pipeline %v: %d %q %s", args, code, out, diagnostic)

@@ -35,7 +35,8 @@ fn i32 main() {
     return 0;
 }
 `)
-	for _, args := range [][]string{{"check"}, {"build", "--locked"}, {"run", "--locked"}, {"run", "--release", "--locked"}} {
+	lockTestWorkspace(t, root)
+	for _, args := range [][]string{{"check"}, {"check", "--locked"}, {"build"}, {"run"}, {"run", "--release"}} {
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stderr != "" || (args[0] == "run" && stdout != "") {
 			t.Fatalf("%v: %d %q %s", args, code, stdout, stderr)

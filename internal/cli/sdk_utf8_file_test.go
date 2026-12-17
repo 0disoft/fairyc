@@ -120,11 +120,13 @@ func TestSDKUTF8FilePublication(t *testing.T) {
 	artifact := "build/emit-app" + native.ExecutableSuffix
 	for _, profile := range []string{"development", "release"} {
 		t.Run(profile, func(t *testing.T) {
-			args := []string{"build", "--locked"}
+			var flags []string
 			if profile == "release" {
-				args = append(args, "--release")
+				flags = append(flags, "--release")
+
 			}
-			want := fmt.Sprintf("built: %s (%s, %s, lock verified)\n", artifact, host, profile)
+			args, state := nativeProofCommand(t, workspace, "build", flags...)
+			want := fmt.Sprintf("built: %s (%s, %s, lock %s)\n", artifact, host, profile, state)
 			if code, stdout, stderr := runForTest(args, workspace); code != ExitSuccess || stdout != want || stderr != "" {
 				t.Fatalf("build: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 			}

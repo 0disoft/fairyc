@@ -162,7 +162,7 @@ fn i32 main() {
 			args := []string{"run"}
 			profile := "low"
 			if release {
-				args = append(args, "--release", "--locked")
+				args, _ = nativeProofCommand(t, root, "run", "--release")
 				profile = "optimized"
 			}
 			experimental := []string{"experimental", "run-workspace", "--target", string(id), "--profile", profile, "--locked"}
@@ -206,7 +206,7 @@ fn i32 main() {
 			for _, release := range []bool{false, true} {
 				args := []string{"run"}
 				if release {
-					args = append(args, "--release", "--locked")
+					args, _ = nativeProofCommand(t, root, "run", "--release")
 				}
 				code, stdout, stderr := runForTest(args, root)
 				if code != ExitProgramTrap || stdout != "" || stderr != test.want {

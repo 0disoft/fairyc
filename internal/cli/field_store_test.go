@@ -52,7 +52,8 @@ fn i32 main() {
     assert(owned_unsigned.byte == 255 && owned_unsigned.word == 4294967295);
     return 0;
 }`)
-	for _, args := range [][]string{{"check"}, {"run"}, {"run", "--release", "--locked"}} {
+	lockTestWorkspace(t, root)
+	for _, args := range [][]string{{"check"}, {"check", "--locked"}, {"run"}, {"run", "--release"}} {
 		code, stdout, stderr := runForTest(args, root)
 		validOutput := stdout == ""
 		if args[0] == "check" {

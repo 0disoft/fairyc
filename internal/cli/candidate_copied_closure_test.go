@@ -50,7 +50,7 @@ func TestCandidateCopiedClosureSyntax(t *testing.T) {
 	program += "\n@effects(console) fn i32 main(){" + calls.String() + "return 0;}\n"
 	writeTestSource(t, root, "src/main.fy", program)
 	copyCandidateParityModules(t, root, "scanner", "syntax", "generic_source_function_json")
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, out, diagnostics := runForTest(args, root)
 		if code != ExitSuccess || diagnostics != "" {
 			t.Fatalf("%v: %d %s", args, code, diagnostics)

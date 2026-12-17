@@ -144,7 +144,7 @@ func TestCandidateClosureUnitValuesNative(t *testing.T) {
 		t.Skip("closure unit values native probe requires Windows AMD64; Linux remains batched")
 	}
 	root, cases := candidateClosureUnitValuesWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		code, out, diagnostic := runForTest(args, root)
 		if code != ExitSuccess || diagnostic != "" {
 			t.Fatalf("closure unit values native %v: %d\nstdout: %s\nstderr: %s", args, code, out, diagnostic)

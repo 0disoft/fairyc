@@ -112,6 +112,7 @@ func TestWindowsFairyLexerStreamSelfCorpus(t *testing.T) {
 	writeTestSource(t, root, "src/pages.fy", string(pages))
 	writeTestSource(t, root, "src/main.fy", "module main; import pages as pages; @effects(console) fn i32 main() { return pages::run(); }")
 	pageCount := 0
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		var stderr strings.Builder
 		compiled, code := compileWindowsWorkspace(root, workspaceTargetOptions{targetID: target.X8664WindowsMSVC, profile: profile, locked: profile == cdriver.OptimizedProfile}, workspaceCompilePolicy{stableDiagnostics: true, runTrapReceipt: true}, &stderr)

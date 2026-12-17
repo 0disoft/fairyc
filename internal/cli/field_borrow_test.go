@@ -32,11 +32,8 @@ fn i32 main() {
     return 0;
 }
 `)
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("field borrow release=%v: %d %q %s", release, code, stdout, stderr)
@@ -93,11 +90,8 @@ fn i32 main() {
     return 0;
 }
 `)
-	for _, release := range []bool{false, true} {
-		args := []string{"run"}
-		if release {
-			args = append(args, "--release", "--locked")
-		}
+	for i, args := range proofRuns(t, root) {
+		release := i == 1
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
 			t.Fatalf("one-word struct store release=%v: %d %q %s", release, code, stdout, stderr)

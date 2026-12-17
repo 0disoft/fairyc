@@ -53,7 +53,7 @@ func TestCandidateClosureValueMIR(t *testing.T) {
 		t.Skip("focused Windows AMD64 MIR verifier proof; Linux deferred")
 	}
 	root := candidateClosureMIRWorkspace(t)
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		if code, out, diagnostics := runForTest(args, root); code != ExitSuccess || out != "" || diagnostics != "" {
 			t.Fatalf("focused closure MIR verifier %v: %d %q %s", args, code, out, diagnostics)
 		}

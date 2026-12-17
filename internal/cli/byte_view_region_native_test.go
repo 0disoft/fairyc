@@ -46,6 +46,7 @@ fn i32 main() {
         case .err(_): { 1 }
     };
 }`)
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		t.Run(profile.Name, func(t *testing.T) {
 			var diagnostics strings.Builder
@@ -102,6 +103,7 @@ fn i32 main() {
     assert(run(true) == 42);
     return 42;
 }`)
+	lockTestWorkspace(t, root)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		t.Run(profile.Name, func(t *testing.T) {
 			var diagnostics strings.Builder

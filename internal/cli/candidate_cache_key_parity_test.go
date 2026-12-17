@@ -44,7 +44,7 @@ func TestCandidateCacheKeyV5Parity(t *testing.T) {
 			program += "\n@effects(filesystem,environment) fn i32 main(){" + family.calls + "return 0;}\n"
 			writeTestSource(t, root, "src/main.fy", program)
 			prepareLockedBuildFixture(t, root, "--release")
-			for _, args := range [][]string{{"run", "--", fixture}, {"run", "--release", "--locked", "--", fixture}} {
+			for _, args := range proofRuns(t, root, "--", fixture) {
 				code, out, diagnostics := runForTest(args, root)
 				if code != ExitSuccess || out != "" || diagnostics != "" {
 					t.Fatalf("%v: %d %q %s", args, code, out, diagnostics)

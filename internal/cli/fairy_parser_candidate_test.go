@@ -326,7 +326,7 @@ fn i32 tree(syntax::Parsed parsed) {
 	literal(good)
 	program.WriteString(", 512)) { case .ok(parsed): { tree(parsed) } case .err(_): { 1 } }; }")
 	writeTestSource(t, root, "src/main.fy", program.String())
-	for _, args := range [][]string{{"run"}, {"run", "--release", "--locked"}} {
+	for _, args := range proofRuns(t, root) {
 		t.Logf("native parser profile %v", args)
 		code, stdout, stderr := runForTest(args, root)
 		if code != ExitSuccess || stdout != "" || stderr != "" {
