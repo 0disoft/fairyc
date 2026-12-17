@@ -27,6 +27,7 @@ import windows_rooted_file as rooted;
 import std::bytes as bytes;
 import std::process as process;
 import std::io as io;
+@ffi_borrow(count)
 @effects(filesystem) @link_name("fairyc_private_windows_handle_count_v1") unsafe extern C fn i32 handle_count(ptr mut u32 count);
 fn bytes::Buffer argument(usize at){var u8[4096] data=[0;4096];let n=switch(process::arg(at,ref mut data)){case .ok(n):{n}case .err(_):{assert(false);0}};let ref u8[] raw=ref data;return switch(bytes::copy(raw[..n])){case .ok(p):{p}case .err(_):{assert(false);bytes::empty()}};}
 @effects(console) fn void failure(rooted::Problem e){discard io::write_bytes(b"E");discard io::write_u32(e.stage);discard io::write_bytes(b":");discard io::write_u32(e.os_code);}

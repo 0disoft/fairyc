@@ -58,7 +58,7 @@ func TestCandidateImplicitReceiverExecution(t *testing.T) {
 		if _, code := prepareAtlasWorkspaceSchema(root, false, &diagnostic, atlasmap.LogicalSchemaV3); code != ExitSuccess {
 			t.Fatalf("Go implicit receiver %s: %d %s", f.name, code, &diagnostic)
 		}
-		roots = append(roots, root)
+		roots = append(roots, writeAtlasProbeWorkspace(t, f.source, false))
 	}
 	toolchain, err := cdriver.ResolveWindowsHostMSVC()
 	if err != nil {

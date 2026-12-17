@@ -23,6 +23,7 @@ import (
 const stateCommandWindowsFileProbe = `module main;
 import module_state_command_windows_file as files;import windows_cancel as cancel;import std::process as process;import std::bytes as bytes;import std::io as io;
 @link_name("GetCurrentProcess") unsafe extern C fn usize current();
+@ffi_borrow(count)
 @link_name("GetProcessHandleCount") unsafe extern C fn i32 handles(usize process,ptr mut u32 count);
 fn u32 handle_count(){var u32 count=0;assert(unsafe{handles(current(),ref mut count as ptr mut u32)}!=0);return count;}
 fn usize argument_number(usize at){var u8[32] raw=[0;32];let size=switch(process::arg(at,ref mut raw)){case .ok(p):{p}case .err(_):{assert(false);0}};var usize n=0;var usize i=0;while(i<size){assert(raw[i]>=48 && raw[i]<=57);n=n*10+(raw[i]-48) as usize;i+=1;}return n;}

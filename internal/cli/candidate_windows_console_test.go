@@ -25,8 +25,9 @@ import windows_cancel as cancel;import std::process as process;import std::io as
 @effects(filesystem) @link_name("GenerateConsoleCtrlEvent") unsafe extern C fn i32 control(u32 kind,u32 group);
 @effects(filesystem) @link_name("FreeConsole") unsafe extern C fn i32 detach();
 @effects(clock) @link_name("Sleep") unsafe extern C fn void pause(u32 ms);
-@effects(filesystem) @link_name("GetProcessHandleCount") unsafe extern C fn i32 handles(ptr mut void process,ptr mut u32 count);
-@link_name("GetCurrentProcess") unsafe extern C fn ptr mut void current();
+@ffi_borrow(count)
+@effects(filesystem) @link_name("GetProcessHandleCount") unsafe extern C fn i32 handles(usize process,ptr mut u32 count);
+@link_name("GetCurrentProcess") unsafe extern C fn usize current();
 @effects(filesystem) @link_name("SetLastError") unsafe extern C fn void set_error(u32 code);
 @effects(filesystem) @link_name("GetLastError") unsafe extern C fn u32 last_error();
 @effects(filesystem)fn u32 count(){var u32 n=0;assert(unsafe{handles(current(),ref mut n as ptr mut u32)}!=0);return n;}

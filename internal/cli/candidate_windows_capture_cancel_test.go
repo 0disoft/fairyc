@@ -23,6 +23,7 @@ import (
 const candidateCaptureCancelMain = `module main;
 import windows_cancel as cancel;import windows_run_capture as capture;import std::process as process;import std::bytes as bytes;import std::vec as v;import std::io as console;
 @link_name("GetCurrentProcess") unsafe extern C fn usize current();
+@ffi_borrow(count)
 @link_name("GetProcessHandleCount") unsafe extern C fn i32 handles(usize process,ptr mut u32 count);
 fn u32 count(){var u32 value=0;assert(unsafe{handles(current(),ref mut value as ptr mut u32)}!=0);return value;}
 @effects(console)fn void number(usize value){var out=bytes::empty();assert(bytes::append_usize(ref mut out,value).is_ok && bytes::append_byte(ref mut out,10).is_ok);discard console::write_bytes(bytes::view(ref out));}

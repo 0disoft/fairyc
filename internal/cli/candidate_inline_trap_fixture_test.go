@@ -128,6 +128,7 @@ func (fixture inlineTrapFixture) reference(t *testing.T) inlineTrapOracle {
 		var last string
 		for i, item := range fixture.cases {
 			root := fixture.workspace(t, i, family == 1)
+			useCurrentGoManifests(t, root)
 			code, out, diagnostic := runForTest([]string{"run"}, root)
 			if code != ExitProgramTrap || out != "" {
 				t.Fatalf("Go inline trap: exit=%d stdout=%q stderr=%q", code, out, diagnostic)
@@ -143,6 +144,7 @@ func (fixture inlineTrapFixture) reference(t *testing.T) inlineTrapOracle {
 			oracle.diagnostics[family][i] = diagnostic
 			last = root
 		}
+		lockTestWorkspace(t, last)
 		for i, flags := range inlineTrapTestFlags {
 			outCode, out, diagnostic := runForTest(append([]string{"test", "--json", "--locked"}, flags...), last)
 			if outCode != ExitProgramTrap || diagnostic != "" {
@@ -160,4 +162,17 @@ func TestCandidateInlineTrapReference(t *testing.T) {
 		t.Skip("Windows MSVC inline trap reference; native Linux remains deferred")
 	}
 	inlineArithmeticTraps.reference(t)
+}
+
+func TestInlineTrapInterpreterReference(t *testing.T) {
+	for _, generic := range []bool{false, true} {
+		root := inlineArithmeticTraps.workspace(t, 0, generic)
+		useCurrentGoManifests(t, root)
+		lockTestWorkspace(t, root)
+		code, out, diagnostic := runForTest([]string{"test", "--json", "--locked"}, root)
+		if code != ExitProgramTrap || diagnostic != "" {
+			t.Fatalf("inline traps: %d %s %s", code, out, diagnostic)
+		}
+		inlineArithmeticTraps.checkReport(t, out, false, false)
+	}
 }

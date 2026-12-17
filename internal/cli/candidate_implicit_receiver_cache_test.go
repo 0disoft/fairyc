@@ -44,11 +44,13 @@ func TestCandidateImplicitReceiverPersistence(t *testing.T) {
 				t.Setenv("PATH", "")
 				for _, f := range implicitReceiverExecutionSources() {
 					t.Run(f.name, func(t *testing.T) {
-						root := candidateAggregateCacheWorkspace(t, candidateAggregateLayoutFixture{
+						fixture := candidateAggregateLayoutFixture{
 							root:  strings.Replace(f.source, "module main;", "module root;", 1),
 							maker: "module maker;pub fn i32 unused(){return 1;}",
-						})
-						if code, _, diagnostic := runForTest([]string{"check"}, root); code != ExitSuccess {
+						}
+						root := candidateAggregateCacheWorkspace(t, fixture)
+						oracle := aggregateCacheWorkspaceForLanguage(t, fixture, "fairyc-language/21")
+						if code, _, diagnostic := runForTest([]string{"check"}, oracle); code != ExitSuccess {
 							t.Fatalf("Go cache source: %d %s", code, diagnostic)
 						}
 						before := remoteTree(t, root)
