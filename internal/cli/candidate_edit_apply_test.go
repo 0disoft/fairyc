@@ -29,7 +29,9 @@ func candidateEditCommandProbe(t *testing.T, main string, verify func(*testing.T
 	}
 	root := t.TempDir()
 	copyLexerExample(t, root)
-	copyCandidateParityModules(t, root, "project_edit_cli")
+	modules := copyCandidateParityModules(t, root, "project_edit_cli")
+	selectCurrentContracts(t, root, modules)
+	selectCurrentProbeSDK(t, root, modules)
 	writeTestSource(t, root, "src/main.fy", main)
 	build, support := candidateParityBuildPartsWithLimit(t, root, nil, 2<<20)
 	for _, function := range []string{"open", "write", "sync", "delete", "rename", "close"} {

@@ -71,7 +71,8 @@ import std::process as process;
 
 func TestCandidateStateGraphCompleteGuards(t *testing.T) {
 	root := writeWorkspaceSessionFixture(t, "module main;fn i32 main(){return 0;}")
-	if code, _, diagnostic := runForTest([]string{"check"}, root); code != ExitSuccess {
+	lockTestWorkspace(t, root)
+	if code, _, diagnostic := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess {
 		t.Fatalf("prepare locked input fixture: exit=%d diagnostics=%s", code, diagnostic)
 	}
 	const want = "c-owner=1001\npartition=1001\npartition-entry=1001\npartition-test=1001\nemit-test=1001\nprepare-tests=1001\ncache-workspace=9\ncache=9\ncache-aggregates=9\natlas=7\natlas-aggregates=7\natlas-version=7\n"
