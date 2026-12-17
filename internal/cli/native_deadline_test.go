@@ -53,7 +53,12 @@ fn i32 main() { return unsafe { bridge() }; }
 	}
 	prepareLockedBuildFixture(t, root)
 	args, _ := nativeProofCommand(t, root, "build")
-	args = append(args, "--json", clihelp.CompileTimeoutFlag, "60", clihelp.LinkTimeoutFlag, "60")
+	if runtime.GOOS == "linux" {
+		args = append(args, "--json")
+	} else if code, out, diag := runForTest([]string{"build", "--json"}, root); code != ExitInvalidInvocation || out != "" || !strings.Contains(diag, "requires --locked with --json") {
+		t.Fatalf("MSVC JSON without native lock: %d %q %q", code, out, diag)
+	}
+	args = append(args, clihelp.CompileTimeoutFlag, "60", clihelp.LinkTimeoutFlag, "60")
 	if code, _, diag := runForTest(args, root); code != ExitSuccess {
 		t.Fatalf("baseline build: %d %s", code, diag)
 	}

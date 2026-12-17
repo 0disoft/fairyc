@@ -255,21 +255,33 @@ source = "src"
 				t.Fatalf("run: %+v %s", outcome, category)
 			}
 		}
-		if !trap {
-			writeTestSource(t, root, "src/main.fy", nativeVectorClient+`
+	}
+}
+
+func TestVectorCandidateConsumerRuntimeDeclaration(t *testing.T) {
+	root := t.TempDir()
+	writeTestSource(t, root, "fairy.toml", `schema = "fairyc.manifest/v1"
+[package]
+uid = "test.cli.vector"
+name = "client"
+version = "1.0.0"
+language = "fairyc-language/21"
+source = "src"
+`)
+	var stderr bytes.Buffer
+
+	writeTestSource(t, root, "src/main.fy", nativeVectorClient+`
 @ffi_borrow(value)
 @link_name("fy_private_vector_release_empty_v0")
 unsafe extern C fn u32 forged(ptr mut void value);
 `)
-			forged, err := workspaceloader.LoadVectorCandidate(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			stderr.Reset()
-			_, code := lowerLoadedWorkspaceExecutable(forged, "missing", workspaceCompilePolicy{}, "test", &stderr)
-			if code == ExitSuccess || !strings.Contains(stderr.String(), "reserved for the embedded SDK") {
-				t.Fatalf("consumer runtime declaration: %d %s", code, &stderr)
-			}
-		}
+	forged, err := workspaceloader.LoadVectorCandidate(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, code := lowerLoadedWorkspaceExecutable(forged, "missing", workspaceCompilePolicy{}, "test", &stderr)
+	if code != ExitInvalidInvocation || !strings.Contains(stderr.String(), "reserved for the embedded SDK") {
+		t.Fatalf("consumer runtime declaration: %d %s", code, &stderr)
 	}
 }

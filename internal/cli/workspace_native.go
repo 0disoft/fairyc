@@ -708,11 +708,16 @@ func lowerFromSnapshot(workspace workspaceloader.Workspace, lockState string, lo
 }
 
 func lowerLoadedWorkspaceExecutable(workspace workspaceloader.Workspace, lockState string, policy workspaceCompilePolicy, subset string, stderr io.Writer) (loweredWorkspace, int) {
+	// Reject a consumer declaration of an SDK runtime symbol before MIR linkage.
+	sdkStorage, err := workspaceSDKStorage(workspace)
+	if err != nil {
+		return loweredWorkspace{}, workspaceSubsetCapabilityError(policy, stderr, subset, err)
+	}
 	program, code := checkWorkspaceMIR(workspace, policy, subset, stderr)
 	if code != ExitSuccess {
 		return loweredWorkspace{}, code
 	}
-	return lowerVerifiedExecutable(workspace, lockState, policy, subset, program, stderr)
+	return lowerExecutableWithStorage(workspace, lockState, policy, subset, program, sdkStorage, stderr)
 }
 
 func lowerVerifiedExecutable(workspace workspaceloader.Workspace, lockState string, policy workspaceCompilePolicy, subset string, program mir.Program, stderr io.Writer) (loweredWorkspace, int) {
@@ -720,6 +725,10 @@ func lowerVerifiedExecutable(workspace workspaceloader.Workspace, lockState stri
 	if err != nil {
 		return loweredWorkspace{}, workspaceSubsetCapabilityError(policy, stderr, subset, err)
 	}
+	return lowerExecutableWithStorage(workspace, lockState, policy, subset, program, sdkStorage, stderr)
+}
+
+func lowerExecutableWithStorage(workspace workspaceloader.Workspace, lockState string, policy workspaceCompilePolicy, subset string, program mir.Program, sdkStorage bool, stderr io.Writer) (loweredWorkspace, int) {
 	entryName, err := workspaceEntryName(workspace)
 	if err != nil {
 		return loweredWorkspace{}, packageFailure(stderr, err)
