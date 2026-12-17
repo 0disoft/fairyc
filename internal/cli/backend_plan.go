@@ -58,6 +58,24 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	if !backend.Supports(backend.Native, id) || id == target.RISCV64NoneELF && (requested != "native" || opts["--cache"] != "") {
 		return invocationError(stderr, "unsupported plan target")
 	}
+	// Match the explicit C routes in runCodegen before loading a lock
+	// that the RV64 C driver cannot accept.
+	checkCOptions := func() int {
+		switch id {
+		case target.RISCV64LinuxGNU:
+			if opts["--cache"] != "" || opts["--locked"] != "" {
+				return invocationError(stderr, "RV64 cross build accepts only --release")
+			}
+		case target.AArch64LinuxGNU:
+			return invocationError(stderr, "build --backend c does not accept --target aarch64-linux-gnu")
+		}
+		return ExitSuccess
+	}
+	if requested == "c" {
+		if code := checkCOptions(); code != ExitSuccess {
+			return code
+		}
+	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id}
 	ws, state, digest, code := loadForLowering(root, opts["--locked"] != "", policy, stderr)
 	if code != 0 {
@@ -76,6 +94,9 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 		if p.Err != nil {
 			if requested != "auto" || !p.fallback() {
 				return subsetCapabilityError(stderr, "native LLVM", p.Err)
+			}
+			if code := checkCOptions(); code != ExitSuccess {
+				return code
 			}
 			selected = "c"
 			reason = p.Err.Error()
@@ -103,11 +124,12 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	if selected == "native" {
 		count = len(p.Program.Functions)
 	}
-	report := map[string]any{"schema": "fairyc.build-plan/v1", "target": id, "requested": requested, "backend": selected, "reason": reason, "projection": p.Projection, "nativeFunctions": count, "runtime": components, "cacheRequested": opts["--cache"] != "", "cacheSupported": id != target.RISCV64NoneELF}
+	cacheSupported := id != target.RISCV64NoneELF && !(selected == "c" && id == target.RISCV64LinuxGNU)
+	report := map[string]any{"schema": "fairyc.build-plan/v1", "target": id, "requested": requested, "backend": selected, "reason": reason, "projection": p.Projection, "nativeFunctions": count, "runtime": components, "cacheRequested": opts["--cache"] != "", "cacheSupported": cacheSupported}
 	if opts["--json"] != "" {
 		err = json.NewEncoder(out).Encode(report)
 	} else {
-		_, err = fmt.Fprintf(out, "backend=%s target=%s projection=%s nativeFunctions=%d runtime=%v cacheSupported=%t reason=%s\n", selected, id, p.Projection, count, components, id != target.RISCV64NoneELF, reason)
+		_, err = fmt.Fprintf(out, "backend=%s target=%s projection=%s nativeFunctions=%d runtime=%v cacheSupported=%t reason=%s\n", selected, id, p.Projection, count, components, cacheSupported, reason)
 	}
 	if err != nil {
 		return outputError(stderr)
