@@ -59,6 +59,22 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
           fi
+      - name: Provision Linux profile tools
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          version=$(clang -dumpversion)
+          major=${version%%.*}
+          [[ "$major" =~ ^[0-9]+$ ]]
+          tool="/usr/lib/llvm-$major/bin/llvm-profdata"
+          if [[ ! -x "$tool" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "llvm-$major"
+          fi
+          "$tool" --version
+          bindir=$(mktemp -d "$RUNNER_TEMP/fairyc-profile.XXXXXX")
+          ln -s "$tool" "$bindir/llvm-profdata"
+          echo "$bindir" >> "$GITHUB_PATH"
       - name: Test
         if: runner.os == 'Linux'
         shell: bash

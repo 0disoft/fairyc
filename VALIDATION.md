@@ -125,6 +125,10 @@ packages are installed; GCC 13 and Clang 18 are exposed through a job-local PATH
 Package patch versions remain unpinned. The full native fixture command still validates actual
 headers, linking, startup, and sanitizers; version preflight is not a replacement for that execution.
 
+The Ubuntu frontend job places `llvm-profdata` from the matching Clang major version
+on PATH for native profile training. Install the corresponding `llvm-<major>` package
+when running the full suite locally.
+
 The Linux Go suite runs exactly once, with `go test -mod=readonly -count=1 -timeout 75m -json ./...` piped
 into `go run ./.github/scripts/evidence linux`, which streams selected test output,
 package summaries and failures. If a package fails with tests still running, the log names them.
