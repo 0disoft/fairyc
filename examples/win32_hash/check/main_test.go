@@ -62,3 +62,13 @@ func TestPortable(t *testing.T) {
 	}()
 	extract(b, m, guideText, []byte("changed"))
 }
+
+func TestGateSources(t *testing.T) {
+	t.Chdir("..")
+	for _, mode := range []string{"slow-io", "slow-save", "source-changes"} {
+		p, b := gateSources(mode)
+		if len(b) <= len(read(p)) {
+			t.Fatal(mode)
+		}
+	}
+}

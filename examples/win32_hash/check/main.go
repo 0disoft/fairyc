@@ -297,6 +297,7 @@ func main() {
 		}
 	}()
 	output := flag.String("output", "", "archive directory or ICO path")
+	gate := flag.String("gate", "", "test-only I/O gate")
 	compiler := flag.String("compiler", "", "Fairy C compiler")
 	source := flag.String("source", ".", "source project")
 	exe := flag.String("exe", "build/win32-hash.exe", "Fairy Hash image")
@@ -315,6 +316,8 @@ func main() {
 	require(flag.NArg() == 0, "unexpected argument")
 	var result obj
 	switch mode {
+	case "gate-build":
+		result = gateBuild(*compiler, *gate, *output)
 	case "prepare":
 		check(prepare("."))
 		result = obj{"ok": true}

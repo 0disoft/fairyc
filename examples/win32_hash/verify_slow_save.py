@@ -8,34 +8,15 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from profile_costs import checked
 
 
 def verify(compiler, gate_exe=None):
     example = Path(__file__).resolve().parent
     with tempfile.TemporaryDirectory(prefix='fairy-hash-slow-save-') as directory:
         root = Path(directory)
-        for name in ('src', 'native'):
-            shutil.copytree(example/name, root/name)
-        for name in ('fairy.toml', 'fairy.windows.json'):
-            shutil.copy2(example/name, root/name)
-        writer = root/'native/writer.c'
-        source = writer.read_text(encoding='utf8')
-        replacements = (
-            ('static BOOL writer_check(writer *value) {', 'static BOOL writer_check(writer *value) {\n    if (!delayed_save_gate(value->target, L"check")) { return FALSE; }'),
-            ('static BOOL writer_create(writer *value) {', 'static BOOL writer_create(writer *value) {\n    if (!delayed_save_gate(value->target, L"create")) { return FALSE; }'),
-            ('static BOOL writer_write(writer *value) {', 'static BOOL writer_write(writer *value) {\n    if (!delayed_save_gate(value->target, L"write")) { return FALSE; }'),
-            ('ok = FlushFileBuffers(value->file);', 'ok = delayed_save_gate(value->target, L"flush") && FlushFileBuffers(value->file);'),
-            ('ok = SetFileInformationByHandle(value->file, FileRenameInfo, rename, capacity);', 'ok = delayed_save_gate(value->target, L"publish") && SetFileInformationByHandle(value->file, FileRenameInfo, rename, capacity);'),
-            ('if (!CloseHandle(value->file))', 'if (!(delayed_save_gate(value->target, L"cleanup") && CloseHandle(value->file)))'),
-        )
-        for before, after in replacements:
-            if source.count(before) != 1:
-                raise RuntimeError('slow-save test hook no longer matches production transport: '+before)
-            source = source.replace(before, after)
-        writer.write_text((example/'testing/delayed_writer.c').read_text(encoding='utf8')+'\n'+source, encoding='utf8')
-        checked([compiler, 'check'], root)
-        checked([compiler, 'build', '--locked', '--release'], root)
+        subprocess.run(['go', 'run', './check', 'gate-build', '--compiler', str(compiler),
+                        '--gate', 'slow-save', '--output', str(root/'build/win32-hash.exe')],
+                       cwd=example, check=True, timeout=660, stdout=subprocess.PIPE)
         if gate_exe:
             gate_exe.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root/'build/win32-hash.exe', gate_exe)
@@ -62,6 +43,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         print(json.dumps(verify(args.compiler.resolve(), args.gate_exe.resolve() if args.gate_exe else None)))
-    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(json.dumps(dict(ok=False, error=str(error))))
         raise SystemExit(1)

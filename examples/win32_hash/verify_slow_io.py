@@ -8,29 +8,15 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from profile_costs import checked
 
 
 def verify(compiler):
     example = Path(__file__).resolve().parent
     with tempfile.TemporaryDirectory(prefix='fairy-hash-slow-io-') as directory:
         root = Path(directory)
-        for name in ('src', 'native'):
-            shutil.copytree(example/name, root/name)
-        for name in ('fairy.toml', 'fairy.windows.json'):
-            shutil.copy2(example/name, root/name)
-        reader = root/'native/reader.c'
-        source = reader.read_text(encoding='utf8')
-        for before, after in (('value->file = CreateFileW(', 'value->file = delayed_open('),
-                              ('ReadFile(value->file,', 'delayed_read(value->file,'),
-                              ('GetFileInformationByHandleEx(file, FileIdInfo,', 'delayed_metadata(file, FileIdInfo,')):
-            expected = 2 if before == 'value->file = CreateFileW(' else 1
-            if source.count(before) != expected:
-                raise RuntimeError('slow-I/O test hook no longer matches production transport')
-            source = source.replace(before, after, 1)
-        reader.write_text((example/'testing/delayed_reader.c').read_text(encoding='utf8')+'\n'+source, encoding='utf8')
-        checked([compiler, 'check'], root)
-        checked([compiler, 'build', '--locked', '--release'], root)
+        subprocess.run(['go', 'run', './check', 'gate-build', '--compiler', str(compiler),
+                        '--gate', 'slow-io', '--output', str(root/'build/win32-hash.exe')],
+                       cwd=example, check=True, timeout=660, stdout=subprocess.PIPE)
         env = dict(os.environ, FAIRY_HASH_TEST_PIPE='\\\\.\\pipe\\fairy-hash-'+uuid.uuid4().hex)
         result = subprocess.run([sys.executable, '-B', str(example/'verify_gui.py'), '--exe', str(root/'build/win32-hash.exe'), '--slow-io'],
                                 capture_output=True, timeout=90, env=env)
@@ -49,6 +35,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         print(json.dumps(verify(args.compiler.resolve())))
-    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         print(json.dumps(dict(ok=False, error=str(error))))
         raise SystemExit(1)
