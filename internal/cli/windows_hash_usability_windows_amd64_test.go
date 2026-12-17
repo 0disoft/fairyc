@@ -30,11 +30,11 @@ func verifyWindowsHashUsability(t *testing.T, image, selection string) {
 	}
 	for _, mode := range modes {
 		ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
-		args := []string{"-B", "../../examples/win32_hash/verify_gui.py", "--exe", image, "--usability", mode}
+		args := []string{"run", "../../examples/win32_hash/check", "gui", "--exe", image, "--usability", mode}
 		if highContrast && (mode == "display" || mode == "all") {
 			args = append(args, "--high-contrast")
 		}
-		out, err := exec.CommandContext(ctx, "python", args...).CombinedOutput()
+		out, err := exec.CommandContext(ctx, "go", args...).CombinedOutput()
 		cancel()
 		var report struct {
 			OK, ProcessExited bool

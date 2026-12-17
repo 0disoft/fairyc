@@ -84,19 +84,19 @@ fairyc build --release
 go run ./check cli
 go run ./check compare
 go run ./check sha
-python -B verify_gui.py
-python -B verify_gui.py --screenshot build/fairy-hash.png
-python -B verify_gui.py --desktop-hover
-python -B verify_gui.py --job-mib 64
+go run ./check gui
+go run ./check gui --screenshot build/fairy-hash.png
+go run ./check gui --desktop-hover
+go run ./check gui --job-mib 64
 go run ./check gui --job-only --job-mib 256
 go run ./check reader
 go run ./check slow-io --compiler C:\tools\fairyc.exe
-python -B verify_gui.py --usability accessibility
-python -B verify_gui.py --usability display
-python -B verify_gui.py --usability display --high-contrast
-python -B verify_gui.py --usability keyboard
-python -B verify_desktop.py
-python -B verify_desktop.py --mode narrator
+go run ./check gui --usability accessibility
+go run ./check gui --usability display
+go run ./check gui --usability display --high-contrast
+go run ./check gui --usability keyboard
+go run ./check desktop
+go run ./check desktop --mode narrator
 go run ./check benchmark --mib 64
 go run ./check benchmark --baseline C:\data\previous.exe --pairs 3 --mib 64
 go run ./check profile --compiler <path-to-fairyc.exe> --mib 64
@@ -127,7 +127,7 @@ console window. No Python/runtime/framework is required to run the EXE itself.
 
 `go run ./check cli` checks 19 real hash/save/error cases against Go SHA-256,
 including binary/empty input, Unicode paths, replacement, hard-link protection
-and exclusive temporary names. `verify_gui.py` opens the actual Windows
+and exclusive temporary names. `go run ./check gui` opens the actual Windows
 Open/Save dialogs and controls only its own process using native messages. It
 checks three reference files, paths longer than 127 characters, cancellation,
 overwrite confirmation, input protection and closing a 64 MiB job. It also checks
@@ -171,7 +171,7 @@ from an Open/Save dialog also erases and redraws all owner controls, including
 on cancellation. This hardens repainting; the reported late black rectangles
 were intermittent and their original cause has not been confirmed.
 Default tooltip checks use standard Common Controls messages on the existing
-registered tool and read the actual popup. `tooltip_probe.py` temporarily enables
+registered tool and read the actual popup. `check/tips_windows_amd64.go` temporarily enables
 tracking and restores the exact original TOOLINFO; text comes from the production
 callback, with no injected text/path/hash or app-specific command. Tooltip checks
 need no physical pointer movement. Visible paint checks require an exposed,
@@ -193,8 +193,8 @@ visual/clipboard/tooltip suite.
 Clipboard checks
 eagerly copy/restore available clipboard data handles (including text and
 binary formats), without retaining a live OLE clipboard wrapper. Optional `--screenshot`
-uses `capture_window.py` and Windows/GDI to capture the actual `sample.txt`
-result to PNG, without extra Python packages. It does not
+uses `check/capture_windows_amd64.go` and Windows/GDI to capture the actual `sample.txt`
+result to PNG, using the Go standard library. It does not
 inject precomputed hashes/paths into a private app protocol. The verifier knows
 classic and Windows 11 filename controls and Korean/English confirmation labels;
 other dialog locales are not certified.
@@ -309,7 +309,7 @@ read-only values, progress range, action states and access keys. It also checks
 native forward/reverse tab order in initial/completed/busy states; this is not
 physical keyboard input or a screen-reader voice test. Path, digest and progress
 names come from Fairy through standard IAccPropServices annotations. OLE32 is a
-system DLL; the verifier and its Python runtime are not bundled with the app.
+system DLL; the Go verification tools are not bundled with the app.
 Status changes are live regions: Fairy requests polite completion/cancellation
 announcements and assertive errors. Frequent percentage/time updates turn the
 live setting off and do not emit live-region events. The accessibility probe
@@ -333,7 +333,7 @@ Foreground denial/loss is a failure, never a synthetic-key fallback or a pass.
 Tab/Shift+Tab and focused Enter are forwarded to Fairy before the multiline
 digest Edit can consume them. Native file dialogs retain Windows key handling.
 
-`verify_desktop.py` runs the same real-key checks on a temporary input desktop.
+`go run ./check desktop` runs the same real-key checks on a temporary input desktop.
 It briefly switches the screen, preserves/restores clipboard contents, contains
 owned workers in a kill-on-close Job Object, and restores the original desktop
 in `finally` with a separate restoration watchdog. Other input helpers need not
@@ -344,7 +344,7 @@ TTS. On this machine Windows rejects that UIAccess launch with error 740.
 `speechHistoryTested:false` and `skipReason` explicitly mark the missing speech
 test; a successful harness restoration is not a successful Narrator speech test.
 No elevation prompt or alternative screen-reader installation is automated.
-`narrator_session.py` separately verifies normal-desktop launch using
+`go run ./check narrator` separately verifies normal-desktop launch using
 ShellExecuteExW with the `open` verb, without `runas`, and stops only the process
 returned by that launch. This launch smoke passed; it does not certify speech.
 The [normal-desktop Narrator record](../../docs/development/windows-hash-narrator-20261112.md)
@@ -389,7 +389,7 @@ The ZIP contains only `FairyHash.exe`, a Korean UTF-8 BOM `README.txt`, the full
 Apache 2.0 `LICENSE.txt`, and `SHA256SUMS.txt` for those three files. A sibling
 `.zip.sha256` checks the archive. Checksums detect changed bytes; they do not
 authenticate a publisher. The current template describes an unsigned build.
-Artifacts stay under ignored `dist/`; no installer or Python is distributed.
+Artifacts stay under ignored `dist/`; no installer or verifier is distributed.
 
 Packaging synchronizes `native/app.rc` from `app.toml` and `fairy.toml`, builds with
 `--locked --release`, then inspects x64/subsystem, VERSIONINFO, the themed manifest
@@ -448,7 +448,7 @@ The example's editable SVG is `native/app.svg`; `go run ./check icon` regenerate
 16/20/24/32/40/48/64/128/256px ICO using only the Go standard library. That
 small renderer supports the example's filled rounded rectangles/polygons, not
 arbitrary SVG. Directly replacing the ICO does not require running the renderer.
-Normal builds use the checked-in ICO and RC without Python. Resource files and
+Normal builds use the checked-in ICO and RC. Resource files and
 included assets are native build inputs, outside the Fairy frontend lock.
 
 Window code loads separate owned large/small icons at the current DPI and

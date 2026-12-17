@@ -24,6 +24,12 @@ func (g *gui) capture(suffix string, repaint bool) {
 	capture(g.main, p, repaint)
 }
 func capture(h uintptr, path string, repaint bool) {
+	im := renderWindow(h, repaint)
+	r := box(h, false)
+	w, height := r.width(), r.height()
+	writePNG(h, path, r, w, height, im)
+}
+func renderWindow(h uintptr, repaint bool) *image.RGBA {
 	r := box(h, false)
 	w, height := r.width(), r.height()
 	require(w > 0 && w <= 16384 && height > 0 && height <= 16384, "invalid capture bounds")
@@ -54,6 +60,9 @@ func capture(h uintptr, path string, repaint bool) {
 	for i := 0; i < len(data); i += 4 {
 		im.Pix[i], im.Pix[i+1], im.Pix[i+2], im.Pix[i+3] = data[i+2], data[i+1], data[i], 255
 	}
+	return im
+}
+func writePNG(h uintptr, path string, r rect, w, height int32, im *image.RGBA) {
 	var bounds rect
 	var out image.Image = im
 	if api(dwm, "DwmGetWindowAttribute", h, 9, uintptr(unsafe.Pointer(&bounds)), unsafe.Sizeof(bounds)) == 0 && bounds.left >= r.left && bounds.top >= r.top && bounds.right <= r.right && bounds.bottom <= r.bottom && bounds.width() > 0 && bounds.height() > 0 {

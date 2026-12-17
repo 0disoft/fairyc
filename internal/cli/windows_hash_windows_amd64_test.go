@@ -67,10 +67,6 @@ func TestWindowsHashUtility(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
 				driver := "go"
 				args := []string{"run", "../../examples/win32_hash/check", verifier.file, "--exe", image}
-				if verifier.file == "gui" && !jobOnly && !slowIO {
-					driver = "python"
-					args = []string{"-B", "../../examples/win32_hash/verify_gui.py", "--exe", image}
-				}
 				if slowIO && verifier.file == "gui" {
 					args = append(args, "--slow-io")
 				} else if jobOnly && verifier.file == "gui" {

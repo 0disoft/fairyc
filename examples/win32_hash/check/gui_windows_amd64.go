@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -124,14 +123,15 @@ func themed(id uint32) bool {
 }
 
 type gui struct {
-	root      string
-	pid       uint32
-	main      uintptr
-	done      chan struct{}
-	err       error
-	out, diag bytes.Buffer
-	bounded   bool
-	options   guiOptions
+	keyReceipts, paints, tips []obj
+	root                      string
+	pid                       uint32
+	main                      uintptr
+	done                      chan struct{}
+	err                       error
+	out, diag                 bytes.Buffer
+	bounded                   bool
+	options                   guiOptions
 }
 
 func (g *gui) path(n string) string   { return filepath.Join(g.root, n) }
@@ -296,21 +296,8 @@ func verifyGUI(image string, options guiOptions) obj {
 	defer call("SetThreadDpiAwarenessContext", previous)
 	g := &gui{root: temp(), done: make(chan struct{}), options: options}
 	defer os.RemoveAll(g.root)
-	cmd := exec.Command(image)
-	cmd.Stdout = &g.out
-	cmd.Stderr = &g.diag
-	in, e := cmd.StdinPipe()
-	check(e)
-	defer in.Close()
-	check(cmd.Start())
-	g.pid = uint32(cmd.Process.Pid)
-	go func() { g.err = cmd.Wait(); close(g.done) }()
-	defer func() {
-		if g.alive() {
-			cmd.Process.Kill()
-			<-g.done
-		}
-	}()
+	stop := g.launch(image)
+	defer stop()
 	g.main = g.unique("FairyHashWindow")
 	require(themed(g.pid), "expected Common Controls v6")
 	require(text(g.main) == "Fairy Hash" && !g.enabled(204) && !g.enabled(208), "initial title/save state")
@@ -332,7 +319,26 @@ func (g *gui) run() obj {
 	if g.options.changes {
 		return g.changes()
 	}
-	require(g.options.jobOnly, "expected --job-only")
+	if mode := g.options.usability; mode != "" {
+		r := obj{"verification": "actual-win32-hash-usability"}
+		if mode == "narrator" {
+			r["narrator"] = g.narrator()
+		}
+		if mode == "keyboard" || mode == "all" {
+			r["keyboard"] = g.keyboard()
+		}
+		if mode == "accessibility" || mode == "all" {
+			r["accessibility"] = g.accessibility()
+		}
+		if mode == "display" || mode == "all" {
+			r["display"] = g.display()
+		}
+		message(g.main, 16)
+		return r
+	}
+	if !g.options.jobOnly {
+		return g.dialogs()
+	}
 	files := g.files()
 	job := g.job()
 	message(g.main, 16)

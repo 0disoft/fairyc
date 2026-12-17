@@ -299,6 +299,7 @@ func main() {
 	output := flag.String("output", "", "archive directory or ICO path")
 	var guiConfig guiOptions
 	guiConfig.flags()
+	desktopMode := flag.String("mode", "keyboard", "isolated desktop mode")
 	retain := flag.String("gate-exe", "", "keep temporary gate image")
 	gate := flag.String("gate", "", "test-only I/O gate")
 	compiler := flag.String("compiler", "", "Fairy C compiler")
@@ -319,6 +320,12 @@ func main() {
 	require(flag.NArg() == 0, "unexpected argument")
 	var result obj
 	switch mode {
+	case "desktop":
+		require(isolate != nil, "requires Windows AMD64")
+		result = isolate(abs(*exe), *desktopMode)
+	case "narrator":
+		require(narratorSmoke != nil, "requires Windows AMD64")
+		result = narratorSmoke()
 	case "gui":
 		result = guiConfig.run(abs(*exe))
 	case "slow-io", "slow-save", "source-changes":
