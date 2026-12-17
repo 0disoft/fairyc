@@ -37,3 +37,17 @@ func TestForeignCases(t *testing.T) {
 		}
 	}
 }
+
+func TestModuleSDKIdentity(t *testing.T) {
+	authority := string(read("../../" + project + "/src/sdk_authority.fy"))
+	for _, lane := range []string{"num", "process"} {
+		p := "../../internal/sdkstdlib/retained/stage0.90/std/" + lane + ".fy"
+		if !strings.Contains(authority, sha(p)) {
+			t.Fatal("unrecognized SDK input", p)
+		}
+		corpus := decode(resource("module-program.json"))[lane].(M)
+		if len(tuples(corpus["programs"])) != 3 || len(tuples(corpus["rejections"])) != 3 {
+			t.Fatal(lane)
+		}
+	}
+}

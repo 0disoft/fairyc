@@ -47,6 +47,7 @@ func processEnv(dir, scratch string, t int, args []string, env []string, input [
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(t)*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, args[0], args[1:]...)
+	configureGroup(c)
 	c.Dir = dir
 	c.Env = env
 	c.Stdin = bytes.NewReader(input)

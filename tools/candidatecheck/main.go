@@ -3,7 +3,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 )
 
 type M = map[string]any
@@ -79,21 +77,7 @@ type result struct {
 }
 
 func execute(cwd string, timeout int, input []byte, args ...string) result {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Dir = cwd
-	cmd.Stdin = bytes.NewReader(input)
-	var b, d bytes.Buffer
-	cmd.Stdout = &b
-	cmd.Stderr = &d
-	start := time.Now()
-	e := cmd.Run()
-	elapsed := time.Since(start).Seconds()
-	if ctx.Err() != nil {
-		e = ctx.Err()
-	}
-	return result{b.Bytes(), d.Bytes(), cmd.ProcessState.ExitCode(), elapsed, e}
+	return processEnv(cwd, "", timeout, args, nil, input)
 }
 func isExit(e error) bool { var x *exec.ExitError; return errors.As(e, &x) }
 func (r result) want(code int) []byte {
@@ -195,6 +179,7 @@ func main() {
 	flag.BoolVar(&o.checkOnly, "check-only", false, "frontend only")
 	flag.BoolVar(&o.gaps, "observe-gaps", false, "collect all gaps")
 	flag.StringVar(&o.driver, "driver-receipt", "", "driver receipt")
+	flag.StringVar(&o.bootstrap, "bootstrap-receipt", "", "module validation overlay receipt")
 	flag.StringVar(&o.kind, "kind", "values", "values or strings")
 	flag.BoolVar(&o.reuseNative, "reuse-native", false, "reuse native report")
 	if o.mode == "native-cli" {
