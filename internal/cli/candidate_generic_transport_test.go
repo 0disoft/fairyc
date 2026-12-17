@@ -48,7 +48,7 @@ func TestCandidateGenericTransportAdmission(t *testing.T) {
 					t.Fatalf("build Go oracle: %v %s", err, output)
 				}
 				directory := filepath.Join(root, "signature-oracle")
-				command = exec.CommandContext(t.Context(), "python", "-B", "tools/verify-candidate-unsupported-signatures.py", "--compiler", compiler, "--output", directory)
+				command = exec.CommandContext(t.Context(), "go", "run", "./tools/signatureoracle", "--compiler", compiler, "--output", directory)
 				command.Dir = repo
 				if output, err := command.CombinedOutput(); err != nil {
 					t.Fatalf("signature oracle: %v %s", err, output)
