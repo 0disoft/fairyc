@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -63,10 +64,6 @@ func TestCandidateRegionBytesExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	support, err := nativesupport.Source(target.X8664WindowsMSVC, []string{"fy_std_arena_initialize_v0", "fy_std_arena_drop_v0", "fy_std_region_begin_v0", "fy_std_region_reset_v0", "fy_std_region_allocate_zeroed_v0", "fy_std_region_copy_bytes_v0"}, nativesupport.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	currentAtlasProbeSize(t, "project_atlas_source", candidateRegionBytesMain(), 2<<20, func(t *testing.T, image string) {
 		t.Setenv("PATH", "")
 		for i, root := range roots {
@@ -74,6 +71,15 @@ func TestCandidateRegionBytesExecution(t *testing.T) {
 				code, output, stderr := fetchCLIProcess(t, image, root, nil, "")
 				if code != 0 || stderr != "" || !strings.Contains(output, "fy_candidate_entry") {
 					t.Fatalf("Fairy interpreter/C emission: %d %.1000s %q", code, output, stderr)
+				}
+				// Whole-program emission includes SDK bodies outside the entry path.
+				var symbols []string
+				for _, match := range regexp.MustCompile(`\b(fy_std_[A-Za-z0-9_]+)\s*\(`).FindAllStringSubmatch(output, -1) {
+					symbols = append(symbols, match[1])
+				}
+				support, err := nativesupport.Source(target.X8664WindowsMSVC, symbols, nativesupport.Options{})
+				if err != nil {
+					t.Fatal(err)
 				}
 				for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 					native, err := cdriver.BuildWindowsMSVCTargetParts(toolchain, profile, "/* single-buffer transport */\n", "typedef int fy_empty_literals;\n", []string{output}, support)

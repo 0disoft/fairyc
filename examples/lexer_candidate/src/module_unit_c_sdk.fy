@@ -40,7 +40,7 @@ pub fn ref layout_index::Index layout_lookup(ref Plan p){return ref p.indexed;}
 pub fn usize vector_layout(ref Plan p,usize type){return if(type==0 || type>v::len<usize>(ref p.vectors)){0}else{*v::at<usize>(ref p.vectors,type-1)};}
 pub fn usize status_field(ref ir::Program p,ref Plan plan){assert(plan.alloc_error!=0);return ir::layout_at(p,layout(plan,plan.alloc_error)-1).value.field_start+1;}
 // Other authenticated SDK components still need their storage/record bridges.
-pub fn bool admitted(usize code){return code>=1 && code<=32 || code==70 || code==71 || file_storage::admitted(code);}
+pub fn bool admitted(usize code){return code>=1 && code<=32 || code==70 || code==71 || code==75 || file_storage::admitted(code);}
 pub fn usize record(ref Plan p,usize type){return if(type==0 || type>v::len<usize>(ref p.records)){0}else{*v::at<usize>(ref p.records,type-1)};}
 fn usize layout(ref Plan p,usize type){return *v::at<usize>(ref p.layouts,type-1);}
 fn Result<usize,clean::Problem> shape(ref ir::Program p,ref layout_index::Index indexed,ref syntax::Parsed original,usize type,ref mut usize work){let t=clean::type_at(ir::cleanup_ir(p),type);if(t.declaration==0 || t.declaration>syntax::declaration_count(original)){return .err(fail(1001,t.module_index,0,0));}let d=syntax::declaration_at(original,t.declaration-1);var u32 code=0;let found=layout_index::find(indexed,type,work,ref mut code);if(code!=0){return .err(fail(code,t.module_index,d.start,d.end));}var usize i=0;
