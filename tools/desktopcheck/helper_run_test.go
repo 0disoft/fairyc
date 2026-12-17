@@ -1,4 +1,4 @@
-package desktopapp
+package desktopcheck
 
 import (
 	"bytes"
@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// Reuse the test binary instead of requiring Python or launching any GUI.
+// Reuse the test binary instead of requiring an interpreter or launching any GUI.
 func TestDesktopHelperProcess(t *testing.T) {
 	switch os.Getenv("FAIRYC_DESKTOP_HELPER_MODE") {
 	case "child":
@@ -45,17 +45,17 @@ func TestDesktopHelperProcess(t *testing.T) {
 	}
 }
 
-func helperFixture(t *testing.T) (Python, string) {
+func helperFixture(t *testing.T) (Runner, string) {
 	t.Helper()
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "helper.py"), []byte("# process test placeholder\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "helper.go"), []byte("# process test placeholder\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	return Python{path: os.Args[0], prefix: []string{"-test.run=^TestDesktopHelperProcess$", "--"}}, root
+	return Runner{path: os.Args[0], prefix: []string{"-test.run=^TestDesktopHelperProcess$", "--"}}, root
 }
 
 func TestRunHelperRejectsInheritedPipes(t *testing.T) {
-	python, root := helperFixture(t)
+	runner, root := helperFixture(t)
 	pidFile := filepath.Join(root, "child.pid")
 	t.Setenv("FAIRYC_DESKTOP_HELPER_MODE", "orphan")
 	t.Setenv("FAIRYC_DESKTOP_HELPER_PID", pidFile)
@@ -76,19 +76,19 @@ func TestRunHelperRejectsInheritedPipes(t *testing.T) {
 			_ = process.Kill() // Only this test's own descendant.
 		}
 	})
-	data, err := RunHelper(python, root, "helper.py")
+	data, err := RunHelper(runner, root, "helper.go")
 	if !errors.Is(err, exec.ErrWaitDelay) || data != nil {
 		t.Fatalf("inherited pipes must fail closed: data=%q error=%v", data, err)
 	}
 }
 
 func TestRunHelperOutputBoundaries(t *testing.T) {
-	python, root := helperFixture(t)
+	runner, root := helperFixture(t)
 	for _, stream := range []string{"stdout", "stderr"} {
 		for _, size := range []int{helperOutputBytes - 1, helperOutputBytes, helperOutputBytes + 1} {
 			t.Run(fmt.Sprintf("%s/%d", stream, size), func(t *testing.T) {
 				payload := bytes.Repeat([]byte{'x'}, size)
-				data, err := RunHelperWithOptions(python, root, "helper.py", nil, HelperRunOptions{Run: func(command *exec.Cmd) error {
+				data, err := RunHelperWithOptions(runner, root, "helper.go", nil, HelperRunOptions{Run: func(command *exec.Cmd) error {
 					writer := command.Stdout
 					if stream == "stderr" {
 						writer = command.Stderr
@@ -116,17 +116,17 @@ func TestRunHelperOutputBoundaries(t *testing.T) {
 }
 
 func TestRunHelperPreservesArgumentsAndDefaults(t *testing.T) {
-	python, root := helperFixture(t)
-	beforePrefix := slices.Clone(python.prefix)
+	runner, root := helperFixture(t)
+	beforePrefix := slices.Clone(runner.prefix)
 	arguments := []string{"--output", "path with spaces;$(literal)"}
 	beforeArguments := slices.Clone(arguments)
-	script, err := filepath.EvalSymlinks(filepath.Join(root, "helper.py"))
+	script, err := filepath.EvalSymlinks(filepath.Join(root, "helper.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := RunHelperWithOptions(python, root, "helper.py", arguments, HelperRunOptions{Run: func(command *exec.Cmd) error {
-		want := append([]string{python.path}, beforePrefix...)
-		want = append(want, "-E", "-s", "-B", script)
+	data, err := RunHelperWithOptions(runner, root, "helper.go", arguments, HelperRunOptions{Run: func(command *exec.Cmd) error {
+		want := append([]string{runner.path}, beforePrefix...)
+		want = append(want, script)
 		want = append(want, beforeArguments...)
 		if !slices.Equal(command.Args, want) || command.Dir != filepath.Dir(script) || command.WaitDelay != 2*time.Second || command.Cancel == nil {
 			t.Fatalf("invalid command configuration: %+v", command)
@@ -134,18 +134,18 @@ func TestRunHelperPreservesArgumentsAndDefaults(t *testing.T) {
 		_, err := io.WriteString(command.Stdout, "receipt")
 		return err
 	}})
-	if err != nil || string(data) != "receipt" || !slices.Equal(arguments, beforeArguments) || !slices.Equal(python.prefix, beforePrefix) {
+	if err != nil || string(data) != "receipt" || !slices.Equal(arguments, beforeArguments) || !slices.Equal(runner.prefix, beforePrefix) {
 		t.Fatalf("arguments or successful output changed: %q %v", data, err)
 	}
 	t.Setenv("FAIRYC_DESKTOP_HELPER_MODE", "success")
-	data, err = RunHelperWithOptions(python, root, "helper.py", nil, HelperRunOptions{})
+	data, err = RunHelperWithOptions(runner, root, "helper.go", nil, HelperRunOptions{})
 	if err != nil || string(data) != "complete receipt" {
 		t.Fatalf("default process runner: %q %v", data, err)
 	}
 }
 
 func TestRunHelperFailuresAndCancellation(t *testing.T) {
-	python, root := helperFixture(t)
+	runner, root := helperFixture(t)
 	failure := errors.New("process I/O failed")
 	cause := errors.New("caller stopped packaging")
 	for _, tc := range []struct {
@@ -160,7 +160,7 @@ func TestRunHelperFailuresAndCancellation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancelCause(context.Background())
 			defer cancel(nil)
-			data, err := RunHelperWithOptions(python, root, "helper.py", nil, HelperRunOptions{Context: ctx, Run: func(command *exec.Cmd) error {
+			data, err := RunHelperWithOptions(runner, root, "helper.go", nil, HelperRunOptions{Context: ctx, Run: func(command *exec.Cmd) error {
 				_, _ = io.WriteString(command.Stdout, "partial receipt")
 				if tc.cancel {
 					cancel(cause)
@@ -182,7 +182,7 @@ func TestRunHelperFailuresAndCancellation(t *testing.T) {
 		} else {
 			cancel()
 		}
-		data, err := RunHelperWithOptions(python, filepath.Join(root, "missing"), "helper.py", nil, HelperRunOptions{Context: ctx, Run: func(*exec.Cmd) error {
+		data, err := RunHelperWithOptions(runner, filepath.Join(root, "missing"), "helper.go", nil, HelperRunOptions{Context: ctx, Run: func(*exec.Cmd) error {
 			t.Fatal("pre-cancelled helper started a process")
 			return nil
 		}})
@@ -191,11 +191,11 @@ func TestRunHelperFailuresAndCancellation(t *testing.T) {
 			t.Fatalf("pre-cancel/deadline lost: data=%q error=%v", data, err)
 		}
 	}
-	if _, err := RunHelperWithOptions(python, root, "helper.py", nil, HelperRunOptions{}, HelperRunOptions{}); err == nil {
+	if _, err := RunHelperWithOptions(runner, root, "helper.go", nil, HelperRunOptions{}, HelperRunOptions{}); err == nil {
 		t.Fatal("multiple option values accepted")
 	}
 	started := false
-	if _, err := RunHelperWithOptions(python, root, "missing.py", nil, HelperRunOptions{Run: func(*exec.Cmd) error { started = true; return nil }}); err == nil || started {
+	if _, err := RunHelperWithOptions(runner, root, "missing.go", nil, HelperRunOptions{Run: func(*exec.Cmd) error { started = true; return nil }}); err == nil || started {
 		t.Fatal("missing helper reached process I/O")
 	}
 }
@@ -212,11 +212,11 @@ func (writer cancelHelperWriter) Write(data []byte) (int, error) {
 }
 
 func TestRunHelperCancelsRunningProcess(t *testing.T) {
-	python, root := helperFixture(t)
+	runner, root := helperFixture(t)
 	t.Setenv("FAIRYC_DESKTOP_HELPER_MODE", "block")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	data, err := RunHelperWithOptions(python, root, "helper.py", nil, HelperRunOptions{Context: ctx, Run: func(command *exec.Cmd) error {
+	data, err := RunHelperWithOptions(runner, root, "helper.go", nil, HelperRunOptions{Context: ctx, Run: func(command *exec.Cmd) error {
 		command.Stdout = cancelHelperWriter{Writer: command.Stdout, cancel: cancel}
 		return command.Run()
 	}})

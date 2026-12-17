@@ -66,7 +66,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		t.Fatal("removed stable emit command reappeared in help inventory")
 	}
 	if !strings.Contains(usage, "New Win32 starters use built-in") ||
-		!strings.Contains(usage, "Older markerless projects use their Python 3.11+ helpers") {
+		!strings.Contains(usage, "Markerless projects also use built-in tools") {
 		t.Fatal("help does not distinguish built-in Win32 tooling from legacy helpers")
 	}
 }

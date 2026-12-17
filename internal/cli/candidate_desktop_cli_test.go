@@ -24,13 +24,9 @@ func TestCandidateDesktopCLI(t *testing.T) {
 	t.Setenv("FAIRYC_CLOSURE_CLI_ARTIFACTS", artifacts)
 	image := copiedClosureCLIHost(t, cdriver.OptimizedProfile)
 	candidateDesktopInvocationParity(t, image)
-	python, err := exec.LookPath("python")
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
 	defer cancel()
-	command := exec.CommandContext(ctx, python, "-B", "tools/verify_win32_package_cli.py", "--compiler", image, "--companion", filepath.Join(filepath.Dir(image), "fairyc-candidate-build.exe"))
+	command := exec.CommandContext(ctx, "go", "run", "./tools/verifydesktop", "--compiler", image, "--companion", filepath.Join(filepath.Dir(image), "fairyc-candidate-build.exe"))
 	command.Dir = filepath.Join("..", "..")
 	out, err := command.CombinedOutput()
 	if writeErr := os.WriteFile(filepath.Join(artifacts, "acceptance.json"), out, 0600); writeErr != nil {

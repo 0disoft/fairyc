@@ -60,9 +60,16 @@ func TestDesktopPackageReportChecksArtifactAndContainment(t *testing.T) {
 		}
 	}
 }
-func TestDesktopPythonMissingHasActionableDiagnostic(t *testing.T) {
+func TestDesktopMarkerDiagnosticsWithoutExternalTools(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if _, err := desktopapp.FindPython(); err == nil || !strings.Contains(err.Error(), "Python 3.11+") {
-		t.Fatalf("missing Python: %v", err)
+	root := t.TempDir()
+	if _, err := desktopapp.SelectPackager(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "fairy.desktop.json"), []byte(`{"schema":"unknown"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := desktopapp.SelectPackager(root); err == nil || !strings.Contains(err.Error(), "fairy.desktop.json") {
+		t.Fatal(err)
 	}
 }

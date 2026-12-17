@@ -12,9 +12,9 @@ import (
 	"strings"
 )
 
-// Canonical sources stay in templates/, tools/win32_app/ and the existing examples.
+// Canonical sources stay in templates/, modules/ and the existing examples.
 //
-//go:generate python -B ../../tools/bundle_win32_starter.py
+//go:generate go run ../../tools/win32starter --bundle
 //go:embed assets/win32.zip
 var win32Bundle []byte
 
@@ -65,7 +65,7 @@ func win32Files() ([]scaffoldFile, []string, error) {
 			return data
 		}})
 	}
-	for _, required := range []string{"fairy.toml", "fairy.desktop.json", "app.toml", "native/app.rc", "native/app.ico", "src/main.fy", "win32_app/portable.py"} {
+	for _, required := range []string{"fairy.toml", "fairy.desktop.json", "app.toml", "native/app.rc", "native/app.ico", "src/main.fy", "verify.go"} {
 		if !seen[required] {
 			return nil, nil, fmt.Errorf("missing template file %q", required)
 		}

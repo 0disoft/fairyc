@@ -26,49 +26,25 @@ func (e *PackagingConfigError) Error() string { return e.Err.Error() }
 func (e *PackagingConfigError) Unwrap() error { return e.Err }
 
 type Packager struct {
-	root   string
-	python *Python
+	root string
 }
 
-// SelectPackager preserves project-owned helpers unless the project explicitly
-// selects the built-in tools. A malformed selection never runs a helper.
+// SelectPackager accepts markerless projects and validates explicit markers.
 func SelectPackager(root string) (Packager, error) {
 	workspace, err := os.OpenRoot(root)
 	if err != nil {
 		return Packager{}, &PackagingConfigError{err}
 	}
 	defer workspace.Close()
-	builtin, err := builtinTools(workspace)
-	if err != nil {
+	if err := validateDesktopTools(workspace); err != nil {
 		return Packager{}, &PackagingConfigError{err}
 	}
-	if builtin {
-		return Packager{root: root}, nil
-	}
-	if _, err := Helper(root, "package_release.py"); err != nil {
-		return Packager{}, &PackagingConfigError{errors.New("package_release.py is missing or outside the project")}
-	}
-	python, err := FindPython()
-	if err != nil {
-		return Packager{}, err
-	}
-	return Packager{root: root, python: &python}, nil
+	return Packager{root: root}, nil
 }
 
 // Package accepts the workspace-relative image returned by the release build.
 func (p Packager) Package(executable string) (Report, error) {
-	if p.python == nil {
-		return packageBuiltin(p.root, executable)
-	}
-	root, err := filepath.Abs(p.root)
-	if err != nil {
-		return Report{}, err
-	}
-	data, err := RunHelper(*p.python, root, "package_release.py", "--exe", filepath.Join(root, executable), "--output", filepath.Join(root, "dist"))
-	if err != nil {
-		return Report{}, err
-	}
-	return ParseReport(data, root)
+	return packageBuiltin(p.root, executable)
 }
 
 func packageBuiltin(rootPath, executable string) (Report, error) {
@@ -307,4 +283,25 @@ func publishPortableZIP(root *os.Root, name string, data []byte) error {
 		return fmt.Errorf("ZIP published but could not replace its checksum: %w", err)
 	}
 	return durablefile.SyncDirectory(root, ".")
+}
+
+// VerifyImage checks a packaged image against the original project settings and icon.
+func VerifyImage(project string, image []byte) error {
+	root, err := os.OpenRoot(project)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	metadata, err := readMetadata(root)
+	if err != nil {
+		return err
+	}
+	icon, err := readDesktopFile(root, metadata.Icon, maxPackageBytes)
+	if err != nil {
+		return err
+	}
+	if err = verifyPortablePE(image); err != nil {
+		return err
+	}
+	return verifyPortableResources(image, icon, metadata)
 }

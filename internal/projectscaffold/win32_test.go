@@ -49,11 +49,11 @@ func TestWin32BundleTracksCanonicalSources(t *testing.T) {
 			snapshot := filepath.Join("../../examples/win32_hash", filepath.FromSlash(parts[2]))
 			copied, err := os.ReadFile(snapshot)
 			if err != nil || !bytes.Equal(bytes.ReplaceAll(copied, []byte("\r\n"), []byte("\n")), data) {
-				t.Errorf("Hash source snapshot %s is stale; run python -B tools/sync_%s.py", source, parts[1])
+				t.Errorf("Hash source snapshot %s is stale; sync module %s", source, parts[1])
 			}
 		}
 	}
-	for _, directory := range []string{"templates/win32_desktop", "tools/win32_app", "modules/win32_jobs", "modules/win32_ui"} {
+	for _, directory := range []string{"templates/win32_desktop", "modules/win32_jobs", "modules/win32_ui"} {
 		err := filepath.WalkDir(filepath.Join("../..", filepath.FromSlash(directory)), func(name string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -90,7 +90,7 @@ func TestWin32CreateUsesEmbeddedStandaloneFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(parent, spec.Name)
-	for _, name := range []string{"src/domain.fy", "src/ui.fy", "native/window.c", "native/ime.c", "native/app.ico", "native/app.rc", "win32_app/portable.py", "package_release.py", "verify_cli.py", "LICENSE"} {
+	for _, name := range []string{"src/domain.fy", "src/ui.fy", "native/window.c", "native/ime.c", "native/app.ico", "native/app.rc", "verify.go", "fairy.desktop.json", "LICENSE"} {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil || len(data) == 0 {
 			t.Fatalf("missing standalone input %s: %v", name, err)

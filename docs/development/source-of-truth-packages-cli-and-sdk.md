@@ -137,9 +137,9 @@ Part 2 of 3 of the [source index](source-of-truth.md).
   - `docs/adr/0553-win32-starter-cli.md`
   - `docs/adr/0554-win32-package-cli.md`
   - `internal/cli/desktop_package.go`
-  - `tools/verify_win32_package_cli.py`
+  - `tools/verifydesktop/`
   - `internal/projectscaffold/win32.go`
-  - `tools/bundle_win32_starter.py`
+  - `tools/win32starter/`
   - `modules/win32_jobs/`
   - `modules/win32_ui/`
   - `tools/sync_win32_ui.py`

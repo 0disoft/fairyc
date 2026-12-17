@@ -6,23 +6,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/projectscaffold"
 )
 
-func TestSelectPackagerRequiresAnExplicitValidMarker(t *testing.T) {
+func TestSelectPackagerValidatesOptionalMarker(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", t.TempDir())
-	_, err := SelectPackager(dir)
 	var config *PackagingConfigError
-	if !errors.As(err, &config) || !strings.Contains(err.Error(), "package_release.py") {
-		t.Fatalf("markerless workspace did not require its helper: %v", err)
-	}
-	writeDesktopFixture(t, dir, "package_release.py", []byte("raise SystemExit(0)"))
-	if _, err := SelectPackager(dir); err == nil || !strings.Contains(err.Error(), "Python 3.11+") {
-		t.Fatalf("legacy package did not require Python: %v", err)
+	if _, err := SelectPackager(dir); err != nil {
+		t.Fatal(err)
 	}
 	for _, marker := range []string{
 		`{"schema":"other"}`,
@@ -35,7 +29,7 @@ func TestSelectPackagerRequiresAnExplicitValidMarker(t *testing.T) {
 		}
 	}
 	writeDesktopFixture(t, dir, desktopToolsFile, []byte(`{"schema":"fairyc.desktop-tools/v1"}`))
-	if packager, err := SelectPackager(dir); err != nil || packager.python != nil {
+	if _, err := SelectPackager(dir); err != nil {
 		t.Fatalf("built-in packager needed an interpreter: %v", err)
 	}
 }
@@ -52,12 +46,16 @@ func TestBuiltinResourcesMatchStarterAndPreservePastOutputOnFailure(t *testing.T
 		t.Fatal(err)
 	}
 	defer root.Close()
+	t.Setenv("PATH", t.TempDir())
+	if err := root.Remove(desktopToolsFile); err != nil {
+		t.Fatal(err)
+	}
 	resource := filepath.Join("native", "app.rc")
 	original := readDesktopFixture(t, dir, resource)
 	if err := root.Remove(resource); err != nil {
 		t.Fatal(err)
 	}
-	if err := prepareBuiltinResources(root); err != nil {
+	if err := PrepareResources(root); err != nil {
 		t.Fatal(err)
 	}
 	if got := readDesktopFixture(t, dir, resource); !bytes.Equal(original, got) {
@@ -67,7 +65,7 @@ func TestBuiltinResourcesMatchStarterAndPreservePastOutputOnFailure(t *testing.T
 	const title = `한글 Ω \"quoted\" \\ path`
 	updated := bytes.Replace(app, []byte(`product_name = "my-tool"`), []byte(`product_name = "`+title+`"`), 1)
 	writeDesktopFixture(t, dir, "app.toml", updated)
-	if err := prepareBuiltinResources(root); err != nil {
+	if err := PrepareResources(root); err != nil {
 		t.Fatal(err)
 	}
 	prior := readDesktopFixture(t, dir, resource)
@@ -75,7 +73,7 @@ func TestBuiltinResourcesMatchStarterAndPreservePastOutputOnFailure(t *testing.T
 		t.Fatal("escaped title missing from the updated resources")
 	}
 	writeDesktopFixture(t, dir, "app.toml", bytes.Replace(updated, []byte("native/app.ico"), []byte("../app.ico"), 1))
-	if err := prepareBuiltinResources(root); err == nil {
+	if err := PrepareResources(root); err == nil {
 		t.Fatal("resource preparation accepted an icon outside the workspace")
 	}
 	if !bytes.Equal(prior, readDesktopFixture(t, dir, resource)) {

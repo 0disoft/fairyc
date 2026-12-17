@@ -45,22 +45,22 @@ type desktopMetadata struct {
 	numbers [4]uint16
 }
 
-func builtinTools(root *os.Root) (bool, error) {
+func validateDesktopTools(root *os.Root) error {
 	data, err := nativeinput.Read(root, desktopToolsFile, nativeinput.MaxManifestBytes, nativeinput.LoadOptions{}.WithDefaults())
 	if os.IsNotExist(err) {
-		return false, nil
+		return nil
 	}
 	if err != nil {
-		return false, err
+		return err
 	}
 	var schema string
 	if err := nativeinput.DecodeConfig(data, desktopToolsFile, "desktop tools", map[string]any{"schema": &schema}); err != nil {
-		return false, err
+		return err
 	}
 	if schema != desktopToolsSchema {
-		return false, fmt.Errorf("%s requires schema %s", desktopToolsFile, desktopToolsSchema)
+		return fmt.Errorf("%s requires schema %s", desktopToolsFile, desktopToolsSchema)
 	}
-	return true, nil
+	return nil
 }
 
 func readMetadata(root *os.Root) (desktopMetadata, error) {
@@ -216,4 +216,12 @@ func prepareBuiltinResources(root *os.Root) error {
 		return nil
 	}
 	return replaceDesktopFile(native, "app.rc", resource)
+}
+
+// PrepareResources validates the optional desktop marker and renders the project's RC file.
+func PrepareResources(root *os.Root) error {
+	if err := validateDesktopTools(root); err != nil {
+		return err
+	}
+	return prepareBuiltinResources(root)
 }

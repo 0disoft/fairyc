@@ -3,9 +3,7 @@
 Fairy C + native Win32 desktop starter. Windows 10 1703+ x64, the Fairy C
 compiler and MSVC/Windows SDK are required to build. Create it with
 `fairyc new NAME --uid UID --template win32` to use built-in resource generation
-and packaging. The optional verifier and the standalone Python generator's
-workflow require Python 3.11+. The distributed EXE needs no Python or UI
-framework. The generated project contains its own source and build tools and
+and packaging. Only the optional headless verifier needs Go. The generated project
 can live outside the compiler repository. Run the commands below from the
 generated project directory.
 
@@ -16,7 +14,7 @@ fairyc test --locked --file tests/jobs.fy
 fairyc build --locked --release
 fairyc package --locked --json
 # Optional headless app verification:
-python -B verify_cli.py
+go run verify.go
 # Launch manually when ready:
 .\build\@PACKAGE@.exe
 .\build\@PACKAGE@.exe --process "한글 입력" | Out-String
@@ -47,7 +45,7 @@ terminal result, with done/total/percent/elapsedMs/LF counts/errorCode. Exit 0 i
 verified completion, 2 is cancellation, 1 is failure. Cancel threshold is checked
 at chunk boundaries (up to 64 KiB), and zero cancels before waiting for open/read.
 Active/cancelled work stays below 100%; an empty file reaches 100% only when
-verified. `--process TEXT` remains the original text example. `verify_cli.py`
+verified. `--process TEXT` remains the original text example. `verify.go`
 checks 26 cases, including 9 read and 12 save cases, without a window.
 
 Shared sources `jobs.fy`, `reader.fy`, `writer.fy`, `progress.fy` and native
@@ -79,7 +77,7 @@ Fairy Hash; generated copies are standalone snapshots. Regenerating a starter
 does not update an existing project. `LICENSE` covers the supplied source;
 review licensing and replace the example product text before publishing.
 The portable ZIP includes the EXE, guide, license and checksums. Built-in
-packaging verifies PE resources and archive contents. Use `verify_cli.py` for
+packaging verifies PE resources and archive contents. Use `verify.go` for
 functional checks of the built or extracted EXE. Packaging keeps the version
 unchanged and does not sign, upload or automate desktop input.
 
@@ -100,10 +98,7 @@ comes from its asynchronous read. Save waits for owned temporary cleanup even
 on cancellation/Close; after authorization it waits for publication to finish.
 GUI dialog/focus behavior remains untested by the CLI checks.
 
-The `fairy.desktop.json` marker selects built-in tooling without Python.
-Projects created by the standalone Python generator omit it and use
-`prepare_resources.py` and `package_release.py` with Python 3.11+. The latter
-also runs the bundled CLI checks on the EXE extracted from the ZIP it creates.
+Both current and markerless projects use built-in tooling. Custom legacy helper scripts are no longer executed.
 
 Shared `modules/win32_ui` sources are copied into generated apps alongside jobs.
 `native_ui.fy` offers reusable control primitives; `window_metrics.fy` supplies
