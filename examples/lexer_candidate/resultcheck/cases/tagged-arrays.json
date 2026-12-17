@@ -1,0 +1,212 @@
+{
+  "unit": 14,
+  "traces": {
+    "repeat-once": [
+      1
+    ],
+    "constructor-order": [
+      1,
+      2
+    ]
+  },
+  "cases": [
+    {
+      "name": "option-array",
+      "source": "fn i32 main(){var Option<i64>[2] a=[.some(4000000000),.none];let saved=a;a[0]=.none;return switch(saved[0]){case .some(n):{assert(n==4000000000);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "result-array",
+      "source": "fn i32 main(){var Result<i32,bool>[2] a=[.ok(7),.err(true)];a[1]=.ok(8);return switch(a[0]){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "result-repeat",
+      "source": "fn i32 main(){let Result<i32,bool>[3] a=[.ok(7);3];assert(a.len==3);return switch(a[2]){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "enum-array",
+      "source": "enum E{One;Two;}fn E[2] id(E[2] a){return a;}fn i32 main(){var E[2] a=[.One,.Two];let saved=id(a);a[0]=.Two;return switch(saved[0]){case .One:{7}case .Two:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "payload-enum-array",
+      "source": "enum E{Data{i64 value;};Empty;}fn i32 main(){let E[2] a=[.Empty,.Data{.value=4000000000}];return switch(a[1]){case .Data{.value=n}:{assert(n==4000000000);7}case .Empty:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "nominal-array",
+      "source": "struct T{i64 n;}fn i32 main(){var a=[T{.n=4000000000},T{.n=7}];a[0]=T{.n=8};assert(a[0].n==8);return if(a[1].n==7){7}else{0};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-payload-array",
+      "source": "struct T{i64 n;}struct P{u32 code;}fn i32 main(){let Result<T,P>[2] a=[.ok(T{.n=4000000000}),.err(P{.code=8})];assert(!a[1].is_ok);return switch(a[0]){case .ok(t):{assert(t.n==4000000000);7}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "nested-tag-array",
+      "source": "fn i32 main(){let Option<Option<i32>>[2] a=[.some(.some(7)),.none];return switch(a[0]){case .some(inner):{switch(inner){case .some(n):{n}case .none:{0}}}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "array-field",
+      "source": "struct Box{Option<i32>[2] a;i32 marker;}fn i32 main(){var b=Box{.a=[.some(7),.none],.marker=1};let saved=b;b.a=[.none,.none];return switch(saved.a[0]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "rank-two-tagged",
+      "source": "fn i32 main(){var Option<i32>[2][2] a=[[.some(7),.none],[.none,.none]];let saved=a;a[0][0]=.none;return switch(saved[0][0]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "maximum-count",
+      "source": "fn i32 main(){let Option<i32>[64] a=[.some(7);64];assert(a.len==64);return switch(a[63]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "duplicate-type",
+      "source": "fn Option<i32>[2] id(Option<i32>[2] a){return a;}fn i32 main(){let Option<i32>[2] a=[.some(7),.none];let b=id(a);return switch(b[0]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "duplicate-nested-type",
+      "source": "fn Option<Option<i32>>[2] id(Option<Option<i32>>[2] a){return a;}fn i32 main(){let Option<Option<i32>>[2] a=[.some(.some(7)),.none];let b=id(a);return switch(b[0]){case .some(inner):{switch(inner){case .some(n):{n}case .none:{0}}}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "inferred-rank-two",
+      "source": "struct T{i32 n;}fn i32 main(){let a=[[T{.n=7},T{.n=8}],[T{.n=9},T{.n=10}]];return a[0][0].n;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "array-field-element-store",
+      "source": "struct Box{Option<i32>[2] a;i32 marker;}fn i32 main(){var b=Box{.a=[.none,.none],.marker=1};b.a[0]={b.marker=9;.some(7)};assert(b.marker==9);return switch(b.a[0]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "array-rhs-sibling",
+      "source": "fn i32 main(){var Option<i32>[2] a=[.none,.none];a[0]={a[1]=.some(9);.some(7)};assert(switch(a[1]){case .some(n):{n==9}case .none:{false}});return switch(a[0]){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "repeat-once",
+      "source": "fn void mark(i32 n){}fn i32 main(){let Result<i32,bool>[3] a=[.ok({mark(1);7});3];return switch(a[2]){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "constructor-order",
+      "source": "fn void mark(i32 n){}fn i32 main(){let Result<i32,bool>[2] a=[.ok({mark(1);7}),.ok({mark(2);8})];return switch(a[0]){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "deep-array",
+      "source": "fn i32 main(){let Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<i32>>>>>>>>>>>>[2] a=[.none;2];discard a;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "large-type-arena",
+      "source": "struct Many{i32[1] f0;i32[1] f1;i32[1] f2;i32[1] f3;i32[1] f4;i32[1] f5;i32[1] f6;i32[1] f7;i32[1] f8;i32[1] f9;i32[1] f10;i32[1] f11;i32[1] f12;i32[1] f13;i32[1] f14;i32[1] f15;i32[1] f16;i32[1] f17;i32[1] f18;i32[1] f19;i32[1] f20;i32[1] f21;i32[1] f22;i32[1] f23;i32[1] f24;i32[1] f25;i32[1] f26;i32[1] f27;i32[1] f28;i32[1] f29;i32[1] f30;i32[1] f31;i32[1] f32;i32[1] f33;i32[1] f34;i32[1] f35;i32[1] f36;i32[1] f37;i32[1] f38;i32[1] f39;i32[1] f40;i32[1] f41;i32[1] f42;i32[1] f43;i32[1] f44;i32[1] f45;i32[1] f46;i32[1] f47;i32[1] f48;i32[1] f49;i32[1] f50;i32[1] f51;i32[1] f52;i32[1] f53;i32[1] f54;i32[1] f55;i32[1] f56;i32[1] f57;i32[1] f58;i32[1] f59;i32[1] f60;i32[1] f61;i32[1] f62;i32[1] f63;i32[1] f64;i32[1] f65;i32[1] f66;i32[1] f67;i32[1] f68;i32[1] f69;i32[1] f70;i32[1] f71;i32[1] f72;i32[1] f73;i32[1] f74;i32[1] f75;i32[1] f76;i32[1] f77;i32[1] f78;i32[1] f79;i32[1] f80;i32[1] f81;i32[1] f82;i32[1] f83;i32[1] f84;i32[1] f85;i32[1] f86;i32[1] f87;i32[1] f88;i32[1] f89;i32[1] f90;i32[1] f91;i32[1] f92;i32[1] f93;i32[1] f94;i32[1] f95;i32[1] f96;i32[1] f97;i32[1] f98;i32[1] f99;i32[1] f100;i32[1] f101;i32[1] f102;i32[1] f103;i32[1] f104;i32[1] f105;i32[1] f106;i32[1] f107;i32[1] f108;i32[1] f109;i32[1] f110;i32[1] f111;i32[1] f112;i32[1] f113;i32[1] f114;i32[1] f115;i32[1] f116;i32[1] f117;i32[1] f118;i32[1] f119;i32[1] f120;i32[1] f121;i32[1] f122;i32[1] f123;i32[1] f124;i32[1] f125;i32[1] f126;i32[1] f127;i32[1] f128;i32[1] f129;i32[1] f130;i32[1] f131;i32[1] f132;i32[1] f133;i32[1] f134;i32[1] f135;i32[1] f136;i32[1] f137;i32[1] f138;i32[1] f139;i32[1] f140;i32[1] f141;i32[1] f142;i32[1] f143;i32[1] f144;i32[1] f145;i32[1] f146;i32[1] f147;i32[1] f148;i32[1] f149;i32[1] f150;i32[1] f151;i32[1] f152;i32[1] f153;i32[1] f154;i32[1] f155;i32[1] f156;i32[1] f157;i32[1] f158;i32[1] f159;i32[1] f160;i32[1] f161;i32[1] f162;i32[1] f163;i32[1] f164;i32[1] f165;i32[1] f166;i32[1] f167;i32[1] f168;i32[1] f169;i32[1] f170;i32[1] f171;i32[1] f172;i32[1] f173;i32[1] f174;i32[1] f175;i32[1] f176;i32[1] f177;i32[1] f178;i32[1] f179;i32[1] f180;i32[1] f181;i32[1] f182;i32[1] f183;i32[1] f184;i32[1] f185;i32[1] f186;i32[1] f187;i32[1] f188;i32[1] f189;i32[1] f190;i32[1] f191;i32[1] f192;i32[1] f193;i32[1] f194;i32[1] f195;i32[1] f196;i32[1] f197;i32[1] f198;i32[1] f199;i32[1] f200;i32[1] f201;i32[1] f202;i32[1] f203;i32[1] f204;i32[1] f205;i32[1] f206;i32[1] f207;i32[1] f208;i32[1] f209;i32[1] f210;i32[1] f211;i32[1] f212;i32[1] f213;i32[1] f214;i32[1] f215;i32[1] f216;i32[1] f217;i32[1] f218;i32[1] f219;i32[1] f220;i32[1] f221;i32[1] f222;i32[1] f223;i32[1] f224;i32[1] f225;i32[1] f226;i32[1] f227;i32[1] f228;i32[1] f229;i32[1] f230;i32[1] f231;i32[1] f232;i32[1] f233;i32[1] f234;i32[1] f235;i32[1] f236;i32[1] f237;i32[1] f238;i32[1] f239;i32[1] f240;i32[1] f241;i32[1] f242;i32[1] f243;i32[1] f244;i32[1] f245;i32[1] f246;i32[1] f247;i32[1] f248;i32[1] f249;i32[1] f250;i32[1] f251;i32[1] f252;i32[1] f253;i32[1] f254;i32[1] f255;i32[1] f256;i32[1] f257;i32[1] f258;i32[1] f259;i32[1] f260;i32[1] f261;i32[1] f262;i32[1] f263;i32[1] f264;i32[1] f265;i32[1] f266;i32[1] f267;i32[1] f268;i32[1] f269;i32[1] f270;i32[1] f271;i32[1] f272;i32[1] f273;i32[1] f274;i32[1] f275;i32[1] f276;i32[1] f277;i32[1] f278;i32[1] f279;i32[1] f280;i32[1] f281;i32[1] f282;i32[1] f283;i32[1] f284;i32[1] f285;i32[1] f286;i32[1] f287;i32[1] f288;i32[1] f289;i32[1] f290;i32[1] f291;i32[1] f292;i32[1] f293;i32[1] f294;i32[1] f295;i32[1] f296;i32[1] f297;i32[1] f298;i32[1] f299;i32[1] f300;i32[1] f301;i32[1] f302;i32[1] f303;i32[1] f304;i32[1] f305;i32[1] f306;i32[1] f307;i32[1] f308;i32[1] f309;i32[1] f310;i32[1] f311;i32[1] f312;i32[1] f313;i32[1] f314;i32[1] f315;i32[1] f316;i32[1] f317;i32[1] f318;i32[1] f319;i32[1] f320;i32[1] f321;i32[1] f322;i32[1] f323;i32[1] f324;i32[1] f325;i32[1] f326;i32[1] f327;i32[1] f328;i32[1] f329;i32[1] f330;i32[1] f331;i32[1] f332;i32[1] f333;i32[1] f334;i32[1] f335;i32[1] f336;i32[1] f337;i32[1] f338;i32[1] f339;i32[1] f340;i32[1] f341;i32[1] f342;i32[1] f343;i32[1] f344;i32[1] f345;i32[1] f346;i32[1] f347;i32[1] f348;i32[1] f349;}fn i32 main(){let Option<Option<i32>>[1] a=[.none];discard a;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "bounds-first",
+      "source": "fn i32 main(){let Option<i32>[1] a=[.some(7)];return switch(a[1]){case .some(n):{n}case .none:{0}};}",
+      "expected": 6,
+      "kind": "trap"
+    },
+    {
+      "name": "payload-overflow",
+      "source": "fn i32 main(){let Option<i32>[1] a=[.some(2147483647+1)];return 0;}",
+      "expected": 1,
+      "kind": "trap"
+    },
+    {
+      "name": "bounds-before-rhs",
+      "source": "fn i32 main(){var Option<i32>[1] a=[.none];a[1]={let i32 n=2147483647+1;.some(n)};return 0;}",
+      "expected": 6,
+      "kind": "trap"
+    },
+    {
+      "name": "wrong-option-element",
+      "source": "fn i32 main(){let Option<i32>[2] a=[.some(true),.none];return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-result-order",
+      "source": "fn i32 main(){let Result<bool,i32> r=.ok(true);let Result<i32,bool>[1] a=[r];return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "enum-identity",
+      "source": "enum A{One;}enum B{One;}fn i32 main(){let B b=.One;let A[1] a=[b];return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "array-length",
+      "source": "fn i32 main(){let Option<i32>[2] a=[.none];return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "zero-count",
+      "source": "fn i32 main(){let Option<i32>[0] a=[.none;0];return 0;}",
+      "expected": "unsupported",
+      "kind": "reject"
+    },
+    {
+      "name": "count-limit",
+      "source": "fn i32 main(){let Option<i32>[65] a=[.none;65];return 0;}",
+      "expected": "unsupported",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-array",
+      "source": "fn i32 main(){let Option<i32>[1] a=[.none];a[0]=.some(1);return 0;}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "unhandled-result-index",
+      "source": "fn i32 main(){let Result<i32,bool>[1] a=[.ok(7)];a[0];return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "array-value-cycle",
+      "source": "struct Node{Option<Node>[1] children;}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "kind": "reject"
+    },
+    {
+      "name": "rank-limit",
+      "source": "fn i32 main(){let Option<i32>[1][1][1] a=[[[.none]]];return 0;}",
+      "expected": "unsupported",
+      "kind": "reject"
+    }
+  ]
+}

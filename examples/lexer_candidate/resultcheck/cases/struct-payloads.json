@@ -1,0 +1,168 @@
+{
+  "unit": 13,
+  "traces": {},
+  "cases": [
+    {
+      "name": "option-struct",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 read(Option<Pair> r){return switch(r){case .some(p):{assert(p.value==4000000000 && p.ready);7}case .none:{2}};}fn i32 main(){assert(read(.some(Pair{.ready=true,.value=4000000000}))==7);assert(read(.none)==2);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "result-token-diagnostic",
+      "source": "struct Pair{i64 value;bool ready;}struct Diag{u32 code;usize start;usize end;}fn i32 read(Result<Pair,Diag> r){return switch(r){case .ok(p):{assert(p.value==4000000000 && p.ready);7}case .err(d):{assert(d.code==8 && d.start==2 && d.end==9);3}};}fn i32 main(){assert(read(.ok(Pair{.value=4000000000,.ready=true}))==7);assert(read(.err(Diag{.end=9,.code=8,.start=2}))==3);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-result-success-copy",
+      "source": "struct Pair{i64 value;bool ready;}fn Result<Pair,bool> identity(Result<Pair,bool> r){return r;}fn i32 main(){var p=Pair{.value=4000000000,.ready=true};let saved=identity(.ok(p));p.value=9;return switch(saved){case .ok(x):{assert(x.value==4000000000);7}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-result-error-copy",
+      "source": "struct Diag{u32 code;usize start;usize end;}fn Result<i32,Diag> identity(Result<i32,Diag> r){return r;}fn i32 main(){var d=Diag{.code=8,.start=2,.end=9};let saved=identity(.err(d));d.code=1;return switch(saved){case .ok(_):{0}case .err(x):{assert(x.code==8 && x.end==9);7}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-propagation",
+      "source": "struct Pair{i64 value;bool ready;}struct Diag{u32 code;usize start;usize end;}fn Result<Pair,Diag> forward(Result<i64,Diag> r){let n=r?;return .ok(Pair{.value=n,.ready=true});}fn i32 main(){assert(forward(.ok(7)).is_ok);let r=forward(.err(Diag{.code=8,.start=2,.end=9}));return switch(r){case .ok(_):{0}case .err(d):{assert(d.code==8 && d.start==2 && d.end==9);7}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-extraction-propagation",
+      "source": "struct Pair{i64 value;bool ready;}fn Result<i32,bool> f(Result<Pair,bool> r){let p=r?;assert(p.value==4000000000 && p.ready);return .ok(7);}fn i32 main(){assert(f(.ok(Pair{.value=4000000000,.ready=true})).is_ok);assert(!f(.err(true)).is_ok);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "option-result-struct",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 read(Option<Result<Pair,bool>> r){return switch(r){case .some(inner):{switch(inner){case .ok(p):{assert(p.value==4000000000);7}case .err(_):{2}}}case .none:{3}};}fn i32 main(){assert(read(.some(.ok(Pair{.value=4000000000,.ready=true})))==7);assert(read(.some(.err(true)))==2);assert(read(.none)==3);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "result-option-struct",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 read(Result<Option<Pair>,bool> r){return switch(r){case .ok(o):{switch(o){case .some(p):{assert(p.value==4000000000);7}case .none:{2}}}case .err(_):{3}};}fn i32 main(){assert(read(.ok(.some(Pair{.value=4000000000,.ready=true})))==7);assert(read(.ok(.none))==2);assert(read(.err(true))==3);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "empty-struct-payload",
+      "source": "struct Unit{}fn i32 read(Result<Unit,Unit> r){return switch(r){case .ok(_):{7}case .err(_):{2}};}fn i32 main(){assert(read(.ok(Unit{}))==7);assert(read(.err(Unit{}))==2);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "nested-struct-array",
+      "source": "struct Data{i64 number;i32[3] values;}struct Packet{Data data;bool ready;}fn i32 main(){let Option<Packet> r=.some(Packet{.ready=true,.data=Data{.number=4000000000,.values=[1,2,3]}});return switch(r){case .some(p):{assert(p.data.number==4000000000 && p.ready && p.data.values[2]==3);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-assignment",
+      "source": "struct Pair{i64 value;bool ready;}struct Diag{u32 code;usize start;usize end;}fn i32 main(){var Result<Pair,Diag> r=.ok(Pair{.value=4000000000,.ready=true});let saved=r;r=.err(Diag{.code=8,.start=2,.end=9});assert(!r.is_ok);return switch(saved){case .ok(p):{assert(p.value==4000000000);7}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "captured-struct-mutation",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 main(){let Option<Pair> r=.some(Pair{.value=4000000000,.ready=true});return switch(r){case .some(p):{var copy=p;copy.value+=2;assert(p.value==4000000000 && copy.value==4000000002);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "reverse-nominal-order",
+      "source": "struct Diag{u32 code;}struct Pair{i64 value;}fn i32 main(){let Result<Pair,Diag> r=.ok(Pair{.value=4000000000});return switch(r){case .ok(p):{assert(p.value==4000000000);7}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-field-order-effects",
+      "source": "struct Pair{i32 x;i32 y;}fn i32 main(){var i32 count=0;let Option<Pair> r=.some(Pair{.y={count+=1;count},.x={count+=1;count}});return switch(r){case .some(p):{assert(p.x==2 && p.y==1 && count==2);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-payload-trap",
+      "source": "struct Pair{i32 n;}fn i32 main(){let Option<Pair> r=.some(Pair{.n=2147483647+1});return switch(r){case .some(p):{p.n}case .none:{0}};}",
+      "expected": 1,
+      "kind": "trap"
+    },
+    {
+      "name": "same-shape-different-declaration",
+      "source": "struct A{i32 n;}struct B{i32 n;}fn Option<A> f(){return .some(B{.n=7});}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "different-diagnostic-identity",
+      "source": "struct A{u32 code;}struct B{u32 code;}fn Result<i32,A> f(Result<i32,B> r){return .ok(r?);}",
+      "expected": "identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-struct-field",
+      "source": "struct Pair{i64 value;bool ready;}fn Option<Pair> f(){return .some(Pair{.value=true,.ready=true});}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-struct-field",
+      "source": "struct Pair{i64 value;bool ready;}fn Option<Pair> f(){return .some(Pair{.value=7});}",
+      "expected": "missing struct fields",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-struct",
+      "source": "fn Option<Missing> f(){return .none;}",
+      "expected": "error:",
+      "kind": "reject"
+    },
+    {
+      "name": "struct-result-unhandled",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 main(){let Result<Pair,bool> r=.ok(Pair{.value=7,.ready=true});return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "struct-nested-result-unhandled",
+      "source": "struct Pair{i64 value;bool ready;}fn i32 f(Option<Result<Pair,bool>> r){return switch(r){case .some(inner):{7}case .none:{0}};}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "struct-wrong-result-order",
+      "source": "struct Pair{i64 value;bool ready;}struct Diag{u32 code;usize start;usize end;}fn Result<Pair,Diag> f(Result<Diag,Pair> r){return r;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "resource-payload-not-yet",
+      "source": "resource R{cleanup{}}fn Option<R> f(){return .none;}",
+      "expected": "error:",
+      "kind": "reject"
+    },
+    {
+      "name": "pointer-bearing-struct-not-yet",
+      "source": "struct S{ref str text;}fn Option<S> f(){return .none;}",
+      "expected": "invalid nominal type",
+      "kind": "reject"
+    },
+    {
+      "name": "recursive-struct",
+      "source": "struct S{S child;}fn Option<S> f(){return .none;}",
+      "expected": "recursive value type",
+      "kind": "reject"
+    },
+    {
+      "name": "nominal-encoding-bound",
+      "source": "struct Pair{i64 value;bool ready;}fn Result<Option<Pair>,Pair> f(){return .err(Pair{.value=7,.ready=true});}",
+      "expected": "error:",
+      "kind": "reject"
+    }
+  ]
+}

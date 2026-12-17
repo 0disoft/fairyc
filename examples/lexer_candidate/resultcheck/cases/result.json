@@ -1,0 +1,498 @@
+{
+  "unit": 8,
+  "traces": {},
+  "cases": [
+    {
+      "name": "pair-i32-i32",
+      "source": "fn Result<i32,i32> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(-2147483648)};}fn i32 read(Result<i32,i32> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-i64",
+      "source": "fn Result<i32,i64> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(-9223372036854775808)};}fn i32 read(Result<i32,i64> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-u8",
+      "source": "fn Result<i32,u8> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(255)};}fn i32 read(Result<i32,u8> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-u32",
+      "source": "fn Result<i32,u32> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(4294967295)};}fn i32 read(Result<i32,u32> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-usize",
+      "source": "fn Result<i32,usize> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(18446744073709551615)};}fn i32 read(Result<i32,usize> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-bool",
+      "source": "fn Result<i32,bool> make(bool ok){return if(ok){.ok(-2147483648)}else{.err(true)};}fn i32 read(Result<i32,bool> r){return switch(r){case .ok(n):{assert(n==-2147483648);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-i32",
+      "source": "fn Result<i64,i32> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(-2147483648)};}fn i32 read(Result<i64,i32> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-i64",
+      "source": "fn Result<i64,i64> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(-9223372036854775808)};}fn i32 read(Result<i64,i64> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-u8",
+      "source": "fn Result<i64,u8> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(255)};}fn i32 read(Result<i64,u8> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-u32",
+      "source": "fn Result<i64,u32> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(4294967295)};}fn i32 read(Result<i64,u32> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-usize",
+      "source": "fn Result<i64,usize> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(18446744073709551615)};}fn i32 read(Result<i64,usize> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-bool",
+      "source": "fn Result<i64,bool> make(bool ok){return if(ok){.ok(-9223372036854775808)}else{.err(true)};}fn i32 read(Result<i64,bool> r){return switch(r){case .ok(n):{assert(n==-9223372036854775808);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-i32",
+      "source": "fn Result<u8,i32> make(bool ok){return if(ok){.ok(255)}else{.err(-2147483648)};}fn i32 read(Result<u8,i32> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-i64",
+      "source": "fn Result<u8,i64> make(bool ok){return if(ok){.ok(255)}else{.err(-9223372036854775808)};}fn i32 read(Result<u8,i64> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-u8",
+      "source": "fn Result<u8,u8> make(bool ok){return if(ok){.ok(255)}else{.err(255)};}fn i32 read(Result<u8,u8> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-u32",
+      "source": "fn Result<u8,u32> make(bool ok){return if(ok){.ok(255)}else{.err(4294967295)};}fn i32 read(Result<u8,u32> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-usize",
+      "source": "fn Result<u8,usize> make(bool ok){return if(ok){.ok(255)}else{.err(18446744073709551615)};}fn i32 read(Result<u8,usize> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-bool",
+      "source": "fn Result<u8,bool> make(bool ok){return if(ok){.ok(255)}else{.err(true)};}fn i32 read(Result<u8,bool> r){return switch(r){case .ok(n):{assert(n==255);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-i32",
+      "source": "fn Result<u32,i32> make(bool ok){return if(ok){.ok(4294967295)}else{.err(-2147483648)};}fn i32 read(Result<u32,i32> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-i64",
+      "source": "fn Result<u32,i64> make(bool ok){return if(ok){.ok(4294967295)}else{.err(-9223372036854775808)};}fn i32 read(Result<u32,i64> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-u8",
+      "source": "fn Result<u32,u8> make(bool ok){return if(ok){.ok(4294967295)}else{.err(255)};}fn i32 read(Result<u32,u8> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-u32",
+      "source": "fn Result<u32,u32> make(bool ok){return if(ok){.ok(4294967295)}else{.err(4294967295)};}fn i32 read(Result<u32,u32> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-usize",
+      "source": "fn Result<u32,usize> make(bool ok){return if(ok){.ok(4294967295)}else{.err(18446744073709551615)};}fn i32 read(Result<u32,usize> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-bool",
+      "source": "fn Result<u32,bool> make(bool ok){return if(ok){.ok(4294967295)}else{.err(true)};}fn i32 read(Result<u32,bool> r){return switch(r){case .ok(n):{assert(n==4294967295);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-i32",
+      "source": "fn Result<usize,i32> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(-2147483648)};}fn i32 read(Result<usize,i32> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-i64",
+      "source": "fn Result<usize,i64> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(-9223372036854775808)};}fn i32 read(Result<usize,i64> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-u8",
+      "source": "fn Result<usize,u8> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(255)};}fn i32 read(Result<usize,u8> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-u32",
+      "source": "fn Result<usize,u32> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(4294967295)};}fn i32 read(Result<usize,u32> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-usize",
+      "source": "fn Result<usize,usize> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(18446744073709551615)};}fn i32 read(Result<usize,usize> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-bool",
+      "source": "fn Result<usize,bool> make(bool ok){return if(ok){.ok(18446744073709551615)}else{.err(true)};}fn i32 read(Result<usize,bool> r){return switch(r){case .ok(n):{assert(n==18446744073709551615);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-i32",
+      "source": "fn Result<bool,i32> make(bool ok){return if(ok){.ok(true)}else{.err(-2147483648)};}fn i32 read(Result<bool,i32> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==-2147483648);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-i64",
+      "source": "fn Result<bool,i64> make(bool ok){return if(ok){.ok(true)}else{.err(-9223372036854775808)};}fn i32 read(Result<bool,i64> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==-9223372036854775808);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-u8",
+      "source": "fn Result<bool,u8> make(bool ok){return if(ok){.ok(true)}else{.err(255)};}fn i32 read(Result<bool,u8> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==255);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-u32",
+      "source": "fn Result<bool,u32> make(bool ok){return if(ok){.ok(true)}else{.err(4294967295)};}fn i32 read(Result<bool,u32> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==4294967295);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-usize",
+      "source": "fn Result<bool,usize> make(bool ok){return if(ok){.ok(true)}else{.err(18446744073709551615)};}fn i32 read(Result<bool,usize> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==18446744073709551615);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-bool",
+      "source": "fn Result<bool,bool> make(bool ok){return if(ok){.ok(true)}else{.err(true)};}fn i32 read(Result<bool,bool> r){return switch(r){case .ok(n):{assert(n==true);1}case .err(e):{assert(e==true);2}};}fn i32 main(){assert(read(make(true))==1);assert(read(make(false))==2);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "ok",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(7);return switch(r){case .ok(n):{n}case .err(e):{if(e){1}else{0}}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "err",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err(true);return switch(r){case .err(e):{if(e){7}else{0}}case .ok(n):{n}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "copy",
+      "source": "fn Result<i32,bool> id(Result<i32,bool> r){return r;}fn i32 main(){var Result<i32,bool> r=.ok(7);let saved=id(r);r=.err(false);discard r;return switch(saved){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "early-argument-frozen",
+      "source": "fn i32 read(Result<i32,bool> r,bool ignored){return switch(r){case .ok(n):{n}case .err(_):{0}};}fn i32 main(){var Result<i32,bool> r=.ok(7);return read(r,{r=.err(true);discard r;false});}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "discard",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err(true);return switch(r){case .ok(_):{1}case .err(_):{7}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "subject-once",
+      "source": "fn i32 main(){var i32 count=0;var Result<i32,bool> r=.ok(8);return switch({count+=1;r}){case .ok(n):{r=.err(false);discard r;count+=2;n+count}case .err(_):{0}};}",
+      "expected": 11,
+      "kind": "value"
+    },
+    {
+      "name": "return-arm-first",
+      "source": "fn i32 read(Result<i32,bool> r){return switch(r){case .err(e):{return if(e){2}else{3};}case .ok(n):{n}};}fn i32 main(){return read(.ok(7))+read(.err(true))+read(.err(false));}",
+      "expected": 12,
+      "kind": "value"
+    },
+    {
+      "name": "return-arm-last",
+      "source": "fn i32 read(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{return 2;}};}fn i32 main(){return read(.ok(7))+read(.err(false));}",
+      "expected": 9,
+      "kind": "value"
+    },
+    {
+      "name": "both-return",
+      "source": "fn i32 read(Result<i32,bool> r){switch(r){case .ok(n):{return n;}case .err(_):{return 2;}};return 99;}fn i32 main(){return read(.ok(7))+read(.err(true));}",
+      "expected": 9,
+      "kind": "value"
+    },
+    {
+      "name": "assert-arm",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(7);let n=switch(r){case .err(_):{assert(false);}case .ok(n):{n}};return n;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "early-ok",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok({return 6;7});return switch(r){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 6,
+      "kind": "value"
+    },
+    {
+      "name": "early-err",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err({return 6;true});return switch(r){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 6,
+      "kind": "value"
+    },
+    {
+      "name": "loop",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(0);var i32 i=0;while(i<3){r=switch(r){case .ok(n):{.ok(n+1)}case .err(_):{.ok(1)}};i+=1;}return switch(r){case .ok(n):{n}case .err(_):{99}};}",
+      "expected": 3,
+      "kind": "value"
+    },
+    {
+      "name": "shadow",
+      "source": "fn i32 main(){let i32 n=4;let Result<i32,bool> r=.ok(3);return switch(r){case .ok(n):{n}case .err(n):{if(n){1}else{0}}}+n;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "coexist",
+      "source": "enum E{Data{i32 n;};}fn i32 main(){let E e=.Data{.n=2};let Option<i32> o=.some(3);let Result<i32,bool> r=.err(true);return switch(e){case .Data{.n=n}:{n}}+switch(o){case .some(n):{n}case .none:{0}}+switch(r){case .ok(n):{n}case .err(e):{if(e){4}else{0}}};}",
+      "expected": 9,
+      "kind": "value"
+    },
+    {
+      "name": "ordered-pairs",
+      "source": "fn i32 main(){let Result<i32,bool> a=.ok(3);let Result<bool,i32> b=.err(4);return switch(a){case .ok(n):{n}case .err(_):{0}}+switch(b){case .ok(_):{0}case .err(n):{n}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "ok-overflow-trap",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(2147483647+1);return switch(r){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 1,
+      "kind": "trap"
+    },
+    {
+      "name": "err-division-trap",
+      "source": "fn i32 main(){let Result<bool,i32> r=.err(1/0);return switch(r){case .ok(_):{0}case .err(n):{n}};}",
+      "expected": 2,
+      "kind": "trap"
+    },
+    {
+      "name": "payload-assert-trap",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err({assert(false);true});return switch(r){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 5,
+      "kind": "trap"
+    },
+    {
+      "name": "arm-assert-trap",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err(true);return switch(r){case .ok(n):{n}case .err(_):{assert(false);}};}",
+      "expected": 5,
+      "kind": "trap"
+    },
+    {
+      "name": "ok-no-context",
+      "source": "fn i32 main(){let r=.ok(1);return 0;}",
+      "expected": "Result context required",
+      "kind": "reject"
+    },
+    {
+      "name": "err-no-context",
+      "source": "fn i32 main(){let r=.err(true);return 0;}",
+      "expected": "Result context required",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-bare",
+      "source": "fn Result<i32,bool> f(){return .ok;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "err-bare",
+      "source": "fn Result<i32,bool> f(){return .err;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-empty",
+      "source": "fn Result<i32,bool> f(){return .ok();}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "err-two",
+      "source": "fn Result<i32,bool> f(){return .err(true,false);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-ok",
+      "source": "fn Result<i32,bool> f(){return .ok(true);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-err",
+      "source": "fn Result<i32,bool> f(){return .err(1);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-overflow",
+      "source": "fn Result<u8,bool> f(){return .ok(256);}",
+      "expected": "integer literal out of range",
+      "kind": "reject"
+    },
+    {
+      "name": "err-overflow",
+      "source": "fn Result<bool,u8> f(){return .err(256);}",
+      "expected": "integer literal out of range",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-construction",
+      "source": "fn Result<i32,bool> f(){return .other(1);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "some-is-not-ok",
+      "source": "fn Result<i32,bool> f(){return .some(1);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "none-is-not-err",
+      "source": "fn Result<i32,bool> f(){return .none;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .err(_):{0}};}",
+      "expected": "non-exhaustive Result switch",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-err",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}};}",
+      "expected": "non-exhaustive Result switch",
+      "kind": "reject"
+    },
+    {
+      "name": "duplicate-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .ok(_):{1}case .err(_):{0}};}",
+      "expected": "duplicate switch case",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-no-binding",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok:{0}case .err(_):{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "err-no-binding",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err:{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-pattern",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .bad(_):{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n=2;n}case .err(_):{0}};}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-err",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{e=false;0}};}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "arm-leak",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{n}};}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "capture-escapes",
+      "source": "fn i32 f(Result<i32,bool> r){discard switch(r){case .ok(n):{n}case .err(_):{0}};return n;}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "join-mismatch",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{e}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-return-arm",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{return e;}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "assert-true-is-value-less",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{assert(true);}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    }
+  ]
+}

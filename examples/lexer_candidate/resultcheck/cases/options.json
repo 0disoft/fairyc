@@ -1,0 +1,294 @@
+{
+  "unit": 0,
+  "traces": {},
+  "cases": [
+    {
+      "name": "some",
+      "source": "fn i32 main(){let Option<i32> v=.some(7);return switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "none",
+      "source": "fn i32 main(){let Option<i32> v=.none;return switch(v){case .none:{5}case .some(n):{n}};}",
+      "expected": 5,
+      "kind": "value"
+    },
+    {
+      "name": "copy",
+      "source": "fn Option<i32> id(Option<i32> v){return v;}fn i32 main(){var Option<i32> v=.some(3);let saved=id(v);v=.none;return switch(saved){case .some(n):{n}case .none:{0}};}",
+      "expected": 3,
+      "kind": "value"
+    },
+    {
+      "name": "discard",
+      "source": "fn i32 main(){let Option<bool> v=.some(true);return switch(v){case .some(_):{4}case .none:{0}};}",
+      "expected": 4,
+      "kind": "value"
+    },
+    {
+      "name": "shadow",
+      "source": "fn i32 main(){let i32 n=4;let Option<i32> v=.some(3);return switch(v){case .some(n):{n}case .none:{0}}+n;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "enum-coexist",
+      "source": "enum E{Data{i32 n;};}fn i32 main(){let E e=.Data{.n=2};let Option<i32> v=.some(3);return switch(e){case .Data{.n=n}:{n}}+switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 5,
+      "kind": "value"
+    },
+    {
+      "name": "multiple-instances",
+      "source": "fn i32 main(){let Option<i32> a=.some(3);let Option<bool> b=.none;return switch(a){case .some(n):{n}case .none:{0}}+switch(b){case .some(v):{if(v){1}else{2}}case .none:{4}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "if",
+      "source": "fn Option<i32> pick(bool yes){return if(yes){.some(9)}else{.none};}fn i32 main(){return switch(pick(true)){case .some(n):{n}case .none:{0}}+switch(pick(false)){case .some(n):{n}case .none:{2}};}",
+      "expected": 11,
+      "kind": "value"
+    },
+    {
+      "name": "loop",
+      "source": "fn i32 main(){var Option<i32> v=.some(0);var i32 i=0;while(i<3){v=switch(v){case .some(n):{.some(n+1)}case .none:{.none}};i+=1;}return switch(v){case .some(n):{n}case .none:{99}};}",
+      "expected": 3,
+      "kind": "value"
+    },
+    {
+      "name": "loop-control",
+      "source": "fn i32 main(){var Option<i32> v=.none;var i32 i=0;while(i<5){i+=1;if(i==2){continue;}if(i==4){break;}v=.some(i);}return switch(v){case .some(n):{n}case .none:{99}};}",
+      "expected": 3,
+      "kind": "value"
+    },
+    {
+      "name": "subject-once",
+      "source": "fn i32 main(){var i32 count=0;var Option<i32> v=.some(8);return switch({count+=1;v}){case .some(n):{v=.none;count+=2;n+count}case .none:{0}};}",
+      "expected": 11,
+      "kind": "value"
+    },
+    {
+      "name": "early-construction",
+      "source": "fn i32 main(){let Option<i32> v=.some({return 6;7});return switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 6,
+      "kind": "value"
+    },
+    {
+      "name": "early-call",
+      "source": "fn i32 pick(Option<i32> v){return switch(v){case .some(n):{n}case .none:{0}};}fn i32 main(){return pick(.some({return 8;1}));}",
+      "expected": 8,
+      "kind": "value"
+    },
+    {
+      "name": "return-arm",
+      "source": "fn i32 pick(Option<i32> v){switch(v){case .some(n):{return n;}case .none:{return 2;}};return 99;}fn i32 main(){return pick(.some(8));}",
+      "expected": 8,
+      "kind": "value"
+    },
+    {
+      "name": "assert-arm",
+      "source": "fn i32 main(){let Option<i32> v=.some(7);return switch(v){case .none:{assert(false);}case .some(n):{n}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "assert-arm-infer",
+      "source": "fn i32 main(){let Option<i32> v=.some(7);let n=switch(v){case .none:{assert(false);}case .some(n):{n}};return n;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "i32",
+      "source": "fn Option<i32> make(){return .some(-2147483648);}fn i32 main(){let i32 n=switch(make()){case .some(n):{n}case .none:{-2147483648}};assert(n==-2147483648);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "i64",
+      "source": "fn Option<i64> make(){return .some(-9223372036854775808);}fn i32 main(){let i64 n=switch(make()){case .some(n):{n}case .none:{-9223372036854775808}};assert(n==-9223372036854775808);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "u8",
+      "source": "fn Option<u8> make(){return .some(255);}fn i32 main(){let u8 n=switch(make()){case .some(n):{n}case .none:{255}};assert(n==255);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "u32",
+      "source": "fn Option<u32> make(){return .some(4294967295);}fn i32 main(){let u32 n=switch(make()){case .some(n):{n}case .none:{4294967295}};assert(n==4294967295);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "usize",
+      "source": "fn Option<usize> make(){return .some(18446744073709551615);}fn i32 main(){let usize n=switch(make()){case .some(n):{n}case .none:{18446744073709551615}};assert(n==18446744073709551615);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "bool",
+      "source": "fn Option<bool> make(){return .some(true);}fn i32 main(){let bool n=switch(make()){case .some(n):{n}case .none:{true}};assert(n==true);return 0;}",
+      "expected": 0,
+      "kind": "value"
+    },
+    {
+      "name": "payload-overflow",
+      "source": "fn i32 main(){let Option<i32> v=.some(2147483647+1);return switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 1,
+      "kind": "trap"
+    },
+    {
+      "name": "payload-division",
+      "source": "fn i32 main(){let Option<i32> v=.some(1/0);return switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 2,
+      "kind": "trap"
+    },
+    {
+      "name": "payload-assert",
+      "source": "fn i32 main(){let Option<i32> v=.some({assert(false);1});return switch(v){case .some(n):{n}case .none:{0}};}",
+      "expected": 5,
+      "kind": "trap"
+    },
+    {
+      "name": "assert-arm-trap",
+      "source": "fn i32 main(){let Option<i32> v=.none;return switch(v){case .some(n):{n}case .none:{assert(false);}};}",
+      "expected": 5,
+      "kind": "trap"
+    },
+    {
+      "name": "type-identity",
+      "source": "fn i32 main(){let Option<i32> a=.none;let Option<i64> b=a;return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-payload",
+      "source": "fn i32 main(){let Option<i32> a=.some(true);return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "overflow",
+      "source": "fn i32 main(){let Option<u8> a=.some(256);return 0;}",
+      "expected": "integer literal out of range",
+      "kind": "reject"
+    },
+    {
+      "name": "without-context",
+      "source": "fn i32 main(){let a=.some(1);return 0;}",
+      "expected": "Option context required",
+      "kind": "reject"
+    },
+    {
+      "name": "some-without-value",
+      "source": "fn i32 main(){let Option<i32> a=.some;return 0;}",
+      "expected": "invalid Option construction",
+      "kind": "reject"
+    },
+    {
+      "name": "some-empty",
+      "source": "fn i32 main(){let Option<i32> a=.some();return 0;}",
+      "expected": "invalid Option construction",
+      "kind": "reject"
+    },
+    {
+      "name": "some-two-values",
+      "source": "fn i32 main(){let Option<i32> a=.some(1,2);return 0;}",
+      "expected": "invalid Option construction",
+      "kind": "reject"
+    },
+    {
+      "name": "none-call",
+      "source": "fn i32 main(){let Option<i32> a=.none(1);return 0;}",
+      "expected": "invalid Option construction",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-variant",
+      "source": "fn i32 main(){let Option<i32> a=.other(1);return 0;}",
+      "expected": "invalid Option construction",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-none",
+      "source": "fn i32 main(){let Option<i32> a=.some(1);return switch(a){case .some(n):{n}};}",
+      "expected": "non-exhaustive Option switch",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-some",
+      "source": "fn i32 main(){let Option<i32> a=.none;return switch(a){case .none:{0}};}",
+      "expected": "non-exhaustive Option switch",
+      "kind": "reject"
+    },
+    {
+      "name": "duplicate",
+      "source": "fn i32 main(){let Option<i32> a=.none;return switch(a){case .none:{0}case .none:{1}case .some(n):{n}};}",
+      "expected": "duplicate switch case",
+      "kind": "reject"
+    },
+    {
+      "name": "none-binding",
+      "source": "fn i32 main(){let Option<i32> a=.none;return switch(a){case .some(n):{n}case .none(n):{n}};}",
+      "expected": "invalid Option pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "some-no-binding",
+      "source": "fn i32 main(){let Option<i32> a=.none;return switch(a){case .some:{1}case .none:{0}};}",
+      "expected": "invalid Option pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-binding",
+      "source": "fn i32 main(){let Option<i32> a=.some(1);return switch(a){case .some(n):{n=2;n}case .none:{0}};}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "arm-leak",
+      "source": "fn i32 main(){let Option<i32> a=.some(1);return switch(a){case .some(n):{n}case .none:{n}};}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "binding-escapes",
+      "source": "fn i32 main(){let Option<i32> a=.some(1);discard switch(a){case .some(n):{n}case .none:{0}};return n;}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-arity",
+      "source": "fn i32 main(){let Option<i32,bool> a=.none;return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "void",
+      "source": "fn i32 main(){let Option<void> a=.none;return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "user-enum-positional",
+      "source": "enum E{A{i32 n;};}fn i32 main(){let E e=.A{.n=1};return switch(e){case .A(n):{n}};}",
+      "expected": "unsupported enum pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "both-assert-arms",
+      "source": "fn i32 main(){let Option<i32> v=.none;return switch(v){case .some(n):{assert(false);}case .none:{assert(false);}};}",
+      "expected": "invalid Option pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "conditional-assert-arm",
+      "source": "fn i32 main(){let Option<i32> v=.some(1);return switch(v){case .some(n):{n}case .none:{assert(true);}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    }
+  ]
+}

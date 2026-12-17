@@ -1,0 +1,1218 @@
+{
+  "unit": 0,
+  "traces": {},
+  "cases": [
+    {
+      "name": "pair-i32-i32",
+      "source": "fn Result<i32,i32> id(Result<i32,i32> x){let Result<i32,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-i64",
+      "source": "fn Result<i32,i64> id(Result<i32,i64> x){let Result<i32,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-u8",
+      "source": "fn Result<i32,u8> id(Result<i32,u8> x){let Result<i32,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-u32",
+      "source": "fn Result<i32,u32> id(Result<i32,u32> x){let Result<i32,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-usize",
+      "source": "fn Result<i32,usize> id(Result<i32,usize> x){let Result<i32,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i32-bool",
+      "source": "fn Result<i32,bool> id(Result<i32,bool> x){let Result<i32,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-i32",
+      "source": "fn Result<i64,i32> id(Result<i64,i32> x){let Result<i64,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-i64",
+      "source": "fn Result<i64,i64> id(Result<i64,i64> x){let Result<i64,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-u8",
+      "source": "fn Result<i64,u8> id(Result<i64,u8> x){let Result<i64,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-u32",
+      "source": "fn Result<i64,u32> id(Result<i64,u32> x){let Result<i64,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-usize",
+      "source": "fn Result<i64,usize> id(Result<i64,usize> x){let Result<i64,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-i64-bool",
+      "source": "fn Result<i64,bool> id(Result<i64,bool> x){let Result<i64,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-i32",
+      "source": "fn Result<u8,i32> id(Result<u8,i32> x){let Result<u8,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-i64",
+      "source": "fn Result<u8,i64> id(Result<u8,i64> x){let Result<u8,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-u8",
+      "source": "fn Result<u8,u8> id(Result<u8,u8> x){let Result<u8,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-u32",
+      "source": "fn Result<u8,u32> id(Result<u8,u32> x){let Result<u8,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-usize",
+      "source": "fn Result<u8,usize> id(Result<u8,usize> x){let Result<u8,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u8-bool",
+      "source": "fn Result<u8,bool> id(Result<u8,bool> x){let Result<u8,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-i32",
+      "source": "fn Result<u32,i32> id(Result<u32,i32> x){let Result<u32,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-i64",
+      "source": "fn Result<u32,i64> id(Result<u32,i64> x){let Result<u32,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-u8",
+      "source": "fn Result<u32,u8> id(Result<u32,u8> x){let Result<u32,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-u32",
+      "source": "fn Result<u32,u32> id(Result<u32,u32> x){let Result<u32,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-usize",
+      "source": "fn Result<u32,usize> id(Result<u32,usize> x){let Result<u32,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-u32-bool",
+      "source": "fn Result<u32,bool> id(Result<u32,bool> x){let Result<u32,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-i32",
+      "source": "fn Result<usize,i32> id(Result<usize,i32> x){let Result<usize,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-i64",
+      "source": "fn Result<usize,i64> id(Result<usize,i64> x){let Result<usize,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-u8",
+      "source": "fn Result<usize,u8> id(Result<usize,u8> x){let Result<usize,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-u32",
+      "source": "fn Result<usize,u32> id(Result<usize,u32> x){let Result<usize,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-usize",
+      "source": "fn Result<usize,usize> id(Result<usize,usize> x){let Result<usize,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-usize-bool",
+      "source": "fn Result<usize,bool> id(Result<usize,bool> x){let Result<usize,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-i32",
+      "source": "fn Result<bool,i32> id(Result<bool,i32> x){let Result<bool,i32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-i64",
+      "source": "fn Result<bool,i64> id(Result<bool,i64> x){let Result<bool,i64> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-u8",
+      "source": "fn Result<bool,u8> id(Result<bool,u8> x){let Result<bool,u8> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-u32",
+      "source": "fn Result<bool,u32> id(Result<bool,u32> x){let Result<bool,u32> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-usize",
+      "source": "fn Result<bool,usize> id(Result<bool,usize> x){let Result<bool,usize> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "pair-bool-bool",
+      "source": "fn Result<bool,bool> id(Result<bool,bool> x){let Result<bool,bool> y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "calls",
+      "source": "fn Result<i64,bool> id(Result<i64,bool> x){return x;}fn Result<i64,bool> call(Result<i64,bool> x){return id(x);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "if",
+      "source": "fn Result<i32,bool> choose(bool b,Result<i32,bool> x,Result<i32,bool> y){return if(b){discard y;x}else{discard x;y};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "assignment",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> x){var Result<i32,bool> y=x;discard y;y=x;return y;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "coexist",
+      "source": "enum E{A;}struct S{i32 n;}fn Option<i32> o(Option<i32> x){return x;}fn Result<i32,i32> r(Result<i32,i32> x){return x;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-i32",
+      "source": "fn Result<i32,i32> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-i64",
+      "source": "fn Result<i32,i64> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-u8",
+      "source": "fn Result<i32,u8> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-u32",
+      "source": "fn Result<i32,u32> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-usize",
+      "source": "fn Result<i32,usize> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i32-bool",
+      "source": "fn Result<i32,bool> make(bool yes){return if(yes){.ok(-2147483648)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-2147483648);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-i32",
+      "source": "fn Result<i64,i32> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-i64",
+      "source": "fn Result<i64,i64> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-u8",
+      "source": "fn Result<i64,u8> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-u32",
+      "source": "fn Result<i64,u32> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-usize",
+      "source": "fn Result<i64,usize> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-i64-bool",
+      "source": "fn Result<i64,bool> make(bool yes){return if(yes){.ok(-9223372036854775808)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==-9223372036854775808);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-i32",
+      "source": "fn Result<u8,i32> make(bool yes){return if(yes){.ok(255)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-i64",
+      "source": "fn Result<u8,i64> make(bool yes){return if(yes){.ok(255)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-u8",
+      "source": "fn Result<u8,u8> make(bool yes){return if(yes){.ok(255)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-u32",
+      "source": "fn Result<u8,u32> make(bool yes){return if(yes){.ok(255)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-usize",
+      "source": "fn Result<u8,usize> make(bool yes){return if(yes){.ok(255)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u8-bool",
+      "source": "fn Result<u8,bool> make(bool yes){return if(yes){.ok(255)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==255);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-i32",
+      "source": "fn Result<u32,i32> make(bool yes){return if(yes){.ok(4294967295)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-i64",
+      "source": "fn Result<u32,i64> make(bool yes){return if(yes){.ok(4294967295)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-u8",
+      "source": "fn Result<u32,u8> make(bool yes){return if(yes){.ok(4294967295)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-u32",
+      "source": "fn Result<u32,u32> make(bool yes){return if(yes){.ok(4294967295)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-usize",
+      "source": "fn Result<u32,usize> make(bool yes){return if(yes){.ok(4294967295)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-u32-bool",
+      "source": "fn Result<u32,bool> make(bool yes){return if(yes){.ok(4294967295)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==4294967295);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-i32",
+      "source": "fn Result<usize,i32> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-i64",
+      "source": "fn Result<usize,i64> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-u8",
+      "source": "fn Result<usize,u8> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-u32",
+      "source": "fn Result<usize,u32> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-usize",
+      "source": "fn Result<usize,usize> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-usize-bool",
+      "source": "fn Result<usize,bool> make(bool yes){return if(yes){.ok(18446744073709551615)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==18446744073709551615);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-i32",
+      "source": "fn Result<bool,i32> make(bool yes){return if(yes){.ok(true)}else{.err(-2147483648)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==-2147483648);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-i64",
+      "source": "fn Result<bool,i64> make(bool yes){return if(yes){.ok(true)}else{.err(-9223372036854775808)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==-9223372036854775808);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-u8",
+      "source": "fn Result<bool,u8> make(bool yes){return if(yes){.ok(true)}else{.err(255)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==255);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-u32",
+      "source": "fn Result<bool,u32> make(bool yes){return if(yes){.ok(true)}else{.err(4294967295)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==4294967295);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-usize",
+      "source": "fn Result<bool,usize> make(bool yes){return if(yes){.ok(true)}else{.err(18446744073709551615)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==18446744073709551615);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "construct-bool-bool",
+      "source": "fn Result<bool,bool> make(bool yes){return if(yes){.ok(true)}else{.err(true)};}fn i32 main(){return switch(make(true)){case .ok(n):{assert(n==true);0}case .err(e):{assert(e==true);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "error-first",
+      "source": "fn Result<i64,bool> make(){return .err(true);}fn i32 main(){return switch(make()){case .err(e):{if(e){7}else{0}}case .ok(n):{assert(n==0);1}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "discard-captures",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(_):{1}case .err(_):{2}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "shadow-captures",
+      "source": "fn i32 f(Result<i32,bool> r){let i32 n=4;return switch(r){case .ok(n):{n}case .err(n):{if(n){1}else{0}}}+n;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "return-arm-first",
+      "source": "fn i32 f(Result<i64,bool> r){return switch(r){case .err(e):{return if(e){2}else{3};}case .ok(n):{assert(n==4);7}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "return-arm-last",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{return 2;}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "both-return",
+      "source": "fn i32 f(Result<i32,bool> r){switch(r){case .ok(n):{return n;}case .err(_):{return 2;}};return 3;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "assert-arm-first",
+      "source": "fn i32 f(Result<i32,bool> r){let n=switch(r){case .err(_):{assert(false);}case .ok(n):{n}};return n;}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "assert-arm-last",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{assert(false);}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "context-argument",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{if(e){1}else{2}}};}fn i32 main(){return f(.err(true));}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "context-assignment",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(3);discard r;r=.err(true);return switch(r){case .ok(n):{n}case .err(e):{if(e){1}else{2}}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "option-coexist",
+      "source": "fn i32 main(){let Option<i32> o=.some(3);let Result<i32,bool> r=.ok(2);return switch(r){case .ok(n):{n}case .err(_):{0}}+switch(o){case .some(n):{n}case .none:{0}};}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "wrong-success",
+      "source": "fn Result<i64,bool> f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-error",
+      "source": "fn Result<i32,i64> f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "reversed",
+      "source": "fn Result<bool,i32> f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-argument",
+      "source": "fn Result<i32,bool> id(Result<i32,bool> x){return x;}fn Result<i32,bool> f(Result<i64,bool> x){return id(x);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-assignment",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> x,Result<i64,bool> z){var Result<i32,bool> y=x;y=z;return y;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "option",
+      "source": "fn Result<i32,i32> f(Option<i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "scalar",
+      "source": "fn i32 f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "arithmetic",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> x){return x+x;}",
+      "expected": "invalid scalar operator",
+      "kind": "reject"
+    },
+    {
+      "name": "comparison",
+      "source": "fn bool f(Result<i32,bool> x){return x==x;}",
+      "expected": "invalid scalar operator",
+      "kind": "reject"
+    },
+    {
+      "name": "field-storage",
+      "source": "struct Box{Result<i32,bool> value;}fn i32 main(){return 0;}",
+      "expected": "invalid nominal type",
+      "kind": "reject"
+    },
+    {
+      "name": "one-argument",
+      "source": "fn Result<i32> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "three-arguments",
+      "source": "fn Result<i32,bool,u8> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "void-success",
+      "source": "fn Result<void,bool> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "void-error",
+      "source": "fn Result<i32,void> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "unknown",
+      "source": "fn Result<Missing,bool> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "qualified",
+      "source": "fn unknown::Result<i32,bool> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "nested-void",
+      "source": "fn Result<Option<void>,bool> f(){return 0;}",
+      "expected": null,
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-i32",
+      "source": "fn Result<i32,i32> f(Result<i64,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-i32",
+      "source": "fn Result<i32,i32> f(Result<i32,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-i64",
+      "source": "fn Result<i32,i64> f(Result<i64,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-i64",
+      "source": "fn Result<i32,i64> f(Result<i32,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-u8",
+      "source": "fn Result<i32,u8> f(Result<i64,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-u8",
+      "source": "fn Result<i32,u8> f(Result<i32,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-u32",
+      "source": "fn Result<i32,u32> f(Result<i64,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-u32",
+      "source": "fn Result<i32,u32> f(Result<i32,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-usize",
+      "source": "fn Result<i32,usize> f(Result<i64,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-usize",
+      "source": "fn Result<i32,usize> f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i32-bool",
+      "source": "fn Result<i32,bool> f(Result<i64,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i32-bool",
+      "source": "fn Result<i32,bool> f(Result<i32,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-i32",
+      "source": "fn Result<i64,i32> f(Result<u8,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-i32",
+      "source": "fn Result<i64,i32> f(Result<i64,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-i64",
+      "source": "fn Result<i64,i64> f(Result<u8,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-i64",
+      "source": "fn Result<i64,i64> f(Result<i64,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-u8",
+      "source": "fn Result<i64,u8> f(Result<u8,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-u8",
+      "source": "fn Result<i64,u8> f(Result<i64,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-u32",
+      "source": "fn Result<i64,u32> f(Result<u8,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-u32",
+      "source": "fn Result<i64,u32> f(Result<i64,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-usize",
+      "source": "fn Result<i64,usize> f(Result<u8,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-usize",
+      "source": "fn Result<i64,usize> f(Result<i64,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-i64-bool",
+      "source": "fn Result<i64,bool> f(Result<u8,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-i64-bool",
+      "source": "fn Result<i64,bool> f(Result<i64,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-i32",
+      "source": "fn Result<u8,i32> f(Result<u32,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-i32",
+      "source": "fn Result<u8,i32> f(Result<u8,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-i64",
+      "source": "fn Result<u8,i64> f(Result<u32,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-i64",
+      "source": "fn Result<u8,i64> f(Result<u8,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-u8",
+      "source": "fn Result<u8,u8> f(Result<u32,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-u8",
+      "source": "fn Result<u8,u8> f(Result<u8,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-u32",
+      "source": "fn Result<u8,u32> f(Result<u32,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-u32",
+      "source": "fn Result<u8,u32> f(Result<u8,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-usize",
+      "source": "fn Result<u8,usize> f(Result<u32,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-usize",
+      "source": "fn Result<u8,usize> f(Result<u8,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u8-bool",
+      "source": "fn Result<u8,bool> f(Result<u32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u8-bool",
+      "source": "fn Result<u8,bool> f(Result<u8,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-i32",
+      "source": "fn Result<u32,i32> f(Result<usize,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-i32",
+      "source": "fn Result<u32,i32> f(Result<u32,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-i64",
+      "source": "fn Result<u32,i64> f(Result<usize,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-i64",
+      "source": "fn Result<u32,i64> f(Result<u32,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-u8",
+      "source": "fn Result<u32,u8> f(Result<usize,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-u8",
+      "source": "fn Result<u32,u8> f(Result<u32,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-u32",
+      "source": "fn Result<u32,u32> f(Result<usize,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-u32",
+      "source": "fn Result<u32,u32> f(Result<u32,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-usize",
+      "source": "fn Result<u32,usize> f(Result<usize,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-usize",
+      "source": "fn Result<u32,usize> f(Result<u32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-u32-bool",
+      "source": "fn Result<u32,bool> f(Result<usize,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-u32-bool",
+      "source": "fn Result<u32,bool> f(Result<u32,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-i32",
+      "source": "fn Result<usize,i32> f(Result<bool,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-i32",
+      "source": "fn Result<usize,i32> f(Result<usize,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-i64",
+      "source": "fn Result<usize,i64> f(Result<bool,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-i64",
+      "source": "fn Result<usize,i64> f(Result<usize,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-u8",
+      "source": "fn Result<usize,u8> f(Result<bool,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-u8",
+      "source": "fn Result<usize,u8> f(Result<usize,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-u32",
+      "source": "fn Result<usize,u32> f(Result<bool,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-u32",
+      "source": "fn Result<usize,u32> f(Result<usize,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-usize",
+      "source": "fn Result<usize,usize> f(Result<bool,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-usize",
+      "source": "fn Result<usize,usize> f(Result<usize,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-usize-bool",
+      "source": "fn Result<usize,bool> f(Result<bool,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-usize-bool",
+      "source": "fn Result<usize,bool> f(Result<usize,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-i32",
+      "source": "fn Result<bool,i32> f(Result<i32,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-i32",
+      "source": "fn Result<bool,i32> f(Result<bool,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-i64",
+      "source": "fn Result<bool,i64> f(Result<i32,i64> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-i64",
+      "source": "fn Result<bool,i64> f(Result<bool,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-u8",
+      "source": "fn Result<bool,u8> f(Result<i32,u8> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-u8",
+      "source": "fn Result<bool,u8> f(Result<bool,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-u32",
+      "source": "fn Result<bool,u32> f(Result<i32,u32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-u32",
+      "source": "fn Result<bool,u32> f(Result<bool,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-usize",
+      "source": "fn Result<bool,usize> f(Result<i32,usize> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-usize",
+      "source": "fn Result<bool,usize> f(Result<bool,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-success-bool-bool",
+      "source": "fn Result<bool,bool> f(Result<i32,bool> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "changed-error-bool-bool",
+      "source": "fn Result<bool,bool> f(Result<bool,i32> x){return x;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-no-context",
+      "source": "fn i32 main(){let r=.ok(1);return 0;}",
+      "expected": "Result context required",
+      "kind": "reject"
+    },
+    {
+      "name": "err-no-context",
+      "source": "fn i32 main(){let r=.err(true);return 0;}",
+      "expected": "Result context required",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-bare",
+      "source": "fn Result<i32,bool> f(){return .ok;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "err-bare",
+      "source": "fn Result<i32,bool> f(){return .err;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-empty",
+      "source": "fn Result<i32,bool> f(){return .ok();}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "err-two",
+      "source": "fn Result<i32,bool> f(){return .err(true,false);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-ok",
+      "source": "fn Result<i32,bool> f(){return .ok(true);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-err",
+      "source": "fn Result<i32,bool> f(){return .err(1);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-overflow",
+      "source": "fn Result<u8,bool> f(){return .ok(256);}",
+      "expected": "integer literal out of range",
+      "kind": "reject"
+    },
+    {
+      "name": "err-overflow",
+      "source": "fn Result<bool,u8> f(){return .err(256);}",
+      "expected": "integer literal out of range",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-construction",
+      "source": "fn Result<i32,bool> f(){return .other(1);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "some-is-not-ok",
+      "source": "fn Result<i32,bool> f(){return .some(1);}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "none-is-not-err",
+      "source": "fn Result<i32,bool> f(){return .none;}",
+      "expected": "invalid Result construction",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .err(_):{0}};}",
+      "expected": "non-exhaustive Result switch",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-err",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}};}",
+      "expected": "non-exhaustive Result switch",
+      "kind": "reject"
+    },
+    {
+      "name": "duplicate-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .ok(_):{1}case .err(_):{0}};}",
+      "expected": "duplicate switch case",
+      "kind": "reject"
+    },
+    {
+      "name": "ok-no-binding",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok:{0}case .err(_):{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "err-no-binding",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err:{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "unknown-pattern",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .bad(_):{1}};}",
+      "expected": "invalid Result pattern",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-ok",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n=2;n}case .err(_):{0}};}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "immutable-err",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{e=false;0}};}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "arm-leak",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{n}};}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "capture-escapes",
+      "source": "fn i32 f(Result<i32,bool> r){discard switch(r){case .ok(n):{n}case .err(_):{0}};return n;}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "join-mismatch",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{e}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "wrong-return-arm",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(e):{return e;}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "assert-true-is-value-less",
+      "source": "fn i32 f(Result<i32,bool> r){return switch(r){case .ok(n):{n}case .err(_):{assert(true);}};}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    }
+  ]
+}

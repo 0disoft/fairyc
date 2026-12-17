@@ -1,0 +1,342 @@
+{
+  "unit": 11,
+  "traces": {},
+  "cases": [
+    {
+      "name": "discard-call",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){discard make();return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "discard-local",
+      "source": "fn i32 main(){let Result<i32,bool> r=.err(true);discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "is-ok-both",
+      "source": "fn i32 main(){let Result<i32,bool> a=.ok(7);let Result<i32,bool> b=.err(true);assert(a.is_ok);assert(!b.is_ok);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "is-ok-call",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){assert(make().is_ok);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "parameter-is-ok",
+      "source": "fn bool handled(Result<i32,bool> r){return r.is_ok;}fn i32 main(){assert(handled(.ok(1)));assert(!handled(.err(false)));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "return-transfer",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn Result<i32,bool> pass(Result<i32,bool> r){return r;}fn i32 main(){discard pass(make());return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "copy-double",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(7);let a=r;discard a;discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "self-assign",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(7);r=r;discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "handled-overwrite",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(1);discard r;r=.err(false);discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "branch-both",
+      "source": "fn void use(bool b,Result<i32,bool> r){if(b){discard r;}else{assert(r.is_ok);}}fn i32 main(){use(true,.ok(1));use(false,.ok(1));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "branch-return",
+      "source": "fn void use(bool b,Result<i32,bool> r){if(b){discard r;return;}discard r;}fn i32 main(){use(true,.ok(1));use(false,.err(true));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "branch-local",
+      "source": "fn i32 main(){if(true){let Result<i32,bool> r=.ok(1);discard r;}else{let Result<i32,bool> r=.err(false);discard r;}return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "loop-handled",
+      "source": "fn i32 main(){var i32 i=0;while(i<2){let Result<i32,bool> r=.ok(i);discard r;i+=1;}return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "loop-outer",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(1);var i32 i=0;while(i<2){discard r;r=.ok(i);i+=1;}discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "loop-break",
+      "source": "fn i32 main(){while(true){let Result<i32,bool> r=.ok(1);discard r;break;}return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "loop-continue",
+      "source": "fn i32 main(){var i32 i=0;while(i<2){let Result<i32,bool> r=.ok(i);discard r;i+=1;continue;}return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "for-handled",
+      "source": "fn i32 main(){for(var i32 i=0;i<2;i+=1){let Result<i32,bool> r=.ok(i);discard r;}return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "shadow",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(1);{let Result<i32,bool> r=.err(true);discard r;};discard r;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "group-block",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){discard ({make()});return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "switch-result-transfer",
+      "source": "fn Result<i32,bool> choose(Result<i32,bool> r){return switch(r){case .ok(n):{.ok(n)}case .err(e):{.err(e)}};}fn i32 main(){discard choose(.ok(1));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "propagate",
+      "source": "fn Result<i32,bool> pass(Result<i32,bool> r){let n=r?;return .ok(n);}fn i32 main(){assert(pass(.ok(7)).is_ok);assert(!pass(.err(true)).is_ok);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-other-handled",
+      "source": "fn Result<i32,bool> pass(Result<i32,bool> r){let Result<i32,bool> other=.ok(1);discard other;let n=r?;return .ok(n);}fn i32 main(){discard pass(.err(true));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "short-circuit-handled",
+      "source": "fn bool use(bool b,Result<i32,bool> r){let x=b&&r.is_ok;discard r;return x;}fn i32 main(){assert(!use(false,.ok(1)));return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "early-operand",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){discard {return 7;make()};return 1;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "unreachable-call",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){return 7;make();}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "copy",
+      "source": "fn Result<i32,bool> id(Result<i32,bool> r){return r;}fn i32 main(){var Result<i32,bool> r=.ok(7);let saved=id(r);r=.err(false);discard r;return switch(saved){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "early-argument-frozen",
+      "source": "fn i32 read(Result<i32,bool> r,bool ignored){return switch(r){case .ok(n):{n}case .err(_):{0}};}fn i32 main(){var Result<i32,bool> r=.ok(7);return read(r,{r=.err(true);discard r;false});}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "subject-once",
+      "source": "fn i32 main(){var i32 count=0;var Result<i32,bool> r=.ok(8);return switch({count+=1;r}){case .ok(n):{r=.err(false);discard r;count+=2;n+count}case .err(_):{0}};}",
+      "expected": 11,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-early-operand-return",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){let n={discard r;return .err(true);r}?;return .ok(n);}fn i32 main(){return switch(f(.ok(3))){case .ok(_):{99}case .err(e):{if(e){7}else{0}}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "bare-call",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){make();return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "bare-call-after-return",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){make();return 0;make();}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "pending-local",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(1);return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "pending-parameter",
+      "source": "fn void use(Result<i32,bool> r){}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "bare-local",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(1);r;return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "overwrite",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(1);r=.err(false);discard r;return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "new-generation",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(1);discard r;r=.err(false);return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "copy-pending",
+      "source": "fn i32 main(){let Result<i32,bool> r=.ok(1);let copy=r;return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "branch-one",
+      "source": "fn void use(bool b,Result<i32,bool> r){if(b){discard r;}}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "branch-early",
+      "source": "fn void use(bool b,Result<i32,bool> r){if(b){return;}discard r;}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "branch-inner",
+      "source": "fn i32 main(){if(true){let Result<i32,bool> r=.ok(1);}return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "literal-false-local",
+      "source": "fn i32 main(){while(false){let Result<i32,bool> r=.ok(1);}return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "loop-zero",
+      "source": "fn void use(bool b,Result<i32,bool> r){while(b){discard r;break;}}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "loop-backedge",
+      "source": "fn i32 main(){var Result<i32,bool> r=.ok(1);discard r;var i32 i=0;while(i<2){r=.ok(i);i+=1;}discard r;return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "loop-break-pending",
+      "source": "fn i32 main(){while(true){let Result<i32,bool> r=.ok(1);break;}return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "loop-continue-pending",
+      "source": "fn i32 main(){var i32 i=0;while(i<2){let Result<i32,bool> r=.ok(1);i+=1;continue;}return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "for-inner-pending",
+      "source": "fn i32 main(){for(var i32 i=0;i<1;i+=1){let Result<i32,bool> r=.ok(1);}return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "scope-exit",
+      "source": "fn i32 main(){{let Result<i32,bool> r=.ok(1);};return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-pending",
+      "source": "fn Result<i32,bool> pass(Result<i32,bool> r){let Result<i32,bool> other=.ok(1);let n=r?;discard other;return .ok(n);}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "assert-false-pending",
+      "source": "fn void use(Result<i32,bool> r){assert(false);}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "early-return-pending",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){let Result<i32,bool> r=make();discard {return 0;r};return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "group-unhandled",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){(make());return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "block-unhandled",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){{make()};return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "if-unhandled",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){if(true){make()}else{make()};return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "switch-unhandled",
+      "source": "fn Result<i32,bool> make(){return .ok(7);}fn i32 main(){let Result<i32,bool> r=.ok(1);switch(r){case .ok(_):{make()}case .err(_):{make()}};return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "short-circuit-and",
+      "source": "fn void use(bool b,Result<i32,bool> r){discard b&&r.is_ok;}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "short-circuit-or",
+      "source": "fn void use(bool b,Result<i32,bool> r){discard b||r.is_ok;}fn i32 main(){return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    }
+  ]
+}

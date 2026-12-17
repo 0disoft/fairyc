@@ -1,0 +1,576 @@
+{
+  "unit": 0,
+  "traces": {},
+  "cases": [
+    {
+      "name": "propagate-i32-i32",
+      "source": "fn Result<bool,i32> f(Result<i32,i32> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i32-i64",
+      "source": "fn Result<bool,i64> f(Result<i32,i64> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i32-u8",
+      "source": "fn Result<bool,u8> f(Result<i32,u8> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i32-u32",
+      "source": "fn Result<bool,u32> f(Result<i32,u32> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i32-usize",
+      "source": "fn Result<bool,usize> f(Result<i32,usize> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i32-bool",
+      "source": "fn Result<bool,bool> f(Result<i32,bool> r){let i32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-i32",
+      "source": "fn Result<bool,i32> f(Result<i64,i32> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-i64",
+      "source": "fn Result<bool,i64> f(Result<i64,i64> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-u8",
+      "source": "fn Result<bool,u8> f(Result<i64,u8> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-u32",
+      "source": "fn Result<bool,u32> f(Result<i64,u32> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-usize",
+      "source": "fn Result<bool,usize> f(Result<i64,usize> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-i64-bool",
+      "source": "fn Result<bool,bool> f(Result<i64,bool> r){let i64 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-i32",
+      "source": "fn Result<bool,i32> f(Result<u8,i32> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-i64",
+      "source": "fn Result<bool,i64> f(Result<u8,i64> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-u8",
+      "source": "fn Result<bool,u8> f(Result<u8,u8> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-u32",
+      "source": "fn Result<bool,u32> f(Result<u8,u32> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-usize",
+      "source": "fn Result<bool,usize> f(Result<u8,usize> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u8-bool",
+      "source": "fn Result<bool,bool> f(Result<u8,bool> r){let u8 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-i32",
+      "source": "fn Result<bool,i32> f(Result<u32,i32> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-i64",
+      "source": "fn Result<bool,i64> f(Result<u32,i64> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-u8",
+      "source": "fn Result<bool,u8> f(Result<u32,u8> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-u32",
+      "source": "fn Result<bool,u32> f(Result<u32,u32> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-usize",
+      "source": "fn Result<bool,usize> f(Result<u32,usize> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-u32-bool",
+      "source": "fn Result<bool,bool> f(Result<u32,bool> r){let u32 n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-i32",
+      "source": "fn Result<bool,i32> f(Result<usize,i32> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-i64",
+      "source": "fn Result<bool,i64> f(Result<usize,i64> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-u8",
+      "source": "fn Result<bool,u8> f(Result<usize,u8> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-u32",
+      "source": "fn Result<bool,u32> f(Result<usize,u32> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-usize",
+      "source": "fn Result<bool,usize> f(Result<usize,usize> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-usize-bool",
+      "source": "fn Result<bool,bool> f(Result<usize,bool> r){let usize n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-i32",
+      "source": "fn Result<bool,i32> f(Result<bool,i32> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-i64",
+      "source": "fn Result<bool,i64> f(Result<bool,i64> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-u8",
+      "source": "fn Result<bool,u8> f(Result<bool,u8> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-u32",
+      "source": "fn Result<bool,u32> f(Result<bool,u32> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-usize",
+      "source": "fn Result<bool,usize> f(Result<bool,usize> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-bool-bool",
+      "source": "fn Result<bool,bool> f(Result<bool,bool> r){let bool n=r?;return .ok(true);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-call",
+      "source": "fn Result<i64,bool> value(){return .ok(4000000000);}fn Result<i64,bool> f(){return .ok(value()?);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-group",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){return .ok((r)?);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-argument",
+      "source": "fn i32 id(i32 n){return n;}fn Result<i32,bool> f(Result<i32,bool> r){return .ok(id(r?));}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-branch",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r,bool yes){return .ok(if(yes){r?}else{discard r;0});}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-loop",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){var i32 n=0;while(n<1){n=r?;}discard r;return .ok(n);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-defer-capture",
+      "source": "fn void log(i32 n){}fn Result<i32,bool> f(Result<i32,bool> r){defer log(r?);return .ok(0);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-condition",
+      "source": "fn Result<i32,bool> f(Result<bool,bool> r){if(r?){return .ok(1);}return .ok(0);}",
+      "expected": null,
+      "kind": "value"
+    },
+    {
+      "name": "propagate-scalar",
+      "source": "fn Result<i32,bool> f(i32 n){return .ok(n?);}",
+      "expected": "? requires Result operand",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-option",
+      "source": "fn Result<i32,bool> f(Option<i32> r){return .ok(r?);}",
+      "expected": "? requires Result operand",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-enum",
+      "source": "enum E{A;}fn Result<i32,bool> f(E r){discard r?;return .ok(0);}",
+      "expected": "? requires Result operand",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-scalar-return",
+      "source": "fn i32 f(Result<i32,bool> r){return r?;}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-void-return",
+      "source": "fn void f(Result<i32,bool> r){discard r?;}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-option-return",
+      "source": "fn Option<i32> f(Result<i32,bool> r){return .some(r?);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-reversed",
+      "source": "fn Result<bool,i32> f(Result<i32,bool> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-no-coercion",
+      "source": "fn Result<i32,i64> f(Result<i32,i32> r){return .ok(r?);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-return-value",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){return r?;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-wrong-binding",
+      "source": "fn Result<i32,bool> f(Result<i64,bool> r){let i32 n=r?;return .ok(n);}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-twice",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){return .ok(r??);}",
+      "expected": "? requires Result operand",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-no-inference",
+      "source": "fn Result<i32,bool> f(){return .ok(.ok(1)?);}",
+      "expected": "Result context required",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-for-init",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){for(let i32 n=r?;n<1;n+=1){}return .ok(0);}",
+      "expected": "unsupported for header",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-for-condition",
+      "source": "fn Result<i32,bool> f(Result<bool,bool> r){for(let i32 n=0;r?;n+=1){}return .ok(0);}",
+      "expected": "unsupported for header",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-for-post",
+      "source": "fn Result<i32,bool> f(Result<i32,bool> r){for(var i32 n=0;n<1;n=r?){}return .ok(0);}",
+      "expected": "unsupported for header",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-unresolved",
+      "source": "fn Result<i32,bool> f(){return .ok(missing?);}",
+      "expected": "unresolved name",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-i32",
+      "source": "fn Result<i32,i64> f(Result<i32,i32> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-i64",
+      "source": "fn Result<i32,u8> f(Result<i32,i64> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-u8",
+      "source": "fn Result<i32,u32> f(Result<i32,u8> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-u32",
+      "source": "fn Result<i32,usize> f(Result<i32,u32> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-usize",
+      "source": "fn Result<i32,bool> f(Result<i32,usize> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i32-bool",
+      "source": "fn Result<i32,i32> f(Result<i32,bool> r){discard r?;return .ok(-2147483648);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-i32",
+      "source": "fn Result<i64,i64> f(Result<i64,i32> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-i64",
+      "source": "fn Result<i64,u8> f(Result<i64,i64> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-u8",
+      "source": "fn Result<i64,u32> f(Result<i64,u8> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-u32",
+      "source": "fn Result<i64,usize> f(Result<i64,u32> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-usize",
+      "source": "fn Result<i64,bool> f(Result<i64,usize> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-i64-bool",
+      "source": "fn Result<i64,i32> f(Result<i64,bool> r){discard r?;return .ok(-9223372036854775808);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-i32",
+      "source": "fn Result<u8,i64> f(Result<u8,i32> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-i64",
+      "source": "fn Result<u8,u8> f(Result<u8,i64> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-u8",
+      "source": "fn Result<u8,u32> f(Result<u8,u8> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-u32",
+      "source": "fn Result<u8,usize> f(Result<u8,u32> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-usize",
+      "source": "fn Result<u8,bool> f(Result<u8,usize> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u8-bool",
+      "source": "fn Result<u8,i32> f(Result<u8,bool> r){discard r?;return .ok(255);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-i32",
+      "source": "fn Result<u32,i64> f(Result<u32,i32> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-i64",
+      "source": "fn Result<u32,u8> f(Result<u32,i64> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-u8",
+      "source": "fn Result<u32,u32> f(Result<u32,u8> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-u32",
+      "source": "fn Result<u32,usize> f(Result<u32,u32> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-usize",
+      "source": "fn Result<u32,bool> f(Result<u32,usize> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-u32-bool",
+      "source": "fn Result<u32,i32> f(Result<u32,bool> r){discard r?;return .ok(4294967295);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-i32",
+      "source": "fn Result<usize,i64> f(Result<usize,i32> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-i64",
+      "source": "fn Result<usize,u8> f(Result<usize,i64> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-u8",
+      "source": "fn Result<usize,u32> f(Result<usize,u8> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-u32",
+      "source": "fn Result<usize,usize> f(Result<usize,u32> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-usize",
+      "source": "fn Result<usize,bool> f(Result<usize,usize> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-usize-bool",
+      "source": "fn Result<usize,i32> f(Result<usize,bool> r){discard r?;return .ok(18446744073709551615);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-i32",
+      "source": "fn Result<bool,i64> f(Result<bool,i32> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-i64",
+      "source": "fn Result<bool,u8> f(Result<bool,i64> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-u8",
+      "source": "fn Result<bool,u32> f(Result<bool,u8> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-u32",
+      "source": "fn Result<bool,usize> f(Result<bool,u32> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-usize",
+      "source": "fn Result<bool,bool> f(Result<bool,usize> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    },
+    {
+      "name": "propagate-error-bool-bool",
+      "source": "fn Result<bool,i32> f(Result<bool,bool> r){discard r?;return .ok(true);}",
+      "expected": "? requires enclosing Result with identical error type",
+      "kind": "reject"
+    }
+  ]
+}

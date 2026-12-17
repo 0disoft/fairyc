@@ -1,0 +1,126 @@
+{
+  "unit": 14,
+  "traces": {},
+  "cases": [
+    {
+      "name": "option-field",
+      "source": "struct Box{Option<i64> value;}fn i32 main(){var b=Box{.value=.some(4000000000)};let saved=b;b.value=.none;assert(switch(b.value){case .some(_):{false}case .none:{true}});return switch(saved.value){case .some(n):{assert(n==4000000000);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "result-field",
+      "source": "struct Box{Result<i32,bool> value;i32 marker;}fn Box id(Box b){return b;}fn i32 main(){var b=Box{.marker=1,.value=.ok(7)};let saved=id(b);b.value=.err(true);assert(!b.value.is_ok);return switch(saved.value){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "enum-field",
+      "source": "enum Status{Ready;Done;}struct Box{Status status;}fn i32 main(){var b=Box{.status=.Ready};let saved=b;b.status=.Done;assert(switch(b.status){case .Ready:{false}case .Done:{true}});return switch(saved.status){case .Ready:{7}case .Done:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "payload-enum-field",
+      "source": "enum E{Data{i64 value;};Empty;}struct Box{E item;}fn i32 main(){let b=Box{.item=.Data{.value=4000000000}};return switch(b.item){case .Data{.value=n}:{assert(n==4000000000);7}case .Empty:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "nested-field",
+      "source": "struct Inner{Option<i64> item;}struct Outer{Inner inner;bool ready;}fn i32 main(){var b=Outer{.ready=true,.inner=Inner{.item=.some(4000000000)}};var inner=b.inner;inner.item=.some(4000000002);b.inner=inner;return switch(b.inner.item){case .some(n):{assert(n==4000000002 && b.ready);7}case .none:{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "field-rhs-sibling",
+      "source": "struct Box{Result<i32,bool> value;i32 marker;}fn i32 main(){var b=Box{.value=.ok(1),.marker=2};b.value={b.marker=9;.ok(7)};assert(b.marker==9);return switch(b.value){case .ok(n):{n}case .err(_):{0}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "struct-payload-field",
+      "source": "struct Token{i64 value;}struct Problem{u32 code;}struct Box{Result<Token,Problem> item;}fn i32 main(){let b=Box{.item=.err(Problem{.code=8})};return switch(b.item){case .ok(_):{0}case .err(p):{assert(p.code==8);7}};}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "field-propagation",
+      "source": "struct Box{Result<i64,bool> item;}fn Result<i32,bool> read(Box b){let n=b.item?;assert(n==4000000000);return .ok(7);}fn i32 main(){assert(read(Box{.item=.ok(4000000000)}).is_ok);assert(!read(Box{.item=.err(true)}).is_ok);return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "deep-tagged-field",
+      "source": "struct Box{Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<Option<i32>>>>>>>>>>>> value;}fn i32 main(){let b=Box{.value=.none};discard b;return 7;}",
+      "expected": 7,
+      "kind": "value"
+    },
+    {
+      "name": "field-payload-overflow",
+      "source": "struct Box{Option<i32> value;}fn i32 main(){let b=Box{.value=.some(2147483647+1)};return switch(b.value){case .some(n):{n}case .none:{0}};}",
+      "expected": 1,
+      "kind": "trap"
+    },
+    {
+      "name": "nested-tagged-store",
+      "source": "struct Inner{Option<i32> item;}struct Outer{Inner inner;}fn i32 main(){var b=Outer{.inner=Inner{.item=.some(1)}};b.inner.item=.none;return 0;}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "nested-sibling-store",
+      "source": "struct Inner{i32 item;}struct Outer{Inner inner;Option<i32> tag;}fn i32 main(){var b=Outer{.inner=Inner{.item=1},.tag=.none};b.inner.item=2;return 0;}",
+      "expected": "assignment target is immutable",
+      "kind": "reject"
+    },
+    {
+      "name": "field-option-type",
+      "source": "struct Box{Option<i64> item;}fn i32 main(){let b=Box{.item=.some(true)};return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "field-enum-identity",
+      "source": "enum A{One;}enum B{One;}struct Box{A item;}fn i32 main(){let B other=.One;let b=Box{.item=other};return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "field-result-order",
+      "source": "struct Box{Result<i32,bool> item;}fn i32 main(){let Result<bool,i32> other=.ok(true);let b=Box{.item=other};return 0;}",
+      "expected": "type mismatch",
+      "kind": "reject"
+    },
+    {
+      "name": "field-result-unhandled",
+      "source": "struct Box{Result<i32,bool> item;}fn i32 main(){let b=Box{.item=.ok(7)};b.item;return 0;}",
+      "expected": "Result value must be handled",
+      "kind": "reject"
+    },
+    {
+      "name": "option-field-cycle",
+      "source": "struct Node{Option<Node> next;}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "kind": "reject"
+    },
+    {
+      "name": "result-field-cycle",
+      "source": "struct Node{Result<i32,Node> next;}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "kind": "reject"
+    },
+    {
+      "name": "indirect-field-cycle",
+      "source": "struct A{Option<B> next;}struct B{A parent;}fn i32 main(){return 0;}",
+      "expected": "recursive value type",
+      "kind": "reject"
+    },
+    {
+      "name": "missing-tagged-field",
+      "source": "struct Box{Option<i32> item;i32 marker;}fn i32 main(){let b=Box{.item=.none};return 0;}",
+      "expected": "missing struct fields",
+      "kind": "reject"
+    }
+  ]
+}
