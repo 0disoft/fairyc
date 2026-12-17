@@ -216,7 +216,7 @@ frame exactly once without gaps or overlaps. The bundle retains the validated
 IR and exposes borrowed byte views, so failure cannot publish a successful
 prefix. Filesystem publication and the native compiler driver remain separate.
 
-`tools/verify-candidate-project-c-parts.py` parses exact, length-delimited test
+`go run ./tools/candidatecheck project-c-parts` parses exact, length-delimited test
 packets, checks ordered frame coverage and unique literal definitions, and links
 the actual separate C files with MSVC /Od and /O2. Fixtures cover shared nominal
 cleanup/foreign calls, generic instances and literal pointer identity. A legacy

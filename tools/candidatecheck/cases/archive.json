@@ -1,0 +1,219 @@
+[
+  {
+    "tool": "tools/verify-candidate-c-callable-index.py",
+    "report": "docs/ops/evidence/candidate-c-callable-index-20261011.json",
+    "revision": "2ef217d377657590f93a39d25cc5da61426ffcf5",
+    "schema": "fairyc.candidate-c-callable-index/v1",
+    "sha256": "080343e3922fd9d5cbe3016956cc1aa55c55f23a332d925da1a884170d2f58a8"
+  },
+  {
+    "tool": "tools/verify-candidate-c-entry-reachability.py",
+    "report": "docs/ops/evidence/candidate-c-entry-reachability-20261011.json",
+    "revision": "dea5c2b2046455cfc2011c8d59663bdf2c1a6136",
+    "schema": "fairyc.candidate-c-entry-reachability/v1",
+    "sha256": "6351279362fca098ba4f54cf6c465cc0e99a04c3c55cf320ec00a02dd4d9a1d4"
+  },
+  {
+    "tool": "tools/verify-candidate-c-frame-index.py",
+    "report": "docs/ops/evidence/candidate-c-frame-index-20261011.json",
+    "revision": "42460aa792167923bb22ab49e976cbe4c815d279",
+    "schema": "fairyc.candidate-c-frame-index/v1",
+    "sha256": "affdb0113451f1f02612c4d70aa8b38b6c32467ea2d8399adedc769c54653b21"
+  },
+  {
+    "tool": "tools/verify-candidate-c-layout-index.py",
+    "report": "docs/ops/evidence/candidate-c-layout-index-20261011.json",
+    "revision": "265733730b3a1871522d297639a9342fc2378796",
+    "schema": "fairyc.candidate-c-layout-index/v1",
+    "sha256": "8adc66616e98afc8c78c473ba4500509297d5f68d2da7943e6f0d1c78b465189"
+  },
+  {
+    "tool": "tools/verify-candidate-c-preparation-scopes.py",
+    "report": "docs/ops/evidence/candidate-c-preparation-scopes-20261011.json",
+    "revision": "894419a1eaf5f306b0ab8eeb1291bd26c545953c",
+    "schema": "fairyc.candidate-c-preparation-scopes/v1",
+    "sha256": "bd697f5fdacb87f5b981ac403d979d06fe20622d8775563d802c4eae9b13ee79"
+  },
+  {
+    "tool": "tools/verify-candidate-cfg-drop-index.py",
+    "report": "docs/ops/evidence/candidate-cfg-drop-index-20261011.json",
+    "revision": "3e2e29d3b3c474248bf064e14d8690285ba82ae4",
+    "schema": "fairyc.candidate-cfg-drop-index/v1",
+    "sha256": "d88bea58d62b1ba97324337c5dd69b4432882e28586240da122a5f87651cd238"
+  },
+  {
+    "tool": "tools/verify-candidate-cleanup-liveness.py",
+    "report": "docs/ops/evidence/candidate-cleanup-type-liveness-20261011.json",
+    "revision": "3dc55c11e2f7b37a5b175a4e48b9786e85e2e68e",
+    "schema": "fairyc.candidate-cleanup-type-liveness/v1",
+    "sha256": "ff7ef8f569481e8694883dc0dbf0c663f0323364b73108972ec9bb3195110835"
+  },
+  {
+    "tool": "tools/verify-candidate-imported-metadata-fields.py",
+    "report": "docs/ops/evidence/candidate-imported-metadata-fields-20261011.json",
+    "revision": "dfb1d0129deda98968200ff17d439539ad22371f",
+    "schema": "fairyc.candidate-imported-metadata-fields/v1",
+    "sha256": "d93469d9ad6c01f274b8d440bb112a59f029dd9f521ea7f10409cc6d42d87ba2"
+  },
+  {
+    "tool": "tools/verify-candidate-inert-field-move-traversal.py",
+    "report": "docs/ops/evidence/candidate-inert-field-move-traversal-20261011.json",
+    "revision": "14f2125f52fa313359a1cedb0e577c5bfc2ca7a5",
+    "schema": "fairyc.candidate-inert-field-move-traversal/v1",
+    "sha256": "1d853037ae4e96ea9e72d8e6c7d5aef0f197e3b7ec3534e4864c8032e6e86486"
+  },
+  {
+    "tool": "tools/verify-candidate-ir-budgets.py",
+    "report": "docs/ops/evidence/candidate-owned-ir-verifier-budget-20261011.json",
+    "revision": "51dc92df196a674620ae001a3fa94da370d567dd",
+    "schema": "fairyc.candidate-owned-ir-verifier-budget/v1",
+    "sha256": "cbe82a5bec7e67c810a8ae09bd8dd447902282e8260e4668c653111da0c417d5"
+  },
+  {
+    "tool": "tools/verify-candidate-ir-permission-index.py",
+    "report": "docs/ops/evidence/candidate-ir-permission-index-20261011.json",
+    "revision": "bc5e9fd70821edeab82398ea6a531f90f43d35d2",
+    "schema": "fairyc.candidate-ir-permission-index/v1",
+    "sha256": "70124603a6b9a6683961fe423c251df46b40e880e67d3d6ad170444287e85ab5"
+  },
+  {
+    "tool": "tools/verify-candidate-literal-constants.py",
+    "report": "docs/ops/evidence/candidate-literal-constants-20261011.json",
+    "revision": "720f242fd4d5f65e35818d67a7cdc274b1caa927",
+    "schema": "fairyc.candidate-literal-constants/v1",
+    "sha256": "e113856577807fc8b9c119e555e1173829ff7cc109b752517e4a17c210a2c36c"
+  },
+  {
+    "tool": "tools/verify-candidate-literal-pool-index.py",
+    "report": "docs/ops/evidence/candidate-literal-pool-index-20261011.json",
+    "revision": "dca2b353636cc48c6e1e96c562c6f0397a619ec8",
+    "schema": "fairyc.candidate-literal-pool-index/v1",
+    "sha256": "03cf9b834cb9e98a90150de490253937876667f6354cc7121dd0ba59d93f1647"
+  },
+  {
+    "tool": "tools/verify-candidate-main-coordination-observation.py",
+    "report": "docs/ops/evidence/candidate-main-coordination-observation-20261011.json",
+    "revision": "884dda1dde61879dbc2bfd1cd8cfe08f302efe12",
+    "schema": "fairyc.candidate-main-coordination-observation/v1",
+    "sha256": "d58efc57b02702d470f28428cb4d34b57ef554fe0bbdb6644ae1382612a3879b"
+  },
+  {
+    "tool": "tools/verify-candidate-main-source-set.py",
+    "report": "docs/ops/evidence/candidate-main-source-set-admission-20261011.json",
+    "revision": "cba3f0d5eb2d43f7e089c13f26f7cc4fed070ca3",
+    "schema": "fairyc.candidate-main-source-set-admission/v1",
+    "sha256": "1a7fd39b6e909620e2029ec45f507be0b7ace8b2948e09929d8095bf8fabd751"
+  },
+  {
+    "tool": "tools/verify-candidate-main-unit-closure.py",
+    "report": "docs/ops/evidence/candidate-main-unit-closure-20261011.json",
+    "revision": "db58b9c67065322798753196f08ceabf826e9923",
+    "schema": "fairyc.candidate-main-unit-closure/v1",
+    "sha256": "f62f2b1fcd9b085db336d3952ec0266676dc992b174103a0d378d967b6cf8c28"
+  },
+  {
+    "tool": "tools/verify-candidate-owned-body-expression-cap.py",
+    "report": "docs/ops/evidence/candidate-owned-body-expression-cap-20261011.json",
+    "revision": "42b7a3a2a37950f3144f4d526912885cc60a8518",
+    "schema": "fairyc.candidate-owned-body-expression-cap/v1",
+    "sha256": "18501f50aeea3befb8ec7e674fa6b577c4176c8ce3827b5ab650ae2865e9bf2a"
+  },
+  {
+    "tool": "tools/verify-candidate-project-c-parts-evidence.py",
+    "report": "docs/ops/evidence/candidate-project-c-parts-20261011.json",
+    "revision": "235368ac7ba2cd5c33cdf2bb10ec816f0785782b",
+    "schema": "fairyc.candidate-project-c-parts/v1",
+    "sha256": "1b1c462d831eb721142462393644104f366a336eed82eafdc074df6399aa26ee"
+  },
+  {
+    "tool": "tools/verify-candidate-project-call-index.py",
+    "report": "docs/ops/evidence/candidate-project-call-index-20261011.json",
+    "revision": "3accd8c674650518bdb0a4a359933251e5c7d9cd",
+    "schema": "fairyc.candidate-project-call-index/v1",
+    "sha256": "0723f1960d23ebc53fc6f379f9c074e4eccf7fc5060658f880d5da9924a82c03"
+  },
+  {
+    "tool": "tools/verify-candidate-project-compile.py",
+    "report": "docs/ops/evidence/candidate-project-unit-coordination-20261011.json",
+    "revision": "57e98851bd391ceb7aa17d860ce68e87849ff5a3",
+    "schema": "fairyc.candidate-project-unit-coordination/v1",
+    "sha256": "9b7e455d0e61dd5739fbd0b7c213ae204d533e3ea1f335ecf4419407acc3887b"
+  },
+  {
+    "tool": "tools/verify-candidate-project-field-boundary.py",
+    "report": "docs/ops/evidence/candidate-project-field-boundary-20261011.json",
+    "revision": "0f8a7d75fc7d7b0842548cc2f7e0552001eccbd7",
+    "schema": "fairyc.candidate-project-field-boundary/v1",
+    "sha256": "5ff6def41f2dc33933c0156470328333a60c4cd5c920113d57a346c5615c8daa"
+  },
+  {
+    "tool": "tools/verify-candidate-project-field-cap.py",
+    "report": "docs/ops/evidence/candidate-project-field-cap-20261011.json",
+    "revision": "c9a58cf4f0aff06599053598e8a607567e566688",
+    "schema": "fairyc.candidate-project-field-cap/v1",
+    "sha256": "96e0fcbfa454aaeb0d93a6b3d76254d34e070df1b1b3a59b747333cdb8711029"
+  },
+  {
+    "tool": "tools/verify-candidate-project-frame-index.py",
+    "report": "docs/ops/evidence/candidate-project-frame-index-20261011.json",
+    "revision": "d0e60ebf4be1906b07a116260295234926c07905",
+    "schema": "fairyc.candidate-project-frame-index/v1",
+    "sha256": "7f67dacf5cd212699ad49fa5661093dca1be478a2f690bc176b866928f5dcfe9"
+  },
+  {
+    "tool": "tools/verify-candidate-project-layout-index.py",
+    "report": "docs/ops/evidence/candidate-project-layout-index-20261011.json",
+    "revision": "d674cb42c30fd701084ddec7e2716415b673285c",
+    "schema": "fairyc.candidate-project-layout-index/v1",
+    "sha256": "ed07a2cc5eba7e3bbf9135a556a26a48b956a10e8972307c83f9da0b71ae6675"
+  },
+  {
+    "tool": "tools/verify-candidate-project-link.py",
+    "report": "docs/ops/evidence/candidate-project-body-linking-20261011.json",
+    "revision": "36a09dec7f3abb115bbe14b42a4ab187758150b5",
+    "schema": "fairyc.candidate-project-body-linking/v1",
+    "sha256": "b812d8004303b620140538b72f854626c965b6d0bc0fcadccf267ac2d607267b"
+  },
+  {
+    "tool": "tools/verify-candidate-project-move-budget.py",
+    "report": "docs/ops/evidence/candidate-project-independent-move-budget-20261011.json",
+    "revision": "3b5b70872cf81f45c1768d99d1eb83213ac9c22b",
+    "schema": "fairyc.candidate-project-independent-move-budget/v1",
+    "sha256": "e4e4f2c4f0fa639e33e8c1d1434f20c15a14d6c1799417d084b5523d0cf76d54"
+  },
+  {
+    "tool": "tools/verify-candidate-project-policy-retry.py",
+    "report": "docs/ops/evidence/candidate-project-cleanup-policy-retry-20261011.json",
+    "revision": "7747516813228550677cddbaf543345c79716030",
+    "schema": "fairyc.candidate-project-cleanup-policy-retry/v1",
+    "sha256": "0efde46abf1b5253e7a23bb24fd8c8851b9373ad15bf7b43624ed06713e8229e"
+  },
+  {
+    "tool": "tools/verify-candidate-project-types.py",
+    "report": "docs/ops/evidence/candidate-project-type-rebinding-20261011.json",
+    "revision": "695307f67219fb8c5689c6fe506b3934827607cb",
+    "schema": "fairyc.candidate-project-type-rebinding/v1",
+    "sha256": "e3d0b6e56bc3e962fe77772b02dc4bc2cfb27d36a75d28dcfaf5977a46b896b8"
+  },
+  {
+    "tool": "tools/verify-candidate-project-work-scope.py",
+    "report": "docs/ops/evidence/candidate-project-work-scope-20261011.json",
+    "revision": "43e5ae81a4ff4d5180fdd61d66b2103f1a79f319",
+    "schema": "fairyc.candidate-project-work-scope/v1",
+    "sha256": "039080655816da8e61c6183148cc3bec65cc91d2f332f7b08beee552d8d610dc"
+  },
+  {
+    "tool": "tools/verify-candidate-reference-call-fields.py",
+    "report": "docs/ops/evidence/candidate-reference-call-field-reborrows-20261011.json",
+    "revision": "2c6227e35d4dd8611fbef06e0c4aee68eaf58fb4",
+    "schema": "fairyc.candidate-reference-call-field-reborrows/v1",
+    "sha256": "b0fefa9b310ba860864bcb611b73320473df7eb4cd1bf82a590c59b6a22a769c"
+  },
+  {
+    "tool": "tools/verify-candidate-unit-vector-layout-cap.py",
+    "report": "docs/ops/evidence/candidate-unit-vector-layout-cap-20261011.json",
+    "revision": "c2a6e7133ea768f87d2de647327671c859a87e5c",
+    "schema": "fairyc.candidate-unit-vector-layout-cap/v1",
+    "sha256": "8ca26a9f28c30d3bab7a991e4f279ec87ecd648408d4d203ae6d7294c055ad31"
+  }
+]
