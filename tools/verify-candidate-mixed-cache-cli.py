@@ -29,7 +29,7 @@ def main():
     reference = args.reference.resolve()
     reference_sha = sha(reference)
     inputs = build['sources'] + [dict(path=p, sha256=sha(ROOT / p)) for p in
-                                ['tools/verify-candidate-mixed-cache-cli.py', 'tools/verify-candidate-mixed-cache-fixtures.py']]
+                                ['tools/verify-candidate-mixed-cache-cli.py', 'tools/candidatefixture/main.go','tools/candidatefixture/sources.json']]
     assert all(sha(ROOT / r['path']) == r['sha256'] for r in inputs)
     rows = []
 
@@ -59,7 +59,7 @@ def main():
         assert sha(image) == selected['sha256']
         assert sha(image.parent / 'fairyc-candidate-build.exe') == selected['driverSHA256']
         base = output / profile / 'fixtures'
-        subprocess.run([sys.executable, str(ROOT / 'tools/verify-candidate-mixed-cache-fixtures.py'),
+        subprocess.run(['go','run','./tools/candidatefixture','mixed',
                         '--output', str(base)], cwd=ROOT, check=True, capture_output=True)
         cache = output / profile / 'cache'
         cache.mkdir()

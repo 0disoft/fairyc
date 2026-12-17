@@ -1,0 +1,554 @@
+{
+  "lookup": [
+    {
+      "path": "fixture/Aliases/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/Aliases/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/Aliases/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Aliases/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/Aliases/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Aliases/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/Reordered/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/Reordered/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/Reordered/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Reordered/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/Reordered/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Reordered/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/Plain/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/Plain/src/main.fy",
+      "text": "module main;import left as a;import right as r;fn i32 main(){return 42;}\n"
+    },
+    {
+      "path": "fixture/Plain/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Plain/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/Plain/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Plain/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){let T result=x;return result;}\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/PrivateEdit/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/State/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/State/src/main.fy",
+      "text": "module main;import left as a;import right as r;@contract_uid(\"example.keys\")state{cell u64 total;map bytes20 u64 balances;}fn i32 main(){return a::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/State/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/State/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/State/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/State/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/Vec/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/Vec/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;import std::vec as v;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();var v::Vec<i32> items=v::empty<i32>();discard v::push<i32>(ref mut items,a::id<i32>(1));return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/Vec/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Vec/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/Vec/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/Vec/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/BindingEdit/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/BindingEdit/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/BindingEdit/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/BindingEdit/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/BindingEdit/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/BindingEdit/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['slow']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['slow']\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/src/main.fy",
+      "text": "module main;import left as a;import left as b;import right as r;fn i32 constant<T>(){return 42;}fn i32 main(){discard constant<u16>();discard constant<u64>();return b::id<i32>(42);}\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/FeatureEdit/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    },
+    {
+      "path": "fixture/InvalidBody/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.root'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['left','right']\n[dependencies.a]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n[dependencies.r]\npath='right'\nversion='1.0.0'\nfeatures=[]\n[dependencies.alias-left]\npath='left'\nversion='1.0.0'\nfeatures=['fast']\n"
+    },
+    {
+      "path": "fixture/InvalidBody/src/main.fy",
+      "text": "module main;import left as a;import right as r;fn i32 main(){return true;}\n"
+    },
+    {
+      "path": "fixture/InvalidBody/left/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.left'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/InvalidBody/left/src/left.fy",
+      "text": "module left;pub fn T id<T>(T x){return copy<T>(x);}fn T copy<T>(T x){return x;}\n"
+    },
+    {
+      "path": "fixture/InvalidBody/right/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.keys.right'\nname='complete-keys'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "fixture/InvalidBody/right/src/right.fy",
+      "text": "module right;pub fn i32 value(){return 7;}\n"
+    }
+  ],
+  "mixed": [
+    {
+      "path": "Base/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Base/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::get()+o::one();}\n"
+    },
+    {
+      "path": "Base/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Base/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return 42;}\n"
+    },
+    {
+      "path": "Base/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Base/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Private/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Private/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::get()+o::one();}\n"
+    },
+    {
+      "path": "Private/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Private/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return 43;}\n"
+    },
+    {
+      "path": "Private/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Private/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Root/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Root/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::get()+o::one()+1;}\n"
+    },
+    {
+      "path": "Root/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Root/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return 42;}\n"
+    },
+    {
+      "path": "Root/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Root/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Public/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Public/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::get()+o::one();}\n"
+    },
+    {
+      "path": "Public/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Public/helper/src/helper.fy",
+      "text": "module helper;@effects(console) pub fn i32 get(){return secret();}fn i32 secret(){return 42;}\n"
+    },
+    {
+      "path": "Public/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Public/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Invalid/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Invalid/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::get()+o::one();}\n"
+    },
+    {
+      "path": "Invalid/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Invalid/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return true;}\n"
+    },
+    {
+      "path": "Invalid/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Invalid/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Generic/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Generic/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::id<i32>(41)+o::one();}\n"
+    },
+    {
+      "path": "Generic/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Generic/helper/src/helper.fy",
+      "text": "module helper;pub fn T id<T>(T n){return n;}\n"
+    },
+    {
+      "path": "Generic/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Generic/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "GenericEdit/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "GenericEdit/src/main.fy",
+      "text": "module main;import helper as h;import other as o;@effects(console) fn i32 main(){return h::id<i32>(41)+o::one();}\n"
+    },
+    {
+      "path": "GenericEdit/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "GenericEdit/helper/src/helper.fy",
+      "text": "module helper;pub fn T id<T>(T n){return n+1;}\n"
+    },
+    {
+      "path": "GenericEdit/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "GenericEdit/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "Vec/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "Vec/src/main.fy",
+      "text": "module main;import helper as h;import other as o;import std::vec as v;@effects(console) fn i32 main(){var v::Vec<i32> items=v::empty<i32>();discard v::push<i32>(ref mut items,h::get());return *v::at<i32>(ref items,0)+o::one();}\n"
+    },
+    {
+      "path": "Vec/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Vec/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return 42;}\n"
+    },
+    {
+      "path": "Vec/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "Vec/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    },
+    {
+      "path": "VecEdit/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.root'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n[workspace]\nmembers=['helper','other']\n[dependencies.helper]\npath='helper'\nversion='1.0.0'\nfeatures=[]\n[dependencies.other]\npath='other'\nversion='1.0.0'\nfeatures=[]\n"
+    },
+    {
+      "path": "VecEdit/src/main.fy",
+      "text": "module main;import helper as h;import other as o;import std::vec as v;@effects(console) fn i32 main(){var v::Vec<i32> items=v::empty<i32>();discard v::push<i32>(ref mut items,h::get());return *v::at<i32>(ref items,0)+o::one();}\n"
+    },
+    {
+      "path": "VecEdit/helper/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.helper'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "VecEdit/helper/src/helper.fy",
+      "text": "module helper;pub fn i32 get(){return secret();}fn i32 secret(){return 43;}\n"
+    },
+    {
+      "path": "VecEdit/other/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.mixed.other'\nname='mixed-cache'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "VecEdit/other/src/other.fy",
+      "text": "module other;pub fn i32 one(){return 1;}\n"
+    }
+  ],
+  "catalog": [
+    {
+      "path": "Good/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "Good/z.fy",
+      "text": "module z;\n"
+    },
+    {
+      "path": "Good/nested/z.fy",
+      "text": "module nested::z;\n"
+    },
+    {
+      "path": "Good/ignored.FY",
+      "text": "not source"
+    },
+    {
+      "path": "Good/readme.txt",
+      "text": "not source"
+    },
+    {
+      "path": "Collision/İ.fy",
+      "text": "module first;\n"
+    },
+    {
+      "path": "Collision/i.fy",
+      "text": "module second;\n"
+    },
+    {
+      "path": "Reparse/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "IgnoredReparse/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "Package/src/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "Package/src/z.fy",
+      "text": "module z;\n"
+    },
+    {
+      "path": "Package/src/nested/z.fy",
+      "text": "module nested::z;\n"
+    },
+    {
+      "path": "Package/fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.catalog'\nname='catalog'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "ModuleOrder/a/x.fy",
+      "text": "module a::x;\n"
+    },
+    {
+      "path": "ModuleOrder/a0.fy",
+      "text": "module a0;\n"
+    },
+    {
+      "path": "BadModule/a.fy",
+      "text": "module other;\n"
+    },
+    {
+      "path": "BadCase/a.fy",
+      "text": "module A;\n"
+    },
+    {
+      "path": "SecondModule/a.fy",
+      "text": "module a;\nmodule b;\n"
+    },
+    {
+      "path": "MissingModule/a.fy",
+      "text": "fn i32 main(){return 0;}\n"
+    },
+    {
+      "path": "BrokenSyntax/a.fy",
+      "text": "module a;\nbogus;\n"
+    },
+    {
+      "path": "UnicodeFile/Ü.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "UnicodeDir/Ü/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "HyphenDir/bad-name/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "DuplicateDeclared/a.fy",
+      "text": "module a;\n"
+    },
+    {
+      "path": "DuplicateDeclared/b.fy",
+      "text": "module a;\n"
+    }
+  ],
+  "artifact": [
+    {
+      "path": "fairy.toml",
+      "text": "schema='fairyc.manifest/v1'\n[package]\nuid='example.artifact.rebase'\nname='artifact-rebase'\nversion='1.0.0'\nlanguage='fairyc-language/20'\nsource='src'\n"
+    },
+    {
+      "path": "src/helper.fy",
+      "text": "module helper;pub struct S{i32 n;}pub fn T id<T>(T value){return value;}\n"
+    },
+    {
+      "path": "src/main.fy",
+      "text": "module main;import helper as h;import std::vec as vec;@contract_uid(\"example.artifact.rebase\")state{cell u64 supply;map bytes20 u64 balances;}fn i32 main(){let h::S s=h::S{.n=42};var vec::Vec<i32> values=vec::empty<i32>();assert(vec::push<i32>(ref mut values,h::id<i32>(s.n)).is_ok);return *vec::at<i32>(ref values,0);}\n"
+    }
+  ]
+}
