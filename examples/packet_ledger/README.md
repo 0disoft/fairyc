@@ -42,7 +42,7 @@ prints `516`.
 
 ## Randomized local regression
 
-With Python 3.9 or later, run `python -B verify.py` from this directory.
+Run `fairyc prepare --all` and then `go run ./verify` from this directory.
 Pass `--fairyc PATH` if `fairyc` is outside your executable search path.
 The verifier builds both profiles with the locked manifest and compares
 stdout against an independent packet decoder. It tests prefix truncation,

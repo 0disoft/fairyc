@@ -386,7 +386,7 @@ with unchanged inputs and lockfile.
 
 From `examples/packet_ledger`, run `fairyc test --locked` for the fixed cases
 and `fairyc test --native --locked` in both profiles for native coverage.
-`python -B verify.py` compares 128 seeded inputs per profile with an independent
+`go run ./verify` compares 128 seeded inputs per profile with an independent
 decoder. Pass `--full` for 1,024 cases per profile. The verifier builds and
 executes both profiles locally on Windows AMD64 or Linux GNU AMD64.
 [Packet ledger usage](examples/packet_ledger/README.md#randomized-local-regression)
@@ -407,7 +407,7 @@ file operations and sidecar checks on Windows AMD64 and Linux GNU AMD64.
 Repeat the Linux check with GCC selected and with Clang selected.
 
 From a copy of `examples/packet_ledger`, run
-`python -B verify.py --full --fairyc <absolute-compiler-path>` to test
+`go run ./verify/main.go ./verify/corpus.go --full --fairyc <absolute-compiler-path>` to test
 1,024 inputs and fragmented binary stdin in each profile. The verifier
 uses the existing locked sources and runs the generated native programs.
 
