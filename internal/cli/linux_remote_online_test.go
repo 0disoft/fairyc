@@ -166,11 +166,11 @@ func linuxOnlineFixtures(t *testing.T) []*linuxOnlineFixture {
 	}
 	// Inputs for byte-exact URL preservation and fresh cache-parent creation.
 	for _, url := range []string{"https://packages.invalid/a%2Fb.zip", "https://packages.invalid/한글.zip"} {
-		f := linuxOnlineCold(t, remoteArchiveValid(t, zip.Deflate), url)
+		f := linuxOnlineCold(t, remoteArchiveWithManifest(t, zip.Deflate, currentRemoteLibraryManifest), url)
 		f.name = "download/url/" + url
 		result = append(result, f)
 	}
-	f := linuxOnlineCold(t, remoteArchiveValid(t, zip.Deflate), "https://packages.invalid/math.zip")
+	f := linuxOnlineCold(t, remoteArchiveWithManifest(t, zip.Deflate, currentRemoteLibraryManifest), "https://packages.invalid/math.zip")
 	f.name = "download/create-cache-parents"
 	delete(f.initial, "build/package-sources")
 	delete(f.initial, "build")

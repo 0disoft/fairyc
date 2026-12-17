@@ -60,7 +60,7 @@ func TestRemotePackageCLIInterrupt(t *testing.T) {
 	manifest := strings.Replace(string(readFetchInterruptFile(t, manifestPath)), `members=["vendor/math"]`, `members=["vendor/math","vendor/stats"]`, 1)
 	writeWorkspaceFile(t, root, "fairy.toml", manifest)
 	archive := remoteArchiveBytes(t, zip.Store,
-		remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.ReplaceAll(remoteLibraryManifest, "math", "stats"))},
+		remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.ReplaceAll(currentRemoteLibraryManifest, "math", "stats"))},
 		remoteArchiveEntry{name: "src/stats.fy", data: []byte("module stats; pub fn i32 value() { return 7; }\n")})
 	started := make(chan struct{})
 	var requests atomic.Int32

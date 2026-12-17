@@ -185,11 +185,11 @@ func linuxOfflineFixtures(t *testing.T) []*linuxOfflineFixture {
 		tree["vendor"] = nil
 		tree["vendor/math"] = nil
 		tree["vendor/math/src"] = nil
-		tree["vendor/math/fairy.toml"] = []byte(remoteLibraryManifest)
+		tree["vendor/math/fairy.toml"] = []byte(currentRemoteLibraryManifest)
 		tree["vendor/math/src/math.fy"] = []byte("module math;pub fn i32 answer(){return 42;}\n")
 		tree["vendor/math/.review"] = []byte{0, 255, 1, 2}
 	}
-	stored, deflated := remoteArchiveValid(t, zip.Store), remoteArchiveValid(t, zip.Deflate)
+	stored, deflated := remoteArchiveWithManifest(t, zip.Store, currentRemoteLibraryManifest), remoteArchiveWithManifest(t, zip.Deflate, currentRemoteLibraryManifest)
 	add("stored", stored, nil)
 	add("deflated", deflated, nil)
 	add("zip64", remoteArchiveZIP64(t, deflated), nil)
@@ -212,7 +212,7 @@ func linuxOfflineFixtures(t *testing.T) []*linuxOfflineFixture {
 	add("incomplete-existing", deflated, func(tree map[string][]byte, _ string) {
 		tree["vendor"] = nil
 		tree["vendor/math"] = nil
-		tree["vendor/math/fairy.toml"] = []byte(remoteLibraryManifest)
+		tree["vendor/math/fairy.toml"] = []byte(currentRemoteLibraryManifest)
 	})
 	add("destination-file", deflated, func(tree map[string][]byte, _ string) {
 		tree["vendor"] = nil
@@ -230,10 +230,10 @@ func linuxOfflineFixtures(t *testing.T) []*linuxOfflineFixture {
 		tree["fairy.toml"] = bytes.ReplaceAll(tree["fairy.toml"], []byte("members=['vendor/math']"), []byte("members=[]"))
 	})
 	for _, name := range []string{"../escape", ".git/config", "src/con"} {
-		add("bad-archive/"+name, remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(remoteLibraryManifest)}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")}, remoteArchiveEntry{name: name, data: []byte("bad")}), nil)
+		add("bad-archive/"+name, remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(currentRemoteLibraryManifest)}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")}, remoteArchiveEntry{name: name, data: []byte("bad")}), nil)
 	}
-	add("identity", remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.Replace(remoteLibraryManifest, "example.math", "example.other", 1))}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")}), nil)
-	second := remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.Replace(remoteLibraryManifest, "example.math", "example.answer", 1))}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")})
+	add("identity", remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.Replace(currentRemoteLibraryManifest, "example.math", "example.other", 1))}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")}), nil)
+	second := remoteArchiveBytes(t, zip.Deflate, remoteArchiveEntry{name: "fairy.toml", data: []byte(strings.Replace(currentRemoteLibraryManifest, "example.math", "example.answer", 1))}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;")})
 	for _, partial := range []bool{false, true} {
 		name := "two-packages"
 		if partial {

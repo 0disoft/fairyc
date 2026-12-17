@@ -64,7 +64,7 @@ func linuxOfflineFaults(t *testing.T, base *linuxOfflineFixture) []*linuxOffline
 	f.final["vendor"] = nil
 	f.final["vendor/math"] = nil
 	f.final["vendor/math/src"] = nil
-	f.final["vendor/math/fairy.toml"] = []byte(remoteLibraryManifest)
+	f.final["vendor/math/fairy.toml"] = []byte(currentRemoteLibraryManifest)
 	f.final["vendor/math/src/math.fy"] = []byte("module math;pub fn i32 answer(){return 42;}\n")
 	f.final["vendor/math/.review"] = []byte{0, 255, 1, 2}
 	add(9, "clock-start-error", "error 9 5 0\n")

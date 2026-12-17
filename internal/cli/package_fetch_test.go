@@ -211,3 +211,22 @@ func TestPackageSourceCanceledPublication(t *testing.T) {
 	}
 	check("import", packagesource.CachePath, "source-bundle", "import", "build/sources.zip")
 }
+
+// The archive parser corpus retains language 20. Current fetch workspaces
+// require all members, including retry and cold download inputs, to use 21.
+var currentRemoteLibraryManifest = strings.Replace(remoteLibraryManifest, "fairyc-language/20", "fairyc-language/21", 1)
+
+func TestFetchReferenceManifests(t *testing.T) {
+	for _, f := range linuxOfflineFixtures(t)[:2] {
+		t.Run(f.name, func(t *testing.T) {
+			sample := &linuxOnlineFixture{linuxOfflineFixture: f}
+			linuxFetchReference(t, sample, true)
+			if string(sample.final["vendor/math/fairy.toml"]) != currentRemoteLibraryManifest {
+				t.Fatal("wrong installed manifest")
+			}
+		})
+	}
+	if len(linuxFetchCases(t)) == 0 {
+		t.Fatal("no fetch reference cases")
+	}
+}

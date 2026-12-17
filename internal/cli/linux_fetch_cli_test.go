@@ -110,7 +110,7 @@ func linuxFetchCases(t *testing.T) []linuxFetchCase {
 	for _, args := range [][]string{{"experimental", "fetch-packages"}, {"experimental", "fetch-packages", "--offline"}} {
 		cases = append(cases, linuxFetchCase{name: fmt.Sprintf("missing-plan-%d", len(args)), args: args, code: 7, diagnostic: "package fetch failed: cannot read source plan or root manifest\n", fixture: empty()})
 	}
-	base := linuxOnlineCold(t, remoteArchiveValid(t, zip.Deflate), "https://packages.invalid/math.zip")
+	base := linuxOnlineCold(t, remoteArchiveWithManifest(t, zip.Deflate, currentRemoteLibraryManifest), "https://packages.invalid/math.zip")
 	base.name = "download/deflated"
 	linuxFetchReference(t, base, false)
 	for _, offline := range []bool{false, true} {

@@ -48,7 +48,12 @@ func remoteArchiveBytes(t *testing.T, method uint16, entries ...remoteArchiveEnt
 	return out.Bytes()
 }
 func remoteArchiveValid(t *testing.T, method uint16) []byte {
-	return remoteArchiveBytes(t, method, remoteArchiveEntry{name: "fairy.toml", data: []byte(remoteLibraryManifest)}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;pub fn i32 answer(){return 42;}\n")}, remoteArchiveEntry{name: ".review", data: []byte{0, 255, 1, 2}})
+	return remoteArchiveWithManifest(t, method, remoteLibraryManifest)
+}
+
+func remoteArchiveWithManifest(t *testing.T, method uint16, manifest string) []byte {
+	t.Helper()
+	return remoteArchiveBytes(t, method, remoteArchiveEntry{name: "fairy.toml", data: []byte(manifest)}, remoteArchiveEntry{name: "src/math.fy", data: []byte("module math;pub fn i32 answer(){return 42;}\n")}, remoteArchiveEntry{name: ".review", data: []byte{0, 255, 1, 2}})
 }
 
 func TestCandidateRemoteArchive(t *testing.T) {
