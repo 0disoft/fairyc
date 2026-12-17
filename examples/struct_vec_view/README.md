@@ -59,14 +59,15 @@ fairyc run --release --locked
 fairyc run --locked -- "price = 4000000000 + fee; other = 7;"
 ```
 
-Portable verification (Python standard library only) takes the compiler
+Portable verification (Go standard library only) takes the compiler
 executable path and runs `check`, locked development/release builds, and the
 native default/singleton/empty/invalid/overflow/limit checks; it writes the raw
 result to the ignored `build/verify-results.json`:
 
 ```sh
-python verify.py /absolute/path/to/fairyc
-python verify.py C:\path\to\fairyc.exe
+fairyc prepare --all
+go run ./verify /absolute/path/to/fairyc
+go run ./verify C:\path\to\fairyc.exe
 ```
 
 Focused Go tests use the portable harness (actual Linux execution is deferred):
@@ -107,7 +108,7 @@ At ADR 0443, the example used `token.position = Span { ... }` inside `rebase` to
 whole copied span. Direct and nested aggregate stores support the same exact-type
 plain graph; at that revision mutable field borrows remained closed. Shared
 struct-view element stores remain closed.
-Run the existing portable `verify.py` for actual CLI dev/release execution, or
+Run the existing portable `go run ./verify` for actual CLI dev/release execution, or
 `bun tools/run-go.ts test ./internal/cli -run '^TestPlainStructFieldStore(Native|Cache)$' -count=1`.
 Current evidence: `docs/ops/evidence/plain-struct-field-store-20261004.json`.
 
@@ -123,7 +124,7 @@ the entire copied token until its last use; the following local assertion is
 allowed once `rebase` returns. The shared vector remains unchanged, and output
 and input limits are preserved. Resources/nonplain graphs and simultaneous
 mutable sibling borrows remain outside the admitted projection. Run the same
-portable `verify.py`; no additional harness is needed. Current public CLI and
+portable `go run ./verify`; no additional harness is needed. Current public CLI and
 dev/release receipt: `docs/ops/evidence/mutable-field-example-20261004.json`.
 
 ADR 0446 additionally allows explicit shared field projection from the named
@@ -178,7 +179,7 @@ for (let ref mut Token token in segment) {
 The generated checked loop replaces the explicit index/while loop. Item and
 field-child generations retain the whole owner and freeze parent/aliases while
 live. After normalization the same shared analysis produces the same report.
-Existing input limits and the portable `verify.py` remain applicable.
+Existing input limits and the portable `go run ./verify` remain applicable.
 Current Windows dev/release evidence:
 `docs/ops/evidence/mutable-struct-for-example-20261004.json`.
 Linux actual execution remains deferred to the owner's batch.

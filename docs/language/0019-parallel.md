@@ -98,7 +98,7 @@ Rebuild cached parallel MIR from source after upgrading. See the
 ## Language 22 examples
 
 From the repository root, choose a new destination and run
-`python3 examples/language22.py file_search /tmp/search22`. Use
+`go run ./examples/language22 file_search /tmp/search22`. Use
 `sqlite_resource` or `sqlite_index` with a separate destination to reuse
 the C adapters. The SQLite projects need SQLite development files.
 The indexer also needs zlib. In the resulting directory run

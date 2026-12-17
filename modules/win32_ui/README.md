@@ -28,7 +28,7 @@ high-contrast/DPI system change is installed. Calling system_dpi configures only
 the app's existing per-monitor v2 process context; theme colors remain app policy.
 
 This is a vendored source bundle, not a public GUI SDK or template updater.
-`python -B tools/sync_win32_ui.py` refreshes Hash copies; `--check` detects drift.
+`go run ./tools/win32sync --module ui` refreshes Hash copies; `--check` detects drift.
 The standalone generator copies `src/`, `native/` and `tests/` into new apps.
 `fairyc new --template win32` uses an embedded snapshot of those same files.
 After editing this bundle, run `python -B tools/bundle_win32_starter.py` from

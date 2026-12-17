@@ -20,7 +20,7 @@ With SQLite development headers, the link library and Clang installed,
 run from the repository root in a fresh output directory.
 
 ```sh
-python3 examples/language22.py sqlite_resource /tmp/fairy-sqlite22
+go run ./examples/language22 sqlite_resource /tmp/fairy-sqlite22
 cd /tmp/fairy-sqlite22
 fairyc prepare --all
 fairyc build --locked --release

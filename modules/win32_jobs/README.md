@@ -24,7 +24,7 @@ late Cancel as rollback. Use `publication.fy` for the shared staging/commit poli
 `progress.fy` formats elapsed time and calculates percentages without done*100
 overflow. Reader retirement is bounded to two contexts; writer retirement to one.
 
-Canonical files live here. `python -B tools/sync_win32_jobs.py` refreshes the
+Canonical files live here. `go run ./tools/win32sync --module jobs` refreshes the
 Hash reference snapshots; `--check` detects drift. Template generation copies
 these same files into an independent app, and the compiler's template bundle
 must be refreshed after source changes. Real GUI behavior is validated separately
