@@ -95,22 +95,31 @@ def main():
         if (not name or not isinstance(values, list) or not 1 <= len(values) <= 8
                 or any(type(v) is not int or not 1 <= v <= 2**30 for v in values)):
             parser.error("invalid function floor candidates")
+    plan_file = dest / "plan.json"
+    canonical_plan = json.dumps(plan, sort_keys=True)
+
+    def identity():
+        return json.loads(cli("profile", "inputs", str(plan_file)))
+
     if args.verify:
-        original = legacy_identity()
         report = json.loads((dest / "report.json").read_text())
-        current = dict(original, profileSHA256=digest(profile), schema="fairyc.training/v1")
+        schema = report.get("schema")
+        if schema == "fairyc.training/v1":
+            original = legacy_identity()
+        elif schema == "fairyc.training/v2":
+            original = identity()
+            if original["planSHA256"] != hashlib.sha256(canonical_plan.encode()).hexdigest():
+                parser.error("training inputs changed: planSHA256")
+        else:
+            parser.error("unknown training schema")
+        current = dict(original, profileSHA256=digest(profile), schema=schema)
         changed = [k for k in current if current[k] != report.get(k)]
         if changed:
             parser.error("training inputs changed: " + ", ".join(changed))
         print("training inputs match")
         return
     dest.mkdir(mode=0o700)
-    plan_file = dest / "plan.json"
-    plan_file.write_text(json.dumps(plan, sort_keys=True))
-
-    def identity():
-        return json.loads(cli("profile", "inputs", str(plan_file)))
-
+    plan_file.write_text(canonical_plan)
     original = identity()
     dispatch = []
 
