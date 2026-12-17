@@ -25,7 +25,7 @@ func TestStableNewWin32CreatesChecksAndTestsWithoutGUI(t *testing.T) {
 				t.Fatalf("%v: %d %s %s", command, code, out, diag)
 			}
 		}
-		for _, path := range []string{"win32_app/portable.py", "native/app.ico", "native/app.rc", "fairy.windows.json"} {
+		for _, path := range []string{"verify.go", "fairy.desktop.json", "native/app.ico", "native/app.rc", "fairy.windows.json"} {
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); err != nil {
 				t.Fatal(err)
 			}

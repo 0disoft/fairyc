@@ -29,7 +29,7 @@ func TestDesktopUtilityCreatesEmbeddedWin32WithoutOverwrite(t *testing.T) {
 		t.Fatalf("create: code=%d stdout=%q stderr=%q", code, out.String(), diagnostic.String())
 	}
 	project := filepath.Join(root, "desktop-probe")
-	for _, name := range []string{"fairy.toml", "app.toml", "fairy.windows.json", "prepare_resources.py", "package_release.py"} {
+	for _, name := range []string{"fairy.toml", "app.toml", "fairy.windows.json", "fairy.desktop.json", "verify.go"} {
 		if info, err := os.Stat(filepath.Join(project, name)); err != nil || !info.Mode().IsRegular() {
 			t.Fatal("missing embedded Win32 file", name, err)
 		}
