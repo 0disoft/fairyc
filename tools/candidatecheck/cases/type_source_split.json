@@ -1,0 +1,52 @@
+{
+  "REGIONS": {
+    "type_expr_tagged": [
+      [
+        44,
+        72
+      ],
+      [
+        87,
+        134
+      ]
+    ],
+    "type_expr_scalar": [
+      [
+        72,
+        87
+      ],
+      [
+        134,
+        190
+      ]
+    ],
+    "type_expr_call": [
+      [
+        190,
+        259
+      ]
+    ],
+    "type_expr_access": [
+      [
+        259,
+        339
+      ]
+    ],
+    "type_expr_record": [
+      [
+        339,
+        395
+      ]
+    ]
+  },
+  "cases": {
+    "binding-type": "fn i32 main(){let bool x=1;return 7;}",
+    "return-type": "fn i32 main(){return true;}",
+    "condition-type": "fn i32 main(){if(1){return 7;}return 7;}",
+    "immutable-target": "fn i32 main(){let i32 x=1;x=2;return 7;}",
+    "call-arity": "fn i32 f(i32 n){return n;}fn i32 main(){return f();}",
+    "array-length": "fn i32 main(){let u8[2] x=[1,2,3];return 7;}",
+    "tagged-payload": "fn i32 main(){let Option<i32> x=.some(true);return 7;}",
+    "loop-control": "fn i32 main(){break;return 7;}"
+  }
+}

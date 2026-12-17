@@ -1250,7 +1250,7 @@ project commands and Linux execution remain pending.
   explicit correction: exact generated C and source digests were reused with
   the existing runner that consumes expected stderr. No compiler pass was
   repeated to repair that observation harness mismatch.
-- `build_sdk_module_driver.py --compiler <stage0> --profiles development release
+- `go run ./tools/candidatecheck sdk-module-driver --compiler <stage0>
   --receipt <json>` builds the opt-in probe. Then run `verify_file_tokens.py
   --images <driver-dev> <driver-release> --native-runner <console-aware-runner>
   --receipt <json>`. The pre-fix driver build receipt remains at

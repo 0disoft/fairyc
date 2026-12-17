@@ -1,0 +1,10 @@
+{
+  "sources": {
+    "valid": "module main;fn i32 main(){return 7;}",
+    "parser-error": "module main;fn i32 main(){return 7}",
+    "name-error": "module main;fn i32 main(){return missing;}",
+    "type-error": "module main;fn i32 main(){return true;}",
+    "hir-error": "module main;fn ref u8[] leak(){let u8[1] a=[7];return ref a;}fn i32 main(){return 7;}",
+    "payload-and-slice": "module main;enum E{Some{i32 n;};None;}fn E make(){return .Some{.n=7};}fn i32 main(){let u8[1] a=[7];let ref u8[] b=ref a[..];return switch(make()){case .Some{.n=x}:{x}case .None:{b[0] as i32}};}"
+  }
+}

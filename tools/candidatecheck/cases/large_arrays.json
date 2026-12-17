@@ -1,0 +1,50 @@
+{
+  "CASES": [
+    [
+      "state-fields",
+      "struct Token{i32 n;}struct State{u8[4096] bytes;usize[1153] slots;Token[128] tokens;}fn i32 main(){var State s=State{.bytes=[0;4096],.slots=[0;1153],.tokens=[Token{.n=7};128]};s.bytes[4095]=9;s.slots[1152]=5;let State copy=s;assert(copy.bytes[4095]==9 && copy.slots[1152]==5 && copy.tokens.len==128);return copy.tokens[127].n;}",
+      0
+    ],
+    [
+      "i64-copy",
+      "fn i32 main(){let i64[1024] a=[4000000000;1024];let b=a;assert(b[1023]==4000000000 && b.len==1024);return 7;}",
+      0
+    ],
+    [
+      "mutable-byte-subview",
+      "fn i32 main(){var u8[4096] a=[0;4096];let ref mut u8[] view=ref mut a;view[4095]=7;let child=view[4000..4096];assert(child.len==96);return child[95] as i32;}",
+      0
+    ],
+    [
+      "large-index-trap",
+      "fn i32 main(){let i32[4096] a=[7;4096];return a[4096];}",
+      6
+    ]
+  ],
+  "ERRORS": [
+    [
+      "over",
+      "fn i32 main(){let i32[4097] a=[0;4097];return 0;}"
+    ],
+    [
+      "zero",
+      "struct A{u8[0] bytes;}fn i32 main(){return 0;}"
+    ],
+    [
+      "decimal-overflow",
+      "struct A{u8[999999999999999999999999999999999999] bytes;}fn i32 main(){return 0;}"
+    ],
+    [
+      "wrong-length",
+      "fn i32 main(){let usize[1153] a=[0;1152];return 0;}"
+    ],
+    [
+      "resource-element",
+      "resource R{i32 n;cleanup{}}fn i32 main(){let R[65] a=[R{.n=7};65];return 0;}"
+    ],
+    [
+      "large-rank-two",
+      "fn i32 main(){let i32[65][1] a=[[7;65];1];return 0;}"
+    ]
+  ]
+}

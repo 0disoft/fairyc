@@ -104,6 +104,9 @@ func (r result) clean() []byte                     { r.want(0); must(len(r.diag)
 func run(dir string, t int, args ...string) []byte { return execute(dir, t, nil, args...).clean() }
 
 type options struct {
+	sdkSource, probe, testReport, base, parser, runner, legacy                                              string
+	appendPrior                                                                                             bool
+	imagesList, exact, inputs, probeArgs                                                                    []string
 	referenceReceipt                                                                                        string
 	listTimeout                                                                                             float64
 	kind, dev, release, workspaceBuilder, reuseBuild                                                        string
@@ -147,6 +150,9 @@ func main() {
 	if o.mode == "std-fs" || o.mode == "observe-frontend" {
 		defaultTimeout = 180
 	}
+	if o.mode == "joined-storage" {
+		defaultTimeout = 300
+	}
 	if o.mode == "native-fixed-point" {
 		defaultTimeout = 900
 	}
@@ -189,6 +195,15 @@ func main() {
 	flag.StringVar(&o.dev, "development", "", "development image")
 	flag.StringVar(&o.workspaceBuilder, "workspace-builder", "", "workspace builder")
 	flag.StringVar(&o.reuseBuild, "reuse-build", "", "prior build")
+	for k, v := range map[string]*string{"sdk-source": &o.sdkSource, "probe": &o.probe, "native-test-report": &o.testReport, "base": &o.base, "parser": &o.parser, "native-runner": &o.runner, "legacy": &o.legacy} {
+		flag.StringVar(v, k, "", k)
+	}
+	flag.BoolVar(&o.appendPrior, "append", false, "append authenticated observations")
+	for k, v := range map[string]*[]string{"exact": &o.exact, "probe-arg": &o.probeArgs, "images": &o.imagesList, "extra-input": &o.inputs} {
+		flag.Func(k, k+" (repeatable)", func(s string) error { *v = append(*v, s); return nil })
+	}
+	flag.StringVar(&o.receipt, "receipt", "", "verification receipt")
+	flag.IntVar(&o.timeout, "execution-timeout", defaultTimeout, "probe execution seconds")
 	flag.StringVar(&o.image, "image", "", "image to test")
 	flag.StringVar(&o.compiler, "compiler", "", "lock compiler")
 	flag.StringVar(&o.label, "label", "", "report label")
@@ -200,7 +215,7 @@ func main() {
 	flag.BoolVar(&o.commandsOnly, "commands-only", false, "check/build/run")
 	flag.BoolVar(&o.emitterOnly, "seed-emitter-only", false, "seed has no lexer stdin")
 	flag.Func("profile", "development or release", func(p string) error {
-		if p == "both" && o.mode == "native-cli" {
+		if p == "both" && (o.mode == "native-cli" || o.mode == "sdk") {
 			return nil
 		}
 		must(p == "development" || p == "release", "invalid profile")
@@ -213,6 +228,9 @@ func main() {
 	must(o.stack == -1 || o.stack >= 0 && o.stack <= 16<<20 && o.stack%65536 == 0, "invalid stack reservation")
 	_, e := os.Stat(project + "/fairy.toml")
 	check(e)
+	if o.out == "" && o.receipt != "" {
+		o.out = ".cache/candidate-tagged/" + o.mode
+	}
 	o.out = abs(o.out)
 	f, ok := actions[o.mode]
 	must(ok, "unknown candidate check ", o.mode)
