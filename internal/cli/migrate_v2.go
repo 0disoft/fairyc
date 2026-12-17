@@ -152,6 +152,7 @@ func stageV2(root *os.Root, temp string, w workspaceloader.Workspace, program mi
 				if entry.IsDir() || !strings.HasSuffix(name, ".fy") {
 					return nil
 				}
+				name = filepath.FromSlash(name)
 				data, err := migrationRead(root, name, int64(source.DefaultLimits().MaxBytes))
 				if err != nil {
 					return err
