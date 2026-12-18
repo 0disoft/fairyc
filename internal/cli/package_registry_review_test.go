@@ -574,7 +574,8 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 				t.Fatal("offline fetch modified the reviewed lock")
 			}
 			lock = prepareReviewedBuild(t, runAt, candidate, lock)
-			if got := runAt(candidate, "build", "--locked"); got.status != ExitSuccess || got.stderr != "" {
+			args, _ := releaseNativeArgs(t, runAt, candidate, "build")
+			if got := runAt(candidate, args...); got.status != ExitSuccess || got.stderr != "" {
 				t.Fatalf("build candidate: %+v", got)
 			}
 			manifest, err := projectmanifest.Parse(readSourceFixture(t, candidate, projectmanifest.FileName))

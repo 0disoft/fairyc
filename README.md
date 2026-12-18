@@ -89,6 +89,8 @@ fairyc test --locked
 fairyc run
 ```
 
+On Windows, use `fairyc check --locked` to verify sources, then `fairyc build` or `fairyc run`. MSVC rejects `--locked` for native builds and runs because the source lock does not pin the toolchain.
+
 For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock` before `check --locked`. From v1.10, use `fairyc prepare --all` on Linux AMD64 GCC to prepare locked development and release builds and runs together. Use `fairyc prepare --all --dry-run --json` to preview changes without writing the lock. See the [1.0 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
 
 Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache

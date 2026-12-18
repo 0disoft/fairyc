@@ -86,9 +86,11 @@ fairyc test --locked
 fairyc run
 ```
 
+Windows에서는 `fairyc check --locked`로 소스를 검증한 뒤 `fairyc build` 또는 `fairyc run`을 실행하세요. 소스 잠금에는 MSVC 도구 체인 정보가 없어 Windows의 네이티브 빌드와 실행은 `--locked`를 지원하지 않습니다.
+
 언어 20 프로젝트는 `fairyc migrate --plan`으로 전환 계획을 확인하세요. v1.10부터 Linux AMD64 GCC에서 `fairyc prepare --all`로 개발 및 릴리스 빌드·실행에 필요한 잠금 정보를 한 번에 생성할 수 있습니다. `--dry-run --json`을 추가하면 파일을 변경하지 않고 결과를 확인합니다.
 
-`fairy.lock`이 생성된 이후에는 `--locked`를 전달해 잠금 파일 일치를 강제할 수 있습니다(`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`). 테스트 식별자를 확인하려면 `fairyc test --list --json`을, 각 테스트를 격리된 네이티브 바이너리로 컴파일해 실행하려면 `--native`를 사용하세요.
+`fairy.lock`이 생성된 이후에는 `--locked`를 전달해 잠금 파일 일치를 강제할 수 있습니다(`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). 테스트 식별자를 확인하려면 `fairyc test --list --json`을, 각 테스트를 격리된 네이티브 바이너리로 컴파일해 실행하려면 `--native`를 사용하세요.
 
 ## CLI 명령어
 

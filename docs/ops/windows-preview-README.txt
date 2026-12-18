@@ -29,12 +29,13 @@ $fairyc = (Resolve-Path .\fairyc.exe).Path
 & $fairyc new hello-fairy --uid example.hello-fairy
 Set-Location hello-fairy
 & $fairyc check
+& $fairyc lock
 & $fairyc check --locked
 & $fairyc test --locked
 & $fairyc test --native --locked
 & $fairyc test --native --release --locked
-& $fairyc run --locked
-& $fairyc run --release --locked
+& $fairyc run
+& $fairyc run --release
 
 The generated starter has one passing test and returns zero without output.
 Do not assume syntax recognition means all backend/target capabilities exist.

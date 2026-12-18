@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -46,7 +47,9 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 		t.Run(sdk.name, func(t *testing.T) {
 			original := copyLockedFileSearch(t, fixture, sdk.lock)
 			root := migrateInstalledCopy(t, original, compiler)
-			requireUpgradeSuccess(t, root, compiler, "prepare", "--all")
+			if runtime.GOOS != "windows" {
+				requireUpgradeSuccess(t, root, compiler, "prepare", "--all")
+			}
 			prepared := readSourceFixture(t, root, "fairy.lock")
 			check := observePublicCLI(t, root, compiler, "check", "--locked")
 			if check.status != 0 || check.stderr != "" || !strings.HasSuffix(check.stdout, "lock verified\n") {
@@ -58,16 +61,17 @@ func TestReleaseInstalledLockedWorkspace(t *testing.T) {
 			}
 			for _, profile := range []string{"development", "release"} {
 				t.Run(profile, func(t *testing.T) {
-					flags := []string{"--locked"}
+					var flags []string
 					if profile == "release" {
 						flags = append(flags, "--release")
 					}
-					build := publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, %s, lock verified)\n", artifact, host, profile)}
-					requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, append([]string{"build"}, flags...)...), build)
+					args, state := installedNativeArgs(t, root, compiler, "build", flags...)
+					build := publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, %s, lock %s)\n", artifact, host, profile, state)}
+					requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, args...), build)
 					want := publicCLIObservation{stdout: "lines=4 matches=2\n"}
 					product := filepath.Join(root, filepath.FromSlash(artifact))
 					requirePublicCLIObservation(t, observePublicCLI(t, root, product, "sample.txt"), want)
-					run := append([]string{"run"}, flags...)
+					run, _ := installedNativeArgs(t, root, compiler, "run", flags...)
 					input := filepath.Join(root, "sample.txt")
 					requirePublicCLIObservation(t, observePublicCLI(t, root, compiler, append(run, "--", input)...), want)
 				})
@@ -119,4 +123,27 @@ func rollbackInstalledCopy(t *testing.T, original, root, compiler string) {
 	t.Helper()
 	requireUpgradeSuccess(t, root, compiler, "migrate", "--rollback")
 	requireOriginalInputs(t, original, root)
+}
+
+// ADR 0577 keeps MSVC source verification separate from native evidence.
+func releaseNativeArgs(t *testing.T, run func(string, ...string) publicCLIObservation, root, command string, flags ...string) ([]string, string) {
+	t.Helper()
+	locked := append([]string{command, "--locked"}, flags...)
+	if runtime.GOOS != "windows" {
+		return locked, "verified"
+	}
+	if got := run(root, "check", "--locked"); got.status != ExitSuccess || got.stderr != "" || !strings.HasSuffix(got.stdout, "lock verified\n") {
+		t.Fatalf("source verification: %+v", got)
+	}
+	if got := run(root, locked...); got.status != ExitPackageFailure || got.stdout != "" || !strings.Contains(got.stderr, "missing supported native lock for x86_64-windows-msvc/") {
+		t.Fatalf("expected MSVC native lock refusal for %v: %+v", locked, got)
+	}
+	return append([]string{command}, flags...), "unlocked"
+}
+
+func installedNativeArgs(t *testing.T, root, compiler, command string, flags ...string) ([]string, string) {
+	t.Helper()
+	return releaseNativeArgs(t, func(dir string, args ...string) publicCLIObservation {
+		return observePublicCLI(t, dir, compiler, args...)
+	}, root, command, flags...)
 }

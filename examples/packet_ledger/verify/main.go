@@ -111,6 +111,19 @@ func main() {
 			args = append(args, "--release")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+		if runtime.GOOS == "windows" {
+			check, err := exec.CommandContext(ctx, *compiler, "check", "--locked").CombinedOutput()
+			if err != nil || !bytes.HasSuffix(check, []byte("lock verified\n")) {
+				cancel()
+				panic(fmt.Sprintf("source lock: %v %s", err, check))
+			}
+			msg, err := exec.CommandContext(ctx, *compiler, args...).CombinedOutput()
+			if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 7 || !bytes.Contains(msg, []byte("missing supported native lock for x86_64-windows-msvc/")) {
+				cancel()
+				panic(fmt.Sprintf("MSVC locked build: %v %s", err, msg))
+			}
+			args = append([]string{"build"}, args[2:]...)
+		}
 		cmd := exec.CommandContext(ctx, *compiler, args...)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr

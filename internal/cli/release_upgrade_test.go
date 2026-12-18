@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -81,15 +82,19 @@ func TestReleaseInstalledUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 		requirePublicCLIObservation(t, current, publicCLIObservation{stdout: string(expected) + "\n"})
-		requireUpgradeSuccess(t, root, candidate, "prepare", "--release")
+		if runtime.GOOS != "windows" {
+			requireUpgradeSuccess(t, root, candidate, "prepare", "--release")
+		}
 		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "test", "--locked"),
 			publicCLIObservation{stdout: wantTests})
 		artifact := "build/file-search" + native.ExecutableSuffix
-		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "build", "--locked", "--release"),
-			publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, release, lock verified)\n", artifact, host)})
+		args, state := installedNativeArgs(t, root, candidate, "build", "--release")
+		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, args...),
+			publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, release, lock %s)\n", artifact, host, state)})
 		want := publicCLIObservation{stdout: "lines=4 matches=2\n"}
 		requirePublicCLIObservation(t, observePublicCLI(t, root, filepath.Join(root, filepath.FromSlash(artifact)), "sample.txt"), want)
-		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, "run", "--locked", "--release", "--", filepath.Join(root, "sample.txt")), want)
+		run, _ := installedNativeArgs(t, root, candidate, "run", "--release")
+		requirePublicCLIObservation(t, observePublicCLI(t, root, candidate, append(run, "--", filepath.Join(root, "sample.txt"))...), want)
 		rollbackInstalledCopy(t, original, root, candidate)
 		requirePublicCLIObservation(t, observePublicCLI(t, root, baseline, "check", "--locked", "--json"), check)
 		requirePublicCLIObservation(t, observePublicCLI(t, root, baseline, "test", "--locked"), publicCLIObservation{stdout: wantTests})
@@ -281,8 +286,11 @@ source="src"
 	// Preserve the signed workspace exactly. Only the working copy is migrated.
 	archived := newRoot
 	newRoot = migrateInstalledCopy(t, archived, candidate)
-	requireUpgradeSuccess(t, newRoot, candidate, "prepare")
-	requireUpgradeSuccess(t, newRoot, candidate, "build", "--locked")
+	if runtime.GOOS != "windows" {
+		requireUpgradeSuccess(t, newRoot, candidate, "prepare")
+	}
+	build, _ := installedNativeArgs(t, newRoot, candidate, "build")
+	requireUpgradeSuccess(t, newRoot, candidate, build...)
 	requirePublicCLIObservation(t, observePublicCLI(t, newRoot, filepath.Join(newRoot, "build", "math"+executableSuffix)),
 		publicCLIObservation{stdout: "48"})
 	rollbackInstalledCopy(t, archived, newRoot, candidate)

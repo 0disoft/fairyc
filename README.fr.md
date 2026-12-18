@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondance stricte du fichier verrou (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`). Exécutez `fairyc test --list --json` pour inspecter les identifiants de test, ou `--native` pour compiler et exécuter chaque test en tant que binaire natif isolé.
+Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondance stricte du fichier verrou (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Exécutez `fairyc test --list --json` pour inspecter les identifiants de test, ou `--native` pour compiler et exécuter chaque test en tant que binaire natif isolé.
 
 ## Commandes CLI
 

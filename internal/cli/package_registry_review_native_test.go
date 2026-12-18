@@ -290,6 +290,9 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 
 func prepareReviewedBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, reviewed []byte, flags ...string) []byte {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		return reviewed
+	}
 	requirePublicCLIObservation(t, runAt(root, append([]string{"lock", "--native"}, flags...)...), publicCLIObservation{stdout: "lock updated\n"})
 	prepared := readSourceFixture(t, root, lockfile.FileName)
 	doc, err := lockfile.Parse(prepared)
@@ -318,7 +321,8 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 	}
 	if compiler != "" {
 		lock = prepareReviewedBuild(t, runAt, candidate, lock, flags...)
-		if got := runAt(candidate, append([]string{"build", "--locked"}, flags...)...); got.status != ExitSuccess || got.stderr != "" {
+		args, _ := releaseNativeArgs(t, runAt, candidate, "build", flags...)
+		if got := runAt(candidate, args...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build native reviewed candidate: %+v", got)
 		}
 		manifest, err := projectmanifest.Parse(readSourceFixture(t, candidate, projectmanifest.FileName))

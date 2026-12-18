@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -183,8 +184,11 @@ func proveLockedSourceBundle(t *testing.T, compiler string) {
 		}
 	}
 	if compiler != "" || os.Getenv("FAIRYC_RUN_SOURCE_BUNDLE_NATIVE") != "" {
-		requireOK(target, "lock", "--native")
-		requireOK(target, "build", "--locked")
+		if runtime.GOOS != "windows" {
+			requireOK(target, "lock", "--native")
+		}
+		args, _ := releaseNativeArgs(t, run, target, "build")
+		requireOK(target, args...)
 		host, err := cdriver.HostNativeTarget()
 		if err != nil {
 			t.Fatal(err)

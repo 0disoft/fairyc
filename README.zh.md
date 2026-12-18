@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-生成 `fairy.lock` 后，可传入 `--locked` 强制与锁文件精确匹配（`fairyc check --locked`、`fairyc test --native --locked`、`fairyc run --release --locked`）。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
+生成 `fairy.lock` 后，可传入 `--locked` 强制与锁文件精确匹配（`fairyc check --locked`、`fairyc test --native --locked`、`fairyc test --locked`）。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
 
 ## CLI 命令
 

@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta con el archivo de bloqueo (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
+Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta con el archivo de bloqueo (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
 
 ## Comandos CLI
 

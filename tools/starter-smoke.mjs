@@ -168,18 +168,28 @@ for (const [name, args] of [
   else assert.equal(output, testOutput, 'test modes disagree');
   unchanged();
 }
+function nativeArgs(commandName, flags) {
+  const locked = [commandName, '--locked', ...flags];
+  if (!windows) return locked;
+  const result = spawnSync(exe, locked, { cwd: workspace, encoding: 'utf8', timeout: 45000, windowsHide: true });
+  assert.equal(result.status, 7, 'MSVC must reject a source-only lock');
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /missing supported native lock for x86_64-windows-msvc\//u);
+  unchanged();
+  return [commandName, ...flags];
+}
 if (installed) {
   const output = `build/hello-fairy${windows ? '.exe' : ''}`;
   for (const [profile, flags] of [['development', []], ['release', ['--release']]]) {
-    assert.equal(command(`build-${profile}`, exe, ['build', '--locked', ...flags], workspace),
-      `built: ${output} (${nativeTarget}, ${profile}, lock verified)\n`);
+    assert.equal(command(`build-${profile}`, exe, nativeArgs('build', flags), workspace),
+      `built: ${output} (${nativeTarget}, ${profile}, lock ${windows ? 'unlocked' : 'verified'})\n`);
     assert.equal(command(`execute-${profile}`, join(workspace, output), [], workspace), '');
     unchanged();
   }
 }
-assert.equal(command('run', exe, ['run', '--locked'], workspace), '');
+assert.equal(command('run', exe, nativeArgs('run', []), workspace), '');
 unchanged();
-assert.equal(command('run-release', exe, ['run', '--release', '--locked'], workspace), '');
+assert.equal(command('run-release', exe, nativeArgs('run', ['--release']), workspace), '');
 unchanged();
 assert.equal(sha(exe), executableHash, 'compiler executable changed');
 if (lsp) assert.equal(sha(lsp), lspHash, 'LSP executable changed');

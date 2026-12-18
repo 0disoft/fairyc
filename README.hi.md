@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-`fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc run --release --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
+`fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
 
 ## CLI कमांड्स
 

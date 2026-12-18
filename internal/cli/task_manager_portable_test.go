@@ -30,12 +30,16 @@ func TestTaskManagerInstalledNativeSmoke(t *testing.T) {
 	native, _ := cdriver.LookupNativeTarget(id)
 	output := "build/task-manager-cli" + native.ExecutableSuffix
 	workspace := taskManagerWorkspace(t)
-	initial := observePublicCLI(t, workspace, compiler, "lock", "--native")
+	lockArgs := []string{"lock"}
+	if runtime.GOOS != "windows" {
+		lockArgs = append(lockArgs, "--native")
+	}
+	initial := observePublicCLI(t, workspace, compiler, lockArgs...)
 	if initial.status != ExitSuccess || initial.stderr != "" || !strings.HasSuffix(initial.stdout, "lock updated\n") {
 		t.Fatalf("initial check did not generate a lock: %+v", initial)
 	}
-	if got := observePublicCLI(t, workspace, compiler, "lock", "--native", "--release"); got.status != 0 {
-		t.Fatal(got)
+	if runtime.GOOS != "windows" {
+		requireUpgradeSuccess(t, workspace, compiler, "lock", "--native", "--release")
 	}
 	lockPath := filepath.Join(workspace, lockfile.FileName)
 	before, err := os.ReadFile(lockPath)
@@ -44,11 +48,12 @@ func TestTaskManagerInstalledNativeSmoke(t *testing.T) {
 	}
 	for _, profile := range []string{"development", "release"} {
 		t.Run(profile, func(t *testing.T) {
-			args := []string{"build", "--locked"}
+			var flags []string
 			if profile == "release" {
-				args = append(args, "--release")
+				flags = append(flags, "--release")
 			}
-			want := publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, %s, lock verified)\n", output, id, profile)}
+			args, state := installedNativeArgs(t, workspace, compiler, "build", flags...)
+			want := publicCLIObservation{stdout: fmt.Sprintf("built: %s (%s, %s, lock %s)\n", output, id, profile, state)}
 			requirePublicCLIObservation(t, observePublicCLI(t, workspace, compiler, args...), want)
 			executable := filepath.Join(workspace, filepath.FromSlash(output))
 			dataDir := t.TempDir()
