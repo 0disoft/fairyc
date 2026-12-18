@@ -105,7 +105,9 @@ if (packageLocal) {
   process.env.FAIRYC_PREVIEW_ZIP = archive;
   process.env.FAIRYC_PREVIEW_EXTRACTED = extracted;
   command('zip-roundtrip', 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    "$ErrorActionPreference='Stop'; $names=@('fairyc.exe','fairyc-lsp.exe','README.txt','LICENSE','LICENSING.md','THIRD_PARTY_NOTICES.md','GO-LICENSE.txt','SHA256SUMS.txt'); $paths=@($names | ForEach-Object { Join-Path $env:FAIRYC_PREVIEW_STAGE $_ }); Compress-Archive -LiteralPath $paths -DestinationPath $env:FAIRYC_PREVIEW_ZIP; Expand-Archive -LiteralPath $env:FAIRYC_PREVIEW_ZIP -DestinationPath $env:FAIRYC_PREVIEW_EXTRACTED"], repo);
+    "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+    "[IO.Compression.ZipFile]::CreateFromDirectory($env:FAIRYC_PREVIEW_STAGE, $env:FAIRYC_PREVIEW_ZIP); " +
+    "[IO.Compression.ZipFile]::ExtractToDirectory($env:FAIRYC_PREVIEW_ZIP, $env:FAIRYC_PREVIEW_EXTRACTED)"], repo);
   delete process.env.FAIRYC_PREVIEW_STAGE;
   delete process.env.FAIRYC_PREVIEW_ZIP;
   delete process.env.FAIRYC_PREVIEW_EXTRACTED;

@@ -22,7 +22,17 @@ $receipt = (Resolve-Path (($build[-1] | ConvertFrom-Json).receipt)).Path
 $zip = Join-Path (Split-Path $receipt) $name
 $installed = Join-Path $env:RUNNER_TEMP 'installed'
 Expand-Archive $zip $installed
-$smoke = node tools/release-candidate-smoke.mjs --installed $installed --release-version $tag --revision $env:GITHUB_SHA --package-receipt $receipt --upgrade-baseline $baseline | Tee-Object "$env:RUNNER_TEMP\smoke.log"
+try {
+    $smoke = node tools/release-candidate-smoke.mjs --installed $installed --release-version $tag --revision $env:GITHUB_SHA --package-receipt $receipt --upgrade-baseline $baseline | Tee-Object "$env:RUNNER_TEMP\smoke.log"
+} catch {
+    Get-Content "$env:RUNNER_TEMP\smoke.log" -Tail 12
+    $latest = Get-ChildItem .cache/release-candidate-smoke-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($latest) {
+        Get-ChildItem $latest.FullName -File | Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1 | Get-Content -Tail 16 | ForEach-Object { $_.Substring(0, [Math]::Min(500, $_.Length)) }
+    }
+    throw
+}
 $checked = (Resolve-Path (($smoke[-1] | ConvertFrom-Json).receipt)).Path
 Copy-Item $zip,"$zip.sha256" -Destination $dest
 $record = Join-Path $dest 'windows.json'
