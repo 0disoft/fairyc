@@ -78,7 +78,9 @@ Ejecuta `fairyc doctor` para comprobar la detección de la cadena de herramienta
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 
@@ -89,7 +91,8 @@ Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta
 | Comando | Propósito |
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Crea un paquete inicial de consola o escritorio Win32 |
-| `fairyc check [--locked]` | Ejecuta comprobaciones de sintaxis, tipos, préstamos y efectos y actualiza `fairy.lock` |
+| `fairyc check [--locked]` | Comprueba sintaxis, tipos, préstamos y efectos sin modificar `fairy.lock` |
+| `fairyc lock` | Guarda las versiones de las fuentes en `fairy.lock` |
 | `fairyc build [--release] [--locked]` | Compila un ejecutable nativo en `build/` |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Compila y ejecuta un binario nativo temporal reenviando stdin y código de salida |
 | `fairyc test [--native] [--release] [--locked]` | Ejecuta pruebas en el intérprete semántico o como binarios nativos aislados |

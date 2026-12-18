@@ -83,7 +83,9 @@ Run `fairyc doctor` to verify host C toolchain discovery, or follow the [install
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 

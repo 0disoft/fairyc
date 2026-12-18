@@ -78,7 +78,9 @@ main() -> i32 {
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 
@@ -89,7 +91,8 @@ fairyc run
 | 命令 | 用途 |
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | 创建控制台或 Win32 桌面入门项目包 |
-| `fairyc check [--locked]` | 运行语法、类型、借用与副作用检查，并更新 `fairy.lock` |
+| `fairyc check [--locked]` | 检查语法、类型、借用和副作用，保留原有的 `fairy.lock` |
+| `fairyc lock` | 将源文件版本写入 `fairy.lock` |
 | `fairyc build [--release] [--locked]` | 在 `build/` 下编译生成原生可执行文件 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 构建并运行临时原生二进制文件，透传标准输入与退出码 |
 | `fairyc test [--native] [--release] [--locked]` | 在语义解释器中或作为独立原生二进制运行测试 |

@@ -80,7 +80,9 @@ Linux GNU AMD64 또는 Windows AMD64용 [v0.39.0 릴리스 및 SHA-256 사이드
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 

@@ -78,7 +78,9 @@ Linux GNU AMD64 या Windows AMD64 के लिए [v0.39.0 रिलीज�
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 
@@ -89,7 +91,8 @@ fairyc run
 | कमांड | उद्देश्य |
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | नया कंसोल या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
-| `fairyc check [--locked]` | सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट जाँच चलाएँ तथा `fairy.lock` अपडेट करें |
+| `fairyc check [--locked]` | `fairy.lock` बदले बिना सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट की जाँच करें |
+| `fairyc lock` | सोर्स के संस्करण `fairy.lock` में दर्ज करें |
 | `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें |
 | `fairyc run [--release] [--locked] [-- <args...>]` | अस्थायी नेटिव बाइनरी बिल्ड कर चलाएँ और stdin तथा एग्ज़िट कोड फॉरवर्ड करें |
 | `fairyc test [--native] [--release] [--locked]` | सिमैंटिक इंटरप्रेटर में या अलग नेटिव बाइनरी के रूप में टेस्ट चलाएँ |

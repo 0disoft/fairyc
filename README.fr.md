@@ -78,7 +78,9 @@ Exécutez `fairyc doctor` pour vérifier la détection de la chaîne d'outils C 
 fairyc new hello-fairy --uid example.hello-fairy
 cd hello-fairy
 fairyc check
-fairyc test
+fairyc lock
+fairyc check --locked
+fairyc test --locked
 fairyc run
 ```
 
@@ -89,7 +91,8 @@ Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondanc
 | Commande | Rôle |
 | --- | --- |
 | `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Crée un nouveau paquet de démarrage console ou bureau Win32 |
-| `fairyc check [--locked]` | Exécute les vérifications de syntaxe, types, emprunts et effets et met à jour `fairy.lock` |
+| `fairyc check [--locked]` | Vérifie la syntaxe, les types, les emprunts et les effets sans modifier `fairy.lock` |
+| `fairyc lock` | Enregistre les versions des sources dans `fairy.lock` |
 | `fairyc build [--release] [--locked]` | Compile un exécutable natif sous `build/` |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Compile et exécute un binaire natif temporaire en transmettant stdin et le code de sortie |
 | `fairyc test [--native] [--release] [--locked]` | Exécute les tests dans l'interpréteur sémantique ou comme binaires natifs isolés |
