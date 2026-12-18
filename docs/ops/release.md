@@ -191,6 +191,12 @@ migration does not certify compatibility with archived review evidence.
 
 ### Save and reuse an AMD64 platform check
 
+The manual `windows-release.yml` workflow accepts a stable `version` on the
+selected branch. It builds the Windows ZIP with Go 1.27.1, checks a fresh
+installation against v0.39.0, and uploads the ZIP, sidecar and `windows.json`
+as the `windows-amd64` artifact. It has read-only repository access. Combine
+that record with Linux evidence from the same revision before publication.
+
 On Ubuntu AMD64, use the smoke receipt produced with `--package-receipt`.
 Keep the archive and sidecar beside the package receipt and the compiler
 identity log beside the smoke receipt when creating the record.
