@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,17 @@ import (
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
+
+// compileReviewStage can only produce reviewed native evidence on Linux AMD64 GCC.
+func requireUnsupportedMSVCReview(t *testing.T, got publicCLIObservation, output string) {
+	t.Helper()
+	if got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "reviewed native evidence requires Linux AMD64 GCC") {
+		t.Fatalf("expected MSVC review refusal: %+v", got)
+	}
+	if _, err := os.Lstat(output); !os.IsNotExist(err) {
+		t.Fatalf("unsupported review left output %s: %v", output, err)
+	}
+}
 
 func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, producer string, bundle registryReviewExportReceipt, evidence registryReviewEvidence, nativeFile string) {
 	t.Helper()
@@ -27,6 +39,11 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 			t.Fatalf("accepted --build without a workspace: %+v", got)
 		}
 		got := runAt(producer, append(replay, "--build")...)
+		if runtime.GOOS == "windows" {
+			requireUnsupportedMSVCReview(t, got, workspace)
+			requireUnsupportedMSVCReview(t, runAt(producer, append(replay, "--build", "--release")...), workspace)
+			return
+		}
 		if got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build and publish the reviewed candidate: %+v", got)
 		}
@@ -310,6 +327,10 @@ func proveReviewBuildFailure(t *testing.T, runAt func(string, ...string) publicC
 		}
 		writeWorkspaceFile(t, recipient, replayPath, string(readSourceFixture(t, sender, bundlePath)))
 		failure := runAt(recipient, "review-bundle", "replay", "trust.json", replayPath, receipt.SHA256, "--workspace", destination, "--build")
+		if runtime.GOOS == "windows" {
+			requireUnsupportedMSVCReview(t, failure, filepath.Join(recipient, filepath.FromSlash(destination)))
+			return
+		}
 		if failure.status != ExitBuildFailure || failure.stdout != "" || !strings.Contains(failure.stderr, "fairy_review_compile_failed") {
 			t.Fatalf("expected the C compiler to reject the reviewed inputs: %+v", failure)
 		}

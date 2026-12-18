@@ -227,6 +227,13 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 		t.Fatalf("verified export accepted an undeclared asset: %+v", got)
 	}
 	writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, strings.Replace(closure, ","+fmt.Sprintf("%q", nested), "", 1))
+	if runtime.GOOS == "windows" {
+		path := filepath.Join(sender, filepath.FromSlash(output))
+		requireUnsupportedMSVCReview(t, runAt(sender, export...), path)
+		writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, closure)
+		requireUnsupportedMSVCReview(t, runAt(sender, export...), path)
+		return
+	}
 	if got := runAt(sender, export...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "value.h") {
 		t.Fatalf("verified export accepted an undeclared nested header: %+v", got)
 	}

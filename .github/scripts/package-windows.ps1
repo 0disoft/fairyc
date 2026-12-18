@@ -29,7 +29,7 @@ try {
     $latest = Get-ChildItem .cache/release-candidate-smoke-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($latest) {
         Get-ChildItem $latest.FullName -File | Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1 | Get-Content -Tail 16 | ForEach-Object { $_.Substring(0, [Math]::Min(500, $_.Length)) }
+            Select-Object -First 1 | Get-Content | Where-Object { $_ -match "\.go:[0-9]+|FAIL|error|panic" } | Select-Object -Last 25 | ForEach-Object { $_.Substring(0, [Math]::Min(500, $_.Length)) }
     }
     throw
 }
