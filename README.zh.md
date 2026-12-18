@@ -25,7 +25,7 @@ Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可�
 - **受控的 C ABI 边界**：通过 `extern C` 调用现有 C API，或通过 `fairyc build-lib` 将 Fairy C 函数导出为静态库和 C 头文件。
 - [原生内存操作](docs/language/0005-surface-syntax-v0.md#native-memory-operations)涵盖裸指针、SIMD 和 Linux x86-64 内联汇编。在 `unsafe` 中，开发者须保证裸指针的访问范围和生命周期。所有权和借用检查仍然有效。
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes
@@ -84,6 +84,8 @@ fairyc test --locked
 fairyc run
 ```
 
+在 Windows 上，先用 `fairyc check --locked` 验证源码，再运行 `fairyc build` 或 `fairyc run`。原生构建和运行的 `--locked` 选项需要 Linux AMD64 和 GCC。
+
 生成 `fairy.lock` 后，可传入 `--locked` 强制与锁文件精确匹配（`fairyc check --locked`、`fairyc test --native --locked`、`fairyc test --locked`）。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
 
 ## CLI 命令
@@ -106,7 +108,7 @@ fairyc run
 ## C 互操作与 Windows 桌面应用
 
 - **C 互操作性**：使用 `extern C` 导入外部 C 函数以及调用期有界的同步非捕获回调（参见 [C 回调互操作示例](examples/c_interop_callback/README.md)），或在 Windows amd64 与 Linux GNU amd64 上通过 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) 为 C 调用方导出标量与结构体 ABI（参见[已安装 C 调用方检查](VALIDATION.md#local-release-candidate-checks)）。
-- **Windows 桌面应用**：通过 `fairyc new my-tool --uid example.my-tool --template win32` 生成独立 Win32 入门模板，再运行 `fairyc build --release` 和 `fairyc package --locked --json` 构建并验证便携式 ZIP（需 Windows x64、MSVC 和 Windows SDK）。详见 [Win32 桌面工具](tools/win32_app/README.md)、[最小 Win32 GUI 示例](examples/win32_minimal/README.md) 与 [Win32 异步任务模块](modules/win32_jobs/README.md)。
+- **Windows 桌面应用**：通过 `fairyc new my-tool --uid example.my-tool --template win32` 生成独立 Win32 入门模板，再运行 `cd my-tool`, `fairyc lock`, `fairyc check --locked` 和 `fairyc package --json` 构建并验证便携式 ZIP（需 Windows x64、MSVC 和 Windows SDK）。详见 [Win32 桌面工具](tools/win32_app/README.md)、[最小 Win32 GUI 示例](examples/win32_minimal/README.md) 与 [Win32 异步任务模块](modules/win32_jobs/README.md)。
 
 ## 构建体积占用
 

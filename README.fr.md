@@ -25,7 +25,7 @@ Fairy C (`.fy`) est un langage de programmation système natif expérimental con
 - **Frontière ABI C maîtrisée** : appelez des API C existantes avec `extern C`, ou exportez des fonctions Fairy C en bibliothèque statique et en-tête C via `fairyc build-lib`.
 - Les [opérations mémoire natives](docs/language/0005-surface-syntax-v0.md#native-memory-operations) couvrent les pointeurs bruts, SIMD et l’assembleur en ligne sous Linux x86-64. En code `unsafe`, vous garantissez les limites et la durée de vie des pointeurs bruts. Les contrôles de propriété et d’emprunt restent actifs.
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes
@@ -84,6 +84,8 @@ fairyc test --locked
 fairyc run
 ```
 
+Sous Windows, vérifiez les sources avec `fairyc check --locked`, puis utilisez `fairyc build` ou `fairyc run` sans `--locked`. Le verrouillage natif nécessite GCC sur Linux AMD64.
+
 Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondance stricte du fichier verrou (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Exécutez `fairyc test --list --json` pour inspecter les identifiants de test, ou `--native` pour compiler et exécuter chaque test en tant que binaire natif isolé.
 
 ## Commandes CLI
@@ -106,7 +108,7 @@ Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondanc
 ## Interopérabilité C et applications de bureau Windows
 
 - **Interopérabilité C** : importez des fonctions C externes et des callbacks synchrones bornés à l'appel sans capture via `extern C` (voir l'[exemple d'interopérabilité par callback C](examples/c_interop_callback/README.md)), ou exportez des ABI scalaires et de structures pour appelants C avec [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) sur Windows amd64 et Linux GNU amd64 (voir les [vérifications de consommateur C installé](VALIDATION.md#local-release-candidate-checks)).
-- **Applications de bureau Windows** : générez un modèle Win32 autonome avec `fairyc new my-tool --uid example.my-tool --template win32`, puis compilez et vérifiez un ZIP portable avec `fairyc build --release` et `fairyc package --locked --json` (Windows x64 avec MSVC et le SDK Windows). Voir l'[outillage de bureau Win32](tools/win32_app/README.md), l'[exemple GUI Win32 minimal](examples/win32_minimal/README.md) et les [modules de tâches asynchrones Win32](modules/win32_jobs/README.md).
+- **Applications de bureau Windows** : générez un modèle Win32 autonome avec `fairyc new my-tool --uid example.my-tool --template win32`, puis compilez et vérifiez un ZIP portable avec `cd my-tool`, `fairyc lock`, `fairyc check --locked` et `fairyc package --json` (Windows x64 avec MSVC et le SDK Windows). Voir l'[outillage de bureau Win32](tools/win32_app/README.md), l'[exemple GUI Win32 minimal](examples/win32_minimal/README.md) et les [modules de tâches asynchrones Win32](modules/win32_jobs/README.md).
 
 ## Empreinte de compilation
 

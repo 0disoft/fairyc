@@ -25,7 +25,7 @@ Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूट�
 - **सीमित C ABI सीमा**: `extern C` से मौजूदा C API को कॉल करें, या `fairyc build-lib` के ज़रिए Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
 - [नेटिव मेमोरी ऑपरेशन](docs/language/0005-surface-syntax-v0.md#native-memory-operations) में रॉ पॉइंटर, SIMD और Linux x86-64 पर इनलाइन असेंबली के उदाहरण हैं। `unsafe` में भी स्वामित्व और उधार की जाँच जारी रहती है। रॉ पॉइंटर की सीमा और जीवनकाल सुनिश्चित करना आपकी ज़िम्मेदारी है।
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes
@@ -84,6 +84,8 @@ fairyc test --locked
 fairyc run
 ```
 
+Windows पर `fairyc check --locked` से सोर्स जाँचें और फिर `fairyc build` या `fairyc run` चलाएँ। नेटिव बिल्ड और रन में `--locked` के लिए Linux AMD64 पर GCC चाहिए।
+
 `fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
 
 ## CLI कमांड्स
@@ -106,7 +108,7 @@ fairyc run
 ## C इंटरऑपरेबिलिटी और Windows डेस्कटॉप ऐप्स
 
 - **C इंटरऑपरेबिलिटी**: `extern C` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
-- **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `fairyc build --release` और `fairyc package --locked --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC और Windows SDK आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
+- **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `cd my-tool`, `fairyc lock`, `fairyc check --locked` और `fairyc package --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC और Windows SDK आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
 
 ## बिल्ड फ़ुटप्रिंट
 

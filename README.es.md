@@ -25,7 +25,7 @@ Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ej
 - **Frontera ABI de C acotada**: llama a APIs de C existentes con `extern C`, o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
 - Las [operaciones de memoria nativa](docs/language/0005-surface-syntax-v0.md#native-memory-operations) incluyen punteros sin procesar, SIMD y ensamblador en línea para Linux x86-64. En código `unsafe`, debes garantizar los límites y la vida útil de los punteros. Se mantienen las comprobaciones de propiedad y préstamos.
 
-[Fairy C 2.11 · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
+[Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
 use std.bytes
@@ -84,6 +84,8 @@ fairyc test --locked
 fairyc run
 ```
 
+En Windows, verifica las fuentes con `fairyc check --locked` y ejecuta `fairyc build` o `fairyc run` sin `--locked`. El bloqueo nativo requiere GCC en Linux AMD64.
+
 Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta con el archivo de bloqueo (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
 
 ## Comandos CLI
@@ -106,7 +108,7 @@ Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta
 ## Interoperabilidad con C y aplicaciones de escritorio Windows
 
 - **Interoperabilidad con C**: importa funciones externas de C y callbacks síncronos acotados por llamada sin captura mediante `extern C` (consulta el [ejemplo de interoperabilidad con callbacks en C](examples/c_interop_callback/README.md)), o exporta ABIs escalares y de registros para consumidores en C con [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) en Windows amd64 y Linux GNU amd64 (consulta las [comprobaciones de consumidor en C instalado](VALIDATION.md#local-release-candidate-checks)).
-- **Aplicaciones de escritorio Windows**: genera una plantilla Win32 independiente con `fairyc new my-tool --uid example.my-tool --template win32`, y compila y verifica un ZIP portátil con `fairyc build --release` y `fairyc package --locked --json` (requiere Windows x64 con MSVC y Windows SDK). Consulta las [herramientas de escritorio Win32](tools/win32_app/README.md), el [ejemplo mínimo de GUI Win32](examples/win32_minimal/README.md) y los [módulos de trabajos asíncronos Win32](modules/win32_jobs/README.md).
+- **Aplicaciones de escritorio Windows**: genera una plantilla Win32 independiente con `fairyc new my-tool --uid example.my-tool --template win32`, y compila y verifica un ZIP portátil con `cd my-tool`, `fairyc lock`, `fairyc check --locked` y `fairyc package --json` (requiere Windows x64 con MSVC y Windows SDK). Consulta las [herramientas de escritorio Win32](tools/win32_app/README.md), el [ejemplo mínimo de GUI Win32](examples/win32_minimal/README.md) y los [módulos de trabajos asíncronos Win32](modules/win32_jobs/README.md).
 
 ## Huella de compilación
 
