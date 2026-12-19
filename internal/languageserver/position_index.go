@@ -35,19 +35,9 @@ func (index *positionIndex) bytePosition(offset int) Position {
 				break
 			}
 			index.scanned += width
-			crlf := r == '\r' && index.scanned < len(index.text) && index.text[index.scanned] == '\n'
-			if r == '\n' || r == '\r' && !crlf {
-				index.position.Line++
-				index.position.Character = 0
-			} else if !crlf {
-				index.position.Character++
-				if r > 0xffff {
-					index.position.Character++
-				}
-			}
+			boundary := index.position.advance(r, index.text[index.scanned:])
 			last := index.checkpoints[len(index.checkpoints)-1]
-			// CRLF has no client position between the two bytes.
-			if !crlf && index.scanned-last.offset >= positionCheckpointBytes {
+			if boundary && index.scanned-last.offset >= positionCheckpointBytes {
 				index.checkpoints = append(index.checkpoints, positionCheckpoint{index.scanned, index.position})
 			}
 		}

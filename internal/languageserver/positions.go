@@ -18,6 +18,28 @@ type Range struct {
 	End   Position `json:"end"`
 }
 
+func utf16Units(r rune) int {
+	if r > 0xffff {
+		return 2
+	}
+	return 1
+}
+
+// advance reports whether the byte after r is a client position.
+// CRLF advances the line only at LF and has no position between bytes.
+func (p *Position) advance(r rune, rest []byte) bool {
+	if r == '\r' && len(rest) > 0 && rest[0] == '\n' {
+		return false
+	}
+	if r == '\r' || r == '\n' {
+		p.Line++
+		p.Character = 0
+	} else {
+		p.Character += utf16Units(r)
+	}
+	return true
+}
+
 func bytePosition(text []byte, offset int) Position {
 	if offset < 0 {
 		offset = 0
@@ -32,16 +54,7 @@ func bytePosition(text []byte, offset int) Position {
 			break
 		}
 		i += n
-		crlf := r == '\r' && i < len(text) && text[i] == '\n'
-		if r == '\n' || r == '\r' && !crlf {
-			p.Line++
-			p.Character = 0
-		} else if r != '\r' {
-			p.Character++
-			if r > 0xffff {
-				p.Character++
-			}
-		}
+		p.advance(r, text[i:])
 	}
 	return p
 }
@@ -70,10 +83,7 @@ func positionByte(text []byte, p Position) (int, bool) {
 			return i, true
 		}
 		r, n := utf8.DecodeRune(text[i:])
-		units := 1
-		if r > 0xffff {
-			units = 2
-		}
+		units := utf16Units(r)
 		if column+units > p.Character {
 			return 0, false
 		}
