@@ -161,3 +161,70 @@ func checkBatchRecoveryJournal(t *testing.T, root string, applyErr error, want m
 		}
 	}
 }
+
+const otherBatchSource = "module other;fn i32 helper(){return 2;}\n"
+
+func twoFileBatch(t *testing.T) (BatchPlan, Plan) {
+	t.Helper()
+	first := editApplyFixture(t)
+	editFile(t, first.root, "src/other.fy", otherBatchSource)
+	workspace, err := workspaceloader.Load(first.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanBodies(workspace, []BodyEdit{
+		{Module: "main", Function: "helper", Expected: Digest(first.before), Body: []byte("{return 1;}")},
+		{Module: "other", Function: "helper", Expected: Digest([]byte(otherBatchSource)), Body: []byte("{return 3;}")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plan, first
+}
+
+func assertBatchState(t *testing.T, plan BatchPlan, first Plan, applied bool) {
+	t.Helper()
+	if len(plan.Report.Edits) != 2 || plan.Report.Edits[0].Applied != applied || plan.Report.Edits[1].Applied != applied {
+		t.Fatalf("expected applied=%t for both edits: %+v", applied, plan.Report)
+	}
+	main, other := first.before, otherBatchSource
+	if applied {
+		main, other = first.after, strings.Replace(other, "return 2", "return 3", 1)
+	}
+	assertEditFile(t, first.root, first.path, main)
+	assertEditFile(t, first.root, "src/other.fy", []byte(other))
+	assertEditFile(t, first.root, "fairy.lock", []byte("retain lock bytes\n"))
+	if entries, err := os.ReadDir(filepath.Join(first.root, "src")); err != nil || len(entries) != 2 {
+		t.Fatalf("unexpected staging files: %v, %v", entries, err)
+	}
+	if _, err := os.Lstat(filepath.Join(first.root, editLock)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("edit lock remained: %v", err)
+	}
+}
+
+func TestApplyBatchJournalWriteFailureCanRetry(t *testing.T) {
+	plan, first := twoFileBatch(t)
+	failure := errors.New("journal write interrupted")
+	renames := 0
+	err := plan.ApplyWithOptions(ApplyOptions{
+		Write: func(f *os.File, data []byte) (int, error) {
+			if filepath.Base(filepath.Dir(f.Name())) != editLock {
+				return f.Write(data)
+			}
+			n, err := f.Write(data[:len(data)/2])
+			return n, errors.Join(err, failure)
+		},
+		Rename: func(root *os.Root, from, to string) error {
+			renames++
+			return root.Rename(from, to)
+		},
+	})
+	if !errors.Is(err, failure) || renames != 0 {
+		t.Fatalf("partial journal: %v, renames=%d", err, renames)
+	}
+	assertBatchState(t, plan, first, false)
+	if err := plan.ApplyWithOptions(); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	assertBatchState(t, plan, first, true)
+}
