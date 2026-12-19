@@ -86,8 +86,10 @@ func TestMSVCLockSourceReport(t *testing.T) {
 	src := filepath.Join(dir, "file.c")
 	header := filepath.Join(dir, "header.h")
 	data := map[string]any{"Source": src, "Includes": []string{header}}
-	for _, bad := range []string{"", "Source", "ImportedModules", "ImportedHeaderUnits"} {
-		if bad != "" {
+	for _, bad := range []string{"", "Source", "ImportedModules", "ImportedHeaderUnits", "other directory"} {
+		if bad == "other directory" {
+			data["Source"] = filepath.Join(dir, "other", "file.c")
+		} else if bad != "" {
 			data[bad] = []string{"other"}
 		}
 		b, err := json.Marshal(map[string]any{"Version": "1.2", "Data": data})

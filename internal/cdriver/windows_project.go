@@ -108,6 +108,12 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		return WindowsHostArtifact{}, fmt.Errorf("create project build directory: %w", err)
 	}
 	defer os.RemoveAll(directory)
+	// Windows TEMP can contain an 8.3 alias. Use the same long directory
+	// spelling for compiler arguments, dependency reports and linker inputs.
+	directory, err = filepath.EvalSymlinks(directory)
+	if err != nil {
+		return WindowsHostArtifact{}, fmt.Errorf("resolve project build directory: %w", err)
+	}
 	if err := os.WriteFile(filepath.Join(directory, "fy_project.h"), []byte(header), 0o600); err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("write project C header: %w", err)
 	}
