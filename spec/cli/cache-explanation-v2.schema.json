@@ -106,6 +106,7 @@
         }
       }
     },
+    "invalidation": {"$ref": "#/properties/comparison/properties/impacts/items"},
     "comparison": {
       "type": "object",
       "additionalProperties": false,
@@ -120,6 +121,20 @@
             "changed",
             "unchanged"
           ]
+        },
+        "impacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "stage", "reuse_candidates"],
+            "properties": {
+              "kind": {"$ref": "#/properties/comparison/properties/changed/items"},
+              "stage": {"enum": ["prepare", "frontend", "native"]},
+              "files": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+              "reuse_candidates": {"type": "array", "uniqueItems": true, "items": {"enum": ["checked_mir", "unaffected_packages", "unchanged_objects"]}}
+            }
+          }
         },
         "changed": {
           "type": "array",

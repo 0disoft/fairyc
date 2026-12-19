@@ -46,7 +46,8 @@ backend and target can differ from the host, especially during cross compilation
 Both policy objects report `target`, `compiler`, `sourceLock`, `nativeLock`,
 `finalImageCache` and `reviewEvidence`. Linux AMD64 GCC supports all four.
 From 2.90, Windows AMD64 MSVC supports source locks, native locks and reviewed
-builds. Final executable caching remains disabled on Windows. These capabilities
+builds. From 2.91, Windows also supports final executable reuse for locked
+development and release builds. These capabilities
 describe the driver. A successful build requires the installed tools to provide
 the dependency reports. Unsupported drivers include a reason and suggestion.
 
@@ -141,6 +142,23 @@ for comparison rules and persistent generic cache eligibility.
 distinction between signature checks and ownership review.
 [ADR 0588](../adr/0588-ffi-ownership-paths.md) adds
 `--ownership-report [--strict]` after the header path on Linux AMD64 GCC.
+
+## Final executable reuse in 2.91
+
+On Windows AMD64, prepare the matching native lock before building. Repeat
+`fairyc build --locked --explain-cache=v2` with the same profile and inputs.
+The user cache stores evidence only. A hit requires matching workspace and
+toolchain identities, header and library contents, search directory stamps,
+and the published PE digest, subsystem and AMD64 unwind checks. Discovery
+can still run vswhere. A hit skips C compilation and linking. A missing or
+replaced image requires a fresh build. Resource scripts, volatile project C
+inputs, explicit deadlines and verified-local builds bypass image reuse.
+The lock remains authoritative on a miss.
+
+On Linux AMD64, ordinary development builds split generated function and
+drop-helper bodies above 64 KiB into independently reusable groups. Smaller
+inputs keep the single-unit path. Native lock generation still uses the
+existing application partition policy and digest format.
 
 ## Build cache explanation (Go CLI, language 21)
 

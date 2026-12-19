@@ -44,3 +44,18 @@ func TestDevelopmentPrivateTokens(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCompactDevelopmentGroups(t *testing.T) {
+	f := []mir.Function{
+		{Span: hir.Span{Package: 2, Source: "dep.fy"}},
+		{Span: hir.Span{Package: 1, Source: "main.fy"}},
+		{Span: hir.Span{Package: 3, Source: "other.fy"}},
+		{Span: hir.Span{Package: 1, Source: "work.fy"}},
+		{Span: hir.Span{Package: 2, Source: "dep.fy"}, InlineBody: "inline"},
+	}
+	b := unitBodies{dropHelpers: []string{"drop"}, functions: []string{"dep", "main", "other", "work", "inline"}}
+	got := compactDevelopmentGroups(f, b, "#", 1)
+	if !slices.Equal(got, []string{"#dropdepother", "#main", "#work"}) {
+		t.Fatal(got)
+	}
+}

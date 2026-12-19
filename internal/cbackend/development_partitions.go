@@ -162,3 +162,22 @@ func stableTokens(source string, names []string) string {
 	out.WriteString(source[start:])
 	return out.String()
 }
+
+// Group small dependency bodies with drop helpers to avoid one preprocessor
+// invocation per SDK module. Root source files retain independent edit keys.
+func compactDevelopmentGroups(functions []mir.Function, bodies unitBodies, include string, entry int) []string {
+	root, _ := functions[entry].Span.SourceFile()
+	var locals []mir.Function
+	var localBodies unitBodies
+	localBodies.dropHelpers = slices.Clone(bodies.dropHelpers)
+	for i, fn := range functions {
+		pkg, _ := fn.Span.SourceFile()
+		if pkg == root {
+			locals = append(locals, fn)
+			localBodies.functions = append(localBodies.functions, bodies.functions[i])
+		} else if fn.InlineBody == "" {
+			localBodies.dropHelpers = append(localBodies.dropHelpers, bodies.functions[i])
+		}
+	}
+	return developmentGroups(locals, localBodies, include)
+}

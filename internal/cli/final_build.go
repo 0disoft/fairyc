@@ -8,6 +8,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -27,6 +28,10 @@ func imageBypass(root string, opt workspaceTargetOptions, policy workspaceCompil
 	switch {
 	case !cdriver.StableBuildPolicy(opt.targetID, opt.compilerName).FinalImageCache:
 		return "unsupported_target"
+	case opt.targetID == target.X8664WindowsMSVC && opt.control.Lock == nil:
+		return "msvc_requires_native_lock"
+	case opt.windows != nil && len(opt.windows.RCInputs) != 0:
+		return "resource_inputs"
 	case opt.profile != cdriver.LowProfile && !(opt.profile == cdriver.OptimizedProfile && opt.locked && opt.control.Lock != nil):
 		return "release_profile"
 	case policy.debugSources != nil:
@@ -82,7 +87,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 		writePackageIdentity(hash, p)
 	}
 	var image cdriver.NativeArtifact
-	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name, hash.Sum(nil), opt.profile, lockState == "updated")
+	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name+native.ExecutableSuffix, hash.Sum(nil), opt.profile, lockState == "updated", opt.windows)
 	if image.Bytes == nil {
 		s.bypass = s.phases.Artifact
 		return compiledNativeWorkspace{}
@@ -91,7 +96,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 	out := compiledNativeWorkspace{rootPackageName: root.Manifest.Package.Name, lockState: lockState, nativeCompilation: nativeCompilation{artifact: image, target: native}}
 	if policy.captureBuildInputs {
 		out.inputs = verifiedWorkspaceBuildInputs(w, *lock)
-		out.inputs.NativeInputs = describeWorkspaceNativeInputs(opt)
+		out.inputs.NativeInputs = inputs
 		if opt.control.Lock != nil {
 			out.inputs.NativeSHA256 = opt.control.Lock.Expected
 		}

@@ -8,15 +8,16 @@ import (
 )
 
 type cacheExplanation struct {
-	Comparison  *inputComparison          `json:"comparison,omitempty"`
-	Schema      string                    `json:"schema"`
-	Image       string                    `json:"image"`
-	Reason      string                    `json:"reason"`
-	MIR         string                    `json:"mir"`
-	Packages    *packageDecisions         `json:"packages,omitempty"`
-	Objects     map[string]map[string]int `json:"objects"`
-	Calls       map[string]int            `json:"calls"`
-	FailedStage string                    `json:"failed_stage,omitempty"`
+	Invalidation *inputImpact              `json:"invalidation,omitempty"`
+	Comparison   *inputComparison          `json:"comparison,omitempty"`
+	Schema       string                    `json:"schema"`
+	Image        string                    `json:"image"`
+	Reason       string                    `json:"reason"`
+	MIR          string                    `json:"mir"`
+	Packages     *packageDecisions         `json:"packages,omitempty"`
+	Objects      map[string]map[string]int `json:"objects"`
+	Calls        map[string]int            `json:"calls"`
+	FailedStage  string                    `json:"failed_stage,omitempty"`
 }
 
 type packageDecisions struct {
@@ -62,6 +63,9 @@ func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMe
 	}
 	if s.detailed {
 		r.Schema = "fairyc.cache-explanation/v2"
+		if names := s.cache.ChangedHeaders(); len(names) > 0 {
+			r.Invalidation = &inputImpact{Kind: "headers", Stage: "native", Files: names, ReuseCandidates: []string{"checked_mir"}}
+		}
 		r.Comparison = s.comparison
 		if r.Comparison == nil {
 			r.Comparison = &inputComparison{Status: "unknown", Changed: []string{}}

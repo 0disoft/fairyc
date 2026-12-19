@@ -71,17 +71,26 @@ fn i32 main(){return unsafe{probe()};}`)
 		t.Fatal(warm)
 	}
 	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 2\n")
-	if code, _, diag := runForTest(args, root); code != ExitBuildFailure || !strings.Contains(diag, `"failed_stage":"native"`) {
+	if code, _, diag := runForTest(args, root); code != ExitBuildFailure || !strings.Contains(diag, `"failed_stage":"native"`) || !strings.Contains(diag, `"invalidation":{"kind":"headers","files":["value.h"]`) || strings.Contains(diag, root) {
 		t.Fatal(code, diag)
 	}
 	prepareNativeProfile(t, root)
-	build("changed", "headers")
+	checkFile := func(r cacheExplanation, kind, stage, name string) {
+		t.Helper()
+		for _, impact := range r.Comparison.Impacts {
+			if impact.Kind == kind && impact.Stage == stage && slices.Contains(impact.Files, name) && len(impact.ReuseCandidates) > 0 {
+				return
+			}
+		}
+		t.Fatalf("missing %s %s %s: %+v", kind, stage, name, r.Comparison)
+	}
+	checkFile(build("changed", "headers"), "headers", "native", "value.h")
 	writeWorkspaceFile(t, root, "libs/answer/src/answer.fy", "module answer; pub fn i32 value(){return 45;}")
 	prepareNativeProfile(t, root)
-	build("changed", "dependencies")
+	checkFile(build("changed", "dependencies"), "dependencies", "frontend", "answer.fy")
 	writeWorkspaceFile(t, root, "src/main.fy", "module main; unsafe extern C fn i32 probe(); fn i32 main(){return unsafe{probe()}+1;}")
 	prepareNativeProfile(t, root)
-	build("changed", "source")
+	checkFile(build("changed", "source"), "source", "frontend", "main.fy")
 	build("changed", "options", "--cache")
 	if code, _, diag := runForTest([]string{"build", "--locked", "--explain-cache"}, root); code != 0 || strings.Contains(diag, "comparison") {
 		t.Fatal(code, diag)

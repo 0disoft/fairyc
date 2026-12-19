@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -16,18 +17,23 @@ import (
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/packagecache"
+	"github.com/0disoft/fairyc/internal/target"
+	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
 
 // FinalBuild is private to one stable build. Store evidence in
 // the user cache, never executable bytes or trust supplied by a workspace.
 type FinalBuild struct {
-	evidence   NativeEvidence
-	key        packagecache.Key
-	gcc        string
-	inputs     []string
-	signature  [32]byte
-	compilerID buildidentity.Identity
-	tools      []string
+	evidence     NativeEvidence
+	staleHeaders map[string][32]byte
+	key          packagecache.Key
+	gcc          string
+	msvc         string
+	subsystem    uint16
+	inputs       []string
+	signature    [32]byte
+	compilerID   buildidentity.Identity
+	tools        []string
 }
 
 type finalRecord struct {
@@ -48,8 +54,15 @@ func finalStore() (*packagecache.DiskStore, error) {
 
 // LookupFinalBuild returns a per-build recorder on a miss, and the
 // verified existing image on a hit. An unavailable cache is disposable.
-func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lockUpdated bool) (*FinalBuild, NativeArtifact, string) {
+func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lockUpdated bool, app *windowsbuild.Project) (*FinalBuild, NativeArtifact, string) {
 	var empty NativeArtifact
+	if runtime.GOOS == "windows" {
+		cache, reason := newMSVCFinal(workspace, profile, app)
+		if cache == nil {
+			return nil, empty, reason
+		}
+		return cache.lookup(root, name, profile, lockUpdated)
+	}
 	gcc, err := exec.LookPath("gcc")
 	if err != nil || !filepath.IsAbs(gcc) || !eligibleFinalGCC(gcc) {
 		return nil, empty, "toolchain_bypass"
@@ -66,6 +79,17 @@ func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lock
 		return nil, empty, "identity_unavailable"
 	}
 	cache := &FinalBuild{key: sha256.Sum256(data), gcc: gcc}
+	return cache.lookup(root, name, profile, lockUpdated)
+}
+
+func (c *FinalBuild) matches(tc Toolchain) bool {
+	if c.msvc != "" {
+		return tc.Path == c.msvc && tc.Name == "msvc" && tc.Target == target.X8664WindowsMSVC
+	}
+	return tc.Path == c.gcc && tc.Name == "gcc"
+}
+func (cache *FinalBuild) lookup(root, name string, profile Profile, lockUpdated bool) (*FinalBuild, NativeArtifact, string) {
+	var empty NativeArtifact
 	store, err := finalStore()
 	if err != nil {
 		return nil, empty, "store_unavailable"
@@ -87,12 +111,13 @@ func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lock
 	if err != nil || compiler != entry.CompilerID {
 		return stale("compiler_changed")
 	}
-	signature, ok := finalSignature(entry.Inputs)
-	if !ok || signature != entry.Signature || entry.Compiler.Path != gcc || entry.Compiler.Name != "gcc" {
+	signature, ok := cache.inputSignature(entry.Inputs)
+	if !ok || signature != entry.Signature || !cache.matches(entry.Compiler) {
+		cache.staleHeaders = entry.Evidence.Files
 		return stale("native_changed")
 	}
 	image, ok := publishedImage(root, name)
-	if !ok || sha256.Sum256(image) != entry.Image {
+	if !ok || sha256.Sum256(image) != entry.Image || cache.msvc != "" && !validMSVCImage(image, cache.subsystem) {
 		return stale("output_changed")
 	}
 	cache.evidence = entry.Evidence
@@ -126,7 +151,7 @@ func publishedImage(root, name string) ([]byte, bool) {
 		return nil, false
 	}
 	defer f.Close()
-	if info.Mode() != 0700 || info.Size() <= 0 || info.Size() > MaxNativeArtifactBytes {
+	if runtime.GOOS != "windows" && info.Mode() != 0700 || info.Size() <= 0 || info.Size() > MaxNativeArtifactBytes {
 		return nil, false
 	}
 	image, err := readArtifactContents(f, info.Size())
@@ -135,10 +160,10 @@ func publishedImage(root, name string) ([]byte, bool) {
 
 // Remember only a successful publication with unchanged dependency evidence.
 func (c *FinalBuild) Remember(artifact NativeArtifact) {
-	if c == nil || len(c.inputs) == 0 || artifact.Toolchain.Path != c.gcc {
+	if c == nil || len(c.inputs) == 0 || !c.matches(artifact.Toolchain) {
 		return
 	}
-	signature, ok := finalSignature(c.inputs)
+	signature, ok := c.inputSignature(c.inputs)
 	if !ok || signature != c.signature {
 		return
 	}
@@ -173,10 +198,10 @@ func (c *FinalBuild) probe(ctx context.Context) {
 // Observe the exact headers and linker inputs used by this invocation.
 // Fail closed on unknown report syntax, custom specs or unresolved subtools.
 func (c *FinalBuild) capture(dir, verbose string, generated map[string]bool) {
-	c.captureReports(dir, verbose, generated, []string{"runtime.d", "unit.d", "link.d"}, nil)
+	c.captureReports(dir, verbose, generated, []string{"runtime.d", "unit.d", "link.d"}, nil, nil)
 }
 
-func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *linuxbuild.Project, tools []string) {
+func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *linuxbuild.Project, lock *NativeLock) {
 	generated, reports := partitionReports(n)
 	var extra []string
 	if app != nil {
@@ -202,8 +227,9 @@ func (c *FinalBuild) captureLocked(ctx context.Context, dir string, n int, app *
 		return
 	}
 	c.compilerID = id
-	c.tools = tools
-	c.captureReports(dir, trace, generated, reports, extra)
+	c.tools = lock.tools.paths[1:]
+	c.evidence.Files = lock.headers
+	c.captureReports(dir, trace, generated, reports, extra, lock.reports)
 }
 
 // Dependency reports cannot describe clock values, optional headers or
@@ -221,7 +247,7 @@ func volatilePreprocessedInput(source string) bool {
 	return false
 }
 
-func (c *FinalBuild) captureReports(dir, verbose string, generated map[string]bool, reports, extra []string) {
+func (c *FinalBuild) captureReports(dir, verbose string, generated map[string]bool, reports, extra []string, snapshot map[string][]string) {
 	if !strings.HasPrefix(verbose, "Using built-in specs.\n") {
 		return
 	}
@@ -288,9 +314,13 @@ func (c *FinalBuild) captureReports(dir, verbose string, generated map[string]bo
 		if file == "link.d" {
 			target = linkTarget
 		}
-		deps, err := readGNUDependencies(dir, file, target)
-		if err != nil {
-			return
+		deps, found := snapshot[file]
+		if !found {
+			var err error
+			deps, err = readGNUDependencies(dir, file, target)
+			if err != nil {
+				return
+			}
 		}
 		count := 0
 		for _, path := range deps {

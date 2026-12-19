@@ -16,7 +16,7 @@ func TestStableBuildPolicy(t *testing.T) {
 		{target.X8664WindowsMSVC, "", true}, {target.X8664WindowsMSVC, "msvc", true}, {target.X8664WindowsMSVC, "gcc", false}, {target.AArch64LinuxGNU, "gcc", false}, {target.RISCV64LinuxGNU, "gcc", false}, {target.RISCV64NoneELF, "", false}, {"unknown", "gcc", false},
 	} {
 		p := StableBuildPolicy(tc.id, tc.cc)
-		if !p.SourceLock || p.NativeLock != tc.want || p.FinalImageCache != (tc.want && tc.id == target.X8664LinuxGNU) || p.ReviewEvidence != tc.want || (p.Reason == "") != tc.want || (p.Suggestion == "") != tc.want {
+		if !p.SourceLock || p.NativeLock != tc.want || p.FinalImageCache != tc.want || p.ReviewEvidence != tc.want || (p.Reason == "") != tc.want || (p.Suggestion == "") != tc.want {
 			t.Errorf("%+v: %+v", tc, p)
 		}
 	}

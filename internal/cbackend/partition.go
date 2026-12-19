@@ -35,7 +35,7 @@ func EmitPrivateApplicationBuild(ctx context.Context, program mir.Program, entry
 	return emitBuild(ctx, program, entry, profile, storageTransfers, partitionBytes, partitionPolicy{application: true, privateFunctions: names})
 }
 
-// EmitDevelopmentBuild preserves the single-unit cutoff, but isolates edits
+// EmitDevelopmentBuild isolates edits
 // in large generated Linux builds. Application C owns a separate header contract.
 func EmitDevelopmentBuild(ctx context.Context, program mir.Program, entry string, profile Profile, storageTransfers bool) (BuildUnit, error) {
 	return emitBuild(ctx, program, entry, profile, storageTransfers, DefaultPartitionBytes, partitionPolicy{incremental: profile.Target == target.X8664LinuxGNU && profile.DebugSources == nil})
@@ -79,7 +79,7 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	}
 	// Debug builds use the partition driver even for small programs so
 	// generated sources get uniform DWARF flags and bypass native caches.
-	if total <= budget && !policy.application && profile.DebugSources == nil {
+	if total <= budget && (!policy.incremental || total <= 64<<10) && !policy.application && profile.DebugSources == nil {
 		e.partitioned = false
 		unit, err := e.emitUnitFromBodies(bodies)
 		return BuildUnit{Unit: unit}, err
@@ -151,13 +151,18 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	const include = "#include \"fy_bootstrap.h\"\n"
 	stableBodies := profile.Target == target.X8664LinuxGNU && budget == DefaultPartitionBytes
 	var sources []string
-	if policy.incremental {
+	compact := policy.incremental && total <= 512<<10 && plan.entryIndex >= 0
+	if compact {
+		sources = compactDevelopmentGroups(plan.functions, bodies, include, plan.entryIndex)
+	} else if policy.incremental {
 		sources = developmentGroups(plan.functions, bodies, include)
 	}
 	if len(sources) == 0 {
 		sources = appendPartitionGroups(nil, sourceBodies, include, budget, stableBodies)
 	}
-	sources = appendPartitionGroups(sources, literals, include, budget, false)
+	if !compact {
+		sources = appendPartitionGroups(sources, literals, include, budget, false)
+	}
 	var entrySource strings.Builder
 	e.emitClosureAdapters(&entrySource)
 	if err := e.emitCallbackAdapters(&entrySource); err != nil {
@@ -166,7 +171,11 @@ func emitBuild(ctx context.Context, program mir.Program, entry string, profile P
 	if err := e.emitEntry(&entrySource); err != nil {
 		return BuildUnit{}, err
 	}
-	sources = append(sources, include+entrySource.String())
+	if compact {
+		sources = appendPartitionGroups(sources, append(literals, entrySource.String()), include, budget, false)
+	} else {
+		sources = append(sources, include+entrySource.String())
+	}
 	if prototypes != nil {
 		var names []string
 		if len(plan.structTypes) == 0 && len(plan.foreignFunctions) == 0 {

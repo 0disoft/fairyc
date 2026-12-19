@@ -116,7 +116,14 @@ Header failures retain the usual exit codes and emit no report.
 
 `build --explain-cache=v2` emits [fairyc.cache-explanation/v2](../../spec/cli/cache-explanation-v2.schema.json)
 on the same stream as v1. The extra `comparison.changed` lists observed changes
-in sorted order. See [ADR 0590](../adr/0590-workspace-build-diagnostics.md)
+in sorted order. Since 2.91, optional `comparison.impacts` entries identify the
+kind, affected stage, up to 16 distinct current basenames and possible reuse
+candidates. The file comparison uses up to 512 hashed identities. A removed
+file or a change to the SDK may only have category information. Candidates
+describe what may be reused. The object counters report observed reuse.
+An optional `invalidation` identifies changed or missing headers from a rejected
+image, even if native lock verification fails. A failure preserves the last
+successful baseline. See [ADR 0590](../adr/0590-workspace-build-diagnostics.md)
 for the baseline, limits and interpretation.
 
 `build --explain-cache` writes one [fairyc.cache-explanation/v1](../../spec/cli/cache-explanation-v1.schema.json)
@@ -128,7 +135,8 @@ invocations emit no report.
 - `image` records the final executable lookup. `reason` gives the observed
   cause, e.g. `verified_image`, `native_changed`, `output_changed`,
   `release_profile`, `explicit_deadline` or `toolchain_bypass`.
-  An unlocked release reports `release_profile`. A locked Linux AMD64 GCC
+  An unlocked Windows build reports `msvc_requires_native_lock`. An unlocked
+  Linux release reports `release_profile`. A locked Linux AMD64 GCC or Windows AMD64 MSVC
   release can report `verified_image` with no native calls.
   `no_record` means no usable record under this key. It cannot identify
   which input changed. `before_lookup` indicates an earlier failure.

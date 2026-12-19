@@ -37,6 +37,7 @@ func StableBuildPolicy(id target.ID, compiler string) BuildPolicy {
 			p.Compiler = "msvc"
 		}
 		if p.Compiler == "msvc" {
+			p.FinalImageCache = true
 			p.NativeLock = true
 			p.ReviewEvidence = true
 			return p

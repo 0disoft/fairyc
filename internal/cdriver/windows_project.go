@@ -324,6 +324,9 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	if linkErr != nil {
 		return WindowsHostArtifact{}, linkErr
 	}
+	if capture != nil && control.Final != nil && control.Final.msvc == toolchain.Path {
+		control.Final.captureMSVC(toolchain, capture, application)
+	}
 	contents, err := readArtifact(executable)
 	if err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("read project image: %w", err)

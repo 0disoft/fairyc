@@ -142,7 +142,7 @@ func (cache *linuxPartitionCache) compileSnapshot(ctx context.Context, key packa
 // materializeLocked regenerates the dependency report even for hits. The
 // preprocessed bytes used for lookup are also the compiler input on a miss.
 // Return false to rerun the normal command with original diagnostics.
-func (cache *linuxPartitionCache) materializeLocked(ctx context.Context, dir, part, source, object, lane string, args []string, lock *NativeLock) (bool, packagecache.Record) {
+func (cache *linuxPartitionCache) materializeLocked(ctx context.Context, dir, part, source, object, lane string, args []string, sourceHash [32]byte, lock *NativeLock) (bool, packagecache.Record) {
 	var empty packagecache.Record
 	if volatileCInput(source) {
 		observeNativeObject(ctx, lane, "volatile_input")
@@ -163,7 +163,7 @@ func (cache *linuxPartitionCache) materializeLocked(ctx context.Context, dir, pa
 	identity.CompilerDigest = lock.tools.key
 	identity.Preprocessed = sourceDigest(text)
 	h := sha256.New()
-	fmt.Fprintf(h, "%q %q %x", part, args, sourceDigest(source))
+	fmt.Fprintf(h, "%q %q %x", part, args, sourceHash)
 	for _, path := range deps {
 		switch path {
 		case part:
@@ -174,12 +174,8 @@ func (cache *linuxPartitionCache) materializeLocked(ctx context.Context, dir, pa
 			if !filepath.IsAbs(path) {
 				return false, empty
 			}
-			hash, err := nativeFileHash(path)
+			hash, err := lock.headerSnapshot(path)
 			if err != nil {
-				return false, empty
-			}
-			if prior, loaded := lock.observed.LoadOrStore(filepath.Clean(path), hash); loaded && prior != hash {
-				observeNativeObject(ctx, lane, "dependency_changed")
 				return false, empty
 			}
 			fmt.Fprintf(h, " %q %x", path, hash)

@@ -19,7 +19,9 @@ type NativeLock struct {
 	msvc                     *msvcInputs
 	Inputs, Expected, Digest string
 	tools                    *lockTools
-	observed                 *sync.Map // clean header path -> SHA-256 during parallel preprocessing
+	observed                 *sync.Map // clean header path -> shared, immutable preprocessing digest
+	reports                  map[string][]string
+	headers                  map[string][32]byte
 }
 
 func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flags, libraries []string, units int) error {
@@ -29,6 +31,7 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 	h := sha256.New()
 	fmt.Fprintf(h, "native-v1 %q %q %q %q %q\n", tc, l.Inputs, strings.ReplaceAll(fmt.Sprint(flags), dir, "$build"), libraries, tc.Libc)
 	seen := map[string]bool{}
+	l.headers = make(map[string][32]byte)
 	headers := sha256.New()
 	add := func(name string) error {
 		if err := ctx.Err(); err != nil {
@@ -50,12 +53,18 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 				return err
 			}
 		}
-		if prior, ok := l.observed.Load(name); ok && prior != digest {
-			return fmt.Errorf("native dependency changed during compilation: %q", name)
+		if read, ok := l.observed.Load(name); ok {
+			prior, err := read.(func() ([32]byte, error))()
+			if err != nil || prior != digest {
+				return fmt.Errorf("native dependency changed during compilation: %q", name)
+			}
 		}
 		stableName := strings.Replace(name, dir+"/", "$build/", 1)
 		fmt.Fprintf(h, "%q %x\n", stableName, digest)
 		if strings.HasSuffix(name, ".h") {
+			if !withinNativeRoot(dir, name) {
+				l.headers[name] = digest
+			}
 			fmt.Fprintf(headers, "%q %x\n", stableName, digest)
 		}
 		return nil
@@ -69,6 +78,7 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 		}
 	}
 	generated, reports := partitionReports(units)
+	l.reports = make(map[string][]string, len(reports))
 	for _, report := range reports {
 		target := "fairy"
 		if report == "link.d" {
@@ -78,6 +88,7 @@ func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flag
 		if err != nil {
 			return err
 		}
+		l.reports[report] = deps
 		for _, path := range deps {
 			if generated[path] {
 				continue
@@ -124,6 +135,17 @@ func readGNUDependencies(dir, report, target string) ([]string, error) {
 		return nil, fmt.Errorf("unsupported native dependency report %q", report)
 	}
 	return fields, nil
+}
+
+// Preprocessing workers often reference the same headers. A fresh read in
+// capture still verifies the snapshot after linking.
+func (l *NativeLock) headerSnapshot(name string) ([32]byte, error) {
+	name = filepath.Clean(name)
+	read, loaded := l.observed.Load(name)
+	if !loaded {
+		read, _ = l.observed.LoadOrStore(name, sync.OnceValues(func() ([32]byte, error) { return nativeFileHash(name) }))
+	}
+	return read.(func() ([32]byte, error))()
 }
 
 func nativeFileHash(name string) ([32]byte, error) {

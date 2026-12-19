@@ -119,7 +119,7 @@ func TestDoctorMSVCBuildPolicy(t *testing.T) {
 		t.Fatal(out, diag, err)
 	}
 	_, out, diag = runForTest(args, t.TempDir())
-	if diag != "" || !strings.Contains(out, "nativeLock=true finalImageCache=false reviewEvidence=true") || strings.Contains(out, "fairyc check --locked") || strings.Contains(out, "fairyc lock --native") {
+	if diag != "" || !strings.Contains(out, "nativeLock=true finalImageCache=true reviewEvidence=true") || strings.Contains(out, "fairyc check --locked") || strings.Contains(out, "fairyc lock --native") {
 		t.Fatal(out, diag)
 	}
 }

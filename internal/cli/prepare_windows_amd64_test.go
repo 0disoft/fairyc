@@ -35,9 +35,16 @@ func TestPrepareMSVCProfiles(t *testing.T) {
 	for _, cmd := range []string{"build", "run"} {
 		run(cmd, "--locked")
 		run(cmd, "--locked", "--release")
+		if cmd == "build" {
+			code, _, diag := runForTest([]string{"build", "--locked", "--release", "--explain-cache=v2"}, root)
+			var r cacheExplanation
+			if code != 0 || json.Unmarshal([]byte(diag), &r) != nil || r.Image != "hit" || r.Reason != "verified_image" || len(r.Calls) != 0 {
+				t.Fatal(code, diag)
+			}
+		}
 	}
 	writeWorkspaceFile(t, root, "native/value.h", "#define VALUE 2\n")
-	if code, out, diag := runForTest([]string{"build", "--locked"}, root); code != ExitBuildFailure || out != "" || !strings.Contains(diag, "native inputs differ") {
+	if code, out, diag := runForTest([]string{"build", "--locked", "--release"}, root); code != ExitBuildFailure || out != "" || !strings.Contains(diag, "native inputs differ") {
 		t.Fatal(code, out, diag)
 	}
 	if !bytes.Equal(lock, readSourceFixture(t, root, "fairy.lock")) {

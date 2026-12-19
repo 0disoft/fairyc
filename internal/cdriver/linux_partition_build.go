@@ -95,12 +95,19 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	sources := append(append([]string(nil), parts.Sources...), support)
 	objects := make([]string, len(sources))
+	var digests [][32]byte
+	if control.Lock != nil {
+		digests = make([][32]byte, len(sources))
+	}
 	for index, source := range sources {
 		if err := ctx.Err(); err != nil {
 			return Artifact{}, buildStep("stage compile input", fmt.Sprintf("part_%d.c", index), directory, err)
 		}
 		if err := write(fmt.Sprintf("part_%d.c", index), source); err != nil {
 			return Artifact{}, err
+		}
+		if digests != nil {
+			digests[index] = sourceDigest(source)
 		}
 		objects[index] = fmt.Sprintf("part_%d.o", index)
 	}
@@ -184,7 +191,7 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 			} else if index >= generatedCount {
 				lane = "application"
 			}
-			if available, record := cache.materializeLocked(ctx, directory, partName, sources[index], objects[index], lane, args, control.Lock); available {
+			if available, record := cache.materializeLocked(ctx, directory, partName, sources[index], objects[index], lane, args, digests[index], control.Lock); available {
 				reused[index] = record
 				return nil
 			}
@@ -289,16 +296,22 @@ func buildLinuxPartitionsControlled(toolchain Toolchain, profile Profile, parts 
 	}
 	if control.Lock != nil {
 		generated := sha256.New()
-		for _, src := range sources {
-			fmt.Fprintf(generated, "%x", sha256.Sum256([]byte(src)))
+		for _, digest := range digests {
+			fmt.Fprintf(generated, "%x", digest)
 		}
-		control.Lock.Inputs += fmt.Sprintf(" header=%x units=%x", sha256.Sum256([]byte(parts.Header)), generated.Sum(nil))
+		var headerDigest [32]byte
+		if cache != nil {
+			headerDigest = cache.header
+		} else {
+			headerDigest = sourceDigest(parts.Header)
+		}
+		control.Lock.Inputs += fmt.Sprintf(" header=%x units=%x", headerDigest, generated.Sum(nil))
 		if err := control.Lock.capture(ctx, toolchain, directory, flags, libraries, len(sources)); err != nil {
 			return Artifact{}, err
 		}
 		if c := control.Final; c != nil && c.gcc == toolchain.Path {
 			c.evidence = control.Lock.evidence
-			c.captureLocked(ctx, directory, len(sources), application, control.Lock.tools.paths[1:])
+			c.captureLocked(ctx, directory, len(sources), application, control.Lock)
 		}
 	}
 	image, err := readArtifact(filepath.Join(directory, "program"))
