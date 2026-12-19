@@ -236,13 +236,29 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 			continue
 		}
 		for j := last; j >= 0; j-- {
-			prev := edits[j]
-			data, readErr := migrationRead(root, prev.Path, int64(len(prev.After)))
-			if readErr == nil && bytes.Equal(data, prev.After) {
-				err = errors.Join(err, replaceMigrationFile(root, prev.Path, prev.Before))
-			}
+			err = errors.Join(err, rollbackV2Edit(root, edits[j]))
 		}
 		return fmt.Errorf("originals retained in %s: %w", backup, err)
+	}
+	return nil
+}
+
+func rollbackV2Edit(root *os.Root, edit migrationEdit) error {
+	// A write can fail on either side of publication. Leave an unchanged
+	// original alone and never replace a concurrent edit.
+	data, err := migrationRead(root, edit.Path, int64(max(len(edit.Before), len(edit.After))))
+	switch {
+	case edit.Before == nil && errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("rollback %s: %w", edit.Path, err)
+	case edit.Before != nil && bytes.Equal(data, edit.Before):
+		return nil
+	case !bytes.Equal(data, edit.After):
+		return fmt.Errorf("rollback conflict at %s: file changed", edit.Path)
+	}
+	if err := replaceMigrationFile(root, edit.Path, edit.Before); err != nil {
+		return fmt.Errorf("rollback %s: %w", edit.Path, err)
 	}
 	return nil
 }
