@@ -63,7 +63,11 @@ func HeaderDeclarations(ctx context.Context, path, target string) ([]HeaderDecla
 		for _, m := range d.Inner {
 			switch m.Kind {
 			case "FieldDecl", "EnumConstantDecl", "ParmVarDecl":
-				row.Members = append(row.Members, HeaderMember{m.Name, m.Type.QualType, m.IsBitfield})
+				member := HeaderMember{Name: m.Name, Type: m.Type.QualType, Bitfield: m.IsBitfield}
+				if m.IsBitfield || m.Kind == "EnumConstantDecl" {
+					member.ConstantValue = m.integerConstant()
+				}
+				row.Members = append(row.Members, member)
 			}
 		}
 		// A typedef can give an otherwise unnamed declaration its only
@@ -99,9 +103,28 @@ func HeaderDeclarations(ctx context.Context, path, target string) ([]HeaderDecla
 	return rows, nil
 }
 
+// Clang reports the evaluated width or explicit discriminant as decimal
+// text. Preserve all digits and unwrap enum conversions, never operands of
+// a compound expression or the address-dependent AST node identifiers.
+func (d cDecl) integerConstant() string {
+	for _, expr := range d.Inner {
+		for expr.Kind == "ImplicitCastExpr" && len(expr.Inner) == 1 {
+			expr = expr.Inner[0]
+		}
+		if expr.Kind == "ConstantExpr" {
+			var value string
+			if json.Unmarshal(expr.Value, &value) == nil {
+				return value
+			}
+		}
+	}
+	return ""
+}
+
 type HeaderMember struct {
-	Name, Type string
-	Bitfield   bool
+	ConstantValue string `json:"constantValue,omitempty"`
+	Name, Type    string
+	Bitfield      bool
 }
 type HeaderDeclaration struct {
 	Layout           *recordABI `json:"layout,omitempty"`

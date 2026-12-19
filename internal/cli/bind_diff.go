@@ -35,7 +35,7 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange,
 				continue
 			}
 			key := d.Kind + ":" + d.Name
-			if old := result[key]; old != nil && len(d.Members) == 0 && d.Kind == "RecordDecl" && len(old.Members) != 0 {
+			if old := result[key]; old != nil && len(d.Members) == 0 && (d.Kind == "RecordDecl" || d.Kind == "EnumDecl") && len(old.Members) != 0 {
 				continue
 			}
 			rows[key] = d

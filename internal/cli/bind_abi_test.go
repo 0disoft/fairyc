@@ -150,3 +150,53 @@ int other(Unrelated input);`
 		}
 	}
 }
+
+func TestBindHeaderConstantChanges(t *testing.T) {
+	root := t.TempDir()
+	const header = `enum Mode { Ready = -1, Large = 9007199254740992ULL }; enum Mode;
+struct Flags { unsigned a:1+2; };
+int query(enum Mode m); int flags(struct Flags f);`
+	writeWorkspaceFile(t, root, "old.h", header)
+	for _, tc := range []struct {
+		before, after, fn, oldValue, newValue string
+		index                                 int
+	}{
+		{"1+2", "3", "", "", "", 0},
+		{"1+2", "5", "flags", "3", "5", 0},
+		{"-1", "-2", "query", "-1", "-2", 0},
+		{"9007199254740992", "9007199254740993", "query", "9007199254740992", "9007199254740993", 1},
+	} {
+		writeWorkspaceFile(t, root, "new.h", strings.Replace(header, tc.before, tc.after, 1))
+		code, out, diag := runForTest(strings.Fields("bind new.h --review --compare-header old.h"), root)
+		var r struct {
+			Changes           []bindingChange
+			AffectedFunctions []string
+		}
+		if diag != "" || json.Unmarshal([]byte(out), &r) != nil {
+			t.Fatal(code, out, diag)
+		}
+		if tc.fn == "" {
+			if code != 0 || len(r.Changes) != 0 || len(r.AffectedFunctions) != 0 {
+				t.Fatal(code, out)
+			}
+			continue
+		}
+		if code != 1 || len(r.Changes) != 1 || !slices.Equal(r.AffectedFunctions, []string{tc.fn}) {
+			t.Fatal(code, out)
+		}
+		c := r.Changes[0]
+		if c.Before == nil || c.After == nil || len(c.Before.Members) <= tc.index || len(c.After.Members) <= tc.index || c.Before.Members[tc.index].ConstantValue != tc.oldValue || c.After.Members[tc.index].ConstantValue != tc.newValue {
+			t.Fatal(out)
+		}
+	}
+}
+
+func TestBindTargetConstantChanges(t *testing.T) {
+	root := t.TempDir()
+	writeWorkspaceFile(t, root, "api.h", "enum Size { Width = sizeof(long) };")
+	code, out, diag := runForTest(strings.Fields("bind api.h --review --target x86_64-linux-gnu --compare-target x86_64-windows-msvc"), root)
+	var report struct{ SameDeclarationsAndLayouts *bool }
+	if code != 0 || diag != "" || json.Unmarshal([]byte(out), &report) != nil || report.SameDeclarationsAndLayouts == nil || *report.SameDeclarationsAndLayouts || !strings.Contains(out, `"constantValue":"8"`) || !strings.Contains(out, `"constantValue":"4"`) {
+		t.Fatal(code, out, diag)
+	}
+}

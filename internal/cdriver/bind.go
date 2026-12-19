@@ -13,6 +13,7 @@ import (
 )
 
 type cDecl struct {
+	Value                            json.RawMessage
 	ID                               string
 	OwnedTagDecl                     *struct{ ID string }
 	TagUsed                          string
