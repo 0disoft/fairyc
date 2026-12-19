@@ -98,3 +98,18 @@ func TestSemanticTokensLanguage22QualifiedCall(t *testing.T) {
 		t.Fatalf("missing calls %v in %v", expected, got.Data)
 	}
 }
+
+func TestCompletionLanguage22QualifiedCall(t *testing.T) {
+	s, d, _, out := qualifiedEditor(t)
+	for i, start := range []int{bytes.Index(d.Text, []byte("value")), bytes.LastIndex(d.Text, []byte("value"))} {
+		out.Reset()
+		send(t, s, i+2, "textDocument/completion", map[string]any{
+			"textDocument": documentID{URI: d.URI},
+			"position":     bytePosition(d.Text, start+1),
+		})
+		var items []Completion
+		if err := json.Unmarshal(editorResult(t, out), &items); err != nil || len(items) != 1 || items[0].Label != "value" || items[0].Kind != 3 {
+			t.Fatalf("completion at byte %d: %v, %+v", start+1, err, items)
+		}
+	}
+}

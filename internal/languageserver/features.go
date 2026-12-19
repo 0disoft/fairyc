@@ -47,9 +47,10 @@ func (s *server) completion(d *document, offset int) []Completion {
 		start--
 	}
 	prefix := string(d.Text[start:offset])
-	dot := start > 0 && d.Text[start-1] == '.'
+	separatorEnd := d.beforeCompletionTrivia(start)
+	dot := separatorEnd > 0 && d.Text[separatorEnd-1] == '.'
 	if dot && d.View == nil {
-		return s.memberCompletion(d, start-1, prefix)
+		return s.memberCompletion(d, separatorEnd-1, prefix)
 	}
 	symbols := completionCandidates{}
 	add := func(label string, kind int, detail string) {
@@ -85,12 +86,13 @@ func (s *server) completion(d *document, offset int) []Completion {
 		if local == nil && d.LastClean != nil {
 			local, localKey = d.LastClean.completionLocal(d.Path)
 		}
-		if dot || start >= 2 && string(d.Text[start-2:start]) == "::" {
+		if dot || separatorEnd >= 2 && string(d.Text[separatorEnd-2:separatorEnd]) == "::" {
 			// Qualified completion requires an exact source import alias.
-			aliasEnd := start - 2
+			aliasEnd := separatorEnd - 2
 			if dot {
 				aliasEnd++
 			}
+			aliasEnd = d.beforeCompletionTrivia(aliasEnd)
 			qualified := false
 			aliasStart := aliasEnd
 			for aliasStart > 0 && identifierByte(d.Text[aliasStart-1]) {
@@ -112,7 +114,7 @@ func (s *server) completion(d *document, offset int) []Completion {
 				}
 			}
 			if dot && !qualified {
-				return s.memberCompletion(d, start-1, prefix)
+				return s.memberCompletion(d, separatorEnd-1, prefix)
 			}
 		} else if local != nil {
 			if local.V2 {

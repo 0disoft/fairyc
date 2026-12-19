@@ -1,7 +1,6 @@
 package languageserver
 
 import (
-	"bytes"
 	"context"
 	"sort"
 	"strings"
@@ -14,7 +13,7 @@ func (s *server) memberCompletion(d *document, dot int, prefix string) []Complet
 	if view == nil || view.unsynchronized || view.budgetExceeded || dot == 0 || d.Text[dot-1] == '.' {
 		return []Completion{}
 	}
-	end := len(bytes.TrimRight(d.Text[:dot], " \t\r\n"))
+	end := d.beforeCompletionTrivia(dot)
 	if end == 0 {
 		return []Completion{}
 	}
