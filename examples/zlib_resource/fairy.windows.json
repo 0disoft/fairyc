@@ -1,0 +1,6 @@
+{
+  "schema": "fairyc.windows-build/v1",
+  "subsystem": "console",
+  "sources": ["native/zlib_adapter.c"],
+  "libraries": ["zlib.lib"]
+}

@@ -113,6 +113,8 @@ func (a *analyzer) resourceFlowDropFunction(module *moduleScope, function *ast.F
 		status := flow.analyze(module, "cleanup", name, function.Body.Span, function.Body)
 		if flow.borrowAfterRelease {
 			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "borrow after consuming cleanup field " + name})
+		} else if len(a.consumedFields) > 1 && status == "missing" {
+			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "missing cleanup of owned FFI field " + name + " on a reachable exit"})
 		} else if count == 1 && flow.repeatedCleanup {
 			a.addUnsupportedRecord(Unsupported{Span: span(module.file.Path, function.Body.Span), FFIName: name, Feature: "cleanup loop can consume " + name + " more than once"})
 		} else if count > 1 && (flow.duplicate || flow.unknown) {
@@ -609,7 +611,7 @@ func (a *analyzer) resourceRecord(module *moduleScope, expression *ast.Expressio
 		if field, found := info.fields[fieldExpression.Text]; found && a.isResource(field.typ) {
 			mode = resourceMove
 		}
-		if a.adopted[expression] {
+		if a.adopted[fieldExpression] {
 			mode = resourceConsumePointer
 		}
 		if !a.resourceExpression(module, fieldExpression.Children[0], environment, mode) {

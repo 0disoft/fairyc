@@ -39,6 +39,10 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		target = args[3]
 		args = args[:2]
 	}
+	suggest := len(args) == 2 && args[1] == "--suggest-contracts"
+	if suggest {
+		args = args[:1]
+	}
 	reviewOnly := len(args) == 2 && args[1] == "--review"
 	if reviewOnly {
 		args = args[:1]
@@ -56,6 +60,16 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 	header, err := filepath.Abs(filepath.Join(root, args[0]))
 	if err != nil {
 		return buildFailure(stderr, err)
+	}
+	if suggest {
+		report, err := cdriver.SuggestHandleContracts(ctx, header)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		if err := json.NewEncoder(out).Encode(report); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
 	}
 	if baseline != "" {
 		return runBindingDiff(ctx, baseline, header, contract, out, stderr)

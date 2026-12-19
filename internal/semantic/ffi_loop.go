@@ -3,7 +3,6 @@ package semantic
 import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/diagnostic"
-	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
 )
 
@@ -39,9 +38,8 @@ func (f *ffiFlow) loop(e *ast.Expression, s ffiState) ffiState {
 		if left.Kind == syntax.KindLiteral {
 			left, right = right, left
 		}
-		if call := directFFICall(left); call != nil && len(call.Children) == 2 && f.target(call.Children[1]) && right.Kind == syntax.KindLiteral && right.Text == "0" {
-			fn := f.a.resolved[call.Children[0]]
-			if fn != nil && len(fn.ownership.Slots) == 2 && fn.ownership.Slots[0] == hir.ConsumeSuccess {
+		if call := directFFICall(left); call != nil && right.Kind == syntax.KindLiteral && right.Text == "0" {
+			if fn := f.conditionalConsumer(call); fn != nil {
 				outer, breaks, proven := f.header, f.breaks, f.provenLoop
 				f.header, f.breaks, f.provenLoop = s, 0, true
 				base := f.routes()

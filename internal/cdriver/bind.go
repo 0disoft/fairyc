@@ -19,7 +19,10 @@ type cDecl struct {
 	Type                             struct{ QualType, DesugaredQualType string }
 	Loc                              struct{ IncludedFrom, ExpansionLoc *struct{} }
 	Range                            struct {
-		Begin, End struct{ ExpansionLoc *struct{} }
+		Begin, End struct {
+			Offset       int
+			ExpansionLoc *struct{}
+		}
 	}
 	Inner []cDecl
 }

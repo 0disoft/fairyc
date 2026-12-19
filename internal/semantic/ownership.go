@@ -225,17 +225,34 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 	}
 }
 
-func (a *analyzer) adoptsRaw(record *ast.Expression, raw *symbol) bool {
-	if record == nil || record.Kind != syntax.KindRecord || len(record.Children) != 2 {
-		return false
+// Identify the exact destination field. A sibling may own another handle
+// or simply borrow a pointer. Do not transfer the whole initializer.
+func (a *analyzer) adoptionField(record *ast.Expression, raw *symbol) *ast.Expression {
+	if record == nil || record.Kind != syntax.KindRecord || len(record.Children) < 2 {
+		return nil
 	}
-	field := record.Children[1]
-	if len(field.Children) != 1 || a.resolved[field.Children[0]] != raw {
-		return false
+	var field *ast.Expression
+	for _, f := range record.Children[1:] {
+		if len(f.Children) != 1 {
+			return nil
+		}
+		v := f.Children[0]
+		if v.Kind != syntax.KindPath && v.Kind != syntax.KindLiteral {
+			return nil
+		}
+		if a.resolved[v] == raw {
+			if field != nil {
+				return nil
+			}
+			field = f
+		}
+	}
+	if field == nil {
+		return nil
 	}
 	owner := a.resolved[record.Children[0]]
 	if owner == nil || owner.resource == nil || owner.resource.Cleanup == nil {
-		return false
+		return nil
 	}
 	var inv flowInventory
 	inv.collectBlock(owner.resource.Cleanup.Body)
@@ -250,9 +267,9 @@ func (a *analyzer) adoptsRaw(record *ast.Expression, raw *symbol) bool {
 		modes := fn.ownership.Slots
 		for i, arg := range expr.Children[1:] {
 			if i < len(modes) && modes[i].Consumes() && arg.Kind == syntax.KindFieldExpr && arg.Text == field.Text && len(arg.Children) == 1 && arg.Children[0].Text == owner.resource.Cleanup.ReceiverName {
-				return true
+				return field
 			}
 		}
 	}
-	return false
+	return nil
 }

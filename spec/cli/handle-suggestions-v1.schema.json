@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C handle suggestions v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "headerSha256", "target", "candidates"],
+  "properties": {
+    "schema": {"const": "fairyc.handle-suggestions/v1"},
+    "headerSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "target": {"type": "string", "minLength": 1},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contract", "requiresReview", "evidence"],
+        "properties": {
+          "requiresReview": {"const": true},
+          "evidence": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+          "contract": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "factory", "acquire", "release", "output", "consume", "effects"],
+            "properties": {
+              "type": {"type": "string"},
+              "factory": {"type": "string"},
+              "acquire": {"type": "string"},
+              "release": {"type": "string"},
+              "output": {"enum": ["owned", "descriptor", "out_owned", "out_owned_success"]},
+              "consume": {"enum": ["consume", "consume_success"]},
+              "effects": {"type": "null"},
+              "pointee": {"type": "string"},
+              "parent": {"type": "string"},
+              "parameters": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "type"],
+                  "properties": {
+                    "name": {"type": "string"},
+                    "type": {"enum": ["i32", "u32", "i64", "u64", "f32", "f64"]}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

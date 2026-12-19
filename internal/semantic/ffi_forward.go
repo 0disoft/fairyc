@@ -7,7 +7,7 @@ import (
 )
 
 // Summaries are exact substitutions, not a guess based on names. Only
-// private, single-call functions forwarding all slots unchanged qualify.
+// private, single-call functions forwarding every parameter exactly once qualify.
 func directFFICall(e *ast.Expression) *ast.Expression {
 	for e != nil {
 		switch e.Kind {
@@ -42,6 +42,7 @@ func directFFICall(e *ast.Expression) *ast.Expression {
 
 func (a *analyzer) inferFFIForwarders() {
 	type edge struct {
+		order  []int
 		caller *symbol
 		call   *ast.Expression
 	}
@@ -53,7 +54,22 @@ func (a *analyzer) inferFFIForwarders() {
 		}
 		body := fn.Body
 		e := body.Tail
-		if len(body.Statements) != 0 {
+		if len(body.Statements) > 0 && body.Statements[0].Binding != nil {
+			// Also admit a single immutable result returned without transformation.
+			b := body.Statements[0].Binding
+			if b.Mutable {
+				continue
+			}
+			if len(body.Statements) == 2 && body.Statements[1].Kind == syntax.KindReturn && e == nil {
+				e = body.Statements[1].Expression
+			} else if len(body.Statements) != 1 {
+				continue
+			}
+			if e == nil || e.Kind != syntax.KindPath || a.bindingSymbols[b] == nil || a.resolved[e] != a.bindingSymbols[b] {
+				continue
+			}
+			e = b.Expression
+		} else if len(body.Statements) != 0 {
 			if len(body.Statements) != 1 || e != nil {
 				continue
 			}
@@ -71,20 +87,29 @@ func (a *analyzer) inferFFIForwarders() {
 		if target == nil || target.typ != caller.typ || target.foreign == nil && target.function == nil {
 			continue
 		}
-		exact := true
-		for i, arg := range call.Children[1:] {
-			if arg.Kind != syntax.KindPath || a.resolved[arg] != a.parameter[&fn.Parameters[i]] {
-				exact = false
-				break
+		slots := make(map[*symbol]int, len(fn.Parameters))
+		for i := range fn.Parameters {
+			if sym := a.parameter[&fn.Parameters[i]]; sym != nil {
+				slots[sym] = i
 			}
 		}
-		if !exact {
+		order := make([]int, 0, len(fn.Parameters))
+		for _, arg := range call.Children[1:] {
+			sym := a.resolved[arg]
+			index, ok := slots[sym]
+			if arg.Kind != syntax.KindPath || !ok {
+				break
+			}
+			order = append(order, index)
+			delete(slots, sym)
+		}
+		if len(order) != len(fn.Parameters) {
 			continue
 		}
 		if target.foreign != nil && len(target.ownership.Slots) > 0 && len(reverse[target]) == 0 {
 			queue = append(queue, target)
 		}
-		reverse[target] = append(reverse[target], edge{caller, call})
+		reverse[target] = append(reverse[target], edge{order, caller, call})
 	}
 	for len(queue) > 0 {
 		target := queue[0]
@@ -93,7 +118,12 @@ func (a *analyzer) inferFFIForwarders() {
 			if len(target.ownership.Slots) != len(e.caller.function.Parameters)+1 {
 				continue
 			}
-			e.caller.ownership = target.ownership
+			modes := make([]hir.OwnershipMode, len(target.ownership.Slots))
+			for i, j := range e.order {
+				modes[j] = target.ownership.Slots[i]
+			}
+			modes[len(e.order)] = target.ownership.Slots[len(e.order)]
+			e.caller.ownership = hir.OwnershipContract{Slots: modes}
 			e.caller.ffiTarget = target.underlyingFFI()
 			e.caller.forwardedCall = e.call
 			queue = append(queue, e.caller)

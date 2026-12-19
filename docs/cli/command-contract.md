@@ -143,6 +143,40 @@ distinction between signature checks and ownership review.
 [ADR 0588](../adr/0588-ffi-ownership-paths.md) adds
 `--ownership-report [--strict]` after the header path on Linux AMD64 GCC or Windows AMD64 MSVC.
 
+## C resource contract suggestions in 2.93
+
+Run `fairyc bind native/sqlite_adapter.h --suggest-contracts` from
+[sqlite_resource](../../examples/sqlite_resource). The command reads a
+header up to 4 MiB and writes a [JSON report](../../spec/cli/handle-suggestions-v1.schema.json)
+to stdout. Each proposal includes the two signatures and matching evidence.
+Check the target and SHA-256 of the input header before review. Included
+files are outside this digest.
+
+The host ABI determines supported scalar parameters, pointer returns,
+integer descriptors and final double-pointer outputs. Matching uses prefix
+or suffix pairs such as open/close and prepare/finalize. An immediately
+preceding C comment can specify `@ffi_release(dispose)`, `@ffi_owned(Result)`,
+`@ffi_out_owned(output)`, `@ffi_out_owned_success(output)`, `@ffi_consume(handle)`
+or `@ffi_consume_success(handle)`. Success means zero status. Use
+`@ffi_parent(demo_open) @ffi_borrow(database)` for a borrowed first argument
+from an output handle. Ambiguous or unsupported declarations can be omitted.
+
+Review failure behavior, nullability, release order and effects against the
+C implementation. A name match alone cannot establish them. Copy only
+approved contract objects into the resources array of a separate
+`fairyc.handles/v3` plan, parents first. Replace each null effects field
+with the reviewed array (empty only if appropriate). Run
+`fairyc bind native/sqlite_adapter.h --contracts plan.json --output reviewed.fy`.
+The generator emits fairyc-language/22 source. It rejects the report itself
+and a plan with unresolved effects.
+
+The checker tracks separate transfers into named fields and conditional
+consumption of several fields under one status. Private single-call wrappers
+can permute parameters if each is forwarded exactly once and the result is
+returned unchanged, including via one immutable local. General wrappers
+require separate review. The checker relies on the declared behavior of C.
+See the [native library matrix](../../examples/libpng_resource/README.md).
+
 ## C bindings and header upgrades in 2.92
 
 Run these commands in a trusted workspace with Clang on PATH. Native checks

@@ -1,6 +1,8 @@
 # zlib stream ownership
 
-This Linux AMD64 example uses GCC and the Ubuntu package `zlib1g-dev`.
+On Linux AMD64 use GCC and the Ubuntu package `zlib1g-dev`.
+On Windows AMD64 the native manifest expects zlib.lib with zlib.h available
+to MSVC and any required DLLs on PATH.
 Run the following from this directory with the Go CLI on PATH.
 
 ```sh

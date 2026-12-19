@@ -1,0 +1,23 @@
+{
+  "schema": "fairyc.lock/v2",
+  "packageInstanceAlgorithm": "fairyc.package-instance/v1",
+  "sourceDigestAlgorithm": "fairyc.package-source/v1",
+  "language": "fairyc-language/21",
+  "root": "fypi1-sha256-43c33022ee6354ce7f13d741ccd6f871433676e33b82ce6d6478a7665e1d0f03",
+  "packages": [
+    {
+      "id": "fypi1-sha256-43c33022ee6354ce7f13d741ccd6f871433676e33b82ce6d6478a7665e1d0f03",
+      "role": "root",
+      "packageUid": "example.libpng-resource",
+      "sourceKind": "local",
+      "localPath": ".",
+      "sdkIdentity": "",
+      "runtimeAbi": "",
+      "sourceIdentity": "fysrc1-sha256-98db427e7992d61f6f29621d5b597dc75ef1632221831ce5d687b91c2cbee771",
+      "sourceDigest": "fysrc1-sha256-98db427e7992d61f6f29621d5b597dc75ef1632221831ce5d687b91c2cbee771",
+      "version": "1.0.0",
+      "features": []
+    }
+  ],
+  "dependencies": []
+}

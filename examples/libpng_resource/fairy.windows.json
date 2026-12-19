@@ -1,0 +1,6 @@
+{
+  "schema": "fairyc.windows-build/v1",
+  "subsystem": "console",
+  "sources": ["native/png_adapter.c"],
+  "libraries": ["libpng16.lib"]
+}

@@ -88,6 +88,13 @@ func (f *ffiFlow) consume(s ffiState, kind string, at diagnostic.Span) ffiState 
 	return finishedFFI
 }
 
+func (f *ffiFlow) adoptionField(e *ast.Expression) *ast.Expression {
+	if f.raw == nil {
+		return nil
+	}
+	return f.a.adoptionField(e, f.raw)
+}
+
 func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 	if b == nil {
 		return s
@@ -112,8 +119,8 @@ func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
 				continue
 			}
 			e := st.Binding.Expression
-			if f.raw != nil && f.a.adoptsRaw(e, f.raw) {
-				f.a.adopted[e] = true
+			if field := f.adoptionField(e); field != nil {
+				f.a.adopted[field] = true
 				s = f.consume(s, "adopt", e.Span)
 			} else {
 				s = f.expr(e, s)
@@ -378,17 +385,46 @@ func (f *ffiFlow) releaseFact(e *ast.Expression, facts map[*symbol]releaseFact) 
 	return releaseUnknown
 }
 
+// Project a joint status onto each participating field. Only side-effect
+// free arguments qualify, so skipping argument traversal cannot hide an exit.
+func (f *ffiFlow) conditionalConsumer(call *ast.Expression) *symbol {
+	if call == nil || len(call.Children) < 2 {
+		return nil
+	}
+	fn := f.a.resolved[call.Children[0]]
+	if fn == nil || len(fn.ownership.Slots) != len(call.Children) {
+		return nil
+	}
+	found := false
+	for i, arg := range call.Children[1:] {
+		if f.target(arg) {
+			if found || fn.ownership.Slots[i] != hir.ConsumeSuccess {
+				return nil
+			}
+			found = true
+			continue
+		}
+		if arg.Kind == syntax.KindFieldExpr && len(arg.Children) == 1 && f.a.resolved[arg.Children[0]] == f.receiver {
+			continue
+		}
+		if arg.Kind != syntax.KindPath && arg.Kind != syntax.KindLiteral {
+			return nil
+		}
+	}
+	if found {
+		return fn
+	}
+	return nil
+}
+
 func (f *ffiFlow) releaseBranches(binding *ast.Binding, rest []ast.Statement, tail *ast.Expression, s ffiState) (ffiState, int, bool) {
 	if f.receiver == nil || binding.Mutable {
 		return 0, 0, false
 	}
 	call := directFFICall(binding.Expression)
-	if call == nil || len(call.Children) != 2 || !f.target(call.Children[1]) {
-		return 0, 0, false
-	}
-	fn := f.a.resolved[call.Children[0]]
+	fn := f.conditionalConsumer(call)
 	status := f.a.bindingSymbols[binding]
-	if status == nil || fn == nil || len(fn.ownership.Slots) != 2 || fn.ownership.Slots[0] != hir.ConsumeSuccess {
+	if status == nil || fn == nil {
 		return 0, 0, false
 	}
 	facts := map[*symbol]releaseFact{status: releaseCode}

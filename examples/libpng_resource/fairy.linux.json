@@ -1,0 +1,5 @@
+{
+  "schema": "fairyc.linux-build/v1",
+  "sources": ["native/png_adapter.c"],
+  "libraries": ["png16"]
+}
