@@ -157,3 +157,27 @@ func TestPrepareNativeChangePreview(t *testing.T) {
 		t.Fatal("preview modified lock")
 	}
 }
+
+func TestPrepareReportFailureKeepsPublicationState(t *testing.T) {
+	root := t.TempDir()
+	writeVecI64ViewWorkspace(t, root, "module main; fn i32 main(){return 0;}")
+	for _, tc := range []struct{ args, state string }{
+		{"prepare --dry-run --json", "unchanged, dry run"},
+		{"prepare", "updated"},
+		{"prepare --json", "unchanged"},
+	} {
+		var diag strings.Builder
+		code := Run(strings.Fields(tc.args), root, failingWriter{}, &diag)
+		if code != ExitInternalFailure || !strings.Contains(diag.String(), "fairy.lock "+tc.state) || !strings.Contains(diag.String(), ": write failed") {
+			t.Fatalf("%s: %d %s", tc.args, code, diag.String())
+		}
+		path := filepath.Join(root, lockfile.FileName)
+		if strings.Contains(tc.args, "--dry-run") {
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("dry run left a lock: %v", err)
+			}
+		} else if doc, _, err := lockfile.Read(path); err != nil || len(doc.Native) == 0 {
+			t.Fatalf("missing native lock: %v", err)
+		}
+	}
+}

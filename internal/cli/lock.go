@@ -187,21 +187,29 @@ func prepareLock(ctx context.Context, root string, req lockRequest, out, stderr 
 }
 
 func (report preparationReport) write(req lockRequest, out, stderr io.Writer) int {
+	failed := func(err error) int {
+		state := report.Status
+		if report.DryRun {
+			state = "unchanged, dry run"
+		}
+		_, _ = fmt.Fprintf(stderr, "fairyc: write output failed (%s %s): %s\n", lockfile.FileName, state, safeDisplayText(err.Error()))
+		return ExitInternalFailure
+	}
 	if req.json {
 		if err := json.NewEncoder(out).Encode(report); err != nil {
-			return outputError(stderr)
+			return failed(err)
 		}
 	} else if req.prepare {
 		if _, err := fmt.Fprintf(out, "prepare: %s (source: %s)\n", report.Status, report.Source); err != nil {
-			return outputError(stderr)
+			return failed(err)
 		}
 		for _, entry := range report.Native {
 			if _, err := fmt.Fprintln(out, entry.Key, entry.Reason); err != nil {
-				return outputError(stderr)
+				return failed(err)
 			}
 		}
 	} else if _, err := fmt.Fprintln(out, "lock", report.Status); err != nil {
-		return outputError(stderr)
+		return failed(err)
 	}
 	return ExitSuccess
 }
