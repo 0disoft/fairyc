@@ -358,6 +358,40 @@ func TestUpdateObservedPreservesConcurrentNativeProfiles(t *testing.T) {
 	if changed, err := UpdateObserved(path, base, []byte{}); err != nil || !changed {
 		t.Fatal("failed to repair observed empty lock", err)
 	}
+
+	// Two writers observed the same existing release profile. A same-size
+	// replacement must invalidate the stale snapshot even for a no-op retry.
+	if err := WriteAtomic(path, other); err != nil {
+		t.Fatal(err)
+	}
+	doc.Native["x86_64-linux-gnu/release"] = strings.Repeat("b", 64)
+	winner, err := Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(winner) != len(other) || bytes.Equal(winner, other) {
+		t.Fatal("expected distinct equal-length native locks")
+	}
+	if changed, err := UpdateObserved(path, winner, other); err != nil || !changed {
+		t.Fatalf("publish new profile: changed=%t err=%v", changed, err)
+	}
+	for _, desired := range [][]byte{base, winner} {
+		if changed, err := UpdateObserved(path, desired, other); changed || err == nil || !strings.Contains(err.Error(), "changed during lock preparation") {
+			t.Fatalf("stale update: changed=%t err=%v", changed, err)
+		}
+		if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, winner) {
+			t.Fatalf("lost winning profile: %v", err)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := UpdateObserved(path, base, winner); changed || err == nil || !strings.Contains(err.Error(), "changed during lock preparation") {
+		t.Fatalf("concurrent deletion: changed=%t err=%v", changed, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected deleted lock to remain absent: %v", err)
+	}
 }
 
 func TestMSVCNativeProfiles(t *testing.T) {
