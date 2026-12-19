@@ -67,3 +67,34 @@ func TestBindRejectsReservedContractNames(t *testing.T) {
 		}
 	}
 }
+
+func TestBindTagAndFunctionShareName(t *testing.T) {
+	const tag = "struct Item { int id; };"
+	const fn = "int Item(int);"
+	root := t.TempDir()
+	writeWorkspaceFile(t, root, "fairy.toml", string(readSourceFixture(t, filepath.Join("..", "..", "examples", "native_backend"), "fairy.toml")))
+	for _, pair := range []string{tag + fn, fn + tag} {
+		writeWorkspaceFile(t, root, "api.h", "int first(void);"+pair+"int last(void);")
+		code, src, diag := runForTest([]string{"bind", "api.h"}, root)
+		if code != 0 || src != "extern C first() -> i32\nextern C last() -> i32\n" || diag != "manual FFI review required for Item (omitted)\n" {
+			t.Fatal(code, src, diag)
+		}
+		writeWorkspaceFile(t, root, "src/main.fy", src+"main() -> i32 { return 0 }\n")
+		if code, out, diag := runForTest([]string{"check"}, root); code != 0 {
+			t.Fatal(code, out, diag)
+		}
+	}
+	writeWorkspaceFile(t, root, "api.h", tag+fn)
+	if code, out, diag := runForTest([]string{"bind", "api.h", "--output", "collision.fy"}, root); code == 0 || out != "" || !strings.Contains(diag, "no supported C declarations") {
+		t.Fatal(code, out, diag)
+	}
+	if _, err := os.Stat(filepath.Join(root, "collision.fy")); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	// Forward tags, repeated prototypes and unsupported declarations must
+	// not suppress the one eligible declaration of each name.
+	writeWorkspaceFile(t, root, "api.h", "struct Item;"+fn+fn+"struct Box { int id; }; void Box(void *p);")
+	if code, out, diag := runForTest([]string{"bind", "api.h"}, root); code != 0 || strings.Count(out, "extern C Item(") != 1 || !strings.Contains(out, "struct Box {") || !strings.Contains(diag, "Box (omitted)") {
+		t.Fatal(code, out, diag)
+	}
+}

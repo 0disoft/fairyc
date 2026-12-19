@@ -133,8 +133,19 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 	if err != nil {
 		return "", nil, err
 	}
-	var out strings.Builder
-	var review []string
+	var order, review []string
+	declarations := map[string]string{}
+	// C tags and functions occupy separate namespaces. Only decide conflicts
+	// once both declarations have passed their individual eligibility checks.
+	add := func(name, src string) {
+		if _, ok := declarations[name]; ok {
+			review = append(review, name)
+			declarations[name] = ""
+			return
+		}
+		order = append(order, name)
+		declarations[name] = src
+	}
 	seen := map[string]bool{}
 	for _, d := range unit.Inner {
 		if d.IsImplicit || d.Loc.IncludedFrom != nil || !bindingName(d.Name) {
@@ -149,7 +160,7 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 				continue
 			}
 			records[d.Name] = true
-			out.WriteString(src + "\n")
+			add(d.Name, src)
 			continue
 		}
 		if d.Kind != "FunctionDecl" || seen[d.Name] {
@@ -170,10 +181,20 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 			continue
 		}
 		seen[d.Name] = true
-		fmt.Fprintf(&out, "extern C %s(%s)", d.Name, strings.Join(args, ", "))
+		src := fmt.Sprintf("extern C %s(%s)", d.Name, strings.Join(args, ", "))
 		if ret != "void" {
-			fmt.Fprintf(&out, " -> %s", types[ret])
+			src += " -> " + types[ret]
 		}
+		add(d.Name, src)
+	}
+	var out strings.Builder
+	for _, name := range order {
+		if declarations[name] == "" {
+			delete(seen, name)
+			delete(records, name)
+			continue
+		}
+		out.WriteString(declarations[name])
 		out.WriteByte('\n')
 	}
 	if out.Len() != 0 {
