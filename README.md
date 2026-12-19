@@ -165,4 +165,4 @@ Do not post credentials, confidential source, or vulnerability details in public
 
 ## License
 
-[Apache-2.0](LICENSE) for project-owned components. See [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for scope and third-party notices.
+[Apache-2.0 WITH LLVM-exception](LICENSING.md) ([LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION)) for project-owned components (editor packages under `editors/` use `Apache-2.0`). See [LICENSING.md](LICENSING.md), [NOTICE](NOTICE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for scope and third-party notices.

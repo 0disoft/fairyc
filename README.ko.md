@@ -159,4 +159,4 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 
 ## 라이선스
 
-프로젝트 소유 구성 요소에는 [Apache-2.0](LICENSE)이 적용됩니다. 적용 범위와 제3자 고지는 [LICENSING.md](LICENSING.md) 및 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.
+프로젝트 소유 구성 요소에는 [Apache-2.0 WITH LLVM-exception](LICENSING.md)([LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION))이 적용됩니다(`editors/` 아래 에디터 패키지는 `Apache-2.0`). 적용 범위와 제3자 고지는 [LICENSING.md](LICENSING.md), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Third-party licenses are not replaced by Fairy C's Apache-2.0 license.
+Third-party licenses are not replaced by Fairy C's `Apache-2.0 WITH LLVM-exception` license.
 
 ## SCIP index export
 

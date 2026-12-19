@@ -159,4 +159,4 @@ No publiques credenciales, código confidencial ni detalles de vulnerabilidades 
 
 ## Licencia
 
-[Apache-2.0](LICENSE) para los componentes propiedad del proyecto. Consulta [LICENSING.md](LICENSING.md) y [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para ver el alcance y los avisos de terceros.
+[Apache-2.0 WITH LLVM-exception](LICENSING.md) ([LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION)) para los componentes propiedad del proyecto (los paquetes de editor bajo `editors/` usan `Apache-2.0`). Consulta [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) y [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) para ver el alcance y los avisos de terceros.

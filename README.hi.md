@@ -159,4 +159,4 @@ Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Li
 
 ## लाइसेंस
 
-प्रोजेक्ट के स्वामित्व वाले घटकों के लिए [Apache-2.0](LICENSE)। दायरे और तृतीय-पक्ष सूचनाओं के लिए [LICENSING.md](LICENSING.md) और [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) देखें।
+प्रोजेक्ट के स्वामित्व वाले घटकों के लिए [Apache-2.0 WITH LLVM-exception](LICENSING.md) ([LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION)) (`editors/` के अंतर्गत एडिटर पैकेज `Apache-2.0` का उपयोग करते हैं)। दायरे और तृतीय-पक्ष सूचनाओं के लिए [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) और [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) देखें।

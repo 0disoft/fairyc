@@ -159,4 +159,4 @@ Ne publiez pas d'identifiants, de code confidentiel ni de détails de vulnérabi
 
 ## Licence
 
-[Apache-2.0](LICENSE) pour les composants appartenant au projet. Voir [LICENSING.md](LICENSING.md) et [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) pour le périmètre et les notices tierces.
+[Apache-2.0 WITH LLVM-exception](LICENSING.md) ([LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION)) pour les composants appartenant au projet (les paquets d'éditeur sous `editors/` utilisent `Apache-2.0`). Voir [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) et [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) pour le périmètre et les notices tierces.

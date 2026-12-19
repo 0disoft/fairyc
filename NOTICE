@@ -1,0 +1,12 @@
+Fairy C
+Copyright 2026 0disoft
+
+This product includes software developed by 0disoft
+(https://github.com/0disoft/fairyc).
+
+Project-owned portions of Fairy C are licensed under the Apache License,
+Version 2.0 with the LLVM Exceptions (SPDX: Apache-2.0 WITH LLVM-exception).
+See LICENSE, LICENSE-LLVM-EXCEPTION, and LICENSING.md for details.
+
+For third-party components and licenses included in compiler distributions,
+see THIRD_PARTY_NOTICES.md and GO-LICENSE.txt.

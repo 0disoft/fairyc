@@ -159,4 +159,4 @@ fairyc run
 
 ## 许可证
 
-项目自有组件采用 [Apache-2.0](LICENSE) 许可。适用范围与第三方声明请参阅 [LICENSING.md](LICENSING.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+项目自有组件采用 [Apache-2.0 WITH LLVM-exception](LICENSING.md)（[LICENSE](LICENSE) · [LICENSE-LLVM-EXCEPTION](LICENSE-LLVM-EXCEPTION)）许可（`editors/` 下的编辑器包使用 `Apache-2.0`）。适用范围与第三方声明请参阅 [LICENSING.md](LICENSING.md)、[NOTICE](NOTICE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
