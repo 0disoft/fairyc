@@ -44,6 +44,9 @@ func TestWindowsSourceLockCannotAuthorizeNativeBuild(t *testing.T) {
 				t.Fatal(code)
 			}
 			err := bindNativeLock(root, &opt, policy, digest)
+			if err != nil && (!strings.Contains(err.Error(), "fairyc check --locked") || strings.Contains(err.Error(), "fairyc lock --native")) {
+				t.Fatalf("invalid Windows recovery: %v", err)
+			}
 			if err == nil || !strings.Contains(err.Error(), "missing supported native lock for "+nativeKey(opt, policy)) || opt.control.Lock != nil {
 				t.Fatal(err)
 			}

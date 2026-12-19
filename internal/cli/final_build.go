@@ -8,7 +8,6 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
-	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -26,7 +25,7 @@ type stableBuildState struct {
 
 func imageBypass(root string, opt workspaceTargetOptions, policy workspaceCompilePolicy) string {
 	switch {
-	case opt.targetID != target.X8664LinuxGNU:
+	case !cdriver.StableBuildPolicy(opt.targetID, opt.compilerName).FinalImageCache:
 		return "unsupported_target"
 	case opt.profile != cdriver.LowProfile && !(opt.profile == cdriver.OptimizedProfile && opt.locked && opt.control.Lock != nil):
 		return "release_profile"

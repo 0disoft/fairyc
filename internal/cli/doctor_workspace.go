@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
@@ -140,7 +141,12 @@ func inspectWorkspace(ctx context.Context, root string, deep bool) (workspaceHea
 		if status == "stale" {
 			issue(matchErr.Error())
 		}
-		if deep && err == nil && status != "invalid" && r.Compiler != "" {
+		probeReady := deep && err == nil && status != "invalid" && r.Compiler != ""
+		if support := cdriver.StableBuildPolicy(r.Target, r.Compiler); probeReady && !support.NativeLock {
+			r.Native.Status = "failed"
+			issue("native lock requires Linux AMD64 GCC; verify sources with " + support.Suggestion)
+			code = ExitBuildFailure
+		} else if probeReady {
 			if status == "matched" {
 				source.Native = doc.Native
 			}

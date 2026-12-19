@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"encoding/json"
+	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/target"
 	"strings"
 	"testing"
 )
@@ -32,5 +35,17 @@ func TestBuildPlanCrossOptions(t *testing.T) {
 		if s := llvmCLI(t, root, cmd); !strings.Contains(s, tc.want) {
 			t.Fatal(cmd, s)
 		}
+	}
+}
+
+func TestBuildPlanStableHostPolicy(t *testing.T) {
+	root, _ := llvmProject(t)
+	out := llvmCLI(t, root, "build --plan --backend native --target riscv64-linux-gnu --json")
+	var plan struct {
+		Target           string
+		StableHostPolicy cdriver.BuildPolicy
+	}
+	if err := json.Unmarshal([]byte(out), &plan); err != nil || plan.Target != "riscv64-linux-gnu" || plan.StableHostPolicy != cdriver.StableBuildPolicy(target.X8664LinuxGNU, "gcc") {
+		t.Fatalf("%v: %s", err, out)
 	}
 }

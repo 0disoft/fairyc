@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/cstdlibcontract"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -126,10 +127,22 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	}
 	cacheSupported := id != target.RISCV64NoneELF && !(selected == "c" && id == target.RISCV64LinuxGNU)
 	report := map[string]any{"schema": "fairyc.build-plan/v1", "target": id, "requested": requested, "backend": selected, "reason": reason, "projection": p.Projection, "nativeFunctions": count, "runtime": components, "cacheRequested": opts["--cache"] != "", "cacheSupported": cacheSupported}
+	// The preview target can differ from the stable build host. Do not
+	// discover or run a compiler during planning.
+	host, hostErr := cdriver.HostNativeTarget()
+	var hint string
+	if hostErr == nil {
+		support := cdriver.StableBuildPolicy(host, "")
+		report["stableHostPolicy"] = support
+		hint = fmt.Sprintf(" stableHost=%s compiler=%s sourceLock=%t nativeLock=%t finalImageCache=%t reviewEvidence=%t", host, support.Compiler, support.SourceLock, support.NativeLock, support.FinalImageCache, support.ReviewEvidence)
+		if support.Reason != "" {
+			hint += fmt.Sprintf(" policyReason=%s suggestion=%q", support.Reason, support.Suggestion)
+		}
+	}
 	if opts["--json"] != "" {
 		err = json.NewEncoder(out).Encode(report)
 	} else {
-		_, err = fmt.Fprintf(out, "backend=%s target=%s projection=%s nativeFunctions=%d runtime=%v cacheSupported=%t reason=%s\n", selected, id, p.Projection, count, components, cacheSupported, reason)
+		_, err = fmt.Fprintf(out, "backend=%s target=%s projection=%s nativeFunctions=%d runtime=%v cacheSupported=%t reason=%s%s\n", selected, id, p.Projection, count, components, cacheSupported, reason, hint)
 	}
 	if err != nil {
 		return outputError(stderr)

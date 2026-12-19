@@ -16,7 +16,6 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
-	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -41,8 +40,21 @@ func bindNativeLock(root string, opt *workspaceTargetOptions, policy workspaceCo
 	}
 	key := nativeKey(*opt, policy)
 	expected := doc.Native[key]
-	if expected == "" || opt.targetID != target.X8664LinuxGNU {
-		return fmt.Errorf("missing supported native lock for %s, use fairyc lock --native with matching profile", key)
+	support := cdriver.StableBuildPolicy(opt.targetID, opt.compilerName)
+	if !support.NativeLock {
+		return fmt.Errorf("missing supported native lock for %s: native lock requires Linux AMD64 GCC; verify sources with %s", key, support.Suggestion)
+	}
+	if expected == "" {
+		command := "fairyc lock --native"
+		if policy.debugSources != nil {
+			command += " --debug"
+		} else if opt.profile == cdriver.OptimizedProfile {
+			command += " --release"
+		}
+		if opt.verifyNative {
+			command += " --verify-native"
+		}
+		return fmt.Errorf("missing supported native lock for %s, use %s", key, command)
 	}
 	opt.control.Lock = &cdriver.NativeLock{Expected: expected}
 	return nil
@@ -198,8 +210,8 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	if opt.targetID != target.X8664LinuxGNU {
-		return buildFailure(stderr, fmt.Errorf("native lock requires Linux AMD64 GCC"))
+	if support := cdriver.StableBuildPolicy(opt.targetID, opt.compilerName); !support.NativeLock {
+		return buildFailure(stderr, fmt.Errorf("native lock requires Linux AMD64 GCC; verify sources with %s", support.Suggestion))
 	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true}
 	if req.debug {

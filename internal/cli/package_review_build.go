@@ -13,7 +13,6 @@ import (
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/packagesource"
-	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -158,7 +157,7 @@ func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspace
 	if err != nil {
 		return result, buildFailure(stderr, err)
 	}
-	if options.targetID != target.X8664LinuxGNU {
+	if !cdriver.StableBuildPolicy(options.targetID, options.compilerName).ReviewEvidence {
 		return result, buildFailure(stderr, fmt.Errorf("reviewed native evidence requires Linux AMD64 GCC"))
 	}
 	doc, err := lockfile.FromWorkspace(candidate)

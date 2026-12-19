@@ -22,8 +22,8 @@ type NativeLock struct {
 }
 
 func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flags, libraries []string, units int) error {
-	if tc.Name != "gcc" {
-		return fmt.Errorf("native lock requires GCC")
+	if tc.Name == "" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
+		return fmt.Errorf("native lock requires GCC on Linux AMD64; verify sources with fairyc check --locked")
 	}
 	h := sha256.New()
 	fmt.Fprintf(h, "native-v1 %q %q %q %q %q\n", tc, l.Inputs, strings.ReplaceAll(fmt.Sprint(flags), dir, "$build"), libraries, tc.Libc)
@@ -183,8 +183,8 @@ func (t *lockTools) unchanged() bool {
 }
 
 func (l *NativeLock) prepareTools(ctx context.Context, tc Toolchain) error {
-	if tc.Name != "gcc" {
-		return fmt.Errorf("native lock requires GCC")
+	if tc.Name == "" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
+		return fmt.Errorf("native lock requires GCC on Linux AMD64; verify sources with fairyc check --locked")
 	}
 	if l.observed == nil {
 		l.observed = new(sync.Map)
