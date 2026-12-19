@@ -228,3 +228,33 @@ func TestApplyBatchJournalWriteFailureCanRetry(t *testing.T) {
 	}
 	assertBatchState(t, plan, first, true)
 }
+
+func TestApplyBatchCleanupFailureDoesNotAllowReplay(t *testing.T) {
+	plan, first := twoFileBatch(t)
+	const blocker = editLock + "/hold"
+	err := plan.ApplyWithOptions(ApplyOptions{
+		Rename: func(root *os.Root, from, to string) error {
+			if err := root.WriteFile(blocker, []byte("hold"), 0600); err != nil {
+				return err
+			}
+			return root.Rename(from, to)
+		},
+	})
+	var pathErr *os.PathError
+	if !errors.As(err, &pathErr) || !strings.Contains(err.Error(), "edit batch published before cleanup failed") {
+		t.Fatalf("expected post-publication cleanup error, got %v", err)
+	}
+	assertEditFile(t, first.root, blocker, []byte("hold"))
+	// Remove the obstruction and lock so neither can mask a replayable plan.
+	if err := os.Remove(filepath.Join(first.root, blocker)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(first.root, editLock)); err != nil {
+		t.Fatalf("unexpected recovery files after publication: %v", err)
+	}
+	assertBatchState(t, plan, first, true)
+	if err := plan.ApplyWithOptions(); err == nil || !strings.Contains(err.Error(), "already applied edit batch") {
+		t.Fatalf("expected consumed batch to reject replay, got %v", err)
+	}
+	assertBatchState(t, plan, first, true)
+}
