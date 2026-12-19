@@ -1,9 +1,9 @@
 ---
 title: Primer programa
-description: Crea tu primer paquete de Fairy C, recorre el código generado y ejecuta comprobaciones, pruebas y compilaciones nativas.
+description: Crea tu primer paquete de Fairy C (lenguaje 22), lee el código generado y ejecuta comprobaciones, bloqueos, pruebas y compilaciones nativas.
 ---
 
-Vamos a crear un paquete inicial de Fairy C, leer línea por línea los archivos generados y ejecutarlo.
+Vamos a crear un paquete inicial de Fairy C, leer los archivos generados y ejecutarlo. Las plantillas de consola predeterminadas usan **`fairyc-language/22` (SDK `2.2.0`)**.
 
 ## 1. Crear un paquete nuevo
 
@@ -25,31 +25,30 @@ schema = "fairyc.manifest/v1"
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"
 ```
 
-Y mira `src/main.fy`:
+Y mira `src/main.fy`. El lenguaje 22 omite declaraciones `module` y puntos y coma al final de línea:
 
-```c
-module main;
-
-pub fn i32 answer() {
-    return 77;
+```fairyc
+export answer() -> i32 {
+    return 77
 }
 
-fn i32 main() {
-    return answer() - 77;
+main() -> i32 {
+    return answer() - 77
 }
 ```
 
 Un breve repaso:
 
-- `module main;` declara el nombre de módulo de este archivo. El archivo de entrada `src/main.fy` debe ser `module main;`.
-- `pub fn i32 answer()` coloca el tipo de retorno (`i32`) antes del nombre de la función, y `pub` permite que otros módulos (como `tests/main.fy`) la llamen.
-- `fn i32 main()` es el punto de entrada. El `i32` que devuelva se convierte en el código de salida del proceso (`77 - 77` devuelve `0`).
+- `export answer() -> i32` coloca el tipo de retorno tras `->`, y `export` permite que otros módulos (como `tests/main.fy`) la llamen.
+- `main() -> i32` es el punto de entrada. El `i32` que devuelva se convierte en el código de salida del proceso (`77 - 77` devuelve `0`).
 
-## 2. Comprobar sintaxis, tipos y préstamos
+> Los proyectos heredados en lenguaje 21 (`--template v1`) siguen usando `module main;`, `pub fn i32 answer()` y puntos y coma. Los nuevos paquetes de consola usan lenguaje 22 (`v2`) por defecto.
+
+## 2. Comprobar sintaxis, tipos y bloquear explícitamente
 
 ```powershell
 fairyc check
@@ -58,27 +57,26 @@ fairyc check
 Salida esperada:
 
 ```text
-check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock updated
+check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock unlocked
 ```
 
-El primer `check` crea `fairy.lock`. Después puedes pasar `--locked` para que las siguientes ejecuciones verifiquen que el manifiesto no haya cambiado inesperadamente:
+`fairyc check` no crea ni actualiza `fairy.lock`. Genera o actualiza `fairy.lock` de forma explícita con `fairyc lock`, y después pasa `--locked` para comprobar que el manifiesto y las fuentes no han cambiado:
 
 ```powershell
+fairyc lock
 fairyc check --locked
 ```
 
 ## 3. Ejecutar la prueba inicial
 
-`tests/main.fy` ya incluye una prueba de ejemplo. Para añadir más pruebas después, marca funciones `fn void` con `@test`:
+`tests/main.fy` ya incluye una prueba de ejemplo. Para añadir más pruebas después, marca funciones con `@test`:
 
-```c
-module tests::main;
-
-import main as app;
+```fairyc
+use main as app
 
 @test
-fn void answer_is_77() {
-    assert(app::answer() == 77);
+answer_is_77() {
+    assert(app.answer() == 77)
 }
 ```
 
@@ -97,7 +95,13 @@ test result: ok. 1 passed; 0 failed; lock verified
 
 Pasa `--native` (`fairyc test --native --locked`) si quieres compilar las pruebas en binarios nativos en lugar de ejecutarlas en el intérprete.
 
-## 4. Ejecutar y compilar de forma nativa
+## 4. Preparar, ejecutar y compilar de forma nativa
+
+En Linux AMD64 GCC y Windows AMD64 MSVC (Visual Studio 2022 17.11 o posterior), prepara los bloqueos nativos antes de usar `--locked` con `run` o `build`:
+
+```powershell
+fairyc prepare --all
+```
 
 Compila y ejecuta un binario nativo temporal:
 
@@ -115,5 +119,5 @@ fairyc build --release --locked
 
 - **Olvidar `--uid` en `fairyc new`**: `--uid` es obligatorio y necesita al menos dos segmentos en minúsculas kebab-case separados por un punto (como `example.hello-fairy`).
 - **Letras mayúsculas en `name` o `uid`**: La validación del manifiesto solo permite minúsculas en kebab-case.
-- **Ejecutar `--locked` justo después de editar `fairy.toml`**: Ejecuta `fairyc check` una vez sin `--locked` para actualizar `fairy.lock`.
-- **Código de salida `6` en `build` o `run`**: No se encontró el compilador de C del sistema (MSVC + Windows SDK en Windows, o `gcc`/`clang` en Linux) o falló el enlazado.
+- **Ejecutar `--locked` antes de bloquear o justo después de editar `fairy.toml`**: `fairyc check` no actualiza `fairy.lock`; ejecuta primero `fairyc lock` (y `fairyc prepare --all` antes de `build`/`run` nativos con `--locked`).
+- **Código de salida `6` en `build` o `run`**: No se encontró el compilador de C del sistema (MSVC + Windows SDK en Windows, o `gcc`/`clang` en Linux) o falló el enlazado. Ejecuta `fairyc doctor` para comprobar la detección de la cadena de herramientas.

@@ -1,43 +1,41 @@
 ---
 title: Modules, Packages, and std
-description: Learn Fairy C module and import syntax, pub visibility, fairy.toml workspaces, and the current std standard modules.
+description: Learn path-based modules, use imports, export visibility, fairy.toml workspaces, and the SDK 2.2.0 std modules in Fairy C language 22.
 ---
 
 Once you split code across multiple files or bring in libraries, you will use Fairy C's module and package system. There are no header files (`#include`) or C preprocessor macros.
 
-## 1. File Paths Match `module` Names
+## 1. File Paths Match Module Names
 
-Every `.fy` file begins with one `module` declaration matching its path under the source root (`src/app/math.fy` -> `module app::math;`):
+Language 22 omits explicit `module` declarations. The file path under `source = "src"` defines its module name (`src/app/math.fy` -> `app.math`):
 
-```c
-module app::math;
-
-pub fn i32 add(i32 a, i32 b) {
-    return a + b;
+```fairyc
+export add(a: i32, b: i32) -> i32 {
+    return a + b
 }
 ```
 
-Only items marked `pub` are visible to other modules.
+Only items marked `export` are visible to other modules.
 
-## 2. Explicit Aliased Imports (`import ... as ...`)
+## 2. `use` Imports
 
-Every import requires an alias (`as name`), keeping all external names clearly qualified:
+Imports appear at the top of the file. When `as alias` is omitted, the final segment becomes the default alias (`use std.io` -> `io`). The aliases `mem`, `mmio`, `cpu`, `simd`, and `atomic` are reserved.
 
-```c
-module main;
-
-import app::math as math;
-import std::io as io;
+```fairyc
+use app.math as math
+use std.io
 
 @effects(console)
-fn i32 main() {
-    let i32 v = math::add(70, 7);
-    discard io::write_i32(v);
-    return 0;
+main() -> i32 {
+    v := math.add(70, 7)
+    _ := io.write_i32(v) catch err {
+        return 1
+    }
+    return 0
 }
 ```
 
-Wildcard imports (`*`) and circular module dependencies are disallowed.
+Wildcard imports and circular module dependencies are disallowed.
 
 ## 3. `fairy.toml`, Workspaces, and `fairy.lock`
 
@@ -50,7 +48,7 @@ schema = "fairyc.manifest/v1"
 uid = "example.my-app"
 name = "my-app"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"
 
 [workspace]
@@ -63,23 +61,25 @@ features = []
 ```
 
 - A root `[workspace]` section lets you manage multiple packages together (`examples/workspace_quickstart` shows this layout).
-- Running `fairyc check` or `fairyc test` records the resolved package graph in `fairy.lock`. Pass `--locked` when you want builds to fail if dependencies drift.
+- `fairyc check` never modifies `fairy.lock`. Run **`fairyc lock`** explicitly to create or update the lockfile, then pass `--locked` to enforce it.
+- On Linux AMD64 GCC and Windows AMD64 MSVC, run `fairyc prepare --all` before locked native `build` or `run`.
 - Windows targets using extra linker settings pair with `fairy.windows.json`.
 
-## 4. Available `std` Modules
+## 4. Bundled `std.*` Modules (SDK `2.2.0`)
 
-When a package links the `std` SDK root (as seen in repository examples), the following modules are available:
+Language 22 (`SDK 2.2.0`) ships name-first standard modules:
 
 | Module | Purpose | Example Functions / Types |
 | --- | --- | --- |
-| `std::io` | Console I/O (`@effects(console)`) | `write`, `write_i32`, `write_i64`, `write_bytes`, `write_stderr` |
-| `std::vec` | Growable `Vec<T>` container | `empty<T>`, `push<T>`, `pop<T>`, `at<T>`, `truncate<T>`, `clear<T>` |
-| `std::text` | UTF-8 strings & `CString` helpers | `validate_utf8`, `copy`, `append`, `as_bytes`, `cstring_from_text` |
-| `std::bytes` | Byte slice and buffer helpers | Byte comparison and manipulation helpers |
-| `std::fs` | Filesystem operations (`@effects(filesystem)`) | `open_read`, `create_truncate`, `read`, `write_all`, `seek_start`, `close` |
-| `std::num` | Checked parsing & narrowing casts | `parse_i64_decimal`, `usize_from_i64`, `u8_from_i64` |
-| `std::process` | Process arguments & exit handling | `process::arg(...)` |
-| `std::alloc` | Explicit allocator interface | Explicit buffer/resource allocation primitives |
+| `std.io` | Console I/O (`@effects(console)`) | `write`, `write_i32`, `write_i64`, `write_u32`, `write_bytes`, `write_stderr` |
+| `std.text` | UTF-8 strings & `CString` helpers | `validate_utf8`, `copy`, `append`, `as_bytes`, `from_buffer`, `into_buffer` |
+| `std.bytes` | Byte `Buffer` and slice helpers | `empty`, `with_capacity`, `copy`, `len`, `equal`, `compare`, `decode_lower_hex` |
+| `std.fs` | Filesystem operations (`@effects(filesystem)`) | `open_read_utf8`, `create_truncate_utf8`, `File`, `FileError` |
+| `std.num` | Checked parsing & narrowing casts | `parse_i64_decimal`, `format_i64_decimal`, `u8_from_i64`, `usize_from_i64`, `i64_from_usize` |
+| `std.process` | Process arguments | `arg_count`, `arg` |
+| `std.alloc` | Explicit arena allocator interface | `Arena`, `create`, `error_status` |
+
+Optional import-selected modules (`vec`, `json`, `alloc`) and aligned memory (`std.memory`) are also supported.
 
 ---
 

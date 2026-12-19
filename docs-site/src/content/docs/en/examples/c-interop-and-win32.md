@@ -1,55 +1,59 @@
 ---
 title: C Interop and Win32 Apps
-description: Call C functions with @repr(C) and unsafe extern C fn, and explore real Win32 examples (win32_minimal and win32_hash).
+description: Call C functions with @repr(C) and extern C ownership contracts, use C binding verifiers, and explore real Win32 examples (win32_minimal and win32_hash).
 ---
 
-When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives.
+When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives (shown in language 22 syntax below).
 
 ## 1. Three C-Interop Building Blocks
 
 ### `@repr(C)` for Struct Layouts
-Normally the compiler is free to reorder fields in a struct. Add `@repr(C)` when sharing a struct across a C boundary so layout and alignment match C (`examples/win32_hash/src/writer.fy`):
+Normally the compiler is free to reorder fields in a struct. Add `@repr(C)` when sharing a struct across a C boundary so layout and alignment match C:
 
-```c
+```fairyc
 @repr(C)
-pub struct Observation {
-    u32 phase;
-    u32 error;
-    u32 exists;
+export struct Observation {
+    phase: u32
+    error: u32
+    exists: u32
 }
 ```
 
-### `unsafe extern C fn` and `unsafe { ... }`
-Declare foreign C functions with `unsafe extern C fn` and invoke them inside `unsafe { ... }`. Putting the `unsafe` call inside a `resource`'s `cleanup` block keeps the rest of your Fairy C code clean and safe:
+### `extern C` Ownership Contracts and `unsafe { ... }`
+Declare foreign C functions with `extern C`, annotating each raw pointer parameter with `borrow`, `consume`, `retain`, or `out owned` (or `@ffi_unchecked`). Putting the `unsafe` call inside a `resource`'s `drop` block keeps the rest of your Fairy C code safe:
 
-```c
+```fairyc
 @effects(filesystem)
-unsafe extern C fn void hash_writer_drop(ptr mut void context);
+extern C hash_writer_drop(context: consume *void)
 
 @effects(filesystem)
-pub resource Writer {
-    ptr mut void handle;
-    cleanup { unsafe { hash_writer_drop(this.handle); } }
+export resource Writer {
+    handle: *void
+    drop {
+        unsafe { hash_writer_drop(self.handle) }
+    }
 }
 ```
 
 When the exported C symbol name differs from the Fairy C declaration name, attach `@link_name("c_symbol")`:
 
-```c
+```fairyc
 @link_name("strlen")
-unsafe extern C fn usize c_strlen(ptr u8 text);
+extern C c_strlen(text: borrow *const u8) -> usize
 ```
 
-### Passing Callbacks to C (`examples/c_interop_callback`)
-Synchronous Fairy callbacks can be passed across raw pointer signatures (`unsafe extern C fn` cannot take safe `ref T` directly—`E5102`):
+### Header Checks and Multi-Resource Ownership Examples
+The repository includes three C resource cleanup walkthroughs:
+- `examples/sqlite_resource` (including a language 22 version under `examples/sqlite_resource/language22`)
+- `examples/zlib_resource`
+- `examples/libpng_resource` (added in `v2.93.0` to verify multi-resource ownership)
 
-```c
-unsafe extern C fn i32 legacy_filter(
-    unsafe extern C fn i32(i32, ptr mut void) predicate, ptr mut void data);
+You can inspect headers and verify binding contracts with:
 
-unsafe fn i32 keep_large(i32 value, ptr mut void data) {
-    return if (value >= 10) { 1 } else { 0 };
-}
+```sh
+fairyc bind native/png_adapter.h --suggest-contracts
+fairyc ffi-check image --header native/png_adapter.h --ownership-report --strict
+fairyc bind native/png_adapter.h --review --compare-header baseline.h
 ```
 
 ## 2. Win32 Bridge Setup (`fairy.windows.json`)
@@ -83,7 +87,7 @@ In the `windows-gui-slim-20261111` distribution-wrapper measurement (stripping o
 
 ## 4. Example 2: `examples/win32_hash` (Fairy Hash)
 
-A combined desktop and `--hash <file> [report]` CLI SHA-256 integrity utility combining `std::fs`, `std::bytes`, `std::process`, `std::io`, and `@effects(console, filesystem, clock)` with a thin C bridge (`native/window.c`, `native/reader.c`, `native/writer.c`).
+A combined desktop and `--hash <file> [report]` CLI SHA-256 integrity utility combining `std.fs`, `std.bytes`, `std.process`, `std.io`, and `@effects(console, filesystem, clock)` with a thin C bridge (`native/window.c`, `native/reader.c`, `native/writer.c`).
 
 ```powershell
 cd examples/win32_hash
@@ -97,7 +101,7 @@ In the `2026-11-13` Windows x64 locked release build (`fairyc-go.exe build --loc
 
 ## 5. End-to-End Win32 App Workflow (`new --template win32` to `package`)
 
-With a current Stage 0 source build (`main`), you can scaffold a Win32 desktop project, customize its icon and version metadata, build a release executable, and package an unsigned portable ZIP. (Building and packaging desktop resources require Windows x64, MSVC + Windows SDK.)
+You can scaffold a Win32 desktop project, customize its icon and version metadata, build a release executable, and package an unsigned portable ZIP. (The current Win32 starter generates a `fairyc-language/21` project, and building/packaging desktop resources require Windows x64, MSVC + Windows SDK.)
 
 1. **Create the Win32 project**: Generates `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc`, and starter source/tests.
 
@@ -121,11 +125,13 @@ With a current Stage 0 source build (`main`), you can scaffold a Win32 desktop p
    icon = "native/app.ico"
    ```
 
-3. **Check, test, and build the release binary**:
+3. **Lock, check, test, and build the release binary**:
 
    ```powershell
-   fairyc check
+   fairyc lock
+   fairyc check --locked
    fairyc test --locked --file tests/domain.fy
+   fairyc prepare --all
    fairyc build --locked --release
    ```
 

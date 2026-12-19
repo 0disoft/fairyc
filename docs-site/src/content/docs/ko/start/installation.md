@@ -1,38 +1,50 @@
 ---
 title: 설치와 환경 준비
-description: 소스에서 fairyc를 빌드하고 C 툴체인을 연결하는 방법을 설명합니다.
+description: v2.95.0 릴리스 아카이브를 설치하거나 소스에서 fairyc를 빌드하고 C 툴체인 연결을 확인하는 방법을 설명합니다.
 ---
 
-별도 설치 마법사(`.msi` 등)나 Linux용 프리빌드 아카이브는 아직 제공되지 않습니다. 대신 **GitHub Releases의 Windows x64 프리뷰 ZIP**을 받아 바로 체험하거나, **저장소 소스에서 최신 `main` 버전을 직접 빌드**해 사용할 수 있습니다.
+GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사전 빌드 아카이브를 받아 바로 사용할 수 있습니다. 최신 `main` 브랜치를 직접 빌드해 쓸 수도 있습니다.
 
 | 설치 방식 | 대응 버전 / 기준 | 포함 범위 및 권장 용도 |
 | --- | --- | --- |
-| **방법 A: 프리뷰 ZIP** | `v0.1.0-preview.1` (`2026-10-25`, 커밋 `682d6591`) | Go/Bun 없이 Windows x64 콘솔·언어 코어를 빠르게 시험할 때 |
-| **방법 B: 소스 빌드** | `main` 개발 빌드 (`sdk: 0.0.0-stage0.87`, 커밋 `e1d48cb7`) | `new --template win32`, `package` 등 최신 Win32/데스크톱·Linux 기능을 쓸 때 |
-
-> 참고: 프리뷰 ZIP(`v0.1.0-preview.1`)은 초기 스냅샷이므로, `--template win32`나 `fairyc package` 같은 최근 기능은 <strong>방법 B(소스 빌드)</strong>를 사용해 주세요.
+| **방법 A: 릴리스 아카이브** | `v2.95.0` (`2026-12-19`, 커밋 `abaea5ae`) | Go/Bun 없이 Linux GNU AMD64 또는 Windows AMD64에서 `fairyc`와 `fairyc-lsp`를 바로 쓸 때 |
+| **방법 B: 소스 빌드** | `main` 개발 빌드 (`2.95.0-dev`) | `v2.95.0` 이후 변경 사항을 시험하거나 컴파일러 개발에 참여할 때 |
 
 ## 운영체제 C 컴파일러 준비 (공통)
 
 문법·빌림 검사(`fairyc check`)와 인터프리터 테스트(`fairyc test`)는 C 컴파일러 없이도 실행되지만, 실제 네이티브 바이너리를 만드는 `build`, `run`, `test --native`에는 운영체제 C 툴체인이 필요합니다.
 
-- **Windows**: Visual Studio 또는 Build Tools에서 **MSVC x64 C/C++ 컴파일러**와 **Windows SDK**를 설치해 주세요.
-- **Linux**: `PATH`에서 `gcc` 또는 `clang`을 실행할 수 있어야 합니다.
+- **Windows (AMD64)**: Visual Studio 2022 17.11 이상 또는 Build Tools에서 *C++를 사용한 데스크톱 개발* 워크로드(**MSVC x64 C/C++ 컴파일러**와 **Windows SDK**)를 설치해 주세요. WSL2는 필요하지 않습니다.
+- **Linux (GNU AMD64)**: `PATH`에서 `gcc`(권장) 또는 `clang`을 실행할 수 있어야 합니다.
 
-## 방법 A: Windows 프리뷰 ZIP으로 바로 실행하기 (`v0.1.0-preview.1`)
+## 방법 A: `v2.95.0` 사전 빌드 릴리스 아카이브 설치
 
-Go/Bun을 설치하지 않고 Windows x64에서 코어 CLI만 바로 실행하려면 [GitHub Releases (`v0.1.0-preview.1`)](https://github.com/0disoft/fairyc/releases/tag/v0.1.0-preview.1)에서 `fairyc-windows-amd64-preview-candidate.zip`과 `.sha256` 파일을 내려받습니다.
+[GitHub Releases (`v2.95.0`)](https://github.com/0disoft/fairyc/releases/tag/v2.95.0)에서 운영체제에 맞는 아카이브와 `.sha256` 파일을 내려받습니다.
+
+- **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `65642fac26cd4ffaa5e06027e788ddad2ecbeef379650904cf8d42d8f8b6872d`)
+- **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `ecb58c40e61c0a091d1bbc61bda041c07a0a44e861e324fcd2e7482e4ff82295`)
+
+압축을 풀기 전에 체크섬을 확인하고, 라이선스 파일을 실행 파일과 같은 폴더에 둔 채 버전을 확인해 주세요.
 
 ```powershell
-# SHA-256 확인 후 압축 해제
+# Windows (PowerShell)
 Get-FileHash .\fairyc-windows-amd64-preview-candidate.zip -Algorithm SHA256
-Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-preview
-.\fairyc-preview\fairyc.exe --version
+Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v2.95.0
+.\fairyc-v2.95.0\fairyc.exe --release-version
 ```
+
+```bash
+# Linux (bash)
+sha256sum -c fairyc-linux-amd64-candidate.tar.gz.sha256
+mkdir -p fairyc-v2.95.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v2.95.0
+./fairyc-v2.95.0/fairyc --release-version
+```
+
+`fairyc --release-version`과 `fairyc-lsp --release-version` 모두 `v2.95.0`을 출력하면 정상입니다. 사전 빌드 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
 
 ## 방법 B: 저장소 소스에서 최신 `fairyc` 빌드하기
 
-최신 Stage 0 기능(`--template win32`, `fairyc package`, Linux GNU x64 빌드 등)을 쓰려면 **Git, Go, Bun**을 준비한 뒤 [fairyc GitHub 저장소](https://github.com/0disoft/fairyc)를 복제해 빌드합니다.
+최신 `main` 브랜치를 직접 빌드하려면 **Git, Go, Bun**을 준비한 뒤 [fairyc GitHub 저장소](https://github.com/0disoft/fairyc)를 복제해 빌드합니다.
 
 ```bash
 git clone https://github.com/0disoft/fairyc.git
@@ -50,20 +62,23 @@ Linux라면 파일 이름에서 `.exe`만 빼고 `-o build/fairyc`로 빌드하�
 ## 잘 설치됐는지 확인하기
 
 ```powershell
-./build/fairyc.exe --version
-./build/fairyc.exe targets
+fairyc --version
+fairyc doctor
+fairyc targets
 ```
 
-`--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다.
+소스 빌드에서 `--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다.
 
 ```text
 Fairy C Stage 0
+product: 2.95.0-dev
 compiler: development
-sdk: fairyc-sdk-stdlib/0 0.0.0-stage0.87
-language: fairyc-language/20
+sdk: fairyc-sdk-stdlib/0 2.0.0
+language: fairyc-language/21
+default console: fairyc-language/22 (SDK 2.2.0)
 runtime: fairyc-runtime/0
 revision: unknown
 modified: unknown
 ```
 
-`fairyc targets`를 실행해 보면 `x86_64-windows-msvc`와 `x86_64-linux-gnu` 항목 아래에 `supported: no`가 표시되는데, 설치가 잘못된 것은 아닙니다. 정식 사양 전체가 끝나기 전까지 프로토타입 상태로 표시해 둔 것뿐이며, C 툴체인이 준비되어 있다면 바로 다음 장의 첫 프로그램을 빌드하고 실행할 수 있습니다.
+`fairyc targets`를 실행해 보면 `x86_64-windows-msvc`와 `x86_64-linux-gnu` 항목 아래에 `supported: no`가 표시되는데, 설치가 잘못된 것은 아닙니다. 정식 사양 적합성 기준 전체가 끝나기 전까지 프로토타입 상태로 표시해 둔 것뿐이며, `fairyc doctor`에서 C 툴체인이 잡히면 바로 다음 장의 첫 프로그램을 빌드하고 실행할 수 있습니다.

@@ -1,40 +1,50 @@
 ---
 title: CLI 用法与常见错误
-description: 常用的 fairyc CLI 命令、退出码说明以及常见编译错误的快速排查方法。
+description: fairyc v2.95.0 常用命令速查、退出码含义与常见编译错误修复方法。
 ---
 
-这里整理了一份实用的速查表，涵盖日常最常用的稳定 `fairyc` CLI 命令以及初次使用时最容易遇到的编译器错误。
+这里整理了日常开发中最常用的稳定 `fairyc` CLI 命令，以及遇到编译错误时的快速排查方式。
 
-## 日常命令
+## 常用命令
 
-| 命令 | 使用场景 |
+| 命令 | 适用场景 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|win32>]` | 创建一个新的控制台或 Win32 桌面包目录 |
-| `fairyc check [--locked]` | 快速执行语法、类型和借用检查，不编译 C 代码 |
-| `fairyc build [--release] [--locked]` | 生成 `build/<name>.exe`（Windows）或 `build/<name>`（Linux） |
-| `fairyc package [--locked] [--json]` | 对 Windows x64 Win32 桌面项目执行发布构建，并在 `dist/` 下校验并生成未签名本地 ZIP |
-| `fairyc run [--release] [--locked] [-- <args...>]` | 立即编译并运行临时二进制文件 |
-| `fairyc test [--native] [--locked]` | 在解释器中运行 `tests/`，或以原生二进制方式运行（`--native`） |
-| `fairyc explain <code>` | 查看如 `E2101` 这类诊断码的详细说明 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | 创建控制台（默认 `v2` / 语言 22，语言 21 使用 `v1`）或 Win32 桌面项目 |
+| `fairyc check [--locked] [--cache]` | 快速检查语法、类型、借用与副作用，不修改 `fairy.lock` |
+| `fairyc lock [--native]` | 显式将源码及可选的原生输入记录到 `fairy.lock` |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | 在 Linux AMD64 GCC 与 Windows AMD64 MSVC 上准备原生锁 |
+| `fairyc build [--release] [--locked] [--cache] [--explain-cache[=v2]]` | 在 `build/` 下生成原生可执行文件（`--release` 启用优化） |
+| `fairyc run [--release] [--locked] [-- <args...>]` | 编译并立即运行临时原生二进制（透传 stdin 与参数） |
+| `fairyc test [--native] [--release] [--locked]` | 在解释器或独立原生二进制（`--native`）中运行 `tests/` |
+| `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | 检查格式或预览自动修复 |
+| `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | 检查 C 头文件、校验目标感知 ABI 绑定并建议句柄契约 |
+| `fairyc ffi-check <module> --header <header>` / `fairyc ffi-wrap <module>` | 检查 C 适配器声明与所有权报告，或生成 C11 辅助函数 |
+| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | 构建供 C 调用的静态库归档及生成头文件 |
+| `fairyc package [--locked] [--json]` | 构建发布版 Win32 桌面项目并在 `dist/` 下校验未签名本地 ZIP |
+| `fairyc ownership-diff <before> <after>` | 在两个工作区之间对比公开所有权契约（或 `--templates`） |
+| `fairyc migrate --plan` / `fairyc migrate --from 1 --to 2 --check` | 预览从旧语言版本迁移的计划 |
+| `fairyc language --json` / `fairyc examples --list \| --topic <name>` | 离线查看内置语言 22 元数据与独立示例程序 |
+| `fairyc doctor [--workspace --json]` / `fairyc targets` | 检查宿主 C 工具链、缓存、离线就绪状态与目标支持情况 |
+| `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | 查看诊断代码说明或追踪所有权路径 |
 
-请坚持使用以上稳定命令——`fairyc experimental ...` 子命令是供编译器开发使用的内部工具。
+日常项目请使用上述稳定命令；`fairyc experimental ...` 子命令仅供编译器内部开发使用。
 
-## 退出码一览
+## 退出码速查
 
-- <strong>`0`</strong>：成功（如果 `main()` 未触发陷阱，`run` 也会原样透传其非零返回值）
-- <strong>`2`</strong>：CLI 参数或调用语法有误
-- <strong>`3`</strong>：`.fy` 源码或清单文件中存在编译错误
-- <strong>`5`</strong>：运行时陷阱（整数溢出、除以零、`assert` 失败）
-- <strong>`6`</strong>：未找到宿主机 C 编译器/链接器，或编译链接失败
-- <strong>`7`</strong>：`fairy.toml` 与 `fairy.lock` 不匹配（请重新运行 `fairyc check`）
+- <strong>`0`</strong>：成功（`run` 会在未触发陷阱时透传 `main()` 的返回码）
+- <strong>`2`</strong>：命令行参数或选项错误
+- <strong>`3`</strong>：`.fy` 源码或清单存在编译错误
+- <strong>`5`</strong>：运行时陷阱（整数溢出、除零、`assert` 失败）
+- <strong>`6`</strong>：未找到宿主机 C 编译器/链接器或链接失败
+- <strong>`7`</strong>：`fairy.toml` 与 `fairy.lock` 不一致（请运行 `fairyc lock` 或 `fairyc prepare --all`）
 
-## 常见错误及修复方法
+## 常见错误与修复方法
 
-看到任何错误码时，都可以运行 `fairyc explain <CODE>`。新手遇到的错误大多属于以下几类：
+遇到诊断代码时可以运行 `fairyc explain <CODE>` 查看详细说明。常见错误如下：
 
-1. <strong>`E1001`（未初始化的变量）</strong>：把 `var i32 count;` 改成 `var i32 count = 0;`。
-2. <strong>`E1006` / `E0009`（混合整数类型或链式比较）</strong>：使用 `as` 进行显式转换，并将 `0 < x < 10` 改写为 `(0 < x) && (x < 10)`。
-3. <strong>`E1101`（移动后使用）</strong>：你按值传递了一个 `resource` 后又尝试再次使用它。如果调用方后续还需要使用，请改用 `ref` 或 `ref mut` 借用。
-4. <strong>`E2101`（借用冲突）</strong>：当某个 `ref` 借用在代码块后续仍会被使用时，你对原变量进行了修改或移动。请在使用完该借用之后再执行修改。
-5. <strong>`E4101`（忽略了 `Result`）</strong>：使用 `switch`、`?` 或显式 `discard` 来处理返回的 `Result`。
-6. <strong>`E7102`（缺少 `@effects(...)`）</strong>：将被调用函数的副作用（如 `console` 或 `filesystem`）添加到当前函数的 `@effects(...)` 属性中。
+1. <strong>`E1001`（变量未初始化）</strong>：必须提供初始值，例如写成 `var count: i32 = 0`。
+2. <strong>`E1006` / `E0009`（类型混用或链式比较）</strong>：避免直接混用 `usize` 与 `i32`；将 `0 < x < 10` 改写为 `(0 < x) && (x < 10)`。
+3. <strong>`E1101`（移动后继续使用）</strong>：通过 `move` 移交 `resource` 后不能再次使用原变量；若调用方仍需访问，请改为 `view` 或 `edit` 借用。
+4. <strong>`E2101`（借用冲突）</strong>：在 `view` 借用后续仍被使用期间修改或移动了原变量；请等借用使用完毕后再修改。
+5. <strong>`E4101`（忽略 `result` 返回值）</strong>：必须使用 `switch`、`try`、`catch` 或显式 `discard` 处理 `result`。
+6. <strong>`E7102`（缺少 `@effects(...)`）</strong>：在调用方函数上补全被调函数所需的副作用（例如 `console` 或 `filesystem`）。

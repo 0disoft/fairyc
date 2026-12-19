@@ -25,6 +25,8 @@ Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूट�
 - **सीमित C ABI सीमा**: `extern C` से मौजूदा C API को कॉल करें, या `fairyc build-lib` के ज़रिए Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
 - [नेटिव मेमोरी ऑपरेशन](docs/language/0005-surface-syntax-v0.md#native-memory-operations) में रॉ पॉइंटर, SIMD और Linux x86-64 पर इनलाइन असेंबली के उदाहरण हैं। `unsafe` में भी स्वामित्व और उधार की जाँच जारी रहती है। रॉ पॉइंटर की सीमा और जीवनकाल सुनिश्चित करना आपकी ज़िम्मेदारी है।
 
+Go Stage 0 कंपाइलर C11 और चुनिंदा Linux टारगेट्स के लिए LLVM नेटिव बैकएंड का समर्थन करता है। फिक्स्ड वेक्टर समर्थन के लिए `fairyc capabilities --matrix --json` चलाएँ।
+
 [Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
@@ -84,30 +86,51 @@ fairyc test --locked
 fairyc run
 ```
 
-Windows AMD64 पर Visual Studio 2022 17.11 या उसके बाद के संस्करण के साथ, पहले `fairyc prepare --all` चलाकर MSVC के नेटिव लॉक बनाएँ। फिर `fairyc build --locked` या `fairyc run --locked` चलाएँ।
+Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Linux AMD64 GCC पर `fairyc build --locked` या `fairyc run --locked` से पहले `fairyc prepare --all` चलाकर [नेटिव बिल्ड और रन लॉक](docs/cli/command-contract.md#stable-build-policy) बनाएँ (लॉक लिखे बिना बदलाव देखने के लिए `--dry-run --json` जोड़ें)।
 
-`fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
+भाषा 20 प्रोजेक्ट के लिए `fairyc migrate --plan` से शुरुआत करें। `check --locked` से पहले हमेशा `fairyc lock` चलाएँ। [भाषा 21 माइग्रेशन गाइड](docs/adr/0577-language-21-ownership-and-explicit-locks.md) देखें। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
+
+सोर्स, टूलचेन, कैश और ऑफ़लाइन तैयारी जाँचने के लिए `fairyc doctor --workspace --json` चलाएँ। [रिव्यूड बिल्ड्स](docs/adr/0586-reviewed-build-evidence.md) स्वीकृत सोर्स लॉक बदले बिना नेटिव इनपुट दर्ज करते हैं।
 
 ## CLI कमांड्स
 
 | कमांड | उद्देश्य |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | नया कंसोल या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | नया कंसोल (डिफ़ॉल्ट `v2` / भाषा 22, भाषा 21 के लिए `v1`) या Win32 डेस्कटॉप स्टार्टर पैकेज बनाएँ |
 | `fairyc check [--locked]` | `fairy.lock` बदले बिना सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट की जाँच करें |
-| `fairyc lock` | सोर्स के संस्करण `fairy.lock` में दर्ज करें |
-| `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें |
+| `fairyc check --locked --cache` | [पैकेज और मॉड्यूल संपादनों में सत्यापित MIR पुनः उपयोग करें](docs/adr/0581-module-and-nominal-mir-reuse.md) |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Linux AMD64 GCC और Windows AMD64 MSVC पर नेटिव बिल्ड और रन लॉक तैयार करें](docs/cli/command-contract.md#workspace-preparation) |
+| `fairyc lock [--native]` | सोर्स और वैकल्पिक नेटिव इनपुट `fairy.lock` में दर्ज करें |
+| `fairyc package-bundle export --v2` / `verify` / `import` / `build` | [स्कोप्ड साइनर जाँचें, मिलते-जुलते पैकेज पुनः उपयोग करें और बिल्ड प्रमाण दर्ज करें](docs/adr/0585-signed-package-bundles-v2.md) |
+| `fairyc package-bundle export` / `import` | [हस्ताक्षरित पैकेज कैश रिकॉर्ड ऑफ़लाइन स्थानांतरित करें](docs/adr/0579-package-reuse-and-signed-bundles.md) |
+| `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | C हेडर जाँचें, टारगेट-अवेयर ABI बाइंडिंग सत्यापित करें, हेडर अंतर देखें और हैंडल अनुबंध सुझाएँ |
+| `fairyc ffi-check <module> --header <header>` | [C अडैप्टर घोषणाएँ](docs/adr/0582-ffi-contract-and-header-checks.md) और स्वामित्व रिपोर्ट जाँचें |
+| `fairyc ffi-wrap <module> [--check <header>]` | C11 स्वामित्व हेल्पर बनाएँ या जाँचें |
+| `fairyc ownership-diff --templates <before> <after>` | [जेनेरिक सिग्नेचर और रिटर्न ओरिजिन की तुलना करें](docs/adr/0584-generic-reuse-and-contract-review.md) |
+| `fairyc ownership-diff <before> <after>` | दो वर्कस्पेस के बीच [सार्वजनिक स्वामित्व अनुबंधों की तुलना करें](docs/adr/0578-dependent-resources-and-ownership-review.md) |
+| `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | फ़ॉर्मैटिंग जाँचें या स्वचालित सुधारों का पूर्वावलोकन देखें |
+| `fairyc migrate --plan` | पुरानी भाषा संस्करणों से माइग्रेशन की योजना देखें |
+| `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें (Linux AMD64 GCC पर ऑब्जेक्ट और Windows AMD64 MSVC पर सत्यापित इमेज पुनः उपयोग) |
+| `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | बिल्ड योजना बनाएँ और इमेज पुनः उपयोग, MIR निर्णय तथा नेटिव कॉल stderr पर दिखाएँ |
 | `fairyc run [--release] [--locked] [-- <args...>]` | अस्थायी नेटिव बाइनरी बिल्ड कर चलाएँ और stdin तथा एग्ज़िट कोड फॉरवर्ड करें |
 | `fairyc test [--native] [--release] [--locked]` | सिमैंटिक इंटरप्रेटर में या अलग नेटिव बाइनरी के रूप में टेस्ट चलाएँ |
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C कॉलर के लिए स्टैटिक लाइब्रेरी आर्काइव और जनरेटेड हेडर बनाएँ |
 | `fairyc package [--locked] [--json]` | Windows डेस्कटॉप ऐप्स के लिए अनसाइंड पोर्टेबल ZIP बिल्ड और सत्यापित करें |
-| `fairyc explain <code>` | डायग्नोस्टिक कोड का विवरण और सुधार मार्गदर्शन दिखाएँ |
+| `fairyc inspect` / `fairyc layout` / `fairyc emit` / `fairyc profile` | जनरेटेड कोड, ऑप्टिमाइज़ेशन रिपोर्ट, struct/SoA लेआउट, IR/asm और PGO प्रोफ़ाइल जाँचें |
+| `fairyc language --json` / `fairyc examples --list \| --topic <name>` | अंतर्निहित भाषा मेटाडेटा और उदाहरण ऑफ़लाइन देखें |
+| `fairyc capabilities --matrix --json` | बैकएंड और फिक्स्ड वेक्टर समर्थन देखें |
+| `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | डायग्नोस्टिक कोड सुधार मार्गदर्शन देखें या स्वामित्व पथ ट्रेस करें |
 | `fairyc doctor` / `fairyc targets` | होस्ट C टूलचेन सेटअप और टारगेट सपोर्ट की जाँच करें |
 
 *`fairyc experimental ...` सबकमांड्स अस्थिर कंपाइलर-डेवलपमेंट टूल हैं। शॉर्ट एलियास `fyc` भविष्य के लिए आरक्षित है (`fc` उपयोग नहीं किया जाता)।*
 
 ## C इंटरऑपरेबिलिटी और Windows डेस्कटॉप ऐप्स
 
+- **संसाधन क्लीनअप**: सफल कॉल, विफल अधिग्रहण, प्रारंभिक रिटर्न और बहु-संसाधन स्वामित्व सत्यापन (`bind --suggest-contracts` और `ffi-check --ownership-report --strict`) के साथ [SQLite](examples/sqlite_resource/README.md), [zlib](examples/zlib_resource/README.md) और [libpng](examples/libpng_resource/README.md) आज़माएँ।
+- **आश्रित जीवनकाल**: [साझा उपनाम ट्रैक करें, चाइल्ड संसाधन पहले बंद करें और एडिटर में स्वामित्व जाँचें](docs/adr/0583-dependent-cleanup-and-editor-ownership.md)।
 - **C इंटरऑपरेबिलिटी**: `extern C` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
+- [SQLite स्वामित्व वॉकथ्रू](examples/sqlite_resource/README.md) में सात पथों के दौरान कनेक्शन और स्टेटमेंट क्लीनअप देखें।
+- [फ़ाइल स्कैन के दौरान SQLite स्वामित्व ट्रेस करें](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) और दो कंपाइल-टाइम स्वामित्व डायग्नोस्टिक्स पुनः उत्पन्न करें।
 - **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `cd my-tool`, `fairyc lock`, `fairyc check --locked` और `fairyc package --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC और Windows SDK आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
 
 ## बिल्ड फ़ुटप्रिंट
@@ -115,6 +138,8 @@ Windows AMD64 पर Visual Studio 2022 17.11 या उसके बाद क�
 [केवल Fairy `2026-11-03` स्नैपशॉट](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 मॉड्यूल, Windows/amd64 `dev`, कंपाइलर और C टूलचेन को छोड़कर) में, लगातार 20 सोर्स संपादनों के बाद बचे हुए बिल्ड आउटपुट और कैश का कुल आकार **140.5 KiB** (`143,837` बाइट्स) था। क्रॉस-लैंग्वेज तुलना और मापन सीमाओं के लिए [बेंचमार्क पद्धति](docs/benchmarks/README.md) और [फ़ाइल-सर्च CLI बेंचमार्क](docs/benchmarks/file-search/README.md) देखें।
 
 ## स्थिति और दस्तावेज़
+
+[Apple Silicon विकास पूर्वावलोकन](docs/abi/apple-silicon-preview.md) एक अलग macOS ARM64 टारगेट और इंस्टॉलेशन जाँच का उपयोग करता है।
 
 यह रिपॉज़िटरी सेल्फ़-होस्टेड या प्रोडक्शन कंपाइलर के बजाय Stage 0 Go प्रोटोटाइप कंपाइलर और भाषा अनुबंध होस्ट करती है।
 

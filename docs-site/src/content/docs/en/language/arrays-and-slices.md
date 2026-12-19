@@ -1,22 +1,22 @@
 ---
 title: Arrays, Slices, and Views
-description: Learn fixed arrays T[N], slice views ref T[] / ref mut T[], range slicing, inline struct array fields, and str/u8[]/CStr differences.
+description: Learn fixed arrays [N]T, slice views view []T / edit []T, range slicing, and str/[]u8/CStr differences in Fairy C language 22.
 ---
 
 Systems code works constantly with contiguous memory blocks. Fairy C separates **fixed-size arrays** (whose length is known at compile time) from **slice views** (which borrow a range of memory without copying it).
 
-## 1. Fixed Arrays (`T[N]`)
+## 1. Fixed Arrays (`[N]T`)
 
-Write array types as `ElementType[Length]` (Stage 0 supports lengths from `1` to `4096`):
+In language 22, write array types as `[Length]ElementType` (Stage 0 supports lengths from `1` to `4096`):
 
-```c
-let i32[3] scores = [10, 20, 30];
-var u8[16] buffer = [0; 16];       // repeat 0 sixteen times
+```fairyc
+scores: [3]i32 = [10, 20, 30]
+var buffer: [16]u8 = [0 repeat 16]   // repeat 0 sixteen times
 
-let usize len = scores.len;        // 3 (usize)
-let i32 first = scores[0];
-buffer[1] = 65;                    // mutable because buffer is var
-buffer[1] += 1;                    // 66
+len: usize = scores.len              // 3 (usize)
+first: i32 = scores[0]
+buffer[1] = 65                       // mutable because buffer is var
+buffer[1] += 1                       // 66
 ```
 
 - **Indexes have type `usize`**: Integer literals like `0` automatically take `usize` in index position.
@@ -24,48 +24,48 @@ buffer[1] += 1;                    // 66
 
 Non-`@repr(C)` structs can also embed inline bounded arrays as fields:
 
-```c
+```fairyc
 struct Packet {
-    u8[8] bytes;
-    usize length;
+    bytes: [8]u8
+    length: usize
 }
 ```
 
-## 2. Slice Views (`ref T[]`, `ref mut T[]`)
+## 2. Slice Views (`view []T`, `edit []T`)
 
 Passing a whole fixed array by value copies its elements. When you just want to inspect or mutate elements in place, borrow a slice view instead:
 
-```c
-fn u8 first_byte(ref u8[] view) {
-    if (view.is_empty) { return 0; }
-    return view[0];
+```fairyc
+first_byte(data: view []u8) -> u8 {
+    if data.is_empty { return 0 }
+    return data[0]
 }
 
-fn void clear_head(ref mut u8[] view) {
-    if (view.len > 0) {
-        view[0] = 0;
+clear_head(data: edit []u8) {
+    if data.len > 0 {
+        data[0] = 0
     }
 }
 
-fn u8 demo() {
-    var u8[4] data = [70, 97, 105, 114];
-    clear_head(ref mut data);
-    return first_byte(ref data);
+demo() -> u8 {
+    var data: [4]u8 = [70, 97, 105, 114]
+    clear_head(edit data)
+    return first_byte(view data)
 }
 ```
 
-- **`ref T[]`**: Read-only view supporting `.len`, `.is_empty`, and checked `view[index]` reads.
-- **`ref mut T[]`**: Exclusive mutable view allowing element writes when the underlying storage is `var`.
+- **`view []T`**: Read-only view supporting `.len`, `.is_empty`, and checked `data[index]` reads.
+- **`edit []T`**: Exclusive mutable view allowing element writes when the underlying storage is `var`.
 
 ### Range Slicing (`arr[start..end]`)
 
-Slice a `ref u8[]` view (or borrow a range directly from a named array like `ref points[1..3]`) using half-open `start..end` ranges:
+Slice a `view []u8` view (or borrow a range directly from a named array) using half-open `start..end` ranges:
 
-```c
-let ref u8[] full = b"Fairy C";
-let ref u8[] head = full[0..5];   // b"Fairy"
-let ref u8[] tail = full[6..];    // b"C"
-let ref u8[] all = full[..];      // entire view
+```fairyc
+full: view []u8 = b"Fairy C"
+head: view []u8 = full[0..5]   // b"Fairy"
+tail: view []u8 = full[6..]    // b"C"
+all: view []u8 = full[..]      // entire view
 ```
 
 Invalid ranges (`start > end` or `end > len`) trap immediately with `bounds`.
@@ -74,11 +74,11 @@ Invalid ranges (`start > end` or `end > len`) trap immediately with `bounds`.
 
 | Literal | Type | Purpose |
 | --- | --- | --- |
-| `"Fairy"` | `ref str` | Validated UTF-8 text view; exposes byte `.len` and `.is_empty` |
-| `b"Fairy\xff"` | `ref u8[]` | Raw byte slice; supports indexing `b[0]` and slicing `b[1..3]` |
-| `c"Fairy"` | `ref CStr` | Guaranteed NUL-terminated (`\0`) view for C APIs |
+| `"Fairy"` | `view str` | Validated UTF-8 text view; exposes byte `.len` and `.is_empty` |
+| `b"Fairy\xff"` | `view []u8` | Raw byte slice; supports indexing `b[0]` and slicing `b[1..3]` |
+| `c"Fairy"` | `view CStr` | Guaranteed NUL-terminated (`\0`) view for C APIs |
 
-`ref str` prevents direct byte indexing `s[0]` so valid UTF-8 boundaries aren't accidentally split. When you need raw bytes, convert explicitly with `std::text::as_bytes(s)`.
+`view str` prevents direct byte indexing `s[0]` so valid UTF-8 boundaries are not accidentally split. When you need raw bytes, convert explicitly with `text.as_bytes(s)` (`use std.text`).
 
 ---
 

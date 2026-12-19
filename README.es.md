@@ -25,6 +25,8 @@ Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ej
 - **Frontera ABI de C acotada**: llama a APIs de C existentes con `extern C`, o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
 - Las [operaciones de memoria nativa](docs/language/0005-surface-syntax-v0.md#native-memory-operations) incluyen punteros sin procesar, SIMD y ensamblador en línea para Linux x86-64. En código `unsafe`, debes garantizar los límites y la vida útil de los punteros. Se mantienen las comprobaciones de propiedad y préstamos.
 
+El compilador Go Stage 0 admite C11 y un backend nativo LLVM para destinos Linux seleccionados. Usa `fairyc capabilities --matrix --json` para consultar el soporte de vectores fijos.
+
 [Fairy C · fairyc-language/22 · SDK 2.2.0](docs/language/0021-language-sdk.md)
 
 ```fairyc
@@ -84,30 +86,51 @@ fairyc test --locked
 fairyc run
 ```
 
-En Windows AMD64 con Visual Studio 2022 17.11 o posterior, ejecuta `fairyc prepare --all` para crear los bloqueos nativos de MSVC antes de usar `fairyc build --locked` o `fairyc run --locked`.
+En Windows AMD64 (Visual Studio 2022 17.11 o posterior) y Linux AMD64 GCC, ejecuta `fairyc prepare --all` para crear los [bloqueos nativos de compilación y ejecución](docs/cli/command-contract.md#stable-build-policy) antes de usar `fairyc build --locked` o `fairyc run --locked` (añade `--dry-run --json` para previsualizar los cambios sin escribir el archivo de bloqueo).
 
-Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta con el archivo de bloqueo (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
+Para un proyecto en lenguaje 20, comienza con `fairyc migrate --plan`. Ejecuta siempre `fairyc lock` antes de `check --locked`. Consulta la [guía de migración a lenguaje 21](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
+
+Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herramientas, caché y disponibilidad sin conexión. Las [compilaciones revisadas](docs/adr/0586-reviewed-build-evidence.md) registran entradas nativas sin modificar el bloqueo de fuentes aprobado.
 
 ## Comandos CLI
 
 | Comando | Propósito |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Crea un paquete inicial de consola o escritorio Win32 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Crea un paquete inicial de consola (`v2` / lenguaje 22 por defecto, `v1` para lenguaje 21) o escritorio Win32 |
 | `fairyc check [--locked]` | Comprueba sintaxis, tipos, préstamos y efectos sin modificar `fairy.lock` |
-| `fairyc lock` | Guarda las versiones de las fuentes en `fairy.lock` |
-| `fairyc build [--release] [--locked]` | Compila un ejecutable nativo en `build/` |
+| `fairyc check --locked --cache` | [Reutiliza MIR verificado entre ediciones de paquetes y módulos](docs/adr/0581-module-and-nominal-mir-reuse.md) |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepara bloqueos nativos de compilación y ejecución](docs/cli/command-contract.md#workspace-preparation) en Linux AMD64 GCC y Windows AMD64 MSVC |
+| `fairyc lock [--native]` | Registra fuentes y entradas nativas opcionales en `fairy.lock` |
+| `fairyc package-bundle export --v2` / `verify` / `import` / `build` | [Verifica firmantes con ámbito, reutiliza paquetes coincidentes y registra evidencia de compilación](docs/adr/0585-signed-package-bundles-v2.md) |
+| `fairyc package-bundle export` / `import` | [Transfiere registros firmados de caché de paquetes sin conexión](docs/adr/0579-package-reuse-and-signed-bundles.md) |
+| `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | Inspecciona cabeceras C, verifica enlaces ABI por destino, compara actualizaciones de cabeceras y sugiere contratos de handles |
+| `fairyc ffi-check <module> --header <header>` | [Comprueba declaraciones de adaptadores C](docs/adr/0582-ffi-contract-and-header-checks.md) e informes de propiedad |
+| `fairyc ffi-wrap <module> [--check <header>]` | Genera o comprueba ayudantes de propiedad en C11 |
+| `fairyc ownership-diff --templates <before> <after>` | Compara [firmas genéricas y orígenes de retorno](docs/adr/0584-generic-reuse-and-contract-review.md) |
+| `fairyc ownership-diff <before> <after>` | Compara [contratos públicos de propiedad](docs/adr/0578-dependent-resources-and-ownership-review.md) entre dos espacios de trabajo |
+| `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | Comprueba el formato o previsualiza correcciones automáticas |
+| `fairyc migrate --plan` | Previsualiza la migración desde revisiones anteriores del lenguaje |
+| `fairyc build [--release] [--locked]` | Compila un ejecutable nativo en `build/` (reutiliza objetos sin cambios en Linux AMD64 GCC e imágenes verificadas en Windows AMD64 MSVC) |
+| `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | Planifica compilaciones e informa en stderr la reutilización de imágenes, decisiones MIR y llamadas nativas |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Compila y ejecuta un binario nativo temporal reenviando stdin y código de salida |
 | `fairyc test [--native] [--release] [--locked]` | Ejecuta pruebas en el intérprete semántico o como binarios nativos aislados |
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Compila un archivo de biblioteca estática y cabecera generada para consumidores en C |
 | `fairyc package [--locked] [--json]` | Compila y verifica un ZIP portátil sin firmar para aplicaciones de escritorio en Windows |
-| `fairyc explain <code>` | Muestra detalles y guía de corrección para un código de diagnóstico |
+| `fairyc inspect` / `fairyc layout` / `fairyc emit` / `fairyc profile` | Inspecciona código generado, informes de optimización, diseños struct/SoA, IR/ensamblador y perfiles PGO |
+| `fairyc language --json` / `fairyc examples --list \| --topic <name>` | Consulta metadatos del lenguaje y programas de ejemplo integrados sin conexión |
+| `fairyc capabilities --matrix --json` | Consulta el soporte de backends y vectores fijos |
+| `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | Muestra detalles de diagnóstico o traza rutas de propiedad |
 | `fairyc doctor` / `fairyc targets` | Inspecciona la cadena de herramientas C del host y el soporte de destinos |
 
 *Los subcomandos `fairyc experimental ...` son herramientas inestables para desarrollo del compilador. El alias corto `fyc` está reservado para adopción futura (`fc` no se usa).*
 
 ## Interoperabilidad con C y aplicaciones de escritorio Windows
 
+- **Limpieza de recursos**: prueba [SQLite](examples/sqlite_resource/README.md), [zlib](examples/zlib_resource/README.md) y [libpng](examples/libpng_resource/README.md) con llamadas exitosas, adquisición fallida, retornos tempranos y verificación de propiedad de múltiples recursos (`bind --suggest-contracts` y `ffi-check --ownership-report --strict`).
+- **Vidas útiles dependientes**: [rastrea alias compartidos, cierra recursos hijos anticipadamente e inspecciona la propiedad en el editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md).
 - **Interoperabilidad con C**: importa funciones externas de C y callbacks síncronos acotados por llamada sin captura mediante `extern C` (consulta el [ejemplo de interoperabilidad con callbacks en C](examples/c_interop_callback/README.md)), o exporta ABIs escalares y de registros para consumidores en C con [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) en Windows amd64 y Linux GNU amd64 (consulta las [comprobaciones de consumidor en C instalado](VALIDATION.md#local-release-candidate-checks)).
+- Sigue una conexión y sentencia a través de siete rutas en el [recorrido de propiedad de SQLite](examples/sqlite_resource/README.md).
+- [Rastrea la propiedad de SQLite durante un escaneo de archivos](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) y reproduce dos diagnósticos de propiedad en tiempo de compilación.
 - **Aplicaciones de escritorio Windows**: genera una plantilla Win32 independiente con `fairyc new my-tool --uid example.my-tool --template win32`, y compila y verifica un ZIP portátil con `cd my-tool`, `fairyc lock`, `fairyc check --locked` y `fairyc package --json` (requiere Windows x64 con MSVC y Windows SDK). Consulta las [herramientas de escritorio Win32](tools/win32_app/README.md), el [ejemplo mínimo de GUI Win32](examples/win32_minimal/README.md) y los [módulos de trabajos asíncronos Win32](modules/win32_jobs/README.md).
 
 ## Huella de compilación
@@ -115,6 +138,8 @@ Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta
 En la [instantánea solo de Fairy del `2026-11-03`](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 módulos, Windows/amd64 `dev`, excluyendo compilador y cadena de herramientas C), las salidas de compilación retenidas más la caché midieron **140.5 KiB** (`143,837` bytes) tras 20 ediciones secuenciales de código fuente. Consulta la [metodología de referencia](docs/benchmarks/README.md) y la [comparativa CLI de búsqueda de archivos](docs/benchmarks/file-search/README.md) para ver comparaciones entre lenguajes y límites de medición.
 
 ## Estado y documentación
+
+La [vista previa de desarrollo para Apple Silicon](docs/abi/apple-silicon-preview.md) utiliza un destino macOS ARM64 separado y su propia comprobación de instalación.
 
 Este repositorio aloja el prototipo de compilador Stage 0 en Go y los contratos del lenguaje, no un compilador autoalojado ni de producción.
 

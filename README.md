@@ -89,9 +89,9 @@ fairyc test --locked
 fairyc run
 ```
 
-On Windows AMD64 with Visual Studio 2022 17.11 or later, run `fairyc prepare --all` to create [MSVC native locks](docs/cli/command-contract.md#stable-build-policy) before using `fairyc build --locked` or `fairyc run --locked`.
+On Windows AMD64 (Visual Studio 2022 17.11 or later) and Linux AMD64 GCC, run `fairyc prepare --all` to create [native build and run locks](docs/cli/command-contract.md#stable-build-policy) before using `fairyc build --locked` or `fairyc run --locked` (add `--dry-run --json` to preview changes without writing the lock).
 
-For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock` before `check --locked`. From v1.10, use `fairyc prepare --all` on Linux AMD64 GCC to prepare locked development and release builds and runs together. Use `fairyc prepare --all --dry-run --json` to preview changes without writing the lock. See the [1.0 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
+For a language 20 project, start with `fairyc migrate --plan`. Always run `fairyc lock` before `check --locked`. See the [language 21 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
 
 Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache
 and offline readiness. [Reviewed builds](docs/adr/0586-reviewed-build-evidence.md)
@@ -101,33 +101,37 @@ record native inputs without changing the approved source lock.
 
 | Command | Purpose |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Create a new console or Win32 desktop starter package |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Create a new console (`v2` / language 22 by default, `v1` for language 21) or Win32 desktop starter package |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
-| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepare native build and run locks](docs/cli/command-contract.md#workspace-preparation) |
-| `fairyc lock [--native]` | Record source and optional Linux native inputs |
 | `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepare native build and run locks](docs/cli/command-contract.md#workspace-preparation) on Linux AMD64 GCC and Windows AMD64 MSVC |
+| `fairyc lock [--native]` | Record source and optional native inputs in `fairy.lock` |
 | `fairyc package-bundle export --v2` / `verify` / `import` / `build` | [Check scoped signers, reuse matching packages and record build evidence](docs/adr/0585-signed-package-bundles-v2.md) |
 | `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
-| `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) on Linux AMD64 GCC |
+| `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | Inspect C headers, verify target-aware ABI bindings, diff header upgrades, and suggest handle contracts |
+| `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) and ownership reports |
 | `fairyc ffi-wrap <module> [--check <header>]` | Generate or check C11 ownership helpers |
 | `fairyc ownership-diff --templates <before> <after>` | Compare [generic signatures and return origins](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
-| `fairyc migrate --plan` | Preview the language 21 migration |
-| `fairyc build [--release] [--locked]` | Compile a native executable under `build/` |
-| `fairyc build --locked` | [Reuse unchanged native objects](docs/adr/0580-locked-native-object-reuse.md) with Linux AMD64 GCC |
-| `fairyc build --locked --cache --explain-cache` | Report image reuse, MIR decisions and native calls on stderr |
+| `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | Check formatting or preview automated fixes |
+| `fairyc migrate --plan` | Preview migration from older language revisions |
+| `fairyc build [--release] [--locked]` | Compile a native executable under `build/` (reusing unchanged objects on Linux AMD64 GCC and verified images on Windows AMD64 MSVC) |
+| `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | Plan builds and report image reuse, MIR decisions, and native calls on stderr |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Build and run a temporary native binary with stdin and exit code forwarded |
 | `fairyc test [--native] [--release] [--locked]` | Run tests in the semantic interpreter or as isolated native binaries |
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Build a C-consumable static library archive and generated header |
 | `fairyc package [--locked] [--json]` | Build and verify an unsigned portable ZIP for Windows desktop apps |
-| `fairyc explain <code>` | Print details and fix guidance for a diagnostic code |
+| `fairyc inspect` / `fairyc layout` / `fairyc emit` / `fairyc profile` | Inspect generated code, optimization reports, struct/SoA layouts, IR/asm, and PGO profiles |
+| `fairyc language --json` / `fairyc examples --list \| --topic <name>` | Read bundled language metadata and standalone example programs offline |
+| `fairyc capabilities --matrix --json` | Query backend and fixed vector support |
+| `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | Print diagnostic fix guidance or trace ownership paths |
 | `fairyc doctor` / `fairyc targets` | Inspect host C toolchain setup and target support |
 
 *`fairyc experimental ...` subcommands are unstable compiler-development tools. `fyc` is reserved for future short alias adoption (`fc` is not used).*
 
 ## C Interoperability and Windows Desktop Apps
 
-- **Resource cleanup**: Try [SQLite](examples/sqlite_resource/README.md) and [zlib](examples/zlib_resource/README.md) with successful calls, failed acquisition and early returns.
+- **Resource cleanup**: Try [SQLite](examples/sqlite_resource/README.md), [zlib](examples/zlib_resource/README.md), and [libpng](examples/libpng_resource/README.md) with successful calls, failed acquisition, early returns, and multi-resource ownership verification (`bind --suggest-contracts` and `ffi-check --ownership-report --strict`).
 - **Dependent lifetimes**: [Track shared aliases, close children early and inspect ownership in the editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md).
 - **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `extern C` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
 - Follow a connection and statement through seven paths in the [SQLite ownership walkthrough](examples/sqlite_resource/README.md).

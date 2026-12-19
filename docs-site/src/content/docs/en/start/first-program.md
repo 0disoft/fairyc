@@ -1,9 +1,9 @@
 ---
 title: First Program
-description: Create your first Fairy C package, read through the generated code, and run checks, tests, and native builds.
+description: Create your first Fairy C (language 22) package, read the generated code, and run checks, locks, tests, and native builds.
 ---
 
-Let's create a starter Fairy C package, read the generated files line by line, and run it.
+Let's create a starter Fairy C package, read the generated files line by line, and run it. Default console starters use **`fairyc-language/22` (SDK `2.2.0`)**.
 
 ## 1. Create a New Package
 
@@ -25,31 +25,30 @@ schema = "fairyc.manifest/v1"
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"
 ```
 
-And look at `src/main.fy`:
+And look at `src/main.fy`. Language 22 omits `module` headers and trailing semicolons:
 
-```c
-module main;
-
-pub fn i32 answer() {
-    return 77;
+```fairyc
+export answer() -> i32 {
+    return 77
 }
 
-fn i32 main() {
-    return answer() - 77;
+main() -> i32 {
+    return answer() - 77
 }
 ```
 
 A quick breakdown:
 
-- `module main;` declares this file's module name. The entry file `src/main.fy` must be `module main;`.
-- `pub fn i32 answer()` puts the return type (`i32`) before the function name, and `pub` lets other modules (such as `tests/main.fy`) call it.
-- `fn i32 main()` is the entry point. Whatever `i32` it returns becomes the process exit code (`77 - 77` returns `0`).
+- `export answer() -> i32` places the return type after `->`, and `export` lets other modules (such as `tests/main.fy`) call it.
+- `main() -> i32` is the entry point. Whatever `i32` it returns becomes the process exit code (`77 - 77` returns `0`).
 
-## 2. Check Syntax, Types, and Borrows
+> Legacy language 21 projects (`--template v1`) still use `module main;`, `pub fn i32 answer()`, and semicolons. New console packages default to language 22 (`v2`).
+
+## 2. Check Syntax, Types, and Lock Explicitly
 
 ```powershell
 fairyc check
@@ -58,27 +57,26 @@ fairyc check
 Expected output:
 
 ```text
-check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock updated
+check ok: 1 instance(s), 1 source file(s), 2 MIR function(s), lock unlocked
 ```
 
-The first `check` creates `fairy.lock`. After that, you can pass `--locked` so future runs verify the manifest hasn't drifted unexpectedly:
+`fairyc check` does not write or update `fairy.lock`. Create or refresh `fairy.lock` explicitly with `fairyc lock`, and then pass `--locked` so future runs verify the manifest and sources have not drifted:
 
 ```powershell
+fairyc lock
 fairyc check --locked
 ```
 
 ## 3. Run the Starter Test
 
-`tests/main.fy` already includes a starter test. To add more tests later, mark `fn void` functions with `@test`:
+`tests/main.fy` already includes a starter test. To add more tests later, mark functions with `@test`:
 
-```c
-module tests::main;
-
-import main as app;
+```fairyc
+use main as app
 
 @test
-fn void answer_is_77() {
-    assert(app::answer() == 77);
+answer_is_77() {
+    assert(app.answer() == 77)
 }
 ```
 
@@ -97,7 +95,13 @@ test result: ok. 1 passed; 0 failed; lock verified
 
 Pass `--native` (`fairyc test --native --locked`) if you want tests compiled into native binaries instead of run in the interpreter.
 
-## 4. Run and Build Natively
+## 4. Prepare, Run, and Build Natively
+
+On Linux AMD64 GCC and Windows AMD64 MSVC (Visual Studio 2022 17.11 or later), prepare native build and run locks before using `--locked` with `run` or `build`:
+
+```powershell
+fairyc prepare --all
+```
 
 Compile and run a temporary native binary:
 
@@ -115,5 +119,5 @@ fairyc build --release --locked
 
 - **Forgetting `--uid` in `fairyc new`**: `--uid` is required and needs at least two lowercase dot-separated kebab segments (like `example.hello-fairy`).
 - **Uppercase letters in `name` or `uid`**: Manifest validation allows lowercase kebab-case only.
-- **Running `--locked` right after editing `fairy.toml`**: Run `fairyc check` once without `--locked` to refresh `fairy.lock`.
-- **Exit code `6` on `build` or `run`**: Your host C compiler (MSVC + Windows SDK on Windows, or `gcc`/`clang` on Linux) was not found or failed to link.
+- **Running `--locked` before locking or right after editing `fairy.toml`**: Run `fairyc lock` (and `fairyc prepare --all` before locked native `build`/`run`) because `fairyc check` does not update `fairy.lock`.
+- **Exit code `6` on `build` or `run`**: Your host C compiler (MSVC + Windows SDK on Windows, or `gcc`/`clang` on Linux) was not found or failed to link. Run `fairyc doctor` to check toolchain discovery.

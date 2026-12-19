@@ -82,6 +82,8 @@ try {
 		'tests/main.fy': requireSnippet('first-program-test'),
 	});
 	runInWorkspace(compilerExe, starterDir, ['check'], 'starter check');
+	runInWorkspace(compilerExe, starterDir, ['lock'], 'starter lock');
+	runInWorkspace(compilerExe, starterDir, ['check', '--locked'], 'starter locked check');
 	runInWorkspace(compilerExe, starterDir, ['test', '--locked'], 'starter test');
 
 	// 2. Validate multi-package manifest and language/memory snippets together
@@ -90,34 +92,32 @@ try {
 		'fairy.toml': requireSnippet('modules-manifest'),
 		'src/main.fy': requireSnippet('modules-main'),
 		'src/app/math.fy': requireSnippet('modules-app-math'),
-		'src/doc_closure.fy': `module doc_closure;\n\n${requireSnippet('control-flow-closure')}`,
+		'src/doc_generics.fy': requireSnippet('control-flow-generics'),
 		'src/doc_errors.fy': [
-			'module doc_errors;',
-			'',
 			requireSnippet('structs-parse-error-enum'),
 			'',
 			requireSnippet('structs-parse-error-switch'),
 			'',
 			requireSnippet('structs-add-one-result'),
 		].join('\n'),
-		'src/doc_region.fy': `module doc_region;\n\n${requireSnippet('memory-region-alloc')}`,
+		'src/doc_region.fy': requireSnippet('memory-region-alloc'),
 		'libs/answer/fairy.toml': `schema = "fairyc.manifest/v1"
 
 [package]
 uid = "example.answer"
 name = "answer"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"`,
-		'libs/answer/src/answer.fy': `module answer;
-
-pub fn i32 value() {
-    return 77;
+		'libs/answer/src/answer.fy': `export value() -> i32 {
+    return 77
 }`,
 	});
 	runInWorkspace(compilerExe, projectDir, ['check'], 'language & manifest check');
+	runInWorkspace(compilerExe, projectDir, ['lock'], 'language & manifest lock');
+	runInWorkspace(compilerExe, projectDir, ['check', '--locked'], 'language & manifest locked check');
 
-	console.log('doc examples ok (starter check + test, language & manifest workspace check)');
+	console.log('doc examples ok (starter check/lock/test, language & manifest workspace check/lock)');
 } finally {
 	rmSync(tempRoot, { recursive: true, force: true });
 }

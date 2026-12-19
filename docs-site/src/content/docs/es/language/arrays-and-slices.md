@@ -1,84 +1,84 @@
 ---
 title: Arreglos, slices y vistas
-description: Aprende arreglos fijos T[N], vistas slice ref T[] / ref mut T[], segmentación por rangos, campos de arreglo en línea en struct y diferencias entre str, u8[] y CStr.
+description: Aprende arreglos fijos [N]T, vistas slice view []T / edit []T, rangos y diferencias entre str, []u8 y CStr en Fairy C lenguaje 22.
 ---
 
-El código de sistemas trabaja constantemente con bloques contiguos de memoria. Fairy C separa los **arreglos de tamaño fijo** (cuya longitud se conoce en tiempo de compilación) de las **vistas slice** (que toman prestado un rango de memoria sin copiarlo).
+El código de sistemas trabaja continuamente con bloques contiguos de memoria. Fairy C separa los **arreglos de tamaño fijo** (cuya longitud se conoce en compilación) de las **vistas slice** (que prestan un rango de memoria sin copiarlo).
 
-## 1. Arreglos fijos (`T[N]`)
+## 1. Arreglos fijos (`[N]T`)
 
-Escribe los tipos de arreglo como `ElementType[Length]` (Stage 0 admite longitudes de `1` a `4096`):
+En lenguaje 22, los tipos de arreglo se escriben `[Longitud]TipoElemento` (Stage 0 admite longitudes de `1` a `4096`):
 
-```c
-let i32[3] scores = [10, 20, 30];
-var u8[16] buffer = [0; 16];       // repite 0 dieciséis veces
+```fairyc
+scores: [3]i32 = [10, 20, 30]
+var buffer: [16]u8 = [0 repeat 16]   // repetir 0 dieciséis veces
 
-let usize len = scores.len;        // 3 (usize)
-let i32 first = scores[0];
-buffer[1] = 65;                    // mutable porque buffer es var
-buffer[1] += 1;                    // 66
+len: usize = scores.len              // 3 (usize)
+first: i32 = scores[0]
+buffer[1] = 65                       // mutable porque buffer es var
+buffer[1] += 1                       // 66
 ```
 
-- **Los índices tienen tipo `usize`**: Los literales enteros como `0` toman automáticamente `usize` en posición de índice.
-- **Las comprobaciones de límites siempre se ejecutan**: Leer o escribir en un índice `>= len` detiene la ejecución de inmediato con `bounds` en lugar de leer memoria basura.
+- **Los índices son de tipo `usize`**: literales como `0` adoptan `usize` automáticamente en posición de índice.
+- **Comprobación de límites siempre activa**: acceder a un índice `>= len` provoca inmediatamente un trap `bounds`.
 
-Las estructuras que no son `@repr(C)` también pueden incrustar arreglos acotados en línea como campos:
+Los `struct` que no son `@repr(C)` también pueden incrustar arreglos fijos como campos:
 
-```c
+```fairyc
 struct Packet {
-    u8[8] bytes;
-    usize length;
+    bytes: [8]u8
+    length: usize
 }
 ```
 
-## 2. Vistas slice (`ref T[]`, `ref mut T[]`)
+## 2. Vistas slice (`view []T`, `edit []T`)
 
-Pasar un arreglo fijo completo por valor copia sus elementos. Cuando solo quieres inspeccionar o mutar elementos en su sitio, toma prestada una vista slice en su lugar:
+Pasar un arreglo fijo por valor copia sus elementos. Cuando solo quieras leer o modificar en el sitio, toma prestada una vista slice:
 
-```c
-fn u8 first_byte(ref u8[] view) {
-    if (view.is_empty) { return 0; }
-    return view[0];
+```fairyc
+first_byte(data: view []u8) -> u8 {
+    if data.is_empty { return 0 }
+    return data[0]
 }
 
-fn void clear_head(ref mut u8[] view) {
-    if (view.len > 0) {
-        view[0] = 0;
+clear_head(data: edit []u8) {
+    if data.len > 0 {
+        data[0] = 0
     }
 }
 
-fn u8 demo() {
-    var u8[4] data = [70, 97, 105, 114];
-    clear_head(ref mut data);
-    return first_byte(ref data);
+demo() -> u8 {
+    var data: [4]u8 = [70, 97, 105, 114]
+    clear_head(edit data)
+    return first_byte(view data)
 }
 ```
 
-- **`ref T[]`**: Vista de solo lectura que admite `.len`, `.is_empty` y lecturas comprobadas `view[index]`.
-- **`ref mut T[]`**: Vista mutable exclusiva que permite escribir elementos cuando el almacenamiento subyacente es `var`.
+- **`view []T`**: vista de solo lectura con `.len`, `.is_empty` y lectura verificada `data[index]`.
+- **`edit []T`**: vista mutable exclusiva cuando el almacenamiento subyacente es `var`.
 
-### Segmentación por rangos (`arr[start..end]`)
+### Cortado por rango (`arr[start..end]`)
 
-Segmenta una vista `ref u8[]` (o toma prestado un rango directamente desde un arreglo con nombre, como `ref points[1..3]`) usando rangos semiabiertos `start..end`:
+Recorta una vista `view []u8` (o un arreglo con nombre) mediante rangos semiabiertos `start..end`:
 
-```c
-let ref u8[] full = b"Fairy C";
-let ref u8[] head = full[0..5];   // b"Fairy"
-let ref u8[] tail = full[6..];    // b"C"
-let ref u8[] all = full[..];      // vista completa
+```fairyc
+full: view []u8 = b"Fairy C"
+head: view []u8 = full[0..5]   // b"Fairy"
+tail: view []u8 = full[6..]    // b"C"
+all: view []u8 = full[..]      // toda la vista
 ```
 
-Los rangos inválidos (`start > end` o `end > len`) se detienen inmediatamente con `bounds`.
+Los rangos inválidos (`start > end` o `end > len`) disparan un trap `bounds` inmediatamente.
 
-## 3. Comparación de literales de cadena y bytes
+## 3. Comparación de literales de texto y bytes
 
 | Literal | Tipo | Propósito |
 | --- | --- | --- |
-| `"Fairy"` | `ref str` | Vista de texto UTF-8 validado; expone `.len` en bytes y `.is_empty` |
-| `b"Fairy\xff"` | `ref u8[]` | Slice de bytes sin procesar; admite indexación `b[0]` y segmentación `b[1..3]` |
-| `c"Fairy"` | `ref CStr` | Vista terminada en NUL (`\0`) garantizada para APIs de C |
+| `"Fairy"` | `view str` | Vista UTF-8 validada; expone longitud en bytes `.len` e `.is_empty` |
+| `b"Fairy\xff"` | `view []u8` | Slice de bytes sin procesar; admite indexado `b[0]` y rangos `b[1..3]` |
+| `c"Fairy"` | `view CStr` | Vista garantizada terminada en `\0` para API de C |
 
-`ref str` impide indexar bytes directamente con `s[0]` para que no se dividan por accidente los límites válidos de UTF-8. Cuando necesites los bytes sin procesar, convierte explícitamente con `std::text::as_bytes(s)`.
+`view str` impide indexar bytes directamente con `s[0]` para no partir secuencias UTF-8. Cuando necesites bytes sin procesar, convierte explícitamente con `text.as_bytes(s)` (`use std.text`).
 
 ---
 

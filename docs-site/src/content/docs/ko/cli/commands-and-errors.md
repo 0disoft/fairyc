@@ -1,42 +1,52 @@
 ---
 title: CLI 사용법과 자주 만나는 오류
-description: fairyc 기본 명령어 정리와 함께 입문자가 자주 만나는 컴파일·실행 오류 해결법을 알려드립니다.
+description: fairyc v2.95.0 주요 명령어 정리와 함께 자주 만나는 컴파일·실행 오류 해결법을 알려드립니다.
 ---
 
-개발할 때 실제로 자주 쓰게 되는 `fairyc` 명령어와, 에러 코드가 떴을 때 당황하지 않고 고치는 방법을 정리했습니다.
+개발할 때 자주 쓰게 되는 `fairyc` 명령어와, 에러 코드가 떴을 때 해결하는 방법을 정리했습니다.
 
 ## 자주 쓰는 명령어
 
 | 명령어 | 언제 쓰나요? |
 | --- | --- |
-| `fairyc new <이름> --uid <고유ID> [--template <console\|win32>]` | 새 콘솔 또는 Win32 데스크톱 프로젝트 폴더를 처음 만들 때 |
-| `fairyc check [--locked]` | 실행 파일은 안 만들고 문법·타입·빌림 검사만 빠르게 돌릴 때 |
-| `fairyc build [--release] [--locked]` | `build/<이름>.exe` 실행 파일을 폴더에 생성할 때 (`--release`는 최적화) |
-| `fairyc package [--locked] [--json]` | Windows x64 Win32 프로젝트를 릴리스 빌드하고 `dist/`에 무서명 로컬 ZIP을 검증·생성할 때 |
-| `fairyc run [--release] [--locked] [-- <인자...>]` | 임시로 빌드해서 바로 실행해 보고 싶을 때 |
-| `fairyc test [--native] [--locked]` | `tests/` 아래 테스트를 인터프리터(기본) 또는 네이티브 바이너리(`--native`)로 돌릴 때 |
-| `fairyc explain <에러코드>` | 컴파일러가 뱉은 `E2101` 같은 코드의 뜻이 궁금할 때 |
+| `fairyc new <이름> --uid <고유ID> [--template <console\|v1\|v2\|win32>]` | 새 콘솔(기본 `v2` / 언어 22, `v1`은 언어 21) 또는 Win32 데스크톱 프로젝트 생성 |
+| `fairyc check [--locked] [--cache]` | 실행 파일은 안 만들고 문법·타입·빌림·효과 검사 (`fairy.lock` 수정 안 함) |
+| `fairyc lock [--native]` | 소스와 선택적 네이티브 입력을 `fairy.lock`에 명시적으로 기록 |
+| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | Linux AMD64 GCC 및 Windows AMD64 MSVC 네이티브 잠금 준비 |
+| `fairyc build [--release] [--locked] [--cache] [--explain-cache[=v2]]` | `build/` 아래에 네이티브 실행 파일 생성 (`--release`는 최적화) |
+| `fairyc run [--release] [--locked] [-- <인자...>]` | 임시로 빌드해서 바로 실행 (`--` 뒤 인자와 stdin 전달) |
+| `fairyc test [--native] [--release] [--locked]` | `tests/` 아래 테스트를 인터프리터 또는 네이티브 바이너리(`--native`)로 실행 |
+| `fairyc fmt --check [--workspace \| <파일.fy>]` / `fairyc fix --preview` | 포맷 검사 또는 자동 수정 미리보기 |
+| `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | C 헤더 점검, 타깃별 ABI 바인딩 검증, 핸들 소유권 계약 제안 |
+| `fairyc ffi-check <모듈> --header <헤더>` / `fairyc ffi-wrap <모듈>` | C 어댑터 선언 및 소유권 리포트 검사 / C11 헬퍼 생성 |
+| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C에서 호출 가능한 정적 라이브러리와 헤더 빌드 |
+| `fairyc package [--locked] [--json]` | Windows x64 Win32 프로젝트 릴리스 빌드 및 무서명 로컬 ZIP 검증·생성 |
+| `fairyc ownership-diff <이전> <이후>` | 두 워크스페이스 간 공개 소유권 계약(또는 `--templates`) 비교 |
+| `fairyc migrate --plan` / `fairyc migrate --from 1 --to 2 --check` | 이전 언어 버전 프로젝트의 전환 계획 확인 |
+| `fairyc language --json` / `fairyc examples --list \| --topic <이름>` | 내장 언어 22 문법 메타데이터와 예제 오프라인 조회 |
+| `fairyc doctor [--workspace --json]` / `fairyc targets` | 호스트 C 툴체인·캐시·오프라인 준비 상태와 타깃 지원 현황 확인 |
+| `fairyc explain <에러코드>` / `fairyc explain ownership <파일>:<줄>` | 진단 코드 설명 또는 소유권 경로 추적 |
 
-`fairyc experimental ...` 명령들은 컴파일러 개발자용 실험 명령이므로 일반 프로젝트에서는 위 기본 명령들만 쓰시면 됩니다.
+`fairyc experimental ...` 명령들은 컴파일러 개발자용 실험 명령이므로 일반 프로젝트에서는 위 기본 명령들을 사용하세요.
 
 ## 종료 코드 빠르게 읽기
 
-명령이 실패했을 때 프로세스 종료 코드만 봐도 어디서 막혔는지 감을 잡을 수 있습니다.
+명령이 실패했을 때 프로세스 종료 코드만 봐도 어디서 막혔는지 바로 알 수 있습니다.
 
-- **`0`**: 성공 (`run`에서는 내 프로그램도 `0`을 반환한 경우)
+- **`0`**: 성공 (`run`에서는 내 프로그램의 종료 코드도 그대로 전달)
 - **`2`**: 명령어 옵션이나 인자를 잘못 적음
 - **`3`**: 내 코드에 문법·타입·빌림·`@effects` 오류 있음
 - **`5`**: 실행 도중 정수 오버플로, 0으로 나누기, `assert` 실패로 멈춤(trap)
 - **`6`**: C 컴파일러(MSVC / GCC / Clang)를 못 찾았거나 링크 실패
-- **`7`**: `fairy.toml`이나 `fairy.lock`이 맞지 않음 (`check` 다시 실행 필요)
+- **`7`**: `fairy.toml`이나 `fairy.lock`이 맞지 않음 (`fairyc lock` 또는 `fairyc prepare --all` 실행 필요)
 
 ## 자주 만나는 오류와 해결법
 
-에러 메시지에 코드(예: `E2101`)가 나오면 터미널에 `fairyc explain E2101`을 쳐서 자세한 설명을 볼 수 있습니다. 자주 부딪히는 몇 가지를 예로 들면 다음과 같습니다.
+에러 메시지에 코드(예: `E2101`)가 나오면 터미널에 `fairyc explain E2101`을 쳐서 자세한 설명을 볼 수 있습니다. 자주 부딪히는 항목은 다음과 같습니다.
 
-1. **`E1001` — 변수 초기화 빠짐**: `var i32 count;`처럼 선언만 하면 안 됩니다. `var i32 count = 0;`처럼 초기값을 꼭 넣어 주세요.
-2. **`E1006` / `E0009` — 타입 섞임 또는 연속 비교**: `usize`와 `i32`를 그냥 더할 수 없으니 `as i32`로 변환하고, `0 < x < 10` 대신 `(0 < x) && (x < 10)`으로 괄호를 넣어 주세요.
-3. **`E1101` — 이미 넘긴 `resource` 또 사용**: 함수에 값으로 넘겨준 자원을 뒤에서 다시 쓰면 납니다. 호출 뒤에도 써야 한다면 매개변수를 `ref`나 `ref mut`으로 바꿔 보세요.
-4. **`E2101` — 빌린 동안 원본 수정**: `let r = ref data;`로 빌려놓고 아래에서 계속 쓰는데 중간에 `data`를 고치려고 하면 납니다. 읽기 참조(`ref`) 사용이 끝난 뒤 수정하세요.
-5. **`E4101` — `Result` 결과 안 챙김**: 파일 열기나 `io::write`의 `Result`를 그냥 무시하면 에러가 납니다. `switch`, `?`, 또는 `discard`로 처리하세요.
+1. **`E1001` — 변수 초기화 빠짐**: 값 없이 선언할 수 없습니다. `var count: i32 = 0`처럼 초기값을 꼭 넣어 주세요.
+2. **`E1006` / `E0009` — 타입 섞임 또는 연속 비교**: `usize`와 `i32`를 그냥 더할 수 없고, `0 < x < 10` 대신 `(0 < x) && (x < 10)`으로 괄호를 넣어 주세요.
+3. **`E1101` — 이미 넘긴 `resource` 또 사용**: 함수에 `move`로 넘겨준 자원을 뒤에서 다시 쓰면 납니다. 호출 뒤에도 써야 한다면 매개변수를 `view`나 `edit`로 바꿔 보세요.
+4. **`E2101` — 빌린 동안 원본 수정**: `r := view data`로 빌려놓고 아래에서 계속 쓰는데 중간에 `data`를 고치려고 하면 납니다. 읽기 빌림(`view`) 사용이 끝난 뒤 수정하세요.
+5. **`E4101` — `result` 결과 안 챙김**: 파일 열기나 `io.write`의 `result`를 그냥 무시하면 에러가 납니다. `switch`, `try`, `catch`, 또는 `discard`로 처리하세요.
 6. **`E7102` — `@effects(...)` 누락**: 콘솔이나 파일을 건드리는 함수를 불렀는데 내 함수 선언 위에 `@effects(console)` 등을 안 적었을 때 발생합니다.

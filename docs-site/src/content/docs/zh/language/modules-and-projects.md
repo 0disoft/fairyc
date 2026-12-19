@@ -1,43 +1,41 @@
 ---
 title: 模块、包与 std
-description: 学习 Fairy C 的模块与导入语法、pub 可见性、fairy.toml 工作区配置以及当前的 std 标准模块。
+description: 学习 Fairy C（语言 22）的路径模块、use 导入、export 可见性、fairy.toml 工作区以及 SDK 2.2.0 标准模块。
 ---
 
-当你需要把代码拆分到多个文件或引入其他库时，就会用到 Fairy C 的模块和包系统。这里没有头文件（`#include`），也没有 C 预处理器宏。
+当代码拆分为多个文件或引入其他库时，就会用到 Fairy C 的模块与包系统。这里没有头文件（`#include`）或 C 预处理器宏。
 
-## 1. 文件路径与 `module` 名称对应
+## 1. 文件路径即模块名
 
-每个 `.fy` 文件都以一条 `module` 声明开头，名称与它在源码根目录下的路径相对应（`src/app/math.fy` -> `module app::math;`）：
+语言 22 省略了显式的 `module` 声明。`source = "src"` 下的文件路径直接决定模块名（`src/app/math.fy` → `app.math`）：
 
-```c
-module app::math;
-
-pub fn i32 add(i32 a, i32 b) {
-    return a + b;
+```fairyc
+export add(a: i32, b: i32) -> i32 {
+    return a + b
 }
 ```
 
-只有标记了 `pub` 的条目才对其他模块可见。
+只有标记了 `export` 的项才对其他模块可见。
 
-## 2. 显式别名导入（`import ... as ...`）
+## 2. `use` 导入
 
-每次导入都必须指定别名（`as name`），让所有外部名称的来源都保持清晰明确的限定：
+`use` 语句位于文件顶部。省略 `as 别名` 时，路径的最后一段作为默认别名（`use std.io` → `io`）。`mem`、`mmio`、`cpu`、`simd`、`atomic` 为保留别名。
 
-```c
-module main;
-
-import app::math as math;
-import std::io as io;
+```fairyc
+use app.math as math
+use std.io
 
 @effects(console)
-fn i32 main() {
-    let i32 v = math::add(70, 7);
-    discard io::write_i32(v);
-    return 0;
+main() -> i32 {
+    v := math.add(70, 7)
+    _ := io.write_i32(v) catch err {
+        return 1
+    }
+    return 0
 }
 ```
 
-不允许使用通配符导入（`*`）或循环模块依赖。
+不允许通配符导入或循环模块依赖。
 
 ## 3. `fairy.toml`、工作区与 `fairy.lock`
 
@@ -50,7 +48,7 @@ schema = "fairyc.manifest/v1"
 uid = "example.my-app"
 name = "my-app"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"
 
 [workspace]
@@ -62,24 +60,26 @@ version = "0.1.0"
 features = []
 ```
 
-- 根目录下的 `[workspace]` 节允许你一起管理多个包（`examples/workspace_quickstart` 展示了这种目录结构）。
-- 运行 `fairyc check` 或 `fairyc test` 会将解析后的包依赖图记录到 `fairy.lock` 中。当你希望在依赖发生漂移时让构建直接失败，可以传入 `--locked`。
-- 需要额外链接器设置的 Windows 目标可以配合 `fairy.windows.json` 使用。
+- 根目录 `[workspace]` 允许统一管理多个包（参考 `examples/workspace_quickstart`）。
+- `fairyc check` 不会修改 `fairy.lock`。请显式运行 <strong>`fairyc lock`</strong> 生成或更新锁文件，再使用 `--locked` 校验一致性。
+- 在 Linux AMD64 GCC 和 Windows AMD64 MSVC 上执行锁定的原生 `build`/`run` 前，请先运行 `fairyc prepare --all`。
+- 需要额外链接选项的 Windows 目标需配合 `fairy.windows.json`。
 
-## 4. 可用的 `std` 模块
+## 4. 内置 `std.*` 模块（SDK `2.2.0`）
 
-当包链接了 `std` SDK 根目录时（如仓库示例中所示），可以使用以下模块：
+语言 22（`SDK 2.2.0`）内置了以下名称优先模块：
 
-| 模块 | 用途 | 示例函数 / 类型 |
+| 模块 | 用途 | 代表函数 / 类型 |
 | --- | --- | --- |
-| `std::io` | 控制台 I/O（`@effects(console)`） | `write`, `write_i32`, `write_i64`, `write_bytes`, `write_stderr` |
-| `std::vec` | 可增长容器 `Vec<T>` | `empty<T>`, `push<T>`, `pop<T>`, `at<T>`, `truncate<T>`, `clear<T>` |
-| `std::text` | UTF-8 字符串与 `CString` 辅助函数 | `validate_utf8`, `copy`, `append`, `as_bytes`, `cstring_from_text` |
-| `std::bytes` | 字节切片与缓冲区辅助函数 | 字节比较与操作辅助函数 |
-| `std::fs` | 文件系统操作（`@effects(filesystem)`） | `open_read`, `create_truncate`, `read`, `write_all`, `seek_start`, `close` |
-| `std::num` | 受检解析与窄化类型转换 | `parse_i64_decimal`, `usize_from_i64`, `u8_from_i64` |
-| `std::process` | 进程参数与退出处理 | `process::arg(...)` |
-| `std::alloc` | 显式分配器接口 | 显式缓冲区/资源分配原语 |
+| `std.io` | 控制台 I/O（`@effects(console)`） | `write`、`write_i32`、`write_i64`、`write_u32`、`write_bytes`、`write_stderr` |
+| `std.text` | UTF-8 字符串与 `CString` 辅助 | `validate_utf8`、`copy`、`append`、`as_bytes`、`from_buffer`、`into_buffer` |
+| `std.bytes` | 字节 `Buffer` 与切片辅助 | `empty`、`with_capacity`、`copy`、`len`、`equal`、`compare`、`decode_lower_hex` |
+| `std.fs` | 文件系统操作（`@effects(filesystem)`） | `open_read_utf8`、`create_truncate_utf8`、`File`、`FileError` |
+| `std.num` | 受检解析与窄化转换 | `parse_i64_decimal`、`format_i64_decimal`、`u8_from_i64`、`usize_from_i64`、`i64_from_usize` |
+| `std.process` | 进程参数 | `arg_count`、`arg` |
+| `std.alloc` | 显式 arena 分配器接口 | `Arena`、`create`、`error_status` |
+
+此外还支持按需导入的可选模块（`vec`、`json`、`alloc`）以及对齐内存模块 `std.memory`。
 
 ---
 

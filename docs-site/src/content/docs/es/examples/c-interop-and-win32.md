@@ -1,60 +1,64 @@
 ---
 title: Interoperabilidad con C y aplicaciones Win32
-description: Llama a funciones de C con @repr(C) y unsafe extern C fn, y explora ejemplos reales de Win32 (win32_minimal y win32_hash).
+description: Llama a funciones de C con @repr(C) y contratos de propiedad extern C, usa verificadores de enlaces C y explora win32_minimal y win32_hash.
 ---
 
-Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño de memoria en C y funciones externas.
+Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño C y funciones externas (en sintaxis de lenguaje 22).
 
 ## 1. Tres piezas clave de interoperabilidad con C
 
-### `@repr(C)` para diseños de estructura
-Normalmente el compilador es libre de reordenar los campos de un `struct`. Añade `@repr(C)` al compartir una estructura a través de una frontera con C para que el diseño y la alineación coincidan con C (`examples/win32_hash/src/writer.fy`):
+### `@repr(C)` para fijar el diseño de estructuras
+Normalmente el compilador puede reordenar los campos de una estructura. Añade `@repr(C)` al compartir una estructura con C para mantener el orden y alineación exactos:
 
-```c
+```fairyc
 @repr(C)
-pub struct Observation {
-    u32 phase;
-    u32 error;
-    u32 exists;
+export struct Observation {
+    phase: u32
+    error: u32
+    exists: u32
 }
 ```
 
-### `unsafe extern C fn` y `unsafe { ... }`
-Declara funciones externas de C con `unsafe extern C fn` e invócalas dentro de `unsafe { ... }`. Colocar la llamada `unsafe` dentro del bloque `cleanup` de un `resource` mantiene limpio y seguro el resto de tu código Fairy C:
+### Contratos de propiedad `extern C` y `unsafe { ... }`
+Declara funciones externas con `extern C`, anotando cada parámetro de puntero sin procesar con `borrow`, `consume`, `retain` u `out owned` (o `@ffi_unchecked`). Poner la llamada `unsafe` dentro del bloque `drop` de un `resource` mantiene seguro el resto del código Fairy C:
 
-```c
+```fairyc
 @effects(filesystem)
-unsafe extern C fn void hash_writer_drop(ptr mut void context);
+extern C hash_writer_drop(context: consume *void)
 
 @effects(filesystem)
-pub resource Writer {
-    ptr mut void handle;
-    cleanup { unsafe { hash_writer_drop(this.handle); } }
+export resource Writer {
+    handle: *void
+    drop {
+        unsafe { hash_writer_drop(self.handle) }
+    }
 }
 ```
 
-Cuando el símbolo exportado en C tenga un nombre distinto al declarado en Fairy C, añade `@link_name("c_symbol")`:
+Cuando el símbolo exportado en C difiera del nombre en Fairy C, añade `@link_name("c_symbol")`:
 
-```c
+```fairyc
 @link_name("strlen")
-unsafe extern C fn usize c_strlen(ptr u8 text);
+extern C c_strlen(text: borrow *const u8) -> usize
 ```
 
-### Pasar callbacks a C (`examples/c_interop_callback`)
-Se pueden pasar callbacks síncronos de Fairy a través de firmas con punteros sin procesar (`unsafe extern C fn` no puede aceptar directamente `ref T` seguro — `E5102`):
+### Verificación de cabeceras y ejemplos de propiedad multirrecurso
+El repositorio incluye tres recorridos de limpieza de recursos C:
+- `examples/sqlite_resource` (con versión en lenguaje 22 bajo `examples/sqlite_resource/language22`)
+- `examples/zlib_resource`
+- `examples/libpng_resource` (añadido en `v2.93.0` para verificar propiedad multirrecurso)
 
-```c
-unsafe extern C fn i32 legacy_filter(
-    unsafe extern C fn i32(i32, ptr mut void) predicate, ptr mut void data);
+Puedes inspeccionar cabeceras y verificar contratos de enlace con:
 
-unsafe fn i32 keep_large(i32 value, ptr mut void data) {
-    return if (value >= 10) { 1 } else { 0 };
-}
+```sh
+fairyc bind native/png_adapter.h --suggest-contracts
+fairyc ffi-check image --header native/png_adapter.h --ownership-report --strict
+fairyc bind native/png_adapter.h --review --compare-header baseline.h
 ```
 
 ## 2. Configuración del puente Win32 (`fairy.windows.json`)
 
-Los ejemplos de escritorio usan una configuración `fairy.windows.json` (`fairyc.windows-build/v1`) para enlazar adaptadores en C, recursos `.rc` y bibliotecas de Windows:
+Los ejemplos de escritorio usan `fairy.windows.json` (`fairyc.windows-build/v1`) para enlazar archivos C, recursos `.rc` y bibliotecas de Windows:
 
 ```json
 {
@@ -68,10 +72,10 @@ Los ejemplos de escritorio usan una configuración `fairy.windows.json` (`fairyc
 
 ## 3. Ejemplo 1: `examples/win32_minimal`
 
-Una GUI mínima de Win32 que separa la fontanería del sistema operativo de la lógica de la aplicación:
+Una GUI Win32 mínima que separa la fontanería del sistema operativo de la lógica de aplicación:
 
-- **Puente en C (`native/window.c`, `native/ime.c`)**: Creación de ventana, bucle de eventos Win32, composición Hangul/IME y APIs de DPI y fuentes.
-- **Fairy C (`src/main.fy`)**: Diseño escalado por DPI (`on_size`, `on_dpi`), manejo de teclado y Tab (`on_key`, `on_tab`) y procesamiento de texto (`on_click`).
+- **Puente C (`native/window.c`, `native/ime.c`)**: creación de ventana, bucle de mensajes Win32, composición IME y APIs de DPI/fuentes.
+- **Fairy C (`src/main.fy`)**: diseño escalado por DPI (`on_size`, `on_dpi`), manejo de teclado/Tab (`on_key`, `on_tab`) y procesamiento de texto (`on_click`).
 
 ```powershell
 cd examples/win32_minimal
@@ -79,11 +83,11 @@ fairyc build --release
 .\build\win32-minimal.exe
 ```
 
-En la medición de empaquetado para distribución `windows-gui-slim-20261111` (eliminando los ayudantes opcionales de pipe/smoke test mientras se mantienen la CRT estática y las importaciones de DLL de Windows), el binario release para Windows x64 MSVC midió `121,344` bytes con la CLI en Go y `123,904` bytes (`121 KiB`) con la CLI propia.
+En la medición `windows-gui-slim-20261111` (quitando auxiliares opcionales de prueba y manteniendo CRT estática e importaciones DLL de Windows), el binario release en Windows x64 MSVC midió `121,344` bytes con la CLI Go y `123,904` bytes (`121 KiB`) con la CLI escrita en Fairy C.
 
 ## 4. Ejemplo 2: `examples/win32_hash` (Fairy Hash)
 
-Una utilidad combinada de escritorio y CLI `--hash <file> [report]` para integridad SHA-256 que combina `std::fs`, `std::bytes`, `std::process`, `std::io` y `@effects(console, filesystem, clock)` con un puente delgado en C (`native/window.c`, `native/reader.c`, `native/writer.c`).
+Una utilidad de integridad SHA-256 combinada de escritorio y CLI (`--hash <file> [report]`) que une `std.fs`, `std.bytes`, `std.process`, `std.io` y `@effects(console, filesystem, clock)` con un puente C ligero (`native/window.c`, `native/reader.c`, `native/writer.c`).
 
 ```powershell
 cd examples/win32_hash
@@ -91,24 +95,24 @@ fairyc build --release
 .\build\win32-hash.exe --hash path\to\file
 ```
 
-En la compilación release bloqueada para Windows x64 del `2026-11-13` (`fairyc-go.exe build --locked --release`, incrustando un `.ico` de 9 tamaños, `VERSIONINFO` y el manifiesto de Common Controls v6), `FairyHash.exe` midió `196,096` bytes (`191.5 KiB`; `188,416` bytes antes de incrustar esos recursos de icono y versión).
+En la compilación release bloqueada en Windows x64 del `2026-11-13` (`--locked --release`, incrustando `.ico` de 9 tamaños, `VERSIONINFO` y manifiesto Common Controls v6), `FairyHash.exe` midió `196,096` bytes (`191.5 KiB`; `188,416` bytes antes de incrustar esos recursos).
 
-> Estas mediciones de tamaño corresponden a esas compilaciones release concretas de Windows x64 MSVC con sus adaptadores en C y CRT estática: son cifras reales de ejemplo, no una garantía general para todos los binarios de Fairy C.
+> Estas medidas de `121 KiB` y `191.5 KiB` corresponden a esas compilaciones concretas en Windows x64 MSVC con CRT estática y puentes C; no representan una garantía general para todo binario de Fairy C.
 
-## 5. Flujo completo de aplicación Win32 (de `new --template win32` a `package`)
+## 5. Flujo completo de app Win32 (`new --template win32` → `package`)
 
-Con la compilación actual desde `main`, puedes generar una aplicación de escritorio Win32, configurar su icono y versión, compilar en release y empaquetar un ZIP portátil sin firmar. (Preparar recursos de escritorio y empaquetar requiere Windows x64, MSVC + Windows SDK.)
+Puedes crear un proyecto de escritorio Win32, personalizar su icono y versión, compilar el ejecutable release y empaquetar un ZIP portátil sin firmar. (La plantilla Win32 actual genera un proyecto `fairyc-language/21`, y compilar/empaquetar requiere Windows x64, MSVC y Windows SDK.)
 
-1. **Crear el proyecto Win32**: Genera `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc` y el código/pruebas iniciales.
+1. **Crear el proyecto Win32**: genera `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc` y fuentes/pruebas iniciales.
 
    ```powershell
    fairyc new my-tool --uid example.my-tool --template win32
    cd my-tool
    ```
 
-2. **Configurar icono, identidad y versión**:
-   - **Icono e identidad (`app.toml`)**: Edita `product_name`, `company_name`, `description`, `executable_name` e `icon = "native/app.ico"` (una ruta `.ico` relativa al proyecto).
-   - **Versión (`fairy.toml`)**: Define `[package] version = "0.1.0"`, que alimenta el recurso `VERSIONINFO` y los metadatos del paquete.
+2. **Configurar icono, marca y versión**:
+   - **Icono y marca (`app.toml`)**: edita `product_name`, `company_name`, `description`, `executable_name` e `icon = "native/app.ico"` (ruta `.ico` relativa al proyecto).
+   - **Versión (`fairy.toml`)**: define `[package] version = "0.1.0"`, que alimenta `VERSIONINFO` y los metadatos del paquete.
 
    ```toml
    [app]
@@ -121,15 +125,17 @@ Con la compilación actual desde `main`, puedes generar una aplicación de escri
    icon = "native/app.ico"
    ```
 
-3. **Comprobar, probar y compilar en release**:
+3. **Bloquear, comprobar, probar y compilar en modo release**:
 
    ```powershell
-   fairyc check
+   fairyc lock
+   fairyc check --locked
    fairyc test --locked --file tests/domain.fy
+   fairyc prepare --all
    fairyc build --locked --release
    ```
 
-4. **Crear y validar el ZIP portátil (`package`)**: Genera un archivo ZIP local sin firmar y su informe de verificación en `dist/`.
+4. **Crear y validar el ZIP portátil (`package`)**: genera un archivo local sin firmar y un informe de verificación en `dist/`.
 
    ```powershell
    fairyc package --locked --json

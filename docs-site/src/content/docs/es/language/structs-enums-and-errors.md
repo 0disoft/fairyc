@@ -1,122 +1,93 @@
 ---
 title: Estructuras, enums y switch
-description: Aprende estructuras de Fairy C, abreviatura de campos, sintaxis Type::method, enums, coincidencia exhaustiva con switch y propagación de errores con Option, Result y ?.
+description: Aprende struct, enum, switch exhaustivo, result[T, E] y propagación de errores con fails/try/catch en Fairy C lenguaje 22.
 ---
 
-Cuando los programas crecen más allá de unos cuantos enteros, querrás agrupar campos y modelar múltiples resultados de forma limpia. Fairy C combina `struct`, `enum`, `switch` exhaustivo y `Option` / `Result` para esto.
+Cuando los programas crecen más allá de unos cuantos enteros, querrás agrupar campos y modelar múltiples resultados de forma limpia. Fairy C combina `struct`, `enum`, `switch` exhaustivo y `result[T, E]` / `fails` / `try`.
 
-## 1. Estructuras y abreviatura de campos
+## 1. Estructuras (`struct`)
 
-Define un registro simple con `struct`. Añade `pub` a los campos que quieras que sean accesibles fuera del módulo que los define:
+Define un registro simple con `struct`. Añade `export` a los tipos y campos que quieras exponer fuera del módulo:
 
-```c
-pub struct Point {
-    pub i32 x;
-    pub i32 y;
+```fairyc
+export struct Point {
+    export x: i32
+    export y: i32
 }
 
-fn i32 demo() {
-    let i32 x = 10;
-    let i32 y = 32;
-
-    // .y es abreviatura de .y = y
-    let Point p = Point { .x = x, .y };
-    return p.x + p.y;
+demo() -> i32 {
+    p := Point { x: 10, y: 32 }
+    return p.x + p.y
 }
 ```
 
-Siempre que una variable local tenga el mismo nombre que el campo, `.field` funciona como abreviatura. Todos los campos deben proporcionarse en el orden de declaración.
-
-### Métodos con `Type::method`
-
-Asocia funciones con un `struct` o `resource` prefijando el nombre con `Type::`. Cuando el primer parámetro se llama `this` (`ref T this`, `ref mut T this` o `T this`), puedes llamarlo con sintaxis de punto:
-
-```c
-struct Counter {
-    i32 value;
-}
-
-fn i32 Counter::read(ref Counter this) {
-    return this.value;
-}
-
-fn void Counter::add(ref mut Counter this, i32 delta) {
-    this.value += delta;
-}
-
-fn i32 main() {
-    var Counter c = Counter { .value = 75 };
-    c.add(2);
-    return c.read();
-}
-```
+Proporciona todos los campos en orden de declaración usando `campo: valor`.
 
 ## 2. Enums y enums compatibles con C
 
-Usa `enum` para representar variantes mutuamente excluyentes, que opcionalmente llevan campos inertes con nombre como carga útil:
+Usa `enum` para representar variantes mutuamente excluyentes, opcionalmente con campos inertes de carga útil:
 
-```c
+```fairyc
 enum ParseError {
-    Empty;
-    InvalidByte { u8 offset; u8 byte; };
+    Empty
+    InvalidByte {
+        offset: u8
+        byte: u8
+    }
 }
 ```
 
-Cuando el tipo esperado se conoce por el contexto, construye variantes empezando con un punto: `.Empty` o `.InvalidByte { .offset = 2, .byte = 255 }`.
+Cuando el tipo esperado se conoce por el contexto, construye variantes empezando con un punto: `.Empty` o `.InvalidByte { offset: 2, byte: 255 }`.
 
 Para enums enteros simples con diseño de C dentro de registros `@repr(C)`, anota el tipo entero de C subyacente:
 
-```c
-@repr(c::uint)
+```fairyc
+@repr(c.uint)
 enum Status {
-    Ready;
-    Busy;
+    Ready
+    Busy
 }
 ```
 
 ## 3. `switch` exhaustivo
 
-`switch` te obliga a cubrir cada variante explícitamente. No existe paso implícito (fallthrough) al estilo de C entre casos.
+`switch` te obliga a cubrir cada variante explícitamente. No existe fallthrough implícito al estilo de C.
 
-```c
-fn i32 code_of(ParseError err) {
+```fairyc
+code_of(err: ParseError) -> i32 {
     return switch (err) {
         case .Empty: { 1 }
-        case .InvalidByte { .offset = pos, .byte = _ }: {
+        case .InvalidByte { offset: pos, byte: _ }: {
             (pos as i32) + 10
         }
-    };
+    }
 }
 ```
 
 - Cada `case` requiere un bloque `{ ... }`.
-- Los campos sin usar se pueden ignorar con `_`, y dejar una expresión final sin `;` permite que el propio `switch` devuelva un valor.
+- Los campos sin usar se pueden ignorar con `_`, y la expresión final permite que el propio `switch` devuelva un valor.
 
-## 4. `Option<T>`, `Result<T, E>` y `?`
+## 4. `result[T, E]`, `fails`, `try` y `catch`
 
-- **`Option<T>`**: `.some(value)` o `.none`
-- **`Result<T, E>`**: `.ok(value)` o `.err(error)` (`result.is_ok` también devuelve un `bool` con el estado de éxito)
+En lenguaje 22, las funciones que pueden fallar declaran `-> T fails E`. Dentro del cuerpo, `return valor` construye `.ok(valor)` y `fail error` construye `.err(error)`:
 
-Para propagar errores hacia arriba sin escribir `switch` repetitivos, añade el sufijo `?`:
-
-```c
-fn Result<i32, ParseError> add_one(Result<i32, ParseError> input) {
-    let i32 n = input?;    // devuelve .err(...) anticipadamente si falla
-    return .ok(n + 1);
+```fairyc
+add_one(input: result[i32, ParseError]) -> i32 fails ParseError {
+    n := try input
+    return n + 1
 }
 ```
 
-### `@must_use` y `discard`
+- **`try expr`**: propaga `.err(...)` inmediatamente a la función contenedora, o extrae `.ok(...)`.
+- **`catch err { ... }`**: maneja un error directamente en la inicialización de un enlace (`v := fallible() catch err { return 1 }`). La llamada se evalúa una vez.
+- **`option[T]`**: representa valores opcionales con `.some(valor)` o `.none`.
 
-Ignorar un `Result` sin manejarlo es un error de compilación. Si quieres descartar intencionadamente un `Result` (o cualquier función marcada con `@must_use`), reconócelo explícitamente con `discard`:
+### Ignorar resultados explícitamente con `discard`
 
-```c
-discard add_one(.err(.Empty));
+Ignorar un `result` sin manejarlo es un error de compilación (`E4101`). Si quieres descartarlo de forma intencional (o cualquier retorno marcado `@must_use`), reconócelo explícitamente con `discard`:
 
-@must_use
-fn usize bytes_written() {
-    return 16;
-}
+```fairyc
+discard add_one(.err(.Empty))
 ```
 
 ---

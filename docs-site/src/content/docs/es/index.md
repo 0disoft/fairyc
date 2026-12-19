@@ -1,11 +1,11 @@
 ---
 title: Fairy C
-description: Un lenguaje experimental de programación de sistemas nativos con limpieza explícita de recursos, verificación de préstamos e interoperabilidad con C.
+description: Un lenguaje experimental de programación de sistemas nativo con limpieza explícita de recursos, verificación de préstamos e interoperabilidad con C.
 ---
 
-Fairy C es un lenguaje experimental de programación de sistemas diseñado para generar binarios nativos pequeños como C, detectando en tiempo de compilación fugas de recursos, préstamos colgantes y desbordamientos de enteros.
+Fairy C es un lenguaje experimental de programación de sistemas diseñado para compilar binarios nativos pequeños como C, detectando fugas de recursos, préstamos colgantes y desbordamientos de enteros en tiempo de compilación.
 
-El compilador actual `fairyc` es un prototipo Stage 0 escrito en Go. Compila paquetes `.fy` a través de un backend C11 usando la cadena de herramientas de C de tu sistema (MSVC + Windows SDK en Windows, o GCC/Clang en Linux).
+El compilador actual `fairyc` es un prototipo Stage 0 escrito en Go. Compila paquetes `.fy` mediante un backend C11 (o un backend nativo LLVM en destinos Linux seleccionados) usando la cadena de herramientas C del sistema (MSVC + Windows SDK en Windows, o GCC/Clang en Linux). Las nuevas plantillas de consola usan por defecto **`fairyc-language/22` (SDK `2.2.0`)**.
 
 ## Por dónde empezar
 
@@ -14,6 +14,6 @@ El compilador actual `fairyc` es un prototipo Stage 0 escrito en Go. Compila paq
 - **Ejemplos**: [Interoperabilidad con C y aplicaciones Win32](./examples/c-interop-and-win32/)
 - **CLI y estado**: [Uso de la CLI y errores comunes](./cli/commands-and-errors/) · [Soporte actual y limitaciones](./support/status-and-limits/)
 
-## Fairy C vs. Brownie C
+## Fairy C frente a Brownie C
 
-Mientras **Fairy C** crea ejecutables nativos independientes y bibliotecas de C/SO, **Brownie C** es un lenguaje aparte de reglas integradas y transformación de bytes que se ejecuta dentro de una VM acotada. El propio compilador y la VM de Brownie C están escritos en Fairy C.
+Mientras **Fairy C** compila ejecutables nativos independientes y bibliotecas C/OS, **Brownie C** es un lenguaje incrustado independiente para reglas y comprobaciones de bytes dentro de una máquina virtual acotada. El propio compilador y la VM de Brownie C están escritos en Fairy C.

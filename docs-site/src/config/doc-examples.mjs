@@ -13,50 +13,42 @@ export const docExamples = [
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"`,
 	},
 	{
 		id: 'first-program-main',
 		page: 'start/first-program.md',
 		kind: 'fy',
-		source: `module main;
-
-pub fn i32 answer() {
-    return 77;
+		source: `export answer() -> i32 {
+    return 77
 }
 
-fn i32 main() {
-    return answer() - 77;
+main() -> i32 {
+    return answer() - 77
 }`,
 	},
 	{
 		id: 'first-program-test',
 		page: 'start/first-program.md',
 		kind: 'fy',
-		source: `module tests::main;
-
-import main as app;
+		source: `use main as app
 
 @test
-fn void answer_is_77() {
-    assert(app::answer() == 77);
+answer_is_77() {
+    assert(app.answer() == 77)
 }`,
 	},
 	{
-		id: 'control-flow-closure',
+		id: 'control-flow-generics',
 		page: 'language/control-flow-and-functions.md',
 		kind: 'fy',
-		source: `fn i32 apply_once(fn i32(i32) f, i32 x) {
-    return f(x);
+		source: `pick_first[T](first: T, second: T) -> T {
+    return first
 }
 
-fn i32 make_result() {
-    let i32 offset = 7;
-    let fn i32(i32) add_offset = fn [i32 offset] i32(i32 x) {
-        return x + offset;
-    };
-    return apply_once(add_offset, 70);
+demo_generic() -> i32 {
+    return pick_first@[i32](77, 0)
 }`,
 	},
 	{
@@ -64,69 +56,70 @@ fn i32 make_result() {
 		page: 'language/structs-enums-and-errors.md',
 		kind: 'fy',
 		source: `enum ParseError {
-    Empty;
-    InvalidByte { u8 offset; u8 byte; };
+    Empty
+    InvalidByte {
+        offset: u8
+        byte: u8
+    }
 }`,
 	},
 	{
 		id: 'structs-parse-error-switch',
 		page: 'language/structs-enums-and-errors.md',
 		kind: 'fy',
-		source: `fn i32 code_of(ParseError err) {
+		source: `code_of(err: ParseError) -> i32 {
     return switch (err) {
         case .Empty: { 1 }
-        case .InvalidByte { .offset = pos, .byte = _ }: {
+        case .InvalidByte { offset: pos, byte: _ }: {
             (pos as i32) + 10
         }
-    };
+    }
 }`,
 	},
 	{
 		id: 'structs-add-one-result',
 		page: 'language/structs-enums-and-errors.md',
 		kind: 'fy',
-		source: `fn Result<i32, ParseError> add_one(Result<i32, ParseError> input) {
-    let i32 n = input?;
-    return .ok(n + 1);
+		source: `add_one(input: result[i32, ParseError]) -> i32 fails ParseError {
+    n := try input
+    return n + 1
 }`,
 	},
 	{
 		id: 'memory-region-alloc',
 		page: 'language/memory-and-resources.md',
 		kind: 'fy',
-		source: `import std::alloc as alloc;
+		source: `use std.alloc
 
-fn i32 use_scratch(alloc::Arena arena) {
-    var alloc::Arena mutable_arena = arena;
-    region scratch in ref mut mutable_arena {
+use_scratch(arena: alloc.Arena) -> i32 {
+    var mutable_arena := move arena
+    region scratch in edit mutable_arena {
     }
-    return 0;
+    return 0
 }`,
 	},
 	{
 		id: 'modules-app-math',
 		page: 'language/modules-and-projects.md',
 		kind: 'fy',
-		source: `module app::math;
-
-pub fn i32 add(i32 a, i32 b) {
-    return a + b;
+		source: `export add(a: i32, b: i32) -> i32 {
+    return a + b
 }`,
 	},
 	{
 		id: 'modules-main',
 		page: 'language/modules-and-projects.md',
 		kind: 'fy',
-		source: `module main;
-
-import app::math as math;
-import std::io as io;
+		source: `use app.math as math
+use std.io
 
 @effects(console)
-fn i32 main() {
-    let i32 v = math::add(70, 7);
-    discard io::write_i32(v);
-    return 0;
+main() -> i32 {
+    v := math.add(70, 7)
+    _ := io.write_i32(v) catch err {
+        return 1
+    }
+    return 0
 }`,
 	},
 	{
@@ -139,7 +132,7 @@ fn i32 main() {
 uid = "example.my-app"
 name = "my-app"
 version = "0.1.0"
-language = "fairyc-language/20"
+language = "fairyc-language/22"
 source = "src"
 
 [workspace]
