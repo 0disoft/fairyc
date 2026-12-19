@@ -39,19 +39,9 @@ func (p *BatchPlan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 		return fmt.Errorf("exclusive edit lock unavailable: %w", err)
 	}
 
-	var journal editStage
-	publications := make([]batchPublication, 0, len(p.files))
-	keepRecovery := false
+	var batch stagedBatch
 	defer func() {
-		for _, file := range publications {
-			err = errors.Join(err, file.replacement.remove(root))
-			if !keepRecovery {
-				err = errors.Join(err, file.backup.remove(root))
-			}
-		}
-		if !keepRecovery {
-			err = errors.Join(err, journal.remove(root), root.Remove(editLock))
-		}
+		err = batch.cleanup(root, err)
 		if err != nil && p.baseline == nil {
 			err = fmt.Errorf("edit batch published before cleanup failed: %w", err)
 		}
@@ -67,40 +57,72 @@ func (p *BatchPlan) ApplyWithOptions(options ...ApplyOptions) (err error) {
 	if err := validateOverlays(ctx, p.root, overlays, p.required); err != nil {
 		return err
 	}
-	for _, file := range p.files {
-		publications = append(publications, batchPublication{batchFile: file})
-		if err := publications[len(publications)-1].stage(root, policy); err != nil {
-			return fmt.Errorf("stage batch source %s: %w", file.path, err)
-		}
-	}
-	journal, err = writeBatchJournal(root, publications, policy)
-	if err != nil {
+	if err := batch.stage(root, p.files, policy); err != nil {
 		return err
 	}
 	if err := p.checkBatchBaseline(ctx); err != nil {
 		return err
 	}
-	for _, file := range publications {
-		if err := verifyEditStage(ctx, root, file.backup.path, file.backup.info, file.before); err != nil {
-			return fmt.Errorf("verify backup for %s: %w", file.path, err)
-		}
-	}
-	for i, file := range publications {
-		if err := file.publish(root, policy); err != nil {
-			rollbackErr := rollbackBatch(context.WithoutCancel(ctx), root, publications[:i], policy)
-			keepRecovery = rollbackErr != nil
-			if keepRecovery {
-				rollbackErr = fmt.Errorf("batch recovery required; inspect %s: %w", filepath.ToSlash(journal.path), rollbackErr)
-			}
-			return errors.Join(fmt.Errorf("publish batch source %s: %w", file.path, err), rollbackErr)
-		}
-		publications[i].replacement.path = "" // The destination now owns the staged object.
+	if err := batch.publish(root, policy); err != nil {
+		return err
 	}
 	for i := range p.Report.Edits {
 		p.Report.Edits[i].Applied = true
 	}
 	p.baseline = nil
 	return nil
+}
+
+type stagedBatch struct {
+	files        []batchPublication
+	journal      editStage
+	keepRecovery bool
+}
+
+func (batch *stagedBatch) stage(root *os.Root, files []batchFile, policy ApplyOptions) error {
+	batch.files = make([]batchPublication, 0, len(files))
+	for i, file := range files {
+		batch.files = append(batch.files, batchPublication{batchFile: file})
+		if err := batch.files[i].stage(root, policy); err != nil {
+			return fmt.Errorf("stage batch source %s: %w", file.path, err)
+		}
+	}
+	var err error
+	batch.journal, err = writeBatchJournal(root, batch.files, policy)
+	return err
+}
+
+func (batch *stagedBatch) publish(root *os.Root, policy ApplyOptions) error {
+	for _, file := range batch.files {
+		if err := verifyEditStage(policy.Context, root, file.backup.path, file.backup.info, file.before); err != nil {
+			return fmt.Errorf("verify backup for %s: %w", file.path, err)
+		}
+	}
+	for i, file := range batch.files {
+		if err := file.publish(root, policy); err != nil {
+			rollbackErr := rollbackBatch(context.WithoutCancel(policy.Context), root, batch.files[:i], policy)
+			batch.keepRecovery = rollbackErr != nil
+			if batch.keepRecovery {
+				rollbackErr = fmt.Errorf("batch recovery required; inspect %s: %w", filepath.ToSlash(batch.journal.path), rollbackErr)
+			}
+			return errors.Join(fmt.Errorf("publish batch source %s: %w", file.path, err), rollbackErr)
+		}
+		batch.files[i].replacement.path = "" // The destination now owns the staged object.
+	}
+	return nil
+}
+
+func (batch *stagedBatch) cleanup(root *os.Root, err error) error {
+	for _, file := range batch.files {
+		err = errors.Join(err, file.replacement.remove(root))
+		if !batch.keepRecovery {
+			err = errors.Join(err, file.backup.remove(root))
+		}
+	}
+	if !batch.keepRecovery {
+		err = errors.Join(err, batch.journal.remove(root), root.Remove(editLock))
+	}
+	return err
 }
 
 func (p *BatchPlan) checkBatchBaseline(ctx context.Context) error {
