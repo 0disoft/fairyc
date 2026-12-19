@@ -47,3 +47,23 @@ func TestFormatTreeMatchesReturnedBytes(t *testing.T) {
 		})
 	}
 }
+
+func TestDetachedTextRangeMatchesFullResult(t *testing.T) {
+	for _, input := range []string{
+		"module main;\nfn i32 main() { return 0; }\n",
+		"module main;  \r\nfn i32 main() { return 0; }  \r\n",
+		"module main;\nfn i32 main( { return 0; }\n",
+	} {
+		for _, start := range []int{0, len("module main;\n")} {
+			want, wantErr := FormatDetachedRange("main.fy", []byte(input), source.DefaultLimits(), start, len(input))
+			if wantErr != nil && !errors.Is(wantErr, ErrMalformedSource) {
+				t.Fatal(wantErr)
+			}
+			got, err := FormatDetachedTextRange("main.fy", []byte(input), source.DefaultLimits(), start, len(input))
+			want.Tree = GreenTree{}
+			if !errors.Is(err, wantErr) || !reflect.DeepEqual(got, want) {
+				t.Fatalf("text-only formatting differs for %q from %d: got %v, want %v", input, start, err, wantErr)
+			}
+		}
+	}
+}

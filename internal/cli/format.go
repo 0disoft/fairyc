@@ -58,7 +58,7 @@ func runWorkspaceFormatCheck(root string, stderr io.Writer) int {
 }
 
 func checkSourceFormat(path string, contents []byte, limits source.Limits, stderr io.Writer) int {
-	formatted, err := formatter.FormatDetached(path, contents, limits)
+	formatted, err := formatter.FormatDetachedTextRange(path, contents, limits, 0, len(contents))
 	if errors.Is(err, formatter.ErrMalformedSource) {
 		if err := writeDiagnostics(stderr, path, contents, formatted.Diagnostics); err != nil {
 			return ExitInternalFailure

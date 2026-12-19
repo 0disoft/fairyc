@@ -93,18 +93,24 @@ func FormatDetached(relativePath string, input []byte, limits source.Limits) (Re
 
 // FormatDetachedRange applies the FormatRange rules without binding the module to a source root.
 func FormatDetachedRange(relativePath string, input []byte, limits source.Limits, start, end int) (Result, error) {
-	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeFormattingSyntax)
+	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeFormattingSyntax, true)
+}
+
+// FormatDetachedTextRange performs the same full-file checks as FormatDetachedRange
+// for consumers that need only bytes and diagnostics. Tree is left empty.
+func FormatDetachedTextRange(relativePath string, input []byte, limits source.Limits, start, end int) (Result, error) {
+	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeFormattingSyntax, false)
 }
 
 // FormatRange formats only whitespace within [start, end) and verifies the
 // complete resulting file. A nonempty selection ending at EOF can also insert
 // a final newline.
 func FormatRange(relativePath string, input []byte, limits source.Limits, start, end int) (Result, error) {
-	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeSyntax)
+	return formatRange(relativePath, input, limits, start, end, frontend.AnalyzeSyntax, true)
 }
 
 func formatRange(relativePath string, input []byte, limits source.Limits, start, end int,
-	analyze func(source.File, source.Limits) (frontend.SyntaxResult, error)) (Result, error) {
+	analyze func(source.File, source.Limits) (frontend.SyntaxResult, error), includeTree bool) (Result, error) {
 	if start < 0 || end < start || end > len(input) {
 		return Result{}, errors.New("invalid formatting byte range")
 	}
@@ -113,13 +119,14 @@ func formatRange(relativePath string, input []byte, limits source.Limits, start,
 		return Result{}, err
 	}
 	if !before.Tree.ErrorFree() {
-		// Only malformed input returns the original snapshot. Successful
-		// formatting publishes the checked output tree built below instead.
-		green, err := BuildGreen(before.Tree)
-		if err != nil {
-			return Result{}, err
+		result := Result{Bytes: slices.Clone(input), Malformed: true, Diagnostics: slices.Clone(before.Tree.Diagnostics)}
+		if includeTree {
+			result.Tree, err = BuildGreen(before.Tree)
+			if err != nil {
+				return Result{}, err
+			}
 		}
-		return Result{Bytes: slices.Clone(input), Tree: green, Malformed: true, Diagnostics: slices.Clone(before.Tree.Diagnostics)}, ErrMalformedSource
+		return result, ErrMalformedSource
 	}
 
 	formatted := formatTrivia(before.Tree, start, end)
@@ -135,6 +142,9 @@ func formatRange(relativePath string, input []byte, limits source.Limits, start,
 	}
 	if !equivalentSignificantTokens(before.Tree, after.Tree) {
 		return Result{}, errors.New("formatter changed significant tokens")
+	}
+	if !includeTree {
+		return Result{Bytes: formatted}, nil
 	}
 	formattedGreen, err := BuildGreen(after.Tree)
 	if err != nil {
