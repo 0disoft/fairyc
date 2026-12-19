@@ -2,6 +2,7 @@ package cdriver
 
 import (
 	"github.com/0disoft/fairyc/internal/target"
+	"strings"
 	"testing"
 )
 
@@ -18,5 +19,18 @@ func TestStableBuildPolicy(t *testing.T) {
 		if !p.SourceLock || p.NativeLock != tc.want || p.FinalImageCache != tc.want || p.ReviewEvidence != tc.want || (p.Reason == "") != tc.want || (p.Suggestion == "") != tc.want {
 			t.Errorf("%+v: %+v", tc, p)
 		}
+	}
+}
+
+func TestNativeLockHint(t *testing.T) {
+	windows := StableBuildPolicy(target.X8664WindowsMSVC, "")
+	for _, state := range []string{"missing", "stale", "invalid", "matched"} {
+		hint := windows.NativeLockHint(state)
+		if !strings.Contains(hint, "fairyc check --locked") || strings.Contains(hint, "--native") || strings.Contains(hint, "run fairyc lock") != (state != "matched") {
+			t.Fatalf("%s: %s", state, hint)
+		}
+	}
+	if hint := StableBuildPolicy(target.X8664LinuxGNU, "gcc").NativeLockHint("matched"); hint != "" {
+		t.Fatal(hint)
 	}
 }

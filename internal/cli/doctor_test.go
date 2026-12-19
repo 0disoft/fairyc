@@ -109,3 +109,17 @@ func TestDoctorTargetPolicyWithoutTools(t *testing.T) {
 		t.Fatal("ignored output failure")
 	}
 }
+
+func TestDoctorMSVCBuildPolicy(t *testing.T) {
+	t.Setenv("PATH", "")
+	args := []string{"doctor", "--target", string(target.X8664WindowsMSVC)}
+	_, out, diag := runForTest(append(args, "--json"), t.TempDir())
+	var report doctorTargetReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil || diag != "" || report.StableBuildPolicy != cdriver.StableBuildPolicy(target.X8664WindowsMSVC, "msvc") {
+		t.Fatal(out, diag, err)
+	}
+	_, out, diag = runForTest(args, t.TempDir())
+	if diag != "" || !strings.Contains(out, "nativeLock=false") || !strings.Contains(out, "fairyc check --locked") || strings.Contains(out, "fairyc lock --native") {
+		t.Fatal(out, diag)
+	}
+}

@@ -86,10 +86,11 @@ func reportDoctor(host string, inspect func() (cdriver.NativeToolchainInfo, erro
 }
 
 type doctorTargetReport struct {
-	Schema     string      `json:"schema"`
-	Host       target.Host `json:"host"`
-	Target     target.ID   `json:"target"`
-	TargetHost target.Host `json:"targetHost"`
+	StableBuildPolicy cdriver.BuildPolicy `json:"stableBuildPolicy"`
+	Schema            string              `json:"schema"`
+	Host              target.Host         `json:"host"`
+	Target            target.ID           `json:"target"`
+	TargetHost        target.Host         `json:"targetHost"`
 	target.NativeCapabilities
 	CompilerReady bool   `json:"compilerReady"`
 	Compiler      string `json:"compiler,omitempty"`
@@ -106,7 +107,8 @@ func reportTargetSupport(support target.NativeSupport, asJSON bool, stdout, stde
 	tools, err := cdriver.InspectNativeSupport(support)
 	info := tools.Compiler
 	report := doctorTargetReport{
-		Schema: "fairyc.doctor-target/v1", Host: host, Target: support.ID, TargetHost: support.Host,
+		StableBuildPolicy: cdriver.StableBuildPolicy(support.ID, info.Compiler),
+		Schema:            "fairyc.doctor-target/v1", Host: host, Target: support.ID, TargetHost: support.Host,
 		NativeCapabilities: support.Capabilities(host), CompilerReady: err == nil,
 		Compiler: info.Compiler, Version: info.Version, Libc: info.Libc, WindowsSDK: info.WindowsSDK,
 	}
@@ -125,6 +127,7 @@ func reportTargetSupport(support target.NativeSupport, asJSON bool, stdout, stde
 	} else {
 		var out strings.Builder
 		fmt.Fprintf(&out, "host: %s/%s\ntarget: %s\nbuild: %s\nexecution: %s (%s/%s)\ndistribution: %s\n", host.OS, host.Arch, support.ID, report.Build, report.Execution, support.Host.OS, support.Host.Arch, report.Distribution)
+		fmt.Fprintln(&out, "stable build:", buildPolicyText(report.StableBuildPolicy))
 		if report.RequiresPhysicalValidation {
 			out.WriteString("release evidence: physical host validation required\n")
 		}
@@ -151,4 +154,12 @@ func reportTargetSupport(support target.NativeSupport, asJSON bool, stdout, stde
 		return ExitBuildFailure
 	}
 	return ExitSuccess
+}
+
+func buildPolicyText(p cdriver.BuildPolicy) string {
+	text := fmt.Sprintf("compiler=%s sourceLock=%t nativeLock=%t finalImageCache=%t reviewEvidence=%t", p.Compiler, p.SourceLock, p.NativeLock, p.FinalImageCache, p.ReviewEvidence)
+	if p.Reason != "" {
+		text += fmt.Sprintf(" policyReason=%s suggestion=%q", p.Reason, p.Suggestion)
+	}
+	return text
 }

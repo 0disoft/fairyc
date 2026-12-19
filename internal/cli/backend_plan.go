@@ -134,10 +134,7 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	if hostErr == nil {
 		support := cdriver.StableBuildPolicy(host, "")
 		report["stableHostPolicy"] = support
-		hint = fmt.Sprintf(" stableHost=%s compiler=%s sourceLock=%t nativeLock=%t finalImageCache=%t reviewEvidence=%t", host, support.Compiler, support.SourceLock, support.NativeLock, support.FinalImageCache, support.ReviewEvidence)
-		if support.Reason != "" {
-			hint += fmt.Sprintf(" policyReason=%s suggestion=%q", support.Reason, support.Suggestion)
-		}
+		hint = fmt.Sprintf(" stableHost=%s %s", host, buildPolicyText(support))
 	}
 	if opts["--json"] != "" {
 		err = json.NewEncoder(out).Encode(report)

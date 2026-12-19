@@ -19,11 +19,13 @@ type BuildPolicy struct {
 // driver for planning. The actual resolved driver must be checked again.
 func StableBuildPolicy(id target.ID, compiler string) BuildPolicy {
 	p := BuildPolicy{Target: id, Compiler: compiler, SourceLock: true}
+	if compiler == "" {
+		if native, ok := LookupNativeTarget(id); ok && len(native.Compilers) > 0 {
+			p.Compiler = native.Compilers[0]
+		}
+	}
 	switch id {
 	case target.X8664LinuxGNU:
-		if p.Compiler == "" {
-			p.Compiler = "gcc"
-		}
 		if p.Compiler == "gcc" {
 			p.NativeLock = true
 			p.FinalImageCache = true
@@ -38,4 +40,16 @@ func StableBuildPolicy(id target.ID, compiler string) BuildPolicy {
 	p.Reason = "requires-linux-amd64-gcc"
 	p.Suggestion = "fairyc check --locked"
 	return p
+}
+
+// NativeLockHint describes the alternative verification that remains available
+// when native evidence is unsupported. Never recommend trusting a stale lock.
+func (p BuildPolicy) NativeLockHint(sourceStatus string) string {
+	if p.NativeLock {
+		return ""
+	}
+	if sourceStatus == "missing" || sourceStatus == "stale" || sourceStatus == "invalid" {
+		return "native lock requires Linux AMD64 GCC; review sources and run fairyc lock before " + p.Suggestion
+	}
+	return "native lock requires Linux AMD64 GCC; verify sources with " + p.Suggestion
 }

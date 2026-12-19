@@ -31,6 +31,26 @@ application. This runs the native probes used by `prepare --all --dry-run`.
 It can compile and link temporary artifacts and populate user caches. It
 does not publish binaries, run the application or update the lock.
 
+### Stable build policy
+
+From 2.89, `doctor --target <id> --json` includes `stableBuildPolicy` for registered
+native-support profiles. The compiler field uses the detected driver when available
+and the preferred one otherwise. Use `compilerReady` to check actual availability.
+RISC-V keeps its separate doctor schema.
+
+`build --plan --json` includes `stableHostPolicy` on a supported default host.
+This describes the preferred C driver without running tools. The requested
+backend and target can differ from the host, especially during cross compilation.
+`cacheSupported` still describes the selected backend's cache option.
+
+Both policy objects report `target`, `compiler`, `sourceLock`, `nativeLock`,
+`finalImageCache` and `reviewEvidence`. The last three require Linux AMD64 GCC.
+Individual builds can have further restrictions. Unsupported configurations
+include `reason` and `suggestion`. For example, on MSVC use `fairyc lock` to record
+reviewed sources, then `fairyc check --locked` before a normal `fairyc build`.
+A deep workspace probe on an unsupported driver reports failure without
+starting a native build or suggesting Linux-only preparation commands.
+
 ## Backend checks
 
 `fairyc check --backend <c|native|interpreter> [--target <id>] [--locked]`

@@ -144,7 +144,7 @@ func inspectWorkspace(ctx context.Context, root string, deep bool) (workspaceHea
 		probeReady := deep && err == nil && status != "invalid" && r.Compiler != ""
 		if support := cdriver.StableBuildPolicy(r.Target, r.Compiler); probeReady && !support.NativeLock {
 			r.Native.Status = "failed"
-			issue("native lock requires Linux AMD64 GCC; verify sources with " + support.Suggestion)
+			issue(support.NativeLockHint(status))
 			code = ExitBuildFailure
 		} else if probeReady {
 			if status == "matched" {

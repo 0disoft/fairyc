@@ -42,7 +42,7 @@ func bindNativeLock(root string, opt *workspaceTargetOptions, policy workspaceCo
 	expected := doc.Native[key]
 	support := cdriver.StableBuildPolicy(opt.targetID, opt.compilerName)
 	if !support.NativeLock {
-		return fmt.Errorf("missing supported native lock for %s: native lock requires Linux AMD64 GCC; verify sources with %s", key, support.Suggestion)
+		return fmt.Errorf("missing supported native lock for %s: %s", key, support.NativeLockHint("matched"))
 	}
 	if expected == "" {
 		command := "fairyc lock --native"
@@ -211,7 +211,7 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 		return buildFailure(stderr, err)
 	}
 	if support := cdriver.StableBuildPolicy(opt.targetID, opt.compilerName); !support.NativeLock {
-		return buildFailure(stderr, fmt.Errorf("native lock requires Linux AMD64 GCC; verify sources with %s", support.Suggestion))
+		return buildFailure(stderr, errors.New(support.NativeLockHint(report.Source)))
 	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true}
 	if req.debug {
