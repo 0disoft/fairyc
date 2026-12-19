@@ -7,7 +7,6 @@ import (
 	"io"
 	"maps"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -189,7 +188,6 @@ func renderHandlePlan(ctx context.Context, header string, plan handlePlan) (stri
 		return "", err
 	}
 	signatures := cSignatures(unit)
-	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$").MatchString
 	seen, owners := map[string]bool{}, map[string]string{}
 	closable := map[string]bool{}
 	var result strings.Builder
@@ -212,7 +210,7 @@ func renderHandlePlan(ctx context.Context, header string, plan handlePlan) (stri
 				effects = "@effects(" + strings.Join(r.Effects, ", ") + ")\n"
 			}
 			if r.Pointee != "" && r.Pointee != "void" {
-				if !valid(strings.TrimPrefix(r.Pointee, "struct ")) {
+				if !bindingName(strings.TrimPrefix(r.Pointee, "struct ")) {
 					return "", fmt.Errorf("invalid pointee")
 				}
 				pointee = r.Pointee
@@ -229,13 +227,13 @@ func renderHandlePlan(ctx context.Context, header string, plan handlePlan) (stri
 		emit := func() { result.WriteString(strings.ReplaceAll(out.String(), "@effects(filesystem)\n", effects)) }
 
 		for _, name := range []string{r.Type, r.Factory, r.Acquire, r.Release} {
-			if !valid(name) || seen[name] {
+			if !fairyBindingName(name) || seen[name] {
 				return "", fmt.Errorf("invalid or duplicate binding %q", name)
 			}
 			seen[name] = true
 		}
 		if r.Close != "" {
-			if !valid(r.Close) || seen[r.Close] || r.Output == "owned" {
+			if !fairyBindingName(r.Close) || seen[r.Close] || r.Output == "owned" {
 				return "", fmt.Errorf("expected unique close name and status release")
 			}
 			seen[r.Close] = true
@@ -407,8 +405,7 @@ export %s(value: edit %s) -> result[bool, i32] {
 // Suggestions only. No guessed layouts for unions, packed fields, enum
 // discriminants, pointers inside records or calling-convention attributes.
 func (abi bindingABI) reviewCandidate(d cDecl) string {
-	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$").MatchString
-	if !valid(d.Name) || d.macro() || (len(d.Inner) == 0 && d.Kind != "FunctionDecl") {
+	if !fairyBindingName(d.Name) || d.macro() || (len(d.Inner) == 0 && d.Kind != "FunctionDecl") {
 		return ""
 	}
 	types := maps.Clone(abi.types)
@@ -422,7 +419,7 @@ func (abi bindingABI) reviewCandidate(d cDecl) string {
 		fmt.Fprintf(&b, "@layout(C)\nstruct %s {\n", d.Name)
 		for _, f := range d.Inner {
 			t := types[f.Type.QualType]
-			if f.Kind != "FieldDecl" || f.IsBitfield || !valid(f.Name) || t == "" || strings.Contains(t, "*") || len(f.Inner) != 0 {
+			if f.Kind != "FieldDecl" || f.IsBitfield || !fairyBindingName(f.Name) || t == "" || strings.Contains(t, "*") || len(f.Inner) != 0 {
 				return ""
 			}
 			fmt.Fprintf(&b, "    %s: %s\n", f.Name, t)
@@ -430,7 +427,7 @@ func (abi bindingABI) reviewCandidate(d cDecl) string {
 	case "EnumDecl":
 		fmt.Fprintf(&b, "enum %s {\n", d.Name)
 		for _, f := range d.Inner {
-			if f.Kind != "EnumConstantDecl" || !valid(f.Name) || len(f.Inner) > 0 {
+			if f.Kind != "EnumConstantDecl" || !fairyBindingName(f.Name) || len(f.Inner) > 0 {
 				return ""
 			}
 			fmt.Fprintf(&b, "    %s\n", f.Name)

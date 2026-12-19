@@ -247,7 +247,7 @@ func SuggestHandleContracts(ctx context.Context, path string) (HandleSuggestions
 	signatures := cSignatures(unit)
 	decls := map[string]cDecl{}
 	for _, d := range unit.Inner {
-		if d.Kind == "FunctionDecl" && !d.IsImplicit && d.Loc.IncludedFrom == nil && !d.unsupportedFunction() && bindingName(d.Name) {
+		if d.Kind == "FunctionDecl" && !d.IsImplicit && d.Loc.IncludedFrom == nil && !d.unsupportedFunction() && fairyBindingName(d.Name) {
 			decls[d.Name] = d
 		}
 	}

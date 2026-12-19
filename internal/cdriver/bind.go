@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/lexer"
 )
 
 type cDecl struct {
@@ -31,6 +33,14 @@ type cDecl struct {
 }
 
 var bindingName = regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]*$").MatchString
+
+var bindingKeywords, _ = lexer.EditorVocabulary()
+
+// C-only names (such as opaque pointee tags) need not be Fairy identifiers.
+func fairyBindingName(name string) bool {
+	_, reserved := slices.BinarySearch(bindingKeywords, name)
+	return !reserved && bindingName(name)
+}
 
 func (d cDecl) macro() bool {
 	return d.Loc.ExpansionLoc != nil || d.Range.Begin.ExpansionLoc != nil || d.Range.End.ExpansionLoc != nil
@@ -146,7 +156,7 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 			continue
 		}
 		ret, params, ok := strings.Cut(d.Type.QualType, " (")
-		ok = ok && !d.unsupportedFunction() && (ret == "void" || types[ret] != "") && params != ")" && strings.HasSuffix(params, ")")
+		ok = ok && fairyBindingName(d.Name) && !d.unsupportedFunction() && (ret == "void" || types[ret] != "") && params != ")" && strings.HasSuffix(params, ")")
 		var args []string
 		for i, p := range d.Inner {
 			if p.Kind != "ParmVarDecl" || abi.resolve(p) == "" {

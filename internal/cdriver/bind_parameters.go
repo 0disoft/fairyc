@@ -37,7 +37,7 @@ func (abi bindingABI) factoryParameters(schema string, raw []json.RawMessage) (f
 			}
 		}
 		n := p.Name
-		if !factoryName.MatchString(n) || used[n] {
+		if !factoryName.MatchString(n) || !fairyBindingName(n) || used[n] {
 			return a, fmt.Errorf("invalid or duplicate parameter %q", n)
 		}
 		used[n] = true
