@@ -135,3 +135,53 @@ func TestV2MigrationCanceledBeforeBackupCanRetry(t *testing.T) {
 		t.Fatalf("retry: %d %s", code, err)
 	}
 }
+
+// Change the lock after migrateV2 snapshots it, before publication starts.
+type migrationLockChange struct {
+	path, replacement string
+}
+
+func (w migrationLockChange) Write(p []byte) (int, error) {
+	if strings.HasPrefix(string(p), "update fairy.lock") {
+		if err := os.WriteFile(w.path, []byte(w.replacement), 0600); err != nil {
+			return 0, err
+		}
+	}
+	return len(p), nil
+}
+
+func TestV2MigrationRollsBackFilesOnFinalLockConflict(t *testing.T) {
+	parent := t.TempDir()
+	if code, _, diag := runForTest([]string{"new", "demo", "--uid", "example.demo", "--template", "v1"}, parent); code != ExitSuccess {
+		t.Fatal(diag)
+	}
+	root := filepath.Join(parent, "demo")
+	lockTestWorkspace(t, root)
+	before := map[string]string{}
+	for _, path := range []string{"fairy.toml", "src/main.fy", "fairy.lock"} {
+		before[path] = string(readSourceFixture(t, root, path))
+	}
+	winner := strings.Replace(before["fairy.lock"], "language/21", "language/22", 1)
+	if winner == before["fairy.lock"] {
+		t.Fatal("expected a language 21 lock")
+	}
+	var diag strings.Builder
+	out := migrationLockChange{filepath.Join(root, "fairy.lock"), winner}
+	code := Run(strings.Fields("migrate --from 1 --to 2 --write"), root, out, &diag)
+	if code != ExitPackageFailure || !strings.Contains(diag.String(), "migration conflict at fairy.lock") ||
+		!strings.Contains(diag.String(), "originals retained in .fairyc-v1-backup") {
+		t.Fatalf("late conflict: %d %s", code, diag.String())
+	}
+	for path, original := range before {
+		if string(readSourceFixture(t, root, ".fairyc-v1-backup/"+path)) != original {
+			t.Errorf("lost backup of %s", path)
+		}
+		want := original
+		if path == "fairy.lock" {
+			want = winner
+		}
+		if string(readSourceFixture(t, root, path)) != want {
+			t.Errorf("unexpected contents after rollback: %s", path)
+		}
+	}
+}
