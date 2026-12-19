@@ -21,7 +21,8 @@ import module_types as types;
 import module_public_type_text as coordinates;
 import std::bytes as bytes;
 import std::vec as v;
-pub resource Package{u32 version;facts::Facts facts;v::Vec<bytes::Buffer> declarations;v::Vec<bytes::Buffer> keys;v::Vec<bytes::Buffer> full;calls::Summaries summaries;cleanup{}}
+pub resource Package{usize declaration_work;u32 version;facts::Facts facts;v::Vec<bytes::Buffer> declarations;v::Vec<bytes::Buffer> keys;v::Vec<bytes::Buffer> full;calls::Summaries summaries;cleanup{}}
+pub fn usize declaration_work(ref Package p){return p.declaration_work;}
 pub fn usize call_count(ref Package p){return calls::count(ref p.summaries);}
 pub fn usize external_count(ref Package p){return calls::external_count(ref p.summaries);}
 pub fn ref u8[] uid(ref Package p){return facts::value(ref p.facts,b"package_uid");}
@@ -40,6 +41,7 @@ pub fn Result<Package,u32> package_version(facts::Facts facts,ref input::Input s
 fn Result<Package,u32> package_mode(facts::Facts facts,ref input::Input source,ref ir::Program program,ref coordinates::Coordinates table,ref signatures::Program metadata,ref mut v::Vec<types::Type> type_rows,ref instances::Instances context,ref observations::Table borrowed,usize owner,u32 version,ref mut usize meter){
  let generic=version==3 || version==2 && instances::template_count(context)>0;
  if(version<1 || version>3 || generic!=(facts::value(ref facts,b"generic_interface_hash").len>0)){return .err(101);}
+ let start=*meter;
  let rows=if(instances::aggregate_types(context)){declarations::collect_aggregates(source,owner,meter)?}else if(instances::vector_types(context)){declarations::collect_sdk_vectors(source,owner,meter)?}else if(instances::template_count(context)>0){declarations::collect_generics(source,owner,meter)?}else{declarations::collect_all(source,owner,meter)?};
  let projected=closures::build(source,program,context,ref rows,meter)?;if(closures::count(ref projected)==0){return .err(104);}
  var keys=v::empty<bytes::Buffer>();var decl=v::empty<bytes::Buffer>();var hashes=v::empty<bytes::Buffer>();var usize i=0;
@@ -47,14 +49,20 @@ fn Result<Package,u32> package_mode(facts::Facts facts,ref input::Input source,r
   if(!v::push<bytes::Buffer>(ref mut keys,key).is_ok){return .err(2);}let hash=declarations::digest(ref facts,bytes::view(ref declaration),meter)?;
   if(!v::push<bytes::Buffer>(ref mut decl,declaration).is_ok){return .err(2);}if(!v::push<bytes::Buffer>(ref mut hashes,hash).is_ok){return .err(2);}i+=1;
  }
- let summaries=if(observations::ready(borrowed)){calls::summaries_observed(source,program,metadata,table,context,ref rows,ref projected,borrowed,meter)?}else{calls::summaries_projected(source,program,metadata,table,context,ref rows,ref projected,meter)?};return .ok(Package{.version,.facts,.declarations=decl,.keys,.full=hashes,.summaries});
+ let declaration_work=*meter-start;
+ let summaries=if(observations::ready(borrowed)){calls::summaries_observed(source,program,metadata,table,context,ref rows,ref projected,borrowed,meter)?}else{calls::summaries_projected(source,program,metadata,table,context,ref rows,ref projected,meter)?};return .ok(Package{.declaration_work,.version,.facts,.declarations=decl,.keys,.full=hashes,.summaries});
 }
 // Every Package declaration is serialized by schema::declaration_named above.
 // This collects declared function/drop effects even for unused templates and
 // foreign declarations; it does not count them as executable relations.
-pub fn Result<bytes::Buffer,u32> encode(ref Package p,usize total_resolved,usize total_external,ref mut usize meter){let count=v::len<bytes::Buffer>(ref p.declarations);let h=header::header_collected_version(ref p.facts,count,calls::function_count(ref p.summaries),call_count(p)+calls::drop_count(ref p.summaries)+calls::trap_count(ref p.summaries)+calls::unsafe_count(ref p.summaries)+calls::move_count(ref p.summaries)+calls::allocation_count(ref p.summaries)+calls::return_error_count(ref p.summaries)+calls::borrow_count(ref p.summaries),total_external,calls::omitted_cleanup_count(ref p.summaries),calls::specialization_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;let complete=header::completeness_collected_version(total_resolved,total_external,calls::omitted_cleanup_count(ref p.summaries),calls::template_count(ref p.summaries),calls::implementation_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;var bytes::Buffer map=bytes::empty();discard w::raw(ref mut map,b"{",meter)?;if(calls::specialization_count(ref p.summaries)>0){discard w::raw(ref mut map,b"\"specializations\":",meter)?;discard w::raw(ref mut map,calls::specializations(ref p.summaries),meter)?;discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,b"\"header\":",meter)?;discard w::raw(ref mut map,bytes::view(ref h),meter)?;discard w::raw(ref mut map,b",\"files\":",meter)?;discard w::raw(ref mut map,facts::array(ref p.facts,b"files"),meter)?;discard w::raw(ref mut map,b",\"modules\":",meter)?;discard w::raw(ref mut map,facts::modules(ref p.facts),meter)?;discard w::raw(ref mut map,b",\"symbols\":[",meter)?;
+pub fn Result<bytes::Buffer,u32> encode(ref Package p,usize total_resolved,usize total_external,ref mut usize meter){
+ var usize ignored=0;
+ return encode_measured(p,total_resolved,total_external,meter,ref mut ignored);
+}
+fn Result<bytes::Buffer,u32> encode_measured(ref Package p,usize total_resolved,usize total_external,ref mut usize meter,ref mut usize sort_work){let count=v::len<bytes::Buffer>(ref p.declarations);let h=header::header_collected_version(ref p.facts,count,calls::function_count(ref p.summaries),call_count(p)+calls::drop_count(ref p.summaries)+calls::trap_count(ref p.summaries)+calls::unsafe_count(ref p.summaries)+calls::move_count(ref p.summaries)+calls::allocation_count(ref p.summaries)+calls::return_error_count(ref p.summaries)+calls::borrow_count(ref p.summaries),total_external,calls::omitted_cleanup_count(ref p.summaries),calls::specialization_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;let complete=header::completeness_collected_version(total_resolved,total_external,calls::omitted_cleanup_count(ref p.summaries),calls::template_count(ref p.summaries),calls::implementation_count(ref p.summaries),p.version,calls::borrows_observed(ref p.summaries),true,meter)?;var bytes::Buffer map=bytes::empty();discard w::raw(ref mut map,b"{",meter)?;if(calls::specialization_count(ref p.summaries)>0){discard w::raw(ref mut map,b"\"specializations\":",meter)?;discard w::raw(ref mut map,calls::specializations(ref p.summaries),meter)?;discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,b"\"header\":",meter)?;discard w::raw(ref mut map,bytes::view(ref h),meter)?;discard w::raw(ref mut map,b",\"files\":",meter)?;discard w::raw(ref mut map,facts::array(ref p.facts,b"files"),meter)?;discard w::raw(ref mut map,b",\"modules\":",meter)?;discard w::raw(ref mut map,facts::modules(ref p.facts),meter)?;discard w::raw(ref mut map,b",\"symbols\":[",meter)?;
  // Find the stable insertion point before shifting indices. Re-comparing the
  // full symbol at every shift exhausted the shared SDK query budget.
+ let sort_start=*meter;
  var v::Vec<usize> ordered=v::empty<usize>();var usize i=0;
  while(i<count){
     let key=bytes::view(v::at<bytes::Buffer>(ref p.full,i));
@@ -76,8 +84,13 @@ pub fn Result<bytes::Buffer,u32> encode(ref Package p,usize total_resolved,usize
     {let slot=v::at_mut<usize>(ref mut ordered,lo);*slot=i;}
     i+=1;
  }
+ *sort_work+=*meter-sort_start;
  i=0;while(i<count){let at=*v::at<usize>(ref ordered,i);let full=bytes::view(v::at<bytes::Buffer>(ref p.full,at));var bytes::Buffer visible=bytes::empty();discard w::raw(ref mut visible,b"fysym1-sha256-128-",meter)?;discard w::raw(ref mut visible,full[18..50],meter)?;if(i>0){discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,b"{\"declaration\":",meter)?;discard w::raw(ref mut map,bytes::view(v::at<bytes::Buffer>(ref p.keys,at)),meter)?;discard w::raw(ref mut map,b",",meter)?;discard w::pair(ref mut map,b"visible",bytes::view(ref visible),meter)?;discard w::raw(ref mut map,b",",meter)?;discard w::pair(ref mut map,b"full",full,meter)?;discard w::raw(ref mut map,b"}",meter)?;i+=1;}
  discard w::raw(ref mut map,b"],\"declarations\":[",meter)?;i=0;while(i<count){if(i>0){discard w::raw(ref mut map,b",",meter)?;}discard w::raw(ref mut map,bytes::view(v::at<bytes::Buffer>(ref p.declarations,i)),meter)?;i+=1;}discard w::raw(ref mut map,b"],\"functions\":",meter)?;discard w::raw(ref mut map,calls::text(ref p.summaries),meter)?;discard w::raw(ref mut map,b",\"completeness\":",meter)?;discard w::raw(ref mut map,bytes::view(ref complete),meter)?;discard w::raw(ref mut map,b"}",meter)?;return w::envelope_version(bytes::view(ref map),p.version,meter);
 }
-pub fn Result<current::Ready,u32> ready(ref Package p,usize total_resolved,usize total_external,ref mut usize meter){let encoded=encode(p,total_resolved,total_external,meter)?;let expected=switch(bytes::copy(model::raw(facts::expected(ref p.facts),0))){case .ok(p):{p}case .err(_):{return .err(2);}};return if(p.version==2){current::read_v2(encoded,expected,meter)}else if(calls::template_count(ref p.summaries)>0){current::read_generics(encoded,expected,meter)}else{current::read(encoded,expected,meter)};
+pub fn Result<current::Ready,u32> ready(ref Package p,usize total_resolved,usize total_external,ref mut usize meter){
+ var usize ignored=0;
+ return ready_measured(p,total_resolved,total_external,meter,ref mut ignored);
+}
+pub fn Result<current::Ready,u32> ready_measured(ref Package p,usize total_resolved,usize total_external,ref mut usize meter,ref mut usize sort_work){let encoded=encode_measured(p,total_resolved,total_external,meter,sort_work)?;let expected=switch(bytes::copy(model::raw(facts::expected(ref p.facts),0))){case .ok(p):{p}case .err(_):{return .err(2);}};return if(p.version==2){current::read_v2(encoded,expected,meter)}else if(calls::template_count(ref p.summaries)>0){current::read_generics(encoded,expected,meter)}else{current::read(encoded,expected,meter)};
 }

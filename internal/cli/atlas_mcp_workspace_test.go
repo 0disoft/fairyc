@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -163,5 +164,74 @@ func TestAtlasMCPSeesChangesBetweenProtocolRequests(t *testing.T) {
 	var out, stderr bytes.Buffer
 	if code := RunWithInput(args, root, reader, &out, &stderr); code != ExitSuccess || stderr.Len() != 0 || strings.Count(out.String(), `"isError":false`) != 3 || strings.Count(out.String(), `"isError":true`) != 1 || strings.Contains(out.String(), root) {
 		t.Fatalf("MCP recovery = %d, %s, %s", code, &out, &stderr)
+	}
+}
+
+func TestAtlasMCPSessionRefreshesEditedRoot(t *testing.T) {
+	root := writeWorkspaceSessionFixture(t, workspaceSessionRootSource)
+	lockTestWorkspace(t, root)
+	member := atlasFunctionSymbolForPackage(t, root, "example.session.answer", "value")
+	o := impactOptions{uid: "example.session.answer", symbol: member.Visible, packages: 8, calls: 128, depth: 8, symbols: 64, output: 100000}
+	session := atlasImpactSession{root: root}
+	first, code := session.document(o, io.Discard)
+	if code != ExitSuccess {
+		t.Fatal(code)
+	}
+	writeWorkspaceFile(t, root, "src/main.fy", workspaceSessionRootPrivateEdit)
+	lockTestWorkspace(t, root)
+	got, code := session.document(o, io.Discard)
+	cold := atlasImpactSession{root: root}
+	want, coldCode := cold.document(o, io.Discard)
+	if code != ExitSuccess || coldCode != ExitSuccess || !bytes.Equal(got, want) || bytes.Equal(first, got) {
+		t.Fatalf("refresh %d/%d: %s vs %s", code, coldCode, got, want)
+	}
+	if n := session.prepared.reuse.ReusedPackages; n != 1 {
+		t.Fatalf("reused %d packages", n)
+	}
+}
+
+func BenchmarkAtlasMCPRootEdit(b *testing.B) {
+	root := writeWorkspaceSessionFixture(b, workspaceSessionRootSource)
+	var source strings.Builder
+	source.WriteString(workspaceSessionMemberSource)
+	for i := range 500 {
+		fmt.Fprintf(&source, "fn i32 f%d(){return value();}\n", i)
+	}
+	writeWorkspaceFile(b, root, "libs/answer/src/answer.fy", source.String())
+	lockTestWorkspace(b, root)
+	ws, code := prepareAtlasWorkspaceSchema(root, true, io.Discard, atlasmap.LogicalSchemaV3)
+	if code != ExitSuccess {
+		b.Fatal(code)
+	}
+	o := impactOptions{uid: "example.session.answer", packages: 8, calls: 1024, depth: 1, symbols: 1024, output: 4 << 20}
+	member, _ := selectAtlasPartition(ws.partitions, o.uid)
+	for _, s := range member.Symbols() {
+		if s.Declaration.Name == "f0" {
+			o.symbol = s.Visible
+		}
+	}
+	for _, reuse := range []bool{false, true} {
+		b.Run(fmt.Sprintf("reuse=%t", reuse), func(b *testing.B) {
+			session := atlasImpactSession{root: root}
+			if _, code := session.document(o, io.Discard); code != ExitSuccess {
+				b.Fatal(code)
+			}
+			b.ReportAllocs()
+			for i := 0; b.Loop(); i++ {
+				b.StopTimer()
+				writeWorkspaceFile(b, root, "src/main.fy", fmt.Sprintf("%s// edit %d %t\n", workspaceSessionRootSource, i, reuse))
+				lockTestWorkspace(b, root)
+				if !reuse {
+					session.prepared.reuse = nil
+				}
+				b.StartTimer()
+				if _, code := session.document(o, io.Discard); code != ExitSuccess {
+					b.Fatal(code)
+				}
+				if reuse && session.prepared.reuse.ReusedCalls != 500 {
+					b.Fatalf("reused %d calls", session.prepared.reuse.ReusedCalls)
+				}
+			}
+		})
 	}
 }

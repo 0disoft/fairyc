@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -105,6 +106,28 @@ func newWorkspaceCallIndex(partitions []Partition, expectations map[string]LoadE
 // packageIndexes is scratch state the caller may also use for a query that
 // needs declaration facts alongside the resolved calls.
 func joinWorkspaceCalls(partitions []Partition, expectations map[string]LoadExpectation, budget WorkspaceCallBudget, schema string, packageIndexes map[string]*QueryIndex) (*WorkspaceCallIndex, error) {
+	return buildCallLedger(partitions, expectations, budget, schema, packageIndexes, nil, nil)
+}
+
+// CallReuse is one MCP generation. Its immutable query indexes and resolved
+// calls are replaced together only after a successful exact-current join.
+type CallReuse struct {
+	partitions                  map[string]Partition
+	indexes                     map[string]*QueryIndex
+	calls                       map[string][]JoinedCall
+	ReusedPackages, ReusedCalls int
+}
+
+func (prior *CallReuse) RefreshV3(partitions []Partition, expectations map[string]LoadExpectation, budget WorkspaceCallBudget) (*WorkspaceCallIndex, *CallReuse, error) {
+	next := &CallReuse{partitions: map[string]Partition{}, indexes: map[string]*QueryIndex{}, calls: map[string][]JoinedCall{}}
+	index, err := buildCallLedger(partitions, expectations, budget, LogicalSchemaV3, next.indexes, prior, next)
+	if err != nil {
+		return nil, nil, err
+	}
+	return index, next, nil
+}
+
+func buildCallLedger(partitions []Partition, expectations map[string]LoadExpectation, budget WorkspaceCallBudget, schema string, packageIndexes map[string]*QueryIndex, prior, next *CallReuse) (*WorkspaceCallIndex, error) {
 	if budget.MaxPackages <= 0 || budget.MaxCalls < 0 {
 		return nil, fmt.Errorf("Atlas workspace call join budget is invalid")
 	}
@@ -144,7 +167,23 @@ func joinWorkspaceCalls(partitions []Partition, expectations map[string]LoadExpe
 	for _, partition := range ordered {
 		header := partition.data.header
 		expectation := expectations[header.PackageInstance]
-		packageIndex, err := newQueryIndex(partition, expectation, schema)
+		id := header.PackageInstance
+		var packageIndex *QueryIndex
+		var err error
+		if prior != nil && prior.indexes[id] != nil && reflect.DeepEqual(prior.partitions[id].data, partition.data) {
+			// Check the new load policy independently of the previous snapshot.
+			err = validateLoadExpectation(expectation)
+			if err == nil {
+				err = compatibilityError(partition, expectation)
+			}
+			packageIndex = prior.indexes[id]
+			next.ReusedPackages++
+		} else {
+			packageIndex, err = newQueryIndex(partition, expectation, schema)
+		}
+		if next != nil {
+			next.partitions[id] = partition
+		}
 		if err != nil {
 			return nil, fmt.Errorf("build Atlas workspace call join package %q: %w", header.PackageInstance, err)
 		}
@@ -154,11 +193,26 @@ func joinWorkspaceCalls(partitions []Partition, expectations map[string]LoadExpe
 	for _, partition := range ordered {
 		header := partition.data.header
 		packageIndex := packageIndexes[header.PackageInstance]
+		reuse := prior != nil && prior.indexes[header.PackageInstance] == packageIndex
 		for _, dependency := range header.Dependencies {
+			reuse = reuse && prior.indexes[dependency] == packageIndexes[dependency]
 			if _, found := index.packages[dependency]; !found {
 				return nil, fmt.Errorf("%w: package %q dependency %q has no exact-current partition", ErrWorkspaceJoinIncomplete, header.PackageInstance, dependency)
 			}
 		}
+		if reuse {
+			calls := prior.calls[header.PackageInstance]
+			if len(calls) > budget.MaxCalls-len(index.calls) {
+				return nil, ErrWorkspaceJoinBudget
+			}
+			for _, call := range calls {
+				index.appendJoined(call)
+			}
+			next.calls[header.PackageInstance] = calls
+			next.ReusedCalls += len(calls)
+			continue
+		}
+		start := len(index.calls)
 		for _, relation := range packageIndex.relations {
 			if relation.Kind != RelationCalls {
 				continue
@@ -219,21 +273,28 @@ func joinWorkspaceCalls(partitions []Partition, expectations map[string]LoadExpe
 				Target:               WorkspaceSymbol{PackageInstance: relation.Target.PackageInstance, Symbol: targetNode.symbol.Visible},
 				Span:                 *relation.Span, Certainty: relation.Certainty, Provenance: relation.Provenance,
 			}
-			callPosition := len(index.calls)
-			index.calls = append(index.calls, call)
-			index.outgoing[call.Source] = append(index.outgoing[call.Source], callPosition)
-			index.incoming[call.Target] = append(index.incoming[call.Target], callPosition)
-			if call.TargetSpecialization != "" {
-				endpoint := workspaceCallEndpoint{call.Target, call.TargetSpecialization}
-				index.incomingSpecializations[endpoint] = append(index.incomingSpecializations[endpoint], callPosition)
-			}
-			if call.Source.PackageInstance != call.Target.PackageInstance {
-				index.usage.CrossPackageCalls++
-			}
+			index.appendJoined(call)
+		}
+		if next != nil {
+			next.calls[header.PackageInstance] = slices.Clone(index.calls[start:])
 		}
 	}
 	index.usage.Calls = len(index.calls)
 	return index, nil
+}
+
+func (index *WorkspaceCallIndex) appendJoined(call JoinedCall) {
+	callPosition := len(index.calls)
+	index.calls = append(index.calls, call)
+	index.outgoing[call.Source] = append(index.outgoing[call.Source], callPosition)
+	index.incoming[call.Target] = append(index.incoming[call.Target], callPosition)
+	if call.TargetSpecialization != "" {
+		endpoint := workspaceCallEndpoint{call.Target, call.TargetSpecialization}
+		index.incomingSpecializations[endpoint] = append(index.incomingSpecializations[endpoint], callPosition)
+	}
+	if call.Source.PackageInstance != call.Target.PackageInstance {
+		index.usage.CrossPackageCalls++
+	}
 }
 
 func (index *WorkspaceCallIndex) Budget() WorkspaceCallBudget {

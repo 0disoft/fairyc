@@ -24,6 +24,8 @@ import std::process as process;import std::io as io;
  if(process::arg_count()!=1){return cli::arguments();}
  let options=switch(options::selected(b"example.session.app",b"fysym1-sha256-128-11111111111111111111111111111111",8,8192,8,64,4194304)){case .ok(p):{p}case .err(_):{return 4;}};
  let loaded=switch(source::load(b".",ref options)){case .ok(p):{p}case .err(e):{discard io::write_usize(e.stage as usize);discard io::write("/");discard io::write_usize(e.code as usize);return 7;}};
+ let work=source::analysis_work(ref loaded);
+ if(work.declarations==0 || work.symbol_sort==0 || work.partition_join==0){return 8;}
  let graph=source::admitted_graph(ref loaded);discard io::write("[");var usize i=0;
  while(i<join::package_count(graph)){if(i>0){discard io::write(",");}discard io::write_bytes(json::source(validate::tree(join::partition(graph,join::package_at(graph,i)))));i+=1;}
  discard io::write("]");return 0;

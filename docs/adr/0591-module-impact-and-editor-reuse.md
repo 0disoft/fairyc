@@ -44,6 +44,14 @@ After a clean body-only edit the editor follows callers, then their
 dependencies. If this set is independent of all templates and there are
 no SDK storage owners, previously checked generic facts stay in the editor.
 An edit that can change a specialization plan keeps the shared set of
-templates and callers. Changed declarations or unsuccessful subset checks
-fall back to full analysis. Run the disconnected edit benchmark with
+templates and callers. Since 2.94, non-generic declaration edits can use
+the same graph. For modules with ordinary functions and private structs,
+a source fingerprint includes public function spans, attributes and bodies.
+With an unchanged fingerprint, a private declaration edit can omit callers.
+Otherwise the editor follows reverse imports, including for ownership and
+effect changes. Changes to imports, the public function name list or generic
+declarations and unsuccessful subset checks fall back to full analysis.
+Use `go test ./internal/languageserver -run '^$' -bench ThousandFiles -benchtime=30x`
+to measure p95 analysis time for alternating body and private declaration
+edits in a workspace with 999 independent peers. Run the disconnected edit benchmark with
 `go test ./internal/languageserver -run '^$' -bench BenchmarkEditorDisconnectedGenerics`.

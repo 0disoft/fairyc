@@ -329,9 +329,24 @@ source names and exact bytes, and lock presence/bytes against the retained input
 it also verifies that the current lock still matches that workspace. Bundled SDK
 sources and compiler identity belong to the same running executable. File metadata
 alone cannot enable reuse. A changed or unreadable input discards the preparation
-and follows ordinary locked preparation, including its failures. Package/symbol
+and follows ordinary locked preparation, including its failures. Since 2.94,
+a successful refresh can retain the running image digest and one generation
+of package query indexes. Source checking and partition planning run again.
+The new partition must equal every prior compiler fact and pass the current
+load expectation. Resolved calls can be reused only when the source package
+and all direct dependencies retained their indexes. The incoming and outgoing
+positions are rebuilt in current partition order. A failed locked load clears
+the session state. Package/symbol
 selectors, join limits, traversal limits and output limits remain per-query checks;
 no cached response bypasses them. Nothing is retained after the session ends.
+
+Run `go test ./internal/cli -run '^$' -bench AtlasMCPRootEdit -benchtime=20x`
+to compare refreshes with and without session reuse. Each measured iteration
+changes a root comment with 500 dependency calls. Lock generation is outside
+the timed region. The Fairy source loader exposes charged work units through
+`project_atlas_source::analysis_work` for declaration collection and projection,
+symbol sorting and partition joining. The counters do not reset the budgets or
+change the MCP response.
 
 References: [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),
 [lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle),

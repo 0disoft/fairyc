@@ -21,6 +21,8 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		return editorSemanticFacts{}, false
 	}
 	var edited []workspacecompiler.ModuleSource
+	local := make(map[workspacecompiler.ModuleSource]bool)
+	bodyOnly := true
 	for key, file := range a.files {
 		if ctx.Err() != nil {
 			return editorSemanticFacts{}, false
@@ -32,17 +34,26 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		if bytes.Equal(old.Text, file.Text) {
 			continue
 		}
-		if file.Path == "" || !functionBodiesOnlyEdit(old, file) {
-			a.moduleFallback = "declaration_changed"
+		source := workspacecompiler.ModuleSource{Package: key.Package, Path: key.Path}
+		if file.Path == "" {
 			return editorSemanticFacts{}, false
 		}
-		edited = append(edited, workspacecompiler.ModuleSource{Package: key.Package, Path: key.Path})
+		if !functionBodiesOnlyEdit(old, file) {
+			bodyOnly = false
+			private, ok := editorDeclarationEdit(old, file)
+			if !ok {
+				a.moduleFallback = "declaration_changed"
+				return editorSemanticFacts{}, false
+			}
+			local[source] = private
+		}
+		edited = append(edited, source)
 	}
 	if len(edited) == 0 {
 		a.moduleFallback = "unchanged"
 		return editorSemanticFacts{}, false
 	}
-	if len(edited) == 1 && a.checkLeafEdit(ctx, previous, sourceKey{edited[0].Package, edited[0].Path}) {
+	if bodyOnly && len(edited) == 1 && a.checkLeafEdit(ctx, previous, sourceKey{edited[0].Package, edited[0].Path}) {
 		// analyzeDocument appends selector resolutions during publication.
 		facts := previous.result
 		if n := len(facts.SelectorResolutions); n > 0 {
@@ -50,7 +61,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		}
 		return facts, true
 	}
-	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, previous.moduleGraph)
+	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, local, previous.moduleGraph)
 	if err != nil || len(affected) == 0 || ctx.Err() != nil {
 		a.moduleFallback = "full_check_required"
 		if err != nil || ctx.Err() != nil {
@@ -83,7 +94,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	paths := old.Resolutions[:len(old.Resolutions)-len(old.SelectorResolutions)]
 	return editorSemanticFacts{
 		verified: true,
-		// A body-only edit cannot remove generic declarations in reused files.
+		// An eligible edit cannot remove generic declarations in reused files.
 		RequiresGenericProvenance: old.RequiresGenericProvenance || fresh.RequiresGenericProvenance,
 		Resolutions:               replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
 		SelectorResolutions:       replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),

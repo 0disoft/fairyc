@@ -9,9 +9,9 @@ import (
 	"github.com/0disoft/fairyc/internal/semantic"
 )
 
-// CheckEditorModulesContext requires unchanged declarations. A nil source list
+// CheckEditorModulesContext accepts edits with a stable import graph. A nil source list
 // requests a full check. Only facts from returned sources replace cached facts.
-func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context, edited []ModuleSource, graph *ModuleGraph) (compiler.Result, []ModuleSource, *ModuleGraph, error) {
+func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context, edited []ModuleSource, local map[ModuleSource]bool, graph *ModuleGraph) (compiler.Result, []ModuleSource, *ModuleGraph, error) {
 	input := prepared.input
 	owners, err := prepared.workspace.SDKStorageOwners()
 	if err != nil || len(edited) == 0 {
@@ -31,9 +31,9 @@ func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context,
 		if !found {
 			return compiler.Result{}, nil, nil, nil
 		}
-		affected[i] = true
+		affected[i] = !local[source]
 	}
-	included, err := graph.editorImpact(ctx, input, affected, owners)
+	included, err := graph.editorImpact(ctx, input, affected, owners, edited)
 	if err != nil {
 		return compiler.Result{}, nil, nil, err
 	}
@@ -70,9 +70,12 @@ func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context,
 // Recheck callers and include their dependencies. A disconnected ordinary
 // edit cannot change the specialization plan. When that plan can change,
 // preserve its global limits and all SDK storage authority.
-func (g *ModuleGraph) editorImpact(ctx context.Context, input semantic.PackageInput, affected []bool, owners []hir.PackageID) ([]bool, error) {
+func (g *ModuleGraph) editorImpact(ctx context.Context, input semantic.PackageInput, affected []bool, owners []hir.PackageID, edited []ModuleSource) ([]bool, error) {
 	if err := expandModules(ctx, affected, g.reverse); err != nil {
 		return nil, err
+	}
+	for _, source := range edited {
+		affected[g.sources[source]] = true
 	}
 	included := slices.Clone(affected)
 	if err := expandModules(ctx, included, g.forward); err != nil {

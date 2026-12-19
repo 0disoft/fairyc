@@ -251,3 +251,37 @@ func workspaceTestSymbol(t *testing.T, partitions []Partition, packageInstance, 
 	t.Fatalf("partitions have no package %q", packageInstance)
 	return Symbol{}
 }
+
+func TestRefreshV3RechecksPolicyAndCalls(t *testing.T) {
+	w, result := loadQuickstart(t)
+	build := testCompilerBuild()
+	_, parts, err := PrepareWorkspaceV3(w, result, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, err := CurrentWorkspaceExpectationsV3(w, result, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget := WorkspaceCallBudget{MaxPackages: 2, MaxCalls: 1}
+	var empty CallReuse
+	first, cache, err := empty.RefreshV3(parts, ex, budget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Reverse(parts)
+	warm, next, err := cache.RefreshV3(parts, ex, budget)
+	if err != nil || next.ReusedPackages != 2 || next.ReusedCalls != 1 || !reflect.DeepEqual(first, warm) {
+		t.Fatalf("inconsistent warm ledger: %v", err)
+	}
+	if _, _, err := next.RefreshV3(parts, ex, WorkspaceCallBudget{MaxPackages: 2}); !errors.Is(err, ErrWorkspaceJoinBudget) {
+		t.Fatal(err)
+	}
+	key := parts[0].Header().PackageInstance
+	stale := ex[key]
+	stale.CompilerBuild[0] ^= 1
+	ex[key] = stale
+	if _, _, err := next.RefreshV3(parts, ex, budget); err == nil {
+		t.Fatal("stale build accepted")
+	}
+}

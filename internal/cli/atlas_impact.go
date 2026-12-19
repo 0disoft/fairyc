@@ -68,6 +68,7 @@ func impactDocument(sourceRoot string, o impactOptions, stderr io.Writer) ([]byt
 type preparedAtlasImpact struct {
 	workspace preparedAtlasWorkspace
 	index     *atlasmap.WorkspaceCallIndex
+	reuse     *atlasmap.CallReuse
 }
 
 func (impact *preparedAtlasImpact) document(o impactOptions, stderr io.Writer) ([]byte, int) {
@@ -87,7 +88,17 @@ func (impact *preparedAtlasImpact) document(o impactOptions, stderr io.Writer) (
 	}
 	budget := atlasmap.WorkspaceCallBudget{MaxPackages: o.packages, MaxCalls: o.calls}
 	if impact.index == nil || impact.index.Budget() != budget {
-		index, err := atlasmap.NewWorkspaceCallIndexV3(prepared.partitions, prepared.expectations, budget)
+		var index *atlasmap.WorkspaceCallIndex
+		var err error
+		if impact.reuse != nil {
+			var next *atlasmap.CallReuse
+			index, next, err = impact.reuse.RefreshV3(prepared.partitions, prepared.expectations, budget)
+			if err == nil {
+				impact.reuse = next
+			}
+		} else {
+			index, err = atlasmap.NewWorkspaceCallIndexV3(prepared.partitions, prepared.expectations, budget)
+		}
 		if err != nil {
 			return nil, invocationError(stderr, err.Error())
 		}

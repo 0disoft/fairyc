@@ -33,23 +33,34 @@ func BenchmarkEditorDisconnectedGenerics(b *testing.B) {
 }
 
 func benchmarkModuleEdits(b *testing.B, multiFile, incremental, generic bool, genericPeers int) {
+	benchmarkProjectEdit(b, multiFile, incremental, generic, genericPeers, 16, 48, false)
+}
+func BenchmarkEditorThousandFiles(b *testing.B) {
+	for _, kind := range []string{"body", "private"} {
+		b.Run(kind, func(b *testing.B) { benchmarkProjectEdit(b, false, true, false, 0, 999, 1, kind == "private") })
+	}
+}
+func benchmarkProjectEdit(b *testing.B, multiFile, incremental, generic bool, genericPeers, peers, functions int, private bool) {
 	root := b.TempDir()
 	path := filepath.Join(root, "src", "main.fy")
 	writeProjectRootFile(b, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.large", "large", "src", ""))
-	for module := range 16 {
+	for module := range peers {
 		name := fmt.Sprintf("m%02d", module)
 		var source strings.Builder
 		fmt.Fprintf(&source, "module %s;\n", name)
 		if module < genericPeers {
 			source.WriteString("fn T identity<T>(T x){return x;} fn i32 apply(){return identity<i32>(42); }\n")
 		}
-		for function := range 48 {
+		for function := range functions {
 			fmt.Fprintf(&source, "fn i32 f%d(i32 x) { let i32 y = (x + %d) * 3; return y - x; }\n", function, function)
 		}
 		writeProjectRootFile(b, filepath.Join(root, "src", name+".fy"), source.String())
 	}
 	original := "module main; fn i32 main() { return 42; }"
 	changed := "module main; fn i32 main() { let i32 v = 40 + 2; return v; }"
+	if private {
+		changed = original + " fn i32 extra(){ return 7; }"
+	}
 	if generic {
 		original = "module main; fn T identity<T>(T value) { return value; } fn i32 main() { return identity<i32>(42); }"
 		changed = strings.Replace(original, "return value;", "let T x = value; return x;", 1)

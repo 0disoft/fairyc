@@ -207,7 +207,7 @@ source = "src"
 	}
 }
 
-func writeWorkspaceFile(t *testing.T, root, relative, contents string) {
+func writeWorkspaceFile(t testing.TB, root, relative, contents string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(relative))
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

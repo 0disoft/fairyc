@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/0disoft/fairyc/internal/atlasmap"
+	"github.com/0disoft/fairyc/internal/buildidentity"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -23,13 +24,19 @@ func (session *atlasImpactSession) document(o impactOptions, stderr io.Writer) (
 		current = err == nil && matches
 	}
 	if !current {
-		// Release the old graph even when replacement inputs cannot be loaded.
+		// Retain one generation for comparison only after a fresh locked load.
+		var image buildidentity.Identity
+		reuse := &atlasmap.CallReuse{}
+		if session.prepared != nil && session.prepared.reuse != nil {
+			reuse = session.prepared.reuse
+			image = session.prepared.workspace.compilerBuild
+		}
 		session.prepared, session.files = nil, nil
-		workspace, code := prepareAtlasWorkspaceSchema(session.root, true, stderr, atlasmap.LogicalSchemaV3)
+		workspace, code := prepareAtlasWithImage(session.root, true, stderr, atlasmap.LogicalSchemaV3, nil, image)
 		if code != ExitSuccess {
 			return nil, code
 		}
-		session.prepared = &preparedAtlasImpact{workspace: workspace}
+		session.prepared = &preparedAtlasImpact{workspace: workspace, reuse: reuse}
 		session.files = workspaceloader.NewLockedFileSnapshot(workspace.workspace, workspace.verifiedLock)
 	}
 	return session.prepared.document(o, stderr)

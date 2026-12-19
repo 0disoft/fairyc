@@ -16,6 +16,8 @@ func TestWorkspaceBodyEditReusesIndependentEditorFacts(t *testing.T) {
 		name, replacement, extra, diagnostic string
 		reuse                                bool
 	}{
+		{"private-function", "return support::value(); } fn i32 extra() { return 1;", "import main as app; fn i32 call() { return app::work(); }", "", true},
+		{"private-type", "return support::value(); } struct Internal { i32 member;", "import main as app; fn i32 call() { return app::work(); }", "", true},
 		{"storage", "return support::value() + 1;", "", "", true},
 		{"body", "return support::value() + 1;", "", "", true},
 		{"consumer", "return support::value() + 1;", "import main as app; fn i32 call() { return app::work(); }", "", false},
@@ -333,5 +335,54 @@ func TestV27LeafRecheck(t *testing.T) {
 		if got.leavesChecked != tc.count || !reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) || !reflect.DeepEqual(got.diagnostics, full.diagnostics) {
 			t.Fatalf("%s: rechecked %d, full agreement %v", tc.body, got.leavesChecked, reflect.DeepEqual(got.result, full.result))
 		}
+	}
+}
+
+func TestEditorDeclarationImpact(t *testing.T) {
+	const base = "module api; pub fn i32 value(){return 1;} struct Private { i32 field; }"
+	for _, tc := range []struct {
+		name, from, to string
+		reuseCaller    bool
+	}{
+		{"private-struct", "i32 field", "u32 field", true},
+		{"public-result", "i32 value", "u32 value", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "src", "api.fy")
+			caller := filepath.Join(root, "src", "consumer.fy")
+			writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.surface", "surface", "src", ""))
+			writeProjectRootFile(t, path, base)
+			writeProjectRootFile(t, caller, "module consumer; import api as api; fn void run(){discard api::value();}")
+			writeProjectRootFile(t, filepath.Join(root, "src", "peer.fy"), "module peer; fn i32 id(){return 0;}")
+			doc := &document{URI: fileURI(path), Path: path, Text: []byte(base), Version: 1}
+			check := func(previous *analysis) *analysis {
+				doc.View = previous
+				view, err := analyzeDocument(context.Background(), doc, root, map[string]*document{doc.URI: doc}, analysisOptions{sourceLimit: 8 << 20})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !view.clean {
+					t.Fatal(view.diagnostics)
+				}
+				return view
+			}
+			old := check(nil)
+			doc.Text = []byte(strings.Replace(base, tc.from, tc.to, 1))
+			doc.Version++
+			full, got := check(nil), check(old)
+			if got.moduleGraph == nil || !reflect.DeepEqual(got.result, full.result) || !reflect.DeepEqual(got.files, full.files) {
+				t.Fatalf("edited facts differ or fallback: %s", got.moduleFallback)
+			}
+			for key, f := range got.files {
+				if f.Path == caller {
+					if (old.files[key].Module == f.Module) != tc.reuseCaller {
+						t.Fatal("incorrect caller invalidation")
+					}
+					return
+				}
+			}
+			t.Fatal("missing caller")
+		})
 	}
 }

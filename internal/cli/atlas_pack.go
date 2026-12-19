@@ -89,11 +89,12 @@ type preparedAtlasQuery struct {
 }
 
 type preparedAtlasWorkspace struct {
-	workspace    workspaceloader.Workspace
-	verifiedLock [sha256.Size]byte
-	snapshot     semanticsnapshot.Snapshot
-	partitions   []atlasmap.Partition
-	expectations map[string]atlasmap.LoadExpectation
+	compilerBuild buildidentity.Identity
+	workspace     workspaceloader.Workspace
+	verifiedLock  [sha256.Size]byte
+	snapshot      semanticsnapshot.Snapshot
+	partitions    []atlasmap.Partition
+	expectations  map[string]atlasmap.LoadExpectation
 }
 
 func prepareAtlasQuery(
@@ -159,6 +160,10 @@ func prepareAtlasWorkspaceSchema(sourceRoot string, locked bool, stderr io.Write
 }
 
 func prepareAtlasWorkspaceWithResult(sourceRoot string, locked bool, stderr io.Writer, schema string, checked *compiler.Result) (preparedAtlasWorkspace, int) {
+	return prepareAtlasWithImage(sourceRoot, locked, stderr, schema, checked, buildidentity.Identity{})
+}
+
+func prepareAtlasWithImage(sourceRoot string, locked bool, stderr io.Writer, schema string, checked *compiler.Result, image buildidentity.Identity) (preparedAtlasWorkspace, int) {
 	if schema != atlasmap.LogicalSchema && schema != atlasmap.LogicalSchemaV2 && schema != atlasmap.LogicalSchemaV3 {
 		return preparedAtlasWorkspace{}, internalError(stderr)
 	}
@@ -167,10 +172,14 @@ func prepareAtlasWorkspaceWithResult(sourceRoot string, locked bool, stderr io.W
 	if err != nil {
 		return preparedAtlasWorkspace{}, packageFailure(stderr, err)
 	}
-	return prepareLoadedAtlasWorkspace(context.Background(), workspace, verifiedLock, stderr, schema, checked)
+	return prepareLoadedAtlasWithImage(context.Background(), workspace, verifiedLock, stderr, schema, checked, image)
 }
 
 func prepareLoadedAtlasWorkspace(ctx context.Context, workspace workspaceloader.Workspace, verifiedLock [sha256.Size]byte, stderr io.Writer, schema string, checked *compiler.Result) (preparedAtlasWorkspace, int) {
+	return prepareLoadedAtlasWithImage(ctx, workspace, verifiedLock, stderr, schema, checked, buildidentity.Identity{})
+}
+
+func prepareLoadedAtlasWithImage(ctx context.Context, workspace workspaceloader.Workspace, verifiedLock [sha256.Size]byte, stderr io.Writer, schema string, checked *compiler.Result, compilerBuild buildidentity.Identity) (preparedAtlasWorkspace, int) {
 	var err error
 	var result compiler.Result
 	if schema == atlasmap.LogicalSchemaV3 {
@@ -202,7 +211,9 @@ func prepareLoadedAtlasWorkspace(ctx context.Context, workspace workspaceloader.
 	if !result.Verified {
 		return preparedAtlasWorkspace{}, internalError(stderr)
 	}
-	compilerBuild, err := buildidentity.Current()
+	if compilerBuild == (buildidentity.Identity{}) {
+		compilerBuild, err = buildidentity.Current()
+	}
 	if err != nil {
 		return preparedAtlasWorkspace{}, internalError(stderr)
 	}
@@ -224,7 +235,7 @@ func prepareLoadedAtlasWorkspace(ctx context.Context, workspace workspaceloader.
 		*checked = result
 	}
 	return preparedAtlasWorkspace{
-		workspace: workspace, verifiedLock: verifiedLock, snapshot: snapshot, partitions: partitions, expectations: expectations,
+		compilerBuild: compilerBuild, workspace: workspace, verifiedLock: verifiedLock, snapshot: snapshot, partitions: partitions, expectations: expectations,
 	}, ExitSuccess
 }
 
