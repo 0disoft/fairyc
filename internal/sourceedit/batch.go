@@ -48,7 +48,7 @@ func PlanBodies(w workspaceloader.Workspace, edits []BodyEdit) (BatchPlan, error
 	}
 	groups := make(map[string][]indexedBody)
 	paths := make([]string, 0, len(edits))
-	targets := make([]preparedBody, 0, len(edits))
+	targets := make([]preparedBody, len(edits))
 	for i, edit := range edits {
 		prepared, err := prepareBody(w, edit)
 		if err != nil {
@@ -58,9 +58,7 @@ func PlanBodies(w workspaceloader.Workspace, edits []BodyEdit) (BatchPlan, error
 			paths = append(paths, prepared.absolute)
 		}
 		groups[prepared.absolute] = append(groups[prepared.absolute], indexedBody{prepared, i})
-		if prepared.generic {
-			targets = append(targets, prepared)
-		}
+		targets[i] = prepared
 	}
 	overlays := make(map[string][]byte, len(groups))
 	reports := make([]Report, len(edits))
@@ -82,11 +80,8 @@ func PlanBodies(w workspaceloader.Workspace, edits []BodyEdit) (BatchPlan, error
 			reports[edit.index] = edit.report(after)
 		}
 	}
-	required, err := requireGenericCoverage(ctx, w, targets)
+	required, err := verifyBodyPreview(ctx, w, targets, overlays)
 	if err != nil {
-		return BatchPlan{}, err
-	}
-	if err := validateOverlays(ctx, w.Root, overlays, required); err != nil {
 		return BatchPlan{}, err
 	}
 	current, err := baseline.Matches(ctx, nil)

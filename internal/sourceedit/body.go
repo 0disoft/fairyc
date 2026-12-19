@@ -50,12 +50,8 @@ func PlanBody(w workspaceloader.Workspace, module, name, expected string, body [
 	if err != nil {
 		return Plan{}, err
 	}
-	ctx := context.Background()
-	required, err := requireGenericCoverage(ctx, w, []preparedBody{edit})
+	required, err := verifyBodyPreview(context.Background(), w, []preparedBody{edit}, map[string][]byte{edit.absolute: after})
 	if err != nil {
-		return Plan{}, err
-	}
-	if err := validateOverlays(ctx, w.Root, map[string][]byte{edit.absolute: after}, required); err != nil {
 		return Plan{}, err
 	}
 	fingerprint, err := snapshot(w)
@@ -173,6 +169,17 @@ func (edit preparedBody) report(after []byte) Report {
 	return Report{Schema: "fairyc.structural-body-edit/v1", Path: edit.relative, Module: edit.module,
 		Function: edit.function, BodyStartByte: edit.start, BodyEndByte: edit.end,
 		BeforeSHA256: Digest(edit.file.Bytes), AfterSHA256: Digest(after), Verified: true}
+}
+
+func verifyBodyPreview(ctx context.Context, w workspaceloader.Workspace, edits []preparedBody, overlays map[string][]byte) (genericCoverage, error) {
+	required, err := requireGenericCoverage(ctx, w, edits)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateOverlays(ctx, w.Root, overlays, required); err != nil {
+		return nil, err
+	}
+	return required, nil
 }
 
 func validateOverlays(ctx context.Context, root string, overlays map[string][]byte, required genericCoverage) error {
