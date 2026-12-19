@@ -40,7 +40,6 @@ type semanticTokens struct {
 	Data []int `json:"data"`
 }
 
-type tokenSpan struct{ start, end int }
 type tokenClass struct {
 	kind      tokenKind
 	modifiers int
@@ -144,15 +143,11 @@ func (s *server) semanticTokens(d *document) (semanticTokens, error) {
 			if last := strings.LastIndex(name, "::"); last >= 0 {
 				name = name[last+2:]
 			}
-			end := resolution.Use.EndByte
-			start := end - len(name)
-			if start < resolution.Use.StartByte || start < 0 || end > len(d.Text) || start >= end || string(d.Text[start:end]) != name {
+			span, ok := resolvedNameSpan(d.Text, resolution.Use, name, module.V2)
+			if !ok {
 				continue
 			}
-			if start != resolution.Use.StartByte && !qualifiedUse(d.Text, resolution.Use.StartByte, start, module.V2) {
-				continue
-			}
-			if !add(tokenSpan{start, end}, kind, 0) {
+			if !add(span, kind, 0) {
 				return result, errSemanticTokenLimit
 			}
 		}
@@ -181,21 +176,6 @@ func (s *server) semanticTokens(d *document) (semanticTokens, error) {
 		previous, previousEnd = start, span.end
 	}
 	return result, check()
-}
-
-func identifierSpan(text []byte, span tokenSpan) bool {
-	if span.start < 0 || span.end > len(text) || span.start >= span.end {
-		return false
-	}
-	if (span.start > 0 && identifierByte(text[span.start-1])) || (span.end < len(text) && identifierByte(text[span.end])) {
-		return false
-	}
-	for _, b := range text[span.start:span.end] {
-		if !identifierByte(b) {
-			return false
-		}
-	}
-	return true
 }
 
 func resolvedTokenKind(kind string) (tokenKind, bool) {
