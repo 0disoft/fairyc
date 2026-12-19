@@ -185,11 +185,7 @@ func BuildGreen(tree *syntax.Tree) (GreenTree, error) {
 
 func formatTrivia(tree *syntax.Tree, start, end int) []byte {
 	result := make([]byte, 0, len(tree.Source)+1)
-	last := len(tree.Tokens) - 1
-	for last >= 0 && tree.Tokens[last].Kind == lexer.EOF {
-		last--
-	}
-	for index, token := range tree.Tokens {
+	for _, token := range tree.Tokens {
 		if token.Kind == lexer.EOF {
 			continue
 		}
@@ -197,7 +193,7 @@ func formatTrivia(tree *syntax.Tree, start, end int) []byte {
 		from, to := max(start, tokenStart), min(end, tokenEnd)
 		if from < to && token.Kind == lexer.Trivia && token.Trivia == lexer.TriviaWhitespace {
 			formatted := canonicalWhitespace(tree.Source[from:to])
-			if index == last && to == len(tree.Source) {
+			if to == end && atLineEnd(tree.Source[to:]) {
 				trimHorizontalSuffix(&formatted)
 			}
 			result = append(result, tree.Source[tokenStart:from]...)
@@ -211,6 +207,15 @@ func formatTrivia(tree *syntax.Tree, start, end int) []byte {
 		result = append(result, '\n')
 	}
 	return result
+}
+
+// The selection can end inside trailing whitespace. Look ahead without
+// changing the unselected suffix or removing spaces before another token.
+func atLineEnd(rest []byte) bool {
+	for len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') {
+		rest = rest[1:]
+	}
+	return len(rest) == 0 || rest[0] == '\n' || rest[0] == '\r' && len(rest) > 1 && rest[1] == '\n'
 }
 
 func canonicalWhitespace(input []byte) []byte {

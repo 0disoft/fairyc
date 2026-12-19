@@ -160,3 +160,19 @@ func BenchmarkFormatRepresentativeFile(b *testing.B) {
 		}
 	}
 }
+
+func TestFormatRangeTrailingWhitespaceBoundary(t *testing.T) {
+	const prefix = "module main; "
+	for _, test := range []struct{ suffix, want string }{
+		{"\n", prefix + "\n"},
+		{"  \r\n", prefix + "  \r\n"},
+		{"  ", prefix + "  "},
+		{"  // keep\n", prefix + "\t  // keep\n"},
+	} {
+		input := []byte(prefix + "\t" + test.suffix)
+		got, err := FormatRange("main.fy", input, source.DefaultLimits(), len(prefix), len(prefix)+1)
+		if err != nil || string(got.Bytes) != test.want {
+			t.Fatalf("format %q: got %q, want %q (%v)", input, got.Bytes, test.want, err)
+		}
+	}
+}

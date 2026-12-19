@@ -142,6 +142,12 @@ func TestRangeFormattingKeepsTextOutsideSelection(t *testing.T) {
 	if d := s.docs[uri]; string(d.Text) != input || d.Version != 1 {
 		t.Fatal("range formatting changed the open text or version")
 	}
+	spaces := textRange([]byte(input), start, start+2)
+	query(spaces)
+	if err := json.Unmarshal(editorResult(t, &out), &edits); err != nil ||
+		!slices.Equal(edits, []textEdit{{Range: spaces, NewText: ""}}) {
+		t.Fatalf("trailing spaces before CRLF = %+v (%v)", edits, err)
+	}
 	query(Range{Start: selection.Start, End: selection.Start})
 	if got := string(editorResult(t, &out)); got != "[]" {
 		t.Fatalf("empty selection returned %s", got)
