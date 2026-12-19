@@ -108,10 +108,10 @@ func nativeDependencyReport(file string) ([]byte, error) {
 	return data, nil
 }
 
-func (inputs *verifiedNativeInputs) checkMSVCReport(report, directory, source string) error {
+func readMSVCReport(report, source string) ([]string, error) {
 	data, err := nativeDependencyReport(report)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var document struct {
 		Version string
@@ -122,11 +122,11 @@ func (inputs *verifiedNativeInputs) checkMSVCReport(report, directory, source st
 		}
 	}
 	err = json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &document)
-	if err != nil || document.Version == "" || !strings.EqualFold(filepath.Clean(document.Data.Source), source) ||
+	if err != nil || document.Version == "" || document.Data.Includes == nil || !strings.EqualFold(filepath.Clean(document.Data.Source), source) ||
 		len(document.Data.ImportedModules)+len(document.Data.ImportedHeaderUnits) != 0 {
-		return fmt.Errorf("invalid MSVC native dependency report for %q", filepath.Base(source))
+		return nil, fmt.Errorf("invalid MSVC native dependency report for %q", filepath.Base(source))
 	}
-	return inputs.checkHeaders(directory, document.Data.Includes)
+	return document.Data.Includes, nil
 }
 
 func (inputs *verifiedNativeInputs) checkGNUReport(report, directory, source string) error {

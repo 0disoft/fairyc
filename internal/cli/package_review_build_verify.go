@@ -104,7 +104,7 @@ func decodeReviewedBuildReceipt(data []byte, expectedReceiptSHA256 string) (regi
 	var err error
 	switch {
 	case (receipt.Schema == registryReviewBuildSchema || receipt.Schema == releaseReviewBuildSchema) && receipt.Build.Schema == workspaceBuildReceiptSchema:
-		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.Target != string(target.X8664LinuxGNU) || receipt.Build.Toolchain.Name != "gcc" {
+		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.Toolchain.Name == "" || !cdriver.StableBuildPolicy(target.ID(receipt.Build.Target), receipt.Build.Toolchain.Name).ReviewEvidence {
 			return registryReviewBuildReceipt{}, fmt.Errorf("invalid reviewed native evidence")
 		}
 		canonical, err = json.Marshal(receipt)

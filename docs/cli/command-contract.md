@@ -27,7 +27,7 @@ install packages, fetch from the network or update files. Use
 See [workspace health](output-and-exit-codes.md#workspace-health).
 
 Use `fairyc doctor --workspace --deep [--json]` for a trusted Linux AMD64 GCC
-application. This runs the native probes used by `prepare --all --dry-run`.
+or Windows AMD64 MSVC application. This runs the native probes used by `prepare --all --dry-run`.
 It can compile and link temporary artifacts and populate user caches. It
 does not publish binaries, run the application or update the lock.
 
@@ -44,12 +44,27 @@ backend and target can differ from the host, especially during cross compilation
 `cacheSupported` still describes the selected backend's cache option.
 
 Both policy objects report `target`, `compiler`, `sourceLock`, `nativeLock`,
-`finalImageCache` and `reviewEvidence`. The last three require Linux AMD64 GCC.
-Individual builds can have further restrictions. Unsupported configurations
-include `reason` and `suggestion`. For example, on MSVC use `fairyc lock` to record
-reviewed sources, then `fairyc check --locked` before a normal `fairyc build`.
-A deep workspace probe on an unsupported driver reports failure without
-starting a native build or suggesting Linux-only preparation commands.
+`finalImageCache` and `reviewEvidence`. Linux AMD64 GCC supports all four.
+From 2.90, Windows AMD64 MSVC supports source locks, native locks and reviewed
+builds. Final executable caching remains disabled on Windows. These capabilities
+describe the driver. A successful build requires the installed tools to provide
+the dependency reports. Unsupported drivers include a reason and suggestion.
+
+Windows native locks require Visual Studio 2022 17.11 or newer with the
+[linker input report](https://learn.microsoft.com/en-us/cpp/build/reference/link-repro-full-path-rsp).
+Run `fairyc prepare --all` before using `fairyc build --locked` or
+`fairyc run --locked` with either optimization level. A source-only lock is
+insufficient. Older installations can still check sources with
+`fairyc check --locked` and build without native locking.
+
+The MSVC digest binds the profile, compiler and linker binaries, C front end
+and optimizer, SDK version, include and library search roots, generated sources,
+compiler and linker arguments, reported headers and linked libraries. Resource
+builds include the resource compiler and compiled resources. This evidence
+covers link-time inputs, not DLLs selected later by the loader. A changed
+toolchain or installation path requires review and new host profiles. A failed
+probe does not replace the previous lock. Back up the original lock before
+upgrading if older compilers need to read it. Restore that copy on downgrade.
 
 ## Backend checks
 
@@ -82,10 +97,10 @@ for the additional static counts in `--cost` and `--bounds`.
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable
-workspace on Linux AMD64 GCC. The default prepares development. The release
+workspace on Linux AMD64 GCC or Windows AMD64 MSVC. The default prepares development. The release
 flag selects only release. The all flag selects development followed by release.
 Each includes build and run evidence. Use `lock` for source-only projects and
-`lock --native` for debug or verified-input preparation.
+`lock --native` for verified-input preparation. Debug locks require Linux AMD64 GCC.
 
 The compiler checks the program once, compiles and links each variant in
 temporary storage and rechecks inputs before one observed update of
@@ -546,7 +561,7 @@ Replay with `--workspace <build/directory> --build` builds the locked candidate
 in the offline staging directory for the current host with the development
 profile. Replay publishes the workspace, executable and
 `build/review-build.json` together and prints the exact bytes of the receipt.
-On Linux AMD64 GCC the [v2 receipt](../../spec/cli/stable-registry-review-build-v2.schema.json)
+On Linux AMD64 GCC and Windows AMD64 MSVC the [v2 receipt](../../spec/cli/stable-registry-review-build-v2.schema.json)
 records the exact source-only lock, native dependency digest and executable
 digest independently. The reviewed lock never acquires host profiles.
 Append `--release` immediately after `--build` for an optimized executable

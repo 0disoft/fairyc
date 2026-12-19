@@ -227,13 +227,6 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 		t.Fatalf("verified export accepted an undeclared asset: %+v", got)
 	}
 	writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, strings.Replace(closure, ","+fmt.Sprintf("%q", nested), "", 1))
-	if runtime.GOOS == "windows" {
-		path := filepath.Join(sender, filepath.FromSlash(output))
-		requireUnsupportedMSVCReview(t, runAt(sender, export...), path)
-		writeWorkspaceFile(t, sender, nativeinput.ClosureFileName, closure)
-		requireUnsupportedMSVCReview(t, runAt(sender, export...), path)
-		return
-	}
 	if got := runAt(sender, export...); got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "value.h") {
 		t.Fatalf("verified export accepted an undeclared nested header: %+v", got)
 	}
@@ -297,9 +290,6 @@ func proveVerifiedNativeReviewTransfer(t *testing.T, runAt func(string, ...strin
 
 func prepareReviewedBuild(t *testing.T, runAt func(string, ...string) publicCLIObservation, root string, reviewed []byte, flags ...string) []byte {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		return reviewed
-	}
 	requirePublicCLIObservation(t, runAt(root, append([]string{"lock", "--native"}, flags...)...), publicCLIObservation{stdout: "lock updated\n"})
 	prepared := readSourceFixture(t, root, lockfile.FileName)
 	doc, err := lockfile.Parse(prepared)
@@ -328,7 +318,7 @@ func proveReviewedNativeBuild(t *testing.T, runAt func(string, ...string) public
 	}
 	if compiler != "" {
 		lock = prepareReviewedBuild(t, runAt, candidate, lock, flags...)
-		args, _ := releaseNativeArgs(t, runAt, candidate, "build", flags...)
+		args := append([]string{"build", "--locked"}, flags...)
 		if got := runAt(candidate, args...); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build native reviewed candidate: %+v", got)
 		}

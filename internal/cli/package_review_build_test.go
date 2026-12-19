@@ -18,17 +18,6 @@ import (
 	"github.com/0disoft/fairyc/internal/packagesource"
 )
 
-// compileReviewStage can only produce reviewed native evidence on Linux AMD64 GCC.
-func requireUnsupportedMSVCReview(t *testing.T, got publicCLIObservation, output string) {
-	t.Helper()
-	if got.status != ExitBuildFailure || got.stdout != "" || !strings.Contains(got.stderr, "reviewed native evidence requires Linux AMD64 GCC") {
-		t.Fatalf("expected MSVC review refusal: %+v", got)
-	}
-	if _, err := os.Lstat(output); !os.IsNotExist(err) {
-		t.Fatalf("unsupported review left output %s: %v", output, err)
-	}
-}
-
 func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) publicCLIObservation, producer string, bundle registryReviewExportReceipt, evidence registryReviewEvidence, nativeFile string) {
 	t.Helper()
 	t.Run("reviewed build "+evidence.Schema, func(t *testing.T) {
@@ -39,11 +28,6 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 			t.Fatalf("accepted --build without a workspace: %+v", got)
 		}
 		got := runAt(producer, append(replay, "--build")...)
-		if runtime.GOOS == "windows" {
-			requireUnsupportedMSVCReview(t, got, workspace)
-			requireUnsupportedMSVCReview(t, runAt(producer, append(replay, "--build", "--release")...), workspace)
-			return
-		}
 		if got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("build and publish the reviewed candidate: %+v", got)
 		}
@@ -56,6 +40,9 @@ func proveReviewBuildTransfer(t *testing.T, runAt func(string, ...string) public
 			receipt.BundleSHA256 != bundle.SHA256 || receipt.BaselineLockSHA256 != evidence.Review.Lock.BeforeSHA256 ||
 			receipt.Build.Schema != workspaceBuildReceiptSchema || receipt.Build.LockSHA256 != evidence.Review.Lock.AfterSHA256 {
 			t.Fatalf("unexpected connection between review and build: %+v", receipt)
+		}
+		if runtime.GOOS == "windows" && (receipt.Build.Toolchain.Name != "msvc" || receipt.Build.Target != "x86_64-windows-msvc" || !strings.HasSuffix(receipt.Build.Artifact.Path, ".exe")) {
+			t.Fatal(receipt.Build)
 		}
 		if !reviewHandoffDigest(receipt.Build.NativeSHA256) || receipt.Build.NativeSHA256 == receipt.Build.Artifact.SHA256 || receipt.Build.NativeSHA256 == receipt.Build.LockSHA256 {
 			t.Fatal("missing independent native digest")
@@ -327,10 +314,6 @@ func proveReviewBuildFailure(t *testing.T, runAt func(string, ...string) publicC
 		}
 		writeWorkspaceFile(t, recipient, replayPath, string(readSourceFixture(t, sender, bundlePath)))
 		failure := runAt(recipient, "review-bundle", "replay", "trust.json", replayPath, receipt.SHA256, "--workspace", destination, "--build")
-		if runtime.GOOS == "windows" {
-			requireUnsupportedMSVCReview(t, failure, filepath.Join(recipient, filepath.FromSlash(destination)))
-			return
-		}
 		if failure.status != ExitBuildFailure || failure.stdout != "" || !strings.Contains(failure.stderr, "fairy_review_compile_failed") {
 			t.Fatalf("expected the C compiler to reject the reviewed inputs: %+v", failure)
 		}
@@ -338,4 +321,33 @@ func proveReviewBuildFailure(t *testing.T, runAt func(string, ...string) publicC
 			t.Fatalf("failed build published a workspace: %v", err)
 		}
 	})
+}
+
+func TestReviewedBuildMSVCTargetPairs(t *testing.T) {
+	for _, schema := range []string{registryReviewBuildSchema, releaseReviewBuildSchema} {
+		var receipt registryReviewBuildReceipt
+		receipt.Schema = schema
+		receipt.Build.Schema = workspaceBuildReceiptSchema
+		receipt.Build.Profile = nativeProfileName(schema == releaseReviewBuildSchema)
+		receipt.Build.NativeSHA256 = strings.Repeat("a", 64)
+		for _, tc := range []struct {
+			target, compiler string
+			ok               bool
+		}{
+			{"x86_64-windows-msvc", "msvc", true}, {"x86_64-linux-gnu", "gcc", true},
+			{"x86_64-windows-msvc", "gcc", false}, {"x86_64-linux-gnu", "msvc", false}, {"x86_64-windows-msvc", "", false},
+		} {
+			receipt.Build.Target = tc.target
+			receipt.Build.Toolchain.Name = tc.compiler
+			raw, err := json.Marshal(receipt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw = append(raw, '\n')
+			_, err = decodeReviewedBuildReceipt(raw, fmt.Sprintf("%x", sha256.Sum256(raw)))
+			if (err == nil) != tc.ok {
+				t.Fatalf("%s %+v: %v", schema, tc, err)
+			}
+		}
+	}
 }

@@ -23,10 +23,12 @@
     "build": {
       "allOf": [
         {"$ref": "stable-workspace-build-receipt-v2.schema.json"},
+        {"oneOf": [
+          {"properties": {"target": {"const": "x86_64-linux-gnu"}, "toolchain": {"properties": {"name": {"const": "gcc"}}}}},
+          {"properties": {"target": {"const": "x86_64-windows-msvc"}, "toolchain": {"properties": {"name": {"const": "msvc"}}}}}
+        ]},
         {"properties": {
           "profile": {"const": "release"},
-          "target": {"const": "x86_64-linux-gnu"},
-          "toolchain": {"properties": {"name": {"const": "gcc"}}},
           "nativeSha256": {"$ref": "#/$defs/sha256"}
         }}
       ]

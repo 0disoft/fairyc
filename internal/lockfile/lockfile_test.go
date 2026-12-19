@@ -359,3 +359,35 @@ func TestUpdateObservedPreservesConcurrentNativeProfiles(t *testing.T) {
 		t.Fatal("failed to repair observed empty lock", err)
 	}
 }
+
+func TestMSVCNativeProfiles(t *testing.T) {
+	root := t.TempDir()
+	writeSDKWorkspace(t, root)
+	w, err := workspaceloader.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := FromWorkspace(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := strings.Repeat("ab", 32)
+	doc.Native = map[string]string{"x86_64-linux-gnu/debug": digest}
+	for _, name := range []string{"development", "development-run", "release", "release-run"} {
+		doc.Native["x86_64-windows-msvc/"+name] = digest
+	}
+	raw, err := Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved, err := Parse(raw); err != nil || len(saved.Native) != 5 {
+		t.Fatal(err, saved.Native)
+	}
+	for _, key := range []string{"x86_64-windows-msvc/debug", "x86_64-windows-msvc/other", "aarch64-windows-msvc/development"} {
+		doc.Native[key] = digest
+		if err := Validate(doc); err == nil {
+			t.Fatal(key)
+		}
+		delete(doc.Native, key)
+	}
+}

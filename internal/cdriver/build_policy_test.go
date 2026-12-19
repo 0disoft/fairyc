@@ -13,19 +13,19 @@ func TestStableBuildPolicy(t *testing.T) {
 		want bool
 	}{
 		{target.X8664LinuxGNU, "", true}, {target.X8664LinuxGNU, "gcc", true}, {target.X8664LinuxGNU, "clang", false}, {target.X8664LinuxGNU, "other", false},
-		{target.X8664WindowsMSVC, "", false}, {target.X8664WindowsMSVC, "gcc", false}, {target.AArch64LinuxGNU, "gcc", false}, {target.RISCV64LinuxGNU, "gcc", false}, {target.RISCV64NoneELF, "", false}, {"unknown", "gcc", false},
+		{target.X8664WindowsMSVC, "", true}, {target.X8664WindowsMSVC, "msvc", true}, {target.X8664WindowsMSVC, "gcc", false}, {target.AArch64LinuxGNU, "gcc", false}, {target.RISCV64LinuxGNU, "gcc", false}, {target.RISCV64NoneELF, "", false}, {"unknown", "gcc", false},
 	} {
 		p := StableBuildPolicy(tc.id, tc.cc)
-		if !p.SourceLock || p.NativeLock != tc.want || p.FinalImageCache != tc.want || p.ReviewEvidence != tc.want || (p.Reason == "") != tc.want || (p.Suggestion == "") != tc.want {
+		if !p.SourceLock || p.NativeLock != tc.want || p.FinalImageCache != (tc.want && tc.id == target.X8664LinuxGNU) || p.ReviewEvidence != tc.want || (p.Reason == "") != tc.want || (p.Suggestion == "") != tc.want {
 			t.Errorf("%+v: %+v", tc, p)
 		}
 	}
 }
 
 func TestNativeLockHint(t *testing.T) {
-	windows := StableBuildPolicy(target.X8664WindowsMSVC, "")
+	unsupported := StableBuildPolicy(target.X8664WindowsMSVC, "gcc")
 	for _, state := range []string{"missing", "stale", "invalid", "matched"} {
-		hint := windows.NativeLockHint(state)
+		hint := unsupported.NativeLockHint(state)
 		if !strings.Contains(hint, "fairyc check --locked") || strings.Contains(hint, "--native") || strings.Contains(hint, "run fairyc lock") != (state != "matched") {
 			t.Fatalf("%s: %s", state, hint)
 		}

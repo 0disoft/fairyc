@@ -11,8 +11,9 @@ import (
 // compiler flags, dependency reports, linker invocation and native digest.
 func BuildLockProfiles(tc NativeToolchain, opts NativeBuildOptions, releaseInputs string) (string, error) {
 	dev := opts.Control.Lock
-	gcc, ok := tc.(linuxNativeToolchain)
-	if !ok || dev == nil || dev.Expected != "" || opts.Control.Final != nil || opts.Profile != LowProfile ||
+	gcc, linux := tc.(linuxNativeToolchain)
+	_, windows := tc.(windowsNativeToolchain)
+	if (!linux && !windows) || dev == nil || dev.Expected != "" || opts.Control.Final != nil || opts.Profile != LowProfile ||
 		opts.Partitions == nil || opts.Partitions.SourceDebug || opts.Linux != nil || opts.Control.explicitLimits() {
 		return "", fmt.Errorf("invalid native lock profile pair")
 	}
@@ -23,7 +24,7 @@ func BuildLockProfiles(tc NativeToolchain, opts NativeBuildOptions, releaseInput
 	release := opts
 	release.Profile = OptimizedProfile
 	workers := linuxCompileWorkers(runtime.GOMAXPROCS(0), availableCompileMemory())
-	if workers < 2 || partitionSourceBytes(*opts.Partitions, opts.RuntimeSource) > 2<<20 || !eligibleFinalGCC(gcc.toolchain.Path) {
+	if windows || workers < 2 || partitionSourceBytes(*opts.Partitions, opts.RuntimeSource) > 2<<20 || !eligibleFinalGCC(gcc.toolchain.Path) {
 		if _, err := tc.Build(opts); err != nil {
 			return "", err
 		}
@@ -62,5 +63,5 @@ func BuildLockProfiles(tc NativeToolchain, opts NativeBuildOptions, releaseInput
 }
 
 func (l *NativeLock) variant(inputs string) *NativeLock {
-	return &NativeLock{Inputs: inputs, tools: l.tools, observed: l.observed}
+	return &NativeLock{Inputs: inputs, msvc: l.msvc, tools: l.tools, observed: l.observed}
 }

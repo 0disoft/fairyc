@@ -158,7 +158,7 @@ func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspace
 		return result, buildFailure(stderr, err)
 	}
 	if !cdriver.StableBuildPolicy(options.targetID, options.compilerName).ReviewEvidence {
-		return result, buildFailure(stderr, fmt.Errorf("reviewed native evidence requires Linux AMD64 GCC"))
+		return result, buildFailure(stderr, fmt.Errorf("reviewed native evidence requires Linux AMD64 GCC or Windows AMD64 MSVC"))
 	}
 	doc, err := lockfile.FromWorkspace(candidate)
 	if err != nil {
@@ -184,7 +184,7 @@ func compileReviewStage(ctx context.Context, stage *os.Root, candidate workspace
 		return result, packageFailure(stderr, err)
 	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true, captureBuildInputs: true}
-	lowered, code := lowerFromSnapshot(candidate, "verified", &digest, policy, "linux workspace C-emission", stderr)
+	lowered, code := lowerFromSnapshot(candidate, "verified", &digest, policy, string(options.targetID)+" workspace C-emission", stderr)
 	if code != ExitSuccess {
 		return result, code
 	}

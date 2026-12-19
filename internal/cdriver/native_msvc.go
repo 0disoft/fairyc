@@ -36,7 +36,7 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 	}
 	var artifact WindowsHostArtifact
 	if options.Partitions != nil {
-		if options.Windows == nil || options.UnitSource != "" {
+		if (options.Windows == nil && options.Control.Lock == nil) || options.UnitSource != "" {
 			return NativeArtifact{}, fmt.Errorf("Windows C partitions require an application and one generated program")
 		}
 		const headerInclude = "#include \"fy_bootstrap.h\"\n"
@@ -51,7 +51,7 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 		}
 		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile,
 			options.Partitions.Header, projectInclude, units, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
-	} else if options.Windows != nil {
+	} else if options.Windows != nil || options.Control.Lock != nil {
 		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile, "/* application */\n", "typedef int fy_application_literals_unit;\n",
 			[]string{options.UnitSource}, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
 	} else {

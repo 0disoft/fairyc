@@ -229,7 +229,7 @@ func renderUsage(candidate bool) string {
 	if candidate {
 		out.WriteString(finalNotes + candidateLockNotes)
 	} else {
-		out.WriteString(finalNotes + " Run fairyc lock explicitly. Locked Linux AMD64 builds and runs require\nfairyc lock --native with matching options.\n")
+		out.WriteString(finalNotes + " Run fairyc lock explicitly. Locked Linux AMD64 GCC and Windows AMD64 MSVC builds and runs require\nfairyc lock --native with matching options.\n")
 	}
 	return out.String()
 }

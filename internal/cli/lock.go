@@ -16,6 +16,7 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -213,13 +214,16 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 	if support := cdriver.StableBuildPolicy(opt.targetID, opt.compilerName); !support.NativeLock {
 		return buildFailure(stderr, errors.New(support.NativeLockHint(report.Source)))
 	}
+	if req.debug && opt.targetID == target.X8664WindowsMSVC {
+		return buildFailure(stderr, errors.New("Windows native locks support development and release profiles only"))
+	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true}
 	if req.debug {
 		policy.debugSources = new(cbackend.DebugSources)
 	}
 	// All profiles share the same workspace, checked MIR and application snapshot.
 	// Re-emit with independent trap settings and validate each link separately.
-	lowered, code := lowerLoadedWorkspaceExecutable(w, "unlocked", policy, "linux workspace C-emission", stderr)
+	lowered, code := lowerLoadedWorkspaceExecutable(w, "unlocked", policy, string(opt.targetID)+" workspace C-emission", stderr)
 	if code != ExitSuccess {
 		return code
 	}
@@ -251,6 +255,9 @@ func prepareNativeLock(ctx context.Context, root string, w workspaceloader.Works
 	before, after := describeWorkspaceNativeInputs(opt), describeWorkspaceNativeInputs(latest)
 	if before.Scope != after.Scope || !slices.Equal(before.Files, after.Files) {
 		return buildFailure(stderr, fmt.Errorf("native inputs changed while preparing lock"))
+	}
+	if err := opt.control.Lock.RecheckMSVC(ctx); err != nil {
+		return buildFailure(stderr, err)
 	}
 	if err := lockfile.MatchesWorkspace(*doc, current); err != nil {
 		return packageFailure(stderr, err)

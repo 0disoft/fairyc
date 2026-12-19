@@ -36,8 +36,13 @@ func StableBuildPolicy(id target.ID, compiler string) BuildPolicy {
 		if p.Compiler == "" {
 			p.Compiler = "msvc"
 		}
+		if p.Compiler == "msvc" {
+			p.NativeLock = true
+			p.ReviewEvidence = true
+			return p
+		}
 	}
-	p.Reason = "requires-linux-amd64-gcc"
+	p.Reason = "requires-linux-amd64-gcc-or-windows-amd64-msvc"
 	p.Suggestion = "fairyc check --locked"
 	return p
 }
@@ -49,7 +54,7 @@ func (p BuildPolicy) NativeLockHint(sourceStatus string) string {
 		return ""
 	}
 	if sourceStatus == "missing" || sourceStatus == "stale" || sourceStatus == "invalid" {
-		return "native lock requires Linux AMD64 GCC; review sources and run fairyc lock before " + p.Suggestion
+		return "native lock requires Linux AMD64 GCC or Windows AMD64 MSVC; review sources and run fairyc lock before " + p.Suggestion
 	}
-	return "native lock requires Linux AMD64 GCC; verify sources with " + p.Suggestion
+	return "native lock requires Linux AMD64 GCC or Windows AMD64 MSVC; verify sources with " + p.Suggestion
 }

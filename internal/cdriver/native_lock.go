@@ -16,13 +16,14 @@ import (
 // It covers link-time files, not the dynamic loader's future choices.
 type NativeLock struct {
 	evidence                 NativeEvidence
+	msvc                     *msvcInputs
 	Inputs, Expected, Digest string
 	tools                    *lockTools
 	observed                 *sync.Map // clean header path -> SHA-256 during parallel preprocessing
 }
 
 func (l *NativeLock) capture(ctx context.Context, tc Toolchain, dir string, flags, libraries []string, units int) error {
-	if tc.Name == "" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
+	if tc.Name != "gcc" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
 		return fmt.Errorf("native lock requires GCC on Linux AMD64; verify sources with fairyc check --locked")
 	}
 	h := sha256.New()
@@ -183,7 +184,7 @@ func (t *lockTools) unchanged() bool {
 }
 
 func (l *NativeLock) prepareTools(ctx context.Context, tc Toolchain) error {
-	if tc.Name == "" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
+	if tc.Name != "gcc" || !StableBuildPolicy(tc.Target, tc.Name).NativeLock {
 		return fmt.Errorf("native lock requires GCC on Linux AMD64; verify sources with fairyc check --locked")
 	}
 	if l.observed == nil {

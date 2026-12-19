@@ -111,6 +111,22 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	if err := os.WriteFile(filepath.Join(directory, "fy_project.h"), []byte(header), 0o600); err != nil {
 		return WindowsHostArtifact{}, fmt.Errorf("write project C header: %w", err)
 	}
+	var capture *msvcCapture
+	if control.Lock != nil {
+		if compilerHost || retainObjects {
+			return WindowsHostArtifact{}, fmt.Errorf("invalid MSVC lock mode")
+		}
+		for _, key := range []string{"CL", "_CL_", "LINK", "_LINK_", "LIBPATH"} {
+			toolchain.Environment = replaceWindowsEnvironment(toolchain.Environment, key, "")
+		}
+		capture, err = control.Lock.beginMSVC(ctx, toolchain, directory, application != nil && len(application.RCInputs) > 0)
+		if err != nil {
+			return WindowsHostArtifact{}, err
+		}
+		if err := capture.add(ctx, "header", filepath.Join(directory, "fy_project.h")); err != nil {
+			return WindowsHostArtifact{}, err
+		}
+	}
 	var verified *verifiedNativeInputs
 	if application != nil && application.Verified != nil {
 		verified, err = stageVerifiedNativeInputs(directory, application.Root, "fy_project.h", application.Verified,
@@ -141,7 +157,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	retainedBytes := 0
 	var cache *windowsPartitionCache
 	var stats *PartitionBuildStats
-	if !retainObjects && application != nil && verified == nil && len(application.PrivateFunctions) != 0 {
+	if capture == nil && !retainObjects && application != nil && verified == nil && len(application.PrivateFunctions) != 0 {
 		cache = newWindowsPartitionCache(toolchain, profile, directory, header, units, compileTimeout)
 		if cache != nil {
 			defer cache.close()
@@ -167,9 +183,15 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		args = append(args, extra...)
 		report := sourcePath + ".deps.json"
 		environment := toolchain.Environment
-		if verified != nil {
+		if verified != nil || capture != nil {
 			args = append(args, "/sourceDependencies", report)
 			environment = replaceWindowsEnvironment(replaceWindowsEnvironment(environment, "CL", ""), "_CL_", "")
+		}
+		if capture != nil {
+			capture.command(args)
+			if err := capture.add(ctx, "source", sourcePath); err != nil {
+				return nil, err
+			}
 		}
 		displayName := sourceName
 		if original := displayNames[sourceName]; original != "" {
@@ -178,9 +200,20 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 		if err := runWindowsProjectCompileCommand(ctx, toolchain.Path, environment, directory, maxProcessOutput, compileTimeout, args...); err != nil {
 			return nil, buildStep("compile project source", displayName, directory, err)
 		}
-		if verified != nil {
-			if err := verified.checkMSVCReport(report, directory, sourcePath); err != nil {
+		if verified != nil || capture != nil {
+			includes, err := readMSVCReport(report, sourcePath)
+			if err == nil && verified != nil {
+				err = verified.checkHeaders(directory, includes)
+			}
+			if err != nil {
 				return nil, fmt.Errorf("compile project source %s: %w", sourceName, err)
+			}
+			if capture != nil {
+				for _, name := range includes {
+					if err := capture.add(ctx, "include", name); err != nil {
+						return nil, err
+					}
+				}
 			}
 		}
 		contents, err := readArtifact(objectPath)
@@ -259,9 +292,16 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 	if err != nil {
 		return WindowsHostArtifact{}, err
 	}
+	if capture != nil {
+		for _, name := range resources {
+			if err := capture.add(ctx, "resource", filepath.Join(directory, name)); err != nil {
+				return WindowsHostArtifact{}, err
+			}
+		}
+	}
 	objectNames = append(objectNames, resources...)
 	executable := filepath.Join(directory, "program.exe")
-	linkErr := linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application)
+	linkErr := linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application, capture)
 	if linkErr != nil && !buildInterrupted(linkErr) && len(cached) > 0 {
 		// Retry exactly once with original C. Leave concurrent cache
 		// generations untouched and remove rejected ones only after recovery.
@@ -274,7 +314,7 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 			}
 			stats.GeneratedObjectCompiles++
 		}
-		linkErr = linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application)
+		linkErr = linkWindowsApplication(ctx, toolchain, directory, objectNames, linkTimeout, reserve, application, capture)
 		if linkErr == nil {
 			for _, unit := range cached {
 				cache.discard(unit.record)
@@ -298,9 +338,9 @@ func buildWindowsMSVCTargetParts(toolchain WindowsHostToolchain, profile Profile
 }
 
 func linkWindowsMSVCProject(toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64) error {
-	return linkWindowsApplication(context.Background(), toolchain, directory, objectNames, timeout, reserve, nil)
+	return linkWindowsApplication(context.Background(), toolchain, directory, objectNames, timeout, reserve, nil, nil)
 }
-func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64, application *windowsbuild.Project) error {
+func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain, directory string, objectNames []string, timeout time.Duration, reserve uint64, application *windowsbuild.Project, capture *msvcCapture) error {
 	// Names are fixed ASCII basenames generated by the project builder. Relative
 	// response-file entries avoid quoting and CreateProcess command-line growth.
 	if err := os.WriteFile(filepath.Join(directory, "fy_objects.rsp"), []byte(strings.Join(objectNames, "\n")+"\n"), 0o600); err != nil {
@@ -320,8 +360,16 @@ func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain,
 	if reserve != 0 {
 		arguments = append(arguments, fmt.Sprintf("/STACK:%d", reserve))
 	}
+	if capture != nil {
+		arguments = append(arguments, "/LINKREPROFULLPATHRSP:"+msvcLinkReport)
+		capture.command(objectNames)
+		capture.command(arguments)
+	}
 	defer startNativeStep(ctx, "link")()
 	_, err := runWindowsBuildCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...)
+	if err == nil && capture != nil {
+		err = capture.finish(ctx, objectNames)
+	}
 	return buildStep("link", "project C", directory, err)
 }
 

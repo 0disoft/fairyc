@@ -11,7 +11,7 @@ import (
 
 // ADR 0577 distinguishes a verified source lock from a native lock. The
 // Windows probe compiler accepts a source lock. Stable Windows build/run
-// must reject --locked until the driver can bind MSVC toolchain evidence.
+// require independent MSVC evidence for each profile.
 func checkProofSources(t *testing.T, root string) {
 	t.Helper()
 	if code, out, diag := runForTest([]string{"check", "--locked"}, root); code != ExitSuccess || diag != "" || !strings.HasSuffix(out, "lock verified\n") {
@@ -44,7 +44,7 @@ func TestWindowsSourceLockCannotAuthorizeNativeBuild(t *testing.T) {
 				t.Fatal(code)
 			}
 			err := bindNativeLock(root, &opt, policy, digest)
-			if err != nil && (!strings.Contains(err.Error(), "fairyc check --locked") || strings.Contains(err.Error(), "fairyc lock --native")) {
+			if err != nil && (strings.Contains(err.Error(), "fairyc check --locked") || !strings.Contains(err.Error(), "fairyc lock --native") || strings.Contains(err.Error(), "--release") != (profile == cdriver.OptimizedProfile)) {
 				t.Fatalf("invalid Windows recovery: %v", err)
 			}
 			if err == nil || !strings.Contains(err.Error(), "missing supported native lock for "+nativeKey(opt, policy)) || opt.control.Lock != nil {
@@ -64,7 +64,7 @@ func nativeProofCommand(t *testing.T, root, command string, flags ...string) ([]
 	}
 	checkProofSources(t, root)
 	if code, out, diag := runForTest(locked, root); code != ExitPackageFailure || out != "" || !strings.Contains(diag, "missing supported native lock for x86_64-windows-msvc/") {
-		t.Fatalf("expected unsupported MSVC lock for %v: %d %q %q", locked, code, out, diag)
+		t.Fatalf("expected missing MSVC lock for %v: %d %q %q", locked, code, out, diag)
 	}
 	return append([]string{command}, flags...), "unlocked"
 }
