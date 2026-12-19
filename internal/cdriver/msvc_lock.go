@@ -119,9 +119,9 @@ func (c *msvcCapture) command(args []string) {
 
 const msvcLinkReport = "fy_link_inputs.rsp"
 
-// /LINKREPROFULLPATHRSP emits one quoted absolute input path per line.
-// Require the generated objects and actual library evidence, not just flags.
-func (c *msvcCapture) finish(ctx context.Context, objects []string) error {
+// /LINKREPROFULLPATHRSP can omit default libraries selected by object
+// directives. /VERBOSE:LIB identifies those inputs even for a plain /MT link.
+func (c *msvcCapture) finish(ctx context.Context, objects []string, trace string) error {
 	data, err := nativeDependencyReport(filepath.Join(c.dir, msvcLinkReport))
 	if err != nil {
 		return fmt.Errorf("MSVC native lock requires /LINKREPROFULLPATHRSP (Visual Studio 2022 17.11 or later): %w", err)
@@ -165,6 +165,23 @@ func (c *msvcCapture) finish(ctx context.Context, objects []string) error {
 			return err
 		}
 		libs++
+	}
+	for line := range strings.SplitSeq(trace, "\n") {
+		name, found := strings.CutPrefix(strings.TrimSpace(line), "Searching ")
+		if !found || name == "libraries" {
+			continue
+		}
+		name, ok := strings.CutSuffix(name, ":")
+		name = filepath.Clean(name)
+		if !ok || !filepath.IsAbs(name) || !strings.EqualFold(filepath.Ext(name), ".lib") || withinNativeRoot(c.dir, name) {
+			return fmt.Errorf("invalid MSVC library search entry")
+		}
+		if !c.seen[name] {
+			if err := c.add(ctx, "library", name); err != nil {
+				return err
+			}
+			libs++
+		}
 	}
 	if len(pending) > 0 || libs == 0 {
 		return fmt.Errorf("incomplete MSVC link report")

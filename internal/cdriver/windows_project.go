@@ -369,15 +369,18 @@ func linkWindowsApplication(ctx context.Context, toolchain WindowsHostToolchain,
 	if reserve != 0 {
 		arguments = append(arguments, fmt.Sprintf("/STACK:%d", reserve))
 	}
+	environment, limit := toolchain.Environment, maxProcessOutput
 	if capture != nil {
-		arguments = append(arguments, "/LINKREPROFULLPATHRSP:"+msvcLinkReport)
+		arguments = append(arguments, "/LINKREPROFULLPATHRSP:"+msvcLinkReport, "/VERBOSE:LIB")
+		environment = replaceWindowsEnvironment(environment, "VSLANG", "1033")
+		limit = 1 << 20
 		capture.command(objectNames)
 		capture.command(arguments)
 	}
 	defer startNativeStep(ctx, "link")()
-	_, err := runWindowsBuildCommand(ctx, toolchain.Path, toolchain.Environment, directory, maxProcessOutput, timeout, arguments...)
+	trace, err := runWindowsBuildCommand(ctx, toolchain.Path, environment, directory, limit, timeout, arguments...)
 	if err == nil && capture != nil {
-		err = capture.finish(ctx, objectNames)
+		err = capture.finish(ctx, objectNames, trace)
 	}
 	return buildStep("link", "project C", directory, err)
 }

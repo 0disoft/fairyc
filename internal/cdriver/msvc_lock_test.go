@@ -41,7 +41,7 @@ func TestMSVCLockEvidence(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, msvcLinkReport), []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
-		return c.finish(ctx, []string{"a.obj"})
+		return c.finish(ctx, []string{"a.obj"}, "")
 	}
 	l := &NativeLock{Inputs: "development"}
 	if err := run(l, "/Od", ""); err != nil || len(l.Digest) != 64 {
@@ -105,5 +105,53 @@ func TestMSVCLockSourceReport(t *testing.T) {
 		}
 		delete(data, bad)
 		data["Source"] = src
+	}
+}
+
+func TestMSVCDefaultLibrariesFromLinkTrace(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "objects")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"cl.exe", "link.exe", "c1.dll", "c2.dll", "default runtime.lib"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc := WindowsHostToolchain{Path: filepath.Join(root, "cl.exe"), Version: "14.52", SDKVersion: "10.0"}
+	ctx := t.Context()
+	run := func(trace, expected string) (string, error) {
+		lock := &NativeLock{Expected: expected}
+		c, err := lock.beginMSVC(ctx, tc, dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report := fmt.Sprintf("\"%s\"\r\n", filepath.Join(dir, "a.obj"))
+		if err := os.WriteFile(filepath.Join(dir, msvcLinkReport), []byte(report), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err = c.finish(ctx, []string{"a.obj"}, trace)
+		return lock.Digest, err
+	}
+	lib := filepath.Join(root, "default runtime.lib")
+	line := "    Searching " + lib + ":\r\n"
+	digest, err := run("Searching libraries\r\n"+line+line, "")
+	if err != nil || len(digest) != 64 {
+		t.Fatal(digest, err)
+	}
+	if _, err := run(line, digest); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "Searching relative.lib:", "Searching " + lib} {
+		if _, err := run(bad, ""); err == nil {
+			t.Fatalf("accepted %q", bad)
+		}
+	}
+	if err := os.WriteFile(lib, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(line, digest); err == nil {
+		t.Fatal("ignored changed default library")
 	}
 }
