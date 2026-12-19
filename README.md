@@ -61,7 +61,7 @@ main() -> i32 {
 ### Install
 
 <!-- published-release:start -->
-Download the [v2.88.1 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v2.95.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
@@ -89,7 +89,7 @@ fairyc test --locked
 fairyc run
 ```
 
-On Windows, v2.88.1 supports source checks with `fairyc check --locked`, followed by `fairyc build` or `fairyc run`. The 2.90 development branch adds [MSVC native locks](docs/cli/command-contract.md#stable-build-policy) for Windows AMD64 with Visual Studio 2022 17.11 or later.
+On Windows AMD64 with Visual Studio 2022 17.11 or later, run `fairyc prepare --all` to create [MSVC native locks](docs/cli/command-contract.md#stable-build-policy) before using `fairyc build --locked` or `fairyc run --locked`.
 
 For a language 20 project, start with `fairyc migrate --plan`. Use `fairyc lock` before `check --locked`. From v1.10, use `fairyc prepare --all` on Linux AMD64 GCC to prepare locked development and release builds and runs together. Use `fairyc prepare --all --dry-run --json` to preview changes without writing the lock. See the [1.0 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
 

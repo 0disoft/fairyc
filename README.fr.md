@@ -59,7 +59,7 @@ main() -> i32 {
 ### Installation
 
 <!-- published-release:start -->
-Téléchargez la [version v2.88.1 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
+Téléchargez la [version v2.95.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
 <!-- published-release:end -->
 
 Les binaires précompilés `fairyc` et `fairyc-lsp` ne nécessitent ni Go ni Bun à l'exécution :
@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-Sous Windows, vérifiez les sources avec `fairyc check --locked`, puis utilisez `fairyc build` ou `fairyc run` sans `--locked`. Le verrouillage natif nécessite GCC sur Linux AMD64.
+Sous Windows AMD64 avec Visual Studio 2022 17.11 ou une version ultérieure, lancez `fairyc prepare --all` pour créer les verrous natifs MSVC avant d’utiliser `fairyc build --locked` ou `fairyc run --locked`.
 
 Passez `--locked` une fois `fairy.lock` généré pour imposer une correspondance stricte du fichier verrou (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Exécutez `fairyc test --list --json` pour inspecter les identifiants de test, ou `--native` pour compiler et exécuter chaque test en tant que binaire natif isolé.
 

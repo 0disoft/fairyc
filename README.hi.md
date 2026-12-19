@@ -59,7 +59,7 @@ main() -> i32 {
 ### इंस्टॉलेशन
 
 <!-- published-release:start -->
-Linux GNU AMD64 या Windows AMD64 के लिए [v2.88.1 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
+Linux GNU AMD64 या Windows AMD64 के लिए [v2.95.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
 <!-- published-release:end -->
 
 प्रीबिल्ट `fairyc` और `fairyc-lsp` बाइनरी को रनटाइम पर Go या Bun की आवश्यकता नहीं होती:
@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-Windows पर `fairyc check --locked` से सोर्स जाँचें और फिर `fairyc build` या `fairyc run` चलाएँ। नेटिव बिल्ड और रन में `--locked` के लिए Linux AMD64 पर GCC चाहिए।
+Windows AMD64 पर Visual Studio 2022 17.11 या उसके बाद के संस्करण के साथ, पहले `fairyc prepare --all` चलाकर MSVC के नेटिव लॉक बनाएँ। फिर `fairyc build --locked` या `fairyc run --locked` चलाएँ।
 
 `fairy.lock` बनने के बाद सटीक लॉकफ़ाइल मिलान लागू करने के लिए `--locked` पास करें (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`)। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
 

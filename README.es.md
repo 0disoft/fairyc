@@ -59,7 +59,7 @@ main() -> i32 {
 ### Instalación
 
 <!-- published-release:start -->
-Descarga la [versión v2.88.1 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
+Descarga la [versión v2.95.0 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
 <!-- published-release:end -->
 
 Los binarios precompilados `fairyc` y `fairyc-lsp` no requieren Go ni Bun en tiempo de ejecución:
@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-En Windows, verifica las fuentes con `fairyc check --locked` y ejecuta `fairyc build` o `fairyc run` sin `--locked`. El bloqueo nativo requiere GCC en Linux AMD64.
+En Windows AMD64 con Visual Studio 2022 17.11 o posterior, ejecuta `fairyc prepare --all` para crear los bloqueos nativos de MSVC antes de usar `fairyc build --locked` o `fairyc run --locked`.
 
 Pasa `--locked` después de generar `fairy.lock` para exigir coincidencia exacta con el archivo de bloqueo (`fairyc check --locked`, `fairyc test --native --locked`, `fairyc test --locked`). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
 

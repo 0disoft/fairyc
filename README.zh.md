@@ -59,7 +59,7 @@ main() -> i32 {
 ### 安装
 
 <!-- published-release:start -->
-请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v2.88.1 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v2.95.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
 <!-- published-release:end -->
 
 预编译的 `fairyc` 与 `fairyc-lsp` 二进制文件在运行时无需 Go 或 Bun：
@@ -84,7 +84,7 @@ fairyc test --locked
 fairyc run
 ```
 
-在 Windows 上，先用 `fairyc check --locked` 验证源码，再运行 `fairyc build` 或 `fairyc run`。原生构建和运行的 `--locked` 选项需要 Linux AMD64 和 GCC。
+在安装了 Visual Studio 2022 17.11 或更高版本的 Windows AMD64 上，先运行 `fairyc prepare --all` 生成 MSVC 原生锁定信息，再运行 `fairyc build --locked` 或 `fairyc run --locked`。
 
 生成 `fairy.lock` 后，可传入 `--locked` 强制与锁文件精确匹配（`fairyc check --locked`、`fairyc test --native --locked`、`fairyc test --locked`）。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
 

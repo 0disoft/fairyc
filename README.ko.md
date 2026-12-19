@@ -61,7 +61,7 @@ main() -> i32 {
 ### 설치
 
 <!-- published-release:start -->
-Linux GNU AMD64 또는 Windows AMD64용 [v2.88.1 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
+Linux GNU AMD64 또는 Windows AMD64용 [v2.95.0 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
 <!-- published-release:end -->
 
 사전 빌드된 `fairyc`와 `fairyc-lsp` 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
@@ -86,7 +86,7 @@ fairyc test --locked
 fairyc run
 ```
 
-Windows에서는 `fairyc check --locked`로 소스를 검증한 뒤 `fairyc build` 또는 `fairyc run`을 실행하세요. 소스 잠금에는 MSVC 도구 체인 정보가 없어 Windows의 네이티브 빌드와 실행은 `--locked`를 지원하지 않습니다.
+Windows AMD64에서 Visual Studio 2022 17.11 이상을 사용한다면 `fairyc prepare --all`로 MSVC 네이티브 잠금을 생성한 뒤 `fairyc build --locked` 또는 `fairyc run --locked`를 실행하세요.
 
 언어 20 프로젝트는 `fairyc migrate --plan`으로 전환 계획을 확인하세요. v1.10부터 Linux AMD64 GCC에서 `fairyc prepare --all`로 개발 및 릴리스 빌드·실행에 필요한 잠금 정보를 한 번에 생성할 수 있습니다. `--dry-run --json`을 추가하면 파일을 변경하지 않고 결과를 확인합니다.
 
@@ -100,7 +100,7 @@ Windows에서는 `fairyc check --locked`로 소스를 검증한 뒤 `fairyc buil
 | `fairyc check [--locked]` | 잠금 파일 변경 없이 구문, 타입, 빌림, 효과 검사 |
 | `fairyc lock` | 소스와 SDK 잠금 정보 갱신 |
 | `fairyc doctor --workspace --json` | 소스·SDK·도구 체인·잠금·캐시 및 오프라인 복원 상태 확인 |
-| `fairyc prepare --all` | Linux AMD64 GCC에서 개발·릴리스 잠금 정보 준비 |
+| `fairyc prepare --all` | Linux AMD64 GCC 및 Windows AMD64 MSVC에서 개발·릴리스 잠금 정보 준비 |
 | `fairyc build [--release] [--locked]` | `build/` 아래에 네이티브 실행 파일 컴파일 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 임시 네이티브 바이너리를 빌드·실행하고 표준 입력과 종료 코드 전달 |
 | `fairyc test [--native] [--release] [--locked]` | 시맨틱 인터프리터 또는 격리된 네이티브 바이너리로 테스트 실행 |
