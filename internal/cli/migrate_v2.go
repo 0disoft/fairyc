@@ -196,16 +196,21 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 	if err := root.Mkdir(backup, 0700); err != nil {
 		return err
 	}
+	// Only this invocation's incomplete backup can be discarded. Once
+	// publication begins, keep all originals even if rollback succeeds.
+	discardPartial := func(cause error) error {
+		return errors.Join(cause, root.RemoveAll(backup))
+	}
 	for _, e := range edits {
 		if e.Before == nil {
 			continue
 		}
 		name := filepath.Join(backup, e.Path)
 		if err := root.MkdirAll(filepath.Dir(name), 0700); err != nil {
-			return err
+			return discardPartial(err)
 		}
 		if err := writeMigrationFile(root, name, bytes.NewReader(e.Before), root.Link); err != nil {
-			return err
+			return discardPartial(err)
 		}
 	}
 	for i, e := range edits {

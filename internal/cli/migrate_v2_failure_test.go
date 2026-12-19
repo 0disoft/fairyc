@@ -36,3 +36,34 @@ func TestRollbackV2EditReportsIncompleteRecovery(t *testing.T) {
 		}
 	}
 }
+
+func TestPublishV2PartialBackupRetry(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	edit := migrationEdit{"main.fy", []byte("old"), []byte("new")}
+	if err := root.WriteFile(edit.Path, edit.Before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Fail the second backup after the first has been linked.
+	invalid := migrationEdit{"src/" + strings.Repeat("x", 300), []byte("old"), []byte("new")}
+	if err := publishV2(t.Context(), root, []migrationEdit{edit, invalid}); err == nil {
+		t.Fatal("expected backup write failure")
+	}
+	if _, err := root.Stat(".fairyc-v1-backup"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("partial backup remains: %v", err)
+	}
+	if err := publishV2(t.Context(), root, []migrationEdit{edit}); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishV2(t.Context(), root, []migrationEdit{edit}); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected existing backup refusal: %v", err)
+	}
+	for path, want := range map[string]string{"main.fy": "new", ".fairyc-v1-backup/main.fy": "old"} {
+		if data, err := root.ReadFile(path); err != nil || string(data) != want {
+			t.Fatalf("%s: %q, %v", path, data, err)
+		}
+	}
+}
