@@ -149,7 +149,7 @@ func (s *server) semanticTokens(d *document) (semanticTokens, error) {
 			if start < resolution.Use.StartByte || start < 0 || end > len(d.Text) || start >= end || string(d.Text[start:end]) != name {
 				continue
 			}
-			if start != resolution.Use.StartByte && (start < 2 || string(d.Text[start-2:start]) != "::") {
+			if start != resolution.Use.StartByte && !qualifiedUse(d.Text, resolution.Use.StartByte, start, module.V2) {
 				continue
 			}
 			if !add(tokenSpan{start, end}, kind, 0) {

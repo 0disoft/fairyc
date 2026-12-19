@@ -67,3 +67,34 @@ func TestRenameLanguage22QualifiedCall(t *testing.T) {
 		delete(want, doc.TextDocument.URI)
 	}
 }
+
+func TestSemanticTokensLanguage22QualifiedCall(t *testing.T) {
+	s, d, _, out := qualifiedEditor(t)
+	send(t, s, 2, "textDocument/semanticTokens/full", map[string]any{"textDocument": documentID{URI: d.URI}})
+	var got semanticTokens
+	if err := json.Unmarshal(editorResult(t, out), &got); err != nil || len(got.Data)%5 != 0 {
+		t.Fatal(err, out)
+	}
+	first := bytePosition(d.Text, bytes.Index(d.Text, []byte("value")))
+	last := bytePosition(d.Text, bytes.LastIndex(d.Text, []byte("value")))
+	expected := map[Position]bool{first: true, last: true}
+	var pos Position
+	for i := 0; i < len(got.Data); i += 5 {
+		row := got.Data[i : i+5]
+		if row[0] != 0 {
+			pos.Character = 0
+		}
+		pos.Line += row[0]
+		pos.Character += row[1]
+		if row[3] != int(tokenFunction) || row[4]&tokenDeclaration != 0 {
+			continue
+		}
+		if !expected[pos] || row[2] != len("value") || row[4] != 0 {
+			t.Fatalf("unexpected call token at %v: %v", pos, row)
+		}
+		delete(expected, pos)
+	}
+	if len(expected) != 0 {
+		t.Fatalf("missing calls %v in %v", expected, got.Data)
+	}
+}
