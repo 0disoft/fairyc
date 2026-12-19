@@ -80,7 +80,7 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 	edits = append(edits, migrationEdit{lockfile.FileName, old, next})
 	for _, edit := range edits {
 		if _, err := fmt.Fprintln(out, "update", edit.Path); err != nil {
-			return outputError(stderr)
+			return migrationReportFailure(stderr, "no files changed", err)
 		}
 	}
 	if !write {
@@ -90,7 +90,7 @@ func migrateV2(ctx context.Context, path string, write bool, out, stderr io.Writ
 		return packageFailure(stderr, err)
 	}
 	if _, err := fmt.Fprintln(out, "converted to language 22, originals in .fairyc-v1-backup; run fairyc prepare --all"); err != nil {
-		return outputError(stderr)
+		return migrationReportFailure(stderr, "migration applied, backup retained at .fairyc-v1-backup", err)
 	}
 	return ExitSuccess
 }

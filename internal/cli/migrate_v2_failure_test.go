@@ -2,7 +2,9 @@ package cli
 
 import (
 	"errors"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -65,5 +67,35 @@ func TestPublishV2PartialBackupRetry(t *testing.T) {
 		if data, err := root.ReadFile(path); err != nil || string(data) != want {
 			t.Fatalf("%s: %q, %v", path, data, err)
 		}
+	}
+}
+
+func TestV2MigrationOutputFailure(t *testing.T) {
+	parent := t.TempDir()
+	if code, _, diag := runForTest([]string{"new", "demo", "--uid", "example.demo", "--template", "v1"}, parent); code != ExitSuccess {
+		t.Fatal(diag)
+	}
+	root := filepath.Join(parent, "demo")
+	original := string(readSourceFixture(t, root, "src/main.fy"))
+	fail := func(prefix, state string) {
+		t.Helper()
+		var diag strings.Builder
+		code := Run(strings.Fields("migrate --from 1 --to 2 --write"), root, migrationOutputFailure{prefix}, &diag)
+		if code != ExitInternalFailure || !strings.Contains(diag.String(), state) || !strings.Contains(diag.String(), io.ErrClosedPipe.Error()) {
+			t.Fatalf("%s returned %d: %s", prefix, code, diag.String())
+		}
+	}
+	fail("update", "no files changed")
+	if string(readSourceFixture(t, root, "src/main.fy")) != original {
+		t.Fatal("source changed before publication")
+	}
+	if _, err := os.Stat(filepath.Join(root, ".fairyc-v1-backup")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected backup: %v", err)
+	}
+	fail("converted", "migration applied, backup retained at .fairyc-v1-backup")
+	if string(readSourceFixture(t, root, ".fairyc-v1-backup/src/main.fy")) != original ||
+		!strings.Contains(string(readSourceFixture(t, root, "src/main.fy")), "export answer() -> i32") ||
+		!strings.Contains(string(readSourceFixture(t, root, "fairy.lock")), "fairyc-language/22") {
+		t.Fatal("missing backup or incomplete conversion after reporting failure")
 	}
 }
