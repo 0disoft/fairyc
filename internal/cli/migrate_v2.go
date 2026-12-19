@@ -193,6 +193,9 @@ func stageV2(root *os.Root, temp string, w workspaceloader.Workspace, program mi
 
 func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error {
 	const backup = ".fairyc-v1-backup"
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := root.Mkdir(backup, 0700); err != nil {
 		return err
 	}
@@ -202,6 +205,9 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 		return errors.Join(cause, root.RemoveAll(backup))
 	}
 	for _, e := range edits {
+		if err := ctx.Err(); err != nil {
+			return discardPartial(err)
+		}
 		if e.Before == nil {
 			continue
 		}
@@ -227,6 +233,9 @@ func publishV2(ctx context.Context, root *os.Root, edits []migrationEdit) error 
 		}
 		if err == nil {
 			err = ctx.Err()
+			if i == 0 && err != nil {
+				return discardPartial(err)
+			}
 		}
 		last := i - 1
 		if err == nil {
