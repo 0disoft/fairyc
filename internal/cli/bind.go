@@ -4,18 +4,33 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/0disoft/fairyc/internal/cdriver"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
 func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	contract := ""
 	target := ""
 	compare := ""
+	baseline := ""
+	if (len(args) == 4 || len(args) == 6) && args[1] == "--review" && args[2] == "--compare-header" {
+		if !filepath.IsLocal(args[3]) || filepath.Ext(args[3]) != ".h" {
+			return invocationError(stderr, "expected local baseline .h")
+		}
+		baseline = filepath.Join(root, args[3])
+		if len(args) == 6 {
+			if args[4] != "--contracts" || !filepath.IsLocal(args[5]) {
+				return invocationError(stderr, "expected --contracts <file.json>")
+			}
+			contract = filepath.Join(root, args[5])
+		}
+		args = args[:2]
+	}
 	if len(args) == 6 && args[1] == "--review" && args[2] == "--target" && args[4] == "--compare-target" && args[5] != "" {
 		compare = args[5]
 		args = args[:4]
@@ -35,12 +50,15 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		contract = filepath.Join(root, args[2])
 		args = append([]string{args[0]}, args[3:]...)
 	}
-	if runtime.GOOS != "linux" || (len(args) != 1 && (len(args) != 3 || args[1] != "--output")) || !filepath.IsLocal(args[0]) || filepath.Ext(args[0]) != ".h" {
-		return invocationError(stderr, "expected bind <header.h> [--output <file.fy>] on Linux")
+	if runtime.GOOS != "linux" && (runtime.GOOS != "windows" || runtime.GOARCH != "amd64") || (len(args) != 1 && (len(args) != 3 || args[1] != "--output")) || !filepath.IsLocal(args[0]) || filepath.Ext(args[0]) != ".h" {
+		return invocationError(stderr, "expected bind <header.h> [--output <file.fy>] on Linux or Windows AMD64")
 	}
 	header, err := filepath.Abs(filepath.Join(root, args[0]))
 	if err != nil {
 		return buildFailure(stderr, err)
+	}
+	if baseline != "" {
+		return runBindingDiff(ctx, baseline, header, contract, out, stderr)
 	}
 	if reviewOnly {
 		report, e := cdriver.HeaderReviewTarget(ctx, header, target)
@@ -80,7 +98,7 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		fmt.Fprintf(stderr, "manual FFI review required for %s (omitted)\n", n)
 	}
 	if src == "" {
-		return buildFailure(stderr, fmt.Errorf("no supported scalar declarations"))
+		return buildFailure(stderr, fmt.Errorf("no supported C declarations"))
 	}
 	if len(args) == 1 {
 		if _, err = io.WriteString(out, src); err != nil {

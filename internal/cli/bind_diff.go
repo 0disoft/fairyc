@@ -1,0 +1,123 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"reflect"
+	"regexp"
+	"slices"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
+)
+
+var headerIdentifier = regexp.MustCompile("[a-zA-Z_][a-zA-Z_0-9]*")
+
+type bindingChange struct {
+	Symbol string                     `json:"symbol"`
+	Field  string                     `json:"field"`
+	Before *cdriver.HeaderDeclaration `json:"before"`
+	After  *cdriver.HeaderDeclaration `json:"after"`
+	Action string                     `json:"action"`
+}
+
+// Track references from both versions, including typedef chains and removed
+// declarations. C tag and typedef names may coincide, so keep distinct rows.
+func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange, map[string]bool) {
+	users := map[string][]string{}
+	rows := map[string]cdriver.HeaderDeclaration{}
+	index := func(decls []cdriver.HeaderDeclaration) map[string]*cdriver.HeaderDeclaration {
+		result := map[string]*cdriver.HeaderDeclaration{}
+		for _, d := range decls {
+			if d.Name == "" {
+				continue
+			}
+			key := d.Kind + ":" + d.Name
+			if old := result[key]; old != nil && len(d.Members) == 0 && d.Kind == "RecordDecl" && len(old.Members) != 0 {
+				continue
+			}
+			rows[key] = d
+			add := func(t string) {
+				for _, token := range headerIdentifier.FindAllString(t, -1) {
+					users[token] = append(users[token], key)
+				}
+			}
+			add(d.Type)
+			for _, m := range d.Members {
+				add(m.Type)
+			}
+			result[key] = &d
+		}
+		return result
+	}
+	left, right := index(before), index(after)
+	changes := []bindingChange{}
+	affected := map[string]bool{}
+	queue := []string{}
+	seen := map[string]bool{}
+	for _, key := range slices.Sorted(maps.Keys(rows)) {
+		if reflect.DeepEqual(left[key], right[key]) {
+			continue
+		}
+		d := rows[key]
+		field := "c-layout"
+		if d.Kind == "FunctionDecl" {
+			field = "c-signature"
+		}
+		next := ""
+		if right[key] != nil {
+			next = right[key].Type
+		}
+		changes = append(changes, bindingChange{Symbol: d.Name, Field: field, Before: left[key], After: right[key], Action: ffiCallerAction(field, next)})
+		queue = append(queue, key)
+	}
+	for len(queue) > 0 {
+		key := queue[0]
+		queue = queue[1:]
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		d := rows[key]
+		if d.Kind == "FunctionDecl" {
+			affected[d.Name] = true
+			continue
+		}
+		queue = append(queue, users[d.Name]...)
+	}
+	return changes, affected
+}
+
+func runBindingDiff(ctx context.Context, baseline, candidate, contract string, out, stderr io.Writer) int {
+	before, err := cdriver.HeaderDeclarations(ctx, baseline, "")
+	if err != nil {
+		return buildFailure(stderr, fmt.Errorf("baseline: %w", err))
+	}
+	after, err := cdriver.HeaderDeclarations(ctx, candidate, "")
+	if err != nil {
+		return buildFailure(stderr, fmt.Errorf("candidate: %w", err))
+	}
+	changes, affected := compareHeaders(before, after)
+	contracts := []cdriver.HandleImpact{}
+	if contract != "" {
+		contracts, err = cdriver.AffectedHandles(ctx, baseline, contract, affected)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+	}
+	report := struct {
+		Schema    string                 `json:"schema"`
+		Changes   []bindingChange        `json:"changes"`
+		Functions []string               `json:"affectedFunctions"`
+		Contracts []cdriver.HandleImpact `json:"affectedContracts"`
+	}{"fairyc.binding-diff/v1", changes, append([]string{}, slices.Sorted(maps.Keys(affected))...), contracts}
+	if json.NewEncoder(out).Encode(report) != nil {
+		return outputError(stderr)
+	}
+	if len(changes) > 0 {
+		return 1
+	}
+	return ExitSuccess
+}

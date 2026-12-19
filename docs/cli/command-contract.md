@@ -141,7 +141,44 @@ for comparison rules and persistent generic cache eligibility.
 `ffi-check <module> --header <header>`, supported C types and the
 distinction between signature checks and ownership review.
 [ADR 0588](../adr/0588-ffi-ownership-paths.md) adds
-`--ownership-report [--strict]` after the header path on Linux AMD64 GCC.
+`--ownership-report [--strict]` after the header path on Linux AMD64 GCC or Windows AMD64 MSVC.
+
+## C bindings and header upgrades in 2.92
+
+Run these commands in a trusted workspace with Clang on PATH. Native checks
+use GCC on Linux AMD64 or the resolved MSVC C11 compiler and Windows SDK
+on Windows AMD64. Header analysis and checks do not link or run the library.
+
+```sh
+fairyc bind api.h --review --target x86_64-linux-gnu --compare-target x86_64-windows-msvc
+fairyc bind api.h --output api.fy
+fairyc bind api.h --contracts handles.json --output handles.fy
+fairyc bind api.h --review --compare-header previous.h --contracts handles.json
+```
+
+Generation selects the host ABI. Scalar functions and named natural-layout
+scalar structs use the target data model. C long is 32 bits on Windows AMD64
+and 64 bits on Linux AMD64. Both use 64-bit pointers and size_t. The layout
+engine checks Clang's size, alignment and field offsets. Before writing,
+the host C compiler checks the supported declarations and record assertions.
+Output files must be new. Review any omitted declarations, including pointer
+fields, bit fields, packed layouts, macro expansions and unsupported calling
+conventions. Pointer ownership requires explicit contracts. Preprocessor
+definitions alone are outside the declaration report.
+
+Cross-target review uses Clang and may require a matching sysroot. It does
+not establish that the destination toolchain or library is installed.
+The review supports Linux GNU AMD64, AArch64, RV64 and Windows MSVC AMD64.
+
+The last command emits [binding-diff/v1](../../spec/cli/binding-diff-v1.schema.json).
+The positional header is the candidate. The baseline follows
+`--compare-header`. Exit 0 indicates identical reviewed declarations and
+exit 1 indicates changes. Missing declarations appear as null. The report
+follows named type references in both headers. Optional `--contracts`
+validates the handle plan against the baseline and lists affected factories,
+release obligations and dependent handles. Affected names are review hints.
+Check the candidate against the contracts separately before replacing existing
+bindings. Use the workspace FFI diff to review actual Fairy C callers.
 
 ## Final executable reuse in 2.91
 

@@ -8,12 +8,6 @@ import (
 	"strings"
 )
 
-// LP64 C spelling and language type. The generator never infers ownership
-// from a pointer spelling.
-var factoryScalars = map[string]string{
-	"i32": "int", "u32": "unsigned int", "i64": "long", "u64": "unsigned long", "usize": "unsigned long", "isize": "long", "f32": "float", "f64": "double",
-}
-
 type factoryParam struct{ Name, Type, Ownership string }
 type factoryArgs struct {
 	types, wrapper, foreign, args []string
@@ -22,7 +16,7 @@ type factoryArgs struct {
 
 var factoryName = regexp.MustCompile("^[a-z][a-z0-9_]*$")
 
-func factoryParameters(schema string, raw []json.RawMessage) (factoryArgs, error) {
+func (abi bindingABI) factoryParameters(schema string, raw []json.RawMessage) (factoryArgs, error) {
 	var a factoryArgs
 	used := map[string]bool{"parent": true, "owner": true, "output": true, "status": true, "raw": true, "item": true, "handle": true}
 	for i, data := range raw {
@@ -47,7 +41,7 @@ func factoryParameters(schema string, raw []json.RawMessage) (factoryArgs, error
 			return a, fmt.Errorf("invalid or duplicate parameter %q", n)
 		}
 		used[n] = true
-		if c, ok := factoryScalars[p.Type]; ok && p.Ownership == "" {
+		if c, ok := abi.factory[p.Type]; ok && p.Ownership == "" {
 			a.types = append(a.types, c)
 			a.wrapper = append(a.wrapper, n+": "+p.Type)
 			a.foreign = append(a.foreign, n+": "+p.Type)
@@ -66,7 +60,7 @@ func factoryParameters(schema string, raw []json.RawMessage) (factoryArgs, error
 				return a, fmt.Errorf("duplicate length")
 			}
 			used[n+"_len"] = true
-			a.types = append(a.types, "const unsigned char *", "unsigned long")
+			a.types = append(a.types, "const unsigned char *", abi.factory["usize"])
 			a.foreign = append(a.foreign, n+"_len: usize")
 			a.args = append(a.args, n+".len")
 		} else {

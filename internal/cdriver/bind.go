@@ -7,6 +7,8 @@ import (
 	"io"
 	"os/exec"
 	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -15,26 +17,59 @@ type cDecl struct {
 	Kind, Name, StorageClass         string
 	Variadic, IsImplicit, IsBitfield bool
 	Type                             struct{ QualType, DesugaredQualType string }
-	Loc                              struct{ IncludedFrom *struct{} }
-	Inner                            []cDecl
+	Loc                              struct{ IncludedFrom, ExpansionLoc *struct{} }
+	Range                            struct {
+		Begin, End struct{ ExpansionLoc *struct{} }
+	}
+	Inner []cDecl
 }
 
-// HeaderBindings emits a conservative LP64 subset. Never infer a pointer's
-// ownership or emit a partial record with silently omitted fields.
+var bindingName = regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]*$").MatchString
+
+func (d cDecl) macro() bool {
+	return d.Loc.ExpansionLoc != nil || d.Range.Begin.ExpansionLoc != nil || d.Range.End.ExpansionLoc != nil
+}
+func (d cDecl) unsupportedFunction() bool {
+	if d.macro() || d.Variadic || d.StorageClass == "static" || strings.Contains(d.Type.QualType, "__attribute__") {
+		return true
+	}
+	for _, p := range d.Inner {
+		if p.Kind != "ParmVarDecl" || p.macro() || len(p.Inner) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func clangHeader(ctx context.Context, path, triple string, flags ...string) (*exec.Cmd, error) {
+	a, err := headerABI(triple, cDecl{})
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"-x", "c", "-std=c11", "-fsyntax-only", "-Werror=ignored-attributes"}
+	if triple != "" || runtime.GOOS == "windows" {
+		args = append(args, "--target="+string(a.id))
+	}
+	args = append(args, flags...)
+	cmd := exec.CommandContext(ctx, "clang", append(args, "--", path)...)
+	if runtime.GOOS == "windows" && triple == "" {
+		tc, err := ResolveWindowsHostMSVC()
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = tc.Environment
+	}
+	return cmd, nil
+}
 func readHeader(ctx context.Context, path string) (cDecl, error) {
 	return readHeaderTarget(ctx, path, "")
 }
 func readHeaderTarget(ctx context.Context, path, target string) (cDecl, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "clang", "-x", "c", "-std=c11", "-fsyntax-only", "-Xclang", "-ast-dump=json", "--", path)
-	if target != "" {
-		switch target {
-		case "aarch64-linux-gnu", "riscv64-linux-gnu", "x86_64-linux-gnu":
-			cmd.Args = append([]string{cmd.Args[0], "--target=" + target}, cmd.Args[1:]...)
-		default:
-			return cDecl{}, fmt.Errorf("unsupported C review target %q", target)
-		}
+	cmd, err := clangHeader(ctx, path, target, "-Xclang", "-ast-dump=json")
+	if err != nil {
+		return cDecl{}, err
 	}
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -72,39 +107,47 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 	if err != nil {
 		return "", nil, err
 	}
-	types := map[string]string{"signed char": "i8", "unsigned char": "u8", "short": "i16", "unsigned short": "u16", "int": "i32", "unsigned int": "u32", "long": "i64", "unsigned long": "u64", "long long": "i64", "unsigned long long": "u64", "float": "f32", "double": "f64", "int32_t": "i32", "uint32_t": "u32", "int64_t": "i64", "uint64_t": "u64"}
-	resolve := func(d cDecl) string {
-		if t := types[d.Type.DesugaredQualType]; t != "" {
-			return t
-		}
-		return types[d.Type.QualType]
+	abi, err := headerABI("", unit)
+	if err != nil {
+		return "", nil, err
 	}
-	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]*$").MatchString
+	types := abi.types
+	records := map[string]bool{}
+	layouts, err := recordLayouts(ctx, path, "")
+	if err != nil {
+		return "", nil, err
+	}
 	var out strings.Builder
 	var review []string
 	seen := map[string]bool{}
 	for _, d := range unit.Inner {
-		if d.IsImplicit || d.Loc.IncludedFrom != nil || !valid(d.Name) {
+		if d.IsImplicit || d.Loc.IncludedFrom != nil || !bindingName(d.Name) {
 			continue
 		}
-		if d.Kind == "TypedefDecl" {
-			if t := resolve(d); t != "" {
-				types[d.Name] = t
+		if d.Kind == "RecordDecl" && len(d.Inner) > 0 {
+			layout, ok := abi.record(d)
+			actual := layouts[d.Name]
+			src := abi.reviewCandidate(d)
+			if !ok || src == "" || layout.Size != actual.Size || layout.Alignment != actual.Alignment || !slices.Equal(layout.Fields, actual.Fields) {
+				review = append(review, d.Name)
+				continue
 			}
+			records[d.Name] = true
+			out.WriteString(src + "\n")
 			continue
 		}
 		if d.Kind != "FunctionDecl" || seen[d.Name] {
 			continue
 		}
 		ret, params, ok := strings.Cut(d.Type.QualType, " (")
-		ok = ok && !d.Variadic && d.StorageClass != "static" && (ret == "void" || types[ret] != "") && params != ")" && strings.HasSuffix(params, ")")
+		ok = ok && !d.unsupportedFunction() && (ret == "void" || types[ret] != "") && params != ")" && strings.HasSuffix(params, ")")
 		var args []string
 		for i, p := range d.Inner {
-			if p.Kind != "ParmVarDecl" || resolve(p) == "" {
+			if p.Kind != "ParmVarDecl" || abi.resolve(p) == "" {
 				ok = false
 				break
 			}
-			args = append(args, fmt.Sprintf("arg%d: %s", i, resolve(p)))
+			args = append(args, fmt.Sprintf("arg%d: %s", i, abi.resolve(p)))
 		}
 		if !ok {
 			review = append(review, d.Name)
@@ -116,6 +159,11 @@ func HeaderBindings(ctx context.Context, path string) (string, []string, error) 
 			fmt.Fprintf(&out, " -> %s", types[ret])
 		}
 		out.WriteByte('\n')
+	}
+	if out.Len() != 0 {
+		if err := abi.verify(ctx, path, unit, seen, records); err != nil {
+			return "", nil, err
+		}
 	}
 	return out.String(), review, nil
 }

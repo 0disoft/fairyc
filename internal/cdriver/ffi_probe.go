@@ -13,13 +13,16 @@ import (
 // CheckFFIHeader stages a bounded header snapshot and checks declarations only.
 // Keep quoted includes relative to the original header directory.
 func CheckFFIHeader(ctx context.Context, header []byte, includeDir, probe string) error {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return fmt.Errorf("ffi-check requires Linux AMD64 GCC")
-	}
-	tc, err := Resolve(target.X8664LinuxGNU, "gcc")
+	id, err := HostNativeTarget()
 	if err != nil {
 		return err
 	}
+	return compileHeaderProbe(ctx, id, header, includeDir, probe, true)
+}
+func checkBindingProbe(ctx context.Context, id target.ID, path string, header []byte, probe string) error {
+	return compileHeaderProbe(ctx, id, header, filepath.Dir(path), probe, false)
+}
+func compileHeaderProbe(ctx context.Context, id target.ID, header []byte, includeDir, probe string, strict bool) error {
 	dir, err := os.MkdirTemp("", "fairyc-ffi-*")
 	if err != nil {
 		return err
@@ -33,5 +36,27 @@ func CheckFFIHeader(ctx context.Context, header []byte, includeDir, probe string
 	}
 	bounded, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
-	return runPartitionCommand(bounded, tc.Path, dir, "-std=c11", "-Werror=strict-prototypes", "-fsyntax-only", "-iquote", includeDir, "probe.c")
+	if id == target.X8664WindowsMSVC && runtime.GOOS == "windows" {
+		tc, err := ResolveWindowsHostMSVC()
+		if err != nil {
+			return err
+		}
+		env := replaceWindowsEnvironment(replaceWindowsEnvironment(tc.Environment, "CL", ""), "_CL_", "")
+		return runWindowsProjectCompileCommand(bounded, tc.Path, env, dir, maxProcessOutput, commandTimeout, "/nologo", "/TC", "/std:c11", "/Zs", "/I"+includeDir, "probe.c")
+	}
+	if id == target.X8664LinuxGNU && runtime.GOOS == "linux" {
+		tc, err := Resolve(id, "gcc")
+		if err != nil {
+			return err
+		}
+		flags := []string{"-std=c11", "-fsyntax-only", "-iquote", includeDir, "probe.c"}
+		if strict {
+			flags = append(flags, "-Werror=strict-prototypes")
+		}
+		return runPartitionCommand(bounded, tc.Path, dir, flags...)
+	}
+	if !strict && runtime.GOOS == "linux" && (id == target.AArch64LinuxGNU || id == target.RISCV64LinuxGNU) {
+		return runPartitionCommand(bounded, "clang", dir, "-std=c11", "-fsyntax-only", "-iquote", includeDir, "probe.c")
+	}
+	return fmt.Errorf("native C verification unavailable for %s", id)
 }

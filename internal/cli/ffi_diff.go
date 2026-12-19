@@ -153,6 +153,8 @@ func captureFFI(ctx context.Context, root, probeModule string) (ffiSnapshot, err
 
 func ffiCallerAction(field, after string) string {
 	switch field {
+	case "c-layout":
+		return "review the C type layout and regenerate affected bindings"
 	case "c-signature":
 		if after == "" {
 			return "replace removed C calls"

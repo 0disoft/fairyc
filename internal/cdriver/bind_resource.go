@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/0disoft/fairyc/internal/hir"
 	"io"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/hir"
 )
 
 // HeaderReview retains the Clang spelling. A declaration is not a grant of ownership.
@@ -16,6 +19,13 @@ func HeaderReview(ctx context.Context, path string) ([]byte, error) {
 	return HeaderReviewTarget(ctx, path, "")
 }
 func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error) {
+	rows, err := HeaderDeclarations(ctx, path, target)
+	if err != nil {
+		return nil, err
+	}
+	return json.MarshalIndent(map[string]any{"schema": "fairyc.header-review/v1", "declarations": rows, "target": target}, "", "  ")
+}
+func HeaderDeclarations(ctx context.Context, path, target string) ([]HeaderDeclaration, error) {
 	unit, err := readHeaderTarget(ctx, path, target)
 	if err != nil {
 		return nil, err
@@ -24,18 +34,11 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 	if e != nil {
 		return nil, e
 	}
-	type member struct {
-		Name, Type string
-		Bitfield   bool
+	abi, err := headerABI(target, unit)
+	if err != nil {
+		return nil, err
 	}
-	type item struct {
-		Layout           *recordABI `json:"layout,omitempty"`
-		Name, Kind, Type string
-		Members          []member
-		RequiresReview   bool
-		Candidate        string `json:"candidate,omitempty"`
-	}
-	rows := []item{}
+	rows := []HeaderDeclaration{}
 	for _, d := range unit.Inner {
 		if d.IsImplicit || d.Loc.IncludedFrom != nil {
 			continue
@@ -45,19 +48,49 @@ func HeaderReviewTarget(ctx context.Context, path, target string) ([]byte, error
 		default:
 			continue
 		}
-		row := item{Candidate: reviewCandidate(d), Name: d.Name, Kind: d.Kind, Type: d.Type.QualType, RequiresReview: true}
+		row := HeaderDeclaration{Candidate: abi.reviewCandidate(d), Name: d.Name, Kind: d.Kind, Type: d.Type.QualType, RequiresReview: true}
 		if a, ok := layouts[d.Name]; ok && d.Kind == "RecordDecl" && d.TagUsed == "struct" && len(d.Inner) > 0 {
 			row.Layout = &a
+			expected, valid := abi.record(d)
+			if !valid || expected.Size != a.Size || expected.Alignment != a.Alignment || !slices.Equal(expected.Fields, a.Fields) {
+				row.Candidate = ""
+			}
+		}
+		if d.Kind == "RecordDecl" && row.Layout == nil {
+			row.Candidate = ""
 		}
 		for _, m := range d.Inner {
 			switch m.Kind {
 			case "FieldDecl", "EnumConstantDecl", "ParmVarDecl":
-				row.Members = append(row.Members, member{m.Name, m.Type.QualType, m.IsBitfield})
+				row.Members = append(row.Members, HeaderMember{m.Name, m.Type.QualType, m.IsBitfield})
+			}
+		}
+		if row.Candidate == "" && d.Kind != "TypedefDecl" {
+			row.Reason = "unsupported declaration"
+			if d.macro() {
+				row.Reason = "macro expansion"
+			} else if strings.Contains(d.Type.QualType, "__attribute__") {
+				row.Reason = "unsupported calling convention or attribute"
+			} else if d.Kind == "RecordDecl" {
+				row.Reason = "unsupported or unverified record layout"
 			}
 		}
 		rows = append(rows, row)
 	}
-	return json.MarshalIndent(map[string]any{"schema": "fairyc.header-review/v1", "declarations": rows, "target": target}, "", "  ")
+	return rows, nil
+}
+
+type HeaderMember struct {
+	Name, Type string
+	Bitfield   bool
+}
+type HeaderDeclaration struct {
+	Layout           *recordABI `json:"layout,omitempty"`
+	Name, Kind, Type string
+	Members          []HeaderMember
+	RequiresReview   bool
+	Reason           string `json:"reason,omitempty"`
+	Candidate        string `json:"candidate,omitempty"`
 }
 
 type handleSpec struct {
@@ -68,30 +101,48 @@ type handleSpec struct {
 	Success                                                         *int32
 }
 
-// ResourceBindings accepts status and owned-pointer factories with exact
-// void handle ABI. The caller must supply every ownership decision.
-func ResourceBindings(ctx context.Context, header, path string) (string, error) {
+type handlePlan struct {
+	Schema    string
+	Resources []handleSpec
+}
+
+func loadHandlePlan(path string) (handlePlan, error) {
+	var plan handlePlan
 	f, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return plan, err
 	}
 	defer f.Close()
 	if st, e := f.Stat(); e != nil || !st.Mode().IsRegular() || st.Size() > 1<<20 {
-		return "", fmt.Errorf("invalid binding contract file")
+		return plan, fmt.Errorf("invalid binding contract file")
 	}
-	var plan struct {
-		Schema    string
-		Resources []handleSpec
-	}
+
 	dec := json.NewDecoder(io.LimitReader(f, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&plan); err != nil {
-		return "", err
+		return plan, err
 	}
 	if dec.Decode(new(any)) != io.EOF || (plan.Schema != "fairyc.handles/v1" && plan.Schema != "fairyc.handles/v2" && plan.Schema != "fairyc.handles/v3") || len(plan.Resources) == 0 {
-		return "", fmt.Errorf("invalid handles contract")
+		return plan, fmt.Errorf("invalid handles contract")
 	}
+	return plan, nil
+}
+
+// ResourceBindings accepts status and owned-pointer factories with exact
+// void handle ABI. The caller must supply every ownership decision.
+func ResourceBindings(ctx context.Context, header, path string) (string, error) {
+	plan, err := loadHandlePlan(path)
+	if err != nil {
+		return "", err
+	}
+	return renderHandlePlan(ctx, header, plan)
+}
+func renderHandlePlan(ctx context.Context, header string, plan handlePlan) (string, error) {
 	unit, err := readHeader(ctx, header)
+	if err != nil {
+		return "", err
+	}
+	abi, err := headerABI("", unit)
 	if err != nil {
 		return "", err
 	}
@@ -150,7 +201,7 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 		if r.Parameters != nil && (plan.Schema == "fairyc.handles/v1" || r.Output == "descriptor" || len(r.Parameters) > 16) {
 			return "", fmt.Errorf("expected up to 16 handle parameters")
 		}
-		a, e := factoryParameters(plan.Schema, r.Parameters)
+		a, e := abi.factoryParameters(plan.Schema, r.Parameters)
 		if e != nil {
 			return "", e
 		}
@@ -300,24 +351,26 @@ export %s(value: edit %s) -> result[bool, i32] {
 		}
 		emit()
 	}
+	selected := map[string]bool{}
+	for _, r := range plan.Resources {
+		selected[r.Acquire] = true
+		selected[r.Release] = true
+	}
+	if err := abi.verify(ctx, header, unit, selected, nil); err != nil {
+		return "", err
+	}
 	return result.String(), nil
 }
 
 // Suggestions only. No guessed layouts for unions, packed fields, enum
 // discriminants, pointers inside records or calling-convention attributes.
-func reviewCandidate(d cDecl) string {
+func (abi bindingABI) reviewCandidate(d cDecl) string {
 	valid := regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$").MatchString
-	if !valid(d.Name) || len(d.Inner) == 0 {
+	if !valid(d.Name) || d.macro() || (len(d.Inner) == 0 && d.Kind != "FunctionDecl") {
 		return ""
 	}
-	types := map[string]string{"int": "i32", "unsigned int": "u32", "int32_t": "i32", "uint32_t": "u32", "uint8_t": "u8", "unsigned char": "u8", "double": "f64", "float": "f32", "size_t": "usize", "void *": "*void", "void **": "**void", "const uint8_t *": "*const u8", "const unsigned char *": "*const u8", "const void *": "*const void", "int64_t": "i64", "void": "void"}
-	for name, c := range factoryScalars {
-		if name != "usize" && name != "isize" {
-			types[c] = name
-		}
-	}
-	types["ptrdiff_t"] = "isize"
-	types["uint64_t"] = "u64"
+	types := maps.Clone(abi.types)
+	maps.Copy(types, map[string]string{"void *": "*void", "void **": "**void", "const uint8_t *": "*const u8", "const unsigned char *": "*const u8", "const void *": "*const void", "void": "void"})
 	var b strings.Builder
 	switch d.Kind {
 	case "RecordDecl":
@@ -343,7 +396,7 @@ func reviewCandidate(d cDecl) string {
 	case "FunctionDecl":
 		ret, _, ok := strings.Cut(d.Type.QualType, "(")
 		ret = strings.TrimSpace(ret)
-		if !ok || d.Variadic || d.StorageClass == "static" || types[ret] == "" {
+		if !ok || d.unsupportedFunction() || strings.HasSuffix(d.Type.QualType, "()") || types[ret] == "" {
 			return ""
 		}
 		var args []string
@@ -363,4 +416,35 @@ func reviewCandidate(d cDecl) string {
 		return ""
 	}
 	return b.String() + "}"
+}
+
+// HandleImpact describes explicit responsibilities from an approved baseline.
+// A changed C declaration never grants or transfers ownership by itself.
+type HandleImpact struct {
+	Resource string `json:"resource"`
+	Factory  string `json:"factory"`
+	Acquire  string `json:"acquire"`
+	Output   string `json:"output"`
+	Release  string `json:"release"`
+	Consume  string `json:"consume"`
+	Parent   string `json:"parent,omitempty"`
+}
+
+func AffectedHandles(ctx context.Context, baseline, path string, functions map[string]bool) ([]HandleImpact, error) {
+	plan, err := loadHandlePlan(path)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := renderHandlePlan(ctx, baseline, plan); err != nil {
+		return nil, fmt.Errorf("baseline contract: %w", err)
+	}
+	result := []HandleImpact{}
+	affected := map[string]bool{}
+	for _, r := range plan.Resources {
+		if functions[r.Acquire] || functions[r.Release] || affected[r.Parent] {
+			affected[r.Type] = true
+			result = append(result, HandleImpact{r.Type, r.Factory, r.Acquire, r.Output, r.Release, r.Consume, r.Parent})
+		}
+	}
+	return result, nil
 }

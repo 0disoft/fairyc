@@ -30,6 +30,8 @@ var commands = [...]usageLine{
 	goOnly(`profile verify [--plan FILE] [--output DIR]`),
 	goOnly(`profile report [--output DIR]`),
 	goOnly(`bind <header.h> --review`),
+	goOnly(`bind <header.h> --review --target <triple> [--compare-target <triple>]`),
+	goOnly(`bind <header.h> --review --compare-header <baseline.h> [--contracts <file.json>]`),
 	goOnly(`bind <header.h> [--contracts <file.json>] [--output <file.fy>]`),
 	goOnly(`layout <struct> [--analyze | --soa <length>] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),

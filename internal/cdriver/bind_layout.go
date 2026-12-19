@@ -3,7 +3,6 @@ package cdriver
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,20 +15,22 @@ type recordABI struct {
 	Fields    []int `json:"offsetBits"`
 }
 
-var recordDump = regexp.MustCompile(`Type: struct ([a-zA-Z_][a-zA-Z_0-9]*)\s+Layout: <ASTRecordLayout\s+Size:([0-9]+)\s+DataSize:[0-9]+\s+Alignment:([0-9]+)\s+FieldOffsets: \[([0-9, ]*)\]`)
+var recordDump = regexp.MustCompile(`Type: struct ([a-zA-Z_][a-zA-Z_0-9]*)\s+Layout: <ASTRecordLayout\s+Size:([0-9]+)(?:\s+DataSize:[0-9]+)?\s+Alignment:([0-9]+)\s+FieldOffsets: \[([0-9, ]*)\]`)
 
 func recordLayouts(ctx context.Context, path, target string) (map[string]recordABI, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
-	args := []string{"-x", "c", "-std=c11", "-fsyntax-only", "-Xclang", "-fdump-record-layouts-complete", "-Xclang", "-fdump-record-layouts-simple"}
-	if target != "" {
-		args = append(args, "--target="+target)
+	cmd, err := clangHeader(ctx, path, target, "-Xclang", "-fdump-record-layouts-complete", "-Xclang", "-fdump-record-layouts-simple")
+	if err != nil {
+		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, "clang", append(args, "--", path)...)
 	var out boundedBuffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("record layout: %w", err)
+	}
+	if out.truncated {
+		return nil, fmt.Errorf("record layout output truncated")
 	}
 	result := map[string]recordABI{}
 	for _, r := range recordDump.FindAllStringSubmatch(out.String(), -1) {
@@ -73,7 +74,7 @@ func cSignatures(unit cDecl) map[string]string {
 	}
 	result := map[string]string{}
 	for _, d := range unit.Inner {
-		if d.Kind != "FunctionDecl" || d.IsImplicit || d.Loc.IncludedFrom != nil || d.Variadic || d.StorageClass == "static" {
+		if d.Kind != "FunctionDecl" || d.IsImplicit || d.Loc.IncludedFrom != nil || d.unsupportedFunction() {
 			continue
 		}
 		ret, params, ok := strings.Cut(d.Type.QualType, "(")

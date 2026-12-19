@@ -2,6 +2,7 @@ package cbackend
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
@@ -43,9 +44,13 @@ func ffiSignatures(module hir.Module, allowUnchecked bool) ([]string, error) {
 	if len(module.ForeignFunctions) == 0 {
 		return nil, fmt.Errorf("no foreign declarations in %s", module.Path)
 	}
-	spec, ok := target.Lookup(target.X8664LinuxGNU)
+	id := target.X8664LinuxGNU
+	if runtime.GOOS == "windows" {
+		id = target.X8664WindowsMSVC
+	}
+	spec, ok := target.Lookup(id)
 	if !ok {
-		return nil, fmt.Errorf("Linux AMD64 ABI unavailable")
+		return nil, fmt.Errorf("%s ABI unavailable", id)
 	}
 	scalars, err := foreignScalars(spec)
 	if err != nil {
@@ -55,7 +60,7 @@ func ffiSignatures(module hir.Module, allowUnchecked bool) ([]string, error) {
 	seen := map[string]bool{}
 	for _, fn := range module.ForeignFunctions {
 		name := fn.LinkName
-		if fn.ABI != "C" || !validExternalCIdentifier(name, target.X8664LinuxGNU) || seen[name] {
+		if fn.ABI != "C" || !validExternalCIdentifier(name, id) || seen[name] {
 			return nil, fmt.Errorf("%s requires a unique C symbol", fn.Name)
 		}
 		seen[name] = true
