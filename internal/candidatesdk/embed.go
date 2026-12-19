@@ -42,7 +42,7 @@ func Generate(version string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := []string{"alloc", "bytes", "fs", "io", "num", "process", "text", "vec"}
+	names := modules
 	if len(definition.Sources) != len(names) {
 		return nil, fmt.Errorf("review changed SDK source set before generation")
 	}

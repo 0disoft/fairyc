@@ -7,8 +7,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/ast"
-	"github.com/0disoft/fairyc/internal/cbackend"
-	"github.com/0disoft/fairyc/internal/cstdlibcontract"
+	"github.com/0disoft/fairyc/internal/candidatesdk"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/target"
 )
@@ -94,11 +93,14 @@ func runSDK(args []string, stdout, stderr io.Writer) int {
 			Name: source.Module.Path, SourcePath: source.Path, Optional: !corePaths[source.Path],
 			Exports: sdkPublicExports(source),
 		}
-		names := sdkForeignNames(source.Module)
+		names := map[string][]target.ID{}
+		for _, c := range candidatesdk.ForeignContracts(source.Module) {
+			names[c.Symbol] = c.Targets
+		}
 		for _, profile := range report.Targets {
 			admission := sdkModuleAdmission{ID: profile.ID, DeclaredForeignNames: len(names)}
-			for symbol := range names {
-				if cstdlibcontract.AdmittedForTarget(symbol, profile.ID) || cbackend.AdmitsSDKVectorRuntimeSymbol(symbol, profile.ID) {
+			for _, targets := range names {
+				if slices.Contains(targets, profile.ID) {
 					admission.AdmittedForeignNames++
 				}
 			}
@@ -111,21 +113,6 @@ func runSDK(args []string, stdout, stderr io.Writer) int {
 		return outputError(stderr)
 	}
 	return ExitSuccess
-}
-
-func sdkForeignNames(module *ast.Module) map[string]struct{} {
-	names := make(map[string]struct{}, len(module.ForeignFunctions))
-	for _, foreign := range module.ForeignFunctions {
-		name := foreign.Name
-		for _, attr := range foreign.Attributes {
-			if attr.Name == "link_name" && len(attr.Arguments) == 1 {
-				name = attr.Arguments[0].Cooked
-				break
-			}
-		}
-		names[name] = struct{}{}
-	}
-	return names
 }
 
 func sdkPublicExports(source sdkstdlib.Source) []sdkInfoExport {
