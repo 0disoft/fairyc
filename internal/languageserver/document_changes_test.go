@@ -288,3 +288,25 @@ func TestDocumentChangeCursorBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkDocumentInsertion1MiB(b *testing.B) {
+	const line = "let a = 0; // x\n"
+	original := bytes.Repeat([]byte(line), 1<<16)
+	for _, row := range []int{3, 65535} {
+		b.Run(fmt.Sprintf("row=%d", row), func(b *testing.B) {
+			pos := Position{row, 8}
+			raw, err := json.Marshal([]map[string]any{{"range": Range{Start: pos, End: pos}, "text": "1"}})
+			if err != nil {
+				b.Fatal(err)
+			}
+			start := row*len(line) + 8
+			b.ReportAllocs()
+			for b.Loop() {
+				got, err := applyDocumentChanges(original, raw, len(original)+1, false)
+				if err != nil || len(got) != len(original)+1 || got[start] != '1' || got[start+1] != '0' || original[start] != '0' {
+					b.Fatalf("insertion at row %d: length %d, error %v", row, len(got), err)
+				}
+			}
+		})
+	}
+}

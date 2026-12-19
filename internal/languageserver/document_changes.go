@@ -47,8 +47,17 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 		if !ok {
 			return nil, errors.New("invalid UTF-16 change range")
 		}
-		if len(text)-(end-start)+len(*change.Text) > sizeLimit {
+		size := len(text) - (end - start) + len(*change.Text)
+		if size > sizeLimit {
 			return nil, errors.New("editor document limit exceeded")
+		}
+		if !owned && size > len(text) {
+			// Avoid cloning the snapshot into a buffer that would immediately grow.
+			next := make([]byte, 0, size)
+			next = append(next, text[:start]...)
+			next = append(next, (*change.Text)...)
+			text, owned = append(next, text[end:]...), true
+			continue
 		}
 		if !owned {
 			text, owned = slices.Clone(text), true
