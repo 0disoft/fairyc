@@ -13,7 +13,10 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+
+	"golang.org/x/sys/cpu"
 )
 
 type trainingSession struct {
@@ -102,7 +105,7 @@ func (s *trainingSession) measure() ([][]int64, int64, error) {
 
 func (s *trainingSession) tune(report map[string]any, base int64) error {
 	chosen := map[string]int{}
-	measured := map[string]map[int]int64{}
+
 	global := []string{}
 	setDispatch := func() {
 		s.dispatch = slices.Clone(global)
@@ -151,22 +154,36 @@ func (s *trainingSession) tune(report map[string]any, base int64) error {
 	if floor != 0 {
 		global = []string{"--dispatch-min", strconv.Itoa(floor)}
 	}
-	for _, name := range slices.Sorted(maps.Keys(s.plan.FunctionFloors)) {
-		values, pick, next, err := sample(s.plan.FunctionFloors[name], name, last)
-		if err != nil {
-			return err
+	// Each accepted coordinate stays active while measuring the next one.
+	for _, group := range []struct {
+		prefix     string
+		candidates map[string][]int
+	}{
+		{"function", s.plan.FunctionFloors}, {"variant", s.plan.VariantFloors},
+	} {
+		if group.prefix == "variant" && len(group.candidates) == 0 {
+			continue
 		}
-		measured[name] = values
-		if pick != 0 {
-			chosen[name] = pick
-			last = next
+		winners := map[string]int{}
+		timings := map[string]map[int]int64{}
+		for _, key := range slices.Sorted(maps.Keys(group.candidates)) {
+			values, pick, next, err := sample(group.candidates[key], key, last)
+			if err != nil {
+				return err
+			}
+			timings[key] = values
+			if pick != 0 {
+				chosen[key] = pick
+				winners[key] = pick
+				last = next
+			}
 		}
+		report[group.prefix+"Floors"] = winners
+		report[group.prefix+"MediansNs"] = timings
 	}
 	setDispatch()
 	report["dispatchMinBytes"] = floor
 	report["dispatchMedianNs"] = medians
-	report["functionFloors"] = chosen
-	report["functionMediansNs"] = measured
 	return nil
 }
 
@@ -188,6 +205,16 @@ func (s *trainingSession) evaluate(report map[string]any, baseline string) error
 		if ratios[i] < 1 {
 			wins++
 		}
+	}
+	if len(s.plan.VariantFloors) > 0 {
+		// Weight each evaluation workload equally, regardless of process duration.
+		var logSum float64
+		for i := range rows[0] {
+			for j, base := range rows[0][i] {
+				logSum += math.Log(float64(max(1, base)) / float64(max(1, rows[1][i][j])))
+			}
+		}
+		report["evaluationGeomeanSpeedup"] = math.Exp(logSum / float64(len(rows[0])*len(rows[0][0])))
 	}
 	slices.Sort(ratios)
 	middle := ratios[3]
@@ -213,6 +240,12 @@ func trainProfile(ctx context.Context, root, exe, plan, dest string, stderr io.W
 	p, data, err := readTrainingPlan(filepath.Join(root, plan))
 	if err != nil {
 		return err
+	}
+	for key := range p.VariantFloors {
+		_, isa, _ := strings.Cut(key, "@")
+		if isa == "avx2" && !cpu.X86.HasAVX2 || isa == "avx512f" && !cpu.X86.HasAVX512F {
+			return fmt.Errorf("training CPU does not support %s", isa)
+		}
 	}
 	s := trainingSession{ctx: ctx, root: root, compiler: exe, program: filepath.Join("build", p.Program), dest: dest, stderr: stderr, plan: p}
 	workspace, err := os.OpenRoot(root)

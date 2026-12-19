@@ -74,6 +74,13 @@ func (p *proofPlan) prepare(f *mir.Function) {
 				delete(p.direct, hir.SymbolID(o.DestinationLocal))
 			}
 			for _, a := range o.Operands {
+				// A plain dereference observes the pointee without forwarding the
+				// pointer. It still counts for block locality. Every other use,
+				// including a second argument to the same call, consumes the proof.
+				if o.Kind == mir.OperationUnary && o.Operator == "*" && a.Kind == mir.OperandLocal {
+					touch(a.Local)
+					continue
+				}
 				use(a)
 			}
 			// mem_compare defines its result on separate zero and nonzero
@@ -173,7 +180,7 @@ func (p *proofPlan) invalidate(o mir.Operation) {
 	}
 }
 
-// A direct loan of an unexposed alloca used only by this call cannot alias
+// A direct loan of an unexposed alloca forwarded only to this call cannot alias
 // another argument. Do not infer this from the parameter type alone.
 func (b *builder) loanAttribute(t hir.Type, a mir.Operand) string {
 	elem, _, ok := hir.BorrowElement(t)

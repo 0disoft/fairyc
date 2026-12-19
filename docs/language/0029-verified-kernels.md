@@ -414,3 +414,66 @@ New training/v2 reports use Go profile inputs for both measurement and verificat
 
 ## 2.88 — Scan four safe vectors with verified constant-offset loads
 std.search.find checks four vectors per 128-byte window and replays a matching window in order. Remaining vectors and scalar tails retain first-match semantics. Only a unique true predecessor proving the same view length can authorize complete constant-offset reads. Other reads retain the bounded partial-vector path.
+
+## 2.95 — Per-ISA dispatch floors and verified loans
+
+A dispatch map key can name one auto function or one variant of that function.
+Use the exact qualified name from the optimization report. For example,
+
+```sh
+fairyc inspect --release --json --optimization-report --dispatch-map '{"$p1::main::search@avx2":256,"$p1::main::search@avx512f":4096}'
+```
+
+The available suffixes are `avx2` and `avx512f` on Linux x86-64, `sve` and
+`sve2` on Linux AArch64, and `rvv` on Linux RV64. Variant keys require
+a supported view or a usize extent. A floor is a positive byte count up to
+2^30. Global and function floors remain lower bounds. A variant setting
+can replace the first-hit scan default for just that ISA. Hardware minima,
+mask-width limits, CPU checks and baseline fallback remain active. Inspect
+reports effective bytes, while code generation rounds up to whole elements.
+
+For x86-64 host training, add `variantFloors` to the existing plan. A search
+application that accepts file names might use
+
+```json
+{
+  "program": "search",
+  "runs": [["train-a.txt"], ["train-b.txt"]],
+  "evaluationRuns": [["eval-a.txt"], ["eval-b.txt"]],
+  "variantFloors": {"$p1::main::search@avx2": [256, 4096, 16384]}
+}
+```
+
+The trainer accepts up to 32 variant keys and eight candidates each.
+Only host-supported ISAs can be trained. Evaluation arguments must be
+disjoint from training arguments. Callers must also keep the underlying
+datasets separate. Five-run medians select floors in sorted key order after
+global and function tuning. Each winner stays active for later decisions.
+The report includes `variantMediansNs`, selected `variantFloors` and
+`evaluationGeomeanSpeedup` (baseline time divided by trained time, with
+equal weight for each workload and pair). The paired acceptance rule from
+2.87 still governs automatic application. Verification checks the CPU and
+input identities and rejects selected variant values outside the saved plan.
+
+LLVM can preserve an exclusive scalar loan through earlier direct reads in
+the same block. An unexposed stack owner, one forwarding use and a verified
+internal callee access summary are required for the call-site attributes.
+A second argument carrying the same pointer prevents this proof.
+
+### Search comparison
+
+Run from the repository root with the new CLI on PATH.
+
+```sh
+go run ./tools/benchmarks/native/runner search --compare --size 262144 --samples 51
+go run ./tools/benchmarks/native/runner cross-search --size 4100
+```
+
+The host report includes executable sizes and unavailable references.
+Manual byte search uses AVX2 assembly or AVX-512BW intrinsics when supported.
+The reference modes share an executable, so image size includes all compiled
+modes. The cross check requires Clang, both Linux GNU cross GCC toolchains
+with static libc, and QEMU user mode for AArch64 and RV64. It checks first,
+middle, last and absent matches against the expected index in the scalar,
+libc, SVE, SVE2, RVV and generated LLVM paths as applicable. It reports
+checks and image sizes only. Measure throughput on native hardware.

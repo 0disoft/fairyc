@@ -237,6 +237,9 @@ func (b *builder) boundary(f *mir.Function, call *mir.Terminator) (string, strin
 			} else if call != nil && call.ForeignABI == "" && i < len(modes) && modes[i] != "" {
 				// Keep declarations independent of call-site guarantees.
 				attr := b.loanAttribute(t, call.Arguments[i])
+				if attr != "" {
+					attr += " " + modes[i]
+				}
 				params = append(params, typ)
 				values = append(values, typ+attr+" "+v)
 			} else {

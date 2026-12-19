@@ -1,16 +1,16 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
-
 	"os"
-
-	"bytes"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 )
 
 func trainingHash(path string) (string, error) {
@@ -38,10 +38,25 @@ func verifyLocalTraining(ctx context.Context, root, exe, dest, plan string) erro
 	if e != nil {
 		return e
 	}
-	if plan != "" || r.Schema == "fairyc.training/v1" {
-		_, canonical, e := readTrainingPlan(saved)
+	for name := range r.FunctionFloors {
+		if strings.Contains(name, "@") {
+			return fmt.Errorf("unexpected variant in function floors")
+		}
+	}
+	if plan != "" || r.Schema == "fairyc.training/v1" || len(r.VariantFloors) > 0 {
+		spec, canonical, e := readTrainingPlan(saved)
 		if e != nil {
 			return e
+		}
+		if len(r.VariantFloors) > 0 {
+			if !r.HeldOut || r.ApplyProfile == nil || r.Schema != "fairyc.training/v2" {
+				return fmt.Errorf("missing variant evaluation")
+			}
+			for key, n := range r.VariantFloors {
+				if !slices.Contains(spec.VariantFloors[key], n) {
+					return fmt.Errorf("variant floor outside training plan: %s", key)
+				}
+			}
 		}
 		if plan != "" {
 			_, external, e := readTrainingPlan(filepath.Join(root, plan))

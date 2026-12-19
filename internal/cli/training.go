@@ -16,10 +16,11 @@ type trainingResult struct {
 	Schema, Target, Compiler, CompilerSHA256, PlanSHA256, Clang string
 	CPU                                                         []string
 	Sources                                                     map[string]string
+	HeldOut                                                     bool
 	ApplyProfile                                                *bool
 	ProfileSHA256                                               string
 	DispatchMinBytes                                            int
-	FunctionFloors                                              map[string]int
+	FunctionFloors, VariantFloors                               map[string]int
 }
 
 func loadTraining(root string) (trainingResult, error) {

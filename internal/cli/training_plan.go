@@ -16,7 +16,7 @@ type trainingPlan struct {
 	Program                                          string
 	Runs, EvaluationRuns                             [][]string
 	ExitCodes, EvaluationExitCodes, DispatchMinBytes []int
-	FunctionFloors                                   map[string][]int
+	FunctionFloors, VariantFloors                    map[string][]int
 }
 
 // Preserve v1 plan hashes (sorted keys, ASCII escapes and spaced separators).
@@ -79,7 +79,7 @@ func readTrainingPlan(path string) (trainingPlan, []byte, error) {
 	if _, ok := fields["program"].(string); !ok {
 		return p, nil, invalid
 	}
-	for _, key := range []string{"runs", "evaluationRuns", "exitCodes", "evaluationExitCodes", "dispatchMinBytes", "functionFloors", "dependencies"} {
+	for _, key := range []string{"runs", "evaluationRuns", "exitCodes", "evaluationExitCodes", "dispatchMinBytes", "functionFloors", "variantFloors", "dependencies"} {
 		if v, ok := fields[key]; ok && containsTrainingNull(v) {
 			return p, nil, invalid
 		}
@@ -117,12 +117,28 @@ func readTrainingPlan(path string) (trainingPlan, []byte, error) {
 	validFloors := func(values []int) bool {
 		return len(values) <= 8 && !slices.ContainsFunc(values, func(n int) bool { return n < 1 || n > 1<<30 })
 	}
-	if !validFloors(p.DispatchMinBytes) || len(p.FunctionFloors) > 16 {
+	if !validFloors(p.DispatchMinBytes) || len(p.FunctionFloors) > 16 || len(p.VariantFloors) > 32 {
 		return p, nil, invalid
 	}
 	for name, values := range p.FunctionFloors {
-		if name == "" || len(values) == 0 || !validFloors(values) {
+		if name == "" || strings.Contains(name, "@") || len(values) == 0 || !validFloors(values) {
 			return p, nil, fmt.Errorf("invalid function floor candidates")
+		}
+	}
+	if len(p.VariantFloors) > 0 {
+		if p.EvaluationRuns == nil {
+			return p, nil, fmt.Errorf("variant tuning requires evaluationRuns")
+		}
+		for _, run := range p.Runs {
+			if slices.ContainsFunc(eval, func(other []string) bool { return slices.Equal(run, other) }) {
+				return p, nil, fmt.Errorf("variant evaluation overlaps training runs")
+			}
+		}
+		for key, values := range p.VariantFloors {
+			name, isa, _ := strings.Cut(key, "@")
+			if name == "" || (isa != "avx2" && isa != "avx512f") || len(values) == 0 || !validFloors(values) {
+				return p, nil, fmt.Errorf("invalid variant floor candidates for %q", key)
+			}
 		}
 	}
 	return p, []byte(canonicalTrainingJSON(fields)), nil

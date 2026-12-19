@@ -57,10 +57,11 @@ func (m Module) IR(units []Unit) string {
 var cSymbol = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 type generator struct {
-	dispatchMin int
-	resources   map[hir.Type]mir.ResourceType
-	enums       map[hir.Type]mir.EnumType
-	private     map[hir.Type]string
+	dispatchMin    int
+	dispatchFloors map[string]int
+	resources      map[hir.Type]mir.ResourceType
+	enums          map[hir.Type]mir.EnumType
+	private        map[hir.Type]string
 	Module
 	funcs      map[hir.SymbolID]*mir.Function
 	names      map[hir.SymbolID]string
@@ -193,11 +194,18 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 			}
 		}
 	}
-	for name := range floors {
+	for key, minimum := range floors {
+		name, isa, specific := strings.Cut(key, "@")
+		if specific && (minimum < 1 || minimum > 1<<30 || !slices.ContainsFunc(dispatchVariants(id), func(v variant) bool { return v.name == isa })) {
+			return Module{}, fmt.Errorf("invalid dispatch variant %q for %s", key, id)
+		}
 		found := false
 		for i := range p.Functions {
 			f := &p.Functions[i]
 			if f.Name == name && f.CPU == "auto" {
+				if idx, _, _ := dispatchExtent(f); specific && idx < 0 {
+					return Module{}, fmt.Errorf("no dispatch extent for %q", key)
+				}
 				found = true
 				break
 			}
@@ -243,6 +251,7 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 	for i := range p.Functions {
 		f := &p.Functions[i]
 		g.dispatchMin = max(dispatchMin, floors[f.Name])
+		g.dispatchFloors = floors
 		locals, err := mir.LocalTypes(f, g.funcs, nil)
 		if err != nil {
 			return Module{}, err

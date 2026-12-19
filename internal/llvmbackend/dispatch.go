@@ -36,7 +36,7 @@ func dispatchVariants(id target.ID) []variant {
 // Clone the verified definition inside its own cache unit. All variants
 // share the baseline ABI. Recursive calls still use the public dispatcher.
 func (b *builder) dispatch(f *mir.Function) {
-	variants := variantsFor(b.Target, f, b.dispatchMin)
+	variants := variantsFor(b.Target, f, b.dispatchMin, b.dispatchFloors)
 	if len(variants) == 0 {
 		return
 	}
@@ -47,27 +47,13 @@ func (b *builder) dispatch(f *mir.Function) {
 	body := "\n" + b.unit.Body
 	var out strings.Builder
 	fmt.Fprintf(&out, "%s {\nentry:\n", header)
+	index, stride, view := dispatchExtent(f)
 	size := ""
-	stride := 1
-	for i, t := range f.ParameterTypes {
-		if elem, ok := hir.IndexedViewElement(t); ok {
-			switch elem {
-			case hir.TypeBool, hir.TypeU8:
-				stride = 1
-			case hir.TypeI32, hir.TypeU32, hir.TypeF32:
-				stride = 4
-			case hir.TypeI64, hir.TypeUSize, hir.TypeF64:
-				stride = 8
-			default:
-				continue
-			}
-			fmt.Fprintf(&out, "  %%extent = extractvalue %s %%a%d, 1\n", viewIR, i)
-			size = "%extent"
-			break
-		}
-		if size == "" && t == hir.TypeUSize {
-			size = fmt.Sprintf("%%a%d", i)
-		}
+	if view {
+		fmt.Fprintf(&out, "  %%extent = extractvalue %s %%a%d, 1\n", viewIR, index)
+		size = "%extent"
+	} else if index >= 0 {
+		size = fmt.Sprintf("%%a%d", index)
 	}
 	call := func(suffix string) {
 		if ret == "void" {
@@ -105,6 +91,27 @@ func (b *builder) dispatch(f *mir.Function) {
 	b.unit.Body = out.String()
 }
 
+// Prefer the first sized view. With raw data the first usize is a byte count.
+func dispatchExtent(f *mir.Function) (int, int, bool) {
+	count := -1
+	for i, t := range f.ParameterTypes {
+		if elem, ok := hir.IndexedViewElement(t); ok {
+			switch elem {
+			case hir.TypeBool, hir.TypeU8:
+				return i, 1, true
+			case hir.TypeI32, hir.TypeU32, hir.TypeF32:
+				return i, 4, true
+			case hir.TypeI64, hir.TypeUSize, hir.TypeF64:
+				return i, 8, true
+			}
+		}
+		if count < 0 && t == hir.TypeUSize {
+			count = i
+		}
+	}
+	return count, 1, false
+}
+
 // For scans, an early hit can make probing more expensive than a baseline
 // vector. Delay feature queries until several chunks are available.
 func scanKernel(f *mir.Function) bool {
@@ -123,14 +130,15 @@ func scanKernel(f *mir.Function) bool {
 	}
 	return mask && first
 }
-func variantsFor(id target.ID, f *mir.Function, floor int) []variant {
-	// Apply the measured default only to small first-hit scan kernels.
-	if floor == 0 && scanKernel(f) {
-		floor = 8192
-	}
+func variantsFor(id target.ID, f *mir.Function, floor int, floors map[string]int) []variant {
 	vs := dispatchVariants(id)
+	scan := scanKernel(f)
 	for i := range vs {
-		vs[i].minimum = max(vs[i].minimum, floor)
+		minimum := max(floor, floors[f.Name+"@"+vs[i].name])
+		if minimum == 0 && scan {
+			minimum = 8192
+		}
+		vs[i].minimum = max(vs[i].minimum, minimum)
 	}
 	for _, block := range f.Blocks {
 		for _, op := range block.Operations {
@@ -148,8 +156,11 @@ func DispatchThresholds(id target.ID, f *mir.Function) map[string]int {
 	return TunedThresholds(id, f, 0)
 }
 func TunedThresholds(id target.ID, f *mir.Function, floor int) map[string]int {
+	return DispatchPlan(id, f, floor, nil)
+}
+func DispatchPlan(id target.ID, f *mir.Function, floor int, floors map[string]int) map[string]int {
 	out := map[string]int{}
-	for _, v := range variantsFor(id, f, floor) {
+	for _, v := range variantsFor(id, f, max(floor, floors[f.Name]), floors) {
 		out[v.name] = v.minimum
 	}
 	return out

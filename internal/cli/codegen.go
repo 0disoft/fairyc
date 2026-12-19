@@ -106,8 +106,15 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if r.ApplyProfile == nil || *r.ApplyProfile {
 			expectedProfile = r.ProfileSHA256
 			opts["--dispatch-min"] = strconv.Itoa(r.DispatchMinBytes)
-			if len(r.FunctionFloors) > 0 {
-				b, _ := json.Marshal(r.FunctionFloors)
+			if len(r.FunctionFloors)+len(r.VariantFloors) > 0 {
+				merged := map[string]int{}
+				for name, n := range r.FunctionFloors {
+					merged[name] = n
+				}
+				for key, n := range r.VariantFloors {
+					merged[key] = n
+				}
+				b, _ := json.Marshal(merged)
 				opts["--dispatch-map"] = string(b)
 			}
 			opts["--pgo-use"] = filepath.Join(trainingDir, "train.profdata")
@@ -333,7 +340,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		for i := range w.program.Functions {
 			fn := &w.program.Functions[i]
 			if fn.CPU == "auto" {
-				plans[fn.Name] = llvmbackend.TunedThresholds(id, fn, max(floor, floors[fn.Name]))
+				plans[fn.Name] = llvmbackend.DispatchPlan(id, fn, floor, floors)
 			}
 		}
 		lineFor := functionLines(workspace)

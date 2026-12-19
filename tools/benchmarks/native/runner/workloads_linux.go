@@ -95,16 +95,21 @@ func workloads(scanner bool) (object, bool) {
 	return report, failed
 }
 func benchmark() bool {
-	require(len(os.Args) > 1, "expected run, search or workloads")
+	require(len(os.Args) > 1, "expected run, search, cross-search or workloads")
 	mode := os.Args[1]
-	defaults := map[string]int{"run": 9, "search": 21, "workloads": 5}
+	defaults := map[string]int{"run": 9, "search": 21, "workloads": 5, "cross-search": 3}
 	require(defaults[mode] != 0, "unknown benchmark")
 	flag.StringVar(&compiler, "compiler", "fairyc", "compiler executable")
-	flag.IntVar(&samples, "samples", defaults[mode], "sample count")
+	samples = defaults[mode]
+	if mode != "cross-search" {
+		flag.IntVar(&samples, "samples", defaults[mode], "sample count")
+	}
 	var metrics, scanner, full, safe, compare, diagnose bool
 	var n int
 	var position, baseline string
 	switch mode {
+	case "cross-search":
+		flag.IntVar(&n, "size", 4100, "bytes")
 	case "run":
 		flag.BoolVar(&metrics, "metrics", false, "RSS, image bytes and warm builds")
 	case "search":
@@ -149,6 +154,8 @@ func benchmark() bool {
 		check(os.CopyFS(filepath.Join(root, "src"), os.DirFS(src+"/src")))
 		if mode == "run" {
 			report = kernels(metrics)
+		} else if mode == "cross-search" {
+			report = crossSearch(n)
 		} else {
 			report = search(n, position, safe, compare, diagnose, baseline)
 		}

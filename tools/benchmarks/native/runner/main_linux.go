@@ -239,12 +239,19 @@ main() -> i32 {
 	names := []string{"memchr"}
 	modes := map[string]string{"memchr": "libc"}
 	paths := map[string]string{"memchr": ref}
-	_, diag, status, _ := call(root, 30, ref, "asm")
-	if status != 77 {
+	var unavailable []string
+	for _, impl := range []struct{ name, mode string }{
+		{"avx2_asm_loop", "asm"}, {"avx512bw_intrinsics", "avx512bw"}, {"sve_intrinsics", "sve"}, {"sve2_intrinsics", "sve2"}, {"rvv_asm_loop", "rvv"},
+	} {
+		_, diag, status, _ := call(root, 30, ref, impl.mode)
+		if status == 77 {
+			unavailable = append(unavailable, impl.name)
+			continue
+		}
 		require(status == 0, diag)
-		names = append(names, "avx2_asm_loop")
-		modes["avx2_asm_loop"] = "asm"
-		paths["avx2_asm_loop"] = ref
+		names = append(names, impl.name)
+		modes[impl.name] = impl.mode
+		paths[impl.name] = ref
 	}
 	for _, v := range order {
 		write(main, programs[v])
@@ -291,7 +298,11 @@ main() -> i32 {
 	}
 	slices.Sort(model)
 	id := object{"machine": machine(), "model": slices.Compact(model), "compilerDigest": fmt.Sprintf("%x", sha256.Sum256([]byte(read(compiler)))), "release": true, "diagnose": diagnose, "tail32": n % 32}
-	report := object{"schema": "fairyc.search-benchmark/v1", "bytes": n, "safe": safe, "compare": compare, "position": position, "affinity": affinity(), "compiler": run(15, compiler, "--version"), "identity": id, "medianNs": med, "madNs": mad, "samplesNs": data}
+	imageBytes := map[string]int64{}
+	for name, path := range paths {
+		imageBytes[name] = size(path)
+	}
+	report := object{"imageBytes": imageBytes, "unavailable": unavailable, "schema": "fairyc.search-benchmark/v1", "bytes": n, "safe": safe, "compare": compare, "position": position, "affinity": affinity(), "compiler": run(15, compiler, "--version"), "identity": id, "medianNs": med, "madNs": mad, "samplesNs": data}
 	if baseline != "" {
 		var old, current object
 		check(json.Unmarshal([]byte(read(baseline)), &old))
