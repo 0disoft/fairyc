@@ -52,7 +52,7 @@ func (toolchain windowsNativeToolchain) Build(options NativeBuildOptions) (resul
 		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile,
 			options.Partitions.Header, projectInclude, units, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
 	} else if options.Windows != nil || options.Control.Lock != nil {
-		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile, "/* application */\n", "typedef int fy_application_literals_unit;\n",
+		artifact, err = buildWindowsMSVCTargetParts(toolchain.toolchain, options.Profile, "/* application */\n", "#include \"fy_project.h\"\ntypedef int fy_application_literals_unit;\n",
 			[]string{options.UnitSource}, options.RuntimeSource, commandTimeout, 0, false, false, options.Windows, options.Control)
 	} else {
 		artifact, err = buildWindowsObjectsControlled(toolchain.toolchain, options.Profile, options.UnitSource, options.RuntimeSource,

@@ -573,9 +573,12 @@ func proveRegistryReviewTransfer(t *testing.T, runAt func(string, ...string) pub
 			if !bytes.Equal(readSourceFixture(t, candidate, lockfile.FileName), lock) {
 				t.Fatal("offline fetch modified the reviewed lock")
 			}
+			if runtime.GOOS == "windows" {
+				// The reviewed source lock alone must not authorize a native build.
+				releaseNativeArgs(t, runAt, candidate, "build")
+			}
 			lock = prepareReviewedBuild(t, runAt, candidate, lock)
-			args, _ := releaseNativeArgs(t, runAt, candidate, "build")
-			if got := runAt(candidate, args...); got.status != ExitSuccess || got.stderr != "" {
+			if got := runAt(candidate, "build", "--locked"); got.status != ExitSuccess || got.stderr != "" {
 				t.Fatalf("build candidate: %+v", got)
 			}
 			manifest, err := projectmanifest.Parse(readSourceFixture(t, candidate, projectmanifest.FileName))

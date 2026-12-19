@@ -122,11 +122,22 @@ func readMSVCReport(report, source string) ([]string, error) {
 		}
 	}
 	err = json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &document)
-	if err != nil || document.Version == "" || document.Data.Includes == nil || !strings.EqualFold(filepath.Clean(document.Data.Source), source) ||
-		len(document.Data.ImportedModules)+len(document.Data.ImportedHeaderUnits) != 0 {
-		return nil, fmt.Errorf("invalid MSVC native dependency report for %q", filepath.Base(source))
+	var reason string
+	switch {
+	case err != nil:
+		reason = "malformed JSON"
+	case document.Version == "":
+		reason = "missing version"
+	case document.Data.Includes == nil:
+		reason = "missing include list"
+	case !strings.EqualFold(filepath.Clean(document.Data.Source), source):
+		reason = "source path mismatch"
+	case len(document.Data.ImportedModules)+len(document.Data.ImportedHeaderUnits) != 0:
+		reason = "unexpected imported modules or header units"
+	default:
+		return document.Data.Includes, nil
 	}
-	return document.Data.Includes, nil
+	return nil, fmt.Errorf("invalid MSVC native dependency report for %q: %s", filepath.Base(source), reason)
 }
 
 func (inputs *verifiedNativeInputs) checkGNUReport(report, directory, source string) error {
