@@ -13,6 +13,8 @@ import (
 )
 
 type cDecl struct {
+	ID                               string
+	OwnedTagDecl                     *struct{ ID string }
 	TagUsed                          string
 	Kind, Name, StorageClass         string
 	Variadic, IsImplicit, IsBitfield bool

@@ -109,3 +109,44 @@ func TestBindHeaderUpgrade(t *testing.T) {
 		}
 	}
 }
+
+func TestBindAnonymousTypedefUpgrade(t *testing.T) {
+	root := t.TempDir()
+	const src = `typedef struct { int id; } Row, *RowPtr;
+typedef Row Item;
+typedef struct { int id; } Unrelated;
+int query(Item input);
+int read_row(RowPtr p);
+int other(Unrelated input);`
+	writeWorkspaceFile(t, root, "old.h", src)
+	for _, changed := range []bool{false, true} {
+		next := src
+		if changed {
+			next = strings.Replace(src, "int id", "double id", 1)
+		}
+		writeWorkspaceFile(t, root, "new.h", next)
+		code, out, diag := runForTest(strings.Fields("bind new.h --review --compare-header old.h"), root)
+		var r struct {
+			Changes           []bindingChange
+			AffectedFunctions []string
+		}
+		if diag != "" || json.Unmarshal([]byte(out), &r) != nil {
+			t.Fatal(code, out, diag)
+		}
+		if !changed {
+			if code != 0 || len(r.Changes) != 0 || len(r.AffectedFunctions) != 0 {
+				t.Fatal(code, out)
+			}
+			continue
+		}
+		if code != 1 || len(r.Changes) != 2 || !slices.Equal(r.AffectedFunctions, []string{"query", "read_row"}) {
+			t.Fatal(code, out)
+		}
+		for i, name := range []string{"Row", "RowPtr"} {
+			change := r.Changes[i]
+			if change.Symbol != name || change.Before == nil || change.After == nil || len(change.Before.Members) != 1 || len(change.After.Members) != 1 || change.Before.Members[0].Type != "int" || change.After.Members[0].Type != "double" {
+				t.Fatal(out)
+			}
+		}
+	}
+}

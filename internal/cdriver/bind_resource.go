@@ -39,6 +39,7 @@ func HeaderDeclarations(ctx context.Context, path, target string) ([]HeaderDecla
 		return nil, err
 	}
 	rows := []HeaderDeclaration{}
+	anonymous := map[string][]HeaderMember{}
 	for _, d := range unit.Inner {
 		if d.IsImplicit || d.Loc.IncludedFrom != nil {
 			continue
@@ -63,6 +64,24 @@ func HeaderDeclarations(ctx context.Context, path, target string) ([]HeaderDecla
 			switch m.Kind {
 			case "FieldDecl", "EnumConstantDecl", "ParmVarDecl":
 				row.Members = append(row.Members, HeaderMember{m.Name, m.Type.QualType, m.IsBitfield})
+			}
+		}
+		// A typedef can give an otherwise unnamed declaration its only
+		// reviewable identity. Use Clang's link, never declaration order or
+		// the synthetic spelling "struct Alias". Keep IDs out of the report.
+		if d.Name == "" && d.ID != "" && (d.Kind == "RecordDecl" || d.Kind == "EnumDecl") {
+			anonymous[d.ID] = row.Members
+		}
+		if d.Kind == "TypedefDecl" {
+			for node := &d; len(node.Inner) == 1; {
+				node = &node.Inner[0]
+				if node.Kind == "TypedefType" {
+					break
+				}
+				if node.OwnedTagDecl != nil {
+					row.Members = anonymous[node.OwnedTagDecl.ID]
+					break
+				}
 			}
 		}
 		if row.Candidate == "" && d.Kind != "TypedefDecl" {
