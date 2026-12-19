@@ -38,6 +38,34 @@ type renameSpan struct {
 	shorthand bool
 }
 
+// A resolved path spans the qualifier as well as the final identifier.
+// Only the final token is editable. Language 22 uses a dot for imports.
+func qualifiedUse(text []byte, from, start int, v2 bool) bool {
+	if from < 0 || from >= start || start > len(text) {
+		return false
+	}
+	prefix := bytes.TrimSpace(text[from:start])
+	if bytes.HasSuffix(prefix, []byte("::")) || v2 && bytes.HasSuffix(prefix, []byte(".")) {
+		return true
+	}
+	// Comments may separate the path operator from the name.
+	if !bytes.Contains(prefix, []byte("/")) {
+		return false
+	}
+	tokens := lexer.Lex(source.NewFile("", prefix), source.NewBudget(source.DefaultLimits(), len(prefix)))
+	if len(tokens.Diagnostics) != 0 {
+		return false
+	}
+	for i := len(tokens.Tokens) - 1; i >= 0; i-- {
+		t := tokens.Tokens[i]
+		if t.Kind != lexer.EOF && t.Kind != lexer.Trivia {
+			op := t.Text(prefix)
+			return op == "::" || v2 && op == "."
+		}
+	}
+	return false
+}
+
 func (s *server) planRename(d *document, offset int) (renamePlan, error) {
 	view := d.View
 	if view == nil || !view.clean || view.result.RequiresGenericProvenance {
@@ -144,11 +172,14 @@ func (s *server) planRename(d *document, offset int) (renamePlan, error) {
 		end := resolution.Use.EndByte
 		start := end - len(name)
 		if !ok || end > len(file.Text) || start < 0 || start < resolution.Use.StartByte ||
-			(start != resolution.Use.StartByte && (start < 2 || string(file.Text[start-2:start]) != "::")) {
+			(start != resolution.Use.StartByte && !qualifiedUse(file.Text, resolution.Use.StartByte, start, file.Module != nil && file.Module.V2)) {
 			return renamePlan{}, errRenameUnavailable
 		}
 		if err := add(file, tokenSpan{start, end}); err != nil {
 			return renamePlan{}, err
+		}
+		if start != resolution.Use.StartByte {
+			spans[file.Path][tokenSpan{start, end}] = true
 		}
 		uses[resolution.Use] = struct{}{}
 	}
