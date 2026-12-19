@@ -17,6 +17,7 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 		return nil, errors.New("invalid document changes")
 	}
 	text, owned := original, false
+	var cursor positionCheckpoint
 	remainingWork := maxDocumentChangeWork
 	for decoder.More() {
 		var change struct {
@@ -31,6 +32,7 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 		}
 		if len(change.Range) == 0 {
 			text, owned = []byte(*change.Text), true
+			cursor = positionCheckpoint{}
 			needsFullText = false
 			continue
 		}
@@ -41,7 +43,7 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 		if remainingWork < 0 {
 			return nil, errors.New("document change work limit exceeded")
 		}
-		start, end, ok := rangeOffsets(text, change.Range)
+		start, end, ok := cursor.rangeOffsets(text, change.Range)
 		if !ok {
 			return nil, errors.New("invalid UTF-16 change range")
 		}
@@ -63,6 +65,11 @@ func applyDocumentChanges(original []byte, changes json.RawMessage, sizeLimit in
 }
 
 func rangeOffsets(text []byte, raw json.RawMessage) (int, int, bool) {
+	var cursor positionCheckpoint
+	return cursor.rangeOffsets(text, raw)
+}
+
+func (cursor *positionCheckpoint) rangeOffsets(text []byte, raw json.RawMessage) (int, int, bool) {
 	type editPosition struct {
 		Line      *int `json:"line"`
 		Character *int `json:"character"`
@@ -80,12 +87,22 @@ func rangeOffsets(text []byte, raw json.RawMessage) (int, int, bool) {
 	if to.Line < from.Line || to.Line == from.Line && to.Character < from.Character {
 		return 0, 0, false
 	}
-	start, ok := positionByte(text, from)
+	// The prefix before the previous edit is unchanged. A replacement
+	// starting after a lone CR can join it to an LF, invalidating the boundary.
+	if from.Line < cursor.position.Line || from.Line == cursor.position.Line && from.Character < cursor.position.Character ||
+		cursor.offset > 0 && text[cursor.offset-1] == '\r' {
+		*cursor = positionCheckpoint{}
+	}
+	relative := from
+	relative.Line -= cursor.position.Line
+	if relative.Line == 0 {
+		relative.Character -= cursor.position.Character
+	}
+	delta, ok := positionByte(text[cursor.offset:], relative)
 	if !ok {
 		return 0, 0, false
 	}
-	// These two positions are used once. Walk from the start of the range
-	// instead of building sparse checkpoints over the document prefix.
+	start := cursor.offset + delta
 	to.Line -= from.Line
 	if to.Line == 0 {
 		to.Character -= from.Character
@@ -94,5 +111,6 @@ func rangeOffsets(text []byte, raw json.RawMessage) (int, int, bool) {
 	if !ok {
 		return 0, 0, false
 	}
+	*cursor = positionCheckpoint{offset: start, position: from}
 	return start, start + width, true
 }

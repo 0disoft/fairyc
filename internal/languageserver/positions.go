@@ -51,19 +51,18 @@ func positionByte(text []byte, p Position) (int, bool) {
 	}
 	line := 0
 	i := 0
-	for line < p.Line && i < len(text) {
-		if text[i] == '\r' {
-			if i+1 < len(text) && text[i+1] == '\n' {
-				i++
-			}
-			line++
-		} else if text[i] == '\n' {
-			line++
+	for line < p.Line {
+		for i < len(text) && text[i] != '\r' && text[i] != '\n' {
+			i++
+		}
+		if i == len(text) {
+			return 0, false
+		}
+		if text[i] == '\r' && i+1 < len(text) && text[i+1] == '\n' {
+			i++
 		}
 		i++
-	}
-	if line != p.Line {
-		return 0, false
+		line++
 	}
 	column := 0
 	for i < len(text) && text[i] != '\r' && text[i] != '\n' {

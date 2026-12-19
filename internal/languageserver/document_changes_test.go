@@ -264,3 +264,27 @@ func TestIncrementalDocumentChangeOverlayAndRecovery(t *testing.T) {
 		t.Fatalf("unexpected on-disk source: %q (%v)", disk, err)
 	}
 }
+
+func TestDocumentChangeCursorBoundaries(t *testing.T) {
+	for _, tc := range []struct{ original, changes, want string }{
+		{"a\rb", `[
+			{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":0}},"text":"\n"},
+			{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":1}},"text":"c"}
+		]`, "a\r\nc"},
+		{"abc", `[
+			{"range":{"start":{"line":0,"character":2},"end":{"line":0,"character":3}},"text":"😀"},
+			{"range":{"start":{"line":0,"character":4},"end":{"line":0,"character":4}},"text":"!"},
+			{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},"text":"X"}
+		]`, "Xb😀!"},
+		{"abcdefgh", `[
+			{"range":{"start":{"line":0,"character":7},"end":{"line":0,"character":8}},"text":"i"},
+			{"text":"x\ny"},
+			{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":1}},"text":"z"}
+		]`, "x\nz"},
+	} {
+		got, err := applyDocumentChanges([]byte(tc.original), json.RawMessage(tc.changes), 100, false)
+		if err != nil || string(got) != tc.want {
+			t.Fatalf("editing %q: got %q, want %q (%v)", tc.original, got, tc.want, err)
+		}
+	}
+}
