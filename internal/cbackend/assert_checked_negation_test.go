@@ -37,12 +37,12 @@ func TestAssertedCheckedI32LiteralNegation(t *testing.T) {
 				{ID: 2, Terminator: mir.Terminator{Kind: mir.TerminatorReturn, ReturnValue: i32(0), UnwindSuccessor: mir.NoBlock}},
 				{ID: 3, Terminator: mir.Terminator{Kind: mir.TerminatorTrap, TrapCategories: []string{"integer-overflow"}, UnwindSuccessor: mir.NoBlock}},
 			}}
-			proofs := assertedCheckedFailuresForC([]mir.Function{function})
+			proofs := assertedCheckedFailuresForC(nativeUSize, []mir.Function{function})
 			selected, found := proofs[1][1]
 			if found != item.failure || found && selected != 3 {
 				t.Fatalf("failure proof: %v %v", selected, found)
 			}
-			if got := nonReturningFunctionsForC([]mir.Function{function}, proofs)[1]; got != item.failure {
+			if got := nonReturningFunctionsForC(nativeUSize, []mir.Function{function}, proofs)[1]; got != item.failure {
 				t.Fatalf("non-returning proof: %v", got)
 			}
 		})

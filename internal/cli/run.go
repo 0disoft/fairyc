@@ -150,6 +150,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		return runDoctor(args[1:], stdout, stderr)
 	}
 	if args[0] == "check" {
+		if browserSourceCheck(args) {
+			return runBrowserSourceCheck(sourceRoot, stdout, stderr)
+		}
 		if slices.Contains(args[1:], "--backend") {
 			return checkBackend(ctx, args[1:], sourceRoot, stdout, stderr)
 		}

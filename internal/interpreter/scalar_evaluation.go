@@ -6,9 +6,10 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
-func evaluateBinary(locals map[mir.LocalID]runtimeValue, operation mir.Operation) (runtimeValue, string, error) {
+func (r *executionState) evaluateBinary(locals map[mir.LocalID]runtimeValue, operation mir.Operation) (runtimeValue, string, error) {
 	if len(operation.Operands) != 2 {
 		return runtimeValue{}, "", fmt.Errorf("binary operation has %d operands, want 2", len(operation.Operands))
 	}
@@ -48,21 +49,21 @@ func evaluateBinary(locals map[mir.LocalID]runtimeValue, operation mir.Operation
 			return runtimeValue{}, "", capabilityError("checked integer operation has incompatible owner or result type")
 		}
 		if operation.OwnerType != hir.TypeI32 {
-			return checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
+			return r.checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
 		}
 	case ">>", "<<":
 		if !hir.CheckedShiftType(operation.OwnerType) || operation.Type != operation.OwnerType {
 			return runtimeValue{}, "", capabilityError("checked shift has incompatible owner or result type")
 		}
 		if operation.OwnerType != hir.TypeI32 {
-			return checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
+			return r.checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
 		}
 	case "&", "^", "|":
 		if !hir.BitwiseIntegerType(operation.OwnerType) || operation.Type != operation.OwnerType {
 			return runtimeValue{}, "", capabilityError("bitwise operation has incompatible owner or result type")
 		}
 		if operation.OwnerType != hir.TypeI32 {
-			return checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
+			return r.checkedUnsignedIntegerOperation(operation.Operator, leftValue, rightValue, operation.OwnerType)
 		}
 	}
 	if operation.OwnerType != hir.TypeI32 || operation.Type != hir.TypeI32 {
@@ -130,11 +131,11 @@ func (r *executionState) evaluateUnary(locals map[mir.LocalID]runtimeValue, oper
 			!comparisonRuntimeMatches(value, operation.OwnerType) {
 			return runtimeValue{}, "", capabilityError("bitwise not has incompatible operand or result type")
 		}
-		limit, ok := unsignedArithmeticLimit(operation.OwnerType)
+		domain, ok := r.unsignedDomain(operation.OwnerType)
 		if !ok {
 			return runtimeValue{}, "", capabilityError("bitwise not has unsupported type %q", operation.OwnerType)
 		}
-		return unsignedRuntimeValue(operation.OwnerType, limit^value.u64()), "", nil
+		return unsignedRuntimeValue(operation.OwnerType, domain.Max^value.u64()), "", nil
 	}
 	if operation.Operator == "!" {
 		if operation.OwnerType != hir.TypeBool || operation.Type != hir.TypeBool || value.typ != hir.TypeBool {
@@ -154,14 +155,18 @@ func (r *executionState) evaluateUnary(locals map[mir.LocalID]runtimeValue, oper
 	return i32Value(result), trap, err
 }
 
-func checkedUnsignedIntegerOperation(operator string, left, right runtimeValue, ownerType hir.Type) (runtimeValue, string, error) {
+func (r *executionState) checkedUnsignedIntegerOperation(operator string, left, right runtimeValue, ownerType hir.Type) (runtimeValue, string, error) {
 	if !comparisonRuntimeMatches(left, ownerType) || !comparisonRuntimeMatches(right, ownerType) ||
 		ownerType == hir.TypeBool || ownerType == hir.TypeI32 {
 		return runtimeValue{}, "", capabilityError("unsigned integer operation received incompatible operands")
 	}
-	limit, ok := unsignedArithmeticLimit(ownerType)
+	domain, ok := r.unsignedDomain(ownerType)
 	if !ok {
 		return runtimeValue{}, "", capabilityError("unsigned integer operation has unsupported type %q", ownerType)
+	}
+	limit := domain.Max
+	if left.u64() > limit || right.u64() > limit {
+		return runtimeValue{}, "integer-overflow", nil
 	}
 	var result uint64
 	switch operator {
@@ -176,10 +181,11 @@ func checkedUnsignedIntegerOperation(operator string, left, right runtimeValue, 
 		}
 		result = left.u64() - right.u64()
 	case "*":
-		if right.u64() != 0 && left.u64() > limit/right.u64() {
+		var fits bool
+		result, fits = domain.Multiply(left.u64(), right.u64())
+		if !fits {
 			return runtimeValue{}, "integer-overflow", nil
 		}
-		result = left.u64() * right.u64()
 	case "/":
 		if right.u64() == 0 {
 			return runtimeValue{}, "division-by-zero", nil
@@ -197,24 +203,12 @@ func checkedUnsignedIntegerOperation(operator string, left, right runtimeValue, 
 	case "|":
 		result = left.u64() | right.u64()
 	case ">>":
-		width := uint64(64)
-		if ownerType == hir.TypeU8 {
-			width = 8
-		} else if ownerType == hir.TypeU32 {
-			width = 32
-		}
-		if right.u64() >= width {
+		if right.u64() >= domain.Bits {
 			return runtimeValue{}, "invalid-shift", nil
 		}
 		result = left.u64() >> uint32(right.u64())
 	case "<<":
-		width := uint64(64)
-		if ownerType == hir.TypeU8 {
-			width = 8
-		} else if ownerType == hir.TypeU32 {
-			width = 32
-		}
-		if right.u64() >= width {
+		if right.u64() >= domain.Bits {
 			return runtimeValue{}, "invalid-shift", nil
 		}
 		if left.u64() > limit>>uint32(right.u64()) {
@@ -227,16 +221,19 @@ func checkedUnsignedIntegerOperation(operator string, left, right runtimeValue, 
 	return unsignedRuntimeValue(ownerType, result), "", nil
 }
 
-func unsignedArithmeticLimit(ownerType hir.Type) (uint64, bool) {
+func (r *executionState) unsignedDomain(ownerType hir.Type) (target.Unsigned, bool) {
 	switch ownerType {
 	case hir.TypeU8:
-		return math.MaxUint8, true
+		return target.UnsignedWidth(8), true
 	case hir.TypeU32:
-		return math.MaxUint32, true
+		return target.UnsignedWidth(32), true
 	case hir.TypeUSize:
-		return math.MaxUint64, true
+		if r.usize.Bits == 0 {
+			return target.UnsignedWidth(64), true
+		}
+		return r.usize, true
 	default:
-		return 0, false
+		return target.Unsigned{}, false
 	}
 }
 

@@ -65,7 +65,7 @@ func (e *emitter) emitTerminator(output *strings.Builder, functionIndex int, blo
 	case mir.TerminatorSwitch:
 		failure, known := e.analysis.checkedFailures[function.Symbol][blockID]
 		if !known {
-			failure, known = constantCheckedFailure(function.Blocks[int(blockID)])
+			failure, known = constantCheckedFailure(e.analysis.usize, function.Blocks[int(blockID)])
 		}
 		if known {
 			// A direct literal no longer appears in the guard. Keep its static
@@ -375,7 +375,7 @@ func (e *emitter) emitSwitch(output *strings.Builder, functionIndex int, termina
 		if err != nil {
 			return fmt.Errorf("checked shift in %s: %w", function.Name, err)
 		}
-		width, err := shiftCWidth(terminator.SwitchType)
+		width, err := shiftCWidth(terminator.SwitchType, e.analysis.targetSpec.ID)
 		if err != nil {
 			return fmt.Errorf("checked shift in %s: %w", function.Name, err)
 		}

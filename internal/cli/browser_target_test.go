@@ -60,10 +60,10 @@ func TestV35BrowserDiscovery(t *testing.T) {
 	}
 }
 
-func TestV35BrowserBlockedBeforeWorkspace(t *testing.T) {
+func TestV35BrowserBackendsBlockedBeforeWorkspace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "absent")
 	id := string(target.Wasm32Emscripten)
-	for _, cmd := range []string{"build", "build --plan", "build --backend c", "build --backend native", "build --backend auto", "check", "check --backend c", "check --backend interpreter", "run", "emit --ir", "inspect", "doctor", "experimental build-lib", "experimental build-workspace", "experimental run-workspace", "experimental build-target", "experimental check-workspace-cache", "experimental run-target"} {
+	for _, cmd := range []string{"build", "build --plan", "build --backend c", "build --backend native", "build --backend auto", "check --json", "check --backend c", "check --backend interpreter", "run", "emit --ir", "inspect", "doctor", "experimental build-lib", "experimental build-workspace", "experimental run-workspace", "experimental build-target", "experimental check-workspace-cache", "experimental run-target"} {
 		args := append(strings.Fields(cmd), "--target", id)
 		code, out, msg := runForTest(args, root)
 		if code != ExitInvalidInvocation || out != "" || !strings.Contains(msg, "description only") || !strings.Contains(msg, "emcc") || !strings.Contains(msg, id) {
@@ -77,7 +77,7 @@ func TestV35BrowserBlockedBeforeWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = workspacecompiler.CheckForTarget(w, target.Wasm32Emscripten); err == nil || !strings.Contains(err.Error(), "description only") {
+	if result, err := workspacecompiler.CheckForTarget(w, target.Wasm32Emscripten); err != nil || !result.Verified || result.MIR.USize().Bits != 32 {
 		t.Fatal(err)
 	}
 }

@@ -3,11 +3,12 @@ package cbackend
 import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 // reachableBlocksForC omits MIR blocks that have no executable path from the
 // entry. MIR verification and canonical block-ID checks run before emission.
-func reachableBlocksForC(function mir.Function, nonReturning map[hir.SymbolID]bool, proofs map[mir.BlockID]mir.BlockID) []bool {
+func reachableBlocksForC(usize target.Unsigned, function mir.Function, nonReturning map[hir.SymbolID]bool, proofs map[mir.BlockID]mir.BlockID) []bool {
 	reachable := make([]bool, len(function.Blocks))
 	queue := []mir.BlockID{function.Entry}
 	for len(queue) != 0 {
@@ -23,7 +24,7 @@ func reachableBlocksForC(function mir.Function, nonReturning map[hir.SymbolID]bo
 			// A trapping or infinite callee cannot reach the normal continuation.
 		} else if hasCheckedFailure(proofs, id) {
 			queue = append(queue, proofs[id])
-		} else if selected, failure := constantCheckedFailure(*block); failure {
+		} else if selected, failure := constantCheckedFailure(usize, *block); failure {
 			queue = append(queue, selected)
 		} else if selected, constant := constantBooleanSuccessor(block.Terminator); constant {
 			queue = append(queue, selected)
@@ -39,7 +40,7 @@ func reachableBlocksForC(function mir.Function, nonReturning map[hir.SymbolID]bo
 
 // Infer only from verified local CFGs and already proven local callees. Foreign
 // calls remain unknown, and unwind edges are retained conservatively.
-func nonReturningFunctionsForC(functions []mir.Function, proofs checkedFailureProofs) map[hir.SymbolID]bool {
+func nonReturningFunctionsForC(usize target.Unsigned, functions []mir.Function, proofs checkedFailureProofs) map[hir.SymbolID]bool {
 	known := make(map[hir.SymbolID]bool)
 	callers := make(map[hir.SymbolID][]int)
 	pending := make([]int, len(functions))
@@ -61,7 +62,7 @@ func nonReturningFunctionsForC(functions []mir.Function, proofs checkedFailurePr
 		if known[function.Symbol] {
 			continue
 		}
-		reachable := reachableBlocksForC(*function, known, proofs[function.Symbol])
+		reachable := reachableBlocksForC(usize, *function, known, proofs[function.Symbol])
 		returns := false
 		for index, block := range function.Blocks {
 			if reachable[index] && block.Terminator.Kind == mir.TerminatorReturn {

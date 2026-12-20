@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 	"math"
 )
 
@@ -203,7 +204,7 @@ func pureFieldReturns(functions []mir.Function) map[hir.SymbolID]fieldReturn {
 	return result
 }
 
-func assertedCheckedFailuresForC(functions []mir.Function) checkedFailureProofs {
+func assertedCheckedFailuresForC(usize target.Unsigned, functions []mir.Function) checkedFailureProofs {
 	proofs := checkedFailureProofs{}
 	summaries := pureFieldReturns(functions)
 	for _, f := range functions {
@@ -283,7 +284,7 @@ func assertedCheckedFailuresForC(functions []mir.Function) checkedFailureProofs 
 				for i, op := range term.SwitchOperands {
 					operands[i] = s.resolve(op)
 				}
-				if literalCheckedFailure(term, operands) {
+				if literalCheckedFailure(usize, term, operands) {
 					selected[id] = term.Successors[1]
 				}
 			}

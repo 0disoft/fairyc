@@ -1,6 +1,8 @@
 package cbackend
 
 import (
+	"fmt"
+	"github.com/0disoft/fairyc/internal/mir"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/cabi"
@@ -22,6 +24,19 @@ func TestStorageLayoutUsesEngineWidth(t *testing.T) {
 		}
 		if _, err := cabi.New(spec); (err == nil) != (id == target.X8664LinuxGNU) {
 			t.Fatal(id, err)
+		}
+	}
+}
+
+func TestBrowserCheckedArithmetic(t *testing.T) {
+	ops := []mir.Operand{{Kind: mir.OperandUSize, U64: 1073741824}, {Kind: mir.OperandUSize, U64: 4}}
+	for id, bits := range map[target.ID]uint64{target.Wasm32Emscripten: 32, target.X8664LinuxGNU: 64} {
+		shift, err := shiftCWidth(hir.TypeUSize, id)
+		if err != nil || shift != fmt.Sprintf("((uintptr_t)UINT64_C(%d))", bits) {
+			t.Fatal(id, shift, err)
+		}
+		if literalCheckedOverflow(target.USize(id), hir.TypeUSize, "*", "checked-arithmetic", ops) != (bits == 32) {
+			t.Fatal(id)
 		}
 	}
 }

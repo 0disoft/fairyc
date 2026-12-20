@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestBrowserDescriptionOnly(t *testing.T) {
+func TestBrowserSourceAdmission(t *testing.T) {
 	id := Wasm32Emscripten
 	spec, ok := Lookup(id)
 	if !ok || Validate(spec) != nil || spec.Pointer != (Layout{4, 4}) || spec.FunctionPointer != spec.Pointer || spec.DataModel != "ilp32" || spec.Endianness != "little" {
@@ -20,8 +20,8 @@ func TestBrowserDescriptionOnly(t *testing.T) {
 	if spec.Evidence.Emittable || spec.Evidence.Conformant || spec.Evidence.Supported || spec.SupportsVolatileScalar("u32") {
 		t.Fatal("unexpected emission")
 	}
-	if _, ok := LookupForCheck(id); ok {
-		t.Fatal("check admitted")
+	if got, ok := LookupForCheck(id); !ok || got.ID != id {
+		t.Fatal("missing target-width source checks")
 	}
 	if _, ok := LookupForC(id); ok {
 		t.Fatal("C admitted")
@@ -77,7 +77,7 @@ func TestOperationAdmissionByHost(t *testing.T) {
 		{AArch64LinuxGNU, true, true, true, false},
 		{RISCV64LinuxGNU, true, true, false, false},
 		{RISCV64NoneELF, true, false, false, false},
-		{Wasm32Emscripten, false, false, false, false},
+		{Wasm32Emscripten, true, false, false, false},
 		{"wasm32-wasi", false, false, false, false},
 	} {
 		a := Operations(tc.id, h)

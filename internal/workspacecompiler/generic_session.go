@@ -136,8 +136,15 @@ func (session *GenericSession) checkContext(ctx context.Context, workspace works
 	if session == nil || session.cache == nil && session.stableCache == nil || session.lower == nil {
 		return Result{}, fmt.Errorf("generic workspace session is not initialized")
 	}
+	if session.keys.target.ID == target.Wasm32Emscripten {
+		defer func() { bindBrowserWidth(&result, &err) }()
+	}
 	if prepared == nil {
 		input, err := workspace.SemanticInput()
+		if err != nil {
+			return Result{}, err
+		}
+		input, err = selectTarget(input, session.keys.target.ID)
 		if err != nil {
 			return Result{}, err
 		}

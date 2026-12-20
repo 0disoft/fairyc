@@ -28,6 +28,6 @@ var wasm32EmscriptenSpec = func() Spec {
 		LanguageScalars: lang, CScalars: c, Stack: StackRules{CallAlignmentBytes: 16},
 		CallingConvention: "wasm32-emscripten", AggregateLayout: "wasm32-ilp32", ReturnClassifier: "unavailable",
 		ObjectFormat: "wasm", SymbolModel: "wasm", UnwindModel: "none", DebugContract: "unavailable",
-		ReprCFeatures: []string{}, Evidence: Evidence{EmissionSubset: "description-only", Missing: []string{"browser-runtime", "emscripten-link", "target-width-semantics"}},
+		ReprCFeatures: []string{}, Evidence: Evidence{EmissionSubset: "description-only", Missing: []string{"browser-runtime", "emscripten-link"}},
 	}
 }()

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 func unsignedCMaximum(value hir.Type) (string, error) {
@@ -19,7 +20,7 @@ func unsignedCMaximum(value hir.Type) (string, error) {
 	}
 }
 
-func shiftCWidth(value hir.Type) (string, error) {
+func shiftCWidth(value hir.Type, id target.ID) (string, error) {
 	switch value {
 	case hir.TypeI64:
 		return "INT64_C(64)", nil
@@ -30,7 +31,7 @@ func shiftCWidth(value hir.Type) (string, error) {
 	case hir.TypeU32:
 		return "UINT32_C(32)", nil
 	case hir.TypeUSize:
-		return "((uintptr_t)UINT64_C(64))", nil
+		return fmt.Sprintf("((uintptr_t)UINT64_C(%d))", target.USize(id).Bits), nil
 	default:
 		return "", fmt.Errorf("type %q has no checked right-shift width", value)
 	}

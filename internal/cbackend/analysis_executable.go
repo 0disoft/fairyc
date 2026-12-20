@@ -12,7 +12,7 @@ func (e *analysisBuilder) prepareExecutableRequirements() {
 	e.needsBitcast, e.needsShift = false, false
 	e.i64Helpers = i64Helpers{}
 	for functionIndex, fn := range e.functions {
-		reachable := reachableBlocksForC(fn, e.nonReturning, e.checkedFailures[fn.Symbol])
+		reachable := reachableBlocksForC(e.usize, fn, e.nonReturning, e.checkedFailures[fn.Symbol])
 		e.reachableBlocks[functionIndex] = reachable
 		// Capability analysis covers every verified block. Runtime trap state
 		// is needed only for failure targets that survive C-only pruning.
@@ -59,7 +59,7 @@ func (e *analysisBuilder) prepareExecutableRequirements() {
 			if hasCheckedFailure(e.checkedFailures[fn.Symbol], block.ID) {
 				continue
 			}
-			if _, pruned := constantCheckedFailure(block); pruned {
+			if _, pruned := constantCheckedFailure(e.usize, block); pruned {
 				continue
 			}
 			switch term.SwitchKind {

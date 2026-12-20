@@ -179,7 +179,7 @@ func (e *layoutComputation) compute(value Type, depth int) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		size, err := checkedMultiply(element.SizeBytes, value.Length)
+		size, err := checkedMultiply(element.SizeBytes, value.Length, target.UnsignedWidth(uint64(e.pointer.SizeBytes)*8))
 		if err != nil {
 			return Result{}, err
 		}
@@ -326,11 +326,12 @@ func checkedAdd(left, right uint64) (uint64, error) {
 	return left + right, nil
 }
 
-func checkedMultiply(left, right uint64) (uint64, error) {
-	if left != 0 && right > math.MaxUint64/left {
-		return 0, Error{Code: ErrorOverflow, Detail: "array layout size exceeds uint64"}
+func checkedMultiply(left, right uint64, domain target.Unsigned) (uint64, error) {
+	size, ok := domain.Multiply(left, right)
+	if !ok {
+		return 0, Error{Code: ErrorOverflow, Detail: "array layout size exceeds target address width"}
 	}
-	return left * right, nil
+	return size, nil
 }
 
 func alignUp(value, alignment uint64) (uint64, error) {

@@ -33,11 +33,11 @@ func TestAssertionProofSkipsUnneededTail(t *testing.T) {
 		if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 			t.Fatal(failures[0])
 		}
-		proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+		proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 		if known && (len(proof) != 1 || proof[0] != 64) || !known && len(proof) != 0 {
 			t.Fatalf("known=%t: unexpected proof %v", known, proof)
 		}
-		reachable := reachableBlocksForC(f, nil, proof)
+		reachable := reachableBlocksForC(nativeUSize, f, nil, proof)
 		if reachable[1] == known || !reachable[64] {
 			t.Fatalf("known=%t: reachability changed: %v", known, reachable)
 		}
@@ -62,7 +62,7 @@ func TestAssertionProofRetainsLaterNumberedPredecessors(t *testing.T) {
 	if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 		t.Fatal(failures[0])
 	}
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 	if target, found := proof[last-3]; !found || target != 0 || len(proof) != 1 {
 		t.Fatalf("proof lost facts from higher block IDs: %v", proof)
 	}
@@ -77,7 +77,7 @@ func BenchmarkAssertionProofEarlyCheck(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				if proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]; len(proof) != 0 {
+				if proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]; len(proof) != 0 {
 					b.Fatal("unknown parameter acquired an overflow proof")
 				}
 			}

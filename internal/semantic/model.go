@@ -12,6 +12,7 @@ import (
 	"github.com/0disoft/fairyc/internal/closureprep"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 // Phase is one ordered semantic analysis boundary.
@@ -331,6 +332,12 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 		return Result{}
 	}
 	result := analyzer.typeCheck()
+	for _, file := range ordered {
+		if file.Module != nil && target.USize(target.ID(file.Module.TargetID)).Bits == 32 {
+			result.HIR.USizeBits = 32
+			break
+		}
+	}
 	if len(analyzer.diagnostics) == 0 && len(analyzer.unsupported) == 0 {
 		analyzer.flowCheck()
 		analyzer.publishOrigins(&result.HIR)

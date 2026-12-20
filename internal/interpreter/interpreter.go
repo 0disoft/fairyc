@@ -115,6 +115,7 @@ func executeEntry(program mir.Program, entry string, resultType hir.Type, option
 
 func (prepared *PreparedProgram) executeEntry(entry string, resultType hir.Type, options Options) (Outcome, error) {
 	engine := executionState{
+		usize:          prepared.usize,
 		byName:         prepared.byName,
 		bySymbol:       prepared.bySymbol,
 		structTypes:    prepared.structTypes,

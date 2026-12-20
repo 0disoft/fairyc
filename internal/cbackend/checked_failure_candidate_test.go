@@ -28,14 +28,14 @@ func TestBooleanChainKeepsBothPaths(t *testing.T) {
 	if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 		t.Fatal(failures[0])
 	}
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 	if len(proof) != 0 {
 		t.Fatalf("ordinary boolean branch acquired failure proof: %v", proof)
 	}
-	if _, failed := constantCheckedFailure(f.Blocks[63]); failed {
+	if _, failed := constantCheckedFailure(nativeUSize, f.Blocks[63]); failed {
 		t.Fatal("ordinary boolean branch classified as a checked failure")
 	}
-	for block, reachable := range reachableBlocksForC(f, nil, proof) {
+	for block, reachable := range reachableBlocksForC(nativeUSize, f, nil, proof) {
 		if !reachable {
 			t.Fatalf("block %d lost reachability", block)
 		}
@@ -59,10 +59,10 @@ func TestCheckedFailureKindsRemainProvable(t *testing.T) {
 			if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 				t.Fatal(failures[0])
 			}
-			if target, failed := constantCheckedFailure(f.Blocks[0]); !failed || target != 2 {
+			if target, failed := constantCheckedFailure(nativeUSize, f.Blocks[0]); !failed || target != 2 {
 				t.Fatal("constant failure proof lost")
 			}
-			if proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]; proof[0] != 2 {
+			if proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]; proof[0] != 2 {
 				t.Fatalf("assertion failure proof lost: %v", proof)
 			}
 		})
@@ -79,7 +79,7 @@ func BenchmarkAssertionProofBooleanChain(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				if proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]; len(proof) != 0 {
+				if proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]; len(proof) != 0 {
 					b.Fatal("unexpected failure proof")
 				}
 			}

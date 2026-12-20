@@ -41,6 +41,9 @@ func VerifyWithCapabilitiesContext(ctx context.Context, program Program, capabil
 	if err := capabilities.Validate(); err != nil {
 		return []VerificationError{{Code: CodeAdmission, Entity: "program", Detail: err.Error()}}, nil
 	}
+	if !program.ValidUSizeOperands() {
+		return []VerificationError{{Code: CodeAdmission, Entity: "program", Detail: "invalid target usize width or out-of-range usize operand"}}, nil
+	}
 	enumTypes, enumFailures := verifyEnumTypes(program.EnumTypes)
 	if verificationReportsFull(enumFailures) {
 		return canonicalVerificationErrors(enumFailures), nil

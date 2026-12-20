@@ -5,6 +5,7 @@ import "slices"
 // Clone makes an independent MIR copy for verifier mutation and backend isolation.
 func Clone(input Program) Program {
 	result := Program{
+		USizeBits:        input.USizeBits,
 		StructTypes:      slices.Clone(input.StructTypes),
 		EnumTypes:        slices.Clone(input.EnumTypes),
 		ResourceTypes:    slices.Clone(input.ResourceTypes),

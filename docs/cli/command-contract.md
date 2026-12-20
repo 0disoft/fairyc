@@ -17,6 +17,9 @@ The Go CLI accepts an explicit browser target in v3.5. See the
 optional admission fields. In v3.6, `recordLayout: true` allows
 `fairyc layout <struct> --target wasm32-unknown-emscripten [--json]`
 for language 23 workspaces containing only natural `@layout(C)` records.
+In v3.7, `check --target wasm32-unknown-emscripten` verifies language 23
+source through MIR. This exact form accepts no additional flags and does
+not select a backend. Other browser build and execution commands remain blocked.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

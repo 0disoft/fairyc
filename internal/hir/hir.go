@@ -372,6 +372,7 @@ func (span Span) SourceFile() (PackageID, string) {
 
 // Package contains typed modules in deterministic source-path order.
 type Package struct {
+	USizeBits         uint64 `json:",omitempty"`
 	Modules           []Module
 	StateLayouts      []StateLayout
 	StateTransactions []StateTransaction

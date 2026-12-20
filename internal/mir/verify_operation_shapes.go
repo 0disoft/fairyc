@@ -1,6 +1,9 @@
 package mir
 
-import "github.com/0disoft/fairyc/internal/hir"
+import (
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/target"
+)
 
 func validRegionExitKind(value string) bool {
 	return value == "fallthrough" || value == "return" || value == "propagate" || value == "break" || value == "continue"
@@ -293,4 +296,45 @@ func scalarOperandMatches(operand Operand, ownerType hir.Type) bool {
 	default:
 		return false
 	}
+}
+
+// A missing width preserves the original 64-bit MIR contract.
+func (p Program) USize() target.Unsigned {
+	if p.USizeBits == 0 {
+		return target.UnsignedWidth(64)
+	}
+	return target.UnsignedWidth(p.USizeBits)
+}
+
+func (p Program) ValidUSizeOperands() bool {
+	if p.USizeBits == 0 || p.USizeBits == 64 {
+		return true
+	}
+	if p.USizeBits != 32 {
+		return false
+	}
+	maximum := p.USize().Max
+	valid := func(ops []Operand) bool {
+		for _, op := range ops {
+			if op.Kind == OperandUSize && op.U64 > maximum {
+				return false
+			}
+		}
+		return true
+	}
+	for i := range p.Functions {
+		for j := range p.Functions[i].Blocks {
+			b := &p.Functions[i].Blocks[j]
+			for k := range b.Operations {
+				if !valid(b.Operations[k].Operands) {
+					return false
+				}
+			}
+			t := &b.Terminator
+			if !valid(t.Arguments) || !valid(t.SwitchOperands) || !valid([]Operand{t.ReturnValue}) {
+				return false
+			}
+		}
+	}
+	return true
 }

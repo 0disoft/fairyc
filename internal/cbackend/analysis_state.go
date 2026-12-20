@@ -11,6 +11,7 @@ import (
 // emissionAnalysis is frozen after prepareEmission returns. Output methods may
 // query its metadata but cannot invoke analysisBuilder capability checks.
 type emissionAnalysis struct {
+	usize              target.Unsigned
 	ctx                context.Context
 	profile            Profile
 	reachableBlocks    [][]bool

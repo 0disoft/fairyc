@@ -8,6 +8,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 const (
@@ -433,7 +434,7 @@ func (e *compileTimeEvaluator) literal(module *moduleScope, expression *ast.Expr
 	if !compileTimeScalar(module, typ) || typ == hir.TypeBool {
 		typ = hir.TypeI32
 	}
-	if !isIntegerLiteral(expression.Text) || !integerLiteralFits(expression.Text, typ) {
+	if !isIntegerLiteral(expression.Text) || !module.integerLiteralFits(expression.Text, typ) {
 		e.analyzer.addDiagnostic("E4303", span(module.file.Path, expression.Span))
 		return compileTimeValue{}, false
 	}
@@ -497,7 +498,7 @@ func (e *compileTimeEvaluator) prefix(module *moduleScope, expression *ast.Expre
 	case "~":
 		switch value.typ {
 		case hir.TypeUSize:
-			return compileTimeValue{typ: value.typ, u: ^value.u}, true
+			return compileTimeValue{typ: value.typ, u: module.usize().Max ^ value.u}, true
 		case hir.TypeU8:
 			return compileTimeValue{typ: value.typ, u: uint64(^uint8(value.u))}, true
 		case hir.TypeU32:
@@ -641,13 +642,11 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 		}
 	} else {
 		l, r := left.u, right.u
-		maximum := uint64(math.MaxUint32)
+		domain := target.UnsignedWidth(uint64(bitWidth(left.typ)))
 		if left.typ == hir.TypeUSize {
-			maximum = math.MaxUint64
+			domain = module.usize()
 		}
-		if left.typ == hir.TypeU8 {
-			maximum = math.MaxUint8
-		}
+		maximum := domain.Max
 		switch op {
 		case "+":
 			unsigned = l + r
@@ -658,8 +657,9 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 				unsigned = l - r
 			}
 		case "*":
-			unsigned = l * r
-			trap = r != 0 && unsigned/r != l || unsigned > maximum
+			var fits bool
+			unsigned, fits = domain.Multiply(l, r)
+			trap = !fits
 		case "/":
 			trap = r == 0
 			if !trap {
@@ -677,12 +677,12 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 		case "|":
 			unsigned = l | r
 		case ">>":
-			trap = r >= uint64(bitWidth(left.typ))
+			trap = r >= domain.Bits
 			if !trap {
 				unsigned = l >> uint(r)
 			}
 		case "<<":
-			trap = r >= uint64(bitWidth(left.typ))
+			trap = r >= domain.Bits
 			if !trap {
 				unsigned = l << uint(r)
 				trap = unsigned > maximum || unsigned>>uint(r) != l
@@ -700,7 +700,7 @@ func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.
 }
 
 func bitWidth(value hir.Type) int {
-	if value == hir.TypeI64 || value == hir.TypeUSize {
+	if value == hir.TypeI64 {
 		return 64
 	}
 	if value == hir.TypeU8 {
@@ -718,6 +718,9 @@ func (e *compileTimeEvaluator) cast(module *moduleScope, expression *ast.Express
 	value, ok := e.eval(module, expression.Children[0], hir.TypeInvalid, environment, depth)
 	if !ok {
 		return compileTimeValue{}, false
+	}
+	if target == hir.TypeUSize && hir.ValuePreservingIntegerCast(value.typ, target) && value.u <= module.usize().Max {
+		return compileTimeValue{typ: target, u: value.u}, true
 	}
 	if target == hir.TypeI64 && (value.typ == hir.TypeI32 || value.typ == hir.TypeU8 || value.typ == hir.TypeU32) {
 		signed := value.i

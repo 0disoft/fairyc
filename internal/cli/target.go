@@ -71,6 +71,9 @@ func runTargetSpec(arguments []string, stdout, stderr io.Writer) int {
 // Stop before workspace loading and tool discovery. Program arguments after
 // the separator belong to the executable, even if they look like flags.
 func targetRestriction(args []string) string {
+	if browserSourceCheck(args) {
+		return ""
+	}
 	if len(args) == 0 {
 		return ""
 	}
@@ -111,4 +114,23 @@ func unavailableTarget(id target.ID) string {
 		return ""
 	}
 	return fmt.Sprintf("target %q: %s (planned tool: %s); use experimental target-spec %s or capabilities --target %s", id, policy.Reason, policy.Tool, id, id)
+}
+
+func browserSourceCheck(args []string) bool {
+	return len(args) == 3 && args[0] == "check" && args[1] == "--target" && args[2] == string(target.Wasm32Emscripten)
+}
+
+func runBrowserSourceCheck(root string, stdout, stderr io.Writer) int {
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.Wasm32Emscripten}
+	w, _, _, code := loadForLowering(root, false, policy, stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	if _, code = checkWorkspaceMIR(w, policy, "browser source check", stderr); code != ExitSuccess {
+		return code
+	}
+	if _, err := fmt.Fprintf(stdout, "check ok: %s (verified MIR, no code generation)\n", target.Wasm32Emscripten); err != nil {
+		return outputError(stderr)
+	}
+	return ExitSuccess
 }

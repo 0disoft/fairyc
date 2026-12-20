@@ -13,11 +13,11 @@ func TestAssertionProofWithoutSwitchPreservesReachability(t *testing.T) {
 	if failures := mir.Verify(mir.Program{Functions: []mir.Function{function}}); len(failures) != 0 {
 		t.Fatal(failures[0])
 	}
-	proof := assertedCheckedFailuresForC([]mir.Function{function})[function.Symbol]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{function})[function.Symbol]
 	if len(proof) != 0 {
 		t.Fatal("switch-free function acquired a checked-failure proof")
 	}
-	for block, reachable := range reachableBlocksForC(function, nil, proof) {
+	for block, reachable := range reachableBlocksForC(nativeUSize, function, nil, proof) {
 		if !reachable {
 			t.Fatalf("block %d lost reachability", block)
 		}
@@ -34,7 +34,7 @@ func BenchmarkAssertionProofWithoutSwitch(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				if proof := assertedCheckedFailuresForC([]mir.Function{function})[function.Symbol]; len(proof) != 0 {
+				if proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{function})[function.Symbol]; len(proof) != 0 {
 					b.Fatal("unexpected failure proof")
 				}
 			}

@@ -20,11 +20,11 @@ func TestAssertCheckedProofBoundaries(t *testing.T) {
 		}}
 	}
 	f := makeFunction()
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[1]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[1]
 	if target, ok := proof[1]; !ok || target != 4 {
 		t.Fatalf("assertion success proof: %v", proof)
 	}
-	reachable := reachableBlocksForC(f, nil, proof)
+	reachable := reachableBlocksForC(nativeUSize, f, nil, proof)
 	if reachable[3] || !reachable[2] || !reachable[4] {
 		t.Fatalf("trap ordering: %v", reachable)
 	}
@@ -50,7 +50,7 @@ func TestAssertCheckedProofBoundaries(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := makeFunction()
 			change(&f)
-			if got := assertedCheckedFailuresForC([]mir.Function{f})[1]; len(got) != 0 {
+			if got := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[1]; len(got) != 0 {
 				t.Fatalf("unproven failure: %v", got)
 			}
 		})

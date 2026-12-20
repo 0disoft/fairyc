@@ -18,7 +18,7 @@ func (c *typeChecker) checkCast(expression *ast.Expression, result *hir.Expressi
 	result.TargetType = targetType
 	child, sourceType := c.checkExpression(expression.Children[0], hir.TypeInvalid)
 	result.Children = appendExpression(result.Children, child)
-	if hir.ValuePreservingIntegerCast(sourceType, targetType) {
+	if hir.ValuePreservingIntegerCast(sourceType, targetType) && (targetType != hir.TypeUSize || c.module.usize().Bits >= 32) {
 		result.Kind = hir.ExpressionScalarCast
 		return targetType
 	}

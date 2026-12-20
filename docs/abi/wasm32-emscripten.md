@@ -23,7 +23,7 @@ operation flags are independent of maturity and installed tools.
 
 | Field | Browser value | Meaning |
 | --- | --- | --- |
-| check | false | Target-specific source checking is unavailable |
+| check | true | Language 23 source verification through MIR in v3.7 |
 | emitC | false | No C emission for this target |
 | linkLibrary | false | No library or Wasm linking |
 | hostRun | false | No CLI execution on the current host |
@@ -72,4 +72,28 @@ changes to this profile. Only the development probe uses the SDK.
 The probe exposes a fixed-width unsigned index and result. The view is
 private. Its data field stores a linear memory offset. No by-value record,
 slice or callback ABI is available. Ordinary compilation remains blocked
-pending target-width semantics and linking support.
+pending browser code generation and linking support.
+
+## Target-width checking in 3.7
+
+In a language 23 workspace, run
+`fairyc check --target wasm32-unknown-emscripten`. The Go CLI verifies
+source and MIR without invoking a C compiler. A successful check establishes
+source validity only. Backend checks, emission, linking and execution remain
+unavailable. The interpreter serves as an internal arithmetic oracle.
+
+| `usize` expression | wasm32 | 64-bit targets |
+| --- | --- | --- |
+| `0xffffffff` | 4294967295 | 4294967295 |
+| `0x100000000` | Out of range | 4294967296 |
+| `1 << 31` | 2147483648 | 2147483648 |
+| `1 << 32` | Invalid shift | 4294967296 |
+| `1073741824 * 4` | Integer overflow | 4294967296 |
+| `~0` | 4294967295 | 18446744073709551615 |
+
+Constant evaluation reports E4303 for invalid arithmetic. An out-of-range
+literal in a function reports E1013. At execution, invalid shift counts
+trap as `invalid-shift` and unrepresentable products as `integer-overflow`.
+The existing value-preserving conversions from u8 and u32 to usize remain
+valid. The workspace cache separates target ID and data model in the ABI
+profile and checks restored operands against the selected width.

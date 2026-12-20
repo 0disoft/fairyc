@@ -115,7 +115,7 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 				}
 				locals[operation.DestinationLocal] = value
 			case mir.OperationBinary:
-				result, trap, err := evaluateBinary(locals, operation)
+				result, trap, err := r.evaluateBinary(locals, operation)
 				if err != nil {
 					return callCompletion{}, fmt.Errorf("binary in %q: %w", function.Name, err)
 				}
@@ -648,7 +648,7 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 			}
 			current = next
 		case mir.TerminatorSwitch:
-			next, trap, err := evaluateSwitch(locals, terminator)
+			next, trap, err := r.evaluateSwitch(locals, terminator)
 			if err != nil {
 				return callCompletion{}, err
 			}

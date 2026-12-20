@@ -79,6 +79,7 @@ func (p typeProperties) NeedsDrop(value hir.Type) bool {
 
 // Program is verified before it is handed to an interpreter or backend.
 type Program struct {
+	USizeBits        uint64 `json:",omitempty"`
 	StructTypes      []StructType
 	EnumTypes        []EnumType
 	ResourceTypes    []ResourceType

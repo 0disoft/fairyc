@@ -5,11 +5,13 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 // PreparedProgram owns verified, immutable MIR and its lookup indexes. Each
 // execution creates independent runtime state; prepared programs may be reused concurrently.
 type PreparedProgram struct {
+	usize         target.Unsigned
 	byName        map[string]*mir.Function
 	bySymbol      map[hir.SymbolID]*mir.Function
 	structTypes   map[hir.Type]*mir.StructType
@@ -35,6 +37,7 @@ func prepareProgram(program mir.Program) (*PreparedProgram, error) {
 		}
 	}
 	prepared := &PreparedProgram{
+		usize:         program.USize(),
 		byName:        make(map[string]*mir.Function, len(program.Functions)),
 		bySymbol:      make(map[hir.SymbolID]*mir.Function, len(program.Functions)),
 		structTypes:   make(map[hir.Type]*mir.StructType, len(program.StructTypes)),

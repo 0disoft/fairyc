@@ -40,7 +40,7 @@ func TestAssertCheckedSnapshotsKeepSiblingFactsSeparate(t *testing.T) {
 	if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 		t.Fatal(failures[0])
 	}
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 	if target, ok := proof[2]; !ok || target != 6 {
 		t.Fatalf("asserted branch lost its overflow proof: %v", proof)
 	}
@@ -59,7 +59,7 @@ func BenchmarkAssertionProofCheckedChain(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+				proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 				if target, ok := proof[mir.BlockID(blocks-1)]; !ok || target != mir.BlockID(blocks+1) {
 					b.Fatal("missing overflow proof")
 				}

@@ -15,7 +15,7 @@ func oneSuccessor(terminator mir.Terminator) (mir.BlockID, error) {
 	return terminator.Successors[0], nil
 }
 
-func evaluateSwitch(locals map[mir.LocalID]runtimeValue, terminator mir.Terminator) (mir.BlockID, string, error) {
+func (r *executionState) evaluateSwitch(locals map[mir.LocalID]runtimeValue, terminator mir.Terminator) (mir.BlockID, string, error) {
 	switch terminator.SwitchKind {
 	case "bool":
 		value, err := evaluateOneI32(locals, terminator.SwitchOperands)
@@ -120,7 +120,7 @@ func evaluateSwitch(locals map[mir.LocalID]runtimeValue, terminator mir.Terminat
 				return mir.NoBlock, "signed-division-overflow", nil
 			}
 		} else {
-			_, trap, err := checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
+			_, trap, err := r.checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
 			if err != nil {
 				return mir.NoBlock, "", err
 			}
@@ -209,7 +209,7 @@ func evaluateSwitch(locals map[mir.LocalID]runtimeValue, terminator mir.Terminat
 			}
 			_, trap, err = binary(terminator.Operator, leftI32, rightI32)
 		} else {
-			_, trap, err = checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
+			_, trap, err = r.checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
 		}
 		if err != nil {
 			return mir.NoBlock, "", err
@@ -234,7 +234,7 @@ func evaluateSwitch(locals map[mir.LocalID]runtimeValue, terminator mir.Terminat
 			}
 			_, trap, err = binary(terminator.Operator, leftI32, rightI32)
 		} else {
-			_, trap, err = checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
+			_, trap, err = r.checkedUnsignedIntegerOperation(terminator.Operator, left, right, terminator.SwitchType)
 		}
 		if err != nil {
 			return mir.NoBlock, "", err

@@ -3,10 +3,13 @@ package cbackend
 import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 	"math"
 	"math/big"
 	"testing"
 )
+
+var nativeUSize = target.USize(target.X8664LinuxGNU)
 
 func TestConstantCheckedFailureFacts(t *testing.T) {
 	makeBlock := func() mir.Block {
@@ -16,7 +19,7 @@ func TestConstantCheckedFailureFacts(t *testing.T) {
 			{Kind: mir.OperationArithmeticCheck},
 		}, Terminator: mir.Terminator{Kind: mir.TerminatorSwitch, SwitchKind: "checked-arithmetic", SwitchType: hir.TypeI64, Operator: "+", SwitchOperands: []mir.Operand{{Kind: mir.OperandLocal, Local: 5}, {Kind: mir.OperandI64, I64: 1}}, Successors: []mir.BlockID{1, 2}}}
 	}
-	if target, ok := constantCheckedFailure(makeBlock()); !ok || target != 2 {
+	if target, ok := constantCheckedFailure(nativeUSize, makeBlock()); !ok || target != 2 {
 		t.Fatalf("copy chain: %v %v", target, ok)
 	}
 	for name, change := range map[string]func(*mir.Block){
@@ -38,7 +41,7 @@ func TestConstantCheckedFailureFacts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := makeBlock()
 			change(&b)
-			if _, ok := constantCheckedFailure(b); ok {
+			if _, ok := constantCheckedFailure(nativeUSize, b); ok {
 				t.Fatal("unproven failure accepted")
 			}
 		})
@@ -46,7 +49,7 @@ func TestConstantCheckedFailureFacts(t *testing.T) {
 	b := makeBlock()
 	b.Terminator.UnwindSuccessor = 3
 	fn := mir.Function{Entry: 0, Blocks: []mir.Block{b, {ID: 1, Terminator: mir.Terminator{Kind: mir.TerminatorReturn, UnwindSuccessor: mir.NoBlock}}, {ID: 2, Terminator: mir.Terminator{Kind: mir.TerminatorTrap, UnwindSuccessor: mir.NoBlock}}, {ID: 3, Terminator: mir.Terminator{Kind: mir.TerminatorReturn, UnwindSuccessor: mir.NoBlock}}}}
-	reach := reachableBlocksForC(fn, nil, nil)
+	reach := reachableBlocksForC(nativeUSize, fn, nil, nil)
 	if reach[1] || !reach[2] || !reach[3] {
 		t.Fatalf("failure/unwind reachability: %v", reach)
 	}
@@ -99,7 +102,7 @@ func TestLiteralCheckedOverflowMathematicalOracle(t *testing.T) {
 			if typ == hir.TypeI32 || typ == hir.TypeI64 {
 				result := new(big.Int).Neg(number(l))
 				want := result.Cmp(lower) < 0 || result.Cmp(upper) > 0
-				if got := literalCheckedOverflow(typ, "-", "checked-unary", []mir.Operand{l}); got != want {
+				if got := literalCheckedOverflow(nativeUSize, typ, "-", "checked-unary", []mir.Operand{l}); got != want {
 					t.Fatalf("%s negate %+v: %v want %v", typ, l, got, want)
 				}
 			}
@@ -115,7 +118,7 @@ func TestLiteralCheckedOverflowMathematicalOracle(t *testing.T) {
 						result.Mul(number(l), number(r))
 					}
 					want := result.Cmp(lower) < 0 || result.Cmp(upper) > 0
-					if got := literalCheckedOverflow(typ, op, "checked-arithmetic", []mir.Operand{l, r}); got != want {
+					if got := literalCheckedOverflow(nativeUSize, typ, op, "checked-arithmetic", []mir.Operand{l, r}); got != want {
 						t.Fatalf("%s %+v %s %+v: %v want %v", typ, l, op, r, got, want)
 					}
 				}

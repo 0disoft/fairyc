@@ -56,7 +56,7 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 		}
 		if !supported {
 			c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "literal "+literalClass(expression.Text))
-		} else if isIntegerLiteral(expression.Text) && !integerLiteralFits(expression.Text, actual) {
+		} else if isIntegerLiteral(expression.Text) && !c.module.integerLiteralFits(expression.Text, actual) {
 			c.analyzer.addDiagnostic("E1013", span(c.module.file.Path, expression.Span))
 			actual = hir.TypeInvalid
 		}

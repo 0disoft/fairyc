@@ -7,9 +7,11 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 type executionState struct {
+	usize             target.Unsigned
 	byName            map[string]*mir.Function
 	bySymbol          map[hir.SymbolID]*mir.Function
 	structTypes       map[hir.Type]*mir.StructType

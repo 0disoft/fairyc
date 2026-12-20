@@ -26,7 +26,7 @@ func TestConstantByteViewFailureBoundaries(t *testing.T) {
 		{"empty slice at end", "checked-view-slice", []mir.Operand{bytes("a"), index(1), index(1)}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := literalCheckedFailure(mir.Terminator{SwitchKind: test.kind}, test.operands); got != test.fail {
+			if got := literalCheckedFailure(nativeUSize, mir.Terminator{SwitchKind: test.kind}, test.operands); got != test.fail {
 				t.Fatalf("failure = %v, want %v", got, test.fail)
 			}
 		})
@@ -44,8 +44,8 @@ func TestByteViewFailureProofInvalidation(t *testing.T) {
 		}}
 	}
 	f := makeFunction()
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[hir.SymbolID(1)]
-	if next, ok := proof[1]; !ok || next != 3 || !nonReturningFunctionsForC([]mir.Function{f}, checkedFailureProofs{1: proof})[1] {
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[hir.SymbolID(1)]
+	if next, ok := proof[1]; !ok || next != 3 || !nonReturningFunctionsForC(nativeUSize, []mir.Function{f}, checkedFailureProofs{1: proof})[1] {
 		t.Fatalf("constant bounds did not establish a non-returning callee: %v", proof)
 	}
 	for name, change := range map[string]func(*mir.Function){
@@ -63,7 +63,7 @@ func TestByteViewFailureProofInvalidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := makeFunction()
 			change(&f)
-			if got := assertedCheckedFailuresForC([]mir.Function{f})[1]; len(got) != 0 {
+			if got := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[1]; len(got) != 0 {
 				t.Fatalf("stale bounds proof = %v", got)
 			}
 		})

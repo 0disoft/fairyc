@@ -220,8 +220,15 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 	if session == nil || session.cache == nil && session.stableCache == nil || session.analyze == nil || session.lower == nil {
 		return Result{}, fmt.Errorf("workspace compiler session is not initialized")
 	}
+	if session.target.ID == target.Wasm32Emscripten {
+		defer func() { bindBrowserWidth(&result, &err) }()
+	}
 	if input == nil {
 		prepared, err := workspace.SemanticInput()
+		if err != nil {
+			return Result{}, err
+		}
+		prepared, err = selectTarget(prepared, session.target.ID)
 		if err != nil {
 			return Result{}, err
 		}

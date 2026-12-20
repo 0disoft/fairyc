@@ -23,6 +23,9 @@ func selectTarget(input semantic.PackageInput, id target.ID) (semantic.PackageIn
 func applyTarget(input semantic.PackageInput, id target.ID) (semantic.PackageInput, error) {
 	var spec target.Spec
 	for i, file := range input.Files {
+		if id == target.Wasm32Emscripten && (!file.StrictOwnership || !file.Module.V2) {
+			return semantic.PackageInput{}, &workspaceloader.LoadError{Path: file.Path, Reason: "browser target", Detail: "wasm32 source checks require language 23"}
+		}
 		if !file.Module.V2 || file.Module.TargetID == string(id) {
 			continue
 		}
@@ -91,4 +94,18 @@ func BrowserRecords(workspace workspaceloader.Workspace) ([]mir.StructType, erro
 		return nil, fmt.Errorf("browser record validation failed: %v %v", checked.Semantic.Diagnostics, checked.Semantic.Unsupported)
 	}
 	return checked.MIR.StructTypes, nil
+}
+
+// Cached bodies are assembled into a fresh program. Bind the current
+// target after reassembly and check every retained immediate before reuse.
+func bindBrowserWidth(result *Result, err *error) {
+	if *err != nil || !result.Compiler.Verified {
+		return
+	}
+	p := &result.Compiler.MIR
+	p.USizeBits = target.USize(target.Wasm32Emscripten).Bits
+	if !p.ValidUSizeOperands() {
+		*result = Result{}
+		*err = fmt.Errorf("cached MIR exceeds wasm32 usize range")
+	}
 }

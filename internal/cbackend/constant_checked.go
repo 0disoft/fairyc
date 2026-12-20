@@ -3,6 +3,7 @@ package cbackend
 import (
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/target"
 	"math"
 )
 
@@ -24,7 +25,7 @@ func checkedFailureCandidate(term mir.Terminator) bool {
 // local to this straight-line block; unknown operations discard all facts so
 // indirect writes, calls and predecessor state cannot silently preserve them.
 // MIR verification remains mandatory before this C-only reachability decision.
-func constantCheckedFailure(block mir.Block) (mir.BlockID, bool) {
+func constantCheckedFailure(usize target.Unsigned, block mir.Block) (mir.BlockID, bool) {
 	term := block.Terminator
 	if !checkedFailureCandidate(term) {
 		return mir.NoBlock, false
@@ -61,13 +62,13 @@ func constantCheckedFailure(block mir.Block) (mir.BlockID, bool) {
 	for i, op := range term.SwitchOperands {
 		operands[i] = resolve(op)
 	}
-	if literalCheckedFailure(term, operands) {
+	if literalCheckedFailure(usize, term, operands) {
 		return term.Successors[1], true
 	}
 	return mir.NoBlock, false
 }
 
-func literalCheckedFailure(term mir.Terminator, operands []mir.Operand) bool {
+func literalCheckedFailure(usize target.Unsigned, term mir.Terminator, operands []mir.Operand) bool {
 	switch term.SwitchKind {
 	case "checked-view-index", "checked-view-slice":
 		if len(operands) == 0 || operands[0].Kind != mir.OperandByteString {
@@ -80,7 +81,7 @@ func literalCheckedFailure(term mir.Terminator, operands []mir.Operand) bool {
 		return len(operands) == 3 && operands[1].Kind == mir.OperandUSize && operands[2].Kind == mir.OperandUSize &&
 			(operands[1].U64 > operands[2].U64 || operands[2].U64 > length)
 	default:
-		return literalCheckedOverflow(term.SwitchType, term.Operator, term.SwitchKind, operands)
+		return literalCheckedOverflow(usize, term.SwitchType, term.Operator, term.SwitchKind, operands)
 	}
 }
 
@@ -91,7 +92,7 @@ func checkedFailureTrapCategory(term mir.Terminator) string {
 	return "FY_TRAP_INTEGER_OVERFLOW"
 }
 
-func literalCheckedOverflow(typ hir.Type, operator, kind string, operands []mir.Operand) bool {
+func literalCheckedOverflow(usize target.Unsigned, typ hir.Type, operator, kind string, operands []mir.Operand) bool {
 	if typ == hir.TypeI32 || typ == hir.TypeI64 {
 		minimum, maximum := int64(math.MinInt64), int64(math.MaxInt64)
 		if typ == hir.TypeI32 {
@@ -146,19 +147,19 @@ func literalCheckedOverflow(typ hir.Type, operator, kind string, operands []mir.
 		return false
 	}
 	var operandKind mir.OperandKind
-	var maximum uint64
+	var domain target.Unsigned
 	switch typ {
 	case hir.TypeU8:
-		operandKind, maximum = mir.OperandU8, math.MaxUint8
+		operandKind, domain = mir.OperandU8, target.UnsignedWidth(8)
 	case hir.TypeU32:
-		operandKind, maximum = mir.OperandU32, math.MaxUint32
+		operandKind, domain = mir.OperandU32, target.UnsignedWidth(32)
 	case hir.TypeUSize:
-		// Both admitted C profiles are x86-64, with a 64-bit uintptr_t transport.
-		operandKind, maximum = mir.OperandUSize, math.MaxUint64
+		operandKind, domain = mir.OperandUSize, usize
 	default:
 		return false
 	}
 	l, r := operands[0], operands[1]
+	maximum := domain.Max
 	if l.Kind != operandKind || r.Kind != operandKind || l.U64 > maximum || r.U64 > maximum {
 		return false
 	}
@@ -168,7 +169,8 @@ func literalCheckedOverflow(typ hir.Type, operator, kind string, operands []mir.
 	case "-":
 		return l.U64 < r.U64
 	case "*":
-		return r.U64 != 0 && l.U64 > maximum/r.U64
+		_, fits := domain.Multiply(l.U64, r.U64)
+		return !fits
 	}
 	return false
 }

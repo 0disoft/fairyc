@@ -4,6 +4,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
+	"github.com/0disoft/fairyc/internal/target"
 	"strconv"
 	"strings"
 )
@@ -47,7 +48,7 @@ func isIntegerLiteral(raw string) bool {
 	return !strings.ContainsAny(raw, ".eE")
 }
 
-func integerLiteralFits(raw string, selected hir.Type) bool {
+func (module *moduleScope) integerLiteralFits(raw string, selected hir.Type) bool {
 	var maximum uint64
 	switch selected {
 	case hir.TypeI32:
@@ -59,7 +60,7 @@ func integerLiteralFits(raw string, selected hir.Type) bool {
 	case hir.TypeU32:
 		maximum = 1<<32 - 1
 	case hir.TypeUSize:
-		maximum = ^uint64(0)
+		maximum = module.usize().Max
 	default:
 		var known bool
 		maximum, _, known = hir.ExtraIntegerBounds(selected)
@@ -187,4 +188,8 @@ func (c *typeChecker) storageFloat(expr *ast.Expression, result *hir.Expression,
 	result.Operator = ""
 	result.Value = clean
 	return expected
+}
+
+func (module *moduleScope) usize() target.Unsigned {
+	return target.USize(target.ID(module.file.Module.TargetID))
 }

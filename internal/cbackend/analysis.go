@@ -34,6 +34,9 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	if err != nil {
 		return nil, err
 	}
+	if program.USize() != target.USize(targetSpec.ID) {
+		return nil, CapabilityError{Feature: "MIR usize width does not match C target"}
+	}
 	caps := admission.Capabilities{Storage: admission.StorageQueries}
 	if request.storageTransfers {
 		caps.Storage = admission.StorageTransfers
@@ -156,7 +159,7 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	if err != nil {
 		return nil, err
 	}
-	checkedFailures := assertedCheckedFailuresForC(functions)
+	checkedFailures := assertedCheckedFailuresForC(program.USize(), functions)
 	value := &analysisBuilder{
 		layoutEngine: layoutEngine,
 		emissionAnalysis: emissionAnalysis{ctx: ctx,
@@ -164,9 +167,10 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 			reachableBlocks:    make([][]bool, len(functions)),
 			storageLayouts:     make(map[hir.Type]ValueStorageLayout),
 			targetSpec:         targetSpec,
+			usize:              program.USize(),
 			functions:          functions,
 			bySymbol:           make(map[hir.SymbolID]int, len(functions)),
-			nonReturning:       nonReturningFunctionsForC(functions, checkedFailures),
+			nonReturning:       nonReturningFunctionsForC(program.USize(), functions, checkedFailures),
 			checkedFailures:    checkedFailures,
 			foreignFunctions:   foreignFunctions,
 			foreignBySymbol:    foreignBySymbol,

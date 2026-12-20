@@ -54,7 +54,7 @@ func lowerWithReuse(ctx context.Context, input hir.Package, arrayOperandLimit ui
 	if err != nil {
 		return Program{}, err
 	}
-	program := Program{StructTypes: structTypes, EnumTypes: enumTypes, ResourceTypes: resourceTypes, ForeignFunctions: foreignFunctions}
+	program := Program{USizeBits: input.USizeBits, StructTypes: structTypes, EnumTypes: enumTypes, ResourceTypes: resourceTypes, ForeignFunctions: foreignFunctions}
 	var retained map[hir.SymbolID]Function
 	if reuse != nil {
 		retained, err = reuse(program)

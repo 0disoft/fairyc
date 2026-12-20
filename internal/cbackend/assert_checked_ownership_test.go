@@ -43,7 +43,7 @@ func TestAssertionStateConsumptionPreservesEarlierProofs(t *testing.T) {
 		if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 			t.Fatal(failures[0])
 		}
-		proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+		proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 		if len(proof) != 4 {
 			t.Fatalf("reverse=%t: expected four overflow proofs, got %v", reverse, proof)
 		}
@@ -62,7 +62,7 @@ func TestAssertionStateConsumptionKeepsLoopBoundary(t *testing.T) {
 	if failures := mir.Verify(mir.Program{Functions: []mir.Function{f}}); len(failures) != 0 {
 		t.Fatal(failures[0])
 	}
-	proof := assertedCheckedFailuresForC([]mir.Function{f})[f.Symbol]
+	proof := assertedCheckedFailuresForC(nativeUSize, []mir.Function{f})[f.Symbol]
 	if len(proof) != 1 || proof[3] != 5 {
 		t.Fatalf("loop lost its local overflow proof: %v", proof)
 	}

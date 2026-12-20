@@ -34,7 +34,7 @@ func TestNonReturningCallChainOrder(t *testing.T) {
 		if failures := mir.Verify(mir.Program{Functions: functions}); len(failures) != 0 {
 			t.Fatal(failures[0])
 		}
-		if got := nonReturningFunctionsForC(functions, nil); len(got) != len(functions) {
+		if got := nonReturningFunctionsForC(nativeUSize, functions, nil); len(got) != len(functions) {
 			t.Fatalf("reverse=%t: inferred %d of %d functions", reverse, len(got), len(functions))
 		}
 	}
@@ -55,7 +55,7 @@ func TestNonReturningCallBoundaries(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			functions := nonreturnChainFixture(3)
 			test.change(functions)
-			if got := nonReturningFunctionsForC(functions, nil); !maps.Equal(got, test.want) {
+			if got := nonReturningFunctionsForC(nativeUSize, functions, nil); !maps.Equal(got, test.want) {
 				t.Fatalf("got %v, want %v", got, test.want)
 			}
 		})
@@ -80,7 +80,7 @@ func TestNonReturningMultipleCallees(t *testing.T) {
 		if failures := mir.Verify(mir.Program{Functions: functions}); len(failures) != 0 {
 			t.Fatal(failures[0])
 		}
-		got := nonReturningFunctionsForC(functions, nil)
+		got := nonReturningFunctionsForC(nativeUSize, functions, nil)
 		if got[1] != !returningLeaf || !got[2] || got[3] != !returningLeaf {
 			t.Fatalf("returningLeaf=%t: incorrect branch propagation: %v", returningLeaf, got)
 		}
@@ -97,7 +97,7 @@ func BenchmarkNonReturningCallChain(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				if got := nonReturningFunctionsForC(functions, nil); len(got) != count {
+				if got := nonReturningFunctionsForC(nativeUSize, functions, nil); len(got) != count {
 					b.Fatal("incomplete call-chain propagation")
 				}
 			}
