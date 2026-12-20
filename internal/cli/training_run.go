@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -40,8 +42,10 @@ func (s *trainingSession) cli(args ...string) (string, error) {
 	return string(data), err
 }
 
+func trainingBuildArgs() []string { return []string{"build", "--release", "--backend", "native"} }
+
 func (s *trainingSession) build(options ...string) error {
-	args := append([]string{"build", "--release", "--backend", "native"}, s.dispatch...)
+	args := append(trainingBuildArgs(), s.dispatch...)
 	_, err := s.cli(append(args, options...)...)
 	return err
 }
@@ -103,96 +107,10 @@ func (s *trainingSession) measure() ([][]int64, int64, error) {
 	return rows, sums[2], nil
 }
 
-func (s *trainingSession) tune(report map[string]any, base int64) error {
-	chosen := map[string]int{}
-
-	global := []string{}
-	setDispatch := func() {
-		s.dispatch = slices.Clone(global)
-		if len(chosen) > 0 {
-			b, _ := json.Marshal(chosen)
-			s.dispatch = append(s.dispatch, "--dispatch-map", string(b))
-		}
-	}
-	sample := func(values []int, name string, prior int64) (map[int]int64, int, int64, error) {
-		samples := map[int]int64{}
-		pick, best := 0, prior
-		for _, v := range values {
-			if _, ok := samples[v]; ok {
-				continue
-			}
-			if name == "" {
-				s.dispatch = []string{"--dispatch-min", strconv.Itoa(v)}
-			} else {
-				chosen[name] = v
-				setDispatch()
-				delete(chosen, name)
-			}
-			if err := s.build(); err != nil {
-				return nil, 0, 0, err
-			}
-			_, duration, err := s.measure()
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			samples[v] = duration
-			if duration < best {
-				best = duration
-				pick = v
-			}
-		}
-		if float64(best) >= float64(prior)*0.97 {
-			return samples, 0, prior, nil
-		}
-		return samples, pick, best, nil
-	}
-	medians, floor, last, err := sample(s.plan.DispatchMinBytes, "", base)
-	if err != nil {
-		return err
-	}
-	medians[0] = base
-	if floor != 0 {
-		global = []string{"--dispatch-min", strconv.Itoa(floor)}
-	}
-	// Each accepted coordinate stays active while measuring the next one.
-	for _, group := range []struct {
-		prefix     string
-		candidates map[string][]int
-	}{
-		{"function", s.plan.FunctionFloors}, {"variant", s.plan.VariantFloors},
-	} {
-		if group.prefix == "variant" && len(group.candidates) == 0 {
-			continue
-		}
-		winners := map[string]int{}
-		timings := map[string]map[int]int64{}
-		for _, key := range slices.Sorted(maps.Keys(group.candidates)) {
-			values, pick, next, err := sample(group.candidates[key], key, last)
-			if err != nil {
-				return err
-			}
-			timings[key] = values
-			if pick != 0 {
-				chosen[key] = pick
-				winners[key] = pick
-				last = next
-			}
-		}
-		report[group.prefix+"Floors"] = winners
-		report[group.prefix+"MediansNs"] = timings
-	}
-	setDispatch()
-	report["dispatchMinBytes"] = floor
-	report["dispatchMedianNs"] = medians
-	return nil
-}
-
 func (s *trainingSession) evaluate(report map[string]any, baseline string) error {
 	var rows [2][][]int64
 	programs := [2]string{baseline, s.program}
-	ratios := make([]float64, 7)
-	wins := 0
-	for i := range ratios {
+	for i := range evaluationPairs {
 		for j := range 2 {
 			k := (i + j) % 2
 			row, err := s.execute(programs[k], false, true)
@@ -200,10 +118,6 @@ func (s *trainingSession) evaluate(report map[string]any, baseline string) error
 				return err
 			}
 			rows[k] = append(rows[k], row)
-		}
-		ratios[i] = float64(trainingTotal(rows[1][i])) / float64(max(1, trainingTotal(rows[0][i])))
-		if ratios[i] < 1 {
-			wins++
 		}
 	}
 	if len(s.plan.VariantFloors) > 0 {
@@ -216,19 +130,16 @@ func (s *trainingSession) evaluate(report map[string]any, baseline string) error
 		}
 		report["evaluationGeomeanSpeedup"] = math.Exp(logSum / float64(len(rows[0])*len(rows[0][0])))
 	}
-	slices.Sort(ratios)
-	middle := ratios[3]
-	for i, v := range ratios {
-		ratios[i] = math.Abs(v - middle)
-	}
-	slices.Sort(ratios)
-	mad := ratios[3]
+	decision := assessTraining(rows, s.plan.StrictEvaluation)
 	report["evaluationBaselineNs"] = rows[0]
 	report["evaluationTrainedNs"] = rows[1]
 	report["heldOut"] = s.plan.EvaluationRuns != nil
-	report["medianRatio"] = middle
-	report["ratioMAD"] = mad
-	report["applyProfile"] = middle <= 0.95 && mad <= 0.05 && wins >= 6
+	report["medianRatio"] = decision.MedianRatio
+	report["ratioMAD"] = decision.RatioMAD
+	report["applyProfile"] = decision.Status == "apply"
+	if s.plan.StrictEvaluation {
+		report["strictEvaluation"] = decision
+	}
 	return nil
 }
 
@@ -271,6 +182,25 @@ func trainProfile(ctx context.Context, root, exe, plan, dest string, stderr io.W
 		return err
 	}
 	report := maps.Clone(original)
+	// Match independent runs even when only the search budget differs.
+	var fields map[string]any
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err = dec.Decode(&fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		if strings.EqualFold(key, "reverseBuildLimit") {
+			delete(fields, key)
+		}
+	}
+	comparison := maps.Clone(original)
+	delete(comparison, "planSHA256")
+	comparison["plan"] = fields
+	comparison["build"] = trainingBuildArgs()
+	report["comparisonSHA256"] = fmt.Sprintf("%x", sha256.Sum256([]byte(canonicalTrainingJSON(comparison))))
+	report["baseBuildOptions"] = trainingBuildArgs()
+	trainingStart := time.Now()
 	if err = s.build(); err != nil {
 		return err
 	}
@@ -315,6 +245,7 @@ func trainProfile(ctx context.Context, root, exe, plan, dest string, stderr io.W
 	if err != nil {
 		return err
 	}
+	report["trainingElapsedNs"] = time.Since(trainingStart).Nanoseconds()
 	if err = s.evaluate(report, baseline); err != nil {
 		return err
 	}

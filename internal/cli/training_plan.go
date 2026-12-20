@@ -13,6 +13,8 @@ import (
 )
 
 type trainingPlan struct {
+	StrictEvaluation                                 bool
+	ReverseBuildLimit                                int
 	Program                                          string
 	Runs, EvaluationRuns                             [][]string
 	ExitCodes, EvaluationExitCodes, DispatchMinBytes []int
@@ -79,7 +81,7 @@ func readTrainingPlan(path string) (trainingPlan, []byte, error) {
 	if _, ok := fields["program"].(string); !ok {
 		return p, nil, invalid
 	}
-	for _, key := range []string{"runs", "evaluationRuns", "exitCodes", "evaluationExitCodes", "dispatchMinBytes", "functionFloors", "variantFloors", "dependencies"} {
+	for _, key := range []string{"runs", "evaluationRuns", "exitCodes", "evaluationExitCodes", "dispatchMinBytes", "functionFloors", "variantFloors", "dependencies", "strictEvaluation", "reverseBuildLimit"} {
 		if v, ok := fields[key]; ok && containsTrainingNull(v) {
 			return p, nil, invalid
 		}
@@ -125,13 +127,19 @@ func readTrainingPlan(path string) (trainingPlan, []byte, error) {
 			return p, nil, fmt.Errorf("invalid function floor candidates")
 		}
 	}
-	if len(p.VariantFloors) > 0 {
+	if p.ReverseBuildLimit < 0 || p.ReverseBuildLimit > 8 {
+		return p, nil, fmt.Errorf("reverseBuildLimit must be in 0..8")
+	}
+	if p.ReverseBuildLimit > 0 && len(p.DispatchMinBytes)+len(p.FunctionFloors)+len(p.VariantFloors) == 0 {
+		return p, nil, fmt.Errorf("reverse search requires dispatch candidates")
+	}
+	if len(p.VariantFloors) > 0 || p.StrictEvaluation || p.ReverseBuildLimit > 0 {
 		if p.EvaluationRuns == nil {
-			return p, nil, fmt.Errorf("variant tuning requires evaluationRuns")
+			return p, nil, fmt.Errorf("strict evaluation, reverse search or variant tuning requires evaluationRuns")
 		}
 		for _, run := range p.Runs {
 			if slices.ContainsFunc(eval, func(other []string) bool { return slices.Equal(run, other) }) {
-				return p, nil, fmt.Errorf("variant evaluation overlaps training runs")
+				return p, nil, fmt.Errorf("evaluation overlaps training runs")
 			}
 		}
 		for key, values := range p.VariantFloors {

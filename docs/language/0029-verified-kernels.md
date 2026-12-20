@@ -507,3 +507,48 @@ usize byte count when no sized view exists. The inclusive `minimumElements`
 rounds up, so 2049 bytes require 513 i32 elements. With `extent` set to
 `none`, parameter is -1 and probes run without a size check. The report
 omits element counts and deciding floors in that case.
+
+## 2.102 — Held-out workload checks and bounded dispatch search
+
+Both controls are optional in a Linux x86-64 `profile train --plan` file.
+
+```json
+{
+  "program": "search",
+  "runs": [["train.bin"]],
+  "evaluationRuns": [["short.bin"], ["long.bin"]],
+  "dependencies": ["train.bin", "short.bin", "long.bin"],
+  "strictEvaluation": true,
+  "dispatchMinBytes": [256, 1024, 4096],
+  "functionFloors": {"$p1::main::search": [512, 8192]},
+  "reverseBuildLimit": 3
+}
+```
+
+Either control requires evaluation argument lists disjoint from training.
+List data files under `dependencies` so their contents enter the input hash.
+Choose genuinely distinct data. Argument comparison cannot detect aliases.
+
+Strict evaluation treats every evaluation run as required. It keeps the
+seven alternating pairs and the aggregate gate (six wins, median trained
+time divided by baseline time at most 0.95, ratio MAD at most 0.05).
+A workload median ratio above 1.05 rejects the profile. Aggregate or
+workload MAD above 0.05 takes precedence and defers the decision.
+The training/v2 report's `strictEvaluation` contains the status, reason
+and zero-based workload statistics. Only `apply` enables the profile.
+Verification recomputes the decision from both saved timing matrices.
+
+A reverse build limit of zero (default) keeps forward-only tuning. Values
+1 through 8 enable deduplication by emitted element-count gates across
+both passes. After global, function and ISA tuning, revisit those settings
+once in reverse order, including removal of a floor. The limit counts
+additional candidate builds. Each change must improve the training median
+by more than 3%. Only the final PGO candidate sees evaluation inputs.
+
+Compare separate reports with matching `comparisonSHA256`, which covers
+CPU, tools, target, base build arguments, source hashes and the plan
+excluding the reverse budget. Check `forwardDispatchOptions`, `buildOptions`,
+`reverseBuilds`, `reverseMediansNs` (empty key for global, zero for removal),
+`skippedEquivalentCandidates`, `dispatchInspectionNs`, `reverseElapsedNs`
+and total pre-evaluation `trainingElapsedNs`. Enable the extra pass for
+routine use only after repeated held-out gains over forward-only training.

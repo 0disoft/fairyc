@@ -43,33 +43,36 @@ func verifyLocalTraining(ctx context.Context, root, exe, dest, plan string) erro
 			return fmt.Errorf("unexpected variant in function floors")
 		}
 	}
-	if plan != "" || r.Schema == "fairyc.training/v1" || len(r.VariantFloors) > 0 {
-		spec, canonical, e := readTrainingPlan(saved)
+	spec, canonical, e := readTrainingPlan(saved)
+	if e != nil {
+		return e
+	}
+	if spec.StrictEvaluation {
+		if err := verifyStrictEvaluation(spec, r); err != nil {
+			return err
+		}
+	}
+	if len(r.VariantFloors) > 0 {
+		if !r.HeldOut || r.ApplyProfile == nil || r.Schema != "fairyc.training/v2" {
+			return fmt.Errorf("missing variant evaluation")
+		}
+		for key, n := range r.VariantFloors {
+			if !slices.Contains(spec.VariantFloors[key], n) {
+				return fmt.Errorf("variant floor outside training plan: %s", key)
+			}
+		}
+	}
+	if plan != "" {
+		_, external, e := readTrainingPlan(filepath.Join(root, plan))
 		if e != nil {
 			return e
 		}
-		if len(r.VariantFloors) > 0 {
-			if !r.HeldOut || r.ApplyProfile == nil || r.Schema != "fairyc.training/v2" {
-				return fmt.Errorf("missing variant evaluation")
-			}
-			for key, n := range r.VariantFloors {
-				if !slices.Contains(spec.VariantFloors[key], n) {
-					return fmt.Errorf("variant floor outside training plan: %s", key)
-				}
-			}
+		if !bytes.Equal(external, canonical) {
+			return fmt.Errorf("training inputs changed: planSHA256")
 		}
-		if plan != "" {
-			_, external, e := readTrainingPlan(filepath.Join(root, plan))
-			if e != nil {
-				return e
-			}
-			if !bytes.Equal(external, canonical) {
-				return fmt.Errorf("training inputs changed: planSHA256")
-			}
-		}
-		if r.Schema == "fairyc.training/v1" {
-			current["planSHA256"] = fmt.Sprintf("%x", sha256.Sum256(canonical))
-		}
+	}
+	if r.Schema == "fairyc.training/v1" {
+		current["planSHA256"] = fmt.Sprintf("%x", sha256.Sum256(canonical))
 	}
 	hash, e := trainingHash(filepath.Join(dir, "train.profdata"))
 	if e != nil {

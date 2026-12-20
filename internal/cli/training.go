@@ -13,6 +13,8 @@ import (
 const trainingDir = "build/fairyc-profile"
 
 type trainingResult struct {
+	StrictEvaluation                                            *trainingDecision
+	EvaluationBaselineNs, EvaluationTrainedNs                   [][]int64
 	Schema, Target, Compiler, CompilerSHA256, PlanSHA256, Clang string
 	CPU                                                         []string
 	Sources                                                     map[string]string

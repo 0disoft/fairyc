@@ -178,19 +178,40 @@ func dispatchPolicy(id target.ID, f *mir.Function, floor int, floors map[string]
 	}
 	mask := maskFloor(f)
 	for i := range p.Branches {
+		p.Branches[i].Floors.Mask = mask
+	}
+	p.setThresholds(f.Name, floor, floors)
+	return p
+}
+
+// CandidateElements returns the emitted size gates in probe order for a tuning trial.
+func (p DispatchDetails) CandidateElements(name string, floor int, floors map[string]int) []int {
+	if p.Parameter < 0 {
+		return nil
+	}
+	p.Branches = append([]DispatchBranch(nil), p.Branches...)
+	p.setThresholds(name, floor, floors)
+	var gates []int
+	for _, v := range p.Branches {
+		gates = append(gates, v.MinimumElements)
+	}
+	return gates
+}
+
+func (p DispatchDetails) setThresholds(name string, floor int, floors map[string]int) {
+	for i := range p.Branches {
 		v := &p.Branches[i]
 		b := &v.Floors
-		b.Global, b.Function, b.Variant, b.Mask = floor, floors[f.Name], floors[f.Name+"@"+v.Feature], mask
+		b.Global, b.Function, b.Variant, b.ScanDefault = floor, floors[name], floors[name+"@"+v.Feature], 0
 		configured := max(b.Global, b.Function, b.Variant)
 		if configured == 0 && p.Scan {
 			b.ScanDefault = 8192
 		}
 		v.MinimumBytes = max(configured, b.ScanDefault, b.Hardware, b.Mask)
-		if index >= 0 {
-			v.MinimumElements = (v.MinimumBytes + stride - 1) / stride
+		if p.Parameter >= 0 {
+			v.MinimumElements = (v.MinimumBytes + p.ElementBytes - 1) / p.ElementBytes
 		}
 	}
-	return p
 }
 
 func (p DispatchDetails) Thresholds() map[string]int {
