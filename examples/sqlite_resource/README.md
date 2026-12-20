@@ -86,3 +86,56 @@ The probe deliberately requests a premature close. The adapter refuses
 it and the wrapper leaves the database handle intact. Finalization after
 a failed step clears the statement handle even on a nonzero status. The
 probe exits zero when these checks and the final close succeed.
+
+## Generated handle results in v3.1
+
+Use the Go CLI and the language 23 [results template](results/src/sqlite.fy).
+From this directory, copy the template and shared adapter to a scratch
+directory. On Ubuntu with SQLite development headers, run the following.
+
+```sh
+work=$(mktemp -d)
+cp -R results/. "$work/"
+cp native/sqlite_adapter.c native/sqlite_adapter.h "$work/"
+cd "$work"
+fairyc check
+fairyc ownership-diff --contracts . > review.json
+fairyc ffi-wrap sqlite --results > handles.h
+fairyc ffi-wrap sqlite --results --review review.json --check handles.h
+fairyc build --backend c --release
+./build/sqlite-results
+fairyc build --backend native --release
+./build/sqlite-results
+```
+
+The [probe](results/result_probe.c) checks the same seven outcomes and event
+sequences as the handwritten example. It then tries to close a database with
+a live statement. The failed close must return the original database handle.
+The probe finalizes the statement before explicitly closing the database again.
+A successful run exits with zero. The native build uses LLVM for Fairy C
+and the system C compiler for the probe and adapter.
+
+For each supported acquisition, the generated C11 functions return a struct
+with `status` and a distinct `owner` type. Inspect both fields on every path.
+
+- `fairyc_acquire_demo_open` can return a non-null owner even on error.
+- `fairyc_acquire_demo_prepare` expects an empty output on failure. A non-null
+  handle on that edge violates the declaration and aborts the process.
+- `fairyc_release_demo_open(&db.owner)` clears the input. A failed close
+  transfers ownership to the returned result. There is no implicit retry.
+- `fairyc_release_demo_prepare(&stmt.owner)` consumes the statement even
+  when finalization reports an error. Passing an empty owner to release aborts.
+
+C callers must move owners by convention, avoid copying them, and explicitly
+handle every returned owner. The generator supports declared i32 status
+functions with one owned `void **` output, i32 or borrowed opaque and i32
+pointer inputs, and a paired single-handle i32 consuming release. Missing
+release policies and incomplete status transitions prevent generation.
+
+To regenerate without sources, use `fairyc ffi-wrap sqlite --results --review
+review.json` with trusted single-workspace CLI output (8 MiB maximum, preserve
+field order). The CLI checks the v7 identity format, declaration shapes and
+ownership transitions. It cannot authenticate the report or verify that a
+linked library honors the declarations. Recheck against sources when available.
+The original C symbols and handwritten wrappers remain available. Switch back
+one call site at a time, keeping each handle under one ownership policy.

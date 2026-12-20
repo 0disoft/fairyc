@@ -1,0 +1,6 @@
+{
+  "schema": "fairyc.windows-build/v1",
+  "subsystem": "console",
+  "sources": ["sqlite_adapter.c", "result_probe.c"],
+  "libraries": ["sqlite3.lib"]
+}

@@ -94,6 +94,7 @@ var commands = [...]usageLine{
 	goOnly(`ffi-check <module> --header <header> --ownership-report [--strict] --json`),
 	goOnly(`ffi-check <module> --header <header> [--ownership-report [--strict]]`),
 	goOnly(`ffi-wrap <module> [--check <header>]`),
+	goOnly(`ffi-wrap <module> --results [--review <report.json>] [--check <header>]`),
 	goOnly(`abi-diff <baseline.json> <candidate.json>`),
 	goOnly(`verify-library <bundle.zip> [--expected-sha256 <hex>]`),
 	variant(`package [--locked] [--json]`+nativeDeadlineSynopsis, `package [--locked] [--json]`),

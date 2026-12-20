@@ -86,14 +86,34 @@ func runOwnershipDiff(ctx context.Context, args []string, root string, out, stde
 }
 
 func runFFIWrap(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	results := len(args) > 1 && args[1] == "--results"
+	review := ""
+	if results {
+		args = append([]string{args[0]}, args[2:]...)
+		if len(args) >= 3 && args[1] == "--review" && args[2] != "" {
+			review = args[2]
+			args = append([]string{args[0]}, args[3:]...)
+		}
+	}
 	if (len(args) != 1 && (len(args) != 3 || args[1] != "--check" || args[2] == "")) || args[0] == "" || strings.HasPrefix(args[0], "-") {
 		return invocationError(stderr, "ffi-wrap <module> [--check <header>]")
 	}
-	m, err := checkedFFIModule(ctx, root, args[0], nil)
+	var m hir.Module
+	var err error
+	if review != "" {
+		m.Boundary, err = readBoundaryReview(root, review, args[0])
+	} else {
+		m, err = checkedFFIModule(ctx, root, args[0], nil)
+	}
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	header, err := cbackend.OwnershipHeader(m)
+	var header string
+	if results {
+		header, err = cbackend.HandleResultHeader(m.Boundary)
+	} else {
+		header, err = cbackend.OwnershipHeader(m)
+	}
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
