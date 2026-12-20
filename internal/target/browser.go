@@ -4,7 +4,7 @@ import "slices"
 
 const Wasm32Emscripten ID = "wasm32-unknown-emscripten"
 
-// The provisional ILP32 model is descriptive only. No native host or
+// The ILP32 model supports record inspection. No native host or
 // calling-convention classifier is registered for the browser.
 var wasm32EmscriptenSpec = func() Spec {
 	word := Layout{SizeBytes: 4, AlignmentBytes: 4}
@@ -28,6 +28,6 @@ var wasm32EmscriptenSpec = func() Spec {
 		LanguageScalars: lang, CScalars: c, Stack: StackRules{CallAlignmentBytes: 16},
 		CallingConvention: "wasm32-emscripten", AggregateLayout: "wasm32-ilp32", ReturnClassifier: "unavailable",
 		ObjectFormat: "wasm", SymbolModel: "wasm", UnwindModel: "none", DebugContract: "unavailable",
-		ReprCFeatures: []string{}, Evidence: Evidence{EmissionSubset: "description-only", Missing: []string{"browser-runtime", "c-layout-probes", "emscripten-link", "target-width-semantics"}},
+		ReprCFeatures: []string{}, Evidence: Evidence{EmissionSubset: "description-only", Missing: []string{"browser-runtime", "emscripten-link", "target-width-semantics"}},
 	}
 }()

@@ -20,7 +20,8 @@ type rawOrigin struct {
 	extent      int64
 }
 
-func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
+func (c *typeChecker) rawInitializer(e *ast.Expression) rawOrigin {
+	a := c.analyzer
 	for e != nil {
 		if origin, ok := a.pointerResults[e]; ok {
 			return origin
@@ -51,7 +52,7 @@ func (a *analyzer) rawInitializer(e *ast.Expression) rawOrigin {
 			if len(e.Children) == 1 && isBorrowExpression(e.Children[0]) {
 				owner := a.resolved[e.Children[0].Children[0]]
 				if owner != nil {
-					size := rawScalarBytes(owner.typ)
+					size := c.rawScalarBytes(owner.typ)
 					return rawOrigin{owner: owner, knownOffset: size > 0, extent: size}
 				}
 			}
@@ -125,7 +126,7 @@ func (c *typeChecker) recordAddressStore(owner *symbol, width hir.Type, value *a
 	}
 	var next rawOrigin
 	if width == hir.TypeUSize && value != nil {
-		next = c.analyzer.rawInitializer(value)
+		next = c.rawInitializer(value)
 	}
 	c.setRaw(owner, next)
 }

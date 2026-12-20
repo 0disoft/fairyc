@@ -527,3 +527,23 @@ func validateSortedUnique(name string, values []string) error {
 	}
 	return nil
 }
+
+// LanguageLayout returns a scalar by value without cloning a target for each
+// pointer operation. Legacy modules without an ID use the original LP64 model.
+func LanguageLayout(id ID, name string) (Layout, bool) {
+	if id == "" {
+		id = X8664LinuxGNU
+	} else if id == RISCV64NoneELF {
+		id = RISCV64LinuxGNU
+	}
+	spec, ok := registeredSpec(id)
+	if !ok {
+		return Layout{}, false
+	}
+	for _, s := range spec.LanguageScalars {
+		if s.Name == name {
+			return s.Layout, true
+		}
+	}
+	return Layout{}, false
+}

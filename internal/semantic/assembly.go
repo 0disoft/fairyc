@@ -91,7 +91,7 @@ func (c *typeChecker) checkAssembly(e *ast.Expression, r *hir.Expression, expect
 		r.Children = appendExpression(r.Children, child)
 		if (opcode == "load" || opcode == "store") && i == len(names)-1 {
 			elem, _, _ := hir.RawPointerElement(t)
-			owner, ok := c.checkFixedMemoryAccess(arg, rawScalarBytes(elem), opcode == "store")
+			owner, ok := c.checkFixedMemoryAccess(arg, c.rawScalarBytes(elem), opcode == "store")
 			if !ok {
 				return reject("invalid memory range")
 			}

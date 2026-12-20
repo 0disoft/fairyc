@@ -14,7 +14,9 @@ and [scoped jobs](../language/0019-parallel.md).
 
 The Go CLI accepts an explicit browser target in v3.5. See the
 [experimental wasm32 profile](../abi/wasm32-emscripten.md) for the
-optional admission fields and the limits of this description.
+optional admission fields. In v3.6, `recordLayout: true` allows
+`fairyc layout <struct> --target wasm32-unknown-emscripten [--json]`
+for language 23 workspaces containing only natural `@layout(C)` records.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

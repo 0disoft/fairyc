@@ -3,12 +3,13 @@ package target
 // Admission describes implemented operations, independently of target
 // maturity, installed tools and the default distribution inventory.
 type Admission struct {
-	Check       bool   `json:"check"`
-	EmitC       bool   `json:"emitC"`
-	LinkLibrary bool   `json:"linkLibrary"`
-	HostRun     bool   `json:"hostRun"`
-	Tool        string `json:"tool,omitempty"`
-	Reason      string `json:"reason,omitempty"`
+	RecordLayout bool   `json:"recordLayout,omitempty"`
+	Check        bool   `json:"check"`
+	EmitC        bool   `json:"emitC"`
+	LinkLibrary  bool   `json:"linkLibrary"`
+	HostRun      bool   `json:"hostRun"`
+	Tool         string `json:"tool,omitempty"`
+	Reason       string `json:"reason,omitempty"`
 }
 
 func Operations(id ID, host Host) Admission {
@@ -21,7 +22,7 @@ func Operations(id ID, host Host) Admission {
 	case RISCV64NoneELF:
 		return Admission{Check: true}
 	case Wasm32Emscripten:
-		return Admission{Tool: "emcc", Reason: "description only; target-width checks, C emission, library linking and browser execution are unavailable"}
+		return Admission{RecordLayout: true, Tool: "emcc", Reason: "description only for code generation, record layout available; target-width checks, C emission, library linking and browser execution are unavailable"}
 	}
 	return Admission{}
 }

@@ -47,7 +47,7 @@ func (c *typeChecker) checkRawArm(join *rawJoin, e *ast.Expression, expected hir
 	c.rawScope = &scope
 	result, typ := c.checkExpression(e, expected)
 	if _, _, raw := hir.RawPointerElement(typ); raw || typ == hir.TypeUSize {
-		join.result.add(c.analyzer.rawInitializer(e))
+		join.result.add(c.rawInitializer(e))
 	}
 	c.rawScope = parent
 	for s, before := range scope.before {

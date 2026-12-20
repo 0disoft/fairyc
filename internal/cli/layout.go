@@ -10,7 +10,9 @@ import (
 
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/layout"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/target"
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
 )
 
 func runLayout(args []string, root string, out, stderr io.Writer) int {
@@ -44,7 +46,11 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 		}
 	}
 	profile, ok := workspaceEmissionProfile(id)
-	if name == "" || !ok {
+	browser := id == target.Wasm32Emscripten
+	if browser && (soa != 0 || analyze) {
+		return invocationError(stderr, "browser layout supports natural records only, without --soa or --analyze")
+	}
+	if name == "" || (!browser && !ok) {
 		return invocationError(stderr, "layout requires a struct name and a known target")
 	}
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id}
@@ -52,11 +58,22 @@ func runLayout(args []string, root string, out, stderr io.Writer) int {
 	if code != ExitSuccess {
 		return code
 	}
-	program, code := checkWorkspaceMIR(w, policy, "struct layout", stderr)
-	if code != ExitSuccess {
-		return code
+	var program mir.Program
+	var result layout.Result
+	var err error
+	if browser {
+		records, e := workspacecompiler.BrowserRecords(w)
+		if e != nil {
+			return packageFailure(stderr, e)
+		}
+		result, err = cbackend.BrowserStructLayout(records, name)
+	} else {
+		program, code = checkWorkspaceMIR(w, policy, "struct layout", stderr)
+		if code != ExitSuccess {
+			return code
+		}
+		result, err = cbackend.StructLayout(program, name, profile)
 	}
-	result, err := cbackend.StructLayout(program, name, profile)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}

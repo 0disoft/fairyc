@@ -7,6 +7,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/syntax"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 func pointerBuiltin(name string) bool {
@@ -20,7 +21,7 @@ func (c *typeChecker) checkPointerBuiltin(e *ast.Expression, result *hir.Express
 	}
 	c.requireRawScope(e, result)
 	base, typ := c.checkExpression(e.Children[1], hir.TypeInvalid)
-	origin := c.analyzer.rawInitializer(e.Children[1])
+	origin := c.rawInitializer(e.Children[1])
 	element, mutable, raw := hir.RawPointerElement(typ)
 	if !raw || !hir.CheckedArithmeticType(element) || origin.null {
 		c.analyzer.addUnsupported(c.module.file.Path, e.Span, name+" requires a non-null integer pointer")
@@ -35,7 +36,7 @@ func (c *typeChecker) checkPointerBuiltin(e *ast.Expression, result *hir.Express
 	result.Children = appendExpression(result.Children, base, arg)
 	if name == "ptr_distance" {
 		c.requireType("E1006", arg.Span, argType, typ, base.Span)
-		other := c.analyzer.rawInitializer(e.Children[2])
+		other := c.rawInitializer(e.Children[2])
 		if other.null || origin.disjoint(other) {
 			c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_distance requires non-null pointers into the same allocation")
 		}
@@ -75,7 +76,7 @@ func (c *typeChecker) checkRawIndex(e *ast.Expression, result, receiver *hir.Exp
 	if c.checkRawDeref(e, result, element) == hir.TypeInvalid {
 		return hir.TypeInvalid
 	}
-	origin := c.analyzer.rawInitializer(e.Children[0])
+	origin := c.rawInitializer(e.Children[0])
 	index, typ := c.checkExpression(e.Children[1], hir.TypeUSize)
 	c.requireType("E1006", index.Span, typ, hir.TypeUSize, result.Span)
 	c.shiftRawOrigin(origin, element, e.Children[1], e, false)
@@ -88,14 +89,11 @@ func (c *typeChecker) checkRawIndex(e *ast.Expression, result, receiver *hir.Exp
 
 // Track the size of a directly addressed integer. Never infer
 // a buffer length from the type of a foreign pointer.
-func rawScalarBytes(t hir.Type) int64 {
+func (c *typeChecker) rawScalarBytes(t hir.Type) int64 {
 	switch t {
-	case hir.TypeU8:
-		return 1
-	case hir.TypeI32, hir.TypeU32, hir.TypeF32:
-		return 4
-	case hir.TypeI64, hir.TypeUSize, hir.TypeU64:
-		return 8
+	case hir.TypeU8, hir.TypeI32, hir.TypeU32, hir.TypeF32, hir.TypeI64, hir.TypeUSize, hir.TypeU64:
+		size, _ := target.LanguageLayout(target.ID(c.module.file.Module.TargetID), t.String())
+		return int64(size.SizeBytes)
 	}
 	return 0
 }
@@ -105,7 +103,7 @@ func (c *typeChecker) checkRawPosition(origin rawOrigin, e *ast.Expression, elem
 		return
 	}
 	size := origin.extent
-	if origin.byteOffset < 0 || origin.byteOffset > size || !allowEnd && size-origin.byteOffset < rawScalarBytes(element) {
+	if origin.byteOffset < 0 || origin.byteOffset > size || !allowEnd && size-origin.byteOffset < c.rawScalarBytes(element) {
 		c.analyzer.addUnsupported(c.module.file.Path, e.Span, "raw access outside the known allocation")
 	}
 }
@@ -136,7 +134,7 @@ func (c *typeChecker) shiftRawOrigin(origin rawOrigin, element hir.Type, delta, 
 		origin.knownOffset = false
 		return origin
 	}
-	step := int64(n) * rawScalarBytes(element)
+	step := int64(n) * c.rawScalarBytes(element)
 	if negative {
 		step = -step
 	}

@@ -134,7 +134,11 @@ func (e *Engine) Of(value Type) (Result, error) {
 		return Result{}, Error{Code: ErrorInvalidType, Detail: "layout engine is nil"}
 	}
 	calculation := layoutComputation{Engine: e}
-	return calculation.layout(value, 0)
+	result, err := calculation.layout(value, 0)
+	if err == nil && e.pointer.SizeBytes == 4 && result.SizeBytes > math.MaxUint32 {
+		return Result{}, Error{Code: ErrorOverflow, Detail: "layout exceeds target address width"}
+	}
+	return result, err
 }
 
 func (e *layoutComputation) compute(value Type, depth int) (Result, error) {
@@ -347,4 +351,13 @@ func Code(err error) (ErrorCode, bool) {
 		return "", false
 	}
 	return value.Code, true
+}
+
+// BufferView describes a private, naturally aligned data pointer and element
+// count. This layout does not authorize passing a slice by value across C.
+func (e *Engine) BufferView() (Result, error) {
+	return e.Of(Type{Kind: KindStruct, Fields: []Field{
+		{Name: "data", Type: Type{Kind: KindPointer}},
+		{Name: "len", Type: Type{Kind: KindLanguageScalar, Name: "usize"}},
+	}})
 }

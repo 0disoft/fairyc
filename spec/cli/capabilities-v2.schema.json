@@ -58,6 +58,7 @@
               "linkLibrary": {"type": "boolean"},
               "hostRun": {"type": "boolean"},
               "tool": {"type": "string"},
+              "recordLayout": {"type": "boolean"},
               "reason": {"type": "string"}
             }
           },

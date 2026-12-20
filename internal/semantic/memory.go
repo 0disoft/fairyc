@@ -99,11 +99,11 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 			return hir.TypeInvalid
 		}
 		if want == hir.TypeInvalid {
-			origins[i] = c.analyzer.rawInitializer(arg)
+			origins[i] = c.rawInitializer(arg)
 		}
 	}
 	if strings.HasPrefix(name, "atomic::") && len(params) > 0 {
-		origin := c.analyzer.rawInitializer(e.Children[1])
+		origin := c.rawInitializer(e.Children[1])
 		width := int64(8)
 		if scalar == hir.TypeU32 {
 			width = 4
@@ -117,7 +117,7 @@ func (c *typeChecker) checkMemory(e *ast.Expression, result *hir.Expression, nam
 		if name == "simd::add_sat_even_u8" || name == "simd::add_sat_u8" {
 			width, op = 1, "add_sat_u8"
 		}
-		origin := c.analyzer.rawInitializer(e.Children[1])
+		origin := c.rawInitializer(e.Children[1])
 		count := e.Children[2]
 		if count.Kind == syntax.KindLiteral && isIntegerLiteral(count.Text) {
 			if origin.null && count.Text != "0" {
@@ -245,7 +245,7 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 			return hir.TypeInvalid
 		}
 		write := name == "write_unaligned" || name == "volatile_write"
-		owner, ok := c.checkFixedMemoryAccess(arg, rawScalarBytes(scalar), write)
+		owner, ok := c.checkFixedMemoryAccess(arg, c.rawScalarBytes(scalar), write)
 		if !ok {
 			c.analyzer.addUnsupported(c.module.file.Path, arg.Span, name+" access exceeds known storage")
 			return hir.TypeInvalid
@@ -263,7 +263,7 @@ func (c *typeChecker) checkTypedMemory(e *ast.Expression, result *hir.Expression
 // Callers diagnose range failures at the source operation and update address
 // facts only after the value being stored has been evaluated.
 func (c *typeChecker) checkFixedMemoryAccess(arg *ast.Expression, width int64, write bool) (*symbol, bool) {
-	origin := c.analyzer.rawInitializer(arg)
+	origin := c.rawInitializer(arg)
 	if origin.null || origin.knownOffset && origin.extent-origin.byteOffset < width {
 		return nil, false
 	}

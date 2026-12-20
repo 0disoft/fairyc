@@ -48,10 +48,10 @@ func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Express
 				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_cast requires integer or void pointers and cannot add write permission")
 				return hir.TypeInvalid
 			}
-			origin = c.analyzer.rawInitializer(e.Children[1])
+			origin = c.rawInitializer(e.Children[1])
 			// Only a known aligned local base proves a nonzero displacement misaligned.
-			if width := rawScalarBytes(element); width > 1 && origin.knownOffset && origin.owner != nil &&
-				rawScalarBytes(origin.owner.typ) >= width && origin.byteOffset%width != 0 {
+			if width := c.rawScalarBytes(element); width > 1 && origin.knownOffset && origin.owner != nil &&
+				c.rawScalarBytes(origin.owner.typ) >= width && origin.byteOffset%width != 0 {
 				c.analyzer.addUnsupported(c.module.file.Path, e.Span, "ptr_cast target is misaligned")
 			}
 			result.Children = appendExpression(result.Children, base)
@@ -71,7 +71,7 @@ func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Express
 		}
 		result.Children = appendExpression(result.Children, base)
 		typ = baseType
-		origin = c.analyzer.rawInitializer(e.Children[1])
+		origin = c.rawInitializer(e.Children[1])
 	}
 	if name == "ptr_to_addr" {
 		origin.addressType = typ
@@ -81,7 +81,7 @@ func (c *typeChecker) checkAddressBuiltin(e *ast.Expression, result *hir.Express
 		value, actual := c.checkExpression(source, hir.TypeUSize)
 		result.Children = appendExpression(result.Children, value)
 		c.requireType("E1006", value.Span, actual, hir.TypeUSize, result.Span)
-		address := c.analyzer.rawInitializer(source)
+		address := c.rawInitializer(source)
 		elem, mut, _ := hir.RawPointerElement(typ)
 		from, write, known := hir.RawPointerElement(address.addressType)
 		if known && (from != elem || mut && !write) {

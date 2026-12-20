@@ -92,7 +92,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				symbol.typ = actual
 			}
 			if _, _, raw := hir.RawPointerElement(symbol.typ); raw || symbol.typ == hir.TypeUSize {
-				symbol.raw = c.analyzer.rawInitializer(binding.Expression)
+				symbol.raw = c.rawInitializer(binding.Expression)
 			}
 			hirStatement.Binding = symbol.id
 			if binding.Mutable && c.analyzer.closureBearing(symbol.typ) {
@@ -147,7 +147,7 @@ func (c *typeChecker) checkBlock(block *ast.Block, expectedTail hir.Type) (hir.B
 				if current := c.analyzer.resolved[statement.Target]; current != nil {
 					var nextOrigin rawOrigin
 					if hirStatement.Operator == "=" {
-						nextOrigin = c.analyzer.rawInitializer(statement.Expression)
+						nextOrigin = c.rawInitializer(statement.Expression)
 					}
 					c.setRaw(current, nextOrigin)
 				}

@@ -44,10 +44,10 @@ func StorageLayout(program mir.Program, value hir.Type, profile Profile) (ValueS
 	if err != nil {
 		return ValueStorageLayout{}, err
 	}
-	return preparedStorageLayout(value, profile.Target, engine, structures, structByType, enumerations, enumByType, resources, resourceByType)
+	return preparedStorageLayout(value, engine, structures, structByType, enumerations, enumByType, resources, resourceByType)
 }
 
-func preparedStorageLayout(value hir.Type, targetID target.ID, engine *layout.Engine,
+func preparedStorageLayout(value hir.Type, engine *layout.Engine,
 	structures []structCType, structByType map[hir.Type]int, enumerations []enumCType, enumByType map[hir.Type]int,
 	resources []resourceCType, resourceByType map[hir.Type]int) (ValueStorageLayout, error) {
 	canonical := canonicalCValueType(value)
@@ -70,12 +70,12 @@ func preparedStorageLayout(value hir.Type, targetID target.ID, engine *layout.En
 	if err != nil {
 		return ValueStorageLayout{}, err
 	}
-	return ValueStorageLayout{Target: targetID, Type: value, Representation: canonical,
+	return ValueStorageLayout{Target: engine.Target(), Type: value, Representation: canonical,
 		SizeBytes: computed.SizeBytes, AlignmentBytes: computed.AlignmentBytes}, nil
 }
 
 func (e *analysisBuilder) storageQueryValue(operation mir.Operation) (uint64, error) {
-	computed, err := preparedStorageLayout(operation.OwnerType, e.targetSpec.ID, e.layoutEngine,
+	computed, err := preparedStorageLayout(operation.OwnerType, e.layoutEngine,
 		e.structTypes, e.structByType, e.enumTypes, e.enumByType, e.resourceTypes, e.resourceByType)
 	if err != nil {
 		return 0, err
@@ -124,6 +124,24 @@ func StructLayout(program mir.Program, name string, profile Profile) (layout.Res
 	if err != nil {
 		return layout.Result{}, err
 	}
+	return structLayout(program, name, spec)
+}
+
+// BrowserStructLayout is an inspection path. It never constructs an emission profile.
+func BrowserStructLayout(records []mir.StructType, name string) (layout.Result, error) {
+	spec, ok := target.Lookup(target.Wasm32Emscripten)
+	if !ok {
+		return layout.Result{}, fmt.Errorf("missing browser profile")
+	}
+	for _, s := range records {
+		if !s.ReprC || s.Packed || s.Alignment != 0 {
+			return layout.Result{}, fmt.Errorf("browser layout requires natural @layout(C) records")
+		}
+	}
+	return structLayout(mir.Program{StructTypes: records}, name, spec)
+}
+
+func structLayout(program mir.Program, name string, spec target.Spec) (layout.Result, error) {
 	engine, err := layout.New(spec)
 	if err != nil {
 		return layout.Result{}, err

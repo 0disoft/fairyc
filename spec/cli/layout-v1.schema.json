@@ -6,7 +6,7 @@
   "required": ["schema", "target", "name", "sizeBytes", "alignmentBytes", "fields", "padding"],
   "properties": {
     "schema": { "const": "fairyc.layout/v1" },
-    "target": { "enum": ["x86_64-linux-gnu", "aarch64-linux-gnu", "riscv64-linux-gnu", "x86_64-windows-msvc", "aarch64-apple-darwin"] },
+    "target": { "enum": ["x86_64-linux-gnu", "aarch64-linux-gnu", "riscv64-linux-gnu", "x86_64-windows-msvc", "aarch64-apple-darwin", "wasm32-unknown-emscripten"] },
     "name": { "type": "string", "minLength": 1 },
     "sizeBytes": { "$ref": "#/$defs/positive" },
     "alignmentBytes": { "$ref": "#/$defs/positive" },

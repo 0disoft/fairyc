@@ -71,7 +71,7 @@ func (c *typeChecker) checkSIMD(e *ast.Expression, result *hir.Expression, name 
 			return hir.TypeInvalid
 		}
 		if name == "simd::gather" && i == 0 {
-			origin := c.analyzer.rawInitializer(arg)
+			origin := c.rawInitializer(arg)
 			count := e.Children[3]
 			for count.Kind == syntax.KindGroup && len(count.Children) == 1 {
 				count = count.Children[0]
