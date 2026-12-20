@@ -72,9 +72,10 @@ type Result struct {
 	RegionOrigins       []RegionOriginFact
 	ResultHandling      []ResultHandlingFact
 	Effects             []EffectFact
-	FFIPaths            []FFIPath           `json:"-"`
-	OwnershipUses       []OwnershipUse      `json:"-"`
-	ResourceStates      []ResourceStateFact // Populated only by AnalyzeWithResourceStates.
+	FFIPaths            []FFIPath            `json:"-"`
+	OwnershipUses       []OwnershipUse       `json:"-"`
+	ParentCalls         map[ParentCall][]int `json:"-"`
+	ResourceStates      []ResourceStateFact  // Populated only by AnalyzeWithResourceStates.
 	Constants           []ConstantFact
 	Unsupported         []Unsupported
 }
@@ -357,6 +358,7 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 		return compareSpan(l.Declaration, r.Declaration)
 	})
 	result.OwnershipUses = analyzer.ownershipUses
+	result.ParentCalls = analyzer.parentCalls
 	result.FFIPaths = analyzer.ffiPaths
 	result.Constants = analyzer.constantFacts
 	result.Unsupported = analyzer.unsupported

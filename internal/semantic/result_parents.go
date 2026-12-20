@@ -110,3 +110,37 @@ func (a *analyzer) payloadParents(paths []resultOwner, tag string, child *symbol
 	}
 	return a.attachParents(child, owners)
 }
+
+// ParentCall keys an observed argument equivalence by checked function and
+// call extent. Only equal, known shared owners can discharge a changed slot.
+type ParentCall struct {
+	Caller, Callee hir.SymbolID
+	Start, End     int
+}
+
+func (a *analyzer) observeParentCall(e *ast.Expression, fn *symbol, args []*ast.Expression, env resourceEnvironment) {
+	if !a.observeOwnership || a.resourceCaller == nil {
+		return
+	}
+	slots := make([]int, len(args))
+	first := map[*symbol]int{}
+	repeated := false
+	for i, arg := range args {
+		slots[i] = i
+		if owner := a.sharedOwner(arg, env); owner != nil {
+			if prior, ok := first[owner]; ok {
+				slots[i] = prior
+				repeated = true
+			} else {
+				first[owner] = i
+			}
+		}
+	}
+	if !repeated {
+		return
+	}
+	if a.parentCalls == nil {
+		a.parentCalls = map[ParentCall][]int{}
+	}
+	a.parentCalls[ParentCall{a.resourceCaller.id, fn.id, e.Span.StartByte, e.Span.EndByte}] = slots
+}

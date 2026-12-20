@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/caller-evidence-v1.schema.json",
+  "title": "Checked language 23 caller assumptions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "encoding", "root", "packages", "calls", "digest"],
+  "properties": {
+    "schema": {"const": "fairyc.caller-evidence/v1"},
+    "encoding": {"const": "fairyc.public-interface/v7"},
+    "root": {"type": "string", "minLength": 1},
+    "sdk": {"type": "string"},
+    "packages": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/provider"}},
+    "calls": {"type": "array", "items": {"type": "object", "$ref": "#/$defs/call", "unevaluatedProperties": false}},
+    "digest": {"type": "string", "pattern": "^sha256-[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "provider": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "descriptor"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^fyif7-sha256-[0-9a-f]{64}$"},
+        "descriptor": {
+          "type": "object", "additionalProperties": false,
+          "required": ["StateLayouts", "Modules"],
+          "properties": {
+            "StateLayouts": {"type": ["null", "array"]},
+            "Modules": {"type": "array", "minItems": 1, "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["Boundary", "Path", "Items"],
+              "properties": {
+                "Boundary": {"type": "string", "contentMediaType": "application/json", "contentSchema": {"$ref": "ownership-review-v2.schema.json#/$defs/module"}},
+                "Path": {"type": "string", "minLength": 1},
+                "Items": {"type": ["array", "null"], "items": {"type": "object", "required": ["Kind", "Name"], "properties": {"Kind": {"type": "string"}, "Name": {"type": "string"}}}}
+              }
+            }}
+          }
+        }
+      }
+    },
+    "endpoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["package", "module", "name"],
+      "properties": {
+        "package": {"type": "string"},
+        "module": {"type": "string"},
+        "name": {"type": "string"},
+        "foreign": {"type": "boolean"}
+      }
+    },
+    "call": {
+      "type": "object",
+      "required": ["caller", "source", "offset", "callee"],
+      "properties": {
+        "caller": {"$ref": "#/$defs/endpoint"},
+        "callee": {"$ref": "#/$defs/endpoint"},
+        "source": {"type": "string"},
+        "offset": {"type": "integer", "minimum": 0},
+        "ownerSlots": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+      }
+    }
+  }
+}

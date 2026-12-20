@@ -90,6 +90,8 @@ var commands = [...]usageLine{
 	goOnly(`ownership-diff <baseline-directory> <candidate-directory>`),
 	goOnly(`ownership-diff <baseline-directory> <candidate-directory> --ffi [--module <module> --header <relative-header>] --json`),
 	goOnly(`ownership-diff --contracts <workspace> [candidate]`),
+	goOnly(`ownership-diff --callers <workspace>`),
+	goOnly(`ownership-diff --callers <baseline.json> <provider.json>`),
 	goOnly(`ownership-diff --templates <baseline-directory> <candidate-directory>`),
 	goOnly(`ffi-check <module> --header <header> --ownership-report [--strict] --json`),
 	goOnly(`ffi-check <module> --header <header> [--ownership-report [--strict]]`),

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/caller-compatibility-v1.schema.json",
+  "title": "Caller-specific ownership compatibility",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "provider", "status", "decisions"],
+  "properties": {
+    "schema": {"const": "fairyc.caller-compatibility/v1"},
+    "provider": {"type": "string"},
+    "status": {"$ref": "#/$defs/status"},
+    "reason": {"type": "string"},
+    "decisions": {"type": "array", "items": {
+      "type": "object",
+      "$ref": "caller-evidence-v1.schema.json#/$defs/call",
+      "unevaluatedProperties": false,
+      "required": ["status", "path", "reason"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "path": {"type": "string"},
+        "reason": {"type": "string"},
+        "before": {"type": "string"},
+        "after": {"type": "string"}
+      }
+    }}
+  },
+  "$defs": {
+    "status": {"enum": ["compatible", "incompatible", "manual"]}
+  }
+}

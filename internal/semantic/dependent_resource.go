@@ -123,6 +123,7 @@ func (a *analyzer) bindParentSlots(m *moduleScope, e *ast.Expression, fn, child 
 	if a.dependentCalls == nil {
 		a.dependentCalls = map[*ast.Expression]bool{}
 	}
+	a.observeParentCall(e, fn, args, env)
 	a.dependentCalls[e] = true
 	return parents
 }

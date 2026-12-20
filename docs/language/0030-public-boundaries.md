@@ -152,3 +152,51 @@ parameter slots. Update readers of the ownership review schema to accept
 nested result paths before publishing these annotations. To revert, restore
 the previous factory and caller together, keep both parents alive until
 cleanup and rebuild dependents.
+
+## Caller-specific dependency checks in 3.3
+
+Use the Go CLI to record a checked language 23 application with its
+current dependencies. The candidate provider can prepare its own snapshot
+separately, using the same package UID, features and target.
+
+```sh
+fairyc ownership-diff --callers ./app > baseline.json
+fairyc ownership-diff --callers ./candidate-library > provider.json
+fairyc ownership-diff --callers baseline.json provider.json
+```
+
+The last command reads only the two [snapshots](../../spec/cli/caller-evidence-v1.schema.json).
+The second root selects the dependency in the first workspace. To compare
+C declarations in one application, use that application's UID for both
+roots. Capture before replacing any sources. Keep the original CLI field
+order and limit each file to 32 MiB. Snapshots contain source names,
+byte offsets, interface descriptors, private call edges and C declarations.
+Share them only with trusted reviewers. The digest detects accidental
+changes. It does not authenticate the producer.
+
+The [decision report](../../spec/cli/caller-compatibility-v1.schema.json)
+lists recorded calls into the provider from other packages and direct
+calls to its C declarations. Each location refers to the baseline.
+Private helper calls and declared release links contribute to the
+reachable C contracts. Result parent indices are zero-based. Equal
+entries in the optional `ownerSlots` array identify arguments proven to
+share one owner. For example, moving a requirement on `result.ok` from
+slot 0 to slot 1 preserves a call passing the same owner twice. Separate
+owners require a caller change or a new proof.
+
+- `compatible` requires matching input and output signatures, no additional
+  effects or path-specific live parents, and preserved cleanup obligations.
+  Formal parameter names are irrelevant.
+- `incompatible` identifies a counterexample. Changing a conditional
+  consumer to an unconditional one changes
+  `dispose.parameter[0].status-nonzero` from `unchanged` to `consume`.
+- `manual` covers missing or inconsistent evidence, no relevant calls,
+  differing targets, SDKs, layouts, signatures, unproven origins, and
+  unresolved paths. Review these before accepting a replacement.
+
+A comparison returns 0 only for compatible calls. Both other outcomes
+return 1, with a known incompatibility taking precedence. Invocation and
+input errors use the existing CLI errors. Existing diff modes are unchanged.
+This check covers recorded ownership assumptions only. Verify native ABI,
+headers, library behavior and the rebuilt application separately. To roll
+back, restore the old provider, headers and lock file together.

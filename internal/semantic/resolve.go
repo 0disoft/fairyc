@@ -121,6 +121,7 @@ type analyzer struct {
 	resourceStates        []ResourceStateFact
 	observeResourceStates bool
 	observeOwnership      bool
+	parentCalls           map[ParentCall][]int
 	ownershipUses         []OwnershipUse
 	ownerBranch           string
 	expressionTypes       map[*ast.Expression]hir.Type
