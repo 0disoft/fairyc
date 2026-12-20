@@ -188,3 +188,10 @@ and third-party notices.
 Project-owned extension files are Apache-2.0; the package includes `LICENSE`.
 Third-party dependencies retain their own license files. This README documents
 a local VSIX package and does not claim Marketplace publication.
+
+### Inspect C resource cleanup
+
+In a trusted workspace, [generate an editor report](../../docs/cli/command-contract.md#editor-navigation-evidence-in-299)
+using Fairy C 2.99 or later. Place the cursor on a mapped call, run
+**Fairy C: Show Contract Cleanup Sites** and select the saved JSON report.
+Save edited inputs and regenerate the report if the server rejects stale locations.

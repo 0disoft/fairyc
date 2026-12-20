@@ -276,6 +276,23 @@ separately. Neither establishes that a C implementation honors its
 ownership annotations. The [zlib example](../../examples/zlib_resource)
 uses the same options with `native/zlib_adapter.h` and module `stream`.
 
+### Editor navigation evidence in 2.99
+
+Use `--editor` with `--diff=v3 --module <module>` from the workspace root.
+For example, from `examples/libpng_resource` with the candidate in `next.h`:
+
+```sh
+fairyc bind next.h --review --compare-header native/png_adapter.h --contracts handles.json --diff=v3 --module image --editor > review.json
+```
+
+The exit status still describes declaration changes. A verified report
+includes `source.navigation.workspaceSHA256` for the canonical source lock,
+and three workspace-relative paths with SHA-256 digests in baseline,
+candidate and handle-plan order. Each input must be a regular file of at
+most 4 MiB within the workspace. Save a report under a separate filename.
+Without `--editor`, the existing v3 output stays unchanged.
+See [editor navigation](../editors/lsp-preview.md#contract-cleanup-navigation).
+
 ## Final executable reuse in 2.91
 
 On Windows AMD64, prepare the matching native lock before building. Repeat

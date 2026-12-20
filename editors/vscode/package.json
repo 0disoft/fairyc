@@ -26,6 +26,13 @@
     "url": "https://github.com/0disoft/fairyc"
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "fairyc.contractCleanup",
+        "title": "Fairy C: Show Contract Cleanup Sites",
+        "enablement": "isWorkspaceTrusted && editorLangId == fairyc"
+      }
+    ],
     "configuration": {
       "title": "Fairy C",
       "properties": {

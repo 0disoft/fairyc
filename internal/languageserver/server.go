@@ -88,7 +88,7 @@ func (s *server) handle(m message) error {
 				"documentRangeFormattingProvider": true,
 				"codeActionProvider":              codeActionProvider,
 				"renameProvider":                  renameProvider,
-				"experimental":                    map[string]bool{"fairycSdkSourceNavigation": s.sdkSourceNavigation},
+				"experimental":                    map[string]bool{"fairycSdkSourceNavigation": s.sdkSourceNavigation, "fairycContractCleanup": true},
 				"semanticTokensProvider": map[string]any{
 					"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers},
 					"full":   true,
@@ -110,6 +110,8 @@ func (s *server) handle(m message) error {
 	case "shutdown":
 		s.shutdown = true
 		return s.response(m.ID, nil, 0, "")
+	case "fairyc/contractCleanup":
+		return s.contractCleanup(m)
 	case "fairyc/sdkSource":
 		if !s.sdkSourceNavigation {
 			return s.response(m.ID, nil, -32601, "method not supported")

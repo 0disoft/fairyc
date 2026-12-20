@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/bindingreport"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/hir"
@@ -14,11 +15,12 @@ import (
 )
 
 type bindingSource struct {
-	Package   string          `json:"package,omitempty"`
-	Module    string          `json:"module"`
-	Verified  bool            `json:"sourceVerified"`
-	Reason    string          `json:"reason,omitempty"`
-	Resources []resourceSites `json:"resources"`
+	Navigation *bindingreport.Navigation `json:"navigation,omitempty"`
+	Package    string                    `json:"package,omitempty"`
+	Module     string                    `json:"module"`
+	Verified   bool                      `json:"sourceVerified"`
+	Reason     string                    `json:"reason,omitempty"`
+	Resources  []resourceSites           `json:"resources"`
 }
 type resourceSites struct {
 	Resource string        `json:"resource"`
@@ -34,7 +36,7 @@ type bindingCall struct {
 	At     reviewLocation `json:"at"`
 }
 
-func reviewBindingSource(ctx context.Context, root, module string, decisions []cdriver.ContractDecision) *bindingSource {
+func reviewBindingSource(ctx context.Context, root, module string, decisions []cdriver.ContractDecision, inputs []bindingreport.Input) *bindingSource {
 	result := &bindingSource{Module: module, Resources: []resourceSites{}}
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
@@ -60,6 +62,14 @@ func reviewBindingSource(ctx context.Context, root, module string, decisions []c
 	for _, m := range checked.Semantic.HIR.Modules {
 		if m.Package != id || m.Path != module {
 			continue
+		}
+		if len(inputs) > 0 {
+			digest, e := bindingreport.WorkspaceDigest(w)
+			if e != nil {
+				result.Reason = e.Error()
+				return result
+			}
+			result.Navigation = &bindingreport.Navigation{Workspace: digest, Inputs: inputs}
 		}
 		result.Verified = true
 		for _, d := range decisions {

@@ -14,6 +14,7 @@ import (
 )
 
 type bindingReview struct {
+	editor                              bool
 	baseline, contract, target, compare string
 	diff, module                        string
 }
@@ -25,9 +26,14 @@ func parseBindingReview(args []string, root string) (bindingReview, error) {
 		{Name: "--contracts", Kind: flagScalar},
 		{Name: "--target", Kind: flagScalar},
 		{Name: "--compare-target", Kind: flagScalar},
+		{Name: "--editor"},
 		{Name: "--module", Kind: flagScalar},
 		{Name: "--diff", Kind: flagScalar, InlineValue: true},
 	}}, func(name, value string) error {
+		if name == "--editor" {
+			r.editor = true
+			return nil
+		}
 		if value == "" {
 			return fmt.Errorf("empty value for %s", name)
 		}
@@ -67,6 +73,9 @@ func parseBindingReview(args []string, root string) (bindingReview, error) {
 	}
 	if r.diff == "v3" && r.contract == "" {
 		return r, fmt.Errorf("--diff=v3 requires --contracts")
+	}
+	if r.editor && r.module == "" {
+		return r, fmt.Errorf("--editor requires --module")
 	}
 	if r.module != "" && r.diff != "v3" {
 		return r, fmt.Errorf("--module requires --diff=v3")

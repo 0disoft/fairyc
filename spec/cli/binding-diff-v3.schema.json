@@ -100,6 +100,25 @@
         "resources"
       ],
       "properties": {
+        "navigation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["workspaceSHA256", "inputs"],
+          "properties": {
+            "workspaceSHA256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "inputs": {
+              "type": "array", "minItems": 3, "maxItems": 3,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["path", "sha256"],
+                "properties": {
+                  "path": {"type": "string", "minLength": 1},
+                  "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                }
+              }
+            }
+          }
+        },
         "package": {
           "type": "string",
           "minLength": 1

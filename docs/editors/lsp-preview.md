@@ -212,3 +212,23 @@ The grammar is for editor recovery, not a substitute for semantic checking.
 
 This is a local preview, not a Marketplace/Zed-registry release. Windows native
 server and Tree-sitter tests do not imply a Zed/WASM or macOS/Linux GUI smoke test.
+
+## Contract cleanup navigation
+
+Generate a [v3 editor report](../cli/command-contract.md#editor-navigation-evidence-in-299)
+after saving the workspace. In a trusted VS Code workspace, put the cursor
+on a mapped factory, acquisition or release call and run **Fairy C: Show
+Contract Cleanup Sites**. Select the JSON file. The references panel shows
+the matching resource's drop exits in that caller and its direct release
+calls in the root package. A move can leave an exit with no drop.
+
+Servers advertise `experimental.fairycContractCleanup`. Send
+`fairyc/contractCleanup` with a versioned `textDocument`, UTF-16 `position`
+and the parsed `report` object. The result is a deduplicated `Location[]`.
+An unmapped cursor yields an empty array. Stale versions, changed workspace
+sources, unsaved source changes and mismatched input fingerprints return
+`-32801`. Save and regenerate the report. The command accepts reports up to
+8 MiB. The server does not retain reports or invoke Clang on edits.
+
+The checks cover the two named headers and contract file. Regenerate after
+changes to transitive includes, the sysroot or compiler configuration.

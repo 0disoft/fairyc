@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/0disoft/fairyc/internal/bindingreport"
 	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
@@ -99,6 +100,17 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration, detail *bindingDe
 }
 
 func runBindingDiff(ctx context.Context, request bindingReview, root, candidate string, out, stderr io.Writer) int {
+	var inputs []bindingreport.Input
+	snapshot := func() ([]bindingreport.Input, error) {
+		return bindingreport.Snapshot(root, request.baseline, candidate, request.contract)
+	}
+	if request.editor {
+		var e error
+		inputs, e = snapshot()
+		if e != nil {
+			return buildFailure(stderr, e)
+		}
+	}
 	before, err := cdriver.HeaderDeclarations(ctx, request.baseline, request.target)
 	if err != nil {
 		return buildFailure(stderr, fmt.Errorf("baseline: %w", err))
@@ -129,7 +141,7 @@ func runBindingDiff(ctx context.Context, request bindingReview, root, candidate 
 			return buildFailure(stderr, err)
 		}
 		if request.module != "" {
-			detail.Source = reviewBindingSource(ctx, root, request.module, detail.Decisions)
+			detail.Source = reviewBindingSource(ctx, root, request.module, detail.Decisions, inputs)
 			if ctx.Err() != nil {
 				return buildFailure(stderr, ctx.Err())
 			}
@@ -138,6 +150,15 @@ func runBindingDiff(ctx context.Context, request bindingReview, root, candidate 
 		contracts, err = cdriver.AffectedHandles(ctx, request.baseline, request.contract, request.target, affected)
 		if err != nil {
 			return buildFailure(stderr, err)
+		}
+	}
+	if request.editor {
+		current, e := snapshot()
+		if e != nil {
+			return buildFailure(stderr, e)
+		}
+		if !slices.Equal(current, inputs) {
+			return buildFailure(stderr, fmt.Errorf("review inputs changed during analysis"))
 		}
 	}
 	report := struct {

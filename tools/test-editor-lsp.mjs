@@ -5,10 +5,10 @@ import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const require=createRequire(new URL('../editors/vscode/package.json',import.meta.url));
-const rpc=require('vscode-jsonrpc/node');
+const rpc=createRequire(require.resolve('vscode-languageclient/node'))('vscode-jsonrpc/node');
 const root=path.resolve('.cache/editor-inputs/native-lsp');
 fs.mkdirSync(path.join(root,'src'),{recursive:true});
-fs.writeFileSync(path.join(root,'fairy.toml'),'schema = "fairyc.manifest/v1"\n[package]\nuid = "editor.native-test"\nname = "editor-native-test"\nversion = "1.0.0"\nlanguage = "fairyc-language/20"\nsource = "src"\n');
+fs.writeFileSync(path.join(root,'fairy.toml'),'schema = "fairyc.manifest/v1"\n[package]\nuid = "editor.native-test"\nname = "editor-native-test"\nversion = "1.0.0"\nlanguage = "fairyc-language/21"\nsource = "src"\n');
 const filename=path.join(root,'src','main.fy'),uri=pathToFileURL(filename).href;
 const text='module main;\nfn i32 helper() { return 7; }\nfn i32 main() { return helper(); }\n';
 fs.writeFileSync(filename,'module main; fn i32 main() { return 0; }');
@@ -30,6 +30,7 @@ try{
   initializationOptions:{fairycSdkSourceNavigation:true},
  });
  assert.equal(init.capabilities.experimental.fairycSdkSourceNavigation,true);
+ assert.equal(init.capabilities.experimental.fairycContractCleanup,true);
  assert.equal(init.capabilities.positionEncoding,'utf-16');
  assert.equal(init.capabilities.textDocumentSync.change,2);
  assert(init.capabilities.completionProvider.triggerCharacters.includes('.'));
