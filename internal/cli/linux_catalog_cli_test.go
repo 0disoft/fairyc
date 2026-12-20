@@ -54,11 +54,11 @@ func verifyLinuxAtlasSymbols(t *testing.T, image string) {
 func checkLinuxAtlasSymbols(t *testing.T, artifact cdriver.NativeArtifact) {
 	t.Helper()
 	t.Run("atlas-symbols", func(t *testing.T) {
-		t.Parallel()
 		image := filepath.Join(t.TempDir(), "fairyc")
 		if err := os.WriteFile(image, artifact.Artifact.Bytes, 0700); err != nil {
 			t.Fatal(err)
 		}
+		t.Parallel()
 		verifyLinuxAtlasSymbols(t, image)
 	})
 }
