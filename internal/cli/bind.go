@@ -15,7 +15,7 @@ import (
 
 type bindingReview struct {
 	baseline, contract, target, compare string
-	detailed                            bool
+	diff, module                        string
 }
 
 func parseBindingReview(args []string, root string) (bindingReview, error) {
@@ -25,6 +25,7 @@ func parseBindingReview(args []string, root string) (bindingReview, error) {
 		{Name: "--contracts", Kind: flagScalar},
 		{Name: "--target", Kind: flagScalar},
 		{Name: "--compare-target", Kind: flagScalar},
+		{Name: "--module", Kind: flagScalar},
 		{Name: "--diff", Kind: flagScalar, InlineValue: true},
 	}}, func(name, value string) error {
 		if value == "" {
@@ -45,11 +46,13 @@ func parseBindingReview(args []string, root string) (bindingReview, error) {
 			r.target = value
 		case "--compare-target":
 			r.compare = value
+		case "--module":
+			r.module = value
 		case "--diff":
-			if value != "v2" {
-				return fmt.Errorf("expected --diff=v2")
+			if value != "v2" && value != "v3" {
+				return fmt.Errorf("expected --diff=v2 or --diff=v3")
 			}
-			r.detailed = true
+			r.diff = value
 		}
 		return nil
 	})
@@ -59,8 +62,14 @@ func parseBindingReview(args []string, root string) (bindingReview, error) {
 	if r.compare != "" && (r.target == "" || r.baseline != "") {
 		return r, fmt.Errorf("--compare-target requires --target and excludes --compare-header")
 	}
-	if r.baseline == "" && (r.contract != "" || r.detailed) {
+	if r.baseline == "" && (r.contract != "" || r.diff != "") {
 		return r, fmt.Errorf("review contracts and --diff require --compare-header")
+	}
+	if r.diff == "v3" && r.contract == "" {
+		return r, fmt.Errorf("--diff=v3 requires --contracts")
+	}
+	if r.module != "" && r.diff != "v3" {
+		return r, fmt.Errorf("--module requires --diff=v3")
 	}
 	return r, nil
 }
@@ -106,7 +115,7 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		return ExitSuccess
 	}
 	if reviewRequest.baseline != "" {
-		return runBindingDiff(ctx, reviewRequest, header, out, stderr)
+		return runBindingDiff(ctx, reviewRequest, root, header, out, stderr)
 	}
 	if reviewOnly {
 		report, e := cdriver.HeaderReviewTarget(ctx, header, reviewRequest.target)

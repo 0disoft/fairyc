@@ -10,9 +10,11 @@ import (
 )
 
 type bindingDetail struct {
-	Target     string           `json:"target"`
-	Paths      []bindingPath    `json:"impactPaths"`
-	Unresolved []bindingUnknown `json:"unresolved"`
+	Decisions  []cdriver.ContractDecision `json:"contractDecisions,omitempty"`
+	Source     *bindingSource             `json:"source,omitempty"`
+	Target     string                     `json:"target"`
+	Paths      []bindingPath              `json:"impactPaths"`
+	Unresolved []bindingUnknown           `json:"unresolved"`
 }
 
 type bindingPath struct {

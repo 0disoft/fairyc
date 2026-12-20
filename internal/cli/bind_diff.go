@@ -98,7 +98,7 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration, detail *bindingDe
 	return changes, affected
 }
 
-func runBindingDiff(ctx context.Context, request bindingReview, candidate string, out, stderr io.Writer) int {
+func runBindingDiff(ctx context.Context, request bindingReview, root, candidate string, out, stderr io.Writer) int {
 	before, err := cdriver.HeaderDeclarations(ctx, request.baseline, request.target)
 	if err != nil {
 		return buildFailure(stderr, fmt.Errorf("baseline: %w", err))
@@ -109,8 +109,8 @@ func runBindingDiff(ctx context.Context, request bindingReview, candidate string
 	}
 	schema := "fairyc.binding-diff/v1"
 	var detail *bindingDetail
-	if request.detailed {
-		schema = "fairyc.binding-diff/v2"
+	if request.diff != "" {
+		schema = "fairyc.binding-diff/" + request.diff
 		target := request.target
 		if target == "" {
 			host, err := cdriver.HostNativeTarget()
@@ -123,7 +123,18 @@ func runBindingDiff(ctx context.Context, request bindingReview, candidate string
 	}
 	changes, affected := compareHeaders(before, after, detail)
 	contracts := []cdriver.HandleImpact{}
-	if request.contract != "" {
+	if request.diff == "v3" {
+		contracts, detail.Decisions, err = cdriver.ReviewHandleUpgrade(ctx, request.baseline, candidate, request.contract, request.target, affected)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		if request.module != "" {
+			detail.Source = reviewBindingSource(ctx, root, request.module, detail.Decisions)
+			if ctx.Err() != nil {
+				return buildFailure(stderr, ctx.Err())
+			}
+		}
+	} else if request.contract != "" {
 		contracts, err = cdriver.AffectedHandles(ctx, request.baseline, request.contract, request.target, affected)
 		if err != nil {
 			return buildFailure(stderr, err)

@@ -183,6 +183,10 @@ func renderHandlePlan(ctx context.Context, header, target string, plan handlePla
 	if err != nil {
 		return "", err
 	}
+	return renderHandleUnit(ctx, header, target, plan, unit)
+}
+
+func renderHandleUnit(ctx context.Context, header, target string, plan handlePlan, unit cDecl) (string, error) {
 	abi, err := headerABI(target, unit)
 	if err != nil {
 		return "", err
@@ -477,6 +481,10 @@ func AffectedHandles(ctx context.Context, baseline, path, target string, functio
 	if _, err := renderHandlePlan(ctx, baseline, target, plan); err != nil {
 		return nil, fmt.Errorf("baseline contract: %w", err)
 	}
+	return affectedHandles(plan, functions), nil
+}
+
+func affectedHandles(plan handlePlan, functions map[string]bool) []HandleImpact {
 	result := []HandleImpact{}
 	affected := map[string]bool{}
 	for _, r := range plan.Resources {
@@ -485,5 +493,5 @@ func AffectedHandles(ctx context.Context, baseline, path, target string, functio
 			result = append(result, HandleImpact{r.Type, r.Factory, r.Acquire, r.Output, r.Release, r.Consume, r.Parent})
 		}
 	}
-	return result, nil
+	return result
 }

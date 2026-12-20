@@ -1,0 +1,17 @@
+{
+  "schema": "fairyc.handles/v2",
+  "resources": [
+    {
+      "type": "Writer",
+      "factory": "open",
+      "acquire": "image_open",
+      "release": "image_close",
+      "parameters": [
+        "i32"
+      ],
+      "output": "out_owned_success",
+      "consume": "consume",
+      "effects": []
+    }
+  ]
+}

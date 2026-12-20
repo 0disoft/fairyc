@@ -1,0 +1,17 @@
+{
+  "schema": "fairyc.handles/v2",
+  "resources": [
+    {
+      "type": "Stream",
+      "factory": "open",
+      "acquire": "stream_open",
+      "release": "stream_end",
+      "parameters": [
+        "i32"
+      ],
+      "output": "out_owned_success",
+      "consume": "consume",
+      "effects": []
+    }
+  ]
+}

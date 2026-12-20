@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fairy C header and resource contract upgrade review v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "changes",
+    "affectedFunctions",
+    "affectedContracts",
+    "target",
+    "impactPaths",
+    "unresolved",
+    "contractDecisions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.binding-diff/v3"
+    },
+    "changes": {
+      "$ref": "binding-diff-v2.schema.json#/properties/changes"
+    },
+    "affectedFunctions": {
+      "$ref": "binding-diff-v2.schema.json#/properties/affectedFunctions"
+    },
+    "affectedContracts": {
+      "$ref": "binding-diff-v2.schema.json#/properties/affectedContracts"
+    },
+    "target": {
+      "$ref": "binding-diff-v2.schema.json#/properties/target"
+    },
+    "impactPaths": {
+      "$ref": "binding-diff-v2.schema.json#/properties/impactPaths"
+    },
+    "unresolved": {
+      "$ref": "binding-diff-v2.schema.json#/properties/unresolved"
+    },
+    "contractDecisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resource",
+          "factory",
+          "acquire",
+          "output",
+          "release",
+          "consume",
+          "status",
+          "reasons"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "factory": {
+            "type": "string"
+          },
+          "acquire": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "release": {
+            "type": "string"
+          },
+          "consume": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "compatible",
+              "change_required",
+              "unknown"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "sourceVerified",
+        "resources"
+      ],
+      "properties": {
+        "package": {
+          "type": "string",
+          "minLength": 1
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceVerified": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resource",
+              "status",
+              "calls",
+              "cleanupExits"
+            ],
+            "properties": {
+              "resource": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "mapped",
+                  "unknown"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "calls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "caller",
+                    "at"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "factory",
+                        "acquire",
+                        "release"
+                      ]
+                    },
+                    "caller": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "at": {
+                      "$ref": "ownership-review-v1.schema.json#/$defs/location"
+                    }
+                  }
+                }
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "$ref": "ownership-review-v1.schema.json#/$defs/path"
+                }
+              },
+              "cleanupExits": {
+                "type": "array",
+                "items": {
+                  "$ref": "ownership-review-v1.schema.json#/$defs/exit"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

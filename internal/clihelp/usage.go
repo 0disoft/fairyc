@@ -33,6 +33,7 @@ var commands = [...]usageLine{
 	goOnly(`bind <header.h> --suggest-contracts`),
 	goOnly(`bind <header.h> --review --target <triple> [--compare-target <triple>]`),
 	goOnly(`bind <header.h> --review --compare-header <baseline.h> [--target <triple>] [--contracts <file.json>] [--diff=v2]`),
+	goOnly(`bind <header.h> --review --compare-header <baseline.h> --contracts <file.json> --diff=v3 [--target <triple>] [--module <module>]`),
 	goOnly(`bind <header.h> [--contracts <file.json>] [--output <file.fy>]`),
 	goOnly(`layout <struct> [--analyze | --soa <length>] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),

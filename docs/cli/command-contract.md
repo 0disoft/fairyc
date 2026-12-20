@@ -227,7 +227,7 @@ header or failed probe ends the review with a build failure. The tool
 does not retry with host settings. Use `--compare-target` only for comparing
 one header across two targets.
 
-Omitting `--diff=v2` retains v1. The optional
+Omitting `--diff` retains v1. The optional
 [binding-diff/v2](../../spec/cli/binding-diff-v2.schema.json) report adds
 the effective `target`, `impactPaths` and `unresolved`. Exit codes stay the same.
 V2 tracks typedefs separately from C tags and computes dependencies within
@@ -239,6 +239,42 @@ References use Clang type spellings. Names outside the reviewed declarations,
 including types from included files, can appear in `unresolved` even when
 the headers match. Inspect these separately before relying on the impact
 list. This comparison cannot prove binary compatibility or resource ownership.
+
+### Resource contract upgrades in 2.98
+
+From the root of [libpng_resource](../../examples/libpng_resource), put a
+candidate adapter header at `next.h` and run
+
+```sh
+fairyc bind next.h --review --compare-header native/png_adapter.h --contracts handles.json --diff=v3 --module image
+```
+
+[Binding diff v3](../../spec/cli/binding-diff-v3.schema.json) requires an
+approved handle plan. Review proposals separately before using them.
+The baseline must pass its contract checks. Both headers use the same
+optional `--target`. For every resource, `contractDecisions` explains whether
+the candidate declarations are `compatible` (matching normalized signatures
+and successful C assertions), `change_required` (removed or changed acquire
+or release declaration) or `unknown` (unsupported declaration, unresolved
+parent or failed candidate assertions). A failed joint probe leaves its
+whole group unknown. Header analysis errors remain build failures.
+
+Optional `--module` selects a root-package module in the current workspace.
+The source check uses the current Fairy C workspace independently of the
+C target. A verified mapping requires the declared resource type, factory
+return type, foreign ownership annotations and direct acquire and drop calls.
+The report lists direct calls by resolved symbol in the root package,
+ownership paths and ordered cleanup exits of functions owning that type.
+Exits include all drops in the function's cleanup sequence. Indirect calls
+are outside the mapping. Missing links yield `unknown`. If the workspace
+or module cannot be verified, `sourceVerified` is false and no locations
+are asserted. Without the option there is no source assessment.
+
+The comparison never applies edits. Exit 0 or 1 continues to indicate
+unchanged or changed declarations. Read the decisions and source evidence
+separately. Neither establishes that a C implementation honors its
+ownership annotations. The [zlib example](../../examples/zlib_resource)
+uses the same options with `native/zlib_adapter.h` and module `stream`.
 
 ## Final executable reuse in 2.91
 
