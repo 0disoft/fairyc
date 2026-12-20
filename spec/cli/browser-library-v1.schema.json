@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-library:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "emcc", "arguments", "exports", "imports", "memoryBytes", "stackBytes", "sha256"],
+  "properties": {
+    "schema": {"const": "fairyc.browser-library/v1"},
+    "target": {"const": "wasm32-unknown-emscripten"},
+    "emcc": {"const": "3.1.69"},
+    "arguments": {
+      "type": "array", "minItems": 13, "items": false,
+      "prefixItems": [
+        {"const": "-std=c11"}, {"enum": ["-O1", "-O2"]}, {"const": "--no-entry"},
+        {"const": "-sSTANDALONE_WASM=1"}, {"const": "-sWASM_BIGINT=1"},
+        {"const": "-sERROR_ON_UNDEFINED_SYMBOLS=1"}, {"const": "-sALLOW_MEMORY_GROWTH=0"},
+        {"const": "-sINITIAL_MEMORY=16777216"}, {"const": "-sSTACK_SIZE=1048576"},
+        {"type": "string", "pattern": "^-sEXPORTED_FUNCTIONS=_fairy_[a-zA-Z0-9_]+(,_fairy_[a-zA-Z0-9_]+)*$"},
+        {"const": "exports.c"}, {"const": "-o"}, {"const": "fairyc.wasm"}
+      ]
+    },
+    "exports": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^fairy_[a-zA-Z0-9_]+$"}
+    },
+    "imports": {"const": []},
+    "memoryBytes": {"const": 16777216},
+    "stackBytes": {"const": 1048576},
+    "sha256": {
+      "type": "object",
+      "required": ["exports.c", "fairyc_exports.h", "fairyc.mjs", "fairyc.wasm"],
+      "maxProperties": 4,
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    }
+  }
+}

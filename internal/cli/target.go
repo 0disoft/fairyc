@@ -71,6 +71,9 @@ func runTargetSpec(arguments []string, stdout, stderr io.Writer) int {
 // Stop before workspace loading and tool discovery. Program arguments after
 // the separator belong to the executable, even if they look like flags.
 func targetRestriction(args []string) string {
+	if len(args) >= 3 && args[0] == "experimental" && args[1] == "build-lib" {
+		return ""
+	}
 	if browserSourceCheck(args) {
 		return ""
 	}

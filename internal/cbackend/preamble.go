@@ -27,6 +27,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		fmt.Fprintf(output, "#if !(%s)\n#error \"fairyc workspace emission requires target %s\"\n#endif\n", platform, e.analysis.targetSpec.ID)
 	} else {
 		fmt.Fprintf(output, "/* fairyc constrained C transport: %s, %s */\n", e.analysis.targetSpec.ID, transportProfile)
+		if e.analysis.targetSpec.ID == target.Wasm32Emscripten {
+			output.WriteString("#if !defined(__EMSCRIPTEN__) || !defined(__wasm32__) || __SIZEOF_POINTER__ != 4\n#error wasm32 Emscripten required\n#endif\n")
+		}
 		if e.analysis.targetSpec.ID == target.AArch64AppleDarwin {
 			output.WriteString("#if !defined(__APPLE__) || !defined(__MACH__) || !defined(__arm64__) || !defined(__LP64__) || __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 140000\n#error \"fairyc workspace emission requires target aarch64-apple-darwin\"\n#endif\n")
 		}
@@ -241,6 +244,13 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		}
 		fmt.Fprintf(output, "%svoid fy_runtime_trap(uint32_t category);\n\n", trapPrefix)
 		fmt.Fprintf(output, "%svoid fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t source_length, uint64_t start_byte, uint64_t end_byte);\n\n", trapPrefix)
+		if e.analysis.targetSpec.ID == target.Wasm32Emscripten {
+			output.WriteString(`_Noreturn void fy_runtime_trap(uint32_t category) { (void)category; __builtin_trap(); }
+_Noreturn void fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t length, uint64_t start, uint64_t end) {
+    (void)source; (void)length; (void)start; (void)end; fy_runtime_trap(category);
+}
+`)
+		}
 		output.WriteString("struct fy_runtime_location_v0 { const char *source; uint32_t length; uint64_t start, end; };\n\n")
 	}
 	if e.analysis.needsBitcast {

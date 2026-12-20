@@ -121,7 +121,7 @@
         "functionPointer": { "type": "object", "properties": { "sizeBytes": { "const": 4 }, "alignmentBytes": { "const": 4 } } },
         "reprCFeatures": { "type": "array", "maxItems": 0 },
         "evidence": { "type": "object",
-          "properties": { "emissionSubset": { "const": "description-only" }, "emittable": { "const": false } }
+          "properties": { "emissionSubset": { "const": "wasm32-scalar-library-c11" }, "emittable": { "const": true } }
         }
       }
     }
@@ -226,7 +226,7 @@
       "additionalProperties": false,
       "required": ["emissionSubset", "emittable", "conformant", "supported", "missing"],
       "properties": {
-        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi", "rv64gc-lp64d-c11", "description-only"] },
+        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi", "rv64gc-lp64d-c11", "wasm32-scalar-library-c11"] },
         "emittable": { "type": "boolean" },
         "conformant": { "const": false },
         "supported": { "const": false },

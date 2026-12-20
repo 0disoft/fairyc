@@ -54,8 +54,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		switch flag {
 		case "--target":
 			previewTarget = target.ID(value)
-			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin {
-				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin")
+			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin && previewTarget != target.Wasm32Emscripten {
+				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin or wasm32-unknown-emscripten")
 			}
 		case "--cc":
 			previewCompiler = value
@@ -104,6 +104,12 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		return invocationError(stderr, err.Error())
 	}
 	if preview {
+		if previewTarget == target.Wasm32Emscripten {
+			if previewCompiler != "emcc" || abi != (cbackend.CABILibraryOptions{}) || cmake {
+				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
+			}
+			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, stdout, stderr)
+		}
 		native, _ := cdriver.LookupNativeTarget(previewTarget)
 		if previewCompiler != native.Compilers[0] {
 			if previewTarget == target.AArch64LinuxGNU {
@@ -277,4 +283,42 @@ func zipCABILibrary(library cbackend.CABILibrary, archiveName string, archive []
 		return nil, err
 	}
 	return buffer.Bytes(), nil
+}
+
+func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, stdout, stderr io.Writer) int {
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.Wasm32Emscripten}
+	w, lock, _, code := loadForLowering(root, options.locked, policy, stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	program, code := checkWorkspaceMIR(w, policy, "wasm32 scalar library", stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	rootID, err := w.RootPackageID()
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	for i := range exports {
+		exports[i].Function = hir.QualifiedModulePath(rootID, exports[i].Function)
+	}
+	library, err := cbackend.EmitCABILibrary(program, exports, cbackend.Profile{Target: target.Wasm32Emscripten, Dialect: cbackend.DialectC11})
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	result, err := cdriver.BuildBrowserLibrary(ctx, library, options.release)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	bundle, err := zipCABILibrary(library, "fairyc.wasm", result.Wasm, cABILibraryMember{"exports.c", []byte(library.Source)}, cABILibraryMember{"fairyc.mjs", result.Loader}, cABILibraryMember{"build.json", result.Record})
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	if err = publishBuildArtifactWithOptions(root, output, bundle, false, buildPublicationOptions{Mode: 0644, Context: ctx}); err != nil {
+		return buildFailure(stderr, err)
+	}
+	if _, err = fmt.Fprintf(stdout, "built library: %s (%s, lock %s)\n", output, target.Wasm32Emscripten, lock); err != nil {
+		return outputError(stderr)
+	}
+	return ExitSuccess
 }

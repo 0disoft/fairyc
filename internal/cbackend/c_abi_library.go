@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/cabi"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -132,6 +133,14 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 		seen[item.Function] = true
 		names = append(names, item.Function)
+	}
+	if profile.Target == target.Wasm32Emscripten {
+		if options != (CABILibraryOptions{}) {
+			return CABILibrary{}, fmt.Errorf("wasm32 requires scalar library options")
+		}
+		if err := backend.Check(program, backend.C, profile.Target, names...); err != nil {
+			return CABILibrary{}, err
+		}
 	}
 	analysis, err := prepareEmission(context.Background(), program, profile, emissionRequest{
 		entry: names[0], additionalRoots: names[1:], library: true,
@@ -442,6 +451,9 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
 		for _, typ := range plan.localTypes[index] {
+			if plan.targetSpec.ID == target.Wasm32Emscripten && (typ == hir.TypeUSize || typ == hir.TypeBool) {
+				continue
+			}
 			if _, ok := cABIFixedInteger(canonicalCValueType(typ)); ok {
 				continue
 			}
@@ -467,11 +479,19 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			}
 			switch block.Terminator.Kind {
 			case mir.TerminatorReturn, mir.TerminatorGoto, mir.TerminatorSwitch, mir.TerminatorCall:
+			case mir.TerminatorTrap:
+				if plan.targetSpec.ID != target.Wasm32Emscripten {
+					return fmt.Errorf("%s does not admit %s in %q", label, block.Terminator.Kind, fn.Name)
+				}
 			default:
 				return fmt.Errorf("%s does not admit %s in %q", label, block.Terminator.Kind, fn.Name)
 			}
 			for _, op := range block.Operations {
 				switch op.Kind {
+				case mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationUse:
+					if plan.targetSpec.ID == target.Wasm32Emscripten {
+						continue
+					}
 				case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary,
 					mir.OperationBinary, mir.OperationScalarCast:
 					continue

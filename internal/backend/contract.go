@@ -49,7 +49,13 @@ type Incompatible struct {
 func (e *Incompatible) Error() string { return e.Message }
 
 // Check reports each incompatible feature once per function, in stable order.
-func Check(p mir.Program, k Kind, id target.ID) error {
+func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
+	if len(libraryRoots) > 0 {
+		if id != target.Wasm32Emscripten || k != C {
+			return fmt.Errorf("unsupported library preflight for %s", id)
+		}
+		return checkBrowserLibrary(p, libraryRoots)
+	}
 	if !Supports(k, id) {
 		return fmt.Errorf("unsupported backend %q for %s", k, id)
 	}

@@ -17,7 +17,7 @@ func TestBrowserSourceAdmission(t *testing.T) {
 			t.Fatal(name)
 		}
 	}
-	if spec.Evidence.Emittable || spec.Evidence.Conformant || spec.Evidence.Supported || spec.SupportsVolatileScalar("u32") {
+	if !spec.Evidence.Emittable || spec.Evidence.Conformant || spec.Evidence.Supported || spec.SupportsVolatileScalar("u32") {
 		t.Fatal("unexpected emission")
 	}
 	if got, ok := LookupForCheck(id); !ok || got.ID != id {
@@ -40,7 +40,7 @@ func TestBrowserSourceAdmission(t *testing.T) {
 		func(s *Spec) { s.Pointer.AlignmentBytes = 8 },
 		func(s *Spec) { s.LanguageScalars[0].Layout.SizeBytes = 4 },
 		func(s *Spec) { s.CScalars[0].Layout.AlignmentBytes = 4 },
-		func(s *Spec) { s.Evidence.Emittable = true },
+		func(s *Spec) { s.Evidence.Emittable = false },
 		func(s *Spec) { s.Evidence.Missing[0] = "bogus" },
 		func(s *Spec) { s.Stack.CallAlignmentBytes = 8 },
 	} {
@@ -77,7 +77,7 @@ func TestOperationAdmissionByHost(t *testing.T) {
 		{AArch64LinuxGNU, true, true, true, false},
 		{RISCV64LinuxGNU, true, true, false, false},
 		{RISCV64NoneELF, true, false, false, false},
-		{Wasm32Emscripten, true, false, false, false},
+		{Wasm32Emscripten, true, false, true, false},
 		{"wasm32-wasi", false, false, false, false},
 	} {
 		a := Operations(tc.id, h)

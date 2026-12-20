@@ -40,7 +40,7 @@ func TestV35BrowserDiscovery(t *testing.T) {
 		t.Fatal(code, out, msg)
 	}
 	row := r.Targets[0]
-	if row.ID != id || row.C || row.Native || row.Interpreter || row.ParallelC || row.Admission.Tool != "emcc" || row.Admission != target.Operations(s.ID, target.Host{}) || len(row.Features) != 3 {
+	if row.ID != id || row.C || row.Native || row.Interpreter || row.ParallelC || !row.Admission.LinkLibrary || row.Admission.Tool != "emcc" || row.Admission != target.Operations(s.ID, target.Host{}) || len(row.Features) != 3 {
 		t.Fatal(row)
 	}
 	for _, features := range row.Features {
@@ -63,10 +63,10 @@ func TestV35BrowserDiscovery(t *testing.T) {
 func TestV35BrowserBackendsBlockedBeforeWorkspace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "absent")
 	id := string(target.Wasm32Emscripten)
-	for _, cmd := range []string{"build", "build --plan", "build --backend c", "build --backend native", "build --backend auto", "check --json", "check --backend c", "check --backend interpreter", "run", "emit --ir", "inspect", "doctor", "experimental build-lib", "experimental build-workspace", "experimental run-workspace", "experimental build-target", "experimental check-workspace-cache", "experimental run-target"} {
+	for _, cmd := range []string{"build", "build --plan", "build --backend c", "build --backend native", "build --backend auto", "check --json", "check --backend c", "check --backend interpreter", "run", "emit --ir", "inspect", "doctor", "experimental build-workspace", "experimental run-workspace", "experimental build-target", "experimental check-workspace-cache", "experimental run-target"} {
 		args := append(strings.Fields(cmd), "--target", id)
 		code, out, msg := runForTest(args, root)
-		if code != ExitInvalidInvocation || out != "" || !strings.Contains(msg, "description only") || !strings.Contains(msg, "emcc") || !strings.Contains(msg, id) {
+		if code != ExitInvalidInvocation || out != "" || !strings.Contains(msg, "standalone emission") || !strings.Contains(msg, "emcc") || !strings.Contains(msg, id) {
 			t.Fatal(cmd, code, out, msg)
 		}
 	}

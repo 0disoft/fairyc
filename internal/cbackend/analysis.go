@@ -30,7 +30,18 @@ func prepareEmission(ctx context.Context, program mir.Program, profile Profile, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	targetSpec, err := emissionTarget(profile)
+	var targetSpec target.Spec
+	var err error
+	if request.library && profile == (Profile{Target: target.Wasm32Emscripten, Dialect: DialectC11}) {
+		var ok bool
+		targetSpec, ok = target.Lookup(target.Wasm32Emscripten)
+		if !ok || !target.Operations(profile.Target, target.Host{}).LinkLibrary {
+			return nil, fmt.Errorf("wasm32 library profile unavailable")
+		}
+		err = target.Validate(targetSpec)
+	} else {
+		targetSpec, err = emissionTarget(profile)
+	}
 	if err != nil {
 		return nil, err
 	}

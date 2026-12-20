@@ -22,7 +22,7 @@ func Operations(id ID, host Host) Admission {
 	case RISCV64NoneELF:
 		return Admission{Check: true}
 	case Wasm32Emscripten:
-		return Admission{RecordLayout: true, Check: true, Tool: "emcc", Reason: "description only for code generation, record layout and source checks available; C emission, library linking and browser execution are unavailable"}
+		return Admission{RecordLayout: true, Check: true, LinkLibrary: true, Tool: "emcc", Reason: "use experimental build-lib with --cc emcc for scalar libraries; standalone emission and host execution are unavailable"}
 	}
 	return Admission{}
 }

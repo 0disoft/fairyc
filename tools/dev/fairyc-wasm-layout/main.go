@@ -13,13 +13,14 @@ import (
 	"time"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/layout"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-const version = "3.1.69"
+const version = cdriver.BrowserCompilerVersion
 const fixture = "spec/fixtures/layout/wasm32"
 const declarations = `#include <stdint.h>
 #include <stddef.h>
@@ -167,8 +168,8 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("require emcc %s: %w", version, err)
 	}
-	if !strings.Contains(" "+strings.SplitN(string(v), "\n", 2)[0]+" ", " "+version+" ") {
-		return fmt.Errorf("require emcc %s, got %s", version, v)
+	if err := cdriver.CheckBrowserCompiler(string(v)); err != nil {
+		return err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "layout.c"), []byte(source(checks)), 0600); err != nil {
 		return err

@@ -19,7 +19,11 @@ optional admission fields. In v3.6, `recordLayout: true` allows
 for language 23 workspaces containing only natural `@layout(C)` records.
 In v3.7, `check --target wasm32-unknown-emscripten` verifies language 23
 source through MIR. This exact form accepts no additional flags and does
-not select a backend. Other browser build and execution commands remain blocked.
+not select a backend. In v3.8, `experimental build-lib --target wasm32-unknown-emscripten --cc emcc`
+accepts repeated `--export module::function=fairy_name`, a required
+`--output build/name.zip`, and optional `--locked` and `--release`.
+The [scalar library bundle](../abi/wasm32-emscripten.md#browser-scalar-libraries-in-38)
+uses C11 with -O1 by default or -O2 in release mode. Executable builds remain blocked.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe
