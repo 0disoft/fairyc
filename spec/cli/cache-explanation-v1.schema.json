@@ -6,6 +6,15 @@
   "additionalProperties": false,
   "required": ["schema", "image", "reason", "mir", "objects", "calls"],
   "properties": {
+    "toolchainIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "suggestion"],
+      "properties": {
+        "code": {"enum": ["gcc_unavailable", "gcc_relative_path", "gcc_environment", "gcc_driver_unsupported", "gcc_launcher_unsupported", "msvc_unavailable", "msvc_relative_path"]},
+        "suggestion": {"type": "string", "minLength": 1}
+      }
+    },
     "schema": {"const": "fairyc.cache-explanation/v1"},
     "image": {"type": "string", "minLength": 1},
     "reason": {"type": "string", "minLength": 1},

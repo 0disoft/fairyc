@@ -14,11 +14,7 @@ import (
 	"github.com/0disoft/fairyc/internal/windowsbuild"
 )
 
-func newMSVCFinal(workspace []byte, profile Profile, app *windowsbuild.Project) (*FinalBuild, string) {
-	tc, err := ResolveWindowsHostMSVC()
-	if err != nil || !filepath.IsAbs(tc.Path) {
-		return nil, "toolchain_bypass"
-	}
+func newMSVCFinal(tc WindowsHostToolchain, workspace []byte, profile Profile, app *windowsbuild.Project) (*FinalBuild, string) {
 	id, err := buildidentity.Current()
 	if err != nil {
 		return nil, "identity_unavailable"

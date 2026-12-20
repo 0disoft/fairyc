@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -54,32 +53,44 @@ func finalStore() (*packagecache.DiskStore, error) {
 
 // LookupFinalBuild returns a per-build recorder on a miss, and the
 // verified existing image on a hit. An unavailable cache is disposable.
-func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lockUpdated bool, app *windowsbuild.Project) (*FinalBuild, NativeArtifact, string) {
+func LookupFinalBuild(root, name string, workspace []byte, profile Profile, lockUpdated bool, app *windowsbuild.Project) (*FinalBuild, NativeArtifact, string, *FinalCacheIssue) {
 	var empty NativeArtifact
+	var cache *FinalBuild
+	var reason string
 	if runtime.GOOS == "windows" {
-		cache, reason := newMSVCFinal(workspace, profile, app)
-		if cache == nil {
-			return nil, empty, reason
+		tc, issue := finalMSVC()
+		if issue != nil {
+			return nil, empty, "toolchain_bypass", issue
 		}
-		return cache.lookup(root, name, profile, lockUpdated)
+		cache, reason = newMSVCFinal(tc, workspace, profile, app)
+	} else {
+		gcc, issue := finalGCC()
+		if issue != nil {
+			return nil, empty, "toolchain_bypass", issue
+		}
+		cache, reason = newGCCFinal(gcc, workspace, profile)
 	}
-	gcc, err := exec.LookPath("gcc")
-	if err != nil || !filepath.IsAbs(gcc) || !eligibleFinalGCC(gcc) {
-		return nil, empty, "toolchain_bypass"
+	if cache == nil {
+		return nil, empty, reason, nil
 	}
+	cache, image, reason := cache.lookup(root, name, profile, lockUpdated)
+	return cache, image, reason, nil
+}
+
+func newGCCFinal(gcc string, workspace []byte, profile Profile) (*FinalBuild, string) {
 	// Include the running compiler and the resolved launcher. A replacement
 	// under the same path must invalidate prior output even with identical flags.
 	initial, ok := finalSignature([]string{"/proc/self/exe", gcc})
 	if !ok {
-		return nil, empty, "identity_unavailable"
+		return nil, "identity_unavailable"
 	}
 	env := canonicalRuntimeEnvironment(os.Environ())
 	data, err := json.Marshal([]any{"linux-amd64-v2", profile.Name, workspace, initial, gcc, env, compilerArguments(profile, nil)})
 	if err != nil {
-		return nil, empty, "identity_unavailable"
+		return nil, "identity_unavailable"
 	}
 	cache := &FinalBuild{key: sha256.Sum256(data), gcc: gcc}
-	return cache.lookup(root, name, profile, lockUpdated)
+	return cache, ""
 }
 
 func (c *FinalBuild) matches(tc Toolchain) bool {

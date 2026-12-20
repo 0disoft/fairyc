@@ -17,21 +17,26 @@ var gccLauncher = regexp.MustCompile(`^#!/bin/sh
 exec "\$HOME/[a-zA-Z0-9_./-]+/x86_64-linux-gnu-gcc-[0-9]+" -B"\$HOME/[a-zA-Z0-9_./-]+/" "\$@"
 ?$`)
 
-func eligibleFinalGCC(path string) bool {
+func eligibleFinalGCC(path string) bool { return gccCacheIssue(path) == nil }
+
+func gccCacheIssue(path string) *FinalCacheIssue {
 	for _, name := range []string{"CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "OBJC_INCLUDE_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "LIBRARY_PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "DEPENDENCIES_OUTPUT", "SUNPRO_DEPENDENCIES", "GCC_SPECS"} {
 		if _, set := os.LookupEnv(name); set {
-			return false
+			return &FinalCacheIssue{"gcc_environment", "Review " + name + " in the build environment."}
 		}
 	}
 	if systemGCCSnapshot(Toolchain{Name: "gcc", Path: path}, os.Environ()) {
-		return true
+		return nil
 	}
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 1024 || !filepath.IsAbs(os.Getenv("HOME")) {
-		return false
+		return &FinalCacheIssue{"gcc_driver_unsupported", "Use the packaged system GCC or a supported relocation launcher."}
 	}
 	data, err := os.ReadFile(path)
-	return err == nil && gccLauncher.Match(data)
+	if err != nil || !gccLauncher.Match(data) {
+		return &FinalCacheIssue{"gcc_launcher_unsupported", "Check the GCC wrapper or use the packaged system GCC."}
+	}
+	return nil
 }
 
 // Kernel change time catches in-place writes even after restoring mtime.

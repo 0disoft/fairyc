@@ -46,6 +46,17 @@ func TestExplainBuildCache(t *testing.T) {
 	}
 	t.Setenv("CPATH", root)
 	bypass, _ := build()
+	if bypass.ToolchainIssue == nil || bypass.ToolchainIssue.Code != "gcc_environment" || !strings.Contains(bypass.ToolchainIssue.Suggestion, "CPATH") {
+		t.Fatal(bypass.ToolchainIssue)
+	}
+	doctor := workspaceDoctorReport(t, root, 0)
+	if doctor.ToolchainIssue == nil || *doctor.ToolchainIssue != *bypass.ToolchainIssue {
+		t.Fatal(doctor.ToolchainIssue)
+	}
+	code, text, diag := runForTest([]string{"doctor", "--workspace"}, root)
+	if code != 0 || diag != "" || !strings.Contains(text, "gcc_environment") || strings.Contains(text, root) {
+		t.Fatal(code, text, diag)
+	}
 	if bypass.Reason != "toolchain_bypass" || bypass.MIR != "all-hit" {
 		t.Fatal(bypass)
 	}

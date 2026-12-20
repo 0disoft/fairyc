@@ -14,14 +14,15 @@ import (
 )
 
 type stableBuildState struct {
-	detailed   bool
-	snapshot   buildSnapshot
-	comparison *inputComparison
-	phases     buildPhases
-	cache      *cdriver.FinalBuild
-	hit        bool
-	bypass     string
-	packages   *workspacecompiler.Report
+	toolchainIssue *cdriver.FinalCacheIssue
+	detailed       bool
+	snapshot       buildSnapshot
+	comparison     *inputComparison
+	phases         buildPhases
+	cache          *cdriver.FinalBuild
+	hit            bool
+	bypass         string
+	packages       *workspacecompiler.Report
 }
 
 func imageBypass(root string, opt workspaceTargetOptions, policy workspaceCompilePolicy) string {
@@ -87,7 +88,7 @@ func (s *stableBuildState) lookup(w workspaceloader.Workspace, lockState string,
 		writePackageIdentity(hash, p)
 	}
 	var image cdriver.NativeArtifact
-	s.cache, image, s.phases.Artifact = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name+native.ExecutableSuffix, hash.Sum(nil), opt.profile, lockState == "updated", opt.windows)
+	s.cache, image, s.phases.Artifact, s.toolchainIssue = cdriver.LookupFinalBuild(w.Root, root.Manifest.Package.Name+native.ExecutableSuffix, hash.Sum(nil), opt.profile, lockState == "updated", opt.windows)
 	if image.Bytes == nil {
 		s.bypass = s.phases.Artifact
 		return compiledNativeWorkspace{}

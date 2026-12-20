@@ -8,16 +8,17 @@ import (
 )
 
 type cacheExplanation struct {
-	Invalidation *inputImpact              `json:"invalidation,omitempty"`
-	Comparison   *inputComparison          `json:"comparison,omitempty"`
-	Schema       string                    `json:"schema"`
-	Image        string                    `json:"image"`
-	Reason       string                    `json:"reason"`
-	MIR          string                    `json:"mir"`
-	Packages     *packageDecisions         `json:"packages,omitempty"`
-	Objects      map[string]map[string]int `json:"objects"`
-	Calls        map[string]int            `json:"calls"`
-	FailedStage  string                    `json:"failed_stage,omitempty"`
+	ToolchainIssue *cdriver.FinalCacheIssue  `json:"toolchainIssue,omitempty"`
+	Invalidation   *inputImpact              `json:"invalidation,omitempty"`
+	Comparison     *inputComparison          `json:"comparison,omitempty"`
+	Schema         string                    `json:"schema"`
+	Image          string                    `json:"image"`
+	Reason         string                    `json:"reason"`
+	MIR            string                    `json:"mir"`
+	Packages       *packageDecisions         `json:"packages,omitempty"`
+	Objects        map[string]map[string]int `json:"objects"`
+	Calls          map[string]int            `json:"calls"`
+	FailedStage    string                    `json:"failed_stage,omitempty"`
 }
 
 type packageDecisions struct {
@@ -38,7 +39,7 @@ type packageDecisions struct {
 // Report observations only. A key miss does not identify which input changed.
 func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMetrics, failed string) error {
 	observed := metrics.Observations()
-	r := cacheExplanation{Schema: "fairyc.cache-explanation/v1", Image: s.phases.Artifact, Reason: s.bypass, MIR: "disabled", Objects: observed.Objects, Calls: map[string]int{}, FailedStage: failed}
+	r := cacheExplanation{ToolchainIssue: s.toolchainIssue, Schema: "fairyc.cache-explanation/v1", Image: s.phases.Artifact, Reason: s.bypass, MIR: "disabled", Objects: observed.Objects, Calls: map[string]int{}, FailedStage: failed}
 	for step, work := range observed.Steps {
 		r.Calls[step] = work.Calls
 	}

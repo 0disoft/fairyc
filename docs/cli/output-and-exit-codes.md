@@ -31,6 +31,15 @@ even if a tool is missing. No compiler, linker or emulator is executed.
 
 ## Workspace health
 
+From 2.96, workspace doctor and both build cache explanations may include
+`toolchainIssue` with a stable `code` and an English `suggestion`. Doctor checks
+the host toolchain prerequisite independently of build options. An absent issue
+does not guarantee a cache hit. The text view labels the issue `final cache`.
+GCC distinguishes unavailable or relative paths, environment overrides
+(including empty values), unsupported drivers and unsupported launchers.
+MSVC distinguishes resolution failure from a non-absolute path. The issue
+contains no environment values or resolved paths.
+
 `doctor --workspace --json` writes [fairyc.doctor-workspace/v1](../../spec/cli/doctor-workspace-v1.schema.json)
 even when inspection detects errors. Exit 7 indicates workspace, lock, offline
 source or receipt errors. Exit 6 indicates toolchain failure alone. Missing
@@ -135,6 +144,7 @@ invocations emit no report.
 - `image` records the final executable lookup. `reason` gives the observed
   cause, e.g. `verified_image`, `native_changed`, `output_changed`,
   `release_profile`, `explicit_deadline` or `toolchain_bypass`.
+  For `toolchain_bypass`, see `toolchainIssue` under [workspace health](#workspace-health).
   An unlocked Windows build reports `msvc_requires_native_lock`. An unlocked
   Linux release reports `release_profile`. A locked Linux AMD64 GCC or Windows AMD64 MSVC
   release can report `verified_image` with no native calls.

@@ -27,21 +27,22 @@ type nativeHealth struct {
 }
 
 type workspaceHealth struct {
-	Native          *nativeHealth `json:"native,omitempty"`
-	Schema          string        `json:"schema"`
-	Source          string        `json:"source"`
-	SDK             string        `json:"sdk"`
-	Packages        int           `json:"packages"`
-	Lock            string        `json:"lock"`
-	SourceSHA256    string        `json:"sourceSha256,omitempty"`
-	Compiler        string        `json:"compiler"`
-	CompilerVersion string        `json:"compilerVersion"`
-	Target          target.ID     `json:"target"`
-	NativeKeys      []string      `json:"nativeKeys"`
-	CheckCache      string        `json:"checkCache"`
-	Offline         string        `json:"offline"`
-	Review          string        `json:"review"`
-	Diagnostics     []string      `json:"diagnostics"`
+	ToolchainIssue  *cdriver.FinalCacheIssue `json:"toolchainIssue,omitempty"`
+	Native          *nativeHealth            `json:"native,omitempty"`
+	Schema          string                   `json:"schema"`
+	Source          string                   `json:"source"`
+	SDK             string                   `json:"sdk"`
+	Packages        int                      `json:"packages"`
+	Lock            string                   `json:"lock"`
+	SourceSHA256    string                   `json:"sourceSha256,omitempty"`
+	Compiler        string                   `json:"compiler"`
+	CompilerVersion string                   `json:"compilerVersion"`
+	Target          target.ID                `json:"target"`
+	NativeKeys      []string                 `json:"nativeKeys"`
+	CheckCache      string                   `json:"checkCache"`
+	Offline         string                   `json:"offline"`
+	Review          string                   `json:"review"`
+	Diagnostics     []string                 `json:"diagnostics"`
 }
 
 func runWorkspaceDoctor(ctx context.Context, root string, args []string, out, stderr io.Writer) int {
@@ -65,6 +66,9 @@ func runWorkspaceDoctor(ctx context.Context, root string, args []string, out, st
 			label = ""
 		}
 		fmt.Fprintf(&text, "target: %s\ncompiler: %s %q\nnative keys%s: %s\ncheck cache: %s\noffline sources: %s\nreview receipt: %s\n", report.Target, report.Compiler, report.CompilerVersion, label, strings.Join(report.NativeKeys, ", "), report.CheckCache, report.Offline, report.Review)
+		if issue := report.ToolchainIssue; issue != nil {
+			fmt.Fprintf(&text, "final cache: %s (%s)\n", issue.Code, issue.Suggestion)
+		}
 		if native := report.Native; native != nil {
 			fmt.Fprintf(&text, "native probe: %s\n", native.Status)
 			for _, entry := range native.Profiles {
@@ -94,6 +98,9 @@ func inspectWorkspace(ctx context.Context, root string, deep bool) (workspaceHea
 	issue := func(msg string) {
 		r.Diagnostics = append(r.Diagnostics, safeDisplayText(msg))
 		code = ExitPackageFailure
+	}
+	if id, err := cdriver.HostNativeTarget(); err == nil && cdriver.StableBuildPolicy(id, "").FinalImageCache {
+		r.ToolchainIssue = cdriver.InspectFinalCacheToolchain()
 	}
 	info, err := inspectDoctorHost()
 	if err != nil {
