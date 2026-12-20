@@ -214,6 +214,32 @@ release obligations and dependent handles. Affected names are review hints.
 Check the candidate against the contracts separately before replacing existing
 bindings. Use the workspace FFI diff to review actual Fairy C callers.
 
+### Targeted header upgrades in 2.97
+
+```sh
+fairyc bind api.h --review --compare-header previous.h --target x86_64-windows-msvc --diff=v2
+```
+
+Use one `--target` for both headers and any baseline `--contracts` checks.
+The target defaults to the host. A cross-target contract check compiles
+the C assertions with Clang for the requested triple. A missing target
+header or failed probe ends the review with a build failure. The tool
+does not retry with host settings. Use `--compare-target` only for comparing
+one header across two targets.
+
+Omitting `--diff=v2` retains v1. The optional
+[binding-diff/v2](../../spec/cli/binding-diff-v2.schema.json) report adds
+the effective `target`, `impactPaths` and `unresolved`. Exit codes stay the same.
+V2 tracks typedefs separately from C tags and computes dependencies within
+each header. It reports one shortest path per affected function on each
+side where it is reachable. Each path lists declaration keys in `nodes`
+and one `via` label per edge, such as `typedef`, `field:item`, `parameter:1`
+(one-based), `return` or `signature`. A changed function has a one-node path.
+References use Clang type spellings. Names outside the reviewed declarations,
+including types from included files, can appear in `unresolved` even when
+the headers match. Inspect these separately before relying on the impact
+list. This comparison cannot prove binary compatibility or resource ownership.
+
 ## Final executable reuse in 2.91
 
 On Windows AMD64, prepare the matching native lock before building. Repeat

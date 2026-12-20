@@ -13,38 +13,72 @@ import (
 	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
+type bindingReview struct {
+	baseline, contract, target, compare string
+	detailed                            bool
+}
+
+func parseBindingReview(args []string, root string) (bindingReview, error) {
+	var r bindingReview
+	_, err := parseCommandFlags(args, flagSchema{Command: "bind --review", Flags: []flagDefinition{
+		{Name: "--compare-header", Kind: flagScalar},
+		{Name: "--contracts", Kind: flagScalar},
+		{Name: "--target", Kind: flagScalar},
+		{Name: "--compare-target", Kind: flagScalar},
+		{Name: "--diff", Kind: flagScalar, InlineValue: true},
+	}}, func(name, value string) error {
+		if value == "" {
+			return fmt.Errorf("empty value for %s", name)
+		}
+		switch name {
+		case "--compare-header":
+			if !filepath.IsLocal(value) || filepath.Ext(value) != ".h" {
+				return fmt.Errorf("expected local baseline .h")
+			}
+			r.baseline = filepath.Join(root, value)
+		case "--contracts":
+			if !filepath.IsLocal(value) {
+				return fmt.Errorf("expected local contract")
+			}
+			r.contract = filepath.Join(root, value)
+		case "--target":
+			r.target = value
+		case "--compare-target":
+			r.compare = value
+		case "--diff":
+			if value != "v2" {
+				return fmt.Errorf("expected --diff=v2")
+			}
+			r.detailed = true
+		}
+		return nil
+	})
+	if err != nil {
+		return r, err
+	}
+	if r.compare != "" && (r.target == "" || r.baseline != "") {
+		return r, fmt.Errorf("--compare-target requires --target and excludes --compare-header")
+	}
+	if r.baseline == "" && (r.contract != "" || r.detailed) {
+		return r, fmt.Errorf("review contracts and --diff require --compare-header")
+	}
+	return r, nil
+}
+
 func runBind(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	contract := ""
-	target := ""
-	compare := ""
-	baseline := ""
-	if (len(args) == 4 || len(args) == 6) && args[1] == "--review" && args[2] == "--compare-header" {
-		if !filepath.IsLocal(args[3]) || filepath.Ext(args[3]) != ".h" {
-			return invocationError(stderr, "expected local baseline .h")
+	var reviewRequest bindingReview
+	reviewOnly := len(args) >= 2 && args[1] == "--review"
+	if reviewOnly {
+		var err error
+		reviewRequest, err = parseBindingReview(args[2:], root)
+		if err != nil {
+			return invocationError(stderr, err.Error())
 		}
-		baseline = filepath.Join(root, args[3])
-		if len(args) == 6 {
-			if args[4] != "--contracts" || !filepath.IsLocal(args[5]) {
-				return invocationError(stderr, "expected --contracts <file.json>")
-			}
-			contract = filepath.Join(root, args[5])
-		}
-		args = args[:2]
-	}
-	if len(args) == 6 && args[1] == "--review" && args[2] == "--target" && args[4] == "--compare-target" && args[5] != "" {
-		compare = args[5]
-		args = args[:4]
-	}
-	if len(args) == 4 && args[1] == "--review" && args[2] == "--target" && args[3] != "" {
-		target = args[3]
-		args = args[:2]
+		args = args[:1]
 	}
 	suggest := len(args) == 2 && args[1] == "--suggest-contracts"
 	if suggest {
-		args = args[:1]
-	}
-	reviewOnly := len(args) == 2 && args[1] == "--review"
-	if reviewOnly {
 		args = args[:1]
 	}
 	if len(args) >= 3 && args[1] == "--contracts" {
@@ -71,16 +105,16 @@ func runBind(ctx context.Context, args []string, root string, out, stderr io.Wri
 		}
 		return ExitSuccess
 	}
-	if baseline != "" {
-		return runBindingDiff(ctx, baseline, header, contract, out, stderr)
+	if reviewRequest.baseline != "" {
+		return runBindingDiff(ctx, reviewRequest, header, out, stderr)
 	}
 	if reviewOnly {
-		report, e := cdriver.HeaderReviewTarget(ctx, header, target)
+		report, e := cdriver.HeaderReviewTarget(ctx, header, reviewRequest.target)
 		if e != nil {
 			return buildFailure(stderr, e)
 		}
-		if compare != "" {
-			other, err := cdriver.HeaderReviewTarget(ctx, header, compare)
+		if reviewRequest.compare != "" {
+			other, err := cdriver.HeaderReviewTarget(ctx, header, reviewRequest.compare)
 			if err != nil {
 				return buildFailure(stderr, err)
 			}

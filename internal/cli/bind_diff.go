@@ -25,7 +25,7 @@ type bindingChange struct {
 
 // Track references from both versions, including typedef chains and removed
 // declarations. C tag and typedef names may coincide, so keep distinct rows.
-func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange, map[string]bool) {
+func compareHeaders(before, after []cdriver.HeaderDeclaration, detail *bindingDetail) ([]bindingChange, map[string]bool) {
 	users := map[string][]string{}
 	rows := map[string]cdriver.HeaderDeclaration{}
 	index := func(decls []cdriver.HeaderDeclaration) map[string]*cdriver.HeaderDeclaration {
@@ -39,6 +39,10 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange,
 				continue
 			}
 			rows[key] = d
+			result[key] = &d
+			if detail != nil {
+				continue
+			}
 			add := func(t string) {
 				for _, token := range headerIdentifier.FindAllString(t, -1) {
 					users[token] = append(users[token], key)
@@ -48,7 +52,6 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange,
 			for _, m := range d.Members {
 				add(m.Type)
 			}
-			result[key] = &d
 		}
 		return result
 	}
@@ -73,6 +76,11 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange,
 		changes = append(changes, bindingChange{Symbol: d.Name, Field: field, Before: left[key], After: right[key], Action: ffiCallerAction(field, next)})
 		queue = append(queue, key)
 	}
+	if detail != nil {
+		detail.trace("baseline", left, queue, affected)
+		detail.trace("candidate", right, queue, affected)
+		return changes, affected
+	}
 	for len(queue) > 0 {
 		key := queue[0]
 		queue = queue[1:]
@@ -90,29 +98,44 @@ func compareHeaders(before, after []cdriver.HeaderDeclaration) ([]bindingChange,
 	return changes, affected
 }
 
-func runBindingDiff(ctx context.Context, baseline, candidate, contract string, out, stderr io.Writer) int {
-	before, err := cdriver.HeaderDeclarations(ctx, baseline, "")
+func runBindingDiff(ctx context.Context, request bindingReview, candidate string, out, stderr io.Writer) int {
+	before, err := cdriver.HeaderDeclarations(ctx, request.baseline, request.target)
 	if err != nil {
 		return buildFailure(stderr, fmt.Errorf("baseline: %w", err))
 	}
-	after, err := cdriver.HeaderDeclarations(ctx, candidate, "")
+	after, err := cdriver.HeaderDeclarations(ctx, candidate, request.target)
 	if err != nil {
 		return buildFailure(stderr, fmt.Errorf("candidate: %w", err))
 	}
-	changes, affected := compareHeaders(before, after)
+	schema := "fairyc.binding-diff/v1"
+	var detail *bindingDetail
+	if request.detailed {
+		schema = "fairyc.binding-diff/v2"
+		target := request.target
+		if target == "" {
+			host, err := cdriver.HostNativeTarget()
+			if err != nil {
+				return buildFailure(stderr, err)
+			}
+			target = string(host)
+		}
+		detail = &bindingDetail{Target: target, Paths: []bindingPath{}, Unresolved: []bindingUnknown{}}
+	}
+	changes, affected := compareHeaders(before, after, detail)
 	contracts := []cdriver.HandleImpact{}
-	if contract != "" {
-		contracts, err = cdriver.AffectedHandles(ctx, baseline, contract, affected)
+	if request.contract != "" {
+		contracts, err = cdriver.AffectedHandles(ctx, request.baseline, request.contract, request.target, affected)
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
 	}
 	report := struct {
+		*bindingDetail
 		Schema    string                 `json:"schema"`
 		Changes   []bindingChange        `json:"changes"`
 		Functions []string               `json:"affectedFunctions"`
 		Contracts []cdriver.HandleImpact `json:"affectedContracts"`
-	}{"fairyc.binding-diff/v1", changes, append([]string{}, slices.Sorted(maps.Keys(affected))...), contracts}
+	}{detail, schema, changes, append([]string{}, slices.Sorted(maps.Keys(affected))...), contracts}
 	if json.NewEncoder(out).Encode(report) != nil {
 		return outputError(stderr)
 	}

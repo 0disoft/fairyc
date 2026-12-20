@@ -176,14 +176,14 @@ func ResourceBindings(ctx context.Context, header, path string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return renderHandlePlan(ctx, header, plan)
+	return renderHandlePlan(ctx, header, "", plan)
 }
-func renderHandlePlan(ctx context.Context, header string, plan handlePlan) (string, error) {
-	unit, err := readHeader(ctx, header)
+func renderHandlePlan(ctx context.Context, header, target string, plan handlePlan) (string, error) {
+	unit, err := readHeaderTarget(ctx, header, target)
 	if err != nil {
 		return "", err
 	}
-	abi, err := headerABI("", unit)
+	abi, err := headerABI(target, unit)
 	if err != nil {
 		return "", err
 	}
@@ -469,12 +469,12 @@ type HandleImpact struct {
 	Parent   string `json:"parent,omitempty"`
 }
 
-func AffectedHandles(ctx context.Context, baseline, path string, functions map[string]bool) ([]HandleImpact, error) {
+func AffectedHandles(ctx context.Context, baseline, path, target string, functions map[string]bool) ([]HandleImpact, error) {
 	plan, err := loadHandlePlan(path)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := renderHandlePlan(ctx, baseline, plan); err != nil {
+	if _, err := renderHandlePlan(ctx, baseline, target, plan); err != nil {
 		return nil, fmt.Errorf("baseline contract: %w", err)
 	}
 	result := []HandleImpact{}

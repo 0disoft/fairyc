@@ -36,6 +36,17 @@ func compileHeaderProbe(ctx context.Context, id target.ID, header []byte, includ
 	}
 	bounded, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
+	// Cross-target binding reviews must check the same ABI assertions as
+	// native generation, using the triple selected for the Clang AST.
+	if !strict {
+		host, err := HostNativeTarget()
+		if err != nil {
+			return err
+		}
+		if id != host {
+			return runPartitionCommand(bounded, "clang", dir, "--target="+string(id), "-std=c11", "-fsyntax-only", "-Werror=ignored-attributes", "-iquote", includeDir, "probe.c")
+		}
+	}
 	if id == target.X8664WindowsMSVC && runtime.GOOS == "windows" {
 		tc, err := ResolveWindowsHostMSVC()
 		if err != nil {
