@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -139,6 +140,25 @@ func (r *executionState) call(function *mir.Function, arguments []runtimeValue, 
 				value, err := evaluateOne(locals, operation.Operands)
 				if err != nil {
 					return callCompletion{}, fmt.Errorf("value-preserving integer cast in %q: %w", function.Name, err)
+				}
+				if hir.F32Cast(operation.OwnerType, operation.Type) {
+					switch operation.OwnerType {
+					case hir.TypeI32:
+						locals[operation.DestinationLocal] = f32Value(float32(value.i32()))
+					case hir.TypeU32:
+						locals[operation.DestinationLocal] = f32Value(float32(value.u64()))
+					default:
+						n, valid := hir.TruncateF32(math.Float32frombits(uint32(value.scalar)), operation.Type)
+						if !valid {
+							return callCompletion{trapCategory: "integer-overflow"}, nil
+						}
+						if operation.Type == hir.TypeI32 {
+							locals[operation.DestinationLocal] = i32Value(int32(n))
+						} else {
+							locals[operation.DestinationLocal] = unsignedRuntimeValue(hir.TypeU32, uint64(n))
+						}
+					}
+					break
 				}
 				converted, err := valuePreservingIntegerCast(value, operation.OwnerType, operation.Type)
 				if err != nil {

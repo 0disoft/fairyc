@@ -8,15 +8,15 @@ import (
 
 func (l *functionLowerer) lowerScalarCast(expression *hir.Expression) (Operand, error) {
 	if expression.Operator != "as" || expression.TargetType != expression.Type || len(expression.Children) != 1 ||
-		!hir.ValuePreservingIntegerCast(expression.Children[0].Type, expression.Type) {
-		return Operand{}, fmt.Errorf("malformed value-preserving integer cast")
+		!hir.ScalarCast(expression.Children[0].Type, expression.Type) {
+		return Operand{}, fmt.Errorf("malformed scalar cast")
 	}
 	operand, err := l.lowerExpression(&expression.Children[0])
 	if err != nil {
 		return Operand{}, err
 	}
 	if operand.Kind == OperandInvalid {
-		return Operand{}, fmt.Errorf("value-preserving integer cast has no operand value")
+		return Operand{}, fmt.Errorf("scalar cast has no operand value")
 	}
 	destination := l.newTemporary()
 	l.appendOperation(Operation{

@@ -185,9 +185,10 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 	case OperationScalarCast:
 		failures = appendVerificationErrors(failures, verifyOperands(state, operation.Operands, entity)...)
 		if operation.DestinationLocal == NoLocal || len(operation.Operands) != 1 || operation.Operator != "as" ||
-			!hir.ValuePreservingIntegerCast(operation.OwnerType, operation.Type) ||
+			!hir.ScalarCast(operation.OwnerType, operation.Type) ||
+			hir.F32Cast(operation.OwnerType, operation.Type) && fieldStoreOperandType(operation.Operands[0], storeTypes) != operation.OwnerType ||
 			!scalarCastOperandMatches(operation.Operands[0], operation.OwnerType) {
-			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "value-preserving integer cast shape is invalid"})
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeOperationShape, Entity: entity, Detail: "scalar cast shape is invalid"})
 		}
 		state.live[hir.SymbolID(operation.DestinationLocal)] = true
 	case OperationArrayConstruct:

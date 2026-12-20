@@ -12,21 +12,24 @@ func (e *analysisBuilder) inspectScalarCast(functionIndex int, operation mir.Ope
 	function := &e.functions[functionIndex]
 	operand, err := oneOperand(operation.Operands)
 	if err != nil {
-		return fmt.Errorf("value-preserving integer cast in %s: %w", function.Name, err)
+		return fmt.Errorf("scalar cast in %s: %w", function.Name, err)
 	}
 	if operation.DestinationLocal == mir.NoLocal || operation.Operator != "as" ||
-		!hir.ValuePreservingIntegerCast(operation.OwnerType, operation.Type) {
-		return fmt.Errorf("value-preserving integer cast in %s has an invalid shape", function.Name)
+		!hir.ScalarCast(operation.OwnerType, operation.Type) {
+		return fmt.Errorf("scalar cast in %s has an invalid shape", function.Name)
 	}
 	operandType, err := e.operandType(functionIndex, operand)
 	if err != nil {
-		return fmt.Errorf("value-preserving integer cast in %s: %w", function.Name, err)
+		return fmt.Errorf("scalar cast in %s: %w", function.Name, err)
 	}
 	if operandType != operation.OwnerType {
-		return fmt.Errorf("value-preserving integer cast in %s has operand type %q, want %q", function.Name, operandType, operation.OwnerType)
+		return fmt.Errorf("scalar cast in %s has operand type %q, want %q", function.Name, operandType, operation.OwnerType)
 	}
 	if _, err := e.cValueType(operation.Type); err != nil {
-		return fmt.Errorf("value-preserving integer cast result in %s: %w", function.Name, err)
+		return fmt.Errorf("scalar cast result in %s: %w", function.Name, err)
+	}
+	if operation.OwnerType == hir.TypeF32 {
+		e.trapCategories["integer-overflow"] = struct{}{}
 	}
 	e.recordCScalarFeature(operation.OwnerType)
 	e.recordCScalarFeature(operation.Type)
@@ -57,6 +60,9 @@ func (e *analysisBuilder) inspectBinary(functionIndex int, operation mir.Operati
 		validShape = hir.CheckedShiftType(operation.OwnerType) && operation.Type == operation.OwnerType
 	case "&", "^", "|":
 		validShape = hir.BitwiseIntegerType(operation.OwnerType) && operation.Type == operation.OwnerType
+	}
+	if operation.OwnerType == hir.TypeF32 && hir.F32Binary(operation.Operator) {
+		validShape = operation.Type == hir.TypeF32
 	}
 	if !validShape {
 		return fmt.Errorf("typed scalar binary operation in %s has incompatible owner or result type", function.Name)
@@ -126,7 +132,7 @@ func (e *analysisBuilder) inspectUnary(functionIndex int, operation mir.Operatio
 	case "!":
 		validShape = operation.OwnerType == hir.TypeBool && operation.Type == hir.TypeBool
 	case "+", "-":
-		validShape = (operation.OwnerType == hir.TypeI32 || operation.OwnerType == hir.TypeI64) && operation.Type == operation.OwnerType
+		validShape = (operation.OwnerType == hir.TypeI32 || operation.OwnerType == hir.TypeI64 || operation.OwnerType == hir.TypeF32) && operation.Type == operation.OwnerType
 	case "~":
 		validShape = hir.BitwiseNotType(operation.OwnerType) && operation.Type == operation.OwnerType
 	}

@@ -21,6 +21,23 @@ func (r *executionState) evaluateBinary(locals map[mir.LocalID]runtimeValue, ope
 	if err != nil {
 		return runtimeValue{}, "", err
 	}
+	if operation.Type == hir.TypeF32 && operation.OwnerType == hir.TypeF32 {
+		x, y := math.Float32frombits(uint32(leftValue.scalar)), math.Float32frombits(uint32(rightValue.scalar))
+		var z float32
+		switch operation.Operator {
+		case "+":
+			z = x + y
+		case "-":
+			z = x - y
+		case "*":
+			z = x * y
+		case "/":
+			z = x / y
+		default:
+			return runtimeValue{}, "", capabilityError("invalid f32 operation")
+		}
+		return f32Value(z), "", nil
+	}
 	if operation.OwnerType == hir.TypeI64 && operation.Type == hir.TypeI64 {
 		return checkedI64Operation(operation.Operator, leftValue, rightValue)
 	}
@@ -88,6 +105,12 @@ func (r *executionState) evaluateUnary(locals map[mir.LocalID]runtimeValue, oper
 	value, err := evaluate(locals, operation.Operands[0])
 	if err != nil {
 		return runtimeValue{}, "", err
+	}
+	if operation.Type == hir.TypeF32 && operation.OwnerType == hir.TypeF32 {
+		if operation.Operator == "-" {
+			value.scalar ^= 1 << 31
+		}
+		return value, "", nil
 	}
 	if operation.Operator == "&" || operation.Operator == "&mut" {
 		wantType := hir.SharedBorrow(operation.OwnerType)
@@ -494,4 +517,8 @@ func boolValue(value bool) int32 {
 
 func boolRuntimeValue(value bool) runtimeValue {
 	return runtimeValue{kind: valueI32, scalar: i32Bits(boolValue(value)), typ: hir.TypeBool}
+}
+
+func f32Value(x float32) runtimeValue {
+	return runtimeValue{kind: valueStorageScalar, typ: hir.TypeF32, scalar: uint64(math.Float32bits(x))}
 }

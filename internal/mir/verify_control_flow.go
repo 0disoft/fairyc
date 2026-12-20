@@ -158,7 +158,7 @@ func trappingOperationSpec(operation Operation) (string, OperationKind, []string
 		switchKind, categories, valid := checkedArithmeticSpec(operation.Operator, len(operation.Operands))
 		return switchKind, OperationArithmeticCheck, categories, valid && signedIntegerType(operation.OwnerType) && operation.Type == operation.OwnerType
 	}
-	if operation.Kind != OperationBinary {
+	if operation.Kind != OperationBinary || operation.OwnerType == hir.TypeF32 {
 		return "", OperationInvalid, nil, false
 	}
 	if operation.Operator == "/" || operation.Operator == "%" {

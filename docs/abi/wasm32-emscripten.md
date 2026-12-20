@@ -277,3 +277,21 @@ both zeros, the smallest positive subnormal, 6.25, positive infinity and
 a quiet NaN with payload 0x412345. This checks data movement only. There
 is no guarantee about NaN payloads after arithmetic. This profile adds
 no numeric casts, f64 element operations or native static-library ABI types.
+
+## Binary32 arithmetic in 3.13
+
+The [numeric rules](../adr/0605-f32-arithmetic.md) also apply inside
+`--f32-bits` libraries. JavaScript arguments and results still carry raw
+words. From `examples/f32_math`, run
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --f32-bits --export main::div=fairy_div --export main::signed=fairy_signed \
+  --export main::unsigned=fairy_unsigned --export main::rounded=fairy_rounded \
+  --export main::calc=fairy_calc --output build/math.zip
+```
+
+Serve the extracted files with [verify.mjs](../../examples/f32_math/verify.mjs)
+and call `await (await import("./verify.mjs")).verify()`. The checks include
+NaN classification, signed division by zero, independent rounding of a
+multiply and add, integer boundaries and invalid conversion traps.

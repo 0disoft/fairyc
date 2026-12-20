@@ -22,9 +22,13 @@ type compileTimeValue struct {
 	b   bool
 	i   int64
 	u   uint64
+	f   float32
 }
 
 func (v compileTimeValue) canonical() string {
+	if v.typ == hir.TypeF32 {
+		return strconv.FormatFloat(float64(v.f), 'g', -1, 32)
+	}
 	if v.typ == hir.TypeBool {
 		return strconv.FormatBool(v.b)
 	}
@@ -35,7 +39,7 @@ func (v compileTimeValue) canonical() string {
 }
 
 func compileTimeScalar(module *moduleScope, value hir.Type) bool {
-	if module.file.Module.V2 && value == hir.TypeUSize {
+	if module.file.Module.V2 && (value == hir.TypeUSize || value == hir.TypeF32) {
 		return true
 	}
 	return value == hir.TypeBool || value == hir.TypeU8 || value == hir.TypeI32 || value == hir.TypeI64 || value == hir.TypeU32
@@ -210,7 +214,7 @@ func (e *compileTimeEvaluator) validateExpression(module *moduleScope, expressio
 	}
 	switch expression.Kind {
 	case syntax.KindLiteral:
-		if expression.Text == "true" || expression.Text == "false" || isIntegerLiteral(expression.Text) {
+		if module.file.Module.V2 && floatToken(expression.Text) || expression.Text == "true" || expression.Text == "false" || isIntegerLiteral(expression.Text) {
 			return true
 		}
 	case syntax.KindPath:
@@ -362,6 +366,10 @@ func (e *compileTimeEvaluator) evalConstant(value *symbol, depth int) (compileTi
 		e.analyzer.addDiagnostic("E1006", span(value.source, value.constant.Expression.Span), RelatedSpan{Role: "expected-type", Span: span(value.source, value.constant.Type.Span)})
 		return compileTimeValue{}, false
 	}
+	if computed.typ == hir.TypeF32 && (math.IsInf(float64(computed.f), 0) || math.IsNaN(float64(computed.f))) {
+		e.analyzer.addDiagnostic("E4303", span(value.source, value.constant.Expression.Span))
+		return compileTimeValue{}, false
+	}
 	e.analyzer.constantValues[value] = computed
 	return computed, true
 }
@@ -427,11 +435,19 @@ func (e *compileTimeEvaluator) rejectExpression(module *moduleScope, expression 
 }
 
 func (e *compileTimeEvaluator) literal(module *moduleScope, expression *ast.Expression, expected hir.Type) (compileTimeValue, bool) {
+	if module.file.Module.V2 && floatToken(expression.Text) {
+		x, err := strconv.ParseFloat(strings.ReplaceAll(expression.Text, "_", ""), 32)
+		if err != nil {
+			e.analyzer.addDiagnostic("E4303", span(module.file.Path, expression.Span))
+			return compileTimeValue{}, false
+		}
+		return compileTimeValue{typ: hir.TypeF32, f: float32(x)}, true
+	}
 	if expression.Text == "true" || expression.Text == "false" {
 		return compileTimeValue{typ: hir.TypeBool, b: expression.Text == "true"}, true
 	}
 	typ := expected
-	if !compileTimeScalar(module, typ) || typ == hir.TypeBool {
+	if !compileTimeScalar(module, typ) || typ == hir.TypeBool || typ == hir.TypeF32 {
 		typ = hir.TypeI32
 	}
 	if !isIntegerLiteral(expression.Text) || !module.integerLiteralFits(expression.Text, typ) {
@@ -480,6 +496,17 @@ func (e *compileTimeEvaluator) prefix(module *moduleScope, expression *ast.Expre
 	}
 	value, ok := e.eval(module, expression.Children[0], expected, environment, depth)
 	if !ok {
+		return compileTimeValue{}, false
+	}
+	if value.typ == hir.TypeF32 {
+		switch expression.Text {
+		case "+":
+			return value, true
+		case "-":
+			value.f = -value.f
+			return value, true
+		}
+		e.rejectExpression(module, expression)
 		return compileTimeValue{}, false
 	}
 	switch expression.Text {
@@ -561,6 +588,13 @@ func (e *compileTimeEvaluator) binary(module *moduleScope, expression *ast.Expre
 
 func (e *compileTimeEvaluator) applyBinary(module *moduleScope, expression *ast.Expression, left, right compileTimeValue) (compileTimeValue, bool) {
 	op := expression.Text
+	if left.typ == hir.TypeF32 {
+		v, ok := constantF32Binary(op, left.f, right.f)
+		if !ok {
+			e.rejectExpression(module, expression)
+		}
+		return v, ok
+	}
 	if left.typ == hir.TypeBool {
 		switch op {
 		case "&&":
@@ -719,6 +753,24 @@ func (e *compileTimeEvaluator) cast(module *moduleScope, expression *ast.Express
 	if !ok {
 		return compileTimeValue{}, false
 	}
+	if module.file.Module.V2 && hir.F32Cast(value.typ, target) {
+		if target == hir.TypeF32 {
+			x := float32(value.i)
+			if value.typ == hir.TypeU32 {
+				x = float32(value.u)
+			}
+			return compileTimeValue{typ: target, f: x}, true
+		}
+		n, valid := hir.TruncateF32(value.f, target)
+		if !valid {
+			e.analyzer.addDiagnostic("E4303", span(module.file.Path, expression.Span))
+			return compileTimeValue{}, false
+		}
+		if target == hir.TypeU32 {
+			return compileTimeValue{typ: target, u: uint64(n)}, true
+		}
+		return compileTimeValue{typ: target, i: n}, true
+	}
 	if target == hir.TypeUSize && hir.ValuePreservingIntegerCast(value.typ, target) && value.u <= module.usize().Max {
 		return compileTimeValue{typ: target, u: value.u}, true
 	}
@@ -798,4 +850,21 @@ func (e *compileTimeEvaluator) call(module *moduleScope, expression *ast.Express
 	}
 	resultType := e.analyzer.canonicalType(calleeModule, callee.function.ResultType)
 	return e.eval(calleeModule, callee.function.Body.Statements[0].Expression, resultType, bindings, depth+1)
+}
+
+func constantF32Binary(op string, x, y float32) (compileTimeValue, bool) {
+	switch op {
+	case "+":
+		return compileTimeValue{typ: hir.TypeF32, f: x + y}, true
+	case "-":
+		return compileTimeValue{typ: hir.TypeF32, f: x - y}, true
+	case "*":
+		return compileTimeValue{typ: hir.TypeF32, f: x * y}, true
+	case "/":
+		return compileTimeValue{typ: hir.TypeF32, f: x / y}, true
+	case "==", "!=", "<", "<=", ">", ">=":
+		result := op == "==" && x == y || op == "!=" && x != y || op == "<" && x < y || op == "<=" && x <= y || op == ">" && x > y || op == ">=" && x >= y
+		return compileTimeValue{typ: hir.TypeBool, b: result}, true
+	}
+	return compileTimeValue{}, false
 }

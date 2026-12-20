@@ -46,6 +46,9 @@ func (c *typeChecker) checkExpression(expression *ast.Expression, expected hir.T
 		actual = c.checkStorageElementAddress(expression, result)
 	case syntax.KindLiteral:
 		var supported bool
+		if c.module.file.Module.V2 && expected == hir.TypeInvalid && floatToken(expression.Text) {
+			expected = hir.TypeF32
+		}
 		if c.module.file.Module.V2 && hir.IsFloatScalar(expected) && floatToken(expression.Text) {
 			actual, supported = c.storageFloat(expression, result, expression.Text, expected), true
 		} else {

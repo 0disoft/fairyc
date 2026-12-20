@@ -209,7 +209,7 @@ func (l *functionLowerer) lowerExpression(expression *hir.Expression) (Operand, 
 			}
 			return l.lowerRawLoad(expression, operand)
 		}
-		if expression.Operator == "-" {
+		if expression.Type != hir.TypeF32 && expression.Operator == "-" {
 			l.lowerCheckedArithmetic(expression, []Operand{operand}, "checked-unary", []string{"integer-overflow"})
 		}
 		destination := l.newTemporary()
@@ -286,11 +286,11 @@ func (l *functionLowerer) lowerBinaryOperands(expression *hir.Expression, left, 
 	if expression == nil || len(expression.Children) != 2 || expression.Type == hir.TypeInvalid {
 		return Operand{}, fmt.Errorf("malformed binary operation")
 	}
-	if expression.Operator == "/" || expression.Operator == "%" {
+	if expression.Type != hir.TypeF32 && (expression.Operator == "/" || expression.Operator == "%") {
 		if err := l.lowerCheckedDivision(expression, left, right); err != nil {
 			return Operand{}, err
 		}
-	} else {
+	} else if expression.Type != hir.TypeF32 {
 		switch expression.Operator {
 		case "+", "-", "*":
 			l.lowerCheckedArithmetic(expression, []Operand{left, right}, "checked-arithmetic", []string{"integer-overflow"})

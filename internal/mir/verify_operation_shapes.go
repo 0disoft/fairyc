@@ -214,6 +214,9 @@ func validViewSliceShape(operation Operation, destination bool) bool {
 }
 
 func scalarCastOperandMatches(operand Operand, sourceType hir.Type) bool {
+	if sourceType == hir.TypeF32 {
+		return scalarOperandMatches(operand, sourceType)
+	}
 	if operand.Kind == OperandLocal {
 		return true
 	}
@@ -228,6 +231,9 @@ func validBinaryShape(operation Operation) bool {
 		!scalarOperandMatches(operation.Operands[0], operation.OwnerType) ||
 		!scalarOperandMatches(operation.Operands[1], operation.OwnerType) {
 		return false
+	}
+	if operation.OwnerType == hir.TypeF32 && hir.F32Binary(operation.Operator) {
+		return operation.Type == hir.TypeF32
 	}
 	switch operation.Operator {
 	case "==", "!=":
@@ -264,7 +270,7 @@ func validUnaryShape(operation Operation) bool {
 	case "!":
 		return operation.OwnerType == hir.TypeBool && operation.Type == hir.TypeBool
 	case "+", "-":
-		return signedIntegerType(operation.OwnerType) && operation.Type == operation.OwnerType
+		return (signedIntegerType(operation.OwnerType) || operation.OwnerType == hir.TypeF32) && operation.Type == operation.OwnerType
 	case "~":
 		return hir.BitwiseNotType(operation.OwnerType) && operation.Type == operation.OwnerType
 	default:

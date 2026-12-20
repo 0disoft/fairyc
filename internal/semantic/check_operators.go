@@ -56,7 +56,7 @@ func (c *typeChecker) checkPrefix(expression *ast.Expression, result *hir.Expres
 		}
 		return hir.TypeBool
 	case "+", "-":
-		if childType == hir.TypeI64 {
+		if childType == hir.TypeI64 || c.module.file.Module.V2 && childType == hir.TypeF32 {
 			return childType
 		}
 		c.requireType(
@@ -170,6 +170,9 @@ func (c *typeChecker) checkBinary(expression *ast.Expression, result *hir.Expres
 		}
 	}
 	result.Children = appendExpression(result.Children, left, right)
+	if c.module.file.Module.V2 && leftType == hir.TypeF32 && rightType == leftType && hir.F32Binary(expression.Text) {
+		return leftType
+	}
 	if c.module.file.Module.V2 && hir.IsSIMD(leftType) && leftType == rightType {
 		if op := map[string]string{"+": "simd::add", "-": "simd::sub", "*": "simd::mul"}[expression.Text]; op != "" {
 			result.Kind, result.Operator, result.TargetType = hir.ExpressionMemory, op, leftType

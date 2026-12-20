@@ -459,3 +459,5 @@ Product scope remains owned by `docs/product/02-spec.md`. Validation names are o
 - [0559: Linux portable filesystem extensions](0559-linux-portable-filesystem-extensions.md)
 
 - [0561: Conditional expressions in Go inline bodies](0561-inline-conditional-expressions.md)
+
+- [0605: Binary32 arithmetic and checked integer conversions](0605-f32-arithmetic.md)

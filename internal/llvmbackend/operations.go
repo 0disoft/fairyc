@@ -47,6 +47,10 @@ func (b *builder) operation(o mir.Operation) {
 		return
 	case mir.OperationScalarCast:
 		src := o.Operands[0]
+		if hir.F32Cast(o.OwnerType, o.Type) {
+			b.floatCast(o)
+			return
+		}
 		if !hir.ValuePreservingIntegerCast(o.OwnerType, o.Type) {
 			b.fail("unsupported scalar cast")
 			return
@@ -201,7 +205,13 @@ func (b *builder) operation(o mir.Operation) {
 				b.proof.reads[l] = v
 			}
 		case "-":
+			if o.Type == hir.TypeF32 {
+				v = b.temp("fneg float %s", x)
+				break
+			}
 			v = b.temp("sub %s 0, %s", t, x)
+		case "+":
+			v = x
 		case "!", "~":
 			v = b.temp("xor %s %s, -1", t, x)
 		default:
@@ -211,7 +221,7 @@ func (b *builder) operation(o mir.Operation) {
 		t, s := b.typ(o.OwnerType), sign(o.OwnerType)
 		op := map[string]string{"+": "add", "-": "sub", "*": "mul", "/": s + "div", "%": s + "rem", "&": "and", "|": "or", "^": "xor", "==": "icmp eq", "!=": "icmp ne", "<": "icmp " + s + "lt", "<=": "icmp " + s + "le", ">": "icmp " + s + "gt", ">=": "icmp " + s + "ge"}[o.Operator]
 		if hir.IsFloatScalar(o.OwnerType) {
-			op = map[string]string{"==": "fcmp oeq", "!=": "fcmp une", "<": "fcmp olt", ">": "fcmp ogt", "<=": "fcmp ole", ">=": "fcmp oge"}[o.Operator]
+			op = map[string]string{"+": "fadd", "-": "fsub", "*": "fmul", "/": "fdiv", "==": "fcmp oeq", "!=": "fcmp une", "<": "fcmp olt", ">": "fcmp ogt", "<=": "fcmp ole", ">=": "fcmp oge"}[o.Operator]
 		}
 		if o.Operator == "<<" {
 			op = "shl"
@@ -377,4 +387,24 @@ func (b *builder) arrayIndex(o mir.Operand) string {
 		return ""
 	}
 	return b.value(o)
+}
+
+// Branch before fptosi/fptoui so an invalid operand cannot produce poison.
+func (b *builder) floatCast(o mir.Operation) {
+	x := b.value(o.Operands[0])
+	if o.Type == hir.TypeF32 {
+		b.store(o.DestinationLocal, b.temp("%sitofp i32 %s to float", sign(o.OwnerType), x))
+		return
+	}
+	low, high := "oge float %s, -2.147483648e+09", "2.147483648e+09"
+	if o.Type == hir.TypeU32 {
+		low, high = "ogt float %s, -1.0", "4.294967296e+09"
+	}
+	valid := b.temp("and i1 %s, %s", b.temp("fcmp "+low, x), b.temp("fcmp olt float %s, %s", x, high))
+	id := b.next
+	b.line("  br i1 %s, label %%cast_ok%d, label %%cast_fail%d", valid, id, id)
+	b.line("cast_fail%d:", id)
+	b.end(nil, mir.Terminator{Kind: mir.TerminatorTrap, TrapCategories: []string{"integer-overflow"}})
+	b.line("cast_ok%d:", id)
+	b.store(o.DestinationLocal, b.temp("fpto%si float %s to i32", sign(o.Type), x))
 }

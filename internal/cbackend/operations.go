@@ -542,6 +542,14 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		if err != nil {
 			return fmt.Errorf("value-preserving integer cast result in %s: %w", function, err)
 		}
+		if operation.OwnerType == hir.TypeF32 {
+			lower, upper := ">= -2147483648.0f", "2147483648.0f"
+			if operation.Type == hir.TypeU32 {
+				lower, upper = "> -1.0f", "4294967296.0f"
+			}
+			fmt.Fprintf(output, "    { float fy_input = %s; if (!(fy_input %s && fy_input < %s)) %s; fy_l_%d = (%s)fy_input; }\n", value, lower, upper, e.trapCall("FY_TRAP_INTEGER_OVERFLOW", operation.Span), operation.DestinationLocal, targetType)
+			break
+		}
 		fmt.Fprintf(output, "    fy_l_%d = (%s)(%s);\n", operation.DestinationLocal, targetType, value)
 	case mir.OperationMove:
 		fmt.Fprintf(output, "    (void)fy_l_%d;\n", operation.Symbol)
@@ -616,6 +624,10 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		case "+":
 			fmt.Fprintf(output, "    fy_l_%d = %s;\n", operation.DestinationLocal, value)
 		case "-":
+			if operation.OwnerType == hir.TypeF32 {
+				fmt.Fprintf(output, "    fy_l_%d = -(%s);\n", operation.DestinationLocal, value)
+				break
+			}
 			if operation.OwnerType == hir.TypeI64 {
 				fmt.Fprintf(output, "    fy_l_%d = fy_bits_to_i64(UINT64_C(0) - (uint64_t)(%s));\n", operation.DestinationLocal, value)
 				break
@@ -657,6 +669,11 @@ func (e *emitter) emitOperation(output *strings.Builder, functionIndex int, oper
 		rightValue, err := cOperand(right)
 		if err != nil {
 			return fmt.Errorf("binary in %s: %w", function, err)
+		}
+		if operation.Type == hir.TypeF32 {
+			// Force rounding at each source operation even on contracting C compilers.
+			fmt.Fprintf(output, "    { volatile float fy_rounded = (%s) %s (%s); fy_l_%d = fy_rounded; }\n", leftValue, operation.Operator, rightValue, operation.DestinationLocal)
+			break
 		}
 		if operation.Operator == "<<" || operation.Operator == ">>" {
 			rightValue = reachableShiftCount(operation.OwnerType, right, rightValue)
