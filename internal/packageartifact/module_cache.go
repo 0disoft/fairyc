@@ -58,8 +58,10 @@ func (batch *StableCacheBatch) PutWithModules(key packagecache.Key, public modul
 	return nil
 }
 
-func (cache *StableCache) Module(ctx context.Context, key packagecache.Key, public moduleinterface.Hash, owner hir.PackageID, path string) (PartialBodies, bool) {
-	return readProjection(ctx, cache.store, cache.maxArtifactBytes, key, public, owner, path)
+func (cache *StableCache) Module(ctx context.Context, key packagecache.Key, public moduleinterface.Hash, owner hir.PackageID, path string, inlineLeaves bool) (PartialBodies, bool) {
+	group, ok := readProjection(ctx, cache.store, cache.maxArtifactBytes, key, public, owner, path)
+	group.allowInline = inlineLeaves
+	return group, ok
 }
 func readProjection(ctx context.Context, store *packagecache.DiskStore, limit uint64, key packagecache.Key, public moduleinterface.Hash, owner hir.PackageID, path string) (PartialBodies, bool) {
 	record, found := store.GetWithOptions(key, packagecache.DiskGetOptions{Context: ctx})

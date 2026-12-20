@@ -123,7 +123,5 @@ func (c *FinalBuild) ChangedHeaders() []string {
 			names = append(names, filepath.Base(path))
 		}
 	}
-	slices.Sort(names)
-	names = slices.Compact(names)
-	return names[:min(len(names), 16)]
+	return names
 }

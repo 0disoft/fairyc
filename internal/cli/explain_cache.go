@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/workspacecompiler"
 )
 
 type cacheExplanation struct {
@@ -22,18 +23,19 @@ type cacheExplanation struct {
 }
 
 type packageDecisions struct {
-	Specializations        map[string]string `json:"specializations,omitempty"`
-	SpecializationsReused  int               `json:"specializations_reused,omitempty"`
-	SpecializationsLowered int               `json:"specializations_lowered,omitempty"`
-	ModulesReused          int               `json:"modules_reused,omitempty"`
-	Total                  int               `json:"total"`
-	Hits                   int               `json:"hits"`
-	Misses                 int               `json:"misses"`
-	Rejected               int               `json:"rejected"`
-	Uninspected            int               `json:"uninspected"`
-	Stored                 int               `json:"stored"`
-	Lowered                bool              `json:"lowered"`
-	ReassemblyFallback     bool              `json:"reassembly_fallback"`
+	ModuleReuse            *workspacecompiler.ModuleReuse `json:"module_reuse,omitempty"`
+	Specializations        map[string]string              `json:"specializations,omitempty"`
+	SpecializationsReused  int                            `json:"specializations_reused,omitempty"`
+	SpecializationsLowered int                            `json:"specializations_lowered,omitempty"`
+	ModulesReused          int                            `json:"modules_reused,omitempty"`
+	Total                  int                            `json:"total"`
+	Hits                   int                            `json:"hits"`
+	Misses                 int                            `json:"misses"`
+	Rejected               int                            `json:"rejected"`
+	Uninspected            int                            `json:"uninspected"`
+	Stored                 int                            `json:"stored"`
+	Lowered                bool                           `json:"lowered"`
+	ReassemblyFallback     bool                           `json:"reassembly_fallback"`
 }
 
 // Report observations only. A key miss does not identify which input changed.
@@ -64,8 +66,12 @@ func (s *stableBuildState) explain(out io.Writer, metrics *cdriver.NativeBuildMe
 	}
 	if s.detailed {
 		r.Schema = "fairyc.cache-explanation/v2"
+		if r.Packages != nil {
+			r.Packages.ModuleReuse = s.packages.ModuleReuse
+		}
 		if names := s.cache.ChangedHeaders(); len(names) > 0 {
-			r.Invalidation = &inputImpact{Kind: "headers", Stage: "native", Files: names, ReuseCandidates: []string{"checked_mir"}}
+			r.Invalidation = &inputImpact{Kind: "headers", Stage: "native", ReuseCandidates: []string{"checked_mir"}}
+			r.Invalidation.setFiles(names)
 		}
 		r.Comparison = s.comparison
 		if r.Comparison == nil {

@@ -86,6 +86,19 @@
         "specializations_lowered": {
           "$ref": "#/$defs/count"
         },
+        "module_reuse": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "candidates", "from_packages", "reused", "lowered", "lowered_reasons"],
+          "properties": {
+            "total": {"$ref": "#/$defs/count"},
+            "candidates": {"$ref": "#/$defs/count"},
+            "from_packages": {"$ref": "#/$defs/count"},
+            "reused": {"$ref": "#/$defs/count"},
+            "lowered": {"$ref": "#/$defs/count"},
+            "lowered_reasons": {"$ref": "#/$defs/counts"}
+          }
+        },
         "modules_reused": {
           "$ref": "#/$defs/count"
         },
@@ -140,6 +153,8 @@
             "properties": {
               "kind": {"$ref": "#/properties/comparison/properties/changed/items"},
               "stage": {"enum": ["prepare", "frontend", "native"]},
+              "files_total": {"$ref": "#/$defs/count"},
+              "files_omitted": {"$ref": "#/$defs/count"},
               "files": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
               "reuse_candidates": {"type": "array", "uniqueItems": true, "items": {"enum": ["checked_mir", "unaffected_packages", "unchanged_objects"]}}
             }

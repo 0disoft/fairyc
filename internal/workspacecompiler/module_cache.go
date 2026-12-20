@@ -19,7 +19,7 @@ type moduleKeys map[hir.PackageID]map[string]packagecache.Key
 // Only on package misses. Use the resolved module graph, the exact
 // source file and checked module. Keep the public and dependency hashes,
 // replacing whole-package source identity with the stable coordinate.
-func identifyModules(ctx context.Context, w workspaceloader.Workspace, input semantic.PackageInput, live hir.Package, meta []workspaceloader.SemanticPackage, inputs map[hir.PackageID]packagecache.Inputs) moduleKeys {
+func identifyModules(ctx context.Context, w workspaceloader.Workspace, input semantic.PackageInput, live hir.Package, meta []workspaceloader.SemanticPackage, inputs map[hir.PackageID]packagecache.Inputs, inlineLeaves bool) moduleKeys {
 	counts := map[hir.PackageID]int{}
 	for _, m := range live.Modules {
 		if len(m.Functions) > 0 {
@@ -96,7 +96,10 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 			continue
 		}
 		index, ok := graph.sources[source]
-		if !ok || seeds[index] != [32]byte{} || graph.modules[index] != m.Path {
+		if !ok || graph.modules[index] != m.Path {
+			continue
+		}
+		if seeds[index] != [32]byte{} && (!inlineLeaves || len(graph.forward[index]) != 0 || !inlineLeaf(m)) {
 			continue
 		}
 		base := inputs[m.Package]
@@ -127,6 +130,19 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 	return keys
 }
 
+// A provider must still seed its dependents even when its own body can be reused.
+func inlineLeaf(m hir.Module) bool {
+	if len(m.ForeignFunctions)+len(m.Resources) != 0 {
+		return false
+	}
+	for _, fn := range m.Functions {
+		if fn.InlineBody == "" || fn.ClosureTarget != nil {
+			return false
+		}
+	}
+	return len(m.Functions) > 0
+}
+
 func reusableModules(live hir.Package) bool {
 	if len(live.StateLayouts)+len(live.StateTransactions) != 0 {
 		return false
@@ -143,6 +159,17 @@ func requiresFreshBodies(m hir.Module) bool {
 	for _, f := range m.Functions {
 		if f.InlineBody != "" || f.ClosureTarget != nil {
 			return true
+		}
+	}
+	return false
+}
+
+func hasClosureTargets(live hir.Package) bool {
+	for _, m := range live.Modules {
+		for _, fn := range m.Functions {
+			if fn.ClosureTarget != nil {
+				return true
+			}
 		}
 	}
 	return false

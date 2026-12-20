@@ -130,6 +130,11 @@ kind, affected stage, up to 16 distinct current basenames and possible reuse
 candidates. The file comparison uses up to 512 hashed identities. A removed
 file or a change to the SDK may only have category information. Candidates
 describe what may be reused. The object counters report observed reuse.
+From 2.100, when file evidence exists, `files_total` counts observed changed
+file identities before collapsing duplicate basenames. `files_omitted`
+counts identities without a separate display entry, including duplicates
+and entries beyond the 16-name limit. These totals share the comparison's
+observation limits. A missing count means no per-file measurement.
 An optional `invalidation` identifies changed or missing headers from a rejected
 image, even if native lock verification fails. A failure preserves the last
 successful baseline. See [ADR 0590](../adr/0590-workspace-build-diagnostics.md)
@@ -165,6 +170,24 @@ invocations emit no report.
 - `objects` groups native cache counters by kind and result. `calls` counts
   observed tool steps, including combined `compile/link`. Missing counts are
   zero. The report omits paths, arguments, environment values and durations.
+
+### Module reuse in v2
+
+For a verified ordinary persistent MIR check, `packages.module_reuse` reports
+function-bearing modules. Use `total = from_packages + reused + lowered`.
+`from_packages` counts modules covered by verified complete package records.
+`candidates` counts individually keyed projections considered outside those
+records. Only projections that survive rebinding and verification count as
+`reused`. A raw cache hit alone cannot establish reuse.
+
+`lowered_reasons` partitions the newly lowered modules by observed cause.
+`no_usable_record` covers an absent or unusable projection. `fresh_body`
+covers inline and closure providers. Other reasons are `state`,
+`package_rejected`, `reassembly_fallback` and `not_eligible`.
+These counters describe MIR lowering after semantic analysis.
+A direct check, skipped image hit or generic specialization check may lack
+this measurement. Keep that distinction from an observed zero. Generic
+checks retain the separate specialization counters.
 
 ## Signed package transfer
 

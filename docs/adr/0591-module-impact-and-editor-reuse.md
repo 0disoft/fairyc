@@ -55,3 +55,27 @@ Use `go test ./internal/languageserver -run '^$' -bench ThousandFiles -benchtime
 to measure p95 analysis time for alternating body and private declaration
 edits in a workspace with 999 independent peers. Run the disconnected edit benchmark with
 `go test ./internal/languageserver -run '^$' -bench BenchmarkEditorDisconnectedGenerics`.
+
+## 2.100 implementation note
+
+For complete ordinary persistent hits containing inline functions, restore
+bodies against live declarations and local order. This preserves the native
+lock's C input identity across a cached check and a locked build. Keep
+closure targets, state, generic checks and transfers on their existing paths.
+
+The inline leaf projection experiment remains disabled in production.
+It admits local import-free modules with only inline functions, no foreign
+functions and no resources. It preserves the provider fingerprint in the
+dependency graph and checks rebound inline identities against live HIR.
+A 100-module test compares diagnostics, encoded MIR and interpreter results
+to fresh compilation after independent and provider edits.
+
+In a local Linux AMD64 trial, 25 inline leaves, 74 ordinary leaves and
+one caller were warmed with a cached check. Each of 30 rounds changed
+one ordinary leaf, prepared the lock outside timing and timed the locked
+cached development build with v2 explanation. The three build variants
+rotated order. The 2.99 baseline reused 74 modules (median 204.55 ms,
+p95 409.33 ms). The instrumented control measured 212.45 and 414.12 ms.
+The experiment reused 99 (203.25 and 404.90 ms). Neither comparison met
+the required 15% median improvement. Recheck on representative workloads
+before enabling, with a p95 regression limit of 5%.

@@ -14,9 +14,26 @@ import (
 type inputImpact struct {
 	Kind            string   `json:"kind"`
 	Files           []string `json:"files,omitempty"`
+	FilesTotal      *int     `json:"files_total,omitempty"`
+	FilesOmitted    *int     `json:"files_omitted,omitempty"`
 	Stage           string   `json:"stage"`
 	ReuseCandidates []string `json:"reuse_candidates"`
 }
+
+// Count observed file identities before compacting display labels.
+func (impact *inputImpact) setFiles(names []string) {
+	if len(names) == 0 {
+		return
+	}
+	total := len(names)
+	slices.Sort(names)
+	names = slices.Compact(names)
+	impact.Files = names[:min(len(names), 16)]
+	omitted := total - len(impact.Files)
+	impact.FilesTotal = &total
+	impact.FilesOmitted = &omitted
+}
+
 type inputComparison struct {
 	Impacts []inputImpact `json:"impacts,omitempty"`
 	Status  string        `json:"status"`
@@ -79,10 +96,8 @@ func (s buildSnapshot) compare(root string, cache *cdriver.FinalBuild, tc cdrive
 	if len(changed) > 0 {
 		result.Status = "changed"
 		for _, kind := range changed {
-			names := files[kind]
-			slices.Sort(names)
-			names = slices.Compact(names)
-			impact := inputImpact{Kind: kind, Files: names[:min(len(names), 16)], Stage: "frontend", ReuseCandidates: []string{}}
+			impact := inputImpact{Kind: kind, Stage: "frontend", ReuseCandidates: []string{}}
+			impact.setFiles(files[kind])
 			switch kind {
 			case "headers", "native_inputs", "toolchain", "options":
 				impact.Stage = "native"

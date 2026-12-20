@@ -13,13 +13,14 @@ import (
 // PartialBodies is an opaque selection of package, module or specialization bodies.
 // Its callback runs after lowering current declarations, before lowering misses.
 type PartialBodies struct {
-	discard    func() bool
-	orders     [][]int
-	owner      hir.PackageID
-	source     string
-	function   string
-	descriptor ContextDescriptor
-	bodies     []StableBodyArtifact
+	allowInline bool
+	discard     func() bool
+	orders      [][]int
+	owner       hir.PackageID
+	source      string
+	function    string
+	descriptor  ContextDescriptor
+	bodies      []StableBodyArtifact
 }
 
 func (group PartialBodies) Discard() {
@@ -33,7 +34,7 @@ func (lookup StableLookup) Retain(owner hir.PackageID, coord packagegraph.Coordi
 	if lookup.Status != LookupHit || lookup.discard == nil || a.Coordinate != coord {
 		return PartialBodies{}
 	}
-	return PartialBodies{discard: lookup.discard, owner: owner, descriptor: a.Context, bodies: a.Functions, orders: lookup.compilation.LocalOrder}
+	return PartialBodies{allowInline: true, discard: lookup.discard, owner: owner, descriptor: a.Context, bodies: a.Functions, orders: lookup.compilation.LocalOrder}
 }
 
 func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, coords map[hir.PackageID]packagegraph.CoordinateID) mir.BodyReuse {
@@ -47,6 +48,7 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 			function string
 		}
 		selected := map[group]bool{}
+		inline := map[group]bool{}
 		hasFunctions := false
 		for _, hit := range hits {
 			hasFunctions = hasFunctions || hit.function != ""
@@ -55,6 +57,9 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 				return nil, fmt.Errorf("invalid cached group")
 			}
 			selected[key] = true
+			if hit.allowInline {
+				inline[key] = true
+			}
 		}
 		symbols := map[FunctionID]hir.SymbolID{}
 		bindings := map[hir.SymbolID]FunctionID{}
@@ -92,7 +97,7 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 					target = group{owner: m.Package, function: f.Name}
 				}
 				if selected[target] {
-					if f.InlineBody != "" || f.ClosureTarget != nil {
+					if f.InlineBody != "" && !inline[target] || f.ClosureTarget != nil {
 						return nil, fmt.Errorf("special body requires full lowering")
 					}
 					expected[id] = target
@@ -146,6 +151,9 @@ func ReuseBodies(ctx context.Context, live hir.Package, hits []PartialBodies, co
 				}
 				if uint64(len(hit.orders[i])) != body.LocalCount {
 					return nil, fmt.Errorf("wrong local count")
+				}
+				if fn.InlineBody != liveFns[body.ID].InlineBody {
+					return nil, fmt.Errorf("cached inline body changed")
 				}
 				if err := restoreOrder(&fn, liveFns[body.ID], hit.orders[i]); err != nil {
 					return nil, err

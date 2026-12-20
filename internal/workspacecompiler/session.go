@@ -86,6 +86,7 @@ type Report struct {
 	Lowered                bool
 	ReassemblyFallback     bool
 	ModulesReused          int
+	ModuleReuse            *ModuleReuse      `json:"-"`
 	Specializations        map[string]string `json:"-"`
 	SpecializationsReused  int
 	SpecializationsLowered int
@@ -108,14 +109,16 @@ type Session struct {
 	skipIncomplete        bool
 	reusePartial          bool
 	deferMixedPublication bool
-	bundle                bundleHook
-	collectKeys           func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
-	storage               string
-	target                target.Spec
-	standardLibrary       packagegraph.InstanceID
-	analyze               func(context.Context, semantic.PackageInput) (compiler.Analysis, error)
-	lower                 func(context.Context, compiler.Analysis) (compiler.Result, error)
-	restore               func(compiler.Result) (compiler.Result, error)
+	// Test-only until the mixed edit benchmark meets the latency gate.
+	reuseInlineLeaves bool
+	bundle            bundleHook
+	collectKeys       func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
+	storage           string
+	target            target.Spec
+	standardLibrary   packagegraph.InstanceID
+	analyze           func(context.Context, semantic.PackageInput) (compiler.Analysis, error)
+	lower             func(context.Context, compiler.Analysis) (compiler.Result, error)
+	restore           func(compiler.Result) (compiler.Result, error)
 }
 
 // NewSession validates every compatibility input before creating the bounded cache.
@@ -283,7 +286,7 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 			session.collectKeys(owners, keys)
 		}
 		modules := func() moduleKeys {
-			return identifyModules(ctx, workspace, *input, analysis.Semantic.HIR, metadata, inputs)
+			return identifyModules(ctx, workspace, *input, analysis.Semantic.HIR, metadata, inputs, session.reuseInlineLeaves && session.bundle == nil && session.collectKeys == nil)
 		}
 		return session.checkPersistent(ctx, analysis, identities, coordinates, interfaces, bodies, owners, keys, report, modules)
 	}
@@ -407,6 +410,11 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	liveHIR := analysis.Semantic.HIR
 	useBodies := session.reusePartial && session.restore == nil && len(liveHIR.StateLayouts)+len(liveHIR.StateTransactions) == 0
 	modulesOnly := useBodies && !reusableModules(liveHIR)
+	// Whole inline hits must restore the live declaration and local order.
+	// Generic, closure and transfer paths keep their dedicated reassembly.
+	if modulesOnly && len(hits) == len(owners) && session.bundle == nil && session.collectKeys == nil && !hasClosureTargets(liveHIR) {
+		modulesOnly = false
+	}
 	if len(hits) == len(owners) && (!useBodies || modulesOnly) {
 		program, stateTransactions, reassemblyErr := rebindPersistentCompilations(
 			hits, analysis.Semantic.HIR, coordinates, bodies, owners,
@@ -433,6 +441,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		}
 		if reassemblyErr == nil {
 			report.Outcome = OutcomeAllHit
+			report.recordModules(liveHIR, nil, nil, nil)
 			return Result{
 				Compiler: compiled,
 				Cache:    report,
@@ -442,6 +451,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 	}
 	var compiled compiler.Result
 	var moduleIDs moduleKeys
+	whole := map[hir.PackageID]bool{}
 	if useBodies && report.Rejected == 0 && (!modulesOnly || len(hits) < len(owners)) {
 		if len(hits) < len(owners) {
 			moduleIDs = modules()
@@ -453,6 +463,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			owner := lookupOwners[i]
 			if lookup.Status == packageartifact.LookupHit {
 				if !modulesOnly {
+					whole[owner] = true
 					retained = append(retained, lookup.Retain(owner, coordinates[owner]))
 					continue
 				}
@@ -461,7 +472,7 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			}
 			paths := slices.Sorted(maps.Keys(moduleIDs[owner]))
 			groups, err := readPersistentLookups(ctx, paths, func(path string) *packageartifact.PartialBodies {
-				group, ok := session.stableCache.Module(ctx, moduleIDs[owner][path], interfaces[owner], owner, path)
+				group, ok := session.stableCache.Module(ctx, moduleIDs[owner][path], interfaces[owner], owner, path, session.reuseInlineLeaves)
 				if !ok {
 					return nil
 				}
@@ -485,12 +496,14 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 			if candidate.Verified {
 				if len(hits) == len(owners) {
 					report.Outcome = OutcomeAllHit
+					report.recordModules(liveHIR, nil, nil, nil)
 					return Result{Compiler: candidate, Cache: report}, nil
 				}
 				compiled = candidate
 				publishOwners = missing
 				report.Outcome = OutcomePartialHit
 				report.ModulesReused = len(reused)
+				report.recordModules(liveHIR, whole, moduleIDs, reused)
 				// Keep verified immutable projections. Publishing again could
 				// create a conflicting generation with a different context.
 				for _, hit := range reused {
@@ -507,6 +520,9 @@ func (session *Session) checkPersistent(ctx context.Context, analysis compiler.A
 		if !compiled.Verified {
 			return Result{Compiler: compiled, Cache: report}, nil
 		}
+	}
+	if report.ModuleReuse == nil {
+		report.recordModules(liveHIR, nil, moduleIDs, nil)
 	}
 	report.Lowered = true
 	if err := verifyClosureValueSource(ctx, analysis.Semantic.HIR, compiled.MIR); err != nil {
