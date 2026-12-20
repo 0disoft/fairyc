@@ -78,7 +78,7 @@ func (a *analyzer) recordUse(at hir.Span, value *symbol, state resourceValueStat
 			fact.Action = "cleanup edge"
 		case resourceClose:
 			fact.Action = "close"
-		case resourceMove:
+		case resourceMove, resourceUnpack:
 			fact.Action = "move"
 		case resourceConsumePointer:
 			fact.Action = "consume"

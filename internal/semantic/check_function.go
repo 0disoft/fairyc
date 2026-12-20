@@ -11,7 +11,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 	inlineRequested := false
 	cpu := ""
 	for _, attribute := range c.function.Attributes {
-		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" || attribute.Name == "closes" {
+		if attribute.Name == "returns_borrow" || attribute.Name == "depends_on" || attribute.Name == "depends_on_path" || attribute.Name == "closes" {
 			continue
 		}
 		if attribute.Name == "cpu" && c.module.file.Module.V2 {

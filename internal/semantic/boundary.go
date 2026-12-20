@@ -106,7 +106,9 @@ func (a *analyzer) checkPublicContracts(pkg *hir.Package, files []File) {
 				if _, _, raw := hir.RawPointerElement(fn.ResultType); raw {
 					fail(fn.Symbol, "raw result requires an unsafe function or resource wrapper")
 				}
-				if s != nil && len(s.parentSlots) > 0 {
+				if s != nil && len(s.parentPaths) > 0 {
+					evidence.Relations = append(evidence.Relations, s.parentPaths...)
+				} else if s != nil && len(s.parentSlots) > 0 {
 					path := "result"
 					if _, _, ok := hir.ResultElements(fn.ResultType); ok {
 						path = "result.ok"
@@ -138,7 +140,7 @@ func (a *analyzer) checkPublicContracts(pkg *hir.Package, files []File) {
 				}
 			}
 		}
-		slices.SortFunc(evidence.Relations, func(x, y hir.ResultRelation) int { return strings.Compare(x.Function, y.Function) })
+		slices.SortStableFunc(evidence.Relations, func(x, y hir.ResultRelation) int { return strings.Compare(x.Function, y.Function) })
 	}
 	for _, p := range a.ffiPaths {
 		if !sdk[p.Package] && p.Kind == "cleanup" && p.Status != "verified" {

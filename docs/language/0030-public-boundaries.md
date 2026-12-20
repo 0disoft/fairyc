@@ -97,3 +97,58 @@ The lock schema remains v2. Successful automatic migration keeps originals
 in `.fairyc-v2-backup`. To roll back, restore the original manifests and
 lock together, remove a newly generated lock if none existed, then rebuild
 using the previous compiler. Preserve intervening edits before restoration.
+
+## Result-specific parents in 3.2
+
+A language 23 factory can declare which shared resource arguments must
+outlive the payload of each result tag. For example, a failed operation
+can return a recovery handle that still needs the second database.
+
+```fy
+@depends_on_path(ok, a)
+@depends_on_path(err, b)
+export choose(a: view DB, b: view DB, flag: bool) -> result[Child, Child] {
+    if (flag) { return .ok(Child { n: a.n }) }
+    return .err(Child { n: b.n })
+}
+```
+
+The declaration is a promise by the factory. Each path starts at the
+return type and follows one `ok` or `err` per result until it reaches a
+resource. The remaining arguments are distinct shared resource parameters.
+For example, `@depends_on_path(err, ok, a, b)` protects both parents on
+`result.err.ok`. An omitted path declares no parent dependency. Use one
+annotation per path on a concrete free function. Do not mix this form with
+`@depends_on`. The existing success-only annotation still works with `try`.
+
+Bind the result locally and switch on the moved binding, or switch directly
+on the call. For the example above, given local owners a and b, a by-value
+close function and a shared read function, the caller can do the following.
+
+```fy
+c := choose(view a, view b, flag)
+switch (move c) {
+    case .ok(x): {
+        close(move b)
+        return read(view x)
+    }
+    case .err(y): {
+        close(move a)
+        return read(view y)
+    }
+}
+```
+
+Until a switch consumes the result, all possible parents stay protected,
+including across joins and loops. A nested switch narrows the remaining
+paths again. Passing the same owner twice preserves that owner on either
+arm. Moving or modifying a protected parent produces E1110. The ordinary
+rules for joining moved owners still apply. A dependent payload cannot
+escape its cleanup scope. Handle both arms explicitly instead of propagating
+a path-specific failure with `try`.
+
+The v7 interface records one relation per declared path with zero-based
+parameter slots. Update readers of the ownership review schema to accept
+nested result paths before publishing these annotations. To revert, restore
+the previous factory and caller together, keep both parents alive until
+cleanup and rebuild dependents.

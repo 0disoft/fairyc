@@ -30,6 +30,12 @@ func (c *typeChecker) dependentResult(fn *hir.Function, sym *symbol) {
 			a.addUnsupported(c.module.file.Path, attr.Span, "@closes requires an empty private safe non-generic void function with one named resource parameter by value")
 			continue
 		}
+		if attr.Name == "depends_on_path" {
+			if !c.module.file.StrictOwnership || len(c.function.TypeParameters) != 0 || c.function.Owner != "" || !a.addParentPath(fn, sym, attr) {
+				a.addUnsupported(c.module.file.Path, attr.Span, "@depends_on_path requires language 23, a distinct result payload path and shared resource parameters")
+			}
+			continue
+		}
 		if attr.Name != "depends_on" {
 			continue
 		}
@@ -79,8 +85,19 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		return nil
 	}
 	_, _, fallible := hir.ResultElements(fn.typ)
-	if b.Name == "_" || propagated != fallible {
+	if b.Name == "_" || (propagated && (!fallible || len(fn.parentPaths) != 0)) || (!propagated && fallible && !m.file.StrictOwnership) {
 		return nil
+	}
+	return a.bindParentSlots(m, e, fn, a.bindingSymbols[b], env, fallible && !propagated)
+}
+
+func (a *analyzer) bindParentSlots(m *moduleScope, e *ast.Expression, fn, child *symbol, env resourceEnvironment, tagged bool) []*symbol {
+	if child == nil {
+		return nil
+	}
+	paths := fn.parentPaths
+	if tagged && len(paths) == 0 {
+		paths = []hir.ResultRelation{{Path: "result.ok", Parents: fn.parentSlots}}
 	}
 	args := a.callArguments(e)
 	var parents []*symbol
@@ -93,6 +110,11 @@ func (a *analyzer) dependentBinding(m *moduleScope, b *ast.Binding, env resource
 		if parent == nil {
 			a.addUnsupported(m.file.Path, arg.Span, "dependent parent must be ref owner, an immutable local alias or a shared resource parameter")
 			return nil
+		}
+		for _, r := range paths {
+			if slices.Contains(r.Parents, slot) {
+				child.resultOwners = append(child.resultOwners, resultOwner{strings.TrimPrefix(r.Path, "result"), parent})
+			}
 		}
 		if !slices.Contains(parents, parent) {
 			parents = append(parents, parent)

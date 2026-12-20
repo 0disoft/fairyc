@@ -20,6 +20,7 @@ const (
 	resourceClose
 	resourceConsumePointer
 	resourceReassign
+	resourceUnpack
 )
 
 type dropEffectRequirement struct {
@@ -166,16 +167,7 @@ func (a *analyzer) resourceBlock(module *moduleScope, block *ast.Block, environm
 			}
 			a.trackSharedBinding(binding, value, environment)
 			if value != nil && (a.isResource(value.typ) || rawSlot(value)) {
-				var parents *[]*symbol
-				if len(owners) > 0 {
-					parents = &owners
-				}
-				for _, parent := range owners {
-					if a.dependentChildren == nil {
-						a.dependentChildren = make(map[*symbol][]*symbol)
-					}
-					a.dependentChildren[parent] = append(a.dependentChildren[parent], value)
-				}
+				parents := a.attachParents(value, owners)
 				environment[value] = resourceValueState{parents: parents,
 					state:       ResourceLive,
 					declaration: span(module.file.Path, binding.NameSpan),
@@ -312,7 +304,7 @@ func (a *analyzer) resourceExpression(module *moduleScope, expression *ast.Expre
 	switch expression.Kind {
 	case syntax.KindPath:
 		if module.file.Module.V2 {
-			transferring := mode == resourceMove || mode == resourceClose
+			transferring := mode == resourceMove || mode == resourceClose || mode == resourceUnpack
 			_, tracked := environment[a.resolved[expression]]
 			// A by-value T parameter may specialize to a copyable value.
 			// Owned specializations still require a real consuming use.
@@ -437,7 +429,7 @@ func (a *analyzer) resourcePath(expression *ast.Expression, environment resource
 	if state.state != ResourceLive || mode == resourceRead || mode == resourceBorrow {
 		return
 	}
-	if state.parents != nil && mode != resourceClose {
+	if state.parents != nil && mode != resourceClose && mode != resourceUnpack {
 		a.addUnsupported(value.source, expression.Span, "dependent resource "+value.name+" cannot escape its cleanup scope; pass a shared reference")
 		return
 	}
@@ -481,7 +473,11 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 		}
 	}
 	if callee != nil && len(callee.parentSlots) != 0 && !a.dependentCalls[expression] {
-		a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let or var and propagate a fallible acquisition with ?")
+		if len(callee.parentPaths) > 0 {
+			a.addUnsupported(module.file.Path, expression.Span, "bind the dependent result locally or switch on it directly to preserve ownership on both paths")
+		} else {
+			a.addUnsupported(module.file.Path, expression.Span, "bind a dependent result directly with let or var and propagate a fallible acquisition with ?")
+		}
 	}
 	if a.observeOwnership && callee != nil {
 		a.recordForeignUse(span(module.file.Path, expression.Children[0].Span), callee)
@@ -534,6 +530,18 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 	if a.isResource(a.expressionTypes[scrutinee]) {
 		scrutineeMode = resourceMove
 	}
+	var paths []resultOwner
+	if module.file.StrictOwnership && scrutinee.Kind == syntax.KindCall && isResultType(a.expressionTypes[scrutinee]) {
+		if fn := a.callableForCall(scrutinee); fn != nil && len(fn.parentSlots) > 0 {
+			var temporary symbol
+			a.bindParentSlots(module, scrutinee, fn, &temporary, environment, true)
+			paths = temporary.resultOwners
+		}
+	}
+	if source := a.resolved[scrutinee]; scrutinee.Kind == syntax.KindPath && source != nil && len(source.resultOwners) != 0 {
+		paths = source.resultOwners
+		scrutineeMode = resourceUnpack
+	}
 	a.resourceExpression(module, scrutinee, environment, scrutineeMode)
 	baseline := cloneResourceEnvironment(environment)
 	branches := make([]resourceBranch, 0, len(expression.Children)-1)
@@ -557,6 +565,11 @@ func (a *analyzer) resourceMatch(module *moduleScope, expression *ast.Expression
 				}
 				bindings = append(bindings, binding)
 				branch[binding] = resourceValueState{state: ResourceLive, declaration: span(binding.source, binding.declaration)}
+				if tag, ok := resultVariantPath(pattern.Text); ok && len(paths) > 0 {
+					s := branch[binding]
+					s.parents = a.payloadParents(paths, tag, binding)
+					branch[binding] = s
+				}
 				a.recordUse(branch[binding].declaration, binding, branch[binding], resourceRead)
 				// Loop exits inside this arm leave its payload scope.
 				if patternScope >= 0 {

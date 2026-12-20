@@ -19,6 +19,8 @@ type symbol struct {
 	aliasOwner    *symbol
 	closes        bool
 	parentSlots   []int
+	parentPaths   []hir.ResultRelation
+	resultOwners  []resultOwner
 	ownership     hir.OwnershipContract
 	release       *symbol
 	id            hir.SymbolID

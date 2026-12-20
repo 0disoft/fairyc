@@ -29,7 +29,7 @@
       "oneOf": [{"required": ["parents"]}, {"required": ["origin"]}],
       "properties": {
         "function": {"type": "string"},
-        "path": {"enum": ["result", "result.ok"]},
+        "path": {"type": "string", "pattern": "^result(\\.(ok|err))*$"},
         "parents": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
         "origin": {"type": "string", "minLength": 1}
       }
