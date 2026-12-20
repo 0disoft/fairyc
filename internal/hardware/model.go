@@ -99,5 +99,3 @@ func EachFixed(visit func(Shape)) {
 		visit(s)
 	}
 }
-
-func X86Variants() []string { return []string{"avx512f", "avx2"} }

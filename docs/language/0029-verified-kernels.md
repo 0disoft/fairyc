@@ -477,3 +477,33 @@ with static libc, and QEMU user mode for AArch64 and RV64. It checks first,
 middle, last and absent matches against the expected index in the scalar,
 libc, SVE, SVE2, RVV and generated LLVM paths as applicable. It reports
 checks and image sizes only. Measure throughput on native hardware.
+
+## 2.101 — Explain automatic dispatch
+
+```sh
+fairyc inspect --json --explain-dispatch --function search --target x86_64-linux-gnu
+```
+
+For native Linux `@cpu(auto)` functions this adds `dispatchExplanation` alongside
+the existing `dispatchThresholds`. It describes the generated policy. It does
+not sample the host CPU or record which clone ran.
+
+| Linux target | Probe order and minimum bytes |
+| --- | --- |
+| x86-64 | avx512f 1024, avx2 32 |
+| AArch64 | sve2 128, sve 64 |
+| RISC-V 64 | rvv 64 |
+
+Each branch checks the size first, then calls its CPU probe. The first
+supported eligible branch wins. If all fail, execution uses `base`.
+`byteFloors` lists the hardware minimum, global `--dispatch-min`, function
+and variant settings from `--dispatch-map`, scan default and mask minimum.
+The scan default is 8192 only for recognized scans with no positive setting
+for that branch. The mask minimum is four times the first mask vector's byte
+width. The largest floor sets `minimumBytes`. `decidingFloors` includes ties.
+
+`parameter` is the zero-based index of the first sized view, or the first
+usize byte count when no sized view exists. The inclusive `minimumElements`
+rounds up, so 2049 bytes require 513 i32 elements. With `extent` set to
+`none`, parameter is -1 and probes run without a size check. The report
+omits element counts and deciding floors in that case.

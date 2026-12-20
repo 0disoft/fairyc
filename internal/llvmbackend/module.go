@@ -196,7 +196,7 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 	}
 	for key, minimum := range floors {
 		name, isa, specific := strings.Cut(key, "@")
-		if specific && (minimum < 1 || minimum > 1<<30 || !slices.ContainsFunc(dispatchVariants(id), func(v variant) bool { return v.name == isa })) {
+		if specific && (minimum < 1 || minimum > 1<<30 || !slices.ContainsFunc(dispatchVariants(id), func(v DispatchBranch) bool { return v.Feature == isa })) {
 			return Module{}, fmt.Errorf("invalid dispatch variant %q for %s", key, id)
 		}
 		found := false

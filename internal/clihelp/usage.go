@@ -47,7 +47,7 @@ var commands = [...]usageLine{
 	goOnly(`build --backend native --cache --jobs <1..16> [--timings] [--target <id>] [--locked] [--release]`),
 	goOnly(`emit <--mir|--ir|--asm> [--target <id>] [--release] [--locked]`),
 	goOnly(`inspect --dependencies [--json] [--locked]`),
-	goOnly(`inspect [source.fy] [--full] [--function <name>] [--asm] [--registers] [--allocations] [--vectorization] [--optimization-report] [--missed] [--json] [--cost] [--bounds] [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--locked]`),
+	goOnly(`inspect [source.fy] [--full] [--function <name>] [--asm] [--registers] [--allocations] [--vectorization] [--optimization-report] [--explain-dispatch] [--dispatch-min N] [--dispatch-map JSON] [--missed] [--json] [--cost] [--bounds] [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--locked]`),
 	goOnly(`test --target riscv64-linux-gnu --runner qemu [--release]`),
 	goOnly(`build --target riscv64-linux-gnu [--release]`),
 	goOnly(`language --json`),

@@ -55,7 +55,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			i++
 			opts[k] = args[i]
-		case "--plan", "--full", "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
+		case "--explain-dispatch", "--plan", "--full", "--explain-cache", "--missed", "--json", "--optimization-report", "--pgo-generate", "--timings", "--cost", "--bounds", "--locked", "--release", "--cache", "--mir", "--ir", "--asm", "--registers", "--allocations", "--vectorization":
 			opts[k] = "yes"
 		default:
 			if cmd == "inspect" && strings.HasSuffix(k, ".fy") && opts["file"] == "" {
@@ -64,6 +64,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	explainDispatch := opts["--explain-dispatch"] != ""
+	if explainDispatch && (cmd != "inspect" || opts["--target"] == string(target.RISCV64NoneELF)) {
+		return invocationError(stderr, "--explain-dispatch requires native Linux inspect")
 	}
 	if opts["--plan"] != "" {
 		if cmd != "build" || len(rest) > 0 {
@@ -336,11 +340,11 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	case "inspect":
 		var rows []map[string]any
 		costs := nativeCosts(w.program)
-		plans := map[string]map[string]int{}
+		plans := map[string]llvmbackend.DispatchDetails{}
 		for i := range w.program.Functions {
 			fn := &w.program.Functions[i]
-			if fn.CPU == "auto" {
-				plans[fn.Name] = llvmbackend.DispatchPlan(id, fn, floor, floors)
+			if fn.CPU == "auto" && (explainDispatch || opts["--optimization-report"] != "") {
+				plans[fn.Name] = llvmbackend.ExplainDispatch(id, fn, floor, floors)
 			}
 		}
 		lineFor := functionLines(workspace)
@@ -415,10 +419,13 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				row["vectorizationRemarks"] = f.VectorRemarks
 				row["vectorizationDetails"] = f.VectorDetails
 			}
-			if opts["--optimization-report"] != "" {
-				if p := plans[f.Name]; p != nil {
-					row["dispatchThresholds"] = p
+			if p, ok := plans[f.Name]; ok {
+				row["dispatchThresholds"] = p.Thresholds()
+				if explainDispatch {
+					row["dispatchExplanation"] = p
 				}
+			}
+			if opts["--optimization-report"] != "" {
 				row["projection"] = projection
 				events := []map[string]any{}
 				add := func(kind, code, reason string, applied bool, count int) {

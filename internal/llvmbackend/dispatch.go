@@ -10,33 +10,57 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
-type variant struct {
-	name, features string
-	minimum        int
+type DispatchBranch struct {
+	DecidingFloors  []string       `json:"decidingFloors,omitempty"`
+	Feature         string         `json:"feature"`
+	Probe           string         `json:"probe"`
+	Floors          DispatchFloors `json:"byteFloors"`
+	MinimumBytes    int            `json:"minimumBytes"`
+	MinimumElements int            `json:"minimumElements,omitempty"`
+	features        string
 }
 
-func dispatchVariants(id target.ID) []variant {
-	switch id {
-	case target.X8664LinuxGNU:
-		var result []variant
-		for _, name := range hardware.X86Variants() {
-			feature, _ := hardware.Lookup(name)
-			result = append(result, variant{name, feature.LLVM, map[string]int{"avx2": 32, "avx512f": 1024}[name]})
+type DispatchFloors struct {
+	Hardware    int `json:"hardware"`
+	Global      int `json:"global"`
+	Function    int `json:"function"`
+	Variant     int `json:"variant"`
+	ScanDefault int `json:"scanDefault"`
+	Mask        int `json:"mask"`
+}
+
+type DispatchDetails struct {
+	Target       target.ID        `json:"target"`
+	Extent       string           `json:"extent"`
+	Parameter    int              `json:"parameter"`
+	ElementBytes int              `json:"elementBytes,omitempty"`
+	Scan         bool             `json:"scan"`
+	Branches     []DispatchBranch `json:"branches"`
+	Fallback     string           `json:"fallback"`
+}
+
+func dispatchVariants(id target.ID) []DispatchBranch {
+	var result []DispatchBranch
+	for _, policy := range hardware.DispatchVariants(id) {
+		feature, _ := hardware.Lookup(policy.Feature)
+		attrs := feature.LLVM
+		// SVE clones are available only through automatic dispatch.
+		switch policy.Feature {
+		case "sve2":
+			attrs = "+sve,+sve2"
+		case "sve":
+			attrs = "+sve"
 		}
-		return result
-	case target.AArch64LinuxGNU:
-		return []variant{{"sve2", "+sve,+sve2", 128}, {"sve", "+sve", 64}}
-	case target.RISCV64LinuxGNU:
-		return []variant{{"rvv", "+v", 64}}
-	default:
-		return nil
+		result = append(result, DispatchBranch{Feature: policy.Feature, Probe: "fy_cpu_has_" + policy.Feature, features: attrs, Floors: DispatchFloors{Hardware: policy.MinimumBytes}})
 	}
+	return result
 }
 
 // Clone the verified definition inside its own cache unit. All variants
 // share the baseline ABI. Recursive calls still use the public dispatcher.
 func (b *builder) dispatch(f *mir.Function) {
-	variants := variantsFor(b.Target, f, b.dispatchMin, b.dispatchFloors)
+	plan := dispatchPolicy(b.Target, f, b.dispatchMin, b.dispatchFloors)
+	variants := plan.Branches
 	if len(variants) == 0 {
 		return
 	}
@@ -47,9 +71,9 @@ func (b *builder) dispatch(f *mir.Function) {
 	body := "\n" + b.unit.Body
 	var out strings.Builder
 	fmt.Fprintf(&out, "%s {\nentry:\n", header)
-	index, stride, view := dispatchExtent(f)
+	index := plan.Parameter
 	size := ""
-	if view {
+	if plan.Extent == "view" {
 		fmt.Fprintf(&out, "  %%extent = extractvalue %s %%a%d, 1\n", viewIR, index)
 		size = "%extent"
 	} else if index >= 0 {
@@ -63,30 +87,30 @@ func (b *builder) dispatch(f *mir.Function) {
 		fmt.Fprintf(&out, "  %%r%s = tail call %s @%s.%s(%s)\n  ret %s %%r%s\n", suffix, result, name, suffix, params, ret, suffix)
 	}
 	for i, v := range variants {
-		probe := "fy_cpu_has_" + v.name
+		probe := v.Probe
 		b.unit.Declarations[probe] = "declare i32 @" + probe + "()"
 		if size != "" {
-			fmt.Fprintf(&out, "  %%big%d = icmp uge i64 %s, %d\n  br i1 %%big%d, label %%probe%d, label %%next%d\nprobe%d:\n", i, size, (v.minimum+stride-1)/stride, i, i, i, i)
+			fmt.Fprintf(&out, "  %%big%d = icmp uge i64 %s, %d\n  br i1 %%big%d, label %%probe%d, label %%next%d\nprobe%d:\n", i, size, v.MinimumElements, i, i, i, i)
 		}
 		fmt.Fprintf(&out, "  %%cpu%d = call i32 @%s()\n  %%has%d = icmp ne i32 %%cpu%d, 0\n  br i1 %%has%d, label %%use%d, label %%next%d\nuse%d:\n", i, probe, i, i, i, i, i, i)
-		call(v.name)
+		call(v.Feature)
 		fmt.Fprintf(&out, "next%d:\n", i)
 	}
-	call("base")
+	call(plan.Fallback)
 	out.WriteString("}\n")
-	for _, v := range append(variants, variant{name: "base"}) {
+	for _, v := range append(variants, DispatchBranch{Feature: plan.Fallback}) {
 		attr := ""
 		if v.features != "" {
 			attr = fmt.Sprintf(" \"target-features\"=%q", v.features)
 		}
-		if v.name == "avx512f" {
+		if v.Feature == "avx512f" {
 			attr += " \"prefer-vector-width\"=\"512\""
 		}
 		inline := "noinline"
-		if v.name == "base" && scanKernel(f) {
+		if v.Feature == plan.Fallback && plan.Scan {
 			inline = "alwaysinline"
 		}
-		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) %s%s {%s\n", result, name, v.name, params, inline, attr, body)
+		fmt.Fprintf(&out, "define internal %s @%s.%s(%s) %s%s {%s\n", result, name, v.Feature, params, inline, attr, body)
 	}
 	b.unit.Body = out.String()
 }
@@ -130,28 +154,53 @@ func scanKernel(f *mir.Function) bool {
 	}
 	return mask && first
 }
-func variantsFor(id target.ID, f *mir.Function, floor int, floors map[string]int) []variant {
-	vs := dispatchVariants(id)
-	scan := scanKernel(f)
-	for i := range vs {
-		minimum := max(floor, floors[f.Name+"@"+vs[i].name])
-		if minimum == 0 && scan {
-			minimum = 8192
-		}
-		vs[i].minimum = max(vs[i].minimum, minimum)
-	}
+
+func maskFloor(f *mir.Function) int {
 	for _, block := range f.Blocks {
 		for _, op := range block.Operations {
 			if op.Kind == mir.OperationMemory && op.Operator == "simd::mask_bits" {
-				for i := range vs {
-					vs[i].minimum = max(vs[i].minimum, 4*hir.SIMDBytes(op.OwnerType))
-				}
-				return vs
+				return 4 * hir.SIMDBytes(op.OwnerType)
 			}
 		}
 	}
-	return vs
+	return 0
 }
+
+func dispatchPolicy(id target.ID, f *mir.Function, floor int, floors map[string]int) DispatchDetails {
+	index, stride, view := dispatchExtent(f)
+	p := DispatchDetails{Target: id, Parameter: index, Extent: "none", Scan: scanKernel(f), Branches: dispatchVariants(id), Fallback: "base"}
+	if index >= 0 {
+		p.ElementBytes = stride
+		p.Extent = "byte-count"
+		if view {
+			p.Extent = "view"
+		}
+	}
+	mask := maskFloor(f)
+	for i := range p.Branches {
+		v := &p.Branches[i]
+		b := &v.Floors
+		b.Global, b.Function, b.Variant, b.Mask = floor, floors[f.Name], floors[f.Name+"@"+v.Feature], mask
+		configured := max(b.Global, b.Function, b.Variant)
+		if configured == 0 && p.Scan {
+			b.ScanDefault = 8192
+		}
+		v.MinimumBytes = max(configured, b.ScanDefault, b.Hardware, b.Mask)
+		if index >= 0 {
+			v.MinimumElements = (v.MinimumBytes + stride - 1) / stride
+		}
+	}
+	return p
+}
+
+func (p DispatchDetails) Thresholds() map[string]int {
+	out := map[string]int{}
+	for _, v := range p.Branches {
+		out[v.Feature] = v.MinimumBytes
+	}
+	return out
+}
+
 func DispatchThresholds(id target.ID, f *mir.Function) map[string]int {
 	return TunedThresholds(id, f, 0)
 }
@@ -159,9 +208,28 @@ func TunedThresholds(id target.ID, f *mir.Function, floor int) map[string]int {
 	return DispatchPlan(id, f, floor, nil)
 }
 func DispatchPlan(id target.ID, f *mir.Function, floor int, floors map[string]int) map[string]int {
-	out := map[string]int{}
-	for _, v := range variantsFor(id, f, max(floor, floors[f.Name]), floors) {
-		out[v.name] = v.minimum
+	return dispatchPolicy(id, f, floor, floors).Thresholds()
+}
+
+func ExplainDispatch(id target.ID, f *mir.Function, floor int, floors map[string]int) DispatchDetails {
+	p := dispatchPolicy(id, f, floor, floors)
+	if p.Parameter < 0 {
+		return p
 	}
-	return out
+	for i := range p.Branches {
+		v := &p.Branches[i]
+		b := v.Floors
+		for _, candidate := range []struct {
+			name  string
+			bytes int
+		}{
+			{"hardware", b.Hardware}, {"global", b.Global}, {"function", b.Function},
+			{"variant", b.Variant}, {"scanDefault", b.ScanDefault}, {"mask", b.Mask},
+		} {
+			if candidate.bytes == v.MinimumBytes {
+				v.DecidingFloors = append(v.DecidingFloors, candidate.name)
+			}
+		}
+	}
+	return p
 }
