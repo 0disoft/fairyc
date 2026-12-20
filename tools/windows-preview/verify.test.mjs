@@ -57,6 +57,14 @@ function stamp(f) {
 }
 
 for (const [name, edit, rejection] of [
+  ['current candidate with LLVM exception', f => {
+    f.input.file_set = 'fairyc.release-files/v2';
+    const current = [...files, 'NOTICE', 'LICENSE-LLVM-EXCEPTION'];
+    for (const name of current.slice(files.length)) writeFileSync(join(f.extracted, name), name);
+    writeFileSync(f.sums, current.map(name => hash(join(f.extracted, name)) + '  ' + name + '\n').join(''));
+    f.input.preview_checksums_sha256 = hash(f.sums);
+  }, null],
+  ['current candidate missing notices', f => { f.input.file_set = 'fairyc.release-files/v2'; }, /unexpected preview contents/u],
   ['valid retained candidate', () => {}, null],
   ['valid release-stamped candidate', stamp, null],
   ['different stamped LSP version', f => {
@@ -106,7 +114,7 @@ for (const [name, edit, rejection] of [
         const result = await verifyCandidate(options);
         assert.equal(result.passed, true);
         assert.equal(result.starterSteps, f.input.release_version ? 18 : f.input.schema.endsWith('/v2') ? 16 : 12);
-        assert.equal(result.verifiedFiles, f.input.schema.endsWith('/v2') ? 7 : 6);
+        assert.equal(result.verifiedFiles, f.input.file_set ? 9 : f.input.schema.endsWith('/v2') ? 7 : 6);
         assert.equal(result.lspSHA256, f.input.lsp_sha256);
         assert.equal(result.releaseVersion, f.input.release_version);
         assert.equal(result.cleanMachineEvidence, false);

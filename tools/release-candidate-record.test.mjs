@@ -218,3 +218,31 @@ test('binds v2 product identity to the installed release', async t => {
   writeFileSync(linux.identityPath, identity.replace('v2.14.0', 'v2.13.0'));
   await assert.rejects(read(), /product version differs/u);
 });
+
+test('v2.96 requires both notices in each installed manifest', async t => {
+  const { linux, windows } = fixture(t);
+  for (const f of [linux, windows]) {
+    f.smoke.release_version = f.packaging.release_version = 'v2.96.0';
+    f.smoke.upgrade_baseline = upgradeBaselineEvidence(f.smoke.platform, 'v0.39.0');
+    const read = () => createPlatformRecord(f.packagePath, f.smokePath);
+    f.writeReceipts();
+    await assert.rejects(read(), /missing release file set/u);
+    f.smoke.file_set = f.packaging.file_set = 'fairyc.release-files/v2';
+    const hashes = f.smoke.files_sha256;
+    for (const name of ['NOTICE', 'LICENSE-LLVM-EXCEPTION']) {
+      hashes[name] = sha256(name);
+    }
+    const key = f === linux ? 'checksums_sha256' : 'preview_checksums_sha256';
+    f.packaging[key] = sha256(Object.entries(hashes).map(([name, digest]) => digest + '  ' + name + '\n').join(''));
+    f.writeReceipts();
+    writeFileSync(f.identityPath, f.identity.replaceAll('\r\n', '\n').replace('compiler:', 'product: v2.96.0\ncompiler:')
+      .replace('runtime:', 'default console: fairyc-language/22 (SDK 2.2.0)\nruntime:'));
+    assert.equal((await read()).version, 'v2.96.0');
+    for (const name of ['NOTICE', 'LICENSE-LLVM-EXCEPTION']) {
+      delete hashes[name];
+      f.writeReceipts();
+      await assert.rejects(read(), /unexpected installed file set/u);
+      hashes[name] = sha256(name);
+    }
+  }
+});

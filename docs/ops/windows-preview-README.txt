@@ -3,11 +3,11 @@ Fairy C - Windows AMD64
 This archive contains the unsigned Go Stage 0 compiler and language server.
 Obtain a published package from the project's official GitHub Releases page
 and verify its published SHA-256.
-Project-owned components use Apache-2.0; third-party components retain their
+Project-owned components use Apache-2.0 WITH LLVM-exception; third-party components retain their
 licenses. See LICENSING.md for redistribution terms.
 
 Contents: fairyc.exe, fairyc-lsp.exe, this README, SHA256SUMS.txt, LICENSE,
-LICENSING.md, THIRD_PARTY_NOTICES.md and GO-LICENSE.txt. Keep applicable
+NOTICE, LICENSE-LLVM-EXCEPTION, LICENSING.md, THIRD_PARTY_NOTICES.md and GO-LICENSE.txt. Keep applicable
 licenses/notices with redistributions. See LICENSING.md for runtime/SDK and
 generated-code scope.
 The adjacent .zip.sha256 file checks the archive. SHA-256 detects changes; it

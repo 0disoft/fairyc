@@ -1,3 +1,4 @@
+import { fileSet, releaseFiles } from './release-files.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -60,7 +61,7 @@ const compiler = 'fairyc' + extension;
 const server = 'fairyc-lsp' + extension;
 const cmake = process.env.FAIRYC_CMAKE || 'cmake';
 const manifest = 'SHA256SUMS.txt';
-const files = [compiler, server, 'README.txt', 'LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt'];
+const files = releaseFiles(windows);
 assert.deepEqual(readdirSync(install).sort(), [...files, manifest].sort(), 'unexpected installation contents');
 const hashes = new Map();
 assert.ok(lstatSync(join(install, manifest)).isFile(), 'expected a regular checksum manifest');
@@ -216,7 +217,7 @@ const receipt = {
   ...(baseline && { upgrade_baseline: baseline.evidence }),
   ...(archive && { archive }),
   doctor: doctor.trimEnd(),
-  files_sha256: Object.fromEntries(hashes),
+  file_set: fileSet, files_sha256: Object.fromEntries(hashes),
   ...(packetLedger && { packet_ledger: packetLedger }),
   steps,
 };

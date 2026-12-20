@@ -1,3 +1,4 @@
+import { fileSet, notices, releaseFiles } from './release-files.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -90,9 +91,8 @@ if (packageLocal) {
   copyFileSync(exe, join(stage, 'fairyc.exe'));
   copyFileSync(lsp, join(stage, 'fairyc-lsp.exe'));
   copyFileSync(join(repo, 'docs/ops/windows-preview-README.txt'), join(stage, 'README.txt'));
-  const notices = ['LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt'];
   for (const name of notices) copyFileSync(join(repo, name), join(stage, name));
-  const entries = ['README.txt', 'fairyc.exe', 'fairyc-lsp.exe', ...notices];
+  const entries = releaseFiles(true);
   const hashes = entries.map(name => sha(join(stage, name)));
   writeFileSync(join(stage, 'SHA256SUMS.txt'), entries.map((name, i) => `${hashes[i]}  ${name}`).join('\n') + '\n', { flag: 'wx' });
   const checksumHash = sha(join(stage, 'SHA256SUMS.txt'));
@@ -198,6 +198,6 @@ const receipt = { schema, executable_sha256: executableHash,
   executable_bytes: statSync(exe).size, lock_sha256: lockHash, node: process.version, ...buildIdentity,
   platform: `${process.platform}/${process.arch}`, steps,
   ...(archive ? { preview_candidate_archive: relative(repo, archive), archive_sha256: sha(archive), archive_bytes: statSync(archive).size,
-    preview_checksums_sha256: previewChecksumsHash, lsp_sha256: lspHash, lsp_bytes: lspBytes } : {}) };
+    file_set: fileSet, preview_checksums_sha256: previewChecksumsHash, lsp_sha256: lspHash, lsp_bytes: lspBytes } : {}) };
 writeFileSync(join(root, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
 console.log(JSON.stringify({ receipt: relative(repo, join(root, 'receipt.json')), executable_sha256: executableHash }));

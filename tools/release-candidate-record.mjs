@@ -1,3 +1,4 @@
+import { recordedFiles } from './release-files.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -59,10 +60,9 @@ function readSDKIdentity(bytes, revision, version) {
   return { identity: match[1], version: match[2], language_revision: match[3], runtime_abi: match[4] };
 }
 
-function installedManifestDigest(platform, files) {
-  const extension = platform === 'win32/x64' ? '.exe' : '';
-  const names = ['README.txt', 'LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt',
-    'fairyc' + extension, 'fairyc-lsp' + extension];
+function installedManifestDigest(platform, smoke) {
+  const files = smoke.files_sha256;
+  const names = recordedFiles(platform === 'win32/x64', smoke);
   assert.deepEqual(Object.keys(files ?? {}).sort(), names.sort(), 'unexpected installed file set for ' + platform);
 
   // The smoke runner records these hashes in checksum manifest order.
@@ -98,8 +98,9 @@ async function platformRecord(platform, directory, inputs) {
       'baseline and candidate compilers are identical for ' + platform);
   }
 
-  const checksumsSHA256 = installedManifestDigest(platform, smoke.files_sha256);
+  const checksumsSHA256 = installedManifestDigest(platform, smoke);
   const packaging = JSON.parse(inputs.packaging);
+  assert.equal(packaging.file_set, smoke.file_set, 'package and installation file sets differ');
   const archive = await verifyPackageReceipt(directory, packaging, {
     platform, version: smoke.release_version, revision: smoke.revision, checksumsSHA256,
   });

@@ -1,3 +1,4 @@
+import { recordedFiles } from '../release-files.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -8,7 +9,6 @@ import { verifyLspProbe } from './lsp-probe.mjs';
 
 const legacySteps = ['build', 'build-metadata', 'go-root', 'zip-roundtrip', 'new', 'check',
   'check-locked', 'test', 'native-test', 'native-test-release', 'run', 'run-release'];
-const legacyFiles = ['fairyc.exe', 'README.txt', 'LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt'];
 const archiveName = 'fairyc-windows-amd64-preview-candidate.zip';
 
 async function sha(path) {
@@ -37,7 +37,7 @@ export async function verifyCandidate({ repo, receipt, revision }) {
   const releaseVersion = input.release_version;
   const stampedSteps = releaseVersion === undefined ? [] : ['release-version', 'lsp-release-version'];
   assert.ok(hasLsp || stampedSteps.length === 0, 'only compiler and LSP receipts can carry a release version');
-  const files = hasLsp ? [...legacyFiles, 'fairyc-lsp.exe'] : legacyFiles;
+  const files = recordedFiles(true, input, hasLsp);
   const steps = hasLsp ? [...legacySteps.slice(0, 2), 'lsp-build', 'lsp-build-metadata',
     ...legacySteps.slice(2, 4), 'lsp-version', 'lsp-protocol', ...stampedSteps, ...legacySteps.slice(4)] : legacySteps;
   assert.equal(input.platform, 'win32/x64');

@@ -1,3 +1,4 @@
+import { fileSet, notices, releaseFiles } from '../release-files.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -82,12 +83,11 @@ for (const name of executables) {
   chmodSync(binary, 0o755);
 }
 
-const notices = ['LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md', 'GO-LICENSE.txt'];
 const readme = preview ? 'linux-arm64-preview-README.txt' : 'linux-candidate-README.txt';
 copyFileSync(join(repo, 'docs', 'ops', readme), join(stage, 'README.txt'));
 for (const name of notices) copyFileSync(join(repo, name), join(stage, name));
 for (const name of ['README.txt', ...notices]) chmodSync(join(stage, name), 0o644);
-const files = [...executables, 'README.txt', ...notices];
+const files = releaseFiles(false);
 const hashes = Object.fromEntries(files.map(name => [name, sha(join(stage, name))]));
 const manifest = 'SHA256SUMS.txt';
 writeFileSync(join(stage, manifest), files.map(name => hashes[name] + '  ' + name).join('\n') + '\n',
@@ -141,7 +141,7 @@ const receipt = {
   release_version: releaseVersion,
   archive: relative(repo, archive), archive_sha256: archiveHash, archive_bytes: lstatSync(archive).size,
   checksum: relative(repo, checksum), checksums_sha256: sha(join(extracted, manifest)),
-  files_sha256: hashes, compiler: relative(repo, compiler), lsp_protocol: native ? 'passed' : 'not-run',
+  file_set: fileSet, files_sha256: hashes, compiler: relative(repo, compiler), lsp_protocol: native ? 'passed' : 'not-run',
 };
 const receiptPath = join(root, 'receipt.json');
 writeFileSync(receiptPath, JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });

@@ -127,6 +127,14 @@ The draft does not change the published status or release gates below.
 
 ## Operational Contract
 
+Starting with v2.96.0, Linux and Windows packaging and installed smoke receipts
+carry `file_set: fairyc.release-files/v2`. The shared list in
+`tools/release-files.mjs` covers the compiler, language server, README and six
+license or notice files including `NOTICE` and `LICENSE-LLVM-EXCEPTION`.
+Verify all nine entries plus the separate checksum manifest. If any entry is
+missing, rebuild from the corrected source before publishing. Historical
+receipts without the identifier retain their original file list.
+
 New Windows/AMD64 preview candidates are experimental compiler and
 language-server ZIPs for Windows/AMD64 developers. They contain the Go Stage 0
 compiler, `fairyc-lsp.exe`, and their notices, not the Fairy-written parser
