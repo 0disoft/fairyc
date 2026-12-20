@@ -31,6 +31,7 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
+	BrowserCells     bool
 	BrowserFrames    bool
 	ABI              string
 	Header           string
@@ -70,6 +71,7 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 }
 
 type CABILibraryOptions struct {
+	BrowserCells  bool
 	BrowserFrames bool
 	Records       bool
 	NestedRecords bool
@@ -136,14 +138,17 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		seen[item.Function] = true
 		names = append(names, item.Function)
 	}
+	if options.BrowserCells && profile.Target != target.Wasm32Emscripten {
+		return CABILibrary{}, fmt.Errorf("--abi5-cells requires wasm32-unknown-emscripten")
+	}
 	if options.BrowserFrames && (profile.Target != target.Wasm32Emscripten || len(exports) != 1 || exports[0].Symbol != "fairy_step") {
 		return CABILibrary{}, fmt.Errorf("--frame-buffer requires one wasm32 export named fairy_step")
 	}
 	if profile.Target == target.Wasm32Emscripten {
-		if options != (CABILibraryOptions{BrowserFrames: options.BrowserFrames}) {
+		if !options.BrowserCompatible() {
 			return CABILibrary{}, fmt.Errorf("wasm32 requires scalar library options")
 		}
-		if err := backend.Check(program, backend.C, profile.Target, names...); err != nil {
+		if err := backend.CheckBrowserLibrary(program, names, options.BrowserCells); err != nil {
 			return CABILibrary{}, err
 		}
 	}
@@ -271,6 +276,10 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		body = definitions + body
 		extraIncludes = "#include <stddef.h>\n"
 		fmt.Fprintf(&e.output, "#include %q\n\n", library.HeaderName())
+	}
+	if options.BrowserCells {
+		library.BrowserCells = true
+		e.output.WriteString(cellHelpers)
 	}
 	if err := e.emitUnitPrefix(&e.output); err != nil {
 		return CABILibrary{}, err
@@ -451,12 +460,18 @@ func cABIFixedInteger(typ hir.Type) (string, bool) {
 }
 
 func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, recordDepths map[hir.Type]int, label string) error {
-	if len(plan.foreignFunctions) != 0 {
+	if options.BrowserCells {
+		for _, f := range plan.foreignFunctions {
+			if !backend.IsCellHelper(f) {
+				return fmt.Errorf("unsupported ABI 5 primitive %q", f.LinkName)
+			}
+		}
+	} else if len(plan.foreignFunctions) != 0 {
 		return fmt.Errorf("%s does not admit foreign calls", label)
 	}
 	for index, fn := range plan.functions {
 		if fn.ClosureTarget || fn.InlineBody != "" || fn.DropGlueFor != (hir.Type{}) ||
-			len(fn.Effects)+len(fn.Resources)+len(fn.Loans)+len(fn.RegionScopes)+len(fn.UnsafeOperations) != 0 {
+			len(fn.Effects)+len(fn.Resources)+len(fn.Loans)+len(fn.RegionScopes) != 0 || !allowedLibraryUnsafe(fn, options.BrowserCells) {
 			if options.Records {
 				return fmt.Errorf("%s requires an effect-free body in %q", label, fn.Name)
 			}

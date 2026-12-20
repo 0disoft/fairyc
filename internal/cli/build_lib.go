@@ -45,7 +45,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"})
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
 	} else {
@@ -58,6 +58,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin && previewTarget != target.Wasm32Emscripten {
 				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin or wasm32-unknown-emscripten")
 			}
+		case "--abi5-cells":
+			abi.BrowserCells = true
 		case "--frame-buffer":
 			abi.BrowserFrames = true
 		case "--cc":
@@ -108,10 +110,13 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		if previewTarget == target.Wasm32Emscripten {
-			if previewCompiler != "emcc" || abi != (cbackend.CABILibraryOptions{BrowserFrames: abi.BrowserFrames}) || cmake {
+			if previewCompiler != "emcc" || !abi.BrowserCompatible() || cmake {
 				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
 			}
 			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, abi, stdout, stderr)
+		}
+		if abi.BrowserCells {
+			return invocationError(stderr, "--abi5-cells requires wasm32-unknown-emscripten")
 		}
 		if abi.BrowserFrames {
 			return invocationError(stderr, "--frame-buffer requires wasm32-unknown-emscripten")

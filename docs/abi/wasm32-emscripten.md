@@ -222,3 +222,23 @@ the frame session to a browser-owned WebGPU renderer. It checks signed
 integer vertex records, pixel coordinates and trap isolation for the existing
 frame ABI. WebGPU is required only for this example's rendering checks.
 The scalar and frame library formats are unchanged.
+
+## ABI 5 cell transport in 3.11
+
+The [Brownie cell example](../../examples/brownie_cells/README.md) uses
+`--abi5-cells` with the scalar browser library command. It embeds
+[closed C11 helpers](../../internal/cbackend/abi5_cells.h) directly into
+`exports.c`. The linker accepts these exact scalar C declarations only.
+
+| Symbol | Parameters | Result |
+| --- | --- | --- |
+| bc5_cell_low | i64 | u32 |
+| bc5_cell_high | i64 | u32 |
+| bc5_cell_from_words | u32 low, u32 high | i64 |
+| bc5_add | i64, i64 | i64 |
+
+Cells carry 64 bits independently of the 32-bit address space. The JS
+module adds the named `Cell` export alongside `load` and `inspect`.
+The Wasm export list remains explicit. Public ownership checks and MIR
+unsafe-site verification still apply. Only the embedded addition uses
+modulo-64-bit semantics. Fairy checked integer operations are unchanged.

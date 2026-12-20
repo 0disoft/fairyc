@@ -31,6 +31,9 @@ var scalarAPI string
 //go:embed browser_frames.mjs
 var frameAPI string
 
+//go:embed browser_cells.mjs
+var cellAPI string
+
 type BrowserLibrary struct {
 	Wasm, Loader, Record []byte
 }
@@ -71,6 +74,9 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 		opt = "-O2"
 	}
 	limit, loaderAPI, growth, schema := browserMemory, scalarAPI, "0", "fairyc.browser-library/v1"
+	if library.BrowserCells {
+		loaderAPI += cellAPI
+	}
 	if library.BrowserFrames {
 		limit, loaderAPI, growth, schema = 2*browserMemory, frameAPI, "1", "fairyc.browser-frames/v1"
 	}

@@ -27,6 +27,10 @@ uses C11 with -O1 by default or -O2 in release mode. Executable builds remain bl
 The optional [frame buffer profile](../abi/wasm32-emscripten.md#frame-buffers-in-39)
 adds `--frame-buffer` for a single `fairy_step` export in v3.9. Its loader
 returns a session and its build record uses `fairyc.browser-frames/v1`.
+In v3.11, the mutually exclusive `--abi5-cells` option links the
+[ABI 5 scalar codec](../abi/wasm32-emscripten.md#abi-5-cell-transport-in-311)
+with the fixed-memory scalar loader. Both options require the experimental
+wasm32 library target and `--cc emcc`.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

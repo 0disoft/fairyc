@@ -11,17 +11,17 @@ import (
 
 // Walk only selected roots. A predecessor per symbol gives a bounded,
 // deterministic diagnostic path even for recursive and shared helpers.
-func checkBrowserLibrary(p mir.Program, roots []string) error {
+func CheckBrowserLibrary(p mir.Program, roots []string, cells bool) error {
 	names := map[string]*mir.Function{}
 	symbols := map[hir.SymbolID]*mir.Function{}
-	foreign := map[hir.SymbolID]string{}
+	foreign := map[hir.SymbolID]mir.ForeignFunction{}
 	for i := range p.Functions {
 		f := &p.Functions[i]
 		names[f.Name] = f
 		symbols[f.Symbol] = f
 	}
 	for _, f := range p.ForeignFunctions {
-		foreign[f.Symbol] = f.LinkName
+		foreign[f.Symbol] = f
 	}
 	parent := map[*mir.Function]*mir.Function{}
 	var queue []*mir.Function
@@ -66,7 +66,11 @@ func checkBrowserLibrary(p mir.Program, roots []string) error {
 				continue
 			}
 			if term.ForeignABI != "" {
-				return reject("extern " + foreign[term.Callee])
+				fn := foreign[term.Callee]
+				if cells && term.ForeignABI == "C" && IsCellHelper(fn) {
+					continue
+				}
+				return reject("extern " + fn.LinkName)
 			}
 			next := symbols[term.Callee]
 			if next == nil {
@@ -79,4 +83,20 @@ func checkBrowserLibrary(p mir.Program, roots []string) error {
 		}
 	}
 	return nil
+}
+
+// IsCellHelper admits only signatures implemented inside the Wasm translation unit.
+func IsCellHelper(f mir.ForeignFunction) bool {
+	if f.ABI != "C" || f.Ownership != "" {
+		return false
+	}
+	switch f.LinkName {
+	case "bc5_cell_low", "bc5_cell_high":
+		return f.ResultType == hir.TypeU32 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeI64})
+	case "bc5_cell_from_words":
+		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeU32, hir.TypeU32})
+	case "bc5_add":
+		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeI64, hir.TypeI64})
+	}
+	return false
 }

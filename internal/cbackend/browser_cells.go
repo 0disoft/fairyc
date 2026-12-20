@@ -1,0 +1,38 @@
+package cbackend
+
+import (
+	_ "embed"
+
+	"github.com/0disoft/fairyc/internal/mir"
+)
+
+//go:embed abi5_cells.h
+var cellHelpers string
+
+func (o CABILibraryOptions) BrowserCompatible() bool {
+	return !(o.BrowserCells && o.BrowserFrames) && o == (CABILibraryOptions{BrowserCells: o.BrowserCells, BrowserFrames: o.BrowserFrames})
+}
+
+// MIR verification has already bound each unsafe operation to its source
+// scope. Keep only direct call sites to the validated scalar declarations.
+func allowedLibraryUnsafe(fn mir.Function, cells bool) bool {
+	if len(fn.UnsafeOperations) == 0 {
+		return true
+	}
+	if !cells {
+		return false
+	}
+	sites := map[string]bool{}
+	for _, block := range fn.Blocks {
+		t := block.Terminator
+		if t.Kind == mir.TerminatorCall && t.ForeignABI == "C" {
+			sites[t.Entity] = true
+		}
+	}
+	for _, op := range fn.UnsafeOperations {
+		if !sites[op.Entity] {
+			return false
+		}
+	}
+	return true
+}

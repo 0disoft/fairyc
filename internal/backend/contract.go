@@ -54,7 +54,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 		if id != target.Wasm32Emscripten || k != C {
 			return fmt.Errorf("unsupported library preflight for %s", id)
 		}
-		return checkBrowserLibrary(p, libraryRoots)
+		return CheckBrowserLibrary(p, libraryRoots, false)
 	}
 	if !Supports(k, id) {
 		return fmt.Errorf("unsupported backend %q for %s", k, id)
