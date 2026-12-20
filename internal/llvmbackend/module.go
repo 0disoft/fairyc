@@ -57,6 +57,7 @@ func (m Module) IR(units []Unit) string {
 var cSymbol = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 type generator struct {
+	readProofs     map[hir.SymbolID]readProof
 	dispatchMin    int
 	dispatchFloors map[string]int
 	resources      map[hir.Type]mir.ResourceType
@@ -101,6 +102,10 @@ func GenerateTuned(p mir.Program, entry string, id target.ID, check bool, cache 
 	return GenerateWorkspace(p, entry, id, check, cache, sdkStorage, dispatchMin, floors, 0)
 }
 func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int, floors map[string]int, sdk hir.PackageID) (Module, error) {
+	return GenerateWorkspaceWithReads(p, entry, id, check, cache, sdkStorage, dispatchMin, floors, sdk, nil)
+}
+
+func GenerateWorkspaceWithReads(p mir.Program, entry string, id target.ID, check bool, cache UnitCache, sdkStorage bool, dispatchMin int, floors map[string]int, sdk hir.PackageID, contracts map[hir.SymbolID]string) (Module, error) {
 	if err := backend.Check(p, backend.Native, id); err != nil {
 		return Module{}, err
 	}
@@ -215,6 +220,7 @@ func GenerateWorkspace(p mir.Program, entry string, id target.ID, check bool, ca
 		}
 	}
 	propagateAccess(p.Functions, g.access)
+	g.proveReads(contracts)
 	// Foreign declarations share the ABI plan with definitions, but never
 	// produce a function body or a cache unit.
 	for _, e := range p.ForeignFunctions {
@@ -468,6 +474,7 @@ func (b *builder) store(l mir.LocalID, v string) {
 }
 func (b *builder) function(f *mir.Function) {
 	b.proof.prepare(f)
+	b.proof.across = b.readProofs[f.Symbol]
 	b.proof.markViews(f, b.unit.Symbol)
 	result, params := b.boundary(f, nil)
 	if f.DropGlueFor != (hir.Type{}) {

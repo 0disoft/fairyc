@@ -28,7 +28,7 @@ func planNative(w loweredWorkspace, ws workspaceloader.Workspace, id target.ID, 
 	if !full {
 		p.Program, p.Projection = reachableSDK(w.program, ws, w.sdkStorage)
 	}
-	p.Module, p.Err = llvmbackend.GenerateWorkspace(p.Program, w.entryName, id, check, cache, w.sdkStorage, floor, floors, sdkPackage(ws))
+	p.Module, p.Err = llvmbackend.GenerateWorkspaceWithReads(p.Program, w.entryName, id, check, cache, w.sdkStorage, floor, floors, sdkPackage(ws), w.readContracts)
 	return p
 }
 

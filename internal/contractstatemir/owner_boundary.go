@@ -363,60 +363,13 @@ func verifyHIRStateOwnerMemoryBoundary(input hir.Package, function hir.Function)
 	if function.Unsafe {
 		return fmt.Errorf("state transaction owner is unsafe; unsafe owners are not admitted")
 	}
-	if hirBlockContainsUnsafeCode(function.Body) {
+	if hir.BlockContainsUnsafeCode(function.Body) {
 		return fmt.Errorf("state transaction owner contains unsafe code; unsafe code is not admitted")
 	}
 	if hirFunctionUsesRawPointer(input, function) {
 		return fmt.Errorf("state transaction owner uses a raw-pointer type; raw-pointer types are not admitted")
 	}
 	return nil
-}
-
-func hirBlockContainsUnsafeCode(block hir.Block) bool {
-	for index := range block.Statements {
-		if hirStatementContainsUnsafeCode(&block.Statements[index]) {
-			return true
-		}
-	}
-	return hirExpressionContainsUnsafeCode(block.Tail)
-}
-
-func hirStatementContainsUnsafeCode(statement *hir.Statement) bool {
-	if statement == nil {
-		return false
-	}
-	if hirExpressionContainsUnsafeCode(statement.Target) || hirExpressionContainsUnsafeCode(statement.Expression) {
-		return true
-	}
-	if statement.For == nil {
-		return false
-	}
-	return hirStatementContainsUnsafeCode(statement.For.Initializer) ||
-		hirExpressionContainsUnsafeCode(statement.For.Condition) ||
-		hirStatementContainsUnsafeCode(statement.For.Post) || hirBlockContainsUnsafeCode(statement.For.Body)
-}
-
-func hirExpressionContainsUnsafeCode(expression *hir.Expression) bool {
-	if expression == nil {
-		return false
-	}
-	if expression.Kind == hir.ExpressionUnsafe || expression.UnsafeScope != nil {
-		return true
-	}
-	for index := range expression.Children {
-		if hirExpressionContainsUnsafeCode(&expression.Children[index]) {
-			return true
-		}
-	}
-	if expression.Block != nil && hirBlockContainsUnsafeCode(*expression.Block) {
-		return true
-	}
-	for index := range expression.Arms {
-		if hirExpressionContainsUnsafeCode(&expression.Arms[index].Expression) {
-			return true
-		}
-	}
-	return false
 }
 
 func hirFunctionUsesRawPointer(input hir.Package, function hir.Function) bool {

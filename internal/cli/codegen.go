@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
+	"github.com/0disoft/fairyc/internal/compiler"
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/interfacereview"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/llvmbackend"
 	"github.com/0disoft/fairyc/internal/target"
@@ -49,7 +52,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			return invocationError(stderr, "duplicate "+k)
 		}
 		switch k {
-		case "--input-digest", "--profile", "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
+		case "--reuse-loads", "--input-digest", "--profile", "--dispatch-map", "--dispatch-min", "--lto", "--pgo-use", "--jobs", "--backend", "--target", "--cpu", "--function":
 			if i+1 == len(args) || args[i+1] == "" || strings.HasPrefix(args[i+1], "-") {
 				return invocationError(stderr, "missing value for "+k)
 			}
@@ -64,6 +67,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 			}
 			rest = append(rest, k)
 		}
+	}
+	reviewPath := opts["--reuse-loads"]
+	if reviewPath != "" && ((cmd == "build" && opts["--backend"] != "native") || opts["--mir"] != "" || opts["--target"] != "" && opts["--target"] != string(target.X8664LinuxGNU)) {
+		return invocationError(stderr, "--reuse-loads requires x86_64 Linux native build, inspect or IR/assembly emission")
 	}
 	explainDispatch := opts["--explain-dispatch"] != ""
 	if explainDispatch && (cmd != "inspect" || opts["--target"] == string(target.RISCV64NoneELF)) {
@@ -217,6 +224,16 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return code
 	}
 	workspaceLoad := time.Since(started)
+	var contracts map[hir.SymbolID]string
+	var review interfacereview.CallerEvidence
+	if reviewPath != "" {
+		saved, e := readCallerEvidence(ownershipPath(root, reviewPath))
+		if e != nil {
+			return packageFailure(stderr, e)
+		}
+		review = saved
+		policy.onChecked = func(checked compiler.Result) { contracts = interfacereview.MatchedCalls(review, workspace, checked) }
+	}
 	var err error
 	if mode == "build" && id != target.RISCV64NoneELF {
 		config.Project, err = linuxbuild.Load(root)
@@ -262,6 +279,10 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	if cached {
 		hash := sha256.New()
 		json.NewEncoder(hash).Encode(floors)
+		if reviewPath != "" {
+			fmt.Fprintln(hash, llvmbackend.ReadReuseVersion)
+			json.NewEncoder(hash).Encode(review)
+		}
 		fmt.Fprintf(hash, "dispatch-v2 %d\n", floor)
 		fmt.Fprintf(hash, "%q %x %t\n", workspace.Root, *digest, locked)
 		for _, pkg := range workspace.Packages {
@@ -301,6 +322,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				cache = units
 			}
 		}
+		w.readContracts = contracts
 		decision := planNative(w, workspace, id, opts["--full"] != "", false, cache, floor, floors)
 		w.program, projection = decision.Program, decision.Projection
 		m, err := decision.Module, decision.Err

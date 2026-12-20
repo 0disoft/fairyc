@@ -8,10 +8,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/moduleinterface"
 	"github.com/0disoft/fairyc/internal/semantic"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -57,7 +59,7 @@ func (s CallerEvidence) checksum() string {
 }
 
 func CaptureCallers(ctx context.Context, root string) (CallerEvidence, error) {
-	s := CallerEvidence{Schema: CallerSchema, Encoding: moduleinterface.BoundaryEncoding, Packages: map[string]Provider{}, Calls: []CallSite{}}
+	var s CallerEvidence
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
 		return s, err
@@ -66,6 +68,11 @@ func CaptureCallers(ctx context.Context, root string) (CallerEvidence, error) {
 	if err != nil {
 		return s, err
 	}
+	return checkedCallers(w, checked, map[hir.SymbolID]Endpoint{})
+}
+
+func checkedCallers(w workspaceloader.Workspace, checked compiler.Result, symbols map[hir.SymbolID]Endpoint) (CallerEvidence, error) {
+	s := CallerEvidence{Schema: CallerSchema, Encoding: moduleinterface.BoundaryEncoding, Packages: map[string]Provider{}, Calls: []CallSite{}}
 	if !checked.Verified {
 		return s, fmt.Errorf("caller evidence requires a verified language 23 workspace")
 	}
@@ -114,7 +121,6 @@ func CaptureCallers(ctx context.Context, root string) (CallerEvidence, error) {
 	if s.Root == "" {
 		return s, fmt.Errorf("missing local root")
 	}
-	symbols := map[hir.SymbolID]Endpoint{}
 	for _, m := range checked.Semantic.HIR.Modules {
 		uid := names[m.Package]
 		if uid == "" {
@@ -157,4 +163,60 @@ func CaptureCallers(ctx context.Context, root string) (CallerEvidence, error) {
 	})
 	s.Digest = s.checksum()
 	return s, nil
+}
+
+// MatchedCalls selects only recorded call sites with unchanged v7 interfaces.
+// A snapshot may veto reuse but cannot establish read-only behavior. The
+// backend must independently verify the current program's effects.
+func MatchedCalls(s CallerEvidence, w workspaceloader.Workspace, checked compiler.Result) map[hir.SymbolID]string {
+	if s.Schema != CallerSchema || s.Encoding != moduleinterface.BoundaryEncoding || s.Digest == "" || s.Digest != s.checksum() {
+		return nil
+	}
+	symbols := map[hir.SymbolID]Endpoint{}
+	now, err := checkedCallers(w, checked, symbols)
+	if err != nil || s.Root != now.Root || s.SDK != now.SDK {
+		return nil
+	}
+	type edge struct {
+		from, to Endpoint
+		source   string
+		offset   int
+	}
+	recorded := map[edge]bool{}
+	for _, site := range s.Calls {
+		recorded[edge{site.Caller, site.Callee, site.Source, site.Offset}] = true
+	}
+	safe := map[hir.SymbolID]bool{}
+	public := map[hir.SymbolID]bool{}
+	for _, m := range checked.Semantic.HIR.Modules {
+		if m.Boundary == nil || m.Boundary.Target != string(target.X8664LinuxGNU) {
+			continue
+		}
+		for _, f := range m.Functions {
+			safe[f.Symbol] = !f.Unsafe && f.BorrowOrigin == "" && f.ClosureTarget == nil && !hir.BlockContainsUnsafeCode(f.Body)
+			public[f.Symbol] = f.Public
+		}
+	}
+	approved := map[hir.SymbolID]string{}
+	for _, f := range checked.MIR.Functions {
+		from := symbols[f.Symbol]
+		if !safe[f.Symbol] || from.Package == "" {
+			continue
+		}
+		for _, block := range f.Blocks {
+			t := block.Terminator
+			if t.Kind != mir.TerminatorCall || !safe[t.Callee] || !public[t.Callee] {
+				continue
+			}
+			to := symbols[t.Callee]
+			if to.Package == "" || (from.Package == to.Package && from.Module == to.Module) || !recorded[edge{from, to, t.Span.Source, t.Span.StartByte}] {
+				continue
+			}
+			caller, provider := now.Packages[from.Package].ID, now.Packages[to.Package].ID
+			if caller != "" && provider != "" && caller == s.Packages[from.Package].ID && provider == s.Packages[to.Package].ID {
+				approved[f.Symbol] = caller + "/" + provider
+			}
+		}
+	}
+	return approved
 }

@@ -161,6 +161,9 @@ func (g *generator) unitKey(f *mir.Function, locals map[mir.LocalID]hir.Type, de
 		put(DispatchPlan(g.Target, f, g.dispatchMin, g.dispatchFloors))
 	}
 	put([]any{"llvm-unit-v20", g.dispatchMin, g.access[f.Symbol], hardware.Revision, f.DropGlueFor, f.DropFlags, g.Target, g.names[f.Symbol], f.Name, f.CPU, f.InlineBody, params, f.ParameterTypes, f.ResultType, f.Entry, f.Effects, types})
+	if proof, ok := g.readProofs[f.Symbol]; ok {
+		put([]any{ReadReuseVersion, proof.contract, local(proof.parameter)})
+	}
 	for _, r := range f.Resources {
 		put([]any{local(mir.LocalID(r.Symbol)), r.Type, r.Parameter})
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/clihelp"
+	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/linuxbuild"
 	"github.com/0disoft/fairyc/internal/mir"
@@ -62,6 +63,7 @@ type compiledNativeWorkspace struct {
 }
 
 type loweredWorkspace struct {
+	readContracts   map[hir.SymbolID]string
 	program         mir.Program
 	entryName       string
 	lockState       string
@@ -72,6 +74,7 @@ type loweredWorkspace struct {
 }
 
 type workspaceCompilePolicy struct {
+	onChecked                   func(compiler.Result)
 	selection                   target.ID
 	build                       *stableBuildState
 	debugSources                *cbackend.DebugSources

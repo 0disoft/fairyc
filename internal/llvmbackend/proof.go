@@ -11,6 +11,8 @@ import (
 // Proofs are local to a verified function. No optimizer assumptions are
 // written back into MIR, serialized as front-end facts or applied to C calls.
 type proofPlan struct {
+	across      readProof
+	carrying    bool
 	minLength   map[mir.LocalID]uint64
 	alias       map[mir.LocalID]string
 	uses        map[mir.LocalID]int
@@ -20,7 +22,7 @@ type proofPlan struct {
 	entry       mir.BlockID
 	predecessor map[mir.BlockID]*mir.Block
 	direct      map[hir.SymbolID]bool
-	// Only valid until the next block.
+	// Block-local values. Only the certified shared read may cross an edge.
 	values map[mir.LocalID]string
 	reads  map[mir.LocalID]string
 	loans  map[mir.LocalID]mir.LocalID
@@ -138,10 +140,23 @@ func (p *proofPlan) prepare(f *mir.Function) {
 }
 
 func (p *proofPlan) begin(block *mir.Block) {
+	// Preserve a dominating load only across the verified call and a
+	// contiguous chain of unique-predecessor continuations. Never join.
+	var carried string
+	if p.across.contract != "" && p.block != nil && p.predecessor[block.ID] == p.block {
+		kind := p.block.Terminator.Kind
+		if kind == mir.TerminatorCall || p.carrying && (kind == mir.TerminatorGoto || kind == mir.TerminatorSwitch) {
+			carried = p.reads[p.across.parameter]
+		}
+	}
 	p.block = block
 	p.beginVectorBounds(block)
 	clear(p.values)
 	clear(p.reads)
+	p.carrying = carried != ""
+	if p.carrying {
+		p.reads[p.across.parameter] = carried
+	}
 	clear(p.loans)
 }
 
@@ -151,7 +166,7 @@ func (p *proofPlan) promotes(l mir.LocalID) bool {
 }
 
 // Reuse only ordinary loads through a shared scalar borrow. Any indirect
-// mutation, opaque access, destructor or block boundary ends this window.
+// mutation, opaque access, destructor or unproven edge ends this window.
 func (p *proofPlan) invalidate(o mir.Operation) {
 	if len(p.minLength) != 0 {
 		delete(p.minLength, o.DestinationLocal)

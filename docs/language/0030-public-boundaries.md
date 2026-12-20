@@ -200,3 +200,64 @@ input errors use the existing CLI errors. Existing diff modes are unchanged.
 This check covers recorded ownership assumptions only. Verify native ABI,
 headers, library behavior and the rebuilt application separately. To roll
 back, restore the old provider, headers and lock file together.
+
+## Reusing shared reads across calls in 3.4
+
+The Go CLI offers an experimental LLVM pass for x86-64 Linux. Capture the
+application's [caller evidence](../../spec/cli/caller-evidence-v1.schema.json)
+outside the source tree, then select the pass explicitly.
+
+```sh
+fairyc ownership-diff --callers . > calls.json
+fairyc emit --ir > baseline.ll
+fairyc emit --ir --reuse-loads calls.json > candidate.ll
+fairyc inspect --release --optimization-report --json --reuse-loads calls.json
+fairyc build --backend native --release --cache --reuse-loads calls.json
+```
+
+For example, define a reader in `src/lib.fy`.
+
+```fy
+export read(a: view i32) -> i32 { return *a }
+```
+
+Call it from `src/main.fy`.
+
+```fy
+use lib as lib
+
+sum(a: view i32) -> i32 {
+    first := *a
+    middle := lib.read(a)
+    return first + middle + *a
+}
+
+main() -> i32 {
+    x := 14
+    return sum(view x)
+}
+```
+
+The last read of `*a` can use the first value. The call, overflow checks
+and trap edges remain. Compare the emitted loads and the per-function
+`reusedBorrowLoads` counter, which also counts existing local reuse.
+
+The first implementation accepts one direct call to an exported leaf
+in another module or package. Both functions take one shared scalar
+parameter and return a scalar. The compiler matches the recorded call
+site, target, SDK and both v7 identities. It independently checks the
+current verified MIR and source safety scopes before lowering separate
+units. The snapshot cannot prove memory behavior on its own. No inlining
+or extra alias attributes are required. Binary-only providers without
+verified definitions are ineligible.
+
+Writes, escapes, other calls, callbacks, raw or atomic memory operations,
+unsafe scopes and resource cleanup in either function prevent reuse.
+The value cannot cross a join. Incomplete or stale evidence leaves the
+ordinary path in place. An unreadable file or invalid JSON is an input error.
+
+The final cache includes the selected snapshot and pass revision.
+Optimized IR keys include the revision, parameter and both interface IDs.
+Omit `--reuse-loads` to return to ordinary code generation without clearing
+the cache. Keep the pass disabled by default. A single microbenchmark does
+not establish a gain for other workloads, targets or whole-module builds.

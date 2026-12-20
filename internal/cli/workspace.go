@@ -193,6 +193,9 @@ func checkWorkspaceMIR(workspace workspaceloader.Workspace, policy workspaceComp
 	if !checked.Verified {
 		return mir.Program{}, internalError(stderr)
 	}
+	if policy.onChecked != nil {
+		policy.onChecked(checked)
+	}
 	return checked.MIR, ExitSuccess
 }
 
