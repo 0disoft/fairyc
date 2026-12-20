@@ -54,12 +54,7 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 		return editorSemanticFacts{}, false
 	}
 	if bodyOnly && len(edited) == 1 && a.checkLeafEdit(ctx, previous, sourceKey{edited[0].Package, edited[0].Path}) {
-		// analyzeDocument appends selector resolutions during publication.
-		facts := previous.result
-		if n := len(facts.SelectorResolutions); n > 0 {
-			facts.Resolutions = facts.Resolutions[:len(facts.Resolutions)-n]
-		}
-		return facts, true
+		return previous.result, true
 	}
 	result, affected, graph, err := prepared.CheckEditorModulesContext(ctx, edited, local, previous.moduleGraph)
 	if err != nil || len(affected) == 0 || ctx.Err() != nil {
@@ -89,14 +84,11 @@ func (a *analysis) checkEditedModules(ctx context.Context, prepared workspacecom
 	}
 	fresh := projectEditorFacts(result)
 	old := previous.result
-	// Published resolutions have the selector facts appended. Merge each
-	// category on its own so cursor tie-breaking keeps the original order.
-	paths := old.Resolutions[:len(old.Resolutions)-len(old.SelectorResolutions)]
 	return editorSemanticFacts{
 		verified: true,
 		// An eligible edit cannot remove generic declarations in reused files.
 		RequiresGenericProvenance: old.RequiresGenericProvenance || fresh.RequiresGenericProvenance,
-		Resolutions:               replaceEditorFileFacts(paths, fresh.Resolutions, ordered, resolutionSource),
+		Resolutions:               replaceEditorFileFacts(old.Resolutions, fresh.Resolutions, ordered, resolutionSource),
 		SelectorResolutions:       replaceEditorFileFacts(old.SelectorResolutions, fresh.SelectorResolutions, ordered, resolutionSource),
 		ffiPaths:                  replaceEditorFileFacts(old.ffiPaths, fresh.ffiPaths, ordered, func(p semantic.FFIPath) sourceKey { return spanSourceKey(p.At) }),
 		ownership:                 replaceEditorFileFacts(old.ownership, fresh.ownership, ordered, func(f semantic.OwnershipUse) sourceKey { return spanSourceKey(f.At) }),

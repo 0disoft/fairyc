@@ -27,7 +27,7 @@ func (s *server) definition(d *document, offset int) []Location {
 	s.touchAnalysis(d.View)
 	var scratch [8]int
 	for _, index := range d.View.definitionCandidates(d.Path, offset, scratch[:0]) {
-		r := d.View.result.Resolutions[index]
+		r := d.View.result.resolutionAt(index)
 		if target, ok := d.View.sourceLocation(r.Target.Declaration); ok {
 			locations = append(locations, target)
 		}

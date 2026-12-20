@@ -133,7 +133,7 @@ func (s *server) planRename(d *document, offset int) (renamePlan, error) {
 		return renamePlan{}, err
 	}
 	uses := make(map[hir.Span]struct{})
-	for i, resolution := range view.result.Resolutions {
+	for i, resolution := range view.result.resolutions {
 		if i%256 == 0 && s.ctx != nil && s.ctx.Err() != nil {
 			return renamePlan{}, s.ctx.Err()
 		}
@@ -166,7 +166,7 @@ func (s *server) planRename(d *document, offset int) (renamePlan, error) {
 		}
 	}
 	shorthand := make(map[string]map[tokenSpan]struct{})
-	for _, resolution := range view.result.Resolutions {
+	for _, resolution := range view.result.resolutions {
 		if _, selected := uses[resolution.Use]; !selected || resolution.Target == target {
 			continue
 		}
@@ -386,7 +386,7 @@ type renameTranslation struct {
 }
 
 func sameRenameBindings(before, after *analysis, replacements map[string][]byte, translations map[string][]renameTranslation, target semantic.SymbolCoordinate, name string) bool {
-	if len(before.files) != len(after.files) || len(before.result.Resolutions) != len(after.result.Resolutions) {
+	if len(before.files) != len(after.files) || before.result.resolutionCount() != after.result.resolutionCount() {
 		return false
 	}
 	for key, file := range before.files {
@@ -423,11 +423,11 @@ func sameRenameBindings(before, after *analysis, replacements map[string][]byte,
 		}
 		return span
 	}
-	found := make(map[semantic.Resolution]int, len(after.result.Resolutions))
-	for _, use := range after.result.Resolutions {
+	found := make(map[semantic.Resolution]int, after.result.resolutionCount())
+	for _, use := range after.result.resolutions {
 		found[use]++
 	}
-	for _, use := range before.result.Resolutions {
+	for _, use := range before.result.resolutions {
 		if use.Target == target {
 			use.Target.Name = name
 		}

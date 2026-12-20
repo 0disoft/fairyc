@@ -62,7 +62,7 @@ func (s *server) references(d *document, offset int, includeDeclaration bool) ([
 			return nil, err
 		}
 	}
-	for i, resolution := range view.result.Resolutions {
+	for i, resolution := range view.result.resolutions {
 		if i%256 == 0 && s.ctx != nil && s.ctx.Err() != nil {
 			return nil, s.ctx.Err()
 		}
@@ -82,7 +82,7 @@ func (s *server) referenceTarget(d *document, offset int) (semantic.SymbolCoordi
 	found := false
 	var scratch [8]int
 	for _, index := range view.definitionCandidates(d.Path, offset, scratch[:0]) {
-		candidate := view.result.Resolutions[index].Target
+		candidate := view.result.resolutionAt(index).Target
 		if found && candidate != target {
 			return target, false, errAmbiguousReference
 		}
@@ -91,7 +91,7 @@ func (s *server) referenceTarget(d *document, offset int) (semantic.SymbolCoordi
 	if found {
 		return target, true, nil
 	}
-	for i, resolution := range view.result.Resolutions {
+	for i, resolution := range view.result.resolutions {
 		if i%256 == 0 && s.ctx != nil && s.ctx.Err() != nil {
 			return target, false, s.ctx.Err()
 		}

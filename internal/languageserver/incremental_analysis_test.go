@@ -386,3 +386,52 @@ func TestEditorDeclarationImpact(t *testing.T) {
 		})
 	}
 }
+
+func TestSequentialSelectorNavigationMatchesFreshAnalysis(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "src", "main.fy")
+	writeProjectRootFile(t, filepath.Join(root, "fairy.toml"), projectRootManifest("test.editor.sequence", "sequence", "src", ""))
+	const original = "module main; struct Data { i32 value; } pub fn i32 work() { let Data x = Data{.value = 1}; return x.value; }"
+	writeProjectRootFile(t, path, original)
+	d := &document{URI: fileURI(path), Path: path}
+	s := server{ctx: context.Background(), docs: map[string]*document{d.URI: d}, workspaceRoots: []string{root}, renameSupported: true}
+	body := strings.Replace(original, "= 1", "= 22", 1)
+	private := body + " fn i32 helper() { return 0; }"
+	signature := strings.Replace(private, "work()", "work(i32 unused)", 1)
+	for i, source := range []string{original, body, private, signature, original} {
+		d.Text = []byte(source)
+		d.Version++
+		d.positionIndex = nil
+		opts := analysisOptions{sourceLimit: 8 << 20}
+		live, err := analyzeDocument(s.ctx, d, root, s.docs, opts)
+		if err != nil || !live.clean || len(live.result.SelectorResolutions) == 0 {
+			t.Fatalf("step %d: %v %+v", i, err, live.diagnostics)
+		}
+		d.View = nil
+		d.LastClean = nil
+		fresh, err := analyzeDocument(s.ctx, d, root, s.docs, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		offset := strings.LastIndex(source, "value")
+		inspect := func(a *analysis) []any {
+			d.View = a
+			refs, e := s.references(d, offset, true)
+			if e != nil || len(refs) < 2 {
+				t.Fatalf("references %v %v", refs, e)
+			}
+			plan, e := s.planRename(d, offset)
+			if e != nil || len(plan.files) != 1 {
+				t.Fatalf("rename %v", e)
+			}
+			tokens, e := s.semanticTokens(d)
+			if e != nil || len(tokens.Data) == 0 {
+				t.Fatalf("tokens %v", e)
+			}
+			return []any{refs, plan.files[0].spans, tokens, s.definition(d, offset)}
+		}
+		if !reflect.DeepEqual(inspect(fresh), inspect(live)) {
+			t.Fatalf("navigation differs at edit %d", i)
+		}
+	}
+}

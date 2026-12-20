@@ -53,25 +53,26 @@ func (a *analysis) fileResolutionRuns(path string, check func() error) ([][]sema
 		return a.resolutionRuns[path], nil
 	}
 	byPath := make(map[string][][]semantic.Resolution, len(a.files))
-	resolutions := a.result.Resolutions
-	for start := 0; start < len(resolutions); {
-		use := resolutions[start].Use
-		end := start
-		for ; end < len(resolutions); end++ {
-			if end%256 == 0 {
-				if err := check(); err != nil {
-					return nil, err
+	for _, resolutions := range a.result.resolutionGroups() {
+		for start := 0; start < len(resolutions); {
+			use := resolutions[start].Use
+			end := start
+			for ; end < len(resolutions); end++ {
+				if end%256 == 0 {
+					if err := check(); err != nil {
+						return nil, err
+					}
+				}
+				next := resolutions[end].Use
+				if next.Package != use.Package || next.Source != use.Source {
+					break
 				}
 			}
-			next := resolutions[end].Use
-			if next.Package != use.Package || next.Source != use.Source {
-				break
+			if file, ok := a.file(use); ok && file.Path != "" {
+				byPath[file.Path] = append(byPath[file.Path], resolutions[start:end])
 			}
+			start = end
 		}
-		if file, ok := a.file(use); ok && file.Path != "" {
-			byPath[file.Path] = append(byPath[file.Path], resolutions[start:end])
-		}
-		start = end
 	}
 	a.resolutionRuns = byPath
 	return byPath[path], nil

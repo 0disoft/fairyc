@@ -47,11 +47,11 @@ func (s *server) hover(d *document, offset int) *hoverResult {
 	var scratch [8]int
 	var selected *semantic.Resolution
 	for _, index := range view.definitionCandidates(d.Path, offset, scratch[:0]) {
-		resolution := &view.result.Resolutions[index]
+		resolution := view.result.resolutionAt(index)
 		if selected != nil && selected.Target != resolution.Target {
 			return nil
 		}
-		selected = resolution
+		selected = &resolution
 	}
 	if selected != nil {
 		target := selected.Target

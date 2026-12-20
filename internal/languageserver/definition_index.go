@@ -12,7 +12,7 @@ type definitionSpan struct {
 // than one package identity, so group through file() rather than Source alone.
 func (a *analysis) indexDefinitions(path string) []definitionSpan {
 	var spans []definitionSpan
-	for index, resolution := range a.result.Resolutions {
+	for index, resolution := range a.result.resolutions {
 		if resolution.Use.EndByte <= resolution.Use.StartByte {
 			continue
 		}
@@ -21,10 +21,10 @@ func (a *analysis) indexDefinitions(path string) []definitionSpan {
 		}
 	}
 	sort.Slice(spans, func(i, j int) bool {
-		return a.result.Resolutions[spans[i].resolution].Use.StartByte < a.result.Resolutions[spans[j].resolution].Use.StartByte
+		return a.result.resolutionAt(spans[i].resolution).Use.StartByte < a.result.resolutionAt(spans[j].resolution).Use.StartByte
 	})
 	for index := range spans {
-		end := a.result.Resolutions[spans[index].resolution].Use.EndByte
+		end := a.result.resolutionAt(spans[index].resolution).Use.EndByte
 		if index > 0 {
 			end = max(end, spans[index-1].maxEnd)
 		}
@@ -47,11 +47,11 @@ func (a *analysis) definitionCandidates(path string, offset int, matches []int) 
 		a.definitions[path] = spans
 	}
 	hi := sort.Search(len(spans), func(i int) bool {
-		return a.result.Resolutions[spans[i].resolution].Use.StartByte > offset
+		return a.result.resolutionAt(spans[i].resolution).Use.StartByte > offset
 	})
 	lo := sort.Search(hi, func(i int) bool { return spans[i].maxEnd > offset })
 	for _, span := range spans[lo:hi] {
-		if offset < a.result.Resolutions[span.resolution].Use.EndByte {
+		if offset < a.result.resolutionAt(span.resolution).Use.EndByte {
 			matches = append(matches, span.resolution)
 		}
 	}

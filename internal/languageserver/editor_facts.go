@@ -64,3 +64,29 @@ func projectEditorFacts(compiled compiler.Result) editorSemanticFacts {
 	}
 	return facts
 }
+
+// Navigation indices follow compiler path order, then selector order.
+// Incremental checks replace each group independently.
+func (f *editorSemanticFacts) resolutionGroups() [2][]semantic.Resolution {
+	return [2][]semantic.Resolution{f.Resolutions, f.SelectorResolutions}
+}
+func (f *editorSemanticFacts) resolutionCount() int {
+	return len(f.Resolutions) + len(f.SelectorResolutions)
+}
+func (f *editorSemanticFacts) resolutionAt(i int) semantic.Resolution {
+	if i < len(f.Resolutions) {
+		return f.Resolutions[i]
+	}
+	return f.SelectorResolutions[i-len(f.Resolutions)]
+}
+func (f *editorSemanticFacts) resolutions(yield func(int, semantic.Resolution) bool) {
+	index := 0
+	for _, group := range f.resolutionGroups() {
+		for _, item := range group {
+			if !yield(index, item) {
+				return
+			}
+			index++
+		}
+	}
+}
