@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-frames:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "emcc",
+    "arguments",
+    "exports",
+    "imports",
+    "memoryBytes",
+    "stackBytes",
+    "sha256",
+    "maximumMemoryBytes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.browser-frames/v1"
+    },
+    "target": {
+      "const": "wasm32-unknown-emscripten"
+    },
+    "emcc": {
+      "const": "3.1.69"
+    },
+    "arguments": {
+      "type": "array",
+      "minItems": 14,
+      "items": false,
+      "prefixItems": [
+        {
+          "const": "-std=c11"
+        },
+        {
+          "enum": [
+            "-O1",
+            "-O2"
+          ]
+        },
+        {
+          "const": "--no-entry"
+        },
+        {
+          "const": "-sSTANDALONE_WASM=1"
+        },
+        {
+          "const": "-sWASM_BIGINT=1"
+        },
+        {
+          "const": "-sERROR_ON_UNDEFINED_SYMBOLS=1"
+        },
+        {
+          "const": "-sALLOW_MEMORY_GROWTH=1"
+        },
+        {
+          "const": "-sINITIAL_MEMORY=16777216"
+        },
+        {
+          "const": "-sSTACK_SIZE=1048576"
+        },
+        {
+          "const": "-sEXPORTED_FUNCTIONS=_fairy_step,_fairy_frame_version,_fairy_frame_capacity,_fairy_frame_init,_fairy_frame_offset,_fairy_frame_bytes,_fairy_frame_generation,_fairy_frame_tick,_fairy_frame_shutdown"
+        },
+        {
+          "const": "-sMAXIMUM_MEMORY=33554432"
+        },
+        {
+          "const": "exports.c"
+        },
+        {
+          "const": "-o"
+        },
+        {
+          "const": "fairyc.wasm"
+        }
+      ]
+    },
+    "exports": {
+      "const": [
+        "fairy_step",
+        "fairy_frame_version",
+        "fairy_frame_capacity",
+        "fairy_frame_init",
+        "fairy_frame_offset",
+        "fairy_frame_bytes",
+        "fairy_frame_generation",
+        "fairy_frame_tick",
+        "fairy_frame_shutdown"
+      ]
+    },
+    "imports": {
+      "const": []
+    },
+    "memoryBytes": {
+      "const": 16777216
+    },
+    "stackBytes": {
+      "const": 1048576
+    },
+    "sha256": {
+      "type": "object",
+      "required": [
+        "exports.c",
+        "fairyc_exports.h",
+        "fairyc.mjs",
+        "fairyc.wasm"
+      ],
+      "maxProperties": 4,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "maximumMemoryBytes": {
+      "const": 33554432
+    }
+  }
+}

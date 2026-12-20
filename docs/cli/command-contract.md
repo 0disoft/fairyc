@@ -24,6 +24,9 @@ accepts repeated `--export module::function=fairy_name`, a required
 `--output build/name.zip`, and optional `--locked` and `--release`.
 The [scalar library bundle](../abi/wasm32-emscripten.md#browser-scalar-libraries-in-38)
 uses C11 with -O1 by default or -O2 in release mode. Executable builds remain blocked.
+The optional [frame buffer profile](../abi/wasm32-emscripten.md#frame-buffers-in-39)
+adds `--frame-buffer` for a single `fairy_step` export in v3.9. Its loader
+returns a session and its build record uses `fairyc.browser-frames/v1`.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

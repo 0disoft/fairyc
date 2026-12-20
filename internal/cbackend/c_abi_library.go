@@ -31,6 +31,7 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
+	BrowserFrames    bool
 	ABI              string
 	Header           string
 	Source           string
@@ -69,6 +70,7 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 }
 
 type CABILibraryOptions struct {
+	BrowserFrames bool
 	Records       bool
 	NestedRecords bool
 	ByteArrays    bool
@@ -134,8 +136,11 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		seen[item.Function] = true
 		names = append(names, item.Function)
 	}
+	if options.BrowserFrames && (profile.Target != target.Wasm32Emscripten || len(exports) != 1 || exports[0].Symbol != "fairy_step") {
+		return CABILibrary{}, fmt.Errorf("--frame-buffer requires one wasm32 export named fairy_step")
+	}
 	if profile.Target == target.Wasm32Emscripten {
-		if options != (CABILibraryOptions{}) {
+		if options != (CABILibraryOptions{BrowserFrames: options.BrowserFrames}) {
 			return CABILibrary{}, fmt.Errorf("wasm32 requires scalar library options")
 		}
 		if err := backend.Check(program, backend.C, profile.Target, names...); err != nil {
@@ -208,6 +213,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	for i, item := range exports {
 		index := indices[i]
 		fn := plan.functions[index]
+		if options.BrowserFrames && (fn.ResultType != hir.TypeI32 || !slices.Equal(fn.ParameterTypes, []hir.Type{hir.TypeI32, hir.TypeI32})) {
+			return CABILibrary{}, fmt.Errorf("fairy_step requires (i32, i32) -> i32")
+		}
 		result, ok := transport(fn.ResultType)
 		if !ok {
 			if !options.Records {
@@ -244,6 +252,10 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 				Symbol: item.Symbol, Result: cabi.LibraryType{C: result}, Parameters: signatureTypes,
 			})
 		}
+	}
+	if options.BrowserFrames {
+		library.BrowserFrames = true
+		symbols = appendFrameAPI(&declarations, &wrappers, symbols)
 	}
 	body := declarations.String()
 	if options.CXX23 {

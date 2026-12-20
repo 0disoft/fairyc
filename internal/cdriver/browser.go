@@ -25,6 +25,12 @@ const (
 //go:embed browser_loader.mjs
 var browserLoader string
 
+//go:embed browser_scalar.mjs
+var scalarAPI string
+
+//go:embed browser_frames.mjs
+var frameAPI string
+
 type BrowserLibrary struct {
 	Wasm, Loader, Record []byte
 }
@@ -64,13 +70,20 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 	if release {
 		opt = "-O2"
 	}
+	limit, loaderAPI, growth, schema := browserMemory, scalarAPI, "0", "fairyc.browser-library/v1"
+	if library.BrowserFrames {
+		limit, loaderAPI, growth, schema = 2*browserMemory, frameAPI, "1", "fairyc.browser-frames/v1"
+	}
 	args := []string{
 		"-std=c11", opt, "--no-entry", "-sSTANDALONE_WASM=1", "-sWASM_BIGINT=1",
-		"-sERROR_ON_UNDEFINED_SYMBOLS=1", "-sALLOW_MEMORY_GROWTH=0",
+		"-sERROR_ON_UNDEFINED_SYMBOLS=1", "-sALLOW_MEMORY_GROWTH=" + growth,
 		fmt.Sprintf("-sINITIAL_MEMORY=%d", browserMemory), fmt.Sprintf("-sSTACK_SIZE=%d", browserStack),
 		"-sEXPORTED_FUNCTIONS=_" + strings.Join(library.ExportedSymbols, ",_"),
-		"exports.c", "-o", "fairyc.wasm",
 	}
+	if library.BrowserFrames {
+		args = append(args, fmt.Sprintf("-sMAXIMUM_MEMORY=%d", limit))
+	}
+	args = append(args, "exports.c", "-o", "fairyc.wasm")
 	if _, err := invoke("emcc", args...); err != nil {
 		return BrowserLibrary{}, err
 	}
@@ -82,7 +95,7 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 	if err != nil {
 		return BrowserLibrary{}, err
 	}
-	loader := []byte(fmt.Sprintf("const api = %s, pages = %d;\n%s", api, browserMemory/65536, browserLoader))
+	loader := []byte(fmt.Sprintf("const api = %s, pages = %d, maxPages = %d;\n%s\n%s", api, browserMemory/65536, limit/65536, browserLoader, loaderAPI))
 	if err = os.WriteFile(filepath.Join(dir, "fairyc.mjs"), loader, 0600); err != nil {
 		return BrowserLibrary{}, err
 	}
@@ -93,12 +106,16 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 	for name, data := range map[string][]byte{library.HeaderName(): []byte(library.Header), "exports.c": []byte(library.Source), "fairyc.wasm": wasm, "fairyc.mjs": loader} {
 		hashes[name] = fmt.Sprintf("%x", sha256.Sum256(data))
 	}
-	record, err := json.MarshalIndent(map[string]any{
-		"schema": "fairyc.browser-library/v1", "target": target.Wasm32Emscripten,
+	metadata := map[string]any{
+		"schema": schema, "target": target.Wasm32Emscripten,
 		"emcc": BrowserCompilerVersion, "arguments": args, "exports": library.ExportedSymbols,
 		"imports": []string{}, "memoryBytes": browserMemory, "stackBytes": browserStack,
 		"sha256": hashes,
-	}, "", "  ")
+	}
+	if library.BrowserFrames {
+		metadata["maximumMemoryBytes"] = limit
+	}
+	record, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {
 		return BrowserLibrary{}, err
 	}

@@ -141,3 +141,76 @@ The record captures compiler version, exact arguments, selected symbols,
 memory settings and SHA-256 hashes of the four other members. Use a fresh
 output path for each build. To roll back, serve the previous matching
 loader and Wasm together.
+
+## Frame buffers in 3.9
+
+The experimental `--frame-buffer` profile takes one explicit export named
+`fairy_step` with signature `(i32, i32) -> i32`. Each tick calls it once per
+record with the previous x and a common delta. The adapter preserves y,
+width and height. The call from JS advances all records together. Normal
+language 23 ownership and public boundary checks run before C emission.
+
+From [examples/browser_frames](../../examples/browser_frames/src/main.fy)
+with the same SDK as the scalar example, run
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --frame-buffer --export main::step=fairy_step --release --output build/frames.zip
+unzip build/frames.zip -d build/site
+cp verify.mjs build/site/
+```
+
+Serve the site directory over HTTP and run this in the browser console.
+
+```js
+const {load} = await import("./fairyc.mjs")
+const session = await load()
+const first = session.init(new Int32Array([10, 20, 8, 8]))
+const next = session.tick(-3, first)
+const snapshot = next.copyTo(new Int32Array(4)) // [7, 20, 8, 8]
+session.shutdown()
+const {verify} = await import("./verify.mjs")
+console.log(await verify(await load()))
+```
+
+### Lifetime and errors
+
+- `load()` creates an independent session. ABI version 1 accepts 1 through
+  65,536 records of four little-endian i32 words. `init(records)` copies the
+  input and retains a private seed for recovery. Call it once per session.
+- `frame()` returns the current handle with `epoch`, `generation`, `offset`
+  and `bytes`. `copyTo(destination)` requires a sufficiently large Int32Array.
+  It obtains a fresh view of Wasm memory and checks alignment, byte length
+  and bounds. A snapshot belongs to the caller. Handles remain valid only
+  until a successful tick, instance replacement or shutdown.
+- `tick(delta, expected = session.frame())` writes to the other buffer.
+  A stale token or exhausted uint32 generation returns false. Invalid JS
+  arguments raise RangeError. Both leave the published frame intact. A
+  successful tick publishes the new generation after every record succeeds.
+- A Wasm trap discards the instance and invalidates every handle. The loader
+  creates a new instance from the compiled module, restores the seed at
+  generation 1, increments the epoch and rethrows the trap. Catch it and
+  obtain `session.frame()` to continue. No failed tick is replayed. If
+  reinitialization fails the session closes.
+- `grow(pages)` grows the unshared memory in 64 KiB pages from 16 MiB up to
+  32 MiB. It returns the previous page count. `shutdown()` releases the
+  instance and seed, returning true for the first initialized shutdown and
+  false on repeated calls. Use a fresh session to start again.
+
+### Wasm boundary and measurement
+
+The [build record](../../spec/cli/browser-frames-v1.schema.json) lists
+the step function and the generated `fairy_frame_*` functions. The header
+describes their signatures. Raw hosts initialize with a record count, copy
+the seed into the reported byte range and pass the current generation to
+tick. Init and tick return a nonzero generation on success and zero on
+rejection. Raw hosts own all view invalidation and instance disposal.
+The JS loader keeps memory private and checks handle identity at runtime.
+
+The [browser check](../../examples/browser_frames/verify.mjs) processes
+1,000 records for 1,000 ticks before forcing growth and a last-record trap.
+Chrome 159 on Ubuntu reported 256 pages, 2,097,152 reserved bytes and
+32,000 active bytes at generations 1 and 1,001. The two Wasm arrays are
+static. `stats()` reports their capacity and active spans, excluding JS
+objects, snapshots and the recovery seed. To return to the scalar API,
+omit `--frame-buffer` and deploy the matching loader and Wasm together.

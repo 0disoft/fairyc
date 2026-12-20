@@ -34,8 +34,8 @@ export async function inspect(bytes) {
         const length = uint();
         const end = pos + length;
         if (id === 8) throw Error("unexpected wasm start function");
-        if (id === 5 && (uint() !== 1 || uint() !== 1 || uint() !== pages || uint() !== pages))
-            throw Error("expected one fixed, unshared wasm32 memory");
+        if (id === 5 && (uint() !== 1 || uint() !== 1 || uint() !== pages || uint() !== maxPages))
+            throw Error("invalid wasm32 memory limits or sharing");
         pos = end;
     }
     return module;
@@ -45,7 +45,5 @@ export async function load(url = new URL("./fairyc.wasm", import.meta.url)) {
     const response = await fetch(url);
     if (!response.ok) throw Error("wasm fetch failed " + response.status);
     const module = await inspect(new Uint8Array(await response.arrayBuffer()));
-    const {exports} = await WebAssembly.instantiate(module);
-    exports._initialize();
-    return Object.freeze(Object.fromEntries(api.map(name => [name, exports[name]])));
+    return openModule(module);
 }
