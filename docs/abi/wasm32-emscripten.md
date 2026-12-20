@@ -214,3 +214,11 @@ Chrome 159 on Ubuntu reported 256 pages, 2,097,152 reserved bytes and
 static. `stats()` reports their capacity and active spans, excluding JS
 objects, snapshots and the recovery seed. To return to the scalar API,
 omit `--frame-buffer` and deploy the matching loader and Wasm together.
+
+## WebGPU frame validation in 3.10
+
+The [move_x_v1 example](../../examples/webgpu_move_x/README.md) connects
+the frame session to a browser-owned WebGPU renderer. It checks signed
+integer vertex records, pixel coordinates and trap isolation for the existing
+frame ABI. WebGPU is required only for this example's rendering checks.
+The scalar and frame library formats are unchanged.

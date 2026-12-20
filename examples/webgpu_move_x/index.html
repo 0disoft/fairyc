@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fairy C · WebGPU frame check</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4ee;color:#182622;font:16px system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:4vh 24px}
+header,figcaption,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #a9b5ab;padding-bottom:18px}
+small,output,code,footer,button{font:14px ui-monospace,monospace}
+header b{font-size:20px;letter-spacing:-.6px}
+h1{margin:28px 0 2px;font:600 clamp(32px,6vw,56px) ui-monospace,monospace;letter-spacing:-.06em}
+p{margin:8px 0 22px;line-height:1.5}
+section{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+figure{margin:0;min-width:0}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#d8ddd6}
+figcaption{margin:12px 0 6px}
+output{display:block;line-height:1.6}
+article{margin-top:24px;border-block:1px solid #a9b5ab;padding:15px 0}
+code{overflow-wrap:anywhere}
+footer{margin-top:20px}
+button{background:#183e34;color:white;border:none;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.55}
+#status{background:#e5e6dd;padding:5px 12px}
+[data-state=passed] #status{background:#bcf1b2}
+[data-state=failed] #status{background:#ffc6b8}
+@media(max-width:630px){section{grid-template-columns:1fr}}
+</style>
+<main>
+<header><b>Fairy C</b><small>WASM32 / WEBGPU</small><small id="status" role="status">Checking…</small></header>
+<h1>move_x_v1</h1>
+<p>One tick moves the first square from (10, 20) to (7, 20). Each canvas shows a 64 × 64 render target.</p>
+<section>
+<figure><canvas width="64" height="64" aria-label="One square"></canvas><figcaption><b>1 instance</b><small>8 × 8 px</small></figcaption><output></output></figure>
+<figure><canvas width="64" height="64" aria-label="Two squares and 998 points"></canvas><figcaption><b>1,000 instances</b><small>1 batch</small></figcaption><output></output></figure>
+</section>
+<article>
+<div class="row"><small>First GPU record · LE</small><code id="bytes">—</code></div>
+<output id="trap"></output>
+</article>
+<footer><span id="adapter">Requesting adapter…</span><button disabled>Run again</button></footer>
+</main>
+<script type="module">
+const find = s => document.querySelector(s);
+const status = find("#status");
+const button = find("button");
+function report(state, text) {
+    document.body.dataset.state = state;
+    status.textContent = text;
+}
+async function run() {
+    button.disabled = true;
+    report("running", "Checking…");
+    for (const output of document.querySelectorAll("output")) output.textContent = "";
+    find("#bytes").textContent = "—";
+    try {
+        const {verify} = await import("./verify.mjs");
+        const adapter = await navigator.gpu?.requestAdapter();
+        if (!adapter) throw Error("No WebGPU adapter. Pixel checks not run.");
+        const info = adapter.info;
+        find("#adapter").textContent = [info.vendor, info.architecture, info.isFallbackAdapter ? "fallback" : "WebGPU"].join(" · ");
+        const device = await adapter.requestDevice();
+        try {
+            const results = await verify(device, document.querySelectorAll("canvas"));
+            document.querySelectorAll("figure output").forEach((out, i) => {
+                const r = results[i];
+                out.textContent = r.white + " white pixels · " + r.uploadedBytes + " B · " + r.draws + " draw";
+            });
+            find("#bytes").textContent = results[0].first;
+            find("#trap").textContent = "Overflow trapped. Previous frame unchanged.";
+            report("passed", "Checks passed");
+            console.log("move_x_v1", JSON.stringify(results));
+        } finally { device.destroy(); }
+    } catch (error) {
+        report("failed", "Check failed");
+        find("#adapter").textContent = error.message;
+        console.error(error);
+    } finally { button.disabled = false; }
+}
+button.addEventListener("click", run);
+run();
+</script>
+</html>
