@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
 const (
+	BoundaryMIRVersion  = "fairyc-mir-ownership/1"
 	ParallelMIRVersion  = "fairyc-mir-parallel/3"
 	HardwareMIRVersion  = "fairyc-mir-hardware/1"
 	LayoutMIRVersion    = "fairyc-mir-layout/1"
@@ -44,6 +46,11 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	for _, f := range program.ForeignFunctions {
+		if strings.HasPrefix(f.Ownership, "v7:") {
+			return BoundaryMIRVersion
+		}
+	}
 	for i := range program.Functions {
 		if mir.HasParallel(&program.Functions[i]) {
 			return ParallelMIRVersion

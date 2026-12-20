@@ -297,7 +297,7 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 	}
 	var pin *sdkstdlib.Pin
 	sdkVersion := sdkstdlib.Version
-	if !vectorCandidate && packages[pathIndexes["."]].Manifest.Package.Language == source.LanguageV2 {
+	if !vectorCandidate && source.NameFirst(packages[pathIndexes["."]].Manifest.Package.Language) {
 		sdkVersion = sdkstdlib.NameFirstVersion
 	}
 	if readPin != nil {
@@ -306,6 +306,9 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 			return Workspace{}, err
 		}
 		if pin != nil {
+			if packages[0].Manifest.Package.Language == source.LanguageV3 && pin.Version != sdkstdlib.NameFirstVersion {
+				return Workspace{}, &LoadError{Reason: ReasonLanguageMismatch, Path: ".", Detail: "language 23 requires SDK " + sdkstdlib.NameFirstVersion}
+			}
 			sdkVersion = pin.Version
 		}
 	}
@@ -483,7 +486,7 @@ func loadPackageOverlays(packagePath, directory, sourceRoot string, manifest pro
 			}
 			return Package{}, loadErr
 		}
-		if file.Module != nil && file.Module.V2 != (manifest.Package.Language == source.LanguageV2) {
+		if file.Module != nil && file.Module.V2 != source.NameFirst(manifest.Package.Language) {
 			return Package{}, &LoadError{Reason: ReasonLanguageMismatch, Path: portablePath(packagePath, sourceRoot, absolute), Detail: "name-first sources require fairyc-language/22 and cannot mix with module declarations"}
 		}
 		sources = append(sources, file)
@@ -596,7 +599,7 @@ func validateDependencyDeclarations(packages []Package, pathIndexes map[string]i
 
 func validateDeclarationsForLanguage(packages []Package, pathIndexes map[string]int, language string) error {
 	rootLanguage := packages[0].Manifest.Package.Language
-	if rootLanguage != language && !(language == sdkstdlib.LanguageRevision && rootLanguage == source.LanguageV2) {
+	if rootLanguage != language && !(language == sdkstdlib.LanguageRevision && source.NameFirst(rootLanguage)) {
 		detail := fmt.Sprintf("got %q, compiler requires %q", rootLanguage, language)
 		if rootLanguage == "fairyc-language/20" {
 			detail += ", run fairyc migrate --plan"

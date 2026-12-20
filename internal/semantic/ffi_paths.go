@@ -38,6 +38,7 @@ const (
 )
 
 type ffiFlow struct {
+	release                                  *symbol
 	provenLoop                               bool
 	breaks                                   ffiState
 	repeatedCleanup, borrowAfterRelease      bool
@@ -92,7 +93,7 @@ func (f *ffiFlow) adoptionField(e *ast.Expression) *ast.Expression {
 	if f.raw == nil {
 		return nil
 	}
-	return f.a.adoptionField(e, f.raw)
+	return f.a.adoptionField(e, f.raw, f.release)
 }
 
 func (f *ffiFlow) block(b *ast.Block, s ffiState) ffiState {
@@ -266,6 +267,16 @@ func (f *ffiFlow) expr(e *ast.Expression, s ffiState) ffiState {
 			if f.target(arg) && fn != nil && i < len(fn.ownership.Slots) {
 				mode := fn.ownership.Slots[i]
 				if mode.Consumes() {
+					if f.release != nil {
+						if fn.underlyingFFI() != f.release {
+							f.uncertain(e.Span, s)
+						} else {
+							if f.a.reviewedTransfers == nil {
+								f.a.reviewedTransfers = make(map[*ast.Expression]bool)
+							}
+							f.a.reviewedTransfers[arg] = true
+						}
+					}
 					consumes++
 					if f.proof != nil && f.receiver != nil {
 						f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)
@@ -456,6 +467,9 @@ func (f *ffiFlow) releaseBranches(binding *ast.Binding, rest []ast.Statement, ta
 	return 0, 0, false
 }
 func (f *ffiFlow) releaseEdges(fn *symbol, call *ast.Expression, c []*ast.Expression, s ffiState, successThen bool) ffiState {
+	if f.release != nil && fn.underlyingFFI() != f.release {
+		f.uncertain(call.Span, s)
+	}
 	cond := c[0]
 	if f.proof != nil {
 		f.proof.consumers = append(f.proof.consumers, fn.underlyingFFI().id)

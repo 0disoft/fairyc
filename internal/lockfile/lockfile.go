@@ -228,8 +228,8 @@ func validate(document Document, historical bool) error {
 		}
 	}
 	schema, language := SchemaVersion, sdkstdlib.LanguageRevision
-	if document.Language == source.LanguageV2 {
-		language = source.LanguageV2
+	if source.NameFirst(document.Language) {
+		language = document.Language
 	}
 	if historical {
 		schema, language = "fairyc.lock/v1", "fairyc-language/20"
@@ -285,10 +285,17 @@ func validate(document Document, historical bool) error {
 			}
 		case workspaceloader.SourceKindSDK:
 			standardLibraryCount++
+			sdkAllowed := historical || record.Version == sdkstdlib.Version
+			switch document.Language {
+			case source.LanguageV2:
+				sdkAllowed = sdkAllowed || record.Version == sdkstdlib.NameFirstVersion || record.Version == sdkstdlib.PreviousNameFirstVersion
+			case source.LanguageV3:
+				sdkAllowed = record.Version == sdkstdlib.NameFirstVersion
+			}
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||
 				record.PackageUID != sdkstdlib.PackageUID || !projectmanifest.ValidExactVersion(record.Version) ||
 				record.SDKIdentity != sdkstdlib.SDKIdentity || record.RuntimeABI != sdkstdlib.RuntimeABI ||
-				(!historical && record.Version != sdkstdlib.Version && !(document.Language == source.LanguageV2 && (record.Version == sdkstdlib.NameFirstVersion || record.Version == sdkstdlib.PreviousNameFirstVersion))) || len(record.Features) != 0 ||
+				!sdkAllowed || len(record.Features) != 0 ||
 				record.SourceIdentity != sdkstdlib.SourceIdentity(record.SDKIdentity, record.RuntimeABI, digest) {
 				return fmt.Errorf("lock package %q has contradictory SDK source origin", record.ID)
 			}

@@ -61,7 +61,7 @@ func parseNewSpec(arguments []string) (projectscaffold.Spec, error) {
 	}
 	switch spec.Template {
 	case "", "console":
-		spec.Template = "v2"
+		spec.Template = "v3"
 	case "v1":
 		spec.Template = "console"
 	}

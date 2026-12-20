@@ -48,9 +48,11 @@ function readEvidence(path) {
 
 function readSDKIdentity(bytes, revision, version) {
   const text = bytes.toString('utf8').replaceAll('\r\n', '\n');
-  const current = /^Fairy C Stage 0\nproduct: (\S+)\ncompiler: [^\n]+\nsdk: (\S+) (\S+)\nlanguage: (\S+)\ndefault console: fairyc-language\/22 \(SDK \S+\)\nruntime: (\S+)\nrevision: ([0-9a-f]{40})\nmodified: false\n$/u.exec(text);
+  const current = /^Fairy C Stage 0\nproduct: (\S+)\ncompiler: [^\n]+\nsdk: (\S+) (\S+)\nlanguage: (\S+)\ndefault console: fairyc-language\/(?:22|23) \(SDK \S+\)\nruntime: (\S+)\nrevision: ([0-9a-f]{40})\nmodified: false\n$/u.exec(text);
   if (current) {
     assert.equal(current[1], version, 'installed product version differs');
+    const language = /^v[012]\./u.test(version) ? 22 : 23;
+    assert.ok(text.includes('\ndefault console: fairyc-language/' + language + ' ('), 'installed console language differs');
     assert.equal(current[6], revision, 'invalid installed compiler identity or revision');
     return { identity: current[2], version: current[3], language_revision: current[4], runtime_abi: current[5] };
   }

@@ -31,7 +31,7 @@ func languageReference(args []string, out, stderr io.Writer) int {
 	var text string
 	switch {
 	case slices.Equal(args, []string{"language", "--json"}):
-		report := map[string]any{"schemaVersion": "fairyc.language/v1", "language": source.LanguageV2, "sdk": sdkstdlib.NameFirstVersion, "grammar": grammar.Language22, "examples": topics}
+		report := map[string]any{"schemaVersion": "fairyc.language/v1", "language": source.LanguageV3, "sdk": sdkstdlib.NameFirstVersion, "grammar": grammar.Language23, "examples": topics}
 		if json.NewEncoder(out).Encode(report) != nil {
 			return outputError(stderr)
 		}

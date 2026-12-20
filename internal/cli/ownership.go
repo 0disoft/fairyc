@@ -28,6 +28,9 @@ func ownershipPath(root, name string) string {
 }
 
 func runOwnershipDiff(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "--contracts" {
+		return runBoundaryReview(ctx, args[1:], root, out, stderr)
+	}
 	if len(args) >= 3 && args[2] == "--ffi" {
 		const usage = "ownership-diff <baseline> <candidate> --ffi [--module <module> --header <relative-header>] --json"
 		module, header := "", ""

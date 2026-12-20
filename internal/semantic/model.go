@@ -26,6 +26,8 @@ const (
 
 // File is one syntax-clean AST with its source-root-relative identity.
 type File struct {
+	StrictOwnership bool `json:"-"`
+	BundledSDK      bool `json:"-"`
 	// Test is loader/harness-owned admission, never inferred from a source path.
 	Test    bool `json:"-"`
 	Package hir.PackageID
@@ -291,6 +293,11 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	analyzer := newAnalyzer(ordered, bindings)
 	analyzer.ctx = ctx
 	analyzer.observeFFI, _ = ctx.Value(ffiPathKey{}).(bool)
+	strict := false
+	for _, f := range ordered {
+		strict = strict || f.StrictOwnership
+	}
+	analyzer.observeFFI = analyzer.observeFFI || strict
 	analyzer.observeOwnership, _ = ctx.Value(ownershipKey{}).(bool)
 	analyzer.dynamicStateCodecs = options.dynamicStateCodecs
 	analyzer.observeResourceStates = options.resourceStates
@@ -326,6 +333,9 @@ func analyzeWithContextOptions(ctx context.Context, files []File, bindings map[p
 	if len(analyzer.diagnostics) == 0 && len(analyzer.unsupported) == 0 {
 		analyzer.flowCheck()
 		analyzer.publishOrigins(&result.HIR)
+		if strict && len(analyzer.diagnostics) == 0 && len(analyzer.unsupported) == 0 {
+			analyzer.checkPublicContracts(&result.HIR, ordered)
+		}
 	}
 	if ctx.Err() != nil {
 		return Result{}

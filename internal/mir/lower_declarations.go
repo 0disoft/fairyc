@@ -99,6 +99,16 @@ func lowerForeignFunctions(input hir.Package) ([]ForeignFunction, error) {
 	seen := make(map[hir.SymbolID]struct{})
 	for _, module := range input.Modules {
 		moduleIdentity := hir.QualifiedModulePath(module.Package, module.Path)
+		releases := map[string]string{}
+		if module.Boundary != nil {
+			for _, c := range module.Boundary.Contracts {
+				for _, rule := range c.Rules {
+					if c.Source == "declaration" && rule.Release != "" {
+						releases[c.Symbol] = rule.Release
+					}
+				}
+			}
+		}
 		for _, function := range module.ForeignFunctions {
 			if function.Symbol == hir.NoSymbol || function.Name == "" || function.LinkName == "" || function.ABI == "" {
 				return nil, fmt.Errorf("foreign function %s::%s has an incomplete declaration", module.Path, function.Name)
@@ -115,6 +125,9 @@ func lowerForeignFunctions(input hir.Package) ([]ForeignFunction, error) {
 			}
 			for _, parameter := range function.Parameters {
 				lowered.ParameterTypes = append(lowered.ParameterTypes, parameter.Type)
+			}
+			if release := releases[function.Name]; release != "" {
+				lowered.Ownership = "v7:" + release + ":" + function.Ownership
 			}
 			result = append(result, lowered)
 		}

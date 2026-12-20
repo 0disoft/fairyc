@@ -297,7 +297,7 @@ func writeWorkspaceDiagnostics(writer io.Writer, workspace workspaceloader.Works
 		}
 		line, column := primary.index.position(value.Primary.StartByte)
 		report := value.SourceReport()
-		if report.Code == "E1101" && len(workspace.Packages) > 0 && workspace.Packages[0].Manifest.Package.Language == source.LanguageV2 {
+		if report.Code == "E1101" && len(workspace.Packages) > 0 && source.NameFirst(workspace.Packages[0].Manifest.Package.Language) {
 			report.Message = strings.Replace(report.Message, "borrow with ref", "borrow with view", 1)
 		}
 		if _, err := fmt.Fprintf(writer, "%s:%d:%d: %s: %s [bytes %d..%d]\n", safeDisplayText(primary.display), line, column, report.Code, report.Message, report.Span.StartByte, report.Span.EndByte); err != nil {

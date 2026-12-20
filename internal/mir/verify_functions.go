@@ -127,5 +127,31 @@ func verifyForeignFunctions(definitions []ForeignFunction) (map[hir.SymbolID]*Fo
 			}
 		}
 	}
+	for i := range definitions {
+		f := &definitions[i]
+		c, ok := hir.DecodeOwnership(f.Ownership, f.ParameterTypes, f.ResultType)
+		if !ok || c.Release == "" {
+			continue
+		}
+		r := byLinkName[c.Release]
+		valid := false
+		if r != nil && len(r.ParameterTypes) == 1 {
+			consumer, known := hir.DecodeOwnership(r.Ownership, r.ParameterTypes, r.ResultType)
+			valid = known && len(consumer.Slots) == 2 && consumer.Slots[0].Consumes()
+			for j, m := range c.Slots {
+				if !m.Acquires() {
+					continue
+				}
+				t := f.ResultType
+				if j < len(f.ParameterTypes) {
+					t, _, _ = hir.RawPointerElement(f.ParameterTypes[j])
+				}
+				valid = valid && t == r.ParameterTypes[0]
+			}
+		}
+		if !valid {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeForeignDeclaration, Entity: f.Entity, Detail: "missing or incompatible release function " + c.Release})
+		}
+	}
 	return result, failures
 }

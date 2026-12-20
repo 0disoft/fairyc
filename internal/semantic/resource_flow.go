@@ -490,7 +490,7 @@ func (a *analyzer) resourceCall(module *moduleScope, expression *ast.Expression,
 	if callee != nil && len(callee.ownership.Slots) > 0 {
 		ownership = callee.ownership.Slots
 		if a.resourceCaller == nil || a.resourceCaller.forwardedCall != expression {
-			a.checkAdoption(module, expression, ownership)
+			a.checkAdoption(module, expression, ownership, callee.underlyingFFI().release)
 		}
 	}
 	for index, argument := range expression.Children[1:] {

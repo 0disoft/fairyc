@@ -266,7 +266,7 @@ func appendTestSources(loaded *Package, testSources []SourceFile, testModules []
 		modules[file.Module.Path] = file.Path
 	}
 	for _, file := range testSources {
-		if file.Module.V2 != (loaded.Manifest.Package.Language == source.LanguageV2) {
+		if file.Module.V2 != source.NameFirst(loaded.Manifest.Package.Language) {
 			return &LoadError{Reason: ReasonLanguageMismatch, Path: file.Path, Detail: "test source and package must use the same syntax generation"}
 		}
 		if previous, duplicate := paths[strings.ToLower(file.Path)]; duplicate {

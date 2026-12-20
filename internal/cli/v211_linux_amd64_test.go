@@ -17,7 +17,7 @@ func TestV211Reference(t *testing.T) {
 		SchemaVersion, Language, SDK, Grammar string
 		Examples                              []string
 	}
-	if err := json.Unmarshal([]byte(llvmCLI(t, root, "language --json")), &r); err != nil || r.SchemaVersion != "fairyc.language/v1" || r.Language != "fairyc-language/22" || r.SDK != sdkstdlib.NameFirstVersion || !strings.Contains(r.Grammar, "parallel =") || strings.Join(r.Examples, ",") != "generics,io,ownership,parallel,vector,vector-ownership" {
+	if err := json.Unmarshal([]byte(llvmCLI(t, root, "language --json")), &r); err != nil || r.SchemaVersion != "fairyc.language/v1" || r.Language != "fairyc-language/23" || r.SDK != sdkstdlib.NameFirstVersion || !strings.Contains(r.Grammar, "parallel =") || strings.Join(r.Examples, ",") != "generics,io,ownership,parallel,vector,vector-ownership" {
 		t.Fatal(r, err)
 	}
 	if strings.Join(r.Examples, "\n")+"\n" != llvmCLI(t, root, "examples --list") {

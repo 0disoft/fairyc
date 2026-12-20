@@ -20,6 +20,7 @@ type symbol struct {
 	closes        bool
 	parentSlots   []int
 	ownership     hir.OwnershipContract
+	release       *symbol
 	id            hir.SymbolID
 	packageID     hir.PackageID
 	kind          string
@@ -76,6 +77,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	reviewedTransfers     map[*ast.Expression]bool
 	layoutFacts           map[*symbol]layoutFact
 	pointerResults        map[*ast.Expression]rawOrigin
 	rawAccesses           map[*ast.Expression]rawAccess

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/ownership-review-v2.schema.json",
+  "title": "Language 23 source boundary contracts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "encoding", "root", "interfaces", "modules"],
+  "properties": {
+    "schema": {"const": "fairyc.ownership-review/v2"},
+    "encoding": {"const": "fairyc.public-interface/v7"},
+    "sdkSource": {"type": "string", "minLength": 1},
+    "root": {"type": "string", "minLength": 1},
+    "interfaces": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "pattern": "^fyif7-sha256-[0-9a-f]{64}$"}},
+    "modules": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/module"}}
+  },
+  "$defs": {
+    "module": {
+      "type": "object", "additionalProperties": false,
+      "required": ["target", "contracts", "relations"],
+      "properties": {
+        "target": {"type": "string"},
+        "contracts": {"type": "array", "items": {"$ref": "#/$defs/contract"}},
+        "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}}
+      }
+    },
+    "relation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["function", "path"],
+      "oneOf": [{"required": ["parents"]}, {"required": ["origin"]}],
+      "properties": {
+        "function": {"type": "string"},
+        "path": {"enum": ["result", "result.ok"]},
+        "parents": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
+        "origin": {"type": "string", "minLength": 1}
+      }
+    },
+    "contract": {
+      "type": "object", "additionalProperties": false,
+      "required": ["symbol", "link", "source", "parameters", "result", "rules"],
+      "properties": {
+        "symbol": {"type": "string"},
+        "link": {"type": "string"},
+        "parameters": {"type": "array", "items": {"type": "string"}},
+        "result": {"type": "string"},
+        "source": {"enum": ["declaration", "sdk-assumption"]},
+        "reason": {"type": "string"},
+        "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}}
+      }
+    },
+    "rule": {
+      "type": "object", "additionalProperties": false,
+      "required": ["slot", "path", "condition", "obligation"],
+      "properties": {
+        "slot": {"type": "integer", "minimum": 0},
+        "path": {"enum": ["parameter", "result"]},
+        "condition": {"enum": ["always", "status-zero", "status-nonzero"]},
+        "obligation": {"enum": ["borrow", "consume", "retain", "owned", "out_owned", "empty", "unchanged"]},
+        "release": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

@@ -238,6 +238,15 @@ test('v2.96 requires both notices in each installed manifest', async t => {
     writeFileSync(f.identityPath, f.identity.replaceAll('\r\n', '\n').replace('compiler:', 'product: v2.96.0\ncompiler:')
       .replace('runtime:', 'default console: fairyc-language/22 (SDK 2.2.0)\nruntime:'));
     assert.equal((await read()).version, 'v2.96.0');
+    const v2 = readFileSync(f.identityPath, 'utf8');
+    f.smoke.release_version = f.packaging.release_version = 'v3.0.0';
+    f.writeReceipts();
+    writeFileSync(f.identityPath, v2.replace('v2.96.0', 'v3.0.0'));
+    await assert.rejects(read(), /console language differs/u);
+    writeFileSync(f.identityPath, v2.replace('v2.96.0', 'v3.0.0').replace('language/22', 'language/23'));
+    assert.equal((await read()).version, 'v3.0.0');
+    f.smoke.release_version = f.packaging.release_version = 'v2.96.0';
+    writeFileSync(f.identityPath, v2);
     for (const name of ['NOTICE', 'LICENSE-LLVM-EXCEPTION']) {
       delete hashes[name];
       f.writeReceipts();

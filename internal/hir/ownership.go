@@ -22,6 +22,7 @@ func (m OwnershipMode) OnSuccess() bool { return m == ConsumeSuccess || m == Out
 // OwnershipContract stores the result last, preserving the v6 wire order.
 // A nil slot list represents scalar-only declarations or the explicit escape.
 type OwnershipContract struct {
+	Release   string
 	Slots     []OwnershipMode
 	Unchecked bool
 }
@@ -40,6 +41,9 @@ func (c OwnershipContract) Encode() string {
 		return "unchecked"
 	}
 	var b strings.Builder
+	if c.Release != "" {
+		b.WriteString("v7:" + c.Release + ":")
+	}
 	for i, m := range c.Slots {
 		if i != 0 {
 			b.WriteByte(',')
@@ -51,6 +55,12 @@ func (c OwnershipContract) Encode() string {
 
 func DecodeOwnership(encoded string, params []Type, result Type) (OwnershipContract, bool) {
 	c := OwnershipContract{Unchecked: encoded == "unchecked"}
+	if rest, ok := strings.CutPrefix(encoded, "v7:"); ok {
+		c.Release, encoded, ok = strings.Cut(rest, ":")
+		if !ok || c.Release == "" || strings.ContainsAny(c.Release, ",\r\n\x00") {
+			return OwnershipContract{}, false
+		}
+	}
 	if !c.Unchecked && encoded != "" {
 		if strings.Count(encoded, ",") != len(params) {
 			return OwnershipContract{}, false
@@ -68,6 +78,9 @@ func ValidOwnership(encoded string, params []Type, result Type) bool {
 }
 
 func (c OwnershipContract) Valid(params []Type, result Type) bool {
+	if c.Release != "" && !c.Acquires() {
+		return false
+	}
 	if len(c.Slots) > 0 && (c.Unchecked || len(c.Slots) != len(params)+1) {
 		return false
 	}

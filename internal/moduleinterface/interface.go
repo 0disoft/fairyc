@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -18,9 +19,11 @@ import (
 )
 
 const (
-	HashAlgorithm = "sha256"
-	HashEncoding  = "fairyc.public-interface/v6"
-	HashPrefix    = "fyif6-sha256-"
+	HashAlgorithm    = "sha256"
+	BoundaryEncoding = "fairyc.public-interface/v7"
+	BoundaryPrefix   = "fyif7-sha256-"
+	HashEncoding     = "fairyc.public-interface/v6"
+	HashPrefix       = "fyif6-sha256-"
 )
 
 const interfaceDomain = "fairyc.public-interface"
@@ -79,8 +82,9 @@ type StateLayout struct {
 
 // Module names one source-visible module and its sorted public items.
 type Module struct {
-	Path  string
-	Items []Item
+	Boundary string `json:",omitempty"`
+	Path     string
+	Items    []Item
 }
 
 // Item contains only source-visible facts that can affect another package.
@@ -187,6 +191,13 @@ func extractModules(modules []*hir.Module, layouts []hir.StateLayout, packageID 
 
 func extractModule(source hir.Module, packageID hir.PackageID, coordinates map[hir.PackageID]packagegraph.CoordinateID, publicTypes map[hir.Type]bool) (Module, error) {
 	result := Module{Path: source.Path}
+	if source.Boundary != nil {
+		data, err := json.Marshal(source.Boundary)
+		if err != nil {
+			return Module{}, err
+		}
+		result.Boundary = string(data)
+	}
 	for _, structure := range source.Structs {
 		if !structure.Public {
 			continue
@@ -454,7 +465,12 @@ func Encode(value Descriptor) ([]byte, error) {
 func writeDescriptor(encoded *bytes.Buffer, value Descriptor, drain func()) {
 	encoded.WriteString(interfaceDomain)
 	encoded.WriteByte(0)
-	encoded.WriteByte(6)
+	v7 := value.Modules[0].Boundary != ""
+	if v7 {
+		encoded.WriteByte(7)
+	} else {
+		encoded.WriteByte(6)
+	}
 	writeUint64(encoded, uint64(len(value.StateLayouts)))
 	for _, layout := range value.StateLayouts {
 		writeString(encoded, layout.ContractUID)
@@ -463,6 +479,9 @@ func writeDescriptor(encoded *bytes.Buffer, value Descriptor, drain func()) {
 	writeUint64(encoded, uint64(len(value.Modules)))
 	for _, module := range value.Modules {
 		writeString(encoded, module.Path)
+		if v7 {
+			writeString(encoded, module.Boundary)
+		}
 		writeUint64(encoded, uint64(len(module.Items)))
 		if drain != nil {
 			drain()
@@ -564,6 +583,9 @@ func validateDescriptor(value Descriptor) error {
 		return fmt.Errorf("public interface has no modules")
 	}
 	for index, module := range value.Modules {
+		if (module.Boundary == "") != (value.Modules[0].Boundary == "") {
+			return fmt.Errorf("mixed v6 and v7 module evidence")
+		}
 		if module.Path == "" || index > 0 && value.Modules[index-1].Path >= module.Path {
 			return fmt.Errorf("public interface modules are not sorted and unique")
 		}
@@ -677,4 +699,15 @@ func writeUint64(buffer *bytes.Buffer, value uint64) {
 	var raw [8]byte
 	binary.BigEndian.PutUint64(raw[:], value)
 	buffer.Write(raw[:])
+}
+
+func BoundaryID(d Descriptor) (string, error) {
+	if len(d.Modules) == 0 || d.Modules[0].Boundary == "" {
+		return "", fmt.Errorf("language 23 public interface evidence required")
+	}
+	digest, err := Compute(d)
+	if err != nil {
+		return "", err
+	}
+	return BoundaryPrefix + hex.EncodeToString(digest[:]), nil
 }

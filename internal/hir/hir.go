@@ -379,6 +379,7 @@ type Package struct {
 
 // Module is one typed source module.
 type Module struct {
+	Boundary         *BoundaryEvidence `json:",omitempty"`
 	Package          PackageID
 	Path             string
 	SourcePath       string

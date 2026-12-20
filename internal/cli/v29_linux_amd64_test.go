@@ -39,7 +39,7 @@ func TestV29Assistance(t *testing.T) {
 	llvmCLI(t, parent, "new demo --uid example.demo")
 	root := filepath.Join(parent, "demo")
 	m, err := os.ReadFile(filepath.Join(root, "fairy.toml"))
-	if err != nil || !strings.Contains(string(m), "fairyc-language/22") {
+	if err != nil || !strings.Contains(string(m), "fairyc-language/23") {
 		t.Fatal(err, string(m))
 	}
 	caps := llvmCLI(t, parent, "capabilities --json")

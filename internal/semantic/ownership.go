@@ -99,6 +99,18 @@ func (a *analyzer) foreignOwnership(m *moduleScope, f *ast.ForeignFunction, fn h
 	unchecked, annotated := false, false
 	for _, attr := range f.Attributes {
 		mode, ok := strings.CutPrefix(attr.Name, "ffi_")
+		if ok && m.file.StrictOwnership && mode == "release" {
+			var release *symbol
+			if len(attr.Arguments) == 1 {
+				release = m.functions[attr.Arguments[0].Raw]
+			}
+			if a.foreignFunctions[f].release != nil || release == nil || release.foreign == nil {
+				a.addUnsupported(m.file.Path, attr.Span, "expected @ffi_release(local_foreign_consumer)")
+			} else {
+				a.foreignFunctions[f].release = release
+			}
+			continue
+		}
 		if !ok {
 			continue
 		}
@@ -183,7 +195,7 @@ func (a *analyzer) indexAdoption(binding *ast.Binding, rest ast.Block) {
 	}
 }
 
-func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []hir.OwnershipMode) {
+func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []hir.OwnershipMode, release *symbol) {
 	outputs := map[*symbol]bool{}
 	for i, mode := range modes {
 		if !mode.Acquires() {
@@ -210,7 +222,7 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 				continue
 			}
 			outputs[raw] = true
-			flow := ffiFlow{a: a, raw: raw}
+			flow := ffiFlow{a: a, raw: raw, release: release}
 			if mode == hir.OutOwnedSuccess && !pair.current.Mutable {
 				flow.status = a.bindingSymbols[pair.current]
 			}
@@ -227,7 +239,7 @@ func (a *analyzer) checkAdoption(m *moduleScope, call *ast.Expression, modes []h
 
 // Identify the exact destination field. A sibling may own another handle
 // or simply borrow a pointer. Do not transfer the whole initializer.
-func (a *analyzer) adoptionField(record *ast.Expression, raw *symbol) *ast.Expression {
+func (a *analyzer) adoptionField(record *ast.Expression, raw *symbol, release *symbol) *ast.Expression {
 	if record == nil || record.Kind != syntax.KindRecord || len(record.Children) < 2 {
 		return nil
 	}
@@ -256,6 +268,7 @@ func (a *analyzer) adoptionField(record *ast.Expression, raw *symbol) *ast.Expre
 	}
 	var inv flowInventory
 	inv.collectBlock(owner.resource.Cleanup.Body)
+	found := false
 	for _, expr := range inv.expressions {
 		if expr.Kind != syntax.KindCall || len(expr.Children) < 2 {
 			continue
@@ -267,9 +280,15 @@ func (a *analyzer) adoptionField(record *ast.Expression, raw *symbol) *ast.Expre
 		modes := fn.ownership.Slots
 		for i, arg := range expr.Children[1:] {
 			if i < len(modes) && modes[i].Consumes() && arg.Kind == syntax.KindFieldExpr && arg.Text == field.Text && len(arg.Children) == 1 && arg.Children[0].Text == owner.resource.Cleanup.ReceiverName {
-				return field
+				if release != nil && fn.underlyingFFI() != release {
+					return nil
+				}
+				found = true
 			}
 		}
+	}
+	if found {
+		return field
 	}
 	return nil
 }

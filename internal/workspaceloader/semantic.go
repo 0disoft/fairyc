@@ -11,6 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/packagecontent"
 	"github.com/0disoft/fairyc/internal/packagegraph"
 	"github.com/0disoft/fairyc/internal/semantic"
+	"github.com/0disoft/fairyc/internal/source"
 )
 
 const (
@@ -132,7 +133,7 @@ func (workspace Workspace) semanticInput(sources *[]SemanticSourcePackage) (sema
 			*sources = append(*sources, SemanticSourcePackage{ID: packageID, Package: loaded})
 		}
 		for _, file := range loaded.Sources {
-			input.Files = append(input.Files, semantic.File{Package: packageID, Path: file.Path, Module: file.Module, Test: file.Test})
+			input.Files = append(input.Files, semantic.File{StrictOwnership: loaded.Manifest.Package.Language == source.LanguageV3, BundledSDK: loaded.SourceKind == SourceKindSDK, Package: packageID, Path: file.Path, Module: file.Module, Test: file.Test})
 		}
 	}
 

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fairyc.dev/schema/ownership-diff-v3.schema.json",
+  "title": "Language 23 package interface differences",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "before", "after", "changedPackages"],
+  "properties": {
+    "schema": {"const": "fairyc.ownership-diff/v3"},
+    "before": {"$ref": "ownership-review-v2.schema.json"},
+    "after": {"$ref": "ownership-review-v2.schema.json"},
+    "changedPackages": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+  }
+}

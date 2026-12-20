@@ -86,6 +86,13 @@ func (r *ownershipReview) addPath(p semantic.FFIPath) {
 	}
 }
 func (r *ownershipReview) addModule(m hir.Module) {
+	if m.Boundary != nil {
+		for _, c := range m.Boundary.Contracts {
+			if c.Reason != "" && r.Status == "verified" {
+				r.Status = "partial"
+			}
+		}
+	}
 	for _, fn := range m.ForeignFunctions {
 		mode := fn.Ownership
 		if mode == "" {
