@@ -67,7 +67,7 @@ func (a *analyzer) measure(module *moduleScope, e *ast.Expression) (uint64, bool
 		if id == target.RISCV64NoneELF {
 			id = target.RISCV64LinuxGNU
 		}
-		spec, ok := target.Lookup(id)
+		spec, ok := target.LookupForCheck(id)
 		if !ok {
 			return 0, false
 		}

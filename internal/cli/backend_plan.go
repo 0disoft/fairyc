@@ -53,6 +53,9 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 		return invocationError(stderr, "invalid backend")
 	}
 	id := target.ID(opts["--target"])
+	if reason := unavailableTarget(id); reason != "" {
+		return invocationError(stderr, reason)
+	}
 	if id == "" {
 		id = target.X8664LinuxGNU
 	}

@@ -97,7 +97,7 @@ func emissionTarget(profile Profile) (target.Spec, error) {
 		profile != Stage0WindowsMSVCDropTraceProfile() && profile != RV64PreviewProfile() && profile != ARM64PreviewProfile() && profile != AppleSiliconPreviewProfile() {
 		return target.Spec{}, fmt.Errorf("unsupported C emission profile target=%q dialect=%q instrumentation=%q", profile.Target, profile.Dialect, profile.Instrumentation)
 	}
-	spec, found := target.Lookup(profile.Target)
+	spec, found := target.LookupForC(profile.Target)
 	if !found {
 		return target.Spec{}, fmt.Errorf("C emission target %q is missing", profile.Target)
 	}

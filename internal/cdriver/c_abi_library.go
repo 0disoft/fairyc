@@ -15,6 +15,9 @@ import (
 
 // CABIArchiveName is the bundle member name for a target's static archive.
 func CABIArchiveName(id target.ID, stem string) (string, bool) {
+	if !target.Operations(id, target.Host{}).LinkLibrary {
+		return "", false
+	}
 	switch id {
 	case target.X8664WindowsMSVC:
 		return stem + ".lib", true

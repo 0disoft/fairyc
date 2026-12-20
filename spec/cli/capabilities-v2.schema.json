@@ -48,6 +48,19 @@
           "features"
         ],
         "properties": {
+          "admission": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "emitC", "linkLibrary", "hostRun", "tool", "reason"],
+            "properties": {
+              "check": {"type": "boolean"},
+              "emitC": {"type": "boolean"},
+              "linkLibrary": {"type": "boolean"},
+              "hostRun": {"type": "boolean"},
+              "tool": {"type": "string"},
+              "reason": {"type": "string"}
+            }
+          },
           "id": {
             "type": "string"
           },

@@ -13,6 +13,9 @@ import (
 )
 
 func selectTarget(input semantic.PackageInput, id target.ID) (semantic.PackageInput, error) {
+	if policy := target.Operations(id, target.Host{}); !policy.Check && policy.Reason != "" {
+		return semantic.PackageInput{}, fmt.Errorf("target %q: %s", id, policy.Reason)
+	}
 	var spec target.Spec
 	for i, file := range input.Files {
 		if !file.Module.V2 || file.Module.TargetID == string(id) {
@@ -24,7 +27,7 @@ func selectTarget(input semantic.PackageInput, id target.ID) (semantic.PackageIn
 				spec, ok = target.Lookup(target.RISCV64LinuxGNU)
 				spec.ID, spec.OperatingSystem, spec.Environment = id, "none", "elf"
 			} else {
-				spec, ok = target.Lookup(id)
+				spec, ok = target.LookupForCheck(id)
 			}
 			if !ok {
 				return semantic.PackageInput{}, fmt.Errorf("unknown selection target %q", id)

@@ -70,7 +70,7 @@ func index(s CallerEvidence, uid string) (*evidenceIndex, string) {
 		if json.Unmarshal([]byte(m.Boundary), &b) != nil || b.Contracts == nil || b.Relations == nil {
 			return nil, "missing module evidence"
 		}
-		if _, ok := target.Lookup(target.ID(b.Target)); !ok || (x.target != "" && x.target != b.Target) {
+		if _, ok := target.LookupForCheck(target.ID(b.Target)); !ok || (x.target != "" && x.target != b.Target) {
 			return nil, "unknown or mixed targets"
 		}
 		x.target = b.Target

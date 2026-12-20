@@ -12,6 +12,10 @@ tools. `fairyc fix --preview` checks a single insertion in a workspace overlay
 and never publishes edits. See [output contracts](output-and-exit-codes.md#language-22-assistance)
 and [scoped jobs](../language/0019-parallel.md).
 
+The Go CLI accepts an explicit browser target in v3.5. See the
+[experimental wasm32 profile](../abi/wasm32-emscripten.md) for the
+optional admission fields and the limits of this description.
+
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe
 [compiler support](../language/0023-hardware-model.md), independent of the

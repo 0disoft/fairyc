@@ -67,3 +67,48 @@ func runTargetSpec(arguments []string, stdout, stderr io.Writer) int {
 	}
 	return ExitSuccess
 }
+
+// Stop before workspace loading and tool discovery. Program arguments after
+// the separator belong to the executable, even if they look like flags.
+func targetRestriction(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	if args[0] == "experimental" {
+		args = args[1:]
+		if len(args) == 0 {
+			return ""
+		}
+	}
+	switch args[0] {
+	case "doctor-target":
+		if len(args) == 2 {
+			return unavailableTarget(target.ID(args[1]))
+		}
+	case "doctor", "check", "build", "run", "emit", "inspect", "build-lib",
+		"build-target", "run-target", "exec-target", "check-workspace-cache",
+		"check-workspace-session", "build-workspace", "run-workspace",
+		"emit-c", experimentalWorkspaceCCommand, experimentalWorkspaceCXXCommand:
+	default:
+		return ""
+	}
+	for i := 1; i+1 < len(args); i++ {
+		if args[i] == "--" {
+			break
+		}
+		if args[i] == "--target" {
+			if reason := unavailableTarget(target.ID(args[i+1])); reason != "" {
+				return reason
+			}
+		}
+	}
+	return ""
+}
+
+func unavailableTarget(id target.ID) string {
+	policy := target.Operations(id, target.Host{})
+	if policy.Reason == "" {
+		return ""
+	}
+	return fmt.Sprintf("target %q: %s (planned tool: %s); use experimental target-spec %s or capabilities --target %s", id, policy.Reason, policy.Tool, id, id)
+}

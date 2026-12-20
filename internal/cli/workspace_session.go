@@ -157,7 +157,7 @@ func parseWorkspaceSessionOptions(arguments []string) (workspaceSessionOptions, 
 			options.locked = true
 		case "--target":
 			candidate := target.ID(value)
-			if _, found := target.Lookup(candidate); !found {
+			if _, found := target.LookupForCheck(candidate); !found {
 				return fmt.Errorf("experimental command \"check-workspace-session\" requires a known --target")
 			}
 			options.target = candidate

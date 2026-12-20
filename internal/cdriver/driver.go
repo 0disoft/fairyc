@@ -91,7 +91,7 @@ func Resolve(targetID target.ID, name string) (Toolchain, error) {
 	if name != "clang" && name != "gcc" {
 		return Toolchain{}, fmt.Errorf("unsupported C compiler %q; expected clang or gcc", name)
 	}
-	spec, found := target.Lookup(targetID)
+	spec, found := target.LookupForC(targetID)
 	if !found {
 		return Toolchain{}, fmt.Errorf("unsupported C target %q", targetID)
 	}
@@ -192,7 +192,7 @@ func validateCrossToolchains(caller, callee Toolchain) error {
 	if caller.Target != callee.Target || caller.Target == "" {
 		return fmt.Errorf("C ABI caller and callee targets do not match")
 	}
-	spec, found := target.Lookup(caller.Target)
+	spec, found := target.LookupForC(caller.Target)
 	if !found {
 		return fmt.Errorf("C ABI cross build has unsupported target %q", caller.Target)
 	}
@@ -226,7 +226,7 @@ func build(toolchain Toolchain, profile Profile, instrumentationFlags []string, 
 }
 
 func buildWithControl(toolchain Toolchain, profile Profile, instrumentationFlags []string, unitSource, runtimeSource string, control NativeBuildControl) (Artifact, error) {
-	spec, found := target.Lookup(toolchain.Target)
+	spec, found := target.LookupForC(toolchain.Target)
 	if !found {
 		return Artifact{}, fmt.Errorf("C build has unsupported target %q", toolchain.Target)
 	}

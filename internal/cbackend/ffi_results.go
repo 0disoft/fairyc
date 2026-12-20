@@ -99,7 +99,7 @@ func HandleResultHeader(e *hir.BoundaryEvidence) (string, error) {
 		return "", fmt.Errorf("result wrappers require language 23 ownership evidence")
 	}
 	id := target.ID(e.Target)
-	if _, ok := target.Lookup(id); !ok {
+	if _, ok := target.LookupForC(id); !ok {
 		return "", fmt.Errorf("unknown ownership review target %q", id)
 	}
 	declarations := map[string]handleDeclaration{}

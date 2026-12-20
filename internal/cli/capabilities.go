@@ -57,11 +57,18 @@ func capabilities(args []string, out, stderr io.Writer) int {
 	}
 	version := "fairyc.capabilities/v1"
 	var targets []map[string]any
-	for _, t := range backend.Targets() {
+	ids := backend.Targets()
+	if _, registered := target.Lookup(id); registered && !slices.Contains(ids, id) {
+		ids = []target.ID{id}
+	}
+	for _, t := range ids {
 		if id != "" && id != t {
 			continue
 		}
 		row := map[string]any{"id": t, "c": backend.Supports(backend.C, t), "native": backend.Supports(backend.Native, t), "interpreter": backend.Supports(backend.Interpreter, t), "parallelC": backend.Policy(backend.C, t, backend.Parallel).Available()}
+		if admission := target.Operations(t, target.Host{}); admission.Reason != "" {
+			row["admission"] = admission
+		}
 		if details || id != "" {
 			version = "fairyc.capabilities/v2"
 			features := map[backend.Kind]map[backend.Feature]backend.Support{}

@@ -50,7 +50,7 @@ func NewGenericSessionWithCapabilities(configuration Configuration, limits gener
 	if limits.MaxSpecializations <= 0 || limits.MaxSpecializationsPerDeclaration <= 0 || limits.MaxExpansionDepth <= 0 {
 		return nil, fmt.Errorf("generic workspace planning limits must be positive")
 	}
-	spec, found := target.Lookup(configuration.Target)
+	spec, found := target.LookupForCheck(configuration.Target)
 	if !found {
 		return nil, fmt.Errorf("generic workspace target is unknown")
 	}

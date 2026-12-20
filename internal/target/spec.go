@@ -3,6 +3,7 @@ package target
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -265,15 +266,26 @@ var x8664WindowsMSVCSpec = Spec{
 
 // Lookup returns an isolated copy of one known target description.
 func Lookup(id ID) (Spec, bool) {
+	spec, ok := registeredSpec(id)
+	if !ok {
+		return Spec{}, false
+	}
+	return cloneSpec(*spec), true
+}
+
+func registeredSpec(id ID) (*Spec, bool) {
+	if id == Wasm32Emscripten {
+		return &wasm32EmscriptenSpec, true
+	}
 	if id == RISCV64LinuxGNU {
-		return cloneSpec(riscv64LinuxGNUSpec), true
+		return &riscv64LinuxGNUSpec, true
 	}
 	for _, profile := range profiles {
 		if profile.spec.ID == id {
-			return cloneSpec(*profile.spec), true
+			return profile.spec, true
 		}
 	}
-	return Spec{}, false
+	return nil, false
 }
 
 // All returns the published target descriptions in canonical ID order.
@@ -345,6 +357,16 @@ func Validate(spec Spec) error {
 }
 
 func validateKnownProfile(spec Spec) error {
+	declared, ok := registeredSpec(spec.ID)
+	if !ok {
+		return fmt.Errorf("target %q is not a known profile", spec.ID)
+	}
+	if spec.ID == Wasm32Emscripten {
+		if !reflect.DeepEqual(spec, *declared) {
+			return fmt.Errorf("target %q does not match its closed experimental profile", spec.ID)
+		}
+		return nil
+	}
 	architecture := "x86_64"
 	var expected struct {
 		operatingSystem   string
@@ -413,8 +435,8 @@ func validateKnownProfile(spec Spec) error {
 	}
 	if spec.Architecture != architecture || spec.Endianness != "little" ||
 		spec.OperatingSystem != expected.operatingSystem || spec.Environment != expected.environment ||
-		spec.DataModel != expected.dataModel || spec.Pointer != (Layout{SizeBytes: 8, AlignmentBytes: 8}) ||
-		spec.FunctionPointer != (Layout{SizeBytes: 8, AlignmentBytes: 8}) || spec.Stack != expected.stack ||
+		spec.DataModel != expected.dataModel || spec.Pointer != declared.Pointer ||
+		spec.FunctionPointer != declared.FunctionPointer || spec.Stack != expected.stack ||
 		spec.CallingConvention != expected.callingConvention || spec.AggregateLayout != expected.aggregateLayout ||
 		spec.ReturnClassifier != expected.returnClassifier || spec.ObjectFormat != expected.objectFormat ||
 		spec.SymbolModel != expected.symbolModel || spec.UnwindModel != expected.unwindModel ||

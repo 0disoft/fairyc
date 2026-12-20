@@ -59,6 +59,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if len(args) == 0 {
 		return invocationError(stderr, "a command is required")
 	}
+	if reason := targetRestriction(args); reason != "" {
+		return invocationError(stderr, reason)
+	}
 	if args[0] == "language" || args[0] == "examples" {
 		return languageReference(args, stdout, stderr)
 	}

@@ -123,7 +123,7 @@ type Session struct {
 
 // NewSession validates every compatibility input before creating the bounded cache.
 func NewSession(configuration Configuration) (*Session, error) {
-	targetSpec, found := target.Lookup(configuration.Target)
+	targetSpec, found := target.LookupForCheck(configuration.Target)
 	if !found {
 		return nil, fmt.Errorf("workspace compiler target %q is unknown", configuration.Target)
 	}

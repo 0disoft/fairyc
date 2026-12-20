@@ -28,8 +28,7 @@ func Supports(k Kind, id target.ID) bool {
 		_, ok := target.LinuxProfile(id)
 		return ok || id == target.RISCV64NoneELF
 	case C:
-		_, ok := target.Lookup(id)
-		return ok
+		return target.Operations(id, target.Host{}).EmitC
 	case Interpreter:
 		return id == target.X8664LinuxGNU || id == target.RISCV64LinuxGNU
 	}
