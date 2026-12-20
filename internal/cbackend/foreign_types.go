@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/target"
 )
 
 func (e *emissionAnalysis) enumPayloadCType(value hir.Type) (string, error) {
@@ -28,6 +29,9 @@ func (e *emissionAnalysis) enumPayloadCType(value hir.Type) (string, error) {
 }
 
 func (e *emissionAnalysis) foreignCType(value hir.Type, result bool) (string, error) {
+	if value == hir.TypeF32 && e.targetSpec.ID == target.Wasm32Emscripten {
+		return "float", nil
+	}
 	if hir.IsCCallback(value) && !result {
 		return callbackTypeName(value), nil
 	}

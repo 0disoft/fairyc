@@ -152,7 +152,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		if !options.BrowserCompatible() {
 			return CABILibrary{}, fmt.Errorf("wasm32 requires scalar library options")
 		}
-		if err := backend.CheckBrowserLibrary(program, names, options.BrowserCells); err != nil {
+		if err := backend.CheckBrowserLibrary(program, names, options.allowForeign()); err != nil {
 			return CABILibrary{}, err
 		}
 	}
@@ -477,18 +477,18 @@ func cABIFixedInteger(typ hir.Type) (string, bool) {
 }
 
 func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, recordDepths map[hir.Type]int, label string) error {
-	if options.BrowserCells {
-		for _, f := range plan.foreignFunctions {
-			if !backend.IsCellHelper(f) {
-				return fmt.Errorf("unsupported ABI 5 primitive %q", f.LinkName)
-			}
+	allow := options.allowForeign()
+	for _, f := range plan.foreignFunctions {
+		if allow == nil {
+			return fmt.Errorf("%s does not admit foreign calls", label)
 		}
-	} else if len(plan.foreignFunctions) != 0 {
-		return fmt.Errorf("%s does not admit foreign calls", label)
+		if !allow(f) {
+			return fmt.Errorf("unsupported browser primitive %q", f.LinkName)
+		}
 	}
 	for index, fn := range plan.functions {
 		if fn.ClosureTarget || fn.InlineBody != "" || fn.DropGlueFor != (hir.Type{}) ||
-			len(fn.Effects)+len(fn.Resources)+len(fn.RegionScopes) != 0 || (len(fn.Loans) != 0 && !options.BrowserF32Bits) || !allowedLibraryUnsafe(fn, options.BrowserCells) {
+			len(fn.Effects)+len(fn.Resources)+len(fn.RegionScopes) != 0 || (len(fn.Loans) != 0 && !options.BrowserF32Bits) || !allowedLibraryUnsafe(fn, allow != nil) {
 			if options.Records {
 				return fmt.Errorf("%s requires an effect-free body in %q", label, fn.Name)
 			}

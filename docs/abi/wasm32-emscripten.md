@@ -295,3 +295,17 @@ Serve the extracted files with [verify.mjs](../../examples/f32_math/verify.mjs)
 and call `await (await import("./verify.mjs")).verify()`. The checks include
 NaN classification, signed division by zero, independent rounding of a
 multiply and add, integer boundaries and invalid conversion traps.
+
+## Projection math in 3.14
+
+The experimental `--f32-bits` profile accepts four direct, explicitly unsafe
+C calls supplied by Emscripten. The complete signatures are
+`sinf(f32) -> f32`, `cosf(f32) -> f32`, `sqrtf(f32) -> f32` and
+`atan2f(f32, f32) -> f32` (y, x). Each must have C linkage and no ownership
+annotation. Both reachable-call preflight and C emission check the signatures.
+They link into the Wasm module without JavaScript math imports. No other
+browser profile gains these calls. Native C and interpreter FFI are unchanged.
+
+The [projection example](../../examples/webgpu_projection/README.md)
+documents tolerances, pixel rounding and measurements. Its host passes
+integer rectangles to the same WebGPU pipeline as the move_x_v1 fixture.

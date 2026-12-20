@@ -3,6 +3,7 @@ package cbackend
 import (
 	_ "embed"
 
+	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
@@ -18,11 +19,11 @@ func (o CABILibraryOptions) BrowserCompatible() bool {
 
 // MIR verification has already bound each unsafe operation to its source
 // scope. Keep only direct call sites to the validated scalar declarations.
-func allowedLibraryUnsafe(fn mir.Function, cells bool) bool {
+func allowedLibraryUnsafe(fn mir.Function, helpers bool) bool {
 	if len(fn.UnsafeOperations) == 0 {
 		return true
 	}
-	if !cells {
+	if !helpers {
 		return false
 	}
 	sites := map[string]bool{}
@@ -38,4 +39,14 @@ func allowedLibraryUnsafe(fn mir.Function, cells bool) bool {
 		}
 	}
 	return true
+}
+
+func (o CABILibraryOptions) allowForeign() func(mir.ForeignFunction) bool {
+	if o.BrowserCells {
+		return backend.IsCellHelper
+	}
+	if o.BrowserF32Bits {
+		return backend.IsBrowserMath
+	}
+	return nil
 }

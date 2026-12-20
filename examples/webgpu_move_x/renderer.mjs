@@ -22,13 +22,30 @@ export async function createPipeline(device) {
 }
 
 export async function createScene(device, pipeline, seed, canvas) {
-    if (new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1)
-        throw Error("This example requires little-endian typed arrays");
     const session = await load();
     const frame = session.init(seed);
     const count = frame.bytes / stride;
     const staging = new Int32Array(frame.bytes / 4);
-    const records = device.createBuffer({size: frame.bytes,
+    const scene = createRecordScene(device, pipeline, count, canvas);
+    function tick(delta) {
+        // A rejected or trapping step exits before the first GPU operation.
+        const next = session.tick(delta);
+        if (!next) return false;
+        next.copyTo(staging);
+        return scene.draw(staging);
+    }
+    function close() {
+        session.shutdown();
+        scene.close();
+    }
+    return {tick, capture: scene.capture, close};
+}
+
+export function createRecordScene(device, pipeline, count, canvas) {
+    if (new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1)
+        throw Error("This example requires little-endian typed arrays");
+    const bytes = count * stride;
+    const records = device.createBuffer({size: bytes,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC});
     const color = device.createTexture({size: [size, size], format,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC});
@@ -38,11 +55,9 @@ export async function createScene(device, pipeline, seed, canvas) {
     context?.configure({device, format, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT});
     let uploads = 0, uploadedBytes = 0, draws = 0;
 
-    function tick(delta) {
-        // A rejected or trapping step exits before the first GPU operation.
-        const next = session.tick(delta);
-        if (!next) return false;
-        next.copyTo(staging);
+    function draw(staging) {
+        if (!(staging instanceof Int32Array) || staging.byteLength !== bytes)
+            throw Error("Unexpected sprite record buffer");
         device.queue.writeBuffer(records, 0, staging);
         uploads++;
         uploadedBytes += staging.byteLength;
@@ -70,7 +85,7 @@ export async function createScene(device, pipeline, seed, canvas) {
             const encoder = device.createCommandEncoder();
             encoder.copyTextureToBuffer({texture: color}, {buffer: read, bytesPerRow: size * 4}, [size, size]);
             encoder.copyBufferToBuffer(records, 0, read, pixelBytes, stride);
-            encoder.copyBufferToBuffer(records, frame.bytes - stride, read, pixelBytes + stride, stride);
+            encoder.copyBufferToBuffer(records, bytes - stride, read, pixelBytes + stride, stride);
             device.queue.submit([encoder.finish()]);
             await read.mapAsync(GPUMapMode.READ);
             const data = new Uint8Array(read.getMappedRange()).slice();
@@ -81,9 +96,8 @@ export async function createScene(device, pipeline, seed, canvas) {
         }
     }
     function close() {
-        session.shutdown();
         records.destroy();
         color.destroy();
     }
-    return {tick, capture, close};
+    return {draw, capture, close};
 }

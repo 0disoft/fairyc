@@ -11,7 +11,7 @@ import (
 
 // Walk only selected roots. A predecessor per symbol gives a bounded,
 // deterministic diagnostic path even for recursive and shared helpers.
-func CheckBrowserLibrary(p mir.Program, roots []string, cells bool) error {
+func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFunction) bool) error {
 	names := map[string]*mir.Function{}
 	symbols := map[hir.SymbolID]*mir.Function{}
 	foreign := map[hir.SymbolID]mir.ForeignFunction{}
@@ -67,7 +67,7 @@ func CheckBrowserLibrary(p mir.Program, roots []string, cells bool) error {
 			}
 			if term.ForeignABI != "" {
 				fn := foreign[term.Callee]
-				if cells && term.ForeignABI == "C" && IsCellHelper(fn) {
+				if allow != nil && term.ForeignABI == "C" && allow(fn) {
 					continue
 				}
 				return reject("extern " + fn.LinkName)
@@ -97,6 +97,20 @@ func IsCellHelper(f mir.ForeignFunction) bool {
 		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeU32, hir.TypeU32})
 	case "bc5_add":
 		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeI64, hir.TypeI64})
+	}
+	return false
+}
+
+// IsBrowserMath limits the f32 profile to scalar functions supplied by emcc.
+func IsBrowserMath(f mir.ForeignFunction) bool {
+	if f.ABI != "C" || f.Ownership != "" || f.ResultType != hir.TypeF32 {
+		return false
+	}
+	switch f.LinkName {
+	case "sinf", "cosf", "sqrtf":
+		return slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeF32})
+	case "atan2f":
+		return slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeF32, hir.TypeF32})
 	}
 	return false
 }

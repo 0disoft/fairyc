@@ -1,0 +1,8 @@
+schema = "fairyc.manifest/v1"
+
+[package]
+uid = "example.webgpu-projection"
+name = "webgpu-projection"
+version = "0.1.0"
+language = "fairyc-language/23"
+source = "src"

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairy C · 2.5D projection</title>
+<style>
+body {max-width: 52rem; margin: 6vh auto; padding: 1rem; background: #101622; color: #e7efff; font: 1rem system-ui}
+small {color:#95eac9; letter-spacing:.16em} h1 {margin:.3em 0}
+main {display:flex; gap:2rem; flex-wrap:wrap; align-items:start}
+canvas {width:min(100%, 320px); image-rendering:pixelated; border:1px solid #516281}
+pre {white-space:pre-wrap; line-height:1.7; margin:0}
+footer {color:#95eac9; margin:1rem 0} body[data-state=failed] footer{color:#ffaa9e}
+</style>
+<small>FAIRY C / WEBGPU</small>
+<h1>Quarter-turn projection</h1>
+<p>1,000 steps · 90° rotation · 5 px elevation · 64 × 64 target</p>
+<main><canvas width="64" height="64"></canvas><pre></pre></main>
+<footer>Checking projection and GPU output…</footer>
+<script type="module">
+import {verify} from "./verify.mjs";
+try {
+    const r = await verify(document.querySelector("canvas"));
+    document.querySelector("pre").textContent = [
+        "Final rectangle   " + r.final.join(", "),
+        "CPU projection    " + r.cpuMs.toFixed(2) + " ms",
+        "Upload + submit   " + r.submitMs.toFixed(2) + " ms",
+        "Queue wait        " + r.queueWaitMs.toFixed(2) + " ms",
+        "Uploaded          " + r.uploadedBytes + " bytes",
+        "Draws             " + r.draws,
+        "Pixels verified   " + r.pixelsChecked,
+    ].join("\n");
+    document.querySelector("footer").textContent = "Passed · memory and stack pointer unchanged";
+    console.log(JSON.stringify(r));
+    document.body.dataset.state = "passed";
+} catch (error) {
+    document.querySelector("footer").textContent = error.message;
+    document.body.dataset.state = "failed";
+}
+</script>
+</html>
