@@ -31,6 +31,9 @@ In v3.11, the mutually exclusive `--abi5-cells` option links the
 [ABI 5 scalar codec](../abi/wasm32-emscripten.md#abi-5-cell-transport-in-311)
 with the fixed-memory scalar loader. Both options require the experimental
 wasm32 library target and `--cc emcc`.
+In v3.12, [`--f32-bits`](../abi/wasm32-emscripten.md#f32-storage-in-312)
+transports each f32 parameter and result as a 32-bit word on this target.
+It requires `--cc emcc` and excludes both `--frame-buffer` and `--abi5-cells`.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

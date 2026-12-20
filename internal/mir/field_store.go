@@ -7,7 +7,7 @@ import (
 )
 
 func fieldStoreScalar(typ hir.Type) bool {
-	return typ == hir.TypeI32 || typ == hir.TypeI64 || typ == hir.TypeU8 || typ == hir.TypeU32 || typ == hir.TypeUSize || typ == hir.TypeBool
+	return hir.ArrayStorageElement(typ)
 }
 
 func (l *functionLowerer) lowerFieldStore(statement hir.Statement) error {

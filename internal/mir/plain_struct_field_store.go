@@ -9,9 +9,16 @@ func ValidPlainStructFieldStoreShape(op Operation, lookup func(hir.Type) *Struct
 	if !validFieldStoreCommonShape(op) || op.Operands[1].Kind != OperandLocal || op.Operands[1].Local < 0 {
 		return false
 	}
-	if len(op.Fields) == 0 && hir.TransportOnlyArray(op.Type) {
-		owner := lookup(fieldAggregateType(op.OwnerType))
-		return owner != nil && owner.ReprC
+	if len(op.Fields) == 0 {
+		element, _, _ := hir.FixedArrayParts(op.Type)
+		transport := hir.TransportOnlyArray(op.Type)
+		if transport || element == hir.TypeF32 && hir.ReprCArrayField(op.Type) {
+			owner := lookup(fieldAggregateType(op.OwnerType))
+			reprC := owner != nil && owner.ReprC
+			if transport || reprC {
+				return reprC
+			}
+		}
 	}
 	return (hir.InlineArrayField(op.Type, plainFieldStoreLookup(lookup)) || plainStoredStruct(op.Type, lookup)) && plainStoredStruct(fieldAggregateType(op.OwnerType), lookup)
 }

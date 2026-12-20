@@ -136,7 +136,7 @@ func (c *typeChecker) checkBorrowPrefix(expression *ast.Expression, result, chil
 	if mutable && target.raw != (rawOrigin{}) {
 		c.setRaw(target, rawOrigin{})
 	}
-	if hir.ArrayViewBorrow(childType, expected, expression.Text) {
+	if !c.legacyFloatArray(childType) && hir.ArrayViewBorrow(childType, expected, expression.Text) {
 		result.Kind = hir.ExpressionArrayViewBorrow
 		return expected
 	}

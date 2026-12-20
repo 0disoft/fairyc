@@ -6,8 +6,9 @@ func TestFloatingArrayTransportShapes(t *testing.T) {
 	for _, scalar := range []Type{TypeF32, TypeF64} {
 		for _, length := range []uint64{1, 2, 4096} {
 			typ := FixedArray(scalar, length)
-			if !TransportOnlyArray(typ) || !ReprCArrayField(typ) || ScalarArrayField(typ) || ExecutableFixedArrayShape(scalar, length) {
-				t.Fatalf("transport array broadened element operations: %s", typ)
+			storage := scalar == TypeF32
+			if TransportOnlyArray(typ) == storage || !ReprCArrayField(typ) || ScalarArrayField(typ) != storage || ExecutableFixedArrayShape(scalar, length) != storage {
+				t.Fatalf("incorrect floating array storage: %s", typ)
 			}
 		}
 		for _, length := range []uint64{0, 4097} {

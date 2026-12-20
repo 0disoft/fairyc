@@ -45,7 +45,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"}, flagDefinition{Name: "--f32-bits"})
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
 	} else {
@@ -58,6 +58,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin && previewTarget != target.Wasm32Emscripten {
 				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin or wasm32-unknown-emscripten")
 			}
+		case "--f32-bits":
+			abi.BrowserF32Bits = true
 		case "--abi5-cells":
 			abi.BrowserCells = true
 		case "--frame-buffer":
@@ -114,6 +116,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
 			}
 			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, abi, stdout, stderr)
+		}
+		if abi.BrowserF32Bits {
+			return invocationError(stderr, "--f32-bits requires wasm32-unknown-emscripten")
 		}
 		if abi.BrowserCells {
 			return invocationError(stderr, "--abi5-cells requires wasm32-unknown-emscripten")

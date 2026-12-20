@@ -71,15 +71,16 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 }
 
 type CABILibraryOptions struct {
-	BrowserCells  bool
-	BrowserFrames bool
-	Records       bool
-	NestedRecords bool
-	ByteArrays    bool
-	IntegerArrays bool
-	BundleName    string
-	Report        bool
-	CXX23         bool
+	BrowserF32Bits bool
+	BrowserCells   bool
+	BrowserFrames  bool
+	Records        bool
+	NestedRecords  bool
+	ByteArrays     bool
+	IntegerArrays  bool
+	BundleName     string
+	Report         bool
+	CXX23          bool
 }
 
 func (options CABILibraryOptions) Version() string {
@@ -138,6 +139,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		seen[item.Function] = true
 		names = append(names, item.Function)
 	}
+	if options.BrowserF32Bits && profile.Target != target.Wasm32Emscripten {
+		return CABILibrary{}, fmt.Errorf("--f32-bits requires wasm32-unknown-emscripten")
+	}
 	if options.BrowserCells && profile.Target != target.Wasm32Emscripten {
 		return CABILibrary{}, fmt.Errorf("--abi5-cells requires wasm32-unknown-emscripten")
 	}
@@ -193,6 +197,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 	}
 	transport := func(typ hir.Type) (string, bool) {
+		if options.BrowserF32Bits && typ == hir.TypeF32 {
+			return "uint32_t", true
+		}
 		if name, ok := cABIFixedInteger(typ); ok {
 			return name, true
 		}
@@ -240,6 +247,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 			}
 			name := fmt.Sprintf("arg%d", n)
 			parameters = append(parameters, cType+" "+name)
+			if typ == hir.TypeF32 {
+				name = "fy_f32_from_bits(" + name + ")"
+			}
 			arguments = append(arguments, name)
 			if library.Interface != nil {
 				signatureTypes = append(signatureTypes, cabi.LibraryType{C: cType})
@@ -250,7 +260,11 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 		signature := fmt.Sprintf("%s %s(%s)", result, item.Symbol, strings.Join(parameters, ", "))
 		fmt.Fprintf(&declarations, "%s;\n", signature)
-		fmt.Fprintf(&wrappers, "\n%s {\n    return fy_fn_%d(%s);\n}\n", signature, index, strings.Join(arguments, ", "))
+		call := fmt.Sprintf("fy_fn_%d(%s)", index, strings.Join(arguments, ", "))
+		if fn.ResultType == hir.TypeF32 {
+			call = "fy_f32_to_bits(" + call + ")"
+		}
+		fmt.Fprintf(&wrappers, "\n%s {\n    return %s;\n}\n", signature, call)
 		symbols = append(symbols, item.Symbol)
 		if library.Interface != nil {
 			library.Interface.Functions = append(library.Interface.Functions, cabi.LibraryFunction{
@@ -291,6 +305,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		if err := e.emitFunction(&e.output, i); err != nil {
 			return CABILibrary{}, err
 		}
+	}
+	if options.BrowserF32Bits {
+		e.output.WriteString(browserF32Helpers)
 	}
 	e.output.WriteString(wrappers.String())
 	guard := fmt.Sprintf("FAIRYC_C_ABI_%X", sha256.Sum256([]byte(body)))
@@ -471,13 +488,16 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 	}
 	for index, fn := range plan.functions {
 		if fn.ClosureTarget || fn.InlineBody != "" || fn.DropGlueFor != (hir.Type{}) ||
-			len(fn.Effects)+len(fn.Resources)+len(fn.Loans)+len(fn.RegionScopes) != 0 || !allowedLibraryUnsafe(fn, options.BrowserCells) {
+			len(fn.Effects)+len(fn.Resources)+len(fn.RegionScopes) != 0 || (len(fn.Loans) != 0 && !options.BrowserF32Bits) || !allowedLibraryUnsafe(fn, options.BrowserCells) {
 			if options.Records {
 				return fmt.Errorf("%s requires an effect-free body in %q", label, fn.Name)
 			}
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
 		for _, typ := range plan.localTypes[index] {
+			if options.BrowserF32Bits && browserF32Storage(plan, typ) {
+				continue
+			}
 			if plan.targetSpec.ID == target.Wasm32Emscripten && (typ == hir.TypeUSize || typ == hir.TypeBool) {
 				continue
 			}
@@ -522,13 +542,17 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 				case mir.OperationAssign, mir.OperationInitialize, mir.OperationUnary,
 					mir.OperationBinary, mir.OperationScalarCast:
 					continue
+				case mir.OperationArrayBorrowView, mir.OperationViewIndexCheck, mir.OperationViewIndex, mir.OperationViewIndexStore, mir.OperationViewSliceCheck, mir.OperationViewSlice, mir.OperationViewLength:
+					if options.BrowserF32Bits {
+						continue
+					}
 				case mir.OperationStructConstruct, mir.OperationFieldRead:
-					if options.Records {
+					if options.Records || options.BrowserF32Bits {
 						continue
 					}
 				case mir.OperationArrayConstruct, mir.OperationArrayLength, mir.OperationArrayIndexCheck,
 					mir.OperationArrayIndex, mir.OperationArrayIndexStore, mir.OperationFieldStore:
-					if options.ByteArrays {
+					if options.ByteArrays || options.BrowserF32Bits {
 						continue
 					}
 				}

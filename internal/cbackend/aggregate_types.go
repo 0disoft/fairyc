@@ -253,7 +253,7 @@ func (r *aggregateLayoutResolver) resolveStructField(value hir.Type, reprC bool)
 		}
 		return layout.Type{}, fmt.Errorf("integer transport field %q requires repr(C)", value)
 	case hir.TypeF32, hir.TypeF64:
-		if reprC {
+		if reprC || value == hir.TypeF32 {
 			return layout.Type{Kind: layout.KindLanguageScalar, Name: value.String()}, nil
 		}
 		return layout.Type{}, fmt.Errorf("floating field %q requires repr(C)", value)
@@ -472,7 +472,7 @@ func (e *emissionAnalysis) aggregateEmissionOrder() ([]aggregateEmissionNode, er
 		nodes[value.typ] = aggregateEmissionNode{typ: value.typ, structure: -1, enumeration: -1, tagged: index, array: -1}
 	}
 	for index, value := range e.arrayTypes {
-		if !hir.FixedArrayScalarElement(value.element) {
+		if !hir.ArrayStorageElement(value.element) {
 			nodes[value.typ] = aggregateEmissionNode{typ: value.typ, structure: -1, enumeration: -1, tagged: -1, array: index}
 		}
 	}
@@ -489,7 +489,7 @@ func (e *emissionAnalysis) aggregateEmissionOrder() ([]aggregateEmissionNode, er
 		}
 	}
 	for _, value := range e.arrayTypes {
-		if !hir.FixedArrayScalarElement(value.element) {
+		if !hir.ArrayStorageElement(value.element) {
 			roots = append(roots, value.typ)
 		}
 	}

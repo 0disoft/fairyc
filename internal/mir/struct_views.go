@@ -36,7 +36,7 @@ func (p typeProperties) validStructViewType(value hir.Type, checked map[hir.Type
 
 func (p typeProperties) computeStructViewType(value hir.Type, checked map[hir.Type]bool) bool {
 	if element, length, array := hir.FixedArrayParts(value); array {
-		return p.transportOnlyArray(value) || hir.FixedArrayScalarElement(element) || hir.ExecutableFixedArrayShape(element, length) && p.plainViewStruct(element)
+		return p.transportOnlyArray(value) || hir.ArrayStorageElement(element) || hir.ExecutableFixedArrayShape(element, length) && p.plainViewStruct(element)
 	}
 	if slice, _, borrowed := hir.BorrowElement(value); borrowed {
 		if element, nominal := hir.StructSliceElement(slice); nominal {

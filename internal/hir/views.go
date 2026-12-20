@@ -89,13 +89,13 @@ func SharedStructViewElement(value Type) (Type, bool) {
 
 // PlainViewField admits scalar leaves and bounded inline scalar arrays without loans.
 func PlainViewField(value Type) bool {
-	return FixedArrayScalarElement(value) || ScalarArrayField(value)
+	return ArrayStorageElement(value) || ScalarArrayField(value)
 }
 
 // ScalarArrayField is the bounded inline, non-owning array field subset.
 func ScalarArrayField(value Type) bool {
 	element, length, array := FixedArrayParts(value)
-	return array && FixedArrayScalarElement(element) && ExecutableFixedArrayShape(element, length)
+	return array && ArrayStorageElement(element) && ExecutableFixedArrayShape(element, length)
 }
 
 // ReprCArrayField is the bounded scalar-array member subset with an exact C
@@ -104,7 +104,7 @@ func ScalarArrayField(value Type) bool {
 func ReprCArrayField(value Type) bool {
 	element, length, array := FixedArrayParts(value)
 	return TransportOnlyArray(value) || array && ExecutableFixedArrayShape(element, length) &&
-		(element == TypeU8 || element == TypeI32 || element == TypeI64 || element == TypeU32 || element == TypeUSize)
+		(element == TypeF32 || element == TypeU8 || element == TypeI32 || element == TypeI64 || element == TypeU32 || element == TypeUSize)
 }
 
 // IntegerTransportArray admits whole-array copies without opening element
@@ -117,7 +117,7 @@ func IntegerTransportArray(value Type) bool {
 // TransportOnlyArray admits whole-array values without element operations.
 func TransportOnlyArray(value Type) bool {
 	element, length, array := FixedArrayParts(value)
-	return IntegerTransportArray(value) || array && (IsFloatScalar(element) || IsCScalar(element)) && length <= MaxExecutableFixedArrayElements
+	return IntegerTransportArray(value) || array && (element == TypeF64 || IsCScalar(element)) && length <= MaxExecutableFixedArrayElements
 }
 
 // CEnumArray requires the owning stage's resolved enum base, not just a nominal name.

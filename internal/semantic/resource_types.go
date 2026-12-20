@@ -351,6 +351,9 @@ func (a *analyzer) prepareStructTypes() {
 					a.addUnsupported(module.file.Path, declared.Type.Span, "packed fields require fixed-width scalar values")
 				}
 				allowed := a.inlineArrayField(field.typ)
+				if element, _, array := hir.FixedArrayParts(field.typ); array && element == hir.TypeF32 && !module.file.Module.V2 {
+					allowed = false
+				}
 				if info.reprC {
 					allowed = hir.ReprCArrayField(field.typ) || hir.CEnumArray(field.typ, a.cEnumBase) || a.cRecordArray(field.typ)
 				}
@@ -370,7 +373,7 @@ func (a *analyzer) canonicalStructFieldType(module *moduleScope, reference ast.T
 		element, ok := a.canonicalTypeReference(module, *reference.Element, false)
 		length, sized := parsePositiveArrayLength(reference.Length.Text)
 		if ok && sized && (a.transportOnlyArray(hir.FixedArray(element, length)) ||
-			hir.ExecutableFixedArrayShape(element, length) && (hir.FixedArrayScalarElement(element) || a.structTypes[element] != nil)) {
+			hir.ExecutableFixedArrayShape(element, length) && (hir.ArrayStorageElement(element) || a.structTypes[element] != nil)) {
 			return hir.FixedArray(element, length)
 		}
 		a.addUnsupported(module.file.Path, reference.Span, "type "+strings.TrimSpace(reference.Text))
@@ -414,7 +417,7 @@ func (a *analyzer) canonicalTypeReference(module *moduleScope, reference ast.Typ
 			}
 		}
 		if !elementOK || !lengthOK || !(a.transportOnlyArray(hir.FixedArray(element, length)) ||
-			hir.ExecutableFixedArrayShape(element, length) && (hir.FixedArrayScalarElement(element) || a.plainViewStruct(element))) {
+			hir.ExecutableFixedArrayShape(element, length) && (hir.ArrayStorageElement(element) || a.plainViewStruct(element))) {
 			return hir.TypeInvalid, false
 		}
 		return hir.FixedArray(element, length), true

@@ -50,7 +50,7 @@ func (c *typeChecker) checkArraySubviewBorrow(expression *ast.Expression, result
 	if !array {
 		return hir.TypeInvalid, false
 	}
-	if !hir.ExecutableFixedArrayShape(element, length) || (!hir.FixedArrayScalarElement(element) && !c.analyzer.plainViewStruct(element)) {
+	if !hir.ExecutableFixedArrayShape(element, length) || (!hir.ArrayStorageElement(element) && !c.analyzer.plainViewStruct(element)) {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "array subview borrow requires an admitted scalar or plain struct array")
 		return hir.TypeInvalid, true
 	}

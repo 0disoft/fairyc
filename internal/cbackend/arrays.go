@@ -149,7 +149,7 @@ func (e *emissionAnalysis) arrayCTypeName(index int) string {
 
 func (e *emitter) emitScalarArrayTypes(output *strings.Builder, nominal bool) error {
 	for index, array := range e.analysis.arrayTypes {
-		if nominal == hir.FixedArrayScalarElement(array.element) {
+		if nominal == hir.ArrayStorageElement(array.element) {
 			continue
 		}
 		if err := e.emitArrayType(output, index); err != nil {

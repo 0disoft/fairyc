@@ -242,3 +242,38 @@ module adds the named `Cell` export alongside `load` and `inspect`.
 The Wasm export list remains explicit. Public ownership checks and MIR
 unsafe-site verification still apply. Only the embedded addition uses
 modulo-64-bit semantics. Fairy checked integer operations are unchanged.
+
+## f32 storage in 3.12
+
+Use the language/23 syntax in [f32_storage](../../examples/f32_storage/src/main.fy).
+The table describes storage inside a function, including helpers reached
+from a browser export. The browser column requires `--f32-bits`.
+
+| Operation | Native C11 | Interpreter | Browser Wasm |
+| --- | --- | --- | --- |
+| Local, parameter, return, literal and equality | yes | yes | yes |
+| Private record with f32 fields, read and assignment | yes | yes | yes |
+| Fixed array of 1–4096 f32 values, indexed read and write | yes | yes | yes |
+| Shared slice read and exclusive slice write | yes | yes | yes |
+| Array or slice as a public browser argument | n/a | n/a | no |
+
+From `examples/f32_storage`, run `fairyc run` for the native assertions.
+For the browser, build the same sample with
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --f32-bits --export main::sample=fairy_sample --output build/sample.zip
+```
+
+Extract the archive and place `verify.mjs` beside `fairyc.mjs`. Serve the
+directory over HTTP and run `await (await import("./verify.mjs")).verify()`
+in the browser console. The verifier checks both neighbors and the updated
+element for six input words, then checks the first out-of-bounds read.
+
+An exported f32 argument or result uses one i32 Wasm word. Use `>>> 0`
+on the result in JS. The wrapper copies bytes with memcpy, so JavaScript
+never converts the payload to a floating-point number. The sample covers
+both zeros, the smallest positive subnormal, 6.25, positive infinity and
+a quiet NaN with payload 0x412345. This checks data movement only. There
+is no guarantee about NaN payloads after arithmetic. This profile adds
+no numeric casts, f64 element operations or native static-library ABI types.

@@ -71,14 +71,14 @@ func (c *typeChecker) mutableAssignmentTarget(source *ast.Expression, target *hi
 			if index := indexedPlace(source); index != nil && arrayFieldRoot(index.Children[0]) != nil {
 				_, stored := c.indexedArrayBorrow(index, root, true)
 				return stored && c.analyzer.plainViewStruct(root.Type) &&
-					(hir.FixedArrayScalarElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
+					(hir.ArrayStorageElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
 			}
-			return c.indexedStructPlace(source) && hir.MutableIndexedView(root.Children[0].Type) && (hir.FixedArrayScalarElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
+			return c.indexedStructPlace(source) && hir.MutableIndexedView(root.Children[0].Type) && (hir.ArrayStorageElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
 		}
 		if root.Kind == hir.ExpressionArrayIndex {
 			_, stored := c.indexedArrayBorrow(borrowPlaceRoot(source), root, true)
 			return stored && c.analyzer.plainViewStruct(root.Type) &&
-				(hir.FixedArrayScalarElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
+				(hir.ArrayStorageElement(target.Type) || c.analyzer.plainViewStruct(target.Type))
 		}
 		if root.Kind != hir.ExpressionPath {
 			return false
@@ -87,6 +87,9 @@ func (c *typeChecker) mutableAssignmentTarget(source *ast.Expression, target *hi
 		_, mutable, borrowed := hir.BorrowElement(rootType)
 		if borrowed {
 			rootType, _, _ = hir.BorrowElement(rootType)
+		}
+		if depth > 1 && c.legacyFloatArray(target.Type) {
+			return false
 		}
 		if depth > 1 && ((!hir.PlainViewField(target.Type) && !c.analyzer.inlineArrayField(target.Type) && !hir.PlainStoredStruct(target.Type, c.analyzer.plainStructFields)) || !hir.PlainStoredStruct(rootType, c.analyzer.plainStructFields)) {
 			return false

@@ -125,7 +125,7 @@ func storeField(r *executionState, locals map[mir.LocalID]runtimeValue, op mir.O
 }
 
 func scalarStoreValueMatches(value runtimeValue, typ hir.Type) bool {
-	if typ == hir.TypeI64 {
+	if typ == hir.TypeI64 || typ == hir.TypeF32 {
 		return comparisonRuntimeMatches(value, typ)
 	}
 	return typ == hir.TypeI32 && value.kind == valueI32 && (value.typ == hir.ParseType("") || value.typ == hir.TypeI32) ||

@@ -10,6 +10,9 @@ import (
 var cellHelpers string
 
 func (o CABILibraryOptions) BrowserCompatible() bool {
+	if o.BrowserF32Bits {
+		return o == (CABILibraryOptions{BrowserF32Bits: true})
+	}
 	return !(o.BrowserCells && o.BrowserFrames) && o == (CABILibraryOptions{BrowserCells: o.BrowserCells, BrowserFrames: o.BrowserFrames})
 }
 

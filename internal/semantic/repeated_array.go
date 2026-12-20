@@ -34,7 +34,7 @@ func (c *typeChecker) checkRepeatedArray(expression *ast.Expression, result *hir
 		c.requireType("E1006", initializer.Span, elementType, element, span(c.module.file.Path, expression.Span))
 		return hir.TypeInvalid
 	}
-	if !hir.FixedArrayScalarElement(elementType) && !c.analyzer.plainViewStruct(elementType) {
+	if !c.arrayLiteralElement(elementType) {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "fixed-array element type "+elementType.String())
 		return hir.TypeInvalid
 	}

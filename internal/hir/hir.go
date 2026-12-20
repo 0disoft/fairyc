@@ -114,11 +114,14 @@ func FixedArrayScalarElement(value Type) bool {
 	return value == TypeBool || value == TypeU8 || value == TypeI32 || value == TypeI64 || value == TypeU32 || value == TypeUSize
 }
 
+// ArrayStorageElement includes f32 storage without granting integer operations.
+func ArrayStorageElement(value Type) bool { return FixedArrayScalarElement(value) || value == TypeF32 }
+
 // ExecutableFixedArrayShape reports whether one array shape belongs to the bounded first
 // array shape. Nominal elements still require an actual plain struct definition in
 // semantic analysis and MIR verification before interpretation or C emission.
 func ExecutableFixedArrayShape(element Type, length uint64) bool {
-	return (FixedArrayScalarElement(element) || element.Descriptor().Kind == TypeKindNominal) && length > 0 && length <= MaxExecutableFixedArrayElements
+	return (ArrayStorageElement(element) || element.Descriptor().Kind == TypeKindNominal) && length > 0 && length <= MaxExecutableFixedArrayElements
 }
 
 // RawPointer returns the canonical nullable raw-pointer type for element.

@@ -52,7 +52,7 @@ func (c *typeChecker) checkArray(expression *ast.Expression, result *hir.Express
 	if !valid {
 		return hir.TypeInvalid
 	}
-	if !hir.FixedArrayScalarElement(elementType) && !c.analyzer.plainViewStruct(elementType) {
+	if !c.arrayLiteralElement(elementType) {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "fixed-array element type "+elementType.String())
 		return hir.TypeInvalid
 	}
@@ -78,7 +78,7 @@ func (c *typeChecker) checkIndex(expression *ast.Expression, result *hir.Express
 	index, indexType := c.checkExpression(expression.Children[1], hir.TypeUSize)
 	result.Children = appendExpression(result.Children, receiver, index)
 	arrayElement, _, fixedArray := hir.FixedArrayParts(receiverType)
-	if c.analyzer.transportOnlyArray(receiverType) {
+	if c.legacyFloatArray(receiverType) || c.analyzer.transportOnlyArray(receiverType) {
 		c.analyzer.addUnsupported(c.module.file.Path, expression.Span, "indexing transport-only arrays")
 		return hir.TypeInvalid
 	}
@@ -110,4 +110,16 @@ func (c *typeChecker) checkIndex(expression *ast.Expression, result *hir.Express
 	result.Kind = hir.ExpressionViewIndex
 	result.Operator = "[]"
 	return viewElement
+}
+
+func (c *typeChecker) legacyFloatArray(t hir.Type) bool {
+	elem, _, array := hir.FixedArrayParts(t)
+	return array && elem == hir.TypeF32 && !c.module.file.Module.V2
+}
+
+func (c *typeChecker) arrayLiteralElement(t hir.Type) bool {
+	if t == hir.TypeF32 {
+		return c.module.file.Module.V2
+	}
+	return hir.FixedArrayScalarElement(t) || c.analyzer.plainViewStruct(t)
 }
