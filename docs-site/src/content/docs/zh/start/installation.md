@@ -1,14 +1,14 @@
 ---
 title: 安装与环境配置
-description: 下载 v3.29.0 发布包或从源码构建 Stage 0 fairyc（v3.29.0），并确认 C 工具链已准备就绪。
+description: 下载 v3.29.0 发布包或从源码构建 Stage 0 fairyc（v3.30.0），并确认 C 工具链已准备就绪。
 ---
 
-GitHub Releases 已提供适用于 <strong>Linux GNU AMD64</strong> 与 <strong>Windows AMD64</strong> 的未签名预编译压缩包（`v3.29.0`），你也可以直接从仓库源码构建最新的 `main` 分支编译器（`v3.29.0`）。
+GitHub Releases 已提供适用于 <strong>Linux GNU AMD64</strong> 与 <strong>Windows AMD64</strong> 的未签名预编译压缩包（`v3.29.0`），你也可以直接从仓库源码构建最新的 `main` 分支编译器（`v3.30.0`）。
 
 | 安装方式 | 对应版本 / 基线 | 适用场景与范围 |
 | --- | --- | --- |
 | <strong>方式 A：发布包归档</strong> | `v3.29.0`（`2026-12-21`，提交 `4c6664aa`） | 无需 Go/Bun，在 Linux GNU AMD64 或 Windows AMD64 上直接使用 `fairyc` 和 `fairyc-lsp` |
-| <strong>方式 B：从源码构建</strong> | `main` 源码构建（`3.29.0`，提交 `4c6664aa`） | 体验 `v3.20`–`v3.29` 新特性或参与编译器开发 |
+| <strong>方式 B：从源码构建</strong> | `main` 源码构建（`3.30.0`） | 体验 `v3.30` 新特性或参与编译器开发 |
 
 ## 准备原生 C 工具链（通用前提）
 
@@ -42,7 +42,7 @@ mkdir -p fairyc-v3.29.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairy
 
 `fairyc --release-version` 与 `fairyc-lsp --release-version` 均应输出 `v3.29.0`。预编译二进制文件在运行时不依赖 Go 或 Bun。
 
-## 方式 B：从仓库源码构建最新 `fairyc`（`main` / `v3.29.0`）
+## 方式 B：从仓库源码构建最新 `fairyc`（`main` / `v3.30.0`）
 
 若需从源码构建最新 `main` 分支，请先准备 <strong>Git、Go 和 Bun</strong>，然后克隆 [fairyc GitHub 仓库](https://github.com/0disoft/fairyc)并进入根目录：
 
@@ -69,11 +69,11 @@ fairyc doctor
 fairyc targets
 ```
 
-`main` 源码构建（`v3.29.0`）的 `--version` 输出示例：
+`main` 源码构建（`v3.30.0`）的 `--version` 输出示例：
 
 ```text
 Fairy C Stage 0
-product: 3.29.0
+product: 3.30.0
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

@@ -7,6 +7,8 @@ Fairy C es un **prototipo activo de compilador Stage 0** bajo licencia `Apache-2
 
 > **Referencia verificada**: `2026-12-21` · `v3.29.0` publicada · commit [`4c6664aa`](https://github.com/0disoft/fairyc/commit/4c6664aa)
 
+[main · v3.30.0 · Notas de desarrollo](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
+
 > **Advertencia**: No se recomienda usar Fairy C en proyectos críticos antes de `v7.7.0`. Cuando se publique `v7.0.0`, todas las versiones anteriores y sus dependencias descendentes serán eliminadas.
 
 ## Qué funciona hoy

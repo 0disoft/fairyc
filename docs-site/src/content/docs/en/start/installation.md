@@ -1,14 +1,14 @@
 ---
 title: Installation and Setup
-description: Download the v3.29.0 release or build the Stage 0 fairyc compiler (v3.29.0) from source, and verify your C toolchain.
+description: Download the v3.29.0 release or build the Stage 0 fairyc compiler (v3.30.0) from source, and verify your C toolchain.
 ---
 
-Prebuilt unsigned archives for **Linux GNU AMD64** and **Windows AMD64** are published on GitHub Releases (`v3.29.0`). You can also build the latest `main` compiler (`v3.29.0`) from source.
+Prebuilt unsigned archives for **Linux GNU AMD64** and **Windows AMD64** are published on GitHub Releases (`v3.29.0`). You can also build the latest `main` compiler (`v3.30.0`) from source.
 
 | Install Method | Target Version / Snapshot | Best For |
 | --- | --- | --- |
 | **Option A: Release Archive** | `v3.29.0` (`2026-12-21`, commit `4c6664aa`) | Using `fairyc` and `fairyc-lsp` on Linux GNU AMD64 or Windows AMD64 without Go or Bun |
-| **Option B: Build from source** | `main` source build (`3.29.0`, commit `4c6664aa`) | Testing `v3.20`–`v3.29` features or contributing to the compiler |
+| **Option B: Build from source** | `main` source build (`3.30.0`) | Testing `v3.30` features or contributing to the compiler |
 
 ## Host C Toolchain (Shared Prerequisite)
 
@@ -42,7 +42,7 @@ mkdir -p fairyc-v3.29.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairy
 
 Both `fairyc --release-version` and `fairyc-lsp --release-version` should print `v3.29.0`. Prebuilt binaries do not require Go or Bun at runtime.
 
-## Option B: Build `fairyc` from Source (`main` / `v3.29.0`)
+## Option B: Build `fairyc` from Source (`main` / `v3.30.0`)
 
 To build the latest Stage 0 compiler from source, ensure **Git, Go, and Bun** are installed, then clone the [fairyc GitHub repository](https://github.com/0disoft/fairyc) and move into the repository root:
 
@@ -69,11 +69,11 @@ fairyc doctor
 fairyc targets
 ```
 
-Example `--version` output for a `main` source build (`v3.29.0`):
+Example `--version` output for a `main` source build (`v3.30.0`):
 
 ```text
 Fairy C Stage 0
-product: 3.29.0
+product: 3.30.0
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

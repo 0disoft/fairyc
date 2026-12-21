@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。当前的 `fairyc` 编译器(`v3.29.0`)是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
+Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。当前的 `fairyc` 编译器(`main · v3.30.0`)是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
 
 [文档](docs-site/src/content/docs/zh/index.md) ·
 [语言参考](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,6 +28,7 @@ Fairy C 面向实用系统编程，聚焦以下目标（参见[产品简介](doc
 - **快速的编辑-检查-构建循环**：通过 `fairyc check` 以及 MIR、原生对象/镜像和 Wasm 链接的已验证复用缩短迭代时间。
 - **受控的构建产物**：避免像 Rust 的 `target/` 那样在构建时堆积大量中间产物，将构建输出与缓存维持在较小且可管理的范围内（参见[构建体积占用](#构建体积占用)）。
 - **嵌入式与底层友好**：保持可预测的内存布局、直接的 `extern C` 互操作、面向 `riscv64-none-elf` 等裸机目标及受限环境的浏览器 `wasm32` 库配置。
+- **[main · v3.30.0 · 开发版说明](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). 仅生成实验性 ELF 目标文件。需要为开发板提供启动代码和链接脚本。
 - **一致的安全陷阱**：即使在 release 构建中，也不会静默关闭整数溢出或边界检查陷阱。
 
 *（以上为设计目标；当前 Stage 0 的实际支持范围与测量边界请参见[构建体积占用](#构建体积占用)和[项目状态与文档](#项目状态与文档)。）*
@@ -84,7 +85,7 @@ main() -> i32 {
 
 - **Windows (amd64)**：请安装 [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)（*使用 C++ 的桌面开发*工作负载）以启用原生编译与测试。不需要 WSL2。
 - **Linux (GNU amd64)**：请安装 GCC（推荐）或 Clang 以进行原生构建（参见 [Task Manager CLI 示例](examples/task_manager_cli/README.md)）。
-- **从源码构建（`v3.29.0`）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
+- **从源码构建（`v3.30.0`）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
 
 运行 `fairyc doctor` 检查主机 C 工具链识别情况，或参照[安装冒烟测试指南](docs/ops/release.md#local-installation-smoke)。即使未安装 C 工具链，也可以运行源码检查（`fairyc check`）。
 
@@ -154,7 +155,7 @@ fairyc run
 
 ## 构建体积占用
 
-在 [仅 Fairy 的 `2026-12-22` 快照](docs/benchmarks/fairy-20261222/README.md)（`many-modules`，16 个模块，Ubuntu/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **486.4 KiB**（`498,119` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
+在 [仅 Fairy 的 `v3.29.0 · 2026-12-22` 快照](docs/benchmarks/fairy-20261222/README.md)（`many-modules`，16 个模块，Ubuntu/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **486.4 KiB**（`498,119` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
 
 ## 项目状态与文档
 

@@ -7,6 +7,8 @@ Fairy C is an active **Stage 0 compiler prototype** licensed under `Apache-2.0 W
 
 > **Verified snapshot**: `2026-12-21` · `v3.29.0` published release · commit [`4c6664aa`](https://github.com/0disoft/fairyc/commit/4c6664aa)
 
+[main · v3.30.0 · Development notes](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. Experimental ELF objects only. The board supplies startup code and the linker script.
+
 > **Warning**: Do not use Fairy C for critical projects before `v7.7.0`. Once `v7.0.0` is released, all prior releases and downstream dependencies will be removed.
 
 ## What Works Today

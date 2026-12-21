@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가능한 메모리 소유권과 C 호출 비용 제어가 필요한 소형 네이티브 실행 파일 및 라이브러리를 위한 실험적 시스템 프로그래밍 언어입니다. 현재 `fairyc` 컴파일러(`v3.29.0`)는 Go로 작성된 Stage 0 프로토타입으로, 검증된 프로그램을 C11로 변환한 뒤 시스템 C 툴체인으로 네이티브 바이너리를 빌드합니다.
+Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가능한 메모리 소유권과 C 호출 비용 제어가 필요한 소형 네이티브 실행 파일 및 라이브러리를 위한 실험적 시스템 프로그래밍 언어입니다. 현재 `fairyc` 컴파일러(`main · v3.30.0`)는 Go로 작성된 Stage 0 프로토타입으로, 검증된 프로그램을 C11로 변환한 뒤 시스템 C 툴체인으로 네이티브 바이너리를 빌드합니다.
 
 [문서](docs-site/src/content/docs/ko/index.md) ·
 [언어 레퍼런스](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,6 +28,7 @@ Fairy C는 실용적인 시스템 개발을 위해 아래 원칙을 목표로 �
 - **빠른 컴파일·검증 루프**: `fairyc check`와 검증된 재사용(MIR, 네이티브 오브젝트·이미지, Wasm 링크 캐시)으로 수정 후 확인하는 시간을 줄이는 걸 지향합니다.
 - **제한된 빌드 부산물**: Rust의 `target/`처럼 빌드할 때마다 큰 용량의 중간 산출물이 쌓이는 구조를 피하고, 작고 관리 가능한 빌드 출력·캐시 크기를 목표로 합니다([빌드 용량](#빌드-용량) 참고).
 - **임베디드·저수준 환경 친화성**: 예측 가능한 메모리 레이아웃, 직접적인 `extern C` 연동, `riscv64-none-elf` 같은 베어메탈 타깃과 브라우저 `wasm32` 라이브러리 프로파일을 통해 자원이 제한된 환경에서도 쓸 수 있는 방향을 지향합니다.
+- **[main · v3.30.0 · 개발판 변경 사항](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). 실험용 ELF 오브젝트만 생성합니다. 보드에 맞는 시작 코드와 링커 스크립트가 필요합니다.
 - **디버그와 릴리스의 일관된 안전 검사**: 릴리스 빌드에서도 정수 오버플로·경계 검사 트랩을 조용히 끄지 않습니다.
 
 *(위 항목은 설계 목표이며, 현재 Stage 0 프로토타입의 실제 지원 범위와 측정 조건은 아래 [빌드 용량](#빌드-용량)과 [상태 및 문서](#상태-및-문서)를 참고해 주세요.)*
@@ -84,7 +85,7 @@ Linux GNU AMD64 또는 Windows AMD64용 [v3.29.0 릴리스 및 SHA-256 사이드
 
 - **Windows (amd64)**: 네이티브 컴파일과 테스트를 위해 [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)(*C++를 사용한 데스크톱 개발* 워크로드)를 설치하세요. WSL2는 필요하지 않습니다.
 - **Linux (GNU amd64)**: 네이티브 빌드를 위해 GCC(권장) 또는 Clang을 설치하세요([Task Manager CLI 예제](examples/task_manager_cli/README.md) 참고).
-- **소스 빌드(`v3.29.0`)**: [Windows 컴파일러 빌드 가이드](DEVELOPMENT.md#building-the-windows-compiler-binary) 또는 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
+- **소스 빌드(`v3.30.0`)**: [Windows 컴파일러 빌드 가이드](DEVELOPMENT.md#building-the-windows-compiler-binary) 또는 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
 
 호스트 C 툴체인 탐색 상태를 확인하려면 `fairyc doctor`를 실행하거나 [설치 스모크 가이드](docs/ops/release.md#local-installation-smoke)를 따르세요. 소스 검사(`fairyc check`)는 C 툴체인이 설치되어 있지 않아도 실행할 수 있습니다.
 
@@ -154,7 +155,7 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 
 ## 빌드 용량
 
-[Fairy 단독 `2026-12-22` 스냅샷](docs/benchmarks/fairy-20261222/README.md)(`many-modules`, 모듈 16개, Ubuntu/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **486.4 KiB**(`498,119`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
+[Fairy 단독 `v3.29.0 · 2026-12-22` 스냅샷](docs/benchmarks/fairy-20261222/README.md)(`many-modules`, 모듈 16개, Ubuntu/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **486.4 KiB**(`498,119`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
 
 ## 상태 및 문서
 

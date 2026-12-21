@@ -7,6 +7,8 @@ Fairy C는 `Apache-2.0 WITH LLVM-exception` 라이선스로 개발 중인 **Stag
 
 > **검증 기준**: `2026-12-21` · `v3.29.0` 공개 릴리스 · 커밋 [`4c6664aa`](https://github.com/0disoft/fairyc/commit/4c6664aa)
 
+[main · v3.30.0 · 개발판 변경 사항](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. 실험용 ELF 오브젝트만 생성합니다. 보드에 맞는 시작 코드와 링커 스크립트가 필요합니다.
+
 > **주의**: `v7.7.0` 버전이 나오기 전까지는 중요한 프로젝트에 사용하는 것을 권장하지 않습니다. `v7.0.0`이 릴리스되면 이전의 모든 릴리스와 하위 의존성은 제거됩니다.
 
 ## 지금 쓸 수 있는 것

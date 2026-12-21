@@ -1,14 +1,14 @@
 ---
 title: Instalación y configuración
-description: Descarga la versión v3.29.0 o compila el compilador Stage 0 fairyc (v3.29.0) desde el código fuente y verifica tu cadena de herramientas C.
+description: Descarga la versión v3.29.0 o compila el compilador Stage 0 fairyc (v3.30.0) desde el código fuente y verifica tu cadena de herramientas C.
 ---
 
-En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v3.29.0`). También puedes compilar la rama `main` más reciente (`v3.29.0`) desde el código fuente.
+En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v3.29.0`). También puedes compilar la rama `main` más reciente (`v3.30.0`) desde el código fuente.
 
 | Método | Versión / referencia | Cuándo conviene |
 | --- | --- | --- |
 | **Opción A: Archivo de versión** | `v3.29.0` (`2026-12-21`, commit `4c6664aa`) | Usar `fairyc` y `fairyc-lsp` en Linux GNU AMD64 o Windows AMD64 sin Go ni Bun |
-| **Opción B: Compilar desde fuente** | Compilación desde `main` (`3.29.0`, commit `4c6664aa`) | Probar cambios de `v3.20`–`v3.29` o contribuir al compilador |
+| **Opción B: Compilar desde fuente** | Compilación desde `main` (`3.30.0`) | Probar cambios de `v3.30` o contribuir al compilador |
 
 ## Compilador de C del sistema (requisito común)
 
@@ -42,7 +42,7 @@ mkdir -p fairyc-v3.29.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairy
 
 Tanto `fairyc --release-version` como `fairyc-lsp --release-version` deben imprimir `v3.29.0`. Los binarios precompilados no requieren Go ni Bun en tiempo de ejecución.
 
-## Opción B: Compilar `fairyc` desde fuente (`main` / `v3.29.0`)
+## Opción B: Compilar `fairyc` desde fuente (`main` / `v3.30.0`)
 
 Para compilar la versión Stage 0 más reciente desde fuente, asegúrate de tener **Git, Go y Bun**, clona el [repositorio de fairyc en GitHub](https://github.com/0disoft/fairyc) y entra en la raíz del proyecto:
 
@@ -69,11 +69,11 @@ fairyc doctor
 fairyc targets
 ```
 
-Ejemplo de salida de `--version` para una compilación desde fuente (`v3.29.0`):
+Ejemplo de salida de `--version` para una compilación desde fuente (`v3.30.0`):
 
 ```text
 Fairy C Stage 0
-product: 3.29.0
+product: 3.30.0
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

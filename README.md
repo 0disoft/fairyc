@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The current `fairyc` compiler (`v3.29.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The current `fairyc` compiler (`main · v3.30.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Language Reference](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,6 +28,7 @@ Fairy C aims to stay practical for systems programming with the following priori
 - **Fast edit-check-build loops**: Keep iteration quick with `fairyc check` and verified reuse across MIR, native objects/images, and Wasm links.
 - **Bounded build artifacts**: Avoid accumulating large intermediate directories like Rust's `target/`, keeping build outputs and caches small and manageable (see [Build Footprint](#build-footprint)).
 - **Embedded- and low-level-friendly**: Maintain predictable layouts, direct `extern C` interop, bare-metal targets such as `riscv64-none-elf`, and browser `wasm32` library profiles for constrained environments.
+- **[main · v3.30.0 · Development notes](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
 - **Consistent safety traps**: Do not silently disable integer overflow or bounds traps in release builds.
 
 *(These are design goals. Actual Stage 0 coverage and measurement boundaries appear under [Build Footprint](#build-footprint) and [Status and Documentation](#status-and-documentation).)*
@@ -87,7 +88,7 @@ Prebuilt `fairyc` and `fairyc-lsp` binaries do not require Go or Bun at runtime:
 
 - **Windows (amd64)**: Install [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* workload) for native compilation and testing. WSL2 is not required.
 - **Linux (GNU amd64)**: Install GCC (preferred) or Clang for native builds (see the [Task Manager CLI example](examples/task_manager_cli/README.md)).
-- **From source (`v3.29.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
+- **From source (`v3.30.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
 
 Run `fairyc doctor` to verify host C toolchain discovery, or follow the [installation smoke guide](docs/ops/release.md#local-installation-smoke). Source checking (`fairyc check`) runs even without a C toolchain installed.
 
@@ -157,7 +158,7 @@ Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and
 
 ## Build Footprint
 
-In the [Fairy-only `2026-12-22` snapshot](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **486.4 KiB** (`498,119` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
+In the [Fairy-only `v3.29.0 · 2026-12-22` snapshot](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **486.4 KiB** (`498,119` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
 
 ## Status and Documentation
 

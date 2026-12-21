@@ -844,3 +844,36 @@ The native case checks seven traces in development and release, receipt
 inputs, and preservation of the previous executable on a failed link.
 The after-move case needs no SQLite installation. Check the manifest and
 editor contracts with `go test -count=1 ./internal/linuxbuild ./internal/languageserver -run '^Test(LinuxLibraryArguments|ResourceMoveRelatedLocations)$'`.
+
+## Documentation and board probes
+
+For a documentation handoff, build both tools from the checkout. With
+the docs-site dependencies installed, run from the repository root:
+
+```sh
+go build -mod=readonly ./cmd/fairyc ./cmd/fairyc-lsp
+node tools/release-downloads.mjs
+node --test tools/release-downloads.test.mjs tools/release-candidate-record.test.mjs
+(cd docs-site && bun run check)
+git diff --check
+```
+
+The site check covers navigation, executable snippets, Astro output,
+root redirect, local references and anchors. Check repository Markdown
+links and matching code fences separately. Keep the public release blocks
+bound to the published metadata. Compare all six notice and license files
+against the candidate inventories before promotion.
+
+On Linux AMD64 with Clang and GNU binutils, exercise the
+[x86-64 linker probe](examples/x86_64_board/README.md) and the
+[RV64 object contract](examples/rv64_board/README.md):
+
+```sh
+go test -mod=readonly -count=1 ./internal/cli -run '^Test(X86Freestanding|RV64Board)'
+```
+
+With QEMU user mode and LLD available, set FAIRYC to the absolute compiler
+path and run `sh examples/rv64_board/verify.sh`. Expect exit 42 for the
+valid probe and 132 for each deliberate trap in both modes. Neither probe
+certifies hardware startup. Follow the [release procedure](docs/ops/release.md)
+for fresh Linux and Windows receipts tied to the same final revision.

@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) est un langage de programmation système natif expérimental conçu pour produire de petits exécutables et bibliothèques nécessitant un contrôle prévisible de la propriété mémoire et du coût des appels C, sans ramasse-miettes ni runtime lourd. Le compilateur `fairyc` actuel (`v3.29.0`) est un prototype Stage 0 écrit en Go qui abaisse les programmes vérifiés vers C11 et génère des binaires natifs avec la chaîne d'outils C du système.
+Fairy C (`.fy`) est un langage de programmation système natif expérimental conçu pour produire de petits exécutables et bibliothèques nécessitant un contrôle prévisible de la propriété mémoire et du coût des appels C, sans ramasse-miettes ni runtime lourd. Le compilateur `fairyc` actuel (`main · v3.30.0`) est un prototype Stage 0 écrit en Go qui abaisse les programmes vérifiés vers C11 et génère des binaires natifs avec la chaîne d'outils C du système.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Référence du langage](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,6 +28,7 @@ Fairy C vise à rester pratique pour la programmation système avec les priorit�
 - **Boucle édition-vérification-compilation rapide** : accélérer l'itération grâce à `fairyc check` et à la réutilisation vérifiée du MIR, des objets/images natifs et des liens Wasm.
 - **Artefacts de compilation bornés** : éviter l'accumulation de gros dossiers intermédiaires comme `target/` en Rust afin de garder des sorties et des caches compacts (voir [Empreinte de compilation](#empreinte-de-compilation)).
 - **Adapté à l'embarqué et au bas niveau** : disposition mémoire prévisible, interopérabilité `extern C` directe, cibles bare-metal comme `riscv64-none-elf` et profils de bibliothèque `wasm32` pour les environnements contraints.
+- **[main · v3.30.0 · Notes de développement](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Seuls des objets ELF expérimentaux sont générés. La carte nécessite un code de démarrage et un script de liaison.
 - **Contrôles de sûreté cohérents** : ne jamais désactiver silencieusement les traps de dépassement d'entier ou de bornes en mode release.
 
 *(Ce sont des objectifs de conception. La couverture réelle de Stage 0 et les limites de mesure figurent dans [Empreinte de compilation](#empreinte-de-compilation) et [État et documentation](#état-et-documentation).)*
@@ -84,7 +85,7 @@ Les binaires précompilés `fairyc` et `fairyc-lsp` ne nécessitent ni Go ni Bun
 
 - **Windows (amd64)** : installez [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (charge de travail *Développement Desktop en C++*) pour la compilation et les tests natifs. WSL2 n'est pas requis.
 - **Linux (GNU amd64)** : installez GCC (recommandé) ou Clang pour les compilations natives (voir l'[exemple Task Manager CLI](examples/task_manager_cli/README.md)).
-- **Depuis les sources (`v3.29.0`)** : voir [Compiler le compilateur sous Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) ou [Contribuer](CONTRIBUTING.md).
+- **Depuis les sources (`v3.30.0`)** : voir [Compiler le compilateur sous Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) ou [Contribuer](CONTRIBUTING.md).
 
 Exécutez `fairyc doctor` pour vérifier la détection de la chaîne d'outils C hôte, ou suivez le [guide de test d'installation](docs/ops/release.md#local-installation-smoke). La vérification du code source (`fairyc check`) fonctionne même sans chaîne d'outils C installée.
 
@@ -154,7 +155,7 @@ Utilisez `fairyc doctor --workspace --json` pour inspecter les sources, la chaî
 
 ## Empreinte de compilation
 
-Dans l'[instantané Fairy seul du `2026-12-22`](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compilateur et chaîne d'outils C exclus), les sorties de compilation conservées plus le cache atteignaient **486,4 KiB** (`498 119` octets) après 20 modifications séquentielles des sources. Voir la [méthodologie des benchmarks](docs/benchmarks/README.md) et le [benchmark CLI de recherche de fichiers](docs/benchmarks/file-search/README.md) pour les comparaisons entre langages et limites de mesure.
+Dans l'[instantané Fairy seul du `v3.29.0 · 2026-12-22`](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compilateur et chaîne d'outils C exclus), les sorties de compilation conservées plus le cache atteignaient **486,4 KiB** (`498 119` octets) après 20 modifications séquentielles des sources. Voir la [méthodologie des benchmarks](docs/benchmarks/README.md) et le [benchmark CLI de recherche de fichiers](docs/benchmarks/file-search/README.md) pour les comparaisons entre langages et limites de mesure.
 
 ## État et documentation
 

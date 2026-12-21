@@ -7,6 +7,8 @@ Fairy C 是一个以 `Apache-2.0 WITH LLVM-exception` 许可发布的活跃 <str
 
 > <strong>验证基线</strong>：`2026-12-21` · `v3.29.0` 已发布 · 提交 [`4c6664aa`](https://github.com/0disoft/fairyc/commit/4c6664aa)
 
+[main · v3.30.0 · 开发版说明](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. 仅生成实验性 ELF 目标文件。需要为开发板提供启动代码和链接脚本。
+
 > <strong>警告</strong>：在 `v7.7.0` 发布之前，不建议将 Fairy C 用于重要项目。`v7.0.0` 发布后，之前的所有版本及其下游依赖将被移除。
 
 ## 目前已支持的功能

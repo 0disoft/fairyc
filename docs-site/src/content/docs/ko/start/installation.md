@@ -1,14 +1,14 @@
 ---
 title: 설치와 환경 준비
-description: v3.29.0 릴리스 아카이브를 설치하거나 소스에서 fairyc(v3.29.0)를 빌드하고 C 툴체인 연결을 확인하는 방법을 설명합니다.
+description: v3.29.0 릴리스 아카이브를 설치하거나 소스에서 fairyc(v3.30.0)를 빌드하고 C 툴체인 연결을 확인하는 방법을 설명합니다.
 ---
 
-GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사전 빌드 아카이브(`v3.29.0`)를 받아 바로 사용할 수 있습니다. 최신 `main` 브랜치(`v3.29.0`)를 직접 빌드해 쓸 수도 있습니다.
+GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사전 빌드 아카이브(`v3.29.0`)를 받아 바로 사용할 수 있습니다. 최신 `main` 브랜치(`v3.30.0`)를 직접 빌드해 쓸 수도 있습니다.
 
 | 설치 방식 | 대응 버전 / 기준 | 포함 범위 및 권장 용도 |
 | --- | --- | --- |
 | **방법 A: 릴리스 아카이브** | `v3.29.0` (`2026-12-21`, 커밋 `4c6664aa`) | Go/Bun 없이 Linux GNU AMD64 또는 Windows AMD64에서 `fairyc`와 `fairyc-lsp`를 바로 쓸 때 |
-| **방법 B: 소스 빌드** | `main` 소스 빌드 (`3.29.0`, 커밋 `4c6664aa`) | `v3.20`~`v3.29` 기능을 시험하거나 컴파일러 개발에 참여할 때 |
+| **방법 B: 소스 빌드** | `main` 소스 빌드 (`3.30.0`) | `v3.30` 기능을 시험하거나 컴파일러 개발에 참여할 때 |
 
 ## 운영체제 C 컴파일러 준비 (공통)
 
@@ -42,7 +42,7 @@ mkdir -p fairyc-v3.29.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairy
 
 `fairyc --release-version`과 `fairyc-lsp --release-version` 모두 `v3.29.0`을 출력하면 정상입니다. 사전 빌드 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
 
-## 방법 B: 저장소 소스에서 최신 `fairyc` 빌드하기 (`main` / `v3.29.0`)
+## 방법 B: 저장소 소스에서 최신 `fairyc` 빌드하기 (`main` / `v3.30.0`)
 
 최신 `main` 브랜치를 직접 빌드하려면 **Git, Go, Bun**을 준비한 뒤 [fairyc GitHub 저장소](https://github.com/0disoft/fairyc)를 복제해 빌드합니다.
 
@@ -67,11 +67,11 @@ fairyc doctor
 fairyc targets
 ```
 
-`main` 소스 빌드(`v3.29.0`)에서 `--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다.
+`main` 소스 빌드(`v3.30.0`)에서 `--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다.
 
 ```text
 Fairy C Stage 0
-product: 3.29.0
+product: 3.30.0
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21
