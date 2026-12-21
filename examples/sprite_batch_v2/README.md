@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.33 development preview, language 23. Compare independent
+Fairy C 3.34 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -52,3 +52,25 @@ its contents on failure. For two sprites the external result takes
 32 bytes, the packed positions take 16 bytes and the output frame
 takes 32 bytes including width and height. Close the session with
 `session.shutdown()` when done. This probe checks CPU bytes only.
+
+## Recovering a frame
+
+With the 3.34 loader, retrieve a fresh handle after a trap. A replacement
+instance may reuse generation 1. Discard pending work from the old epoch.
+
+```js
+function update(session, deltas, expected) {
+    try {
+        const frame = session.tickBatch(deltas, expected);
+        return {applied: !!frame, frame: frame || session.frame()};
+    } catch (error) {
+        if (!(error instanceof WebAssembly.RuntimeError)) throw error;
+        return {applied: false, frame: session.frame(), error};
+    }
+}
+```
+
+Render the returned frame, report any trap and wait for new input.
+A failed recovery closes the session and propagates both errors.
+The Node probe requires 3.34 and checks repeated recovery after an
+absolute update as well as invalidation of old handles.

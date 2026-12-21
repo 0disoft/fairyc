@@ -698,9 +698,10 @@ session.shutdown();
 Each tick writes exactly N pairs and crosses into Wasm once. The two
 consecutive output buffers alternate at a stride of 65,536 × 16 bytes.
 The optional expected handle defaults to the current frame. A stale or
-foreign handle returns false. Invalid lengths raise RangeError. After a
-trap, the last completed frame is readable. Copy it before closing the
-session and creating a fresh one. The v2 bindings preview still requires `--plan` and reports
+foreign handle returns false. Invalid lengths raise RangeError. In 3.32 and 3.33,
+copy the last completed frame after a trap and create a fresh session.
+Starting in 3.34 the loader [recovers automatically](#frames-v2-trap-recovery-in-334).
+The v2 bindings preview still requires `--plan` and reports
 `planOnly: true`. The v2 cache is unavailable. Keep `--frame-buffer` for v1.
 
 Select only one profile. The kernel must be a single exported
@@ -738,3 +739,23 @@ The [sprite_batch_v2 example](../../examples/sprite_batch_v2/README.md)
 decodes signed little-endian 64-bit result cells before submitting a
 single batch. Never reinterpret the cells as packed 32-bit coordinates
 or submit a partially completed movement result.
+
+## Frames v2 trap recovery in 3.34
+
+The v2 loader keeps a session open after a recoverable Wasm trap. A batch
+writes the back buffer and swaps only after the last coordinate succeeds.
+On a WebAssembly.RuntimeError the loader retains a view of the published
+front, creates a new instance from the same module and copies the front
+into its initial frame. No normal update copies a recovery snapshot.
+Recovery restores frame records only. Any other module state starts fresh.
+
+The failed update still throws its original error. Never replay it
+automatically. Read `session.frame()` for the restored handle. Its epoch
+advances while the generation counter starts over. All previous handles
+are stale, including handles with a matching generation. Rejected inputs
+and mismatched handles do not change the instance or the published frame.
+
+If replacement fails, the session closes and throws an AggregateError
+containing the original trap and the recovery error in that order.
+The host must explicitly create a new session from a trusted checkpoint.
+See the [recovery example](../../examples/sprite_batch_v2/README.md#recovering-a-frame).

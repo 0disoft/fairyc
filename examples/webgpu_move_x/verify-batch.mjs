@@ -96,9 +96,46 @@ for (const axis of [0, 1]) {
     const delta = Int32Array.of(-3,0,1,1);
     assert.equal(other.tickBatch(delta, moved), false);
     assert.throws(() => other.tickBatch(delta), WebAssembly.RuntimeError);
-    assert.equal(other.frame(), frame);
-    assert.deepEqual(frame.copyTo(new Int32Array(8)), records);
+    const restored = other.frame();
+    assert.equal(restored.epoch, frame.epoch + 1);
+    assert.throws(() => frame.copyTo(new Int32Array(8)), /stale/);
+    assert.equal(other.tickBatch(delta, frame), false);
+    assert.deepEqual(restored.copyTo(new Int32Array(8)), records);
+    const next = other.tickBatch(Int32Array.of(1,0,0,0), restored);
+    records[0]++;
+    assert.deepEqual(next.copyTo(new Int32Array(8)), records);
     other.shutdown();
 }
 session.shutdown();
-console.log("batch bytes and overflow isolation passed");
+
+// A trap on the last coordinate must discard every earlier write.
+const full = await load(url);
+const all = new Int32Array(4 * full.capacity);
+all[all.length - 3] = -2147483648;
+const before = full.init(all);
+const bad = new Int32Array(2 * full.capacity).fill(-1);
+assert.throws(() => full.tickBatch(bad), WebAssembly.RuntimeError);
+assert.deepEqual(full.frame().copyTo(new Int32Array(all.length)), all);
+assert.equal(full.frame().generation, before.generation);
+assert.equal(full.frame().epoch, before.epoch + 1);
+assert.equal(full.applyPositions(bad, before), false);
+full.shutdown();
+
+// Fail only the replacement allocation after a genuine Wasm overflow.
+const broken = await load(url);
+const old = broken.init(Int32Array.of(2147483647,0,1,1));
+const Instance = WebAssembly.Instance;
+const failure = new RangeError("instance allocation failed");
+try {
+    WebAssembly.Instance = class { constructor() { throw failure; } };
+    assert.throws(() => broken.tickBatch(Int32Array.of(1,0)), error =>
+        error instanceof AggregateError && error.errors[0] instanceof WebAssembly.RuntimeError &&
+        error.errors[1] === failure);
+} finally {
+    WebAssembly.Instance = Instance;
+}
+assert.throws(() => broken.frame(), /inactive/);
+assert.throws(() => old.copyTo(new Int32Array(4)), /stale/);
+assert.throws(() => broken.tickBatch(Int32Array.of(0,0)), /inactive/);
+assert.equal(broken.shutdown(), false);
+console.log("batch bytes, overflow isolation and recovery passed");

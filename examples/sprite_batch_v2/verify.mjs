@@ -48,8 +48,20 @@ input.setBigInt64(0, -2147483648n, true);
 input.setBigInt64(16, 2147483647n, true);
 const limits = applyCells(session, cells, scratch);
 assert.deepEqual(snapshot(limits), Int32Array.of(-2147483648,20,8,8,2147483647,11,6,6));
-assert.throws(() => session.tickBatch(Int32Array.of(1,0,1,1)), WebAssembly.RuntimeError);
-assert.equal(session.frame(), limits);
+const lastSuccess = snapshot(limits);
+let previous = limits;
+for (let i = 0; i < 2; i++) {
+    assert.throws(() => session.tickBatch(Int32Array.of(1,0,1,1), previous), WebAssembly.RuntimeError);
+    const restored = session.frame();
+    assert.equal(restored.epoch, previous.epoch + 1);
+    assert.equal(restored.generation, first.generation);
+    assert.deepEqual(snapshot(restored), lastSuccess);
+    assert.throws(() => snapshot(previous), /stale/);
+    assert.equal(session.applyPositions(scratch, previous), false);
+    assert.equal(session.tickBatch(Int32Array.of(0,0,0,0), first), false);
+    previous = restored;
+}
+assert.deepEqual(snapshot(session.applyPositions(Int32Array.of(7,20,34,11), previous)), computed);
 session.shutdown();
 assert.throws(() => session.applyPositions(scratch), /inactive/);
 console.log("delta and absolute frames matched", frameHexLE);
