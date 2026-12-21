@@ -28,7 +28,7 @@ Fairy C vise à rester pratique pour la programmation système avec les priorit�
 - **Boucle édition-vérification-compilation rapide** : accélérer l'itération grâce à `fairyc check` et à la réutilisation vérifiée du MIR, des objets/images natifs et des liens Wasm.
 - **Artefacts de compilation bornés** : éviter l'accumulation de gros dossiers intermédiaires comme `target/` en Rust afin de garder des sorties et des caches compacts (voir [Empreinte de compilation](#empreinte-de-compilation)).
 - **Adapté à l'embarqué et au bas niveau** : disposition mémoire prévisible, interopérabilité `extern C` directe, cibles bare-metal comme `riscv64-none-elf` et profils de bibliothèque `wasm32` pour les environnements contraints.
-- **[main · v3.30.0 · Notes de développement](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Seuls des objets ELF expérimentaux sont générés. La carte nécessite un code de démarrage et un script de liaison.
+- **[v3.30.0 · Notes de version](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Seuls des objets ELF expérimentaux sont générés. La carte nécessite un code de démarrage et un script de liaison.
 - **Contrôles de sûreté cohérents** : ne jamais désactiver silencieusement les traps de dépassement d'entier ou de bornes en mode release.
 
 *(Ce sont des objectifs de conception. La couverture réelle de Stage 0 et les limites de mesure figurent dans [Empreinte de compilation](#empreinte-de-compilation) et [État et documentation](#état-et-documentation).)*
@@ -78,7 +78,7 @@ main() -> i32 {
 ### Installation
 
 <!-- published-release:start -->
-Téléchargez la [version v3.29.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
+Téléchargez la [version v3.30.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
 <!-- published-release:end -->
 
 Les binaires précompilés `fairyc` et `fairyc-lsp` ne nécessitent ni Go ni Bun à l'exécution :

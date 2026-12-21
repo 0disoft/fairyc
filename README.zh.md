@@ -28,7 +28,7 @@ Fairy C 面向实用系统编程，聚焦以下目标（参见[产品简介](doc
 - **快速的编辑-检查-构建循环**：通过 `fairyc check` 以及 MIR、原生对象/镜像和 Wasm 链接的已验证复用缩短迭代时间。
 - **受控的构建产物**：避免像 Rust 的 `target/` 那样在构建时堆积大量中间产物，将构建输出与缓存维持在较小且可管理的范围内（参见[构建体积占用](#构建体积占用)）。
 - **嵌入式与底层友好**：保持可预测的内存布局、直接的 `extern C` 互操作、面向 `riscv64-none-elf` 等裸机目标及受限环境的浏览器 `wasm32` 库配置。
-- **[main · v3.30.0 · 开发版说明](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). 仅生成实验性 ELF 目标文件。需要为开发板提供启动代码和链接脚本。
+- **[v3.30.0 · 发行说明](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). 仅生成实验性 ELF 目标文件。需要为开发板提供启动代码和链接脚本。
 - **一致的安全陷阱**：即使在 release 构建中，也不会静默关闭整数溢出或边界检查陷阱。
 
 *（以上为设计目标；当前 Stage 0 的实际支持范围与测量边界请参见[构建体积占用](#构建体积占用)和[项目状态与文档](#项目状态与文档)。）*
@@ -78,7 +78,7 @@ main() -> i32 {
 ### 安装
 
 <!-- published-release:start -->
-请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v3.29.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v3.30.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
 <!-- published-release:end -->
 
 预编译的 `fairyc` 与 `fairyc-lsp` 二进制文件在运行时无需 Go 或 Bun：

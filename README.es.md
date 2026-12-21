@@ -28,7 +28,7 @@ Fairy C busca ser un lenguaje práctico para programación de sistemas con estas
 - **Ciclo rápido de edición, verificación y compilación**: agilizar la iteración con `fairyc check` y reutilización verificada de MIR, objetos/imágenes nativos y enlaces Wasm.
 - **Artefactos de compilación acotados**: evitar acumular grandes directorios intermedios como `target/` en Rust, manteniendo salidas y cachés pequeñas y manejables (consulta [Huella de compilación](#huella-de-compilación)).
 - **Orientado a entornos embebidos y de bajo nivel**: diseños predecibles, interoperabilidad directa con `extern C`, destinos bare-metal como `riscv64-none-elf` y perfiles de biblioteca `wasm32` para navegador en entornos con recursos limitados.
-- **[main · v3.30.0 · Notas de desarrollo](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
+- **[v3.30.0 · Notas de la versión](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
 - **Comprobaciones de seguridad coherentes**: no desactivar en silencio las trampas de desbordamiento entero ni de límites en compilaciones release.
 
 *(Son objetivos de diseño. El alcance actual de Stage 0 y los límites de medición se describen en [Huella de compilación](#huella-de-compilación) y [Estado y documentación](#estado-y-documentación).)*
@@ -78,7 +78,7 @@ main() -> i32 {
 ### Instalación
 
 <!-- published-release:start -->
-Descarga la [versión v3.29.0 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
+Descarga la [versión v3.30.0 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
 <!-- published-release:end -->
 
 Los binarios precompilados `fairyc` y `fairyc-lsp` no requieren Go ni Bun en tiempo de ejecución:

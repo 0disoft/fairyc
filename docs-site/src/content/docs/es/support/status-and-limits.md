@@ -1,19 +1,19 @@
 ---
 title: Soporte actual y limitaciones
-description: Qué funciona hoy en Stage 0 de Fairy C (v3.29.0 publicada), qué sigue incompleto y qué significa fairyc targets.
+description: Qué funciona hoy en Stage 0 de Fairy C (v3.30.0 publicada), qué sigue incompleto y qué significa fairyc targets.
 ---
 
 Fairy C es un **prototipo activo de compilador Stage 0** bajo licencia `Apache-2.0 WITH LLVM-exception`. Saber qué funciona hoy frente a lo que sigue en progreso ayuda a fijar expectativas realistas.
 
-> **Referencia verificada**: `2026-12-21` · `v3.29.0` publicada · commit [`4c6664aa`](https://github.com/0disoft/fairyc/commit/4c6664aa)
+> **Referencia verificada**: `2026-12-21` · `v3.30.0` publicada · commit [`2359bd86`](https://github.com/0disoft/fairyc/commit/2359bd86)
 
-[main · v3.30.0 · Notas de desarrollo](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
+[v3.30.0 · Notas de la versión](https://github.com/0disoft/fairyc/blob/main/docs/ops/v3.30.0-notes.md) — `riscv64-none-elf` · `x86_64-none-elf`. Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
 
 > **Advertencia**: No se recomienda usar Fairy C en proyectos críticos antes de `v7.7.0`. Cuando se publique `v7.0.0`, todas las versiones anteriores y sus dependencias descendentes serán eliminadas.
 
 ## Qué funciona hoy
 
-- Versiones precompiladas sin firmar (`v3.29.0`) de `fairyc` y `fairyc-lsp` para **Linux GNU AMD64** y **Windows AMD64**, además de una vista previa de desarrollo independiente para Apple Silicon (`macOS ARM64`)
+- Versiones precompiladas sin firmar (`v3.30.0`) de `fairyc` y `fairyc-lsp` para **Linux GNU AMD64** y **Windows AMD64**, además de una vista previa de desarrollo independiente para Apple Silicon (`macOS ARM64`)
 - Paquetes, dependencias locales por ruta `[workspace]`, bloqueo explícito (`fairy.toml`, `fairy.lock`, `fairyc lock`) y preparación de bloqueos nativos (`fairyc prepare --all`) en Linux AMD64 GCC y Windows AMD64 MSVC (Visual Studio 2022 17.11+)
 - Reutilización de imágenes verificadas en Windows AMD64 MSVC, reutilización de objetos bloqueados en Linux AMD64 GCC, reutilización de MIR (`fairyc check --locked --cache`), paquetes mixtos opcionales (`--v2 --mixed-modules`) y caché de enlazado Wasm
 - Backend C11, backend nativo LLVM para destinos Linux seleccionados (`fairyc capabilities --matrix --json`) y destino experimental de biblioteca `wasm32-unknown-emscripten` con enlaces JS/TypeScript verificados (`v3.5`–`v3.29`)

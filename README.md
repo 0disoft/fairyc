@@ -28,7 +28,7 @@ Fairy C aims to stay practical for systems programming with the following priori
 - **Fast edit-check-build loops**: Keep iteration quick with `fairyc check` and verified reuse across MIR, native objects/images, and Wasm links.
 - **Bounded build artifacts**: Avoid accumulating large intermediate directories like Rust's `target/`, keeping build outputs and caches small and manageable (see [Build Footprint](#build-footprint)).
 - **Embedded- and low-level-friendly**: Maintain predictable layouts, direct `extern C` interop, bare-metal targets such as `riscv64-none-elf`, and browser `wasm32` library profiles for constrained environments.
-- **[main · v3.30.0 · Development notes](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
+- **[v3.30.0 · Release notes](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
 - **Consistent safety traps**: Do not silently disable integer overflow or bounds traps in release builds.
 
 *(These are design goals. Actual Stage 0 coverage and measurement boundaries appear under [Build Footprint](#build-footprint) and [Status and Documentation](#status-and-documentation).)*
@@ -78,7 +78,7 @@ main() -> i32 {
 ### Install
 
 <!-- published-release:start -->
-Download the [v3.29.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v3.30.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
