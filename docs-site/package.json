@@ -7,11 +7,12 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro build",
-    "check": "bun run check:navigation && bun run check:examples && astro build && bun run check:root-redirect",
+    "check": "bun run check:navigation && bun run check:examples && astro build && bun run check:root-redirect && bun run check:links",
     "check:fast": "bun run check:navigation",
     "check:examples": "node scripts/check-doc-examples.mjs",
     "check:navigation": "node scripts/check-navigation.mjs",
     "check:root-redirect": "node scripts/check-root-redirect.mjs",
+    "check:links": "bun scripts/check-links.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
