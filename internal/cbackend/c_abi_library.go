@@ -32,6 +32,7 @@ type CABIExport struct {
 
 type CABILibrary struct {
 	BrowserCells     bool
+	BrowserRuntime   bool
 	BrowserFrames    bool
 	ABI              string
 	Header           string
@@ -73,6 +74,7 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 type CABILibraryOptions struct {
 	BrowserF32Bits bool
 	BrowserCells   bool
+	BrowserRuntime bool
 	BrowserFrames  bool
 	Records        bool
 	NestedRecords  bool
@@ -141,6 +143,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	}
 	if options.BrowserF32Bits && profile.Target != target.Wasm32Emscripten {
 		return CABILibrary{}, fmt.Errorf("--f32-bits requires wasm32-unknown-emscripten")
+	}
+	if options.BrowserRuntime && profile.Target != target.Wasm32Emscripten {
+		return CABILibrary{}, fmt.Errorf("--abi5-runtime requires wasm32-unknown-emscripten")
 	}
 	if options.BrowserCells && profile.Target != target.Wasm32Emscripten {
 		return CABILibrary{}, fmt.Errorf("--abi5-cells requires wasm32-unknown-emscripten")
@@ -291,6 +296,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		extraIncludes = "#include <stddef.h>\n"
 		fmt.Fprintf(&e.output, "#include %q\n\n", library.HeaderName())
 	}
+	library.BrowserRuntime = options.BrowserRuntime
 	if options.BrowserCells {
 		library.BrowserCells = true
 		e.output.WriteString(cellHelpers)

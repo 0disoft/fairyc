@@ -45,7 +45,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"}, flagDefinition{Name: "--f32-bits"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"}, flagDefinition{Name: "--abi5-runtime"}, flagDefinition{Name: "--f32-bits"})
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
 	} else {
@@ -60,6 +60,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			}
 		case "--f32-bits":
 			abi.BrowserF32Bits = true
+		case "--abi5-runtime":
+			abi.BrowserRuntime = true
 		case "--abi5-cells":
 			abi.BrowserCells = true
 		case "--frame-buffer":
@@ -119,6 +121,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		}
 		if abi.BrowserF32Bits {
 			return invocationError(stderr, "--f32-bits requires wasm32-unknown-emscripten")
+		}
+		if abi.BrowserRuntime {
+			return invocationError(stderr, "--abi5-runtime requires wasm32-unknown-emscripten")
 		}
 		if abi.BrowserCells {
 			return invocationError(stderr, "--abi5-cells requires wasm32-unknown-emscripten")
@@ -326,7 +331,11 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	bundle, err := zipCABILibrary(library, "fairyc.wasm", result.Wasm, cABILibraryMember{"exports.c", []byte(library.Source)}, cABILibraryMember{"fairyc.mjs", result.Loader}, cABILibraryMember{"build.json", result.Record})
+	extra := []cABILibraryMember{{"exports.c", []byte(library.Source)}, {"fairyc.mjs", result.Loader}, {"build.json", result.Record}}
+	if library.BrowserRuntime {
+		extra = append(extra, cABILibraryMember{"abi5_runtime.c", []byte(cbackend.ABI5RuntimeSource())})
+	}
+	bundle, err := zipCABILibrary(library, "fairyc.wasm", result.Wasm, extra...)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}

@@ -34,6 +34,9 @@ wasm32 library target and `--cc emcc`.
 In v3.12, [`--f32-bits`](../abi/wasm32-emscripten.md#f32-storage-in-312)
 transports each f32 parameter and result as a 32-bit word on this target.
 It requires `--cc emcc` and excludes both `--frame-buffer` and `--abi5-cells`.
+In v3.15, [`--abi5-runtime`](../abi/wasm32-emscripten.md#static-abi-5-runtime-in-315)
+links the reviewed ABI 5 scalar runtime with emcc on wasm32. Choose only
+one of `--frame-buffer`, `--abi5-cells`, `--f32-bits` and `--abi5-runtime`.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

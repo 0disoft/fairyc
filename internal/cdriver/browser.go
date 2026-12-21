@@ -74,7 +74,7 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 		opt = "-O2"
 	}
 	limit, loaderAPI, growth, schema := browserMemory, scalarAPI, "0", "fairyc.browser-library/v1"
-	if library.BrowserCells {
+	if library.BrowserCells || library.BrowserRuntime {
 		loaderAPI += cellAPI
 	}
 	if library.BrowserFrames {
@@ -89,7 +89,15 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 	if library.BrowserFrames {
 		args = append(args, fmt.Sprintf("-sMAXIMUM_MEMORY=%d", limit))
 	}
-	args = append(args, "exports.c", "-o", "fairyc.wasm")
+	args = append(args, "exports.c")
+	if library.BrowserRuntime {
+		schema = "fairyc.browser-abi5-runtime/v1"
+		if err := os.WriteFile(filepath.Join(dir, "abi5_runtime.c"), []byte(cbackend.ABI5RuntimeSource()), 0600); err != nil {
+			return BrowserLibrary{}, err
+		}
+		args = append(args, "abi5_runtime.c")
+	}
+	args = append(args, "-o", "fairyc.wasm")
 	if _, err := invoke("emcc", args...); err != nil {
 		return BrowserLibrary{}, err
 	}
@@ -111,6 +119,9 @@ func BuildBrowserLibrary(ctx context.Context, library cbackend.CABILibrary, rele
 	hashes := map[string]string{}
 	for name, data := range map[string][]byte{library.HeaderName(): []byte(library.Header), "exports.c": []byte(library.Source), "fairyc.wasm": wasm, "fairyc.mjs": loader} {
 		hashes[name] = fmt.Sprintf("%x", sha256.Sum256(data))
+	}
+	if library.BrowserRuntime {
+		hashes["abi5_runtime.c"] = fmt.Sprintf("%x", sha256.Sum256([]byte(cbackend.ABI5RuntimeSource())))
 	}
 	metadata := map[string]any{
 		"schema": schema, "target": target.Wasm32Emscripten,

@@ -114,3 +114,25 @@ func IsBrowserMath(f mir.ForeignFunction) bool {
 	}
 	return false
 }
+
+// IsABI5Runtime admits the reviewed scalar runtime only. No host pointers,
+// clock, allocation or arbitrary C symbols cross this boundary.
+func IsABI5Runtime(f mir.ForeignFunction) bool {
+	if IsCellHelper(f) {
+		return true
+	}
+	if f.ABI != "C" || f.Ownership != "" {
+		return false
+	}
+	switch f.LinkName {
+	case "bc5_sub", "bc5_mul", "bc5_div", "bc5_rem":
+		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeI64, hir.TypeI64})
+	case "bc5_extend":
+		return f.ResultType == hir.TypeI64 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeI64, hir.TypeU32, hir.TypeU32})
+	case "bc5_bounded_word":
+		return f.ResultType == hir.TypeU32 && slices.Equal(f.ParameterTypes, []hir.Type{hir.TypeUSize})
+	case "bc5_width":
+		return f.ResultType == hir.TypeU32 && len(f.ParameterTypes) == 0
+	}
+	return false
+}

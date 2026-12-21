@@ -309,3 +309,38 @@ browser profile gains these calls. Native C and interpreter FFI are unchanged.
 The [projection example](../../examples/webgpu_projection/README.md)
 documents tolerances, pixel rounding and measurements. Its host passes
 integer rectangles to the same WebGPU pipeline as the move_x_v1 fixture.
+
+## Static ABI 5 runtime in 3.15
+
+The experimental `--abi5-runtime` profile links a second C11 translation
+unit into the same Wasm module as the Fairy code. The compiler supplies
+[the cell codec](../../internal/cbackend/abi5_cells.h) and
+[the scalar runtime](../../internal/cbackend/abi5_runtime.c.inc).
+There is no input path for user C files or libraries. The four
+[3.11 helpers](#abi-5-cell-transport-in-311) and these additional
+direct C declarations are the complete allowlist. They have no ownership
+annotations and require verified unsafe calls.
+
+| Symbol | Parameters | Result | Behavior |
+| --- | --- | --- | --- |
+| bc5_sub, bc5_mul | i64, i64 | i64 | Low 64 bits |
+| bc5_div, bc5_rem | i64, i64 | i64 | Unsigned quotient or remainder |
+| bc5_extend | i64 value, u32 width, u32 sign | i64 | Keep 1–64 low bits, sign extend for nonzero sign |
+| bc5_bounded_word | usize | u32 | Exact ILP32 word, internal argument only |
+| bc5_width | none | u32 | 1 for scalar dispatch |
+
+A zero divisor or a width outside 1–64 traps before the C operation.
+Discard a trapped instance. Brownie must check its own language errors,
+signed arithmetic, Fuel and rollback before publishing state. The C
+primitives do not implement those policies. No vector lanes, host
+clock, cancellation, memory allocation or raw byte buffers are admitted.
+This is a scalar runtime component for the web port. It cannot link
+Brownie's 64-bit Linux host.c or run the full VM.
+
+The [build record](../../spec/cli/browser-abi5-runtime-v1.schema.json)
+identifies both linker inputs. The ZIP adds `abi5_runtime.c` and its
+SHA-256 digest to the scalar artifact set. The loader retains the Cell
+codec, zero imports, explicit integer exports, 16 MiB fixed unshared
+linear memory and 1 MiB stack. The original `--abi5-cells` profile
+keeps its four-symbol contract and original bundle format. See the
+[reproduction and comparison commands](../../examples/brownie_runtime/README.md).

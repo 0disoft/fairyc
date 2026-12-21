@@ -10,7 +10,16 @@ import (
 //go:embed abi5_cells.h
 var cellHelpers string
 
+//go:embed abi5_runtime.c.inc
+var runtimeHelpers string
+
+// ABI5RuntimeSource returns the exact private C input used for static linking.
+func ABI5RuntimeSource() string { return "#define FY_CELL\n" + cellHelpers + runtimeHelpers }
+
 func (o CABILibraryOptions) BrowserCompatible() bool {
+	if o.BrowserRuntime {
+		return o == (CABILibraryOptions{BrowserRuntime: true})
+	}
 	if o.BrowserF32Bits {
 		return o == (CABILibraryOptions{BrowserF32Bits: true})
 	}
@@ -42,6 +51,9 @@ func allowedLibraryUnsafe(fn mir.Function, helpers bool) bool {
 }
 
 func (o CABILibraryOptions) allowForeign() func(mir.ForeignFunction) bool {
+	if o.BrowserRuntime {
+		return backend.IsABI5Runtime
+	}
 	if o.BrowserCells {
 		return backend.IsCellHelper
 	}
