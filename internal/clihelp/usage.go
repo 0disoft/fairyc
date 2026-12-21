@@ -154,6 +154,7 @@ var commands = [...]usageLine{
 	goOnly(`experimental build-workspace --target aarch64-linux-gnu --cc gcc --profile <low|optimized> --output <build/path> [--locked [--json]]`),
 	goOnly(`experimental run-workspace --target aarch64-linux-gnu --cc gcc --profile <low|optimized> [--locked]`),
 	goOnly(`experimental build-lib --target aarch64-linux-gnu --cc gcc --output <build/library.zip> --export <module::function=C_symbol> [--export <module::function=C_symbol>] [--locked] [--release] [--abi-records] [--cmake [--bundle-name <name>]] [--cxx23]`),
+	goOnly(`experimental build-lib --target wasm32-unknown-emscripten --cc emcc --output <build/library.zip> --export <module::function=C_symbol> [--release] [--bindings] [--cache]`),
 	shared(`experimental run-workspace --target x86_64-windows-msvc --profile <low|optimized> [--locked]`),
 	shared(`experimental run-workspace --target x86_64-linux-gnu --cc <gcc|clang> --profile <low|optimized> [--locked]`),
 	shared(`experimental emit-workspace-c --target <target-id> [--locked]`),

@@ -1,11 +1,13 @@
 package cdriver
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +38,16 @@ type BrowserLibrary struct {
 }
 
 func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, error) {
+	return p.buildBrowserLibrary(ctx, nil)
+}
+
+func (p BrowserPlan) BuildBrowserLibraryCached(ctx context.Context) (BrowserLibrary, BrowserCacheMetrics, error) {
+	metrics := BrowserCacheMetrics{Status: "bypass"}
+	lib, err := p.buildBrowserLibrary(ctx, &metrics)
+	return lib, metrics, err
+}
+
+func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
 	library := p.library
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -57,12 +69,37 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 		}
 		return string(out), nil
 	}
+	if metrics != nil {
+		metrics.Probes++
+	}
 	version, err := invoke(p.Compiler, "--version")
 	if err != nil {
 		return BrowserLibrary{}, fmt.Errorf("require emcc %s: %w", BrowserCompilerVersion, err)
 	}
 	if err = CheckBrowserCompiler(version); err != nil {
 		return BrowserLibrary{}, err
+	}
+	var cache *browserCache
+	if metrics != nil {
+		cache = p.openBrowserCache(ctx, version)
+		if cache != nil {
+			defer cache.root.Close()
+			metrics.Status = "miss"
+			if files, size := cache.read(); files != nil {
+				wasm := files["fairyc.wasm"]
+				if err := os.WriteFile(filepath.Join(dir, "fairyc.wasm"), wasm, 0600); err == nil {
+					restored, err := p.verifyBrowserLibrary(dir, wasm, invoke, metrics)
+					if err == nil && maps.EqualFunc(restored.Files, files, bytes.Equal) && cache.current(ctx, p, version) {
+						metrics.Status = "hit"
+						metrics.Bytes = size
+						return restored, nil
+					}
+					if err := os.Remove(filepath.Join(dir, "fairyc.wasm")); err != nil {
+						return BrowserLibrary{}, err
+					}
+				}
+			}
+		}
 	}
 	if err := writeCABILibraryInputs(dir, library, ""); err != nil {
 		return BrowserLibrary{}, err
@@ -72,6 +109,9 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 			return BrowserLibrary{}, err
 		}
 	}
+	if metrics != nil {
+		metrics.Links++
+	}
 	if _, err := invoke(p.Compiler, p.Arguments...); err != nil {
 		return BrowserLibrary{}, err
 	}
@@ -79,6 +119,15 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 	if err != nil {
 		return BrowserLibrary{}, err
 	}
+	result, err := p.verifyBrowserLibrary(dir, wasm, invoke, metrics)
+	if err == nil && cache != nil && cache.current(ctx, p, version) {
+		metrics.Bytes = cache.store(result.Files)
+	}
+	return result, err
+}
+
+func (p BrowserPlan) verifyBrowserLibrary(dir string, wasm []byte, invoke func(string, ...string) (string, error), metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
+	library := p.library
 	api, err := json.Marshal(p.Exports)
 	if err != nil {
 		return BrowserLibrary{}, err
@@ -93,8 +142,20 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 		loader = append(loader, suffix...)
 		inspect = "inspectChecked"
 	}
-	if err = os.WriteFile(filepath.Join(dir, "fairyc.mjs"), loader, 0600); err != nil {
+	verifyLoader := loader
+	if metrics != nil && metrics.Status != "bypass" && !p.bindings {
+		suffix, err := p.checkedLoader(wasm)
+		if err != nil {
+			return BrowserLibrary{}, err
+		}
+		verifyLoader = append(bytes.Clone(loader), suffix...)
+		inspect = "inspectChecked"
+	}
+	if err = os.WriteFile(filepath.Join(dir, "fairyc.mjs"), verifyLoader, 0600); err != nil {
 		return BrowserLibrary{}, err
+	}
+	if metrics != nil {
+		metrics.Verifications++
 	}
 	if _, err = invoke(p.Verifier, "--input-type=module", "-e", `import {`+inspect+` as inspect} from "./fairyc.mjs";import {readFileSync} from "node:fs";await inspect(readFileSync("fairyc.wasm"));`); err != nil {
 		return BrowserLibrary{}, fmt.Errorf("verify browser module: %w", err)

@@ -37,6 +37,9 @@ It requires `--cc emcc` and excludes both `--frame-buffer` and `--abi5-cells`.
 In v3.15, [`--abi5-runtime`](../abi/wasm32-emscripten.md#static-abi-5-runtime-in-315)
 links the reviewed ABI 5 scalar runtime with emcc on wasm32. Choose only
 one of `--frame-buffer`, `--abi5-cells`, `--f32-bits` and `--abi5-runtime`.
+In v3.27, [`--cache`](../abi/wasm32-emscripten.md#local-link-cache-in-327)
+opts a wasm32 library build into verified local reuse. It cannot be
+combined with `--plan`. The option preserves the ZIP format.
 
 On Linux targets, the detailed v2 report includes a `hardware` object with
 `vectorWidths` in bits, `cpuQueries` and `specializations`. These describe

@@ -539,3 +539,72 @@ Run the opt-in end-to-end checks with Node, emcc 3.1.69, unzip and tsc:
 ```sh
 node tools/check-browser-bindings.mjs /absolute/path/to/fairyc
 ```
+
+## Local link cache in 3.27
+
+From `examples/browser_scalar`, run both commands with the same toolchain.
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --export main::add=fairy_add --release --bindings --cache --output build/first.zip
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --export main::add=fairy_add --release --bindings --cache --output build/second.zip
+cmp build/first.zip build/second.zip
+```
+
+Choose unused output paths. The existing no-overwrite rule applies even on
+hits. Without `--cache` the command retains its previous output and build path.
+Planning with `--plan` never reads or writes this cache and rejects the flag.
+
+The CLI always checks the source, verifies MIR, emits C and checks the emcc
+version. A hit skips the single emcc compile and link invocation. The driver
+regenerates the loader, build record and optional declarations, checks all
+cached members for equality and runs the 3.23 Node inspection on the Wasm.
+Only the regenerated loader runs. With bindings disabled, the signature
+check runs in a temporary loader and the delivered API stays unchanged.
+A failed restore falls back to compilation. Only a complete, verified
+member set is published by a same-directory rename.
+
+This experiment recognizes Linux frozen Emscripten 3.1.69 installations
+with a static adjacent `.emscripten` file, matching versioned Clang and
+LLVM tools, packaged Clang headers and Binaryen. The key covers the
+generated C and header, static runtime, export signatures, arguments,
+profile, memory and stack limits, loader and tool identities. Linux device,
+inode, size and change time identify local tool and sysroot files. Use a
+trusted local filesystem and a private cache. This is not a portable SDK
+digest or a signed distribution format. Unsupported layouts, additional
+compiler flags such as `EMCC_CFLAGS`, missing inputs or an unavailable
+cache cause a normal build. Changes during verification prevent reuse.
+
+The cache lives in `fairyc/wasm-v1` under the user cache directory
+(`$XDG_CACHE_HOME` or `~/.cache` on Linux). Each profile has one replaceable
+slot per binding mode, limited to 32 MiB each. Switching optimization
+levels replaces the slot. Removing this directory discards only cached
+results. The generated source is included in the cache.
+
+With `--cache`, the first stdout line reports `hit`, `miss` or `bypass`.
+`emcc_version` counts version probes, `compile_link` counts compilation and
+link invocations, and `node_verify` counts inspections including a rejected
+restore. `cache_bytes` gives the encoded entry size, or zero when no entry
+was used or saved. The ordinary library output line follows.
+
+### Local measurement
+
+On Linux AMD64 with Emscripten 3.1.69, run the same CLI with
+`--release --bindings` and alternate the order of cached and uncached
+builds across 30 pairs after a first build of each kind. Remove the
+previous test output before each timed invocation. For `browser_scalar`
+export `version` and `add`. For `brownie_runtime` use `--abi5-runtime`
+and the nine exports from its build script. In both cases map each
+`main::name` to `fairy_name`. Time the process through ZIP publication
+and compare the complete bytes outside the timing interval.
+
+| Workspace | First cache fill | Uncached median | Hit median | Entry bytes |
+| --- | ---: | ---: | ---: | ---: |
+| browser_scalar | 1095 ms | 1266 ms | 408 ms | 16293 |
+| brownie_runtime | 1718 ms | 1536 ms | 470 ms | 30521 |
+
+These development measurements included concurrent repository checks.
+All 60 hits matched the reference ZIP for their workspace, with one
+version probe, no compile/link invocation and one Node verification each.
+First fills are single observations. Timing varies with host load and SDK layout.

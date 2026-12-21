@@ -99,3 +99,14 @@ func TestV320PlanRejectsInvalidBuilds(t *testing.T) {
 		}
 	}
 }
+
+func TestV327CacheRequiresBrowserBuild(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PATH", t.TempDir())
+	for _, command := range []string{browserPlanCommand, "experimental build-lib --target aarch64-linux-gnu --cc gcc ", "build-lib "} {
+		code, out, diag := runForTest(strings.Fields(command+"--cache --output build/lib.zip --export main::add=fairy_add"), root)
+		if code != ExitInvalidInvocation || out != "" || !strings.Contains(diag, "--cache") {
+			t.Error(command, code, out, diag)
+		}
+	}
+}
