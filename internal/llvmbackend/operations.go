@@ -135,6 +135,12 @@ func (b *builder) operation(o mir.Operation) {
 				}
 			}
 			if zero {
+				// An aggregate zero store can turn into an unresolved memset
+				// even with -ffreestanding. Use the existing private byte loop.
+				if n > 0 && target.Freestanding(b.Target) && !b.proof.promotes(o.DestinationLocal) {
+					b.fillBareBytes(fmt.Sprintf("%%s%d", o.DestinationLocal), "0", fmt.Sprint(n))
+					return
+				}
 				b.store(o.DestinationLocal, "zeroinitializer")
 				return
 			}

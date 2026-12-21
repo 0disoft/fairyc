@@ -8,8 +8,7 @@ import "github.com/0disoft/fairyc/internal/mir"
 func (b *builder) bareMemory(o mir.Operation, dst, src, n string) {
 	switch o.Operator {
 	case "mem_zero", "mem_set":
-		b.unit.Declarations["fy_bare_fill"] = bareFill
-		b.line("  call void @fy_bare_fill(ptr %s, i8 %s, i64 %s)", dst, src, n)
+		b.fillBareBytes(dst, src, n)
 	case "mem_copy", "mem_move":
 		b.unit.Declarations["fy_bare_move"] = bareMove
 		b.line("  call void @fy_bare_move(ptr %s, ptr %s, i64 %s)", dst, src, n)
@@ -77,3 +76,8 @@ equal:
 end:
   ret i32 0
 }`
+
+func (b *builder) fillBareBytes(dst, src, n string) {
+	b.unit.Declarations["fy_bare_fill"] = bareFill
+	b.line("  call void @fy_bare_fill(ptr %s, i8 %s, i64 %s)", dst, src, n)
+}
