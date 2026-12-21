@@ -13,7 +13,7 @@ export function playwrightVersion() {
 
 const files = ["fairyc.mjs","fairyc.wasm","build.json","worker.mjs","client.mjs",
     "movement.mjs","verify.mjs","verify-movement.mjs","verify-worker.mjs",
-    "verify-batch.mjs","renderer.mjs","sprite.wgsl"];
+    "verify-batch.mjs","verify-gpu.mjs","fixture.json","positions.mjs","renderer.mjs","sprite.wgsl"];
 
 function serve(site) {
     return createServer((req,res)=>{
@@ -54,6 +54,10 @@ async function runPage(page,profile) {
         return {vendor,architecture,device,description,isFallbackAdapter};
     });
     if (!hardware(info)) return null;
+    if (profile==="sprite_batch_v2") return page.evaluate(async ({adapter,info})=>{
+        const {verifySprites}=await import("./verify-gpu.mjs");
+        return {adapter:info,...await verifySprites(document.querySelector("canvas"),adapter)};
+    },{adapter,info});
     return page.evaluate(async ({adapter,info})=>{
         const {draws,pixelsChecked}=await (await import("./verify.mjs")).verify(document.querySelector("canvas"),adapter);
         return {adapter:info,draws,pixelsChecked};
@@ -65,7 +69,7 @@ export async function browserCheck(site,profile,engine) {
     const launcher=require("playwright")[engine];
     const chrome=engine==="chromium" && process.env.WEB_CHROME==="1";
     if (!chrome && !existsSync(launcher.executablePath())) return skipped("browser-unavailable");
-    const gpu=profile==="projection" && process.env.WEB_VULKAN==="1";
+    const gpu=(profile==="projection" || profile==="sprite_batch_v2") && process.env.WEB_VULKAN==="1";
     const browser=await launcher.launch({headless:true,channel:chrome?"chrome":undefined,
         args:gpu?["--enable-unsafe-webgpu","--enable-features=Vulkan","--use-angle=vulkan","--enable-gpu"]:[]});
     const server=serve(site);

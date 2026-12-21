@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.36 development preview, language 23. Compare independent
+Fairy C 3.37 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -117,3 +117,40 @@ For browser use, serve the verified files together and call
 `loadChecked()` with Web Crypto available. For a warm build, change only
 the output path to `build/warm.zip`. A hit reports `compile_link=0` and
 `node_verify=1`. An unsupported SDK may bypass the cache.
+
+## Hardware WebGPU check
+
+First complete [Checked bindings and cache](#checked-bindings-and-cache).
+Keep the independent record from the original build. Run the CPU and
+hardware checks separately. The latter uses Playwright, Chrome and a
+physical WebGPU adapter. On Linux with Vulkan, from this directory:
+
+```sh
+node verify.mjs build/bound
+WEB_CHROME=1 WEB_VULKAN=1 node check-gpu.mjs build/trusted.json build/bound
+```
+
+The [runner](check-gpu.mjs) verifies the original directory and a temporary
+copy before serving the example on loopback. It uses the existing
+[renderer](../webgpu_move_x/renderer.mjs) and [shader](../webgpu_move_x/sprite.wgsl).
+The host supplies signed LE i64 result cells for the absolute update.
+No Brownie engine, GPU runtime or browser is bundled.
+
+The [probe](verify-gpu.mjs) compares the two uploaded records against
+`frameHexLE` and reads all 4,096 RGBA pixels of the 64 × 64 attachment
+at each checkpoint. The two rectangles cover 100 white pixels. Points
+(8,21) and (35,12) are white and (6,21) is black.
+
+| Checkpoint | Cumulative uploads | Cumulative draws |
+| --- | ---: | ---: |
+| Independent deltas | 1 | 1 |
+| Absolute coordinates after resetting CPU positions | 2 | 2 |
+| Second sprite overflow, before redraw | 2 | 2 |
+| Restored frame in the new epoch | 3 | 3 |
+
+Each accepted submission uploads 32 bytes. The overflow check uses
+34 + INT32_MAX to keep both sprites visible in the last valid frame.
+The failed tick must leave the GPU attachment and buffers unchanged.
+Readbacks are for verification only. Exit 0 means hardware verification
+passed. Exit 2 with `not-run` means missing prerequisites or no accepted
+hardware adapter. A validation failure exits nonzero.

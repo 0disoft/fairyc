@@ -803,3 +803,13 @@ frames v2 and each binding mode. The v2 bound key includes the declaration
 bytes and schema identity alongside the plan, source, loader and SDK inputs.
 Hits still require Node verification and regeneration of the expected files.
 See the [sprite example](../../examples/sprite_batch_v2/README.md#checked-bindings-and-cache).
+
+## Frames v2 sprite rendering in 3.37
+
+The [hardware check](../../examples/sprite_batch_v2/README.md#hardware-webgpu-check)
+uses a checked session and two 16-byte little-endian sprite records.
+Only submit a successfully published frame to the renderer. On overflow,
+leave the previous attachment intact and obtain a new handle with
+`session.frame()` before redrawing. The example compares GPU records and
+pixels after both update modes, after a trap and after recovery. This
+optional check is independent of the projection release profile.
