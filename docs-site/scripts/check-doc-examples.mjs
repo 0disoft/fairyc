@@ -107,7 +107,7 @@ try {
 uid = "example.answer"
 name = "answer"
 version = "0.1.0"
-language = "fairyc-language/22"
+language = "fairyc-language/23"
 source = "src"`,
 		'libs/answer/src/answer.fy': `export value() -> i32 {
     return 77

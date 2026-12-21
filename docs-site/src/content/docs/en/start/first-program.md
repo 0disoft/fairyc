@@ -3,7 +3,7 @@ title: First Program
 description: Create your first Fairy C (language 22) package, read the generated code, and run checks, locks, tests, and native builds.
 ---
 
-Let's create a starter Fairy C package, read the generated files line by line, and run it. Default console starters use **`fairyc-language/22` (SDK `2.2.0`)**.
+Let's create a starter Fairy C package, read the generated files line by line, and run it. Default console starters use **`fairyc-language/23` (SDK `2.2.0`)**, which keeps the language 22 syntax and tightens public C ownership boundaries.
 
 ## 1. Create a New Package
 
@@ -25,7 +25,7 @@ schema = "fairyc.manifest/v1"
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/22"
+language = "fairyc-language/23"
 source = "src"
 ```
 
@@ -46,7 +46,7 @@ A quick breakdown:
 - `export answer() -> i32` places the return type after `->`, and `export` lets other modules (such as `tests/main.fy`) call it.
 - `main() -> i32` is the entry point. Whatever `i32` it returns becomes the process exit code (`77 - 77` returns `0`).
 
-> Legacy language 21 projects (`--template v1`) still use `module main;`, `pub fn i32 answer()`, and semicolons. New console packages default to language 22 (`v2`).
+> Legacy language 21 projects (`--template v1`) still use `module main;`, `pub fn i32 answer()`, and semicolons. Use `--template v2` for language 22; new console packages default to language 23 (`v3`).
 
 ## 2. Check Syntax, Types, and Lock Explicitly
 

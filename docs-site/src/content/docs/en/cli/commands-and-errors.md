@@ -1,6 +1,6 @@
 ---
 title: CLI Usage and Common Errors
-description: Everyday fairyc v2.95.0 commands, exit codes, and quick fixes for common compiler errors.
+description: Everyday fairyc v3.29.0 commands, exit codes, and quick fixes for common compiler errors.
 ---
 
 Here is a practical cheat sheet for the stable `fairyc` CLI commands and the compiler errors you are most likely to run into first.
@@ -9,7 +9,7 @@ Here is a practical cheat sheet for the stable `fairyc` CLI commands and the com
 
 | Command | When to Use It |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|win32>]` | Create a new console (`v2` / language 22 by default, `v1` for language 21) or Win32 desktop package |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|win32>]` | Create a console (`v3` / language 23 by default, `v2` for language 22, `v1` for language 21) or Win32 desktop package |
 | `fairyc check [--locked] [--cache]` | Fast syntax, type, borrow, and effect check without modifying `fairy.lock` |
 | `fairyc lock [--native]` | Explicitly record source and optional native inputs in `fairy.lock` |
 | `fairyc prepare [--release \| --all] [--dry-run] [--json]` | Prepare native locks on Linux AMD64 GCC and Windows AMD64 MSVC |
@@ -18,11 +18,13 @@ Here is a practical cheat sheet for the stable `fairyc` CLI commands and the com
 | `fairyc test [--native] [--release] [--locked]` | Run `tests/` in the interpreter or as isolated native binaries (`--native`) |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | Check formatting or preview automated fixes |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | Inspect C headers, verify target-aware ABI bindings, and suggest handle contracts |
-| `fairyc ffi-check <module> --header <header>` / `fairyc ffi-wrap <module>` | Check C adapter declarations and ownership reports, or generate C11 helpers |
+| `fairyc ffi-check <module> --header <header>` / `fairyc ffi-wrap <module> [--results]` | Check C adapter declarations and ownership reports, or generate C11 helpers |
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Build a C-consumable static library archive and generated header |
 | `fairyc package [--locked] [--json]` | Build a release Win32 desktop project and validate an unsigned local ZIP under `dist/` |
-| `fairyc ownership-diff <before> <after>` | Compare public ownership contracts (or `--templates`) across two workspaces |
-| `fairyc migrate --plan` / `fairyc migrate --from 1 --to 2 --check` | Preview migrations from older language revisions |
+| `fairyc ownership-diff --contracts <dir> [cand]` / `--callers` / `<before> <after>` | Review language 23 `v7` contracts, caller compatibility, or workspace diffs |
+| `fairyc migrate --from 2 --to 3 --check [--json] \| --write` / `--plan` | Preview contract differences and migrate older language revisions |
+| `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `package-bundle --v2 [--mixed-modules]` | Inspect dispatch/reuse reports or exchange verified package/module bundles |
+| `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--cache]` | Build experimental browser Wasm libraries with TypeScript bindings and link caching |
 | `fairyc language --json` / `fairyc examples --list \| --topic <name>` | Inspect bundled language 22 metadata and standalone examples offline |
 | `fairyc doctor [--workspace --json]` / `fairyc targets` | Inspect host C toolchain, cache, offline readiness, and target support |
 | `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | Read details on a diagnostic code or trace ownership paths |

@@ -49,7 +49,7 @@ schema = "fairyc.manifest/v1"
 uid = "example.my-app"
 name = "my-app"
 version = "0.1.0"
-language = "fairyc-language/22"
+language = "fairyc-language/23"
 source = "src"
 
 [workspace]

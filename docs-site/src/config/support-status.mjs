@@ -4,8 +4,8 @@
  */
 export const supportStatus = {
 	baseline: {
-		date: '2026-12-19',
-		commit: 'abaea5ae',
+		date: '2026-12-21',
+		commit: 'f1843974',
 	},
 	requiredTokens: [
 		'Stage 0',

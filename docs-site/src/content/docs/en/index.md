@@ -5,7 +5,7 @@ description: An experimental native systems programming language with explicit r
 
 Fairy C is an experimental systems programming language designed to build small native binaries like C while catching resource leaks, dangling borrows, and integer overflows at compile time.
 
-The current `fairyc` compiler is a Stage 0 prototype written in Go. It compiles `.fy` packages through a C11 backend (or an LLVM native backend on selected Linux targets) using your system C toolchain (MSVC + Windows SDK on Windows, or GCC/Clang on Linux). New console starters default to **`fairyc-language/22` (SDK `2.2.0`)**.
+The current `fairyc` compiler is a Stage 0 prototype written in Go. It compiles `.fy` packages through a C11 backend (or an LLVM native backend on selected Linux targets, plus an experimental `wasm32-unknown-emscripten` browser library target) using your system C toolchain (MSVC + Windows SDK on Windows, or GCC/Clang on Linux). New console starters default to **`fairyc-language/23` (SDK `2.2.0`)**.
 
 ## Where to Start
 

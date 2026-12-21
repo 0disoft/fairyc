@@ -5,7 +5,7 @@ description: 具备显式资源管理、借用检查与 C 互操作能力的实�
 
 Fairy C 是一门实验性系统编程语言，旨在构建像 C 一样小巧快速的原生可执行文件，同时在编译期拦截资源泄漏、悬垂借用和整数溢出等常见问题。
 
-当前的 `fairyc` 编译器是用 Go 编写的 Stage 0 原型，会将 `.fy` 包通过 C11 后端（以及面向部分 Linux 目标的 LLVM 原生后端）交给系统 C 工具链（Windows 上为 MSVC + Windows SDK，Linux 上为 GCC/Clang）编译。新建控制台项目默认采用 **`fairyc-language/22`（SDK `2.2.0`）**。
+当前的 `fairyc` 编译器是用 Go 编写的 Stage 0 原型，会将 `.fy` 包通过 C11 后端（以及面向部分 Linux 目标的 LLVM 原生后端、实验性 `wasm32-unknown-emscripten` 浏览器库目标）交给系统 C 工具链（Windows 上为 MSVC + Windows SDK，Linux 上为 GCC/Clang）编译。新建控制台项目默认采用 **`fairyc-language/23`（SDK `2.2.0`）**。
 
 ## 从哪里开始？
 

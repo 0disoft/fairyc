@@ -3,7 +3,7 @@ title: 第一个程序
 description: 创建你的第一个 Fairy C（语言 22）包，阅读生成的代码，并运行检查、锁定、测试与原生构建。
 ---
 
-让我们创建一个入门 Fairy C 包，逐行阅读生成的文件，并实际运行它。默认控制台模板使用 **`fairyc-language/22`（SDK `2.2.0`）**。
+让我们创建一个入门 Fairy C 包，逐行阅读生成的文件，并实际运行它。默认控制台模板使用 **`fairyc-language/23`（SDK `2.2.0`）**，沿用语言 22 语法并收紧了公开 C 所有权边界。
 
 ## 1. 创建新包
 
@@ -25,7 +25,7 @@ schema = "fairyc.manifest/v1"
 uid = "example.hello-fairy"
 name = "hello-fairy"
 version = "0.1.0"
-language = "fairyc-language/22"
+language = "fairyc-language/23"
 source = "src"
 ```
 
@@ -46,7 +46,7 @@ main() -> i32 {
 - `export answer() -> i32` 将返回类型写在 `->` 之后，`export` 允许其他模块（例如 `tests/main.fy`）调用该函数。
 - `main() -> i32` 是程序入口点。它返回的 `i32` 值就是进程的退出码（`77 - 77` 返回 `0`）。
 
-> 旧版语言 21 项目（`--template v1`）仍使用 `module main;`、`pub fn i32 answer()` 和分号。新建控制台项目默认生成语言 22（`v2`）。
+> 旧版语言 21 项目（`--template v1`）仍使用 `module main;`、`pub fn i32 answer()` 和分号；`--template v2` 用于语言 22。新建控制台项目默认生成语言 23（`v3`）。
 
 ## 2. 检查语法、类型并显式生成锁文件
 
