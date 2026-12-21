@@ -25,10 +25,11 @@ export async function verify(url) {
     for (const n of [-0.75, 0, 1.99, 4294967040]) {
         expect(api.fairy_unsigned(bits(n)) >>> 0, Math.trunc(n));
     }
-    for (const [fn, values] of [[api.fairy_signed, [-2147483904, 2147483648]],
-                                [api.fairy_unsigned, [-1, 4294967296]]]) {
+    for (const [fn, values] of [["fairy_signed", [-2147483904, 2147483648]],
+                                ["fairy_unsigned", [-1, 4294967296]]]) {
         for (const n of [...values, NaN, Infinity, -Infinity]) {
-            try { fn(bits(n)); }
+            const fresh = await load(url);
+            try { fresh[fn](bits(n)); }
             catch (error) {
                 if (error instanceof WebAssembly.RuntimeError) continue;
                 throw error;

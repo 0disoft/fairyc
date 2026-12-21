@@ -506,6 +506,9 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
 		for _, typ := range plan.localTypes[index] {
+			if plan.targetSpec.ID == target.Wasm32Emscripten && typ == hir.TypeF64 {
+				return fmt.Errorf("browser Wasm libraries do not support f64 in %q", fn.Name)
+			}
 			if options.BrowserF32Bits && browserF32Storage(plan, typ) {
 				continue
 			}

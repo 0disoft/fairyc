@@ -45,3 +45,13 @@ func TestV312BrowserF32Bits(t *testing.T) {
 		t.Fatal("native f32 wrapper accepted")
 	}
 }
+
+func TestBrowserF64Diagnostic(t *testing.T) {
+	root := boundaryProject(t, "v3")
+	putBoundary(t, root, "export wide(x: f64) -> f64 { return x }\nmain() -> i32 { return 0 }\n")
+	args := strings.Fields("experimental build-lib --target wasm32-unknown-emscripten --cc emcc --release --f32-bits --export main::wide=fairy_wide --output build/wide.zip")
+	code, _, diag := runForTest(args, root)
+	if code != ExitBuildFailure || !strings.Contains(diag, "do not support f64") {
+		t.Fatalf("f64 browser export: %d %s", code, diag)
+	}
+}

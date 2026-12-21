@@ -243,6 +243,50 @@ The Wasm export list remains explicit. Public ownership checks and MIR
 unsafe-site verification still apply. Only the embedded addition uses
 modulo-64-bit semantics. Fairy checked integer operations are unchanged.
 
+## Linux and Wasm parity checks
+
+The [parity runner](../../tools/dev/backend-parity.mjs) builds release
+executables for Linux AMD64 with `--backend c` and `--backend native`
+(LLVM), then loads Emscripten libraries in Node. It uses the same function
+bodies and compares each result to an explicit expectation. A Wasm trap
+exposes an exception, without a portable native exit code. Each trap
+check uses a fresh instance.
+
+| Case | C11 | Linux LLVM | Wasm32 |
+| --- | --- | --- | --- |
+| i32 addition overflow, division by zero, minimum divided by −1, shift by 32, overflowing left shift | exits 130, 131, 132, 133, 130 | same | five RuntimeError exceptions |
+| [f32 arithmetic](../../examples/f32_math/src/main.fy), signed zero, infinities, NaN comparisons, ties and truncation | assertions pass, returns 42 | same | word checks pass with `--f32-bits` |
+| Invalid f32 to i32 and u32 conversions, five per type | ten exits 130 | same | ten RuntimeError exceptions |
+| [Private f32 record and array](../../examples/f32_storage/src/main.fy) | assertions pass | same | 18 word checks and a bounds trap |
+| Two f32 fields in an explicit `@layout(C)` Pair, passed internally | returns 42 | rejects unsupported native ABI type f32 | returns 42 through scalar export |
+| f64 identity and zero equality | returns 42 | same | f64 export rejected |
+| General f64 addition | rejected | rejected | rejected |
+
+The [record fixture](../../spec/fixtures/layout/wasm32/src/main.fy)
+has target-specific pointer and usize widths. Size, alignment and field
+offsets below are in bytes. The two Linux backends share the Linux
+layout query. The Wasm probe also checks independent C declarations.
+These checks do not enable record arguments on the scalar browser ABI.
+
+| Record | Linux AMD64 | Wasm32 |
+| --- | --- | --- |
+| Header | 24 / 8 / (0, 8, 16) | 12 / 4 / (0, 4, 8) |
+| Frame | 56 / 8 / (0, 8, 32, 40) | 40 / 8 / (0, 4, 16, 24) |
+| Sprite | 16 / 4 / (0, 4, 8, 12) | 16 / 4 / (0, 4, 8, 12) |
+
+Run from the repository root with Go, GCC, Clang, the native LLVM
+toolchain, Emscripten 3.1.69, Node and unzip. The native conversion
+traps are exercised by the Go tests. The Node runner requires the real
+toolchains and fails when one is missing.
+
+```sh
+out=$(mktemp -d)
+go build -mod=readonly -o "$out/fairyc" ./cmd/fairyc
+node tools/dev/backend-parity.mjs "$out/fairyc"
+go run -mod=readonly ./tools/dev/fairyc-wasm-layout
+go test -mod=readonly -count=1 ./internal/cli -run 'V25(Traps|RecordInterop)|V31[23].*F32|BrowserF64|V36Browser'
+```
+
 ## f32 storage in 3.12
 
 Use the language/23 syntax in [f32_storage](../../examples/f32_storage/src/main.fy).

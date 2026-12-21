@@ -28,6 +28,8 @@ func TestV36BrowserRecords(t *testing.T) {
 		{"Frame", id, 40, 8, []uint64{0, 4, 16, 24}},
 		{"Sprite", id, 16, 4, []uint64{0, 4, 8, 12}},
 		{"Header", string(target.X8664LinuxGNU), 24, 8, []uint64{0, 8, 16}},
+		{"Frame", string(target.X8664LinuxGNU), 56, 8, []uint64{0, 8, 32, 40}},
+		{"Sprite", string(target.X8664LinuxGNU), 16, 4, []uint64{0, 4, 8, 12}},
 	} {
 		code, out, msg := runForTest([]string{"layout", tc.name, "--target", tc.target, "--json"}, root)
 		var r struct {
