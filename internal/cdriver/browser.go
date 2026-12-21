@@ -60,12 +60,15 @@ func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCa
 		cmd := exec.CommandContext(ctx, tool, args...)
 		cmd.Dir = dir
 		cmd.WaitDelay = 3 * time.Second
-		out, err := cmd.CombinedOutput()
+		// emcc can print first-run SDK diagnostics to stderr before its version.
+		var diagnostics bytes.Buffer
+		cmd.Stderr = &diagnostics
+		out, err := cmd.Output()
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
 		if err != nil {
-			return "", fmt.Errorf("%s: %w: %s", tool, err, out)
+			return "", fmt.Errorf("%s: %w: %s%s", tool, err, out, diagnostics.String())
 		}
 		return string(out), nil
 	}

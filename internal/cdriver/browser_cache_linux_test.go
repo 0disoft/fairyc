@@ -30,6 +30,7 @@ func TestBrowserCacheLifecycle(t *testing.T) {
 	write("sdk/emcc", `#!/bin/sh
 if [ "$1" = "--version" ]; then
  echo version >> "$LOG"
+ echo "shared:INFO: (Emscripten: Running sanity checks)" >&2
  echo 'emcc 3.1.69'
 else
  echo link >> "$LOG"
