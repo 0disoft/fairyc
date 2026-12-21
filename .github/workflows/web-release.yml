@@ -1,0 +1,66 @@
+name: Web candidate evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full 40-character candidate revision
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CGO_ENABLED: "0"
+      CANDIDATE: ${{ inputs.candidate_sha }}
+      PLAYWRIGHT_SKIP_BROWSER_GC: "1"
+    steps:
+      - name: Require a full revision
+        run: '[[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.CANDIDATE }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Set up browser tools outside the candidate tree
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q emsdk
+          git -C emsdk fetch --depth 1 https://github.com/emscripten-core/emsdk.git a36df02dc438e8b02f91122a4c62eeecb6784272
+          git -C emsdk checkout -q --detach FETCH_HEAD
+          ./emsdk/emsdk install 3.1.69
+          ./emsdk/emsdk activate 3.1.69
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+          echo "EM_CONFIG=$RUNNER_TEMP/emsdk/.emscripten" >> "$GITHUB_ENV"
+          npm install --prefix pw --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          node pw/node_modules/playwright/cli.js install --with-deps chromium firefox
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Check web evidence rules
+        run: node --test tools/web-release/*.test.mjs
+      - name: Measure candidate profiles
+        run: node tools/release-web-record.mjs run "$CANDIDATE" "$RUNNER_TEMP/web-candidate.json"
+      - name: Summarize profile checks
+        if: always()
+        run: |
+          test -f "$RUNNER_TEMP/web-candidate.json"
+          {
+            echo '| Profile | Verified | Check | Status | Reason |'
+            echo '| --- | --- | --- | --- | --- |'
+            jq -r '.profiles | to_entries[] as $p | $p.value.checks | to_entries[] | "| \($p.key) | \($p.value.verified) | \(.key) | \(.value.status) | \(.value.reason // "") |"' "$RUNNER_TEMP/web-candidate.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish only the web record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: web-candidate-${{ env.CANDIDATE }}
+          path: ${{ runner.temp }}/web-candidate.json
+          if-no-files-found: error
+          retention-days: 14

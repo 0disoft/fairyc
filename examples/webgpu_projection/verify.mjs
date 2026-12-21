@@ -56,9 +56,9 @@ export async function project(bytes) {
         exports: WebAssembly.Module.exports(module).map(e => e.name)};
 }
 
-export async function verify(canvas) {
+export async function verify(canvas, selectedAdapter) {
     const {positions, ...report} = await project(await (await fetch("./fairyc.wasm")).arrayBuffer());
-    const adapter = await navigator.gpu?.requestAdapter();
+    const adapter = selectedAdapter ?? await navigator.gpu?.requestAdapter();
     check(adapter, "WebGPU adapter required");
     const device = await adapter.requestDevice();
     try {

@@ -2,6 +2,12 @@
 
 - Status: Draft
 
+## Web candidate gate
+
+Dispatch `.github/workflows/web-release.yml` separately for the same full
+revision. Its [profile report](release.md#web-evidence-for-a-candidate-revision-329)
+records missing browser, native reference and GPU checks explicitly.
+
 ## Current frontend gate
 
 `.github/workflows/frontend.yml` runs only on manual dispatch. Use local checks for day-to-day

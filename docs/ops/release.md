@@ -493,6 +493,7 @@ Windows and Linux results before publishing.
 
 ```text
 gh workflow run frontend.yml --ref CANDIDATE_BRANCH_OR_TAG -f mode=full
+gh workflow run web-release.yml --ref CANDIDATE_BRANCH_OR_TAG -f candidate_sha=FULL_CANDIDATE_SHA
 ```
 
 For targeted Windows native validation, use `candidate_sha` with a full 40-character lowercase
@@ -542,3 +543,59 @@ See [parser public-readiness](parser-public-readiness.md) for the reviewed Go
 user path, native candidate boundary, retained local evidence and outstanding
 publication checks. This assessment is not release approval and does not fill
 the unassigned ownership or undecided blocker fields above.
+
+## Web evidence for a candidate revision (3.29)
+
+The [web candidate workflow](../../.github/workflows/web-release.yml)
+runs independently through manual dispatch. For each candidate, dispatch
+**Web candidate evidence** with its full 40-character commit SHA. The
+artifact name is `web-candidate-<sha>`. Run it alongside native validation.
+The native candidate record and archive gates remain unchanged. Never
+infer browser support from a native CI result or a green workflow alone.
+
+Use a clean checkout on Linux AMD64 with Go, Node.js, unzip, Emscripten
+3.1.69 and Playwright 1.62.1 available to Node. The workflow installs its
+tools outside the checkout. Use a fresh output path outside the checkout.
+
+```sh
+sha=$(git rev-parse HEAD)
+node tools/release-web-record.mjs run "$sha" /tmp/web-candidate.json
+node tools/release-web-record.mjs verify "$sha" /tmp/web-candidate.json
+# Optional cross-check with the independently produced native record and archives
+node tools/release-web-record.mjs verify "$sha" /tmp/web-candidate.json candidate.json /path/to/archives
+```
+
+The optional cross-check first requires matching revisions, then calls the
+native archive verifier. It never changes a web verdict. The JSON verifier
+checks consistency. Authenticate the artifact through the trusted workflow
+or rerun it on the exact revision before making a release claim.
+
+| Experimental profile | Required checks for `verified: true` |
+| --- | --- |
+| scalar | Build, checked Node loader, Chromium and Firefox module Workers |
+| brownie | Reviewed source build, Node events, native comparison, Chromium and Firefox Workers including recovery |
+| projection | Build, 1,000 projections in Node, physical WebGPU adapter with 1,000 draws and 4,096 matching pixels |
+
+The `fairyc.web-candidate/v1` report gives the revision, target, tool
+versions, compiler digest and a separate checks table per profile.
+Each gate reports `passed` with results, `failed` with a reason or
+`not-run` with a reason. A failed gate produces a nonzero exit after
+writing the record. A missing prerequisite can leave a profile unverified
+without blocking the other profiles. No adapter, ambiguous hardware or a
+software fallback leaves hardware pixels unmeasured. On a suitable local
+Linux host, `WEB_CHROME=1` selects installed Chrome and `WEB_VULKAN=1`
+enables the Vulkan WebGPU probe. Check the adapter fields in the record.
+
+For reproduction, use the recorded revision and tool versions. The runner
+builds the scalar and projection examples in fresh directories. Each build
+row includes the effective compiler arguments, linear memory, stack, source
+and output hashes. The [Brownie adapter](../../examples/brownie_engine/README.md#reviewed-static-archives-in-322)
+requires separately obtained Brownie 3.30.0 inputs from commit
+`97d9b4e8c3647146bd2618b3342b2cc41db61b2e`. Set `BROWNIE_ENGINE` to the
+staged engine directory and `BROWNIE_SDK` to its matching Linux SDK.
+The runner pins the engine, checks the native inputs against
+[reviewed hashes](../../tools/web-release/evidence.mjs), then compares
+both events and eight signed cell round trips. Without those inputs the
+public run cannot verify Brownie. Publish only the generated JSON.
+The workflow uploads no SDK, engine sources, binaries or native archives.
+None of these results promotes wasm32 to a stable target.
