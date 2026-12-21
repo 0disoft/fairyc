@@ -401,3 +401,38 @@ whole tick publishes positions. Raw `batchInto` retains its completed-prefix
 contract. No Wasm exports or CLI admission rules change. Deploy the matching
 `movement.mjs` alongside the 3.19 site. To revert to sequential execution,
 omit `grouped` or set it to false.
+
+## Read-only browser build plans in 3.20
+
+From [examples/browser_scalar](../../examples/browser_scalar/src/main.fy):
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --export main::version=fairy_version --export main::add=fairy_add \
+  --release --plan
+```
+
+The [plan JSON](../../spec/cli/browser-plan-v1.schema.json) describes the
+requested tools, ordered emcc arguments, loader, memory bounds, stack,
+exported symbols, ZIP members and the schema of the future build record.
+The command checks the workspace, lock policy, ownership, MIR, export
+signatures and allowed foreign calls through in-memory C emission.
+It does not run tools, check their installation, link, or write files.
+Only the actual build verifies the Wasm module and records file hashes.
+
+| Option | Profile | Loader | Maximum memory | Record |
+| --- | --- | --- | ---: | --- |
+| none | scalar | scalar | 16 MiB | browser-library/v1 |
+| --abi5-cells | cells | scalar+cells | 16 MiB | browser-library/v1 |
+| --abi5-runtime | runtime | scalar+cells | 16 MiB | browser-abi5-runtime/v1 |
+| --frame-buffer | frames | frames | 32 MiB | browser-frames/v1 |
+| --f32-bits | f32-bits | scalar | 16 MiB | browser-library/v1 |
+
+Choose at most one profile option. Each starts with 16 MiB including a
+1 MiB stack. Only frames permits growth. The separate Brownie engine
+adapter has its own stack and build contract.
+
+With `--plan`, an optional `--output` is checked for path syntax only.
+Invalid arguments and rejected programs retain the usual build-lib errors
+on stderr. To build, remove `--plan` and supply `--output build/browser.zip`.
+Existing build commands and archive layouts are unchanged.

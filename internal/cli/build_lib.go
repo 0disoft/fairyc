@@ -12,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cabi"
@@ -45,27 +46,27 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--frame-buffer"}, flagDefinition{Name: "--abi5-cells"}, flagDefinition{Name: "--abi5-runtime"}, flagDefinition{Name: "--f32-bits"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--plan"})
+		for _, profile := range cbackend.BrowserProfiles() {
+			if profile.Flag != "" {
+				schema.Flags = append(schema.Flags, flagDefinition{Name: profile.Flag})
+			}
+		}
+		if slices.Contains(arguments, "--plan") {
+			schema.Required = []string{"--export"}
+		}
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--target", Kind: flagScalar}, flagDefinition{Name: "--cc", Kind: flagScalar})
 		schema.Required = append(schema.Required, "--target", "--cc")
 	} else {
 		schema.Flags = append(schema.Flags, flagDefinition{Name: "--shared"})
 	}
-	_, err := parseCommandFlags(arguments, schema, func(flag, value string) error {
+	seen, err := parseCommandFlags(arguments, schema, func(flag, value string) error {
 		switch flag {
 		case "--target":
 			previewTarget = target.ID(value)
 			if previewTarget != target.AArch64LinuxGNU && previewTarget != target.AArch64AppleDarwin && previewTarget != target.Wasm32Emscripten {
 				return fmt.Errorf("experimental build-lib requires --target aarch64-linux-gnu or aarch64-apple-darwin or wasm32-unknown-emscripten")
 			}
-		case "--f32-bits":
-			abi.BrowserF32Bits = true
-		case "--abi5-runtime":
-			abi.BrowserRuntime = true
-		case "--abi5-cells":
-			abi.BrowserCells = true
-		case "--frame-buffer":
-			abi.BrowserFrames = true
 		case "--cc":
 			previewCompiler = value
 		case "--output":
@@ -113,23 +114,27 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		return invocationError(stderr, err.Error())
 	}
 	if preview {
+		var selected cbackend.BrowserProfile
+		for _, profile := range cbackend.BrowserProfiles() {
+			if !seen[profile.Flag] {
+				continue
+			}
+			if previewTarget != target.Wasm32Emscripten {
+				return invocationError(stderr, profile.Flag+" requires wasm32-unknown-emscripten")
+			}
+			if selected.Flag != "" {
+				return invocationError(stderr, "wasm32 build-lib cannot combine "+selected.Flag+" and "+profile.Flag)
+			}
+			selected = profile
+		}
 		if previewTarget == target.Wasm32Emscripten {
-			if previewCompiler != "emcc" || !abi.BrowserCompatible() || cmake {
+			if previewCompiler != "emcc" || abi != (cbackend.CABILibraryOptions{}) || cmake {
 				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
 			}
-			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, abi, stdout, stderr)
+			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, selected.Options, seen["--plan"], stdout, stderr)
 		}
-		if abi.BrowserF32Bits {
-			return invocationError(stderr, "--f32-bits requires wasm32-unknown-emscripten")
-		}
-		if abi.BrowserRuntime {
-			return invocationError(stderr, "--abi5-runtime requires wasm32-unknown-emscripten")
-		}
-		if abi.BrowserCells {
-			return invocationError(stderr, "--abi5-cells requires wasm32-unknown-emscripten")
-		}
-		if abi.BrowserFrames {
-			return invocationError(stderr, "--frame-buffer requires wasm32-unknown-emscripten")
+		if seen["--plan"] {
+			return invocationError(stderr, "--plan requires wasm32-unknown-emscripten")
 		}
 		native, _ := cdriver.LookupNativeTarget(previewTarget)
 		if previewCompiler != native.Compilers[0] {
@@ -286,10 +291,13 @@ type cABILibraryMember struct {
 }
 
 func zipCABILibrary(library cbackend.CABILibrary, archiveName string, archive []byte, extra ...cABILibraryMember) ([]byte, error) {
+	members := []cABILibraryMember{{library.HeaderName(), []byte(library.Header)}, {archiveName, archive}}
+	return zipLibraryMembers(append(members, extra...))
+}
+func zipLibraryMembers(members []cABILibraryMember) ([]byte, error) {
 	var buffer bytes.Buffer
 	bundle := zip.NewWriter(&buffer)
-	members := []cABILibraryMember{{library.HeaderName(), []byte(library.Header)}, {archiveName, archive}}
-	for _, member := range append(members, extra...) {
+	for _, member := range members {
 		entry := zip.FileHeader{Name: member.name, Method: zip.Deflate}
 		entry.SetMode(0o644)
 		writer, err := bundle.CreateHeader(&entry)
@@ -306,7 +314,7 @@ func zipCABILibrary(library cbackend.CABILibrary, archiveName string, archive []
 	return buffer.Bytes(), nil
 }
 
-func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, stdout, stderr io.Writer) int {
+func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, planOnly bool, stdout, stderr io.Writer) int {
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.Wasm32Emscripten}
 	w, lock, _, code := loadForLowering(root, options.locked, policy, stderr)
 	if code != ExitSuccess {
@@ -327,15 +335,26 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	result, err := cdriver.BuildBrowserLibrary(ctx, library, options.release)
+	plan := cdriver.PlanBrowserLibrary(library, options.release)
+	if planOnly {
+		if err := json.NewEncoder(stdout).Encode(plan); err != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
+	}
+	result, err := plan.BuildBrowserLibrary(ctx)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	extra := []cABILibraryMember{{"exports.c", []byte(library.Source)}, {"fairyc.mjs", result.Loader}, {"build.json", result.Record}}
-	if library.BrowserRuntime {
-		extra = append(extra, cABILibraryMember{"abi5_runtime.c", []byte(cbackend.ABI5RuntimeSource())})
+	members := make([]cABILibraryMember, 0, len(plan.Files))
+	for _, name := range plan.Files {
+		data, ok := result.Files[name]
+		if !ok {
+			return buildFailure(stderr, fmt.Errorf("missing planned browser file %s", name))
+		}
+		members = append(members, cABILibraryMember{name, data})
 	}
-	bundle, err := zipCABILibrary(library, "fairyc.wasm", result.Wasm, extra...)
+	bundle, err := zipLibraryMembers(members)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}

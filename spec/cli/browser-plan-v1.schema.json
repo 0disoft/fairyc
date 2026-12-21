@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-plan:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "profile", "recordSchema", "compiler", "emcc", "verifier", "loader", "memoryBytes", "maximumMemoryBytes", "stackBytes", "exports", "arguments", "files"],
+  "properties": {
+    "schema": {"const": "fairyc.browser-plan/v1"},
+    "target": {"const": "wasm32-unknown-emscripten"},
+    "profile": {"enum": ["scalar", "cells", "runtime", "frames", "f32-bits"]},
+    "recordSchema": {"type": "string"},
+    "compiler": {"const": "emcc"},
+    "emcc": {"const": "3.1.69"},
+    "verifier": {"const": "node"},
+    "loader": {"type": "string"},
+    "memoryBytes": {"const": 16777216},
+    "maximumMemoryBytes": {"type": "integer"},
+    "stackBytes": {"const": 1048576},
+    "exports": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^fairy_[a-zA-Z0-9_]+$"}
+    },
+    "arguments": {
+      "type": "array", "minItems": 13, "maxItems": 14,
+      "prefixItems": [
+        {"const": "-std=c11"}, {"enum": ["-O1", "-O2"]}, {"const": "--no-entry"},
+        {"const": "-sSTANDALONE_WASM=1"}, {"const": "-sWASM_BIGINT=1"},
+        {"const": "-sERROR_ON_UNDEFINED_SYMBOLS=1"}, {"enum": ["-sALLOW_MEMORY_GROWTH=0", "-sALLOW_MEMORY_GROWTH=1"]},
+        {"const": "-sINITIAL_MEMORY=16777216"}, {"const": "-sSTACK_SIZE=1048576"},
+        {"type": "string", "pattern": "^-sEXPORTED_FUNCTIONS=_fairy_[a-zA-Z0-9_]+(,_fairy_[a-zA-Z0-9_]+)*$"}
+      ]
+    },
+    "files": {"type": "array"}
+  },
+  "$defs": {
+    "standardFiles": {"const": ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json"]}
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "profile": {"enum": ["scalar", "cells", "f32-bits"]},
+        "recordSchema": {"const": "fairyc.browser-library/v1"},
+        "maximumMemoryBytes": {"const": 16777216},
+        "files": {"$ref": "#/$defs/standardFiles"},
+        "arguments": {"maxItems": 13, "prefixItems": [
+          {}, {}, {}, {}, {}, {}, {"const": "-sALLOW_MEMORY_GROWTH=0"}, {}, {}, {},
+          {"const": "exports.c"}, {"const": "-o"}, {"const": "fairyc.wasm"}
+        ]}
+      },
+      "if": {"properties": {"profile": {"const": "cells"}}},
+      "then": {"properties": {"loader": {"const": "scalar+cells"}}},
+      "else": {"properties": {"loader": {"const": "scalar"}}}
+    },
+    {
+      "properties": {
+        "profile": {"const": "runtime"},
+        "loader": {"const": "scalar+cells"},
+        "recordSchema": {"const": "fairyc.browser-abi5-runtime/v1"},
+        "maximumMemoryBytes": {"const": 16777216},
+        "files": {"const": ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json", "abi5_runtime.c"]},
+        "arguments": {"minItems": 14, "prefixItems": [
+          {}, {}, {}, {}, {}, {}, {"const": "-sALLOW_MEMORY_GROWTH=0"}, {}, {}, {},
+          {"const": "exports.c"}, {"const": "abi5_runtime.c"}, {"const": "-o"}, {"const": "fairyc.wasm"}
+        ]}
+      }
+    },
+    {
+      "properties": {
+        "profile": {"const": "frames"},
+        "loader": {"const": "frames"},
+        "recordSchema": {"const": "fairyc.browser-frames/v1"},
+        "maximumMemoryBytes": {"const": 33554432},
+        "files": {"$ref": "#/$defs/standardFiles"},
+        "exports": {"const": ["fairy_step", "fairy_frame_version", "fairy_frame_capacity", "fairy_frame_init", "fairy_frame_offset", "fairy_frame_bytes", "fairy_frame_generation", "fairy_frame_tick", "fairy_frame_shutdown"]},
+        "arguments": {"minItems": 14, "prefixItems": [
+          {}, {}, {}, {}, {}, {}, {"const": "-sALLOW_MEMORY_GROWTH=1"}, {}, {}, {},
+          {"const": "-sMAXIMUM_MEMORY=33554432"}, {"const": "exports.c"}, {"const": "-o"}, {"const": "fairyc.wasm"}
+        ]}
+      }
+    }
+  ]
+}

@@ -31,9 +31,7 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
-	BrowserCells     bool
-	BrowserRuntime   bool
-	BrowserFrames    bool
+	Browser          BrowserProfile
 	ABI              string
 	Header           string
 	Source           string
@@ -154,7 +152,9 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		return CABILibrary{}, fmt.Errorf("--frame-buffer requires one wasm32 export named fairy_step")
 	}
 	if profile.Target == target.Wasm32Emscripten {
-		if !options.BrowserCompatible() {
+		var ok bool
+		library.Browser, ok = options.BrowserProfile()
+		if !ok {
 			return CABILibrary{}, fmt.Errorf("wasm32 requires scalar library options")
 		}
 		if err := backend.CheckBrowserLibrary(program, names, options.allowForeign()); err != nil {
@@ -278,7 +278,6 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 	}
 	if options.BrowserFrames {
-		library.BrowserFrames = true
 		symbols = appendFrameAPI(&declarations, &wrappers, symbols)
 	}
 	body := declarations.String()
@@ -296,9 +295,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		extraIncludes = "#include <stddef.h>\n"
 		fmt.Fprintf(&e.output, "#include %q\n\n", library.HeaderName())
 	}
-	library.BrowserRuntime = options.BrowserRuntime
 	if options.BrowserCells {
-		library.BrowserCells = true
 		e.output.WriteString(cellHelpers)
 	}
 	if err := e.emitUnitPrefix(&e.output); err != nil {

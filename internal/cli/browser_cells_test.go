@@ -45,7 +45,7 @@ func TestV311CellLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	lib, err := cbackend.EmitCABILibraryWithOptions(r.MIR, exports, profile, cbackend.CABILibraryOptions{BrowserCells: true})
-	if err != nil || !lib.BrowserCells || lib.BrowserFrames || len(lib.ExportedSymbols) != 5 || strings.Contains(lib.Header, "bc5_") {
+	if err != nil || !lib.Browser.Options.BrowserCells || lib.Browser.Options.BrowserFrames || len(lib.ExportedSymbols) != 5 || strings.Contains(lib.Header, "bc5_") {
 		t.Fatal(err, lib.Header)
 	}
 	for _, name := range []string{"bc5_cell_low", "bc5_cell_high", "bc5_cell_from_words", "bc5_add"} {

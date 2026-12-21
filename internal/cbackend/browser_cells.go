@@ -16,16 +16,6 @@ var runtimeHelpers string
 // ABI5RuntimeSource returns the exact private C input used for static linking.
 func ABI5RuntimeSource() string { return "#define FY_CELL\n" + cellHelpers + runtimeHelpers }
 
-func (o CABILibraryOptions) BrowserCompatible() bool {
-	if o.BrowserRuntime {
-		return o == (CABILibraryOptions{BrowserRuntime: true})
-	}
-	if o.BrowserF32Bits {
-		return o == (CABILibraryOptions{BrowserF32Bits: true})
-	}
-	return !(o.BrowserCells && o.BrowserFrames) && o == (CABILibraryOptions{BrowserCells: o.BrowserCells, BrowserFrames: o.BrowserFrames})
-}
-
 // MIR verification has already bound each unsafe operation to its source
 // scope. Keep only direct call sites to the validated scalar declarations.
 func allowedLibraryUnsafe(fn mir.Function, helpers bool) bool {

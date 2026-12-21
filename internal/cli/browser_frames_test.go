@@ -40,7 +40,7 @@ func TestV39FrameExports(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lib.BrowserFrames != frames || !slices.Contains(lib.ExportedSymbols, "fairy_step") {
+		if lib.Browser.Options.BrowserFrames != frames || !slices.Contains(lib.ExportedSymbols, "fairy_step") {
 			t.Fatal(lib.ExportedSymbols)
 		}
 		for _, name := range []string{"version", "capacity", "init", "offset", "bytes", "generation", "tick", "shutdown"} {
