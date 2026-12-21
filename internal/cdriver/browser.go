@@ -52,9 +52,6 @@ func (p BrowserPlan) BuildBrowserLibraryCached(ctx context.Context) (BrowserLibr
 
 func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
 	library := p.library
-	if p.PlanOnly || library.Browser.Options.BrowserFramesV2 && (metrics != nil || p.bindings) {
-		return BrowserLibrary{}, fmt.Errorf("frames-v2 bindings and cache are unavailable")
-	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "fairyc-wasm-")

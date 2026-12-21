@@ -25,7 +25,6 @@ type BrowserPlan struct {
 	Exports            []string     `json:"exports"`
 	Arguments          []string     `json:"arguments"`
 	Files              []string     `json:"files"`
-	PlanOnly           bool         `json:"planOnly,omitempty"`
 	FrameLayout        *FrameLayout `json:"frameLayout,omitempty"`
 
 	library       cbackend.CABILibrary

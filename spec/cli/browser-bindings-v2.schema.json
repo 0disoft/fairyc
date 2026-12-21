@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-bindings:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "profile",
+    "loader",
+    "functions",
+    "sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.browser-bindings/v2"
+    },
+    "target": {
+      "const": "wasm32-unknown-emscripten"
+    },
+    "profile": {
+      "const": "frames-v2"
+    },
+    "loader": {
+      "const": "frames-v2"
+    },
+    "functions": {
+      "const": [
+        {
+          "symbol": "fairy_step",
+          "parameters": [
+            "i32",
+            "i32"
+          ],
+          "result": "i32"
+        },
+        {
+          "symbol": "fairy_frame_version",
+          "parameters": [],
+          "result": "u32"
+        },
+        {
+          "symbol": "fairy_frame_capacity",
+          "parameters": [],
+          "result": "u32"
+        },
+        {
+          "symbol": "fairy_frame_init",
+          "parameters": [
+            "u32"
+          ],
+          "result": "generation"
+        },
+        {
+          "symbol": "fairy_frame_offset",
+          "parameters": [],
+          "result": "offset"
+        },
+        {
+          "symbol": "fairy_frame_bytes",
+          "parameters": [],
+          "result": "byte-length"
+        },
+        {
+          "symbol": "fairy_frame_generation",
+          "parameters": [],
+          "result": "generation"
+        },
+        {
+          "symbol": "fairy_frame_input_offset",
+          "parameters": [],
+          "result": "offset"
+        },
+        {
+          "symbol": "fairy_frame_tick_batch",
+          "parameters": [
+            "byte-length",
+            "generation"
+          ],
+          "result": "generation"
+        },
+        {
+          "symbol": "fairy_frame_apply_positions",
+          "parameters": [
+            "byte-length",
+            "generation"
+          ],
+          "result": "generation"
+        },
+        {
+          "symbol": "fairy_frame_shutdown",
+          "parameters": [],
+          "result": "u32"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "object",
+      "maxProperties": 5,
+      "required": [
+        "fairyc.mjs",
+        "fairyc.wasm",
+        "fairyc.d.ts",
+        "fairyc.d.mts",
+        "build.json"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    }
+  }
+}

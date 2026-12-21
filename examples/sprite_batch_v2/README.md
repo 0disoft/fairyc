@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.35 development preview, language 23. Compare independent
+Fairy C 3.36 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -93,3 +93,27 @@ Growth preserves the current handle. A successful update replaces it.
 Recovery also replaces the instance and resets the page count. Keep the
 copy if it must survive an update or shutdown. See the
 [Frames v2 memory contract](../../docs/abi/wasm32-emscripten.md#frames-v2-memory-and-lifetime-in-335).
+
+## Checked bindings and cache
+
+With Fairy C 3.36, run these commands in this example directory.
+The first extraction keeps an independent record from the trusted build.
+Keep it outside the deployment. Use a fresh output path for each build.
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --frame-buffer-v2 --export main::move_axis=fairy_step --release --bindings --cache \
+  --output build/bound.zip
+unzip -p build/bound.zip bindings.json >build/trusted.json
+unzip build/bound.zip -d build/bound
+node ../../tools/verify-browser.mjs build/trusted.json build/bound
+node verify-bindings.mjs build/bound
+tsc --strict --noEmit --target es2022 --module nodenext consumer.mts
+```
+
+The Node probe checks the real module, changed signatures and a changed
+digest. The final command checks [the TypeScript consumer](consumer.mts).
+For browser use, serve the verified files together and call
+`loadChecked()` with Web Crypto available. For a warm build, change only
+the output path to `build/warm.zip`. A hit reports `compile_link=0` and
+`node_verify=1`. An unsupported SDK may bypass the cache.

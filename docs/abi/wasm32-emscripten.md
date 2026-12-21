@@ -701,8 +701,8 @@ The optional expected handle defaults to the current frame. A stale or
 foreign handle returns false. Invalid lengths raise RangeError. In 3.32 and 3.33,
 copy the last completed frame after a trap and create a fresh session.
 Starting in 3.34 the loader [recovers automatically](#frames-v2-trap-recovery-in-334).
-The v2 bindings preview still requires `--plan` and reports
-`planOnly: true`. The v2 cache is unavailable. Keep `--frame-buffer` for v1.
+Starting in 3.36, [checked bindings and caching](#frames-v2-bindings-and-cache-in-336)
+are available for v2. Keep `--frame-buffer` for v1.
 
 Select only one profile. The kernel must be a single exported
 `fairy_step(i32, i32) -> i32`. The two axes reuse this checked operation.
@@ -781,3 +781,25 @@ handle is rejected even when its epoch and generation match. After
 `shutdown()`, handles are stale, data and memory operations throw and a
 repeated shutdown returns false. Closing drops references to the module,
 instance and input view. Reclamation timing is up to the JS engine.
+
+## Frames v2 bindings and cache in 3.36
+
+Use `--frame-buffer-v2 --bindings` for a checked JS loader, matching
+TypeScript declarations and a [v2 bindings record](../../spec/cli/browser-bindings-v2.schema.json).
+The profile and loader are both `frames-v2`. The [plan](../../spec/cli/browser-plan-v2.schema.json)
+no longer includes the preview-only `planOnly` field. Use `--plan` without
+`--cache` for a read-only preview.
+
+The record describes the raw module signatures. The JS surface returned
+by `loadChecked` is a session with version 2, `tickBatch`, `applyPositions`
+and the memory and lifetime operations above. The host must keep a trusted
+copy of the bindings record outside the deployment and verify the site
+before importing its code. The verifier checks the five digests, build
+record, memory limits and export list. The checked loader validates the
+actual Wasm types and digest before creating a session.
+
+On eligible Linux hosts, `--cache` selects separate slots for frames v1,
+frames v2 and each binding mode. The v2 bound key includes the declaration
+bytes and schema identity alongside the plan, source, loader and SDK inputs.
+Hits still require Node verification and regeneration of the expected files.
+See the [sprite example](../../examples/sprite_batch_v2/README.md#checked-bindings-and-cache).

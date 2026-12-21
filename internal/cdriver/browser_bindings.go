@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+const frameBindingsV2 = "fairyc.browser-bindings/v2"
+
 //go:embed browser_checked.mjs
 var checkedAPI string
 
@@ -16,9 +18,6 @@ func (p *BrowserPlan) EnableBindings() {
 		return
 	}
 	p.bindings = true
-	if p.library.Browser.Options.BrowserFramesV2 {
-		p.PlanOnly = true
-	}
 	p.Files = append(p.Files, "bindings.json", "fairyc.d.ts", "fairyc.d.mts")
 }
 
@@ -37,8 +36,12 @@ func (p BrowserPlan) addBindings(files map[string][]byte) error {
 	for _, name := range []string{"fairyc.wasm", "fairyc.mjs", "fairyc.d.ts", "fairyc.d.mts", "build.json"} {
 		hashes[name] = fmt.Sprintf("%x", sha256.Sum256(files[name]))
 	}
+	schema := "fairyc.browser-bindings/v1"
+	if p.library.Browser.Options.BrowserFramesV2 {
+		schema = frameBindingsV2
+	}
 	data, err := json.MarshalIndent(map[string]any{
-		"schema": "fairyc.browser-bindings/v1", "target": p.Target, "profile": p.Profile, "loader": p.Loader,
+		"schema": schema, "target": p.Target, "profile": p.Profile, "loader": p.Loader,
 		"functions": p.library.BrowserFunctions, "sha256": hashes,
 	}, "", "  ")
 	if err != nil {
@@ -65,7 +68,8 @@ export function inspectChecked(bytes: Uint8Array): Promise<WebAssembly.Module>;
 export function load(url?: URL | string): Promise<API>;
 export function loadChecked(url?: URL | string): Promise<API>;
 `)
-	if p.library.Browser.Options.BrowserFrames {
+	batch := p.library.Browser.Options.BrowserFramesV2
+	if batch || p.library.Browser.Options.BrowserFrames {
 		b.WriteString(`export interface Frame {
   readonly epoch: number;
   readonly generation: number;
@@ -74,7 +78,22 @@ export function loadChecked(url?: URL | string): Promise<API>;
   copyTo(destination: Int32Array): Int32Array;
 }
 export interface API {
-  readonly version: 1;
+`)
+		if batch {
+			b.WriteString(`  readonly version: 2;
+  readonly capacity: number;
+  init(records: Int32Array): Frame;
+  frame(): Frame;
+  tickBatch(deltas: Int32Array, expected?: Frame): Frame | false;
+  applyPositions(positions: Int32Array, expected?: Frame): Frame | false;
+  grow(pages: number): number;
+  stats(): Readonly<{epoch: number; generation: number; pages: number; maxPages: number; reservedBytes: number; activeBytes: number}>;
+  shutdown(): boolean;
+}
+`)
+			return []byte(b.String())
+		}
+		b.WriteString(`  readonly version: 1;
   readonly capacity: number;
   init(records: Int32Array): Frame;
   frame(): Frame;

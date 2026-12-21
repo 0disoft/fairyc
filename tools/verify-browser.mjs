@@ -14,7 +14,10 @@ const bytes = readFileSync(trusted);
 const record = JSON.parse(bytes);
 const files = ["fairyc.mjs","fairyc.wasm"];
 let manifest;
-if (record.schema === "fairyc.browser-bindings/v1") {
+if (record.schema === "fairyc.browser-bindings/v1" || record.schema === "fairyc.browser-bindings/v2") {
+    const batch = record.schema === "fairyc.browser-bindings/v2";
+    if ((record.profile === "frames-v2") !== batch || (record.loader === "frames-v2") !== batch)
+        throw Error("binding profile mismatch");
     manifest = "bindings.json";
     files.push("fairyc.d.ts","fairyc.d.mts","build.json");
 } else if (record.mode === "archive" || record.mode === "source") {
@@ -29,5 +32,14 @@ if (!bytes.equals(readFileSync(local))) throw Error("record mismatch: "+manifest
 for (const file of files) {
     const actual = createHash("sha256").update(readFileSync(join(root,file))).digest("hex");
     if (actual !== record.sha256?.[file]) throw Error("digest mismatch: "+file);
+}
+if (record.schema === "fairyc.browser-bindings/v2") {
+    const build = JSON.parse(readFileSync(join(root,"build.json")));
+    if (build.schema !== "fairyc.browser-frames/v2" || build.target !== record.target ||
+        build.memoryBytes !== 16777216 || build.maximumMemoryBytes !== 33554432 ||
+        build.stackBytes !== 1048576 || !Array.isArray(record.functions) ||
+        JSON.stringify(build.exports) !== JSON.stringify(record.functions.map(fn => fn.symbol)) ||
+        ["fairyc.wasm","fairyc.mjs"].some(file => build.sha256?.[file] !== record.sha256[file]))
+        throw Error("inconsistent frames-v2 build record");
 }
 console.log("Verified "+manifest+" and "+files.join(", "));
