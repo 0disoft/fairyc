@@ -89,6 +89,7 @@ type Module struct {
 
 // Item contains only source-visible facts that can affect another package.
 type Item struct {
+	Execution string `json:",omitempty"`
 	Alignment uint64 `json:",omitempty"`
 	Packed    bool   `json:",omitempty"`
 
@@ -277,7 +278,7 @@ func extractModule(source hir.Module, packageID hir.PackageID, coordinates map[h
 		if err != nil {
 			return Module{}, fmt.Errorf("public function %q: %w", function.Name, err)
 		}
-		item := Item{Kind: "function", BorrowOrigin: function.BorrowOrigin, Name: function.Name, Unsafe: function.Unsafe, MustUse: function.MustUse, Effects: effects}
+		item := Item{Kind: "function", Execution: function.Execution, BorrowOrigin: function.BorrowOrigin, Name: function.Name, Unsafe: function.Unsafe, MustUse: function.MustUse, Effects: effects}
 		if function.OwnerType != hir.ParseType("") {
 			stable, err := stableType(function.OwnerType, packageID, coordinates, publicTypes)
 			if err != nil {
@@ -655,6 +656,9 @@ func writeItem(buffer *bytes.Buffer, item Item) {
 	writeString(buffer, item.ABI)
 	writeString(buffer, item.LinkName)
 	writeString(buffer, item.OwnerType)
+	if item.Execution != "" {
+		writeString(buffer, "fairyc.execution/1:"+item.Execution)
+	}
 	writeStrings(buffer, item.Effects)
 	writeStrings(buffer, item.Abilities)
 	writeStrings(buffer, item.Parameters)

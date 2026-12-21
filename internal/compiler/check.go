@@ -55,7 +55,8 @@ func (e *Error) Unwrap() error {
 // Result contains the semantic result and, only after every executable IR
 // boundary verifies, ordinary MIR plus compiler-private contract-state MIR.
 type Result struct {
-	GenericProvenance GenericProvenance `json:"-"`
+	Execution         []mir.ExecutionSummary `json:"-"`
+	GenericProvenance GenericProvenance      `json:"-"`
 	Semantic          semantic.Result
 	MIR               mir.Program
 	StateTransactions []contractstatemir.LoweredTransaction
@@ -189,6 +190,15 @@ func lowerWithReuse(ctx context.Context, semanticResult semantic.Result, capabil
 			return result, nil
 		}
 		return result, &Error{Stage: StageMIRLower, Cause: err}
+	}
+	result.Execution = mir.ExecutionReports(program)
+	for _, report := range result.Execution {
+		if report.Forbidden != "" {
+			result.Semantic.Diagnostics = []semantic.Diagnostic{{Code: "E7103", Primary: report.Span, ExecutionViolation: report.Message()}}
+			result.Semantic.CompletedThrough = semantic.PhaseType
+			result.Semantic.FailedPhase = semantic.PhaseFlow
+			return result, nil
+		}
 	}
 	failures, err := mir.VerifyWithCapabilitiesContext(ctx, program, capabilities)
 	if err != nil {

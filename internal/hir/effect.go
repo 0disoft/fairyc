@@ -101,7 +101,7 @@ func OnchainEffectsAreReadOnly(effects []Effect) bool {
 // ParseEffect returns one exact compiler-known effect from the current language revision.
 func ParseEffect(value string) (Effect, bool) {
 	effect := Effect(value)
-	return effect, slices.Contains(stage0Effects, effect)
+	return effect, slices.Contains(stage0Effects, effect) || ExecutionEffect(effect)
 }
 
 // CanonicalEffects returns a sorted, duplicate-free copy of effects.
@@ -124,4 +124,31 @@ func MissingEffects(declared, required []Effect) []Effect {
 		}
 	}
 	return missing
+}
+
+// Execution effects are available in language 24. The legacy authority
+// vocabulary and on-chain capability sets remain closed.
+const (
+	EffectAlloc  Effect = "alloc"
+	EffectWait   Effect = "wait"
+	EffectDevice Effect = "device"
+	EffectSubmit Effect = "submit"
+)
+
+func ExecutionEffect(e Effect) bool {
+	return e == EffectAlloc || e == EffectWait || e == EffectDevice || e == EffectSubmit
+}
+
+func ExecutionEffects(values []Effect) []Effect {
+	var out []Effect
+	for _, e := range values {
+		if ExecutionEffect(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func ExecutionProfile(name string) bool {
+	return name == "frame.update" || name == "frame.submit" || name == "kernel.irq"
 }

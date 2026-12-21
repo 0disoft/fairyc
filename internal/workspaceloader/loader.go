@@ -306,8 +306,8 @@ func loadVersionedInputs(ctx context.Context, root string, vectorCandidate bool,
 			return Workspace{}, err
 		}
 		if pin != nil {
-			if packages[0].Manifest.Package.Language == source.LanguageV3 && pin.Version != sdkstdlib.NameFirstVersion {
-				return Workspace{}, &LoadError{Reason: ReasonLanguageMismatch, Path: ".", Detail: "language 23 requires SDK " + sdkstdlib.NameFirstVersion}
+			if source.StrictOwnership(packages[0].Manifest.Package.Language) && pin.Version != sdkstdlib.NameFirstVersion {
+				return Workspace{}, &LoadError{Reason: ReasonLanguageMismatch, Path: ".", Detail: fmt.Sprintf("%s requires SDK %s", strings.Replace(packages[0].Manifest.Package.Language, "fairyc-language/", "language ", 1), sdkstdlib.NameFirstVersion)}
 			}
 			sdkVersion = pin.Version
 		}

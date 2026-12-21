@@ -62,6 +62,9 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if reason := targetRestriction(args); reason != "" {
 		return invocationError(stderr, reason)
 	}
+	if slices.Equal(args, []string{"effects", "--json"}) {
+		return executionReport(ctx, sourceRoot, stdout, stderr)
+	}
 	if args[0] == "language" || args[0] == "examples" {
 		return languageReference(args, stdout, stderr)
 	}
@@ -108,13 +111,13 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 		if args[0] == "lock" {
 			return runLock(ctx, args[1:], sourceRoot, stdout, stderr)
 		}
-		if (len(args) == 6 || len(args) == 7) && args[1] == "--from" && args[3] == "--to" && ((args[2] == "1" && args[4] == "2") || (args[2] == "2" && args[4] == "3")) {
-			v3 := args[4] == "3"
+		if (len(args) == 6 || len(args) == 7) && args[1] == "--from" && args[3] == "--to" && ((args[2] == "1" && args[4] == "2") || (args[2] == "2" && args[4] == "3") || (args[2] == "3" && args[4] == "4")) {
+			from := int(args[2][0] - '0')
 			if len(args) == 7 && args[5] == "--check" && args[6] == "--json" {
-				return migrationJSON(ctx, sourceRoot, v3, stdout, stderr)
+				return migrationJSON(ctx, sourceRoot, from, stdout, stderr)
 			}
 			if len(args) == 6 && (args[5] == "--check" || args[5] == "--write") {
-				return migrateLanguage(ctx, sourceRoot, args[5] == "--write", v3, stdout, stderr, nil)
+				return migrateLanguage(ctx, sourceRoot, args[5] == "--write", from, stdout, stderr, nil)
 			}
 		}
 		return runMigrate(args[1:], sourceRoot, stdout, stderr)

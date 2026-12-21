@@ -3,6 +3,7 @@ package workspaceloader
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -132,8 +133,31 @@ func (workspace Workspace) semanticInput(sources *[]SemanticSourcePackage) (sema
 		if sources != nil {
 			*sources = append(*sources, SemanticSourcePackage{ID: packageID, Package: loaded})
 		}
+		var entries *map[string]string
+		if len(loaded.Manifest.Execution) > 0 {
+			entries = &loaded.Manifest.Execution
+			eligible := map[string]bool{}
+			for _, file := range loaded.Sources {
+				if file.Module == nil || file.Test {
+					continue
+				}
+				for _, fn := range file.Module.Functions {
+					if (fn.Public || fn.Name == "main") && len(fn.TypeParameters) == 0 && fn.Owner == "" {
+						eligible[file.Module.Path+"::"+fn.Name] = true
+					}
+				}
+			}
+			for _, name := range slices.Sorted(maps.Keys(*entries)) {
+				if profile := (*entries)[name]; !hir.ExecutionProfile(profile) {
+					return semantic.PackageInput{}, fmt.Errorf("unknown execution profile %q for %s", profile, name)
+				}
+				if !eligible[name] {
+					return semantic.PackageInput{}, fmt.Errorf("execution entry %q requires a non-generic export or main", name)
+				}
+			}
+		}
 		for _, file := range loaded.Sources {
-			input.Files = append(input.Files, semantic.File{StrictOwnership: loaded.Manifest.Package.Language == source.LanguageV3, BundledSDK: loaded.SourceKind == SourceKindSDK, Package: packageID, Path: file.Path, Module: file.Module, Test: file.Test})
+			input.Files = append(input.Files, semantic.File{ExecutionContracts: loaded.Manifest.Package.Language == source.LanguageV4, Entries: entries, StrictOwnership: source.StrictOwnership(loaded.Manifest.Package.Language), BundledSDK: loaded.SourceKind == SourceKindSDK, Package: packageID, Path: file.Path, Module: file.Module, Test: file.Test})
 		}
 	}
 

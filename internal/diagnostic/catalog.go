@@ -109,6 +109,7 @@ var catalogEntries = []CatalogEntry{
 	{Code: "E6103", Category: categoryABI, Meaning: "C ABI v0 excludes the requested calling, layout, callback, TLS, or variadic feature."},
 	{Code: "E7101", Category: categoryEffect, Meaning: "`@effects` is empty, duplicated, malformed, or names an effect outside the Stage 0 vocabulary."},
 	{Code: "E7102", Category: categoryEffect, Meaning: "A call or compiler-scheduled resource cleanup requires one or more effects not declared by the enclosing function."},
+	{Code: "E7103", Category: categoryEffect, Meaning: "A reachable execution cost exceeds a language 24 public effect bound or entry profile."},
 	{Code: "E7201", Category: categoryState, Meaning: "A package state declaration has malformed UID authority, invalid visibility, or more than one package owner."},
 	{Code: "E7202", Category: categoryState, Meaning: "A package state field name is declared more than once."},
 	{Code: "E7203", Category: categoryState, Meaning: "A package state field uses an unsupported or malformed storage codec declaration."},

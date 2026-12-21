@@ -6,8 +6,8 @@
   "required": ["schema", "from", "to", "comparison", "ready", "reason", "files", "differences"],
   "properties": {
     "schema": {"const": "fairyc.migration-plan/v1"},
-    "from": {"enum": [1, 2]},
-    "to": {"enum": [2, 3]},
+    "from": {"enum": [1, 2, 3]},
+    "to": {"enum": [2, 3, 4]},
     "comparison": {"enum": ["equal", "different", "unavailable"]},
     "ready": {"type": "boolean"},
     "reason": {"type": "string"},
@@ -42,7 +42,7 @@
     }
   },
   "allOf": [
-    {"if": {"properties": {"from": {"const": 1}}}, "then": {"properties": {"to": {"const": 2}}}, "else": {"properties": {"to": {"const": 3}}}},
+    {"if": {"properties": {"from": {"const": 1}}}, "then": {"properties": {"to": {"const": 2}}}, "else": {"if": {"properties": {"from": {"const": 2}}}, "then": {"properties": {"to": {"const": 3}}}, "else": {"properties": {"to": {"const": 4}}}}},
     {"if": {"properties": {"ready": {"const": true}}}, "then": {"properties": {"comparison": {"const": "equal"}}}},
     {"if": {"properties": {"comparison": {"const": "different"}}}, "then": {"properties": {"differences": {"minItems": 1}}}, "else": {"properties": {"differences": {"maxItems": 0}}}}
   ]

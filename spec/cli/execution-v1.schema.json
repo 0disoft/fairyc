@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:execution:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "language", "accepted", "functions"],
+  "properties": {
+    "schema": {"const": "fairyc.execution/v1"},
+    "language": {"const": "fairyc-language/24"},
+    "accepted": {"type": "boolean"},
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["function", "profile", "effects"],
+        "properties": {
+          "function": {"type": "string", "minLength": 1},
+          "profile": {"enum": ["private", "public", "frame.update", "frame.submit", "kernel.irq"]},
+          "effects": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+          "forbidden": {"type": "string", "minLength": 1},
+          "path": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+        },
+        "dependentRequired": {"forbidden": ["path"], "path": ["forbidden"]}
+      }
+    }
+  },
+  "if": {"properties": {"accepted": {"const": true}}},
+  "then": {"properties": {"functions": {"not": {"contains": {"type": "object", "required": ["forbidden"]}}}}},
+  "else": {"properties": {"functions": {"contains": {"type": "object", "required": ["forbidden"]}}}}
+}

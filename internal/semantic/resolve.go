@@ -79,6 +79,7 @@ type methodKey struct {
 }
 
 type analyzer struct {
+	executionSources      map[string]bool
 	reviewedTransfers     map[*ast.Expression]bool
 	layoutFacts           map[*symbol]layoutFact
 	pointerResults        map[*ast.Expression]rawOrigin

@@ -133,15 +133,16 @@ type StructField struct {
 
 // ForeignFunction is one verified raw external declaration consumed by a backend, not the interpreter.
 type ForeignFunction struct {
-	Ownership      string
-	Symbol         hir.SymbolID
-	Name           string
-	LinkName       string
-	ABI            string
-	Span           hir.Span
-	ParameterTypes []hir.Type
-	ResultType     hir.Type
-	Entity         string
+	ExecutionEffects []hir.Effect `json:",omitempty"`
+	Ownership        string
+	Symbol           hir.SymbolID
+	Name             string
+	LinkName         string
+	ABI              string
+	Span             hir.Span
+	ParameterTypes   []hir.Type
+	ResultType       hir.Type
+	Entity           string
 }
 
 // CompatibleForeignSignature reports whether two declarations can name one external ABI symbol.
@@ -170,6 +171,7 @@ type ResourceField struct {
 
 // Function is one mutable-local control-flow graph and its source-linked facts.
 type Function struct {
+	Execution          string `json:",omitempty"`
 	CPU                string `json:",omitempty"`
 	InlineBody         string `json:",omitempty"`
 	ClosureTarget      bool   `json:",omitempty"`

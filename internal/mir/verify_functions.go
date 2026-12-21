@@ -15,6 +15,9 @@ func verifyFunctionDefinitions(functions []Function, foreignFunctions map[hir.Sy
 			return nil, failures
 		}
 		function := &functions[index]
+		if x := function.Execution; x != "" && x != "public" && x != "private" && !hir.ExecutionProfile(x) {
+			failures = appendVerificationErrors(failures, VerificationError{Code: CodeEffectAuthority, Entity: function.Name, Detail: "invalid execution profile"})
+		}
 		if function.Symbol == hir.NoSymbol {
 			failures = appendVerificationErrors(failures, VerificationError{Code: CodeFunctionIdentity, Entity: function.Name, Detail: "function symbol is missing"})
 			continue

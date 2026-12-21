@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/0disoft/fairyc/internal/source"
 	"github.com/BurntSushi/toml"
 )
 
@@ -74,6 +75,7 @@ func (e *ValidationError) Error() string {
 
 // Manifest is the validated, deterministic semantic form of one human project manifest.
 type Manifest struct {
+	Execution    map[string]string `json:",omitempty"`
 	Schema       string
 	Package      Package
 	Workspace    Workspace
@@ -101,6 +103,7 @@ type Dependency struct {
 }
 
 type rawManifest struct {
+	Execution    map[string]string        `toml:"execution"`
 	Schema       string                   `toml:"schema"`
 	Package      rawPackage               `toml:"package"`
 	Workspace    rawWorkspace             `toml:"workspace"`
@@ -161,6 +164,9 @@ func Parse(contents []byte) (Manifest, error) {
 	if !languagePattern.MatchString(raw.Package.Language) {
 		return Manifest{}, &ValidationError{Reason: ReasonInvalidLanguage, Field: "package.language", Detail: "expected fairyc-language/<revision>"}
 	}
+	if metadata.IsDefined("execution") && (raw.Package.Language != source.LanguageV4 || len(raw.Execution) == 0) {
+		return Manifest{}, &ValidationError{Reason: ReasonInvalidLanguage, Field: "execution", Detail: "execution entries require language 24 and a nonempty table"}
+	}
 	if !validRelativeDirectory(raw.Package.Source) {
 		return Manifest{}, &ValidationError{Reason: ReasonInvalidPath, Field: "package.source", Detail: "expected a canonical portable relative directory"}
 	}
@@ -195,7 +201,7 @@ func Parse(contents []byte) (Manifest, error) {
 		})
 	}
 	return Manifest{
-		Schema: raw.Schema,
+		Schema: raw.Schema, Execution: raw.Execution,
 		Package: Package{
 			UID: raw.Package.UID, Name: raw.Package.Name, Version: raw.Package.Version,
 			Language: raw.Package.Language, Source: raw.Package.Source,

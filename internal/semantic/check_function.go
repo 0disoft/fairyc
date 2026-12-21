@@ -38,6 +38,18 @@ func (c *typeChecker) checkFunction() hir.Function {
 		}
 		c.analyzer.addUnsupported(c.module.file.Path, attribute.Span, "function attribute @"+attribute.Name)
 	}
+	execution := ""
+	if c.module.file.ExecutionContracts {
+		execution = "private"
+		if c.function.Public || c.analyzer.dropOwners[c.function] != nil {
+			execution = "public"
+		}
+		if entries := c.module.file.Entries; entries != nil {
+			if profile := (*entries)[c.module.file.Module.Path+"::"+c.function.Name]; profile != "" {
+				execution = profile
+			}
+		}
+	}
 	resultType := hir.TypeVoid
 	if c.analyzer.dropOwners[c.function] == nil {
 		resultType = c.canonicalType(c.function.ResultType)
@@ -55,7 +67,7 @@ func (c *typeChecker) checkFunction() hir.Function {
 	if errorSpan, ok := resultFailureSpan(c.function.ResultType); ok {
 		functionSymbol.resultError = errorSpan
 	}
-	result := hir.Function{CPU: cpu,
+	result := hir.Function{CPU: cpu, Execution: execution,
 		Symbol:            functionSymbol.id,
 		Name:              functionSymbol.name,
 		Public:            c.function.Public,

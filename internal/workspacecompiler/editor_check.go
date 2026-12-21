@@ -13,6 +13,12 @@ import (
 // requests a full check. Only facts from returned sources replace cached facts.
 func (prepared PreparedWorkspace) CheckEditorModulesContext(ctx context.Context, edited []ModuleSource, local map[ModuleSource]bool, graph *ModuleGraph) (compiler.Result, []ModuleSource, *ModuleGraph, error) {
 	input := prepared.input
+	// Recheck transitive callers when a private execution cost changes.
+	for _, file := range input.Files {
+		if file.ExecutionContracts {
+			return compiler.Result{}, nil, nil, nil
+		}
+	}
 	owners, err := prepared.workspace.SDKStorageOwners()
 	if err != nil || len(edited) == 0 {
 		return compiler.Result{}, nil, nil, err

@@ -112,7 +112,11 @@ func (v *operationVerifier) verifyOperation(state verificationState, operation O
 				required = resourceCleanupEffects(resource.Type, resourceTypes)
 				dropEffects[resource.Type] = required
 			}
-			if len(hir.MissingEffects(function.Effects, required)) != 0 {
+			missing := hir.MissingEffects(function.Effects, required)
+			if function.Execution == "private" {
+				missing = slices.DeleteFunc(missing, hir.ExecutionEffect)
+			}
+			if len(missing) != 0 {
 				failures = appendVerificationErrors(failures, VerificationError{Code: CodeEffectAuthority, Entity: entity, Detail: "resource cleanup exceeds function effect authority"})
 			}
 		}

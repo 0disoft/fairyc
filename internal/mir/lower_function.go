@@ -68,7 +68,7 @@ type functionLowerer struct {
 
 func newFunctionLowerer(module string, function *hir.Function, properties typeProperties) *functionLowerer {
 	result := Function{
-		CPU: function.CPU, InlineBody: function.InlineBody,
+		Execution: function.Execution, CPU: function.CPU, InlineBody: function.InlineBody,
 		Symbol:      function.Symbol,
 		Name:        module + "::" + function.Name,
 		Span:        function.Span,

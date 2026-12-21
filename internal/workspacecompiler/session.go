@@ -235,6 +235,14 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 		}
 		input = &prepared
 	}
+	// Legacy package artifacts cannot rebind execution profiles. Recheck
+	// the selected source until their stable descriptors carry the contract.
+	for _, file := range input.Files {
+		if file.ExecutionContracts {
+			compiled, err := checkContext(ctx, workspace, input, false)
+			return Result{Compiler: compiled, Cache: Report{Outcome: OutcomeNotEligible}}, err
+		}
+	}
 	metadata, err := workspace.SemanticPackages()
 	if err != nil {
 		return Result{}, err

@@ -145,5 +145,12 @@ func VerifyWithCapabilitiesContext(ctx context.Context, program Program, capabil
 			return canonicalVerificationErrors(failures), nil
 		}
 	}
+	if len(failures) == 0 {
+		for _, report := range ExecutionReports(program) {
+			if report.Forbidden != "" {
+				return []VerificationError{{Code: CodeEffectAuthority, Entity: report.Function, Detail: report.Message()}}, nil
+			}
+		}
+	}
 	return canonicalVerificationErrors(failures), nil
 }

@@ -27,8 +27,10 @@ const (
 
 // File is one syntax-clean AST with its source-root-relative identity.
 type File struct {
-	StrictOwnership bool `json:"-"`
-	BundledSDK      bool `json:"-"`
+	ExecutionContracts bool               `json:"-"`
+	Entries            *map[string]string `json:"-"`
+	StrictOwnership    bool               `json:"-"`
+	BundledSDK         bool               `json:"-"`
 	// Test is loader/harness-owned admission, never inferred from a source path.
 	Test    bool `json:"-"`
 	Package hir.PackageID
@@ -94,9 +96,10 @@ type ConstantFact struct {
 
 // Diagnostic is one semantic rejection with role-labelled related source spans.
 type Diagnostic struct {
-	Code    string
-	Primary hir.Span
-	Related []RelatedSpan
+	ExecutionViolation string `json:"-"`
+	Code               string
+	Primary            hir.Span
+	Related            []RelatedSpan
 	// Names enrich E1101 and E1110 without changing the structured fields.
 	DependentName  string       `json:"-"`
 	MissingEffects []hir.Effect `json:"-"`

@@ -190,3 +190,18 @@ relative-path `fairyc.package-report/v1` when --json is selected. It requires
 Windows amd64 with MSVC/SDK. Resource preparation and packaging use the
 built-in tools with or without the desktop tooling marker.
 The command performs no signing or remote publication.
+
+## Language 24 execution preview
+
+The Go CLI adds [execution contracts](../language/0031-execution-contracts.md),
+`new <name> --uid <uid> --template v4` and
+`migrate --from 3 --to 4 --check [--json]` or `--write`.
+The [migration plan](../../spec/cli/migration-plan-v1.schema.json) accepts
+the additional adjacent version pair.
+
+`fairyc effects --json` checks a language 24 workspace without building
+an executable. For an accepted program or execution-bound violation it
+writes one [execution report](../../spec/cli/execution-v1.schema.json)
+to stdout. A violation returns the source diagnostic status. Other
+load or compilation failures use normal CLI errors without a report.
+Use `check --json` for standard diagnostic locations including E7103.

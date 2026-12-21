@@ -46,6 +46,11 @@ type envelope struct {
 }
 
 func programMIRVersion(program mir.Program) string {
+	for _, fn := range program.Functions {
+		if fn.Execution != "" {
+			return "fairyc-mir-execution/1"
+		}
+	}
 	for _, f := range program.ForeignFunctions {
 		if strings.HasPrefix(f.Ownership, "v7:") {
 			return BoundaryMIRVersion

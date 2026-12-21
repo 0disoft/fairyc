@@ -966,7 +966,7 @@ func (a *analyzer) checkResourceValueEffectsOnce(value *symbol, at hir.Span, see
 	}
 	for _, requirement := range a.requiredDropEffects(value.typ) {
 		owner := requirement.owner
-		if owner == nil || !owner.effectsValid || len(hir.MissingEffects(caller.effects, requirement.effects)) == 0 {
+		if owner == nil || !owner.effectsValid || len(missingSourceEffects(caller.effects, requirement.effects, a.executionSources[caller.source])) == 0 {
 			continue
 		}
 		if _, duplicate := seen[owner]; duplicate {

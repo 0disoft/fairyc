@@ -12,6 +12,12 @@ const effectsAttribute = "effects"
 
 func (a *analyzer) prepareCallableEffects() {
 	for _, module := range a.moduleOrder {
+		if module.file.ExecutionContracts {
+			if a.executionSources == nil {
+				a.executionSources = map[string]bool{}
+			}
+			a.executionSources[module.file.Path] = true
+		}
 		for index := range module.file.Module.ForeignFunctions {
 			function := &module.file.Module.ForeignFunctions[index]
 			value := a.foreignFunctions[function]
@@ -55,14 +61,14 @@ func (a *analyzer) prepareCallableEffects() {
 }
 
 func (a *analyzer) recordDeclaredEffects(value *symbol, source string, name, declaration diagnostic.Span, attributes []ast.Attribute) {
-	value.effects, value.effectSpan, value.effectsValid = a.parseEffects(source, declaration, attributes)
+	value.effects, value.effectSpan, value.effectsValid = a.parseEffects(source, declaration, attributes, a.executionSources[source])
 	a.effectFacts = append(a.effectFacts, EffectFact{
 		Declaration: span(source, name),
 		Effects:     slices.Clone(value.effects),
 	})
 }
 
-func (a *analyzer) parseEffects(source string, declaration diagnostic.Span, attributes []ast.Attribute) ([]hir.Effect, diagnostic.Span, bool) {
+func (a *analyzer) parseEffects(source string, declaration diagnostic.Span, attributes []ast.Attribute, execution bool) ([]hir.Effect, diagnostic.Span, bool) {
 	var effects []hir.Effect
 	var effectSpan diagnostic.Span
 	seenAttribute := false
@@ -90,7 +96,7 @@ func (a *analyzer) parseEffects(source string, declaration diagnostic.Span, attr
 		}
 		for _, argument := range attribute.Arguments {
 			effect, valid := hir.ParseEffect(argument.Raw)
-			if !valid {
+			if !valid || !execution && hir.ExecutionEffect(effect) {
 				validDeclaration = false
 				a.addDiagnostic("E7101", span(source, argument.Span), RelatedSpan{
 					Role: "declaration", Span: span(source, declaration),
@@ -119,7 +125,7 @@ func (c *typeChecker) checkCallEffects(expression *ast.Expression, result *hir.E
 		!callee.effectsValid {
 		return
 	}
-	missing := hir.MissingEffects(caller.effects, callee.effects)
+	missing := missingSourceEffects(caller.effects, callee.effects, c.module.file.ExecutionContracts)
 	if len(missing) == 0 {
 		return
 	}
@@ -130,4 +136,13 @@ func (c *typeChecker) checkCallEffects(expression *ast.Expression, result *hir.E
 	c.analyzer.addDiagnosticRecord(Diagnostic{Code: "E7102", Primary: span(c.module.file.Path, expression.Span), MissingEffects: missing, Related: []RelatedSpan{{
 		Role: "effect-declaration", Span: span(callee.source, relatedSpan),
 	}}})
+}
+
+// Execution costs are checked on the full call graph after cleanup lowering.
+func missingSourceEffects(caller, required []hir.Effect, execution bool) []hir.Effect {
+	missing := hir.MissingEffects(caller, required)
+	if execution {
+		missing = slices.DeleteFunc(missing, hir.ExecutionEffect)
+	}
+	return missing
 }

@@ -85,7 +85,7 @@ func Validate(spec Spec) error {
 	if !projectmanifest.ValidPackageUID(spec.UID) {
 		return &Error{Reason: ReasonInvalidUID}
 	}
-	if spec.Template != "" && spec.Template != "v3" && spec.Template != "v2" && spec.Template != "console" && spec.Template != "win32" {
+	if spec.Template != "" && spec.Template != "v4" && spec.Template != "v3" && spec.Template != "v2" && spec.Template != "console" && spec.Template != "win32" {
 		return &Error{Reason: ReasonInvalidTemplate}
 	}
 	if spec.Template == "win32" && (len(spec.Name) > 127 || len(spec.UID) > 255) {
@@ -104,13 +104,13 @@ var scaffoldFiles = []scaffoldFile{
 	{path: "README.md", content: readmeBytes},
 	{path: projectmanifest.FileName, content: manifestBytes},
 	{path: "src/main.fy", content: func(s Spec) []byte {
-		if s.Template == "v2" || s.Template == "v3" {
+		if s.Template == "v2" || s.Template == "v3" || s.Template == "v4" {
 			return []byte(mainV2)
 		}
 		return []byte(mainSource)
 	}},
 	{path: "tests/main.fy", content: func(s Spec) []byte {
-		if s.Template == "v2" || s.Template == "v3" {
+		if s.Template == "v2" || s.Template == "v3" || s.Template == "v4" {
 			return []byte(testV2)
 		}
 		return []byte(testSource)
@@ -155,6 +155,10 @@ answer_is_77() {
 `
 
 func readmeBytes(spec Spec) []byte {
+	if spec.Template == "v4" {
+		spec.Template = "v2"
+		return []byte(strings.Replace(string(readmeBytes(spec)), "language 22", "language 24", 1))
+	}
 	if spec.Template == "v3" {
 		spec.Template = "v2"
 		return []byte(strings.Replace(string(readmeBytes(spec)), "language 22", "language 23", 1))
@@ -263,6 +267,8 @@ func manifestBytes(spec Spec) []byte {
 		language = source.LanguageV2
 	} else if spec.Template == "v3" {
 		language = source.LanguageV3
+	} else if spec.Template == "v4" {
+		language = source.LanguageV4
 	}
 	return []byte(fmt.Sprintf(`schema = %q
 

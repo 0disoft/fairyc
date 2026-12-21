@@ -25,7 +25,7 @@ import (
 
 // Rebuild local source packages in isolation. No build scripts or user
 // programs run during conversion. Preserve the original files before writing.
-func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stderr io.Writer, report *migrationPlan) int {
+func migrateLanguage(ctx context.Context, path string, write bool, generation int, out, stderr io.Writer, report *migrationPlan) int {
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -44,7 +44,7 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	if code != ExitSuccess {
 		return code
 	}
-	edits, tests, err := stageLanguage(root, temp, original, before, v3)
+	edits, tests, err := stageLanguage(root, temp, original, before, generation)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
@@ -67,7 +67,9 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	}
 	after, code := migrationProgram(staged, stderr)
 	if code != ExitSuccess {
-		if v3 {
+		if generation == 3 {
+			fmt.Fprintln(stderr, "fairyc: review language 24 execution effects in a separate copy. No files changed.")
+		} else if generation == 2 {
 			fmt.Fprintln(stderr, "fairyc: review the reported language 23 boundaries in a separate copy, correct ownership and cleanup contracts, then rerun fairyc check. No files changed.")
 		}
 		return code
@@ -89,8 +91,11 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 		}
 	}
 	backup, version := ".fairyc-v1-backup", "22"
-	if v3 {
+	if generation >= 2 {
 		backup, version = ".fairyc-v2-backup", "23"
+		if generation == 3 {
+			backup, version = ".fairyc-v3-backup", "24"
+		}
 		if _, err := root.Lstat(backup); err == nil {
 			return packageFailure(stderr, fmt.Errorf("%s already exists: review the previous migration and move its backup outside the workspace before retrying", backup))
 		} else if !errors.Is(err, fs.ErrNotExist) {
@@ -110,7 +115,7 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	}
 	edits = append(edits, lock)
 	for _, edit := range edits {
-		if v3 && bytes.Equal(edit.Before, edit.After) {
+		if generation >= 2 && bytes.Equal(edit.Before, edit.After) {
 			continue
 		}
 		if _, err := fmt.Fprintln(out, "update", edit.Path); err != nil {
@@ -129,7 +134,7 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	return ExitSuccess
 }
 
-func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, program mir.Program, v3 bool) ([]migrationEdit, bool, error) {
+func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, program mir.Program, generation int) ([]migrationEdit, bool, error) {
 	moves := map[string]map[int]int{}
 	for _, fn := range program.Functions {
 		for _, block := range fn.Blocks {
@@ -168,8 +173,11 @@ func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, prog
 			return nil, false, err
 		}
 		from, to := sdkstdlib.LanguageRevision, source.LanguageV2
-		if v3 {
+		if generation >= 2 {
 			from, to = source.LanguageV2, source.LanguageV3
+			if generation == 3 {
+				from, to = source.LanguageV3, source.LanguageV4
+			}
 		}
 		if old.Package.Language != from || old.Package.Source != "src" || bytes.Count(manifest, []byte(from)) != 1 {
 			return nil, false, fmt.Errorf("expected %s packages with src/", from)
@@ -205,7 +213,7 @@ func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, prog
 				}
 				relative = strings.TrimPrefix(filepath.ToSlash(relative), "src/")
 				converted := data
-				if !v3 {
+				if generation == 1 {
 					converted, err = frontend.MigrateV2WithMoves(source.NewFile(relative, data), moves[filepath.Join(w.Root, name)])
 					if err != nil {
 						return fmt.Errorf("%s: %w", name, err)

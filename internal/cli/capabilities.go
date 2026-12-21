@@ -115,7 +115,7 @@ func capabilities(args []string, out, stderr io.Writer) int {
 	if len(targets) == 0 {
 		return invocationError(stderr, "unknown target")
 	}
-	report := map[string]any{"schemaVersion": version, "languages": []string{sdkstdlib.LanguageRevision, source.LanguageV2, source.LanguageV3}, "defaultLanguage": source.LanguageV3, "targets": targets, "sdkByLanguage": map[string]string{sdkstdlib.LanguageRevision: sdkstdlib.Version, source.LanguageV2: sdkstdlib.NameFirstVersion, source.LanguageV3: sdkstdlib.NameFirstVersion}, "maxParallelJobs": parallel.MaxJobs}
+	report := map[string]any{"schemaVersion": version, "languages": []string{sdkstdlib.LanguageRevision, source.LanguageV2, source.LanguageV3, source.LanguageV4}, "defaultLanguage": source.LanguageV3, "targets": targets, "sdkByLanguage": map[string]string{sdkstdlib.LanguageRevision: sdkstdlib.Version, source.LanguageV2: sdkstdlib.NameFirstVersion, source.LanguageV3: sdkstdlib.NameFirstVersion, source.LanguageV4: sdkstdlib.NameFirstVersion}, "maxParallelJobs": parallel.MaxJobs}
 	if json.NewEncoder(out).Encode(report) != nil {
 		return outputError(stderr)
 	}

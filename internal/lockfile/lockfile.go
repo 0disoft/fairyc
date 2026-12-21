@@ -289,7 +289,7 @@ func validate(document Document, historical bool) error {
 			switch document.Language {
 			case source.LanguageV2:
 				sdkAllowed = sdkAllowed || record.Version == sdkstdlib.NameFirstVersion || record.Version == sdkstdlib.PreviousNameFirstVersion
-			case source.LanguageV3:
+			case source.LanguageV3, source.LanguageV4:
 				sdkAllowed = record.Version == sdkstdlib.NameFirstVersion
 			}
 			if record.Role != packagegraph.RoleStandardLibrary || record.LocalPath != "" ||

@@ -40,14 +40,11 @@ type migrationDifference struct {
 	Reason   string `json:"reason"`
 }
 
-func migrationJSON(ctx context.Context, path string, v3 bool, out, stderr io.Writer) int {
-	from := 1
-	if v3 {
-		from = 2
-	}
+func migrationJSON(ctx context.Context, path string, from int, out, stderr io.Writer) int {
+
 	p := migrationPlan{Schema: "fairyc.migration-plan/v1", From: from, To: from + 1, Status: "unavailable", Files: []migrationChange{}, Differences: []migrationDifference{}}
 	var diag bytes.Buffer
-	code := migrateLanguage(ctx, path, false, v3, io.Discard, &diag, &p)
+	code := migrateLanguage(ctx, path, false, from, io.Discard, &diag, &p)
 	p.Reason = strings.TrimSpace(diag.String())
 	if err := json.NewEncoder(out).Encode(p); err != nil {
 		return migrationReportFailure(stderr, "no files changed", err)

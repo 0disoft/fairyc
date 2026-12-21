@@ -117,7 +117,7 @@ func lowerForeignFunctions(input hir.Package) ([]ForeignFunction, error) {
 				return nil, fmt.Errorf("duplicate foreign function symbol %d", function.Symbol)
 			}
 			seen[function.Symbol] = struct{}{}
-			lowered := ForeignFunction{Ownership: function.Ownership,
+			lowered := ForeignFunction{ExecutionEffects: hir.ExecutionEffects(function.Effects), Ownership: function.Ownership,
 				Symbol: function.Symbol, Name: moduleIdentity + "::" + function.Name,
 				LinkName: function.LinkName, ABI: function.ABI, Span: function.Span,
 				ResultType: function.ResultType,

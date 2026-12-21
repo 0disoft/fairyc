@@ -12,7 +12,11 @@ const LanguageV2 = "fairyc-language/22"
 
 const LanguageV3 = "fairyc-language/23"
 
-func NameFirst(language string) bool { return language == LanguageV2 || language == LanguageV3 }
+const LanguageV4 = "fairyc-language/24"
+
+func StrictOwnership(language string) bool { return language == LanguageV3 || language == LanguageV4 }
+
+func NameFirst(language string) bool { return language == LanguageV2 || StrictOwnership(language) }
 
 // File is one source-root-relative Fairy C input. Bytes are never normalized.
 type File struct {
