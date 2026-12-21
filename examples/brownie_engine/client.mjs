@@ -65,13 +65,15 @@ export class EngineWorker {
         p.resolve(result);
     }
 
-    async #request(op, args, {timeoutMs = (op === "tick" || op === "batch") ? 1000 : 5000, signal} = {}, output) {
+    async #request(op, args, {timeoutMs = (op === "tick" || op === "batch") ? 1000 : 5000, signal, tickDeadline = Infinity} = {}, output) {
         if (this.#closed || this.#pending) throw Error(this.#closed ? "closed" : "busy");
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000)
             throw RangeError("timeoutMs must be 1..60000");
         if (signal !== undefined && !(signal instanceof AbortSignal)) throw TypeError("invalid signal");
         signal?.throwIfAborted();
-        const deadline = performance.now() + timeoutMs;
+        const now = performance.now();
+        const deadline = Math.min(now + timeoutMs, tickDeadline);
+        if (!(deadline > now)) throw new DOMException("engine deadline exceeded", "TimeoutError");
         if (op === "start" || op === "recover") {
             if (this.#worker) throw Error("already started");
             if (op === "start") this.#trusted = undefined;
@@ -90,7 +92,7 @@ export class EngineWorker {
                     this.#stop(new DOMException("engine deadline exceeded", "TimeoutError"));
             };
             const abort = () => this.cancel();
-            const timer = setTimeout(expire, Math.max(0, deadline - performance.now()));
+            const timer = setTimeout(expire, Math.max(0, Math.ceil(deadline - performance.now())));
             const cleanup = () => {
                 clearTimeout(timer);
                 signal?.removeEventListener("abort", abort);
@@ -98,6 +100,7 @@ export class EngineWorker {
             const count = op === "batch" ? args[1].length / 2 : 0;
             this.#pending = {id, op, args, output, count, deadline, expire, cleanup, resolve, reject};
             signal?.addEventListener("abort", abort, {once:true});
+            if (performance.now() >= deadline) return expire();
             try { this.#worker.postMessage({id, op, args}, op === "batch" ? [args[1].buffer] : []); }
             catch (error) { this.#stop(error); }
         });

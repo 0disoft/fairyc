@@ -40,8 +40,17 @@ export async function createMovement({worker=false, url}={}) {
         return (value|0) === value;
     }
 
-    async function advance(positions, changes, operations, budget, {grouped=false, signal, timeoutMs}={}) {
+    async function advance(positions, changes, operations, budget, {grouped=false, signal, timeoutMs, tickTimeoutMs}={}) {
         if (closed || busy) throw Error(closed ? "closed" : "busy");
+        if (tickTimeoutMs !== undefined && (!Number.isInteger(tickTimeoutMs) || tickTimeoutMs < 1 || tickTimeoutMs > 60000))
+            throw RangeError("tickTimeoutMs must be 1..60000");
+        const tickDeadline = tickTimeoutMs === undefined ? undefined : performance.now() + tickTimeoutMs;
+        function checkTick() {
+            signal?.throwIfAborted();
+            if (closed) throw Error("closed");
+            if (tickDeadline !== undefined && performance.now() >= tickDeadline)
+                throw new DOMException("movement deadline exceeded", "TimeoutError");
+        }
         if (!fixed(positions,Int32Array) || !fixed(changes,Int32Array) || !fixed(operations,Uint8Array) ||
             positions.buffer === changes.buffer || positions.buffer === operations.buffer)
             throw TypeError("expected fixed i32 positions separate from i32 changes and u8 operations");
@@ -53,7 +62,7 @@ export async function createMovement({worker=false, url}={}) {
         staged.set(positions);
         delta.set(changes);
         modes.set(operations);
-        const options = {signal, timeoutMs};
+        const options = {signal, timeoutMs, tickDeadline};
         let completed = 0, spent = 0, calls = 0;
         busy = true;
         try {
@@ -75,8 +84,10 @@ export async function createMovement({worker=false, url}={}) {
                         lanes[k+2] = dx;
                         lanes[k+3] = dx >> 31;
                     }
+                    checkTick();
                     const call = engine.batchInto(plan,cells.subarray(0,(end-i)*2),events,budget-spent,options);
                     const result = worker ? await call : call;
+                    checkTick();
                     calls++;
                     spent += result.spent;
                     for (let j=0; j<result.completed; j++) staged[i+j] = events[j*6];
@@ -91,8 +102,10 @@ export async function createMovement({worker=false, url}={}) {
                     while (completed < end) {
                         if (budget-spent < bound) return {completed, spent, calls, stop:"fuel"};
                         const j = completed, x = mode < 2 ? staged[j] : staged[j-1];
+                        checkTick();
                         const call = engine.tick(plan,x,delta[j],options);
                         const result = worker ? await call : call;
+                        checkTick();
                         calls++;
                         spent += result.fuel_used;
                         completed++;
@@ -102,8 +115,7 @@ export async function createMovement({worker=false, url}={}) {
                     }
                 }
             }
-            signal?.throwIfAborted();
-            if (closed) throw Error("closed");
+            checkTick();
             positions.set(staged.subarray(0,n));
             return {completed, spent, calls, stop:"complete"};
         } finally {

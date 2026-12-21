@@ -36,3 +36,25 @@ if (process.argv[4]) {
     deepStrictEqual(cellCases.map(n=>session.roundtrip(n)),native);
 }
 console.log(rows);
+
+// Advance a monotonic test clock between real synchronous Wasm calls.
+const {createMovement} = await import("./movement.mjs");
+const {rejects} = await import("node:assert/strict");
+const {mock} = await import("node:test");
+const game = await createMovement({url});
+try {
+    const x = new Int32Array([10,20]), dx = new Int32Array([1,2]);
+    for (const grouped of [false,true]) {
+        let now = 0;
+        const clock = mock.method(performance,"now",()=>now++);
+        try {
+            // For a batch the last check expires at publication. For two
+            // scalar calls the shared budget expires after the second call.
+            await rejects(game.advance(x,dx,new Uint8Array(2),10,
+                {grouped,tickTimeoutMs:grouped ? 3 : 4}),{name:"TimeoutError"});
+            deepStrictEqual([...x],[10,20]);
+        } finally { clock.mock.restore(); }
+    }
+    await game.advance(x,dx,new Uint8Array(2),10);
+    deepStrictEqual([...x],[11,22]);
+} finally { game.close(); }

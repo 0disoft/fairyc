@@ -342,3 +342,71 @@ By default it compiles the generated cell runtime with the native C
 compiler. Set `BC5_CELL_CODEC` to the absolute path of the trusted
 matching Brownie `tools/abi5/cell_codec.h` to compare against Brownie's
 own native codec. This input is used only by the Linux comparison.
+
+## Whole-tick deadlines in 3.28
+
+```js
+const {createMovement} = await import("./movement.mjs");
+const game = await createMovement({worker:true});
+const positions = new Int32Array([10,20,0]);
+try {
+    const result = await game.advance(positions, new Int32Array([-3,1,2]),
+        new Uint8Array([0,0,3]), 15,
+        {grouped:true, timeoutMs:20, tickTimeoutMs:30});
+    if (result.stop === "complete") console.log(positions);
+} finally {
+    game.close();
+}
+```
+
+- Optional `tickTimeoutMs` accepts an integer from 1 through 60,000.
+  The clock starts inside `advance` before input validation and snapshots.
+  Preparation and Worker startup are outside the tick. Omit the option
+  to keep the original per-request behavior.
+- Each Worker dispatch uses the earlier of the absolute tick deadline and
+  its own `timeoutMs` deadline. For example, after 18 ms in the example
+  above, the second request has at most 12 ms left. The host rejects
+  late replies even if a timer was delayed by a busy event loop.
+- A deadline rejects with `TimeoutError`. Cancellation also discards
+  staged changes. An in-flight Worker is terminated on timeout or abort.
+  Close and recreate the game for future ticks after a Worker exception.
+  No failed tick is retried. Direct execution checks before and after
+  synchronous Wasm calls and immediately before publication. It cannot
+  interrupt a running call or guarantee a hard real-time return.
+- Grouping still requires `grouped:true`. Single rows and alternating
+  plans use scalar calls. The raw batch API retains its prefix semantics.
+  Deploy the matching client and movement modules together with the site.
+
+### Deadline-enabled measurements
+
+Run `benchmarkMovement(false)` and `benchmarkMovement(true)` from the
+generated site as in the 3.19 example. Both paths use a 60,000 ms tick
+limit. Each case alternates four warm-up pairs and 36 measured pairs.
+The table shows the median of three run-level p95 block averages in
+microseconds per tick on Ubuntu AMD64, Chrome 159.0.8154.112 headless,
+Brownie 3.30.0 source build with 16 MiB memory and 4 MiB stack per instance.
+
+| Scenario | Rows | Direct sequential | Direct grouped | Worker sequential | Worker grouped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| same | 1 | 4.290 | 4.525 | 104.200 | 119.100 |
+| failure | 1 | 2.985 | 2.840 | 115.000 | 98.300 |
+| same | 100 | 128.000 | 31.500 | 6590.000 | 170.000 |
+| alternating | 100 | 120.500 | 114.500 | 11980.000 | 11130.000 |
+| dependent | 100 | 107.500 | 106.000 | 7490.000 | 6700.000 |
+| failure | 100 | 54.000 | 13.000 | 2940.000 | 200.000 |
+| same | 1000 | 820.000 | 145.000 | 53800.000 | 500.000 |
+| alternating | 1000 | 1090.000 | 1125.000 | 77300.000 | 91600.000 |
+| dependent | 1000 | 990.000 | 960.000 | 47400.000 | 46400.000 |
+| failure | 1000 | 630.000 | 130.000 | 25500.000 | 700.000 |
+
+The dependent case uses the preceding result after row zero. Alternating
+and dependent cases require at least two rows. Failure injects overflow at
+zero-based index `floor(count/2)` and checks unchanged positions, error 6,
+offset 49 and consumed Fuel. Worker timing includes message round trips.
+
+For 1,000 identical operations, grouped dispatch reduced p95 by
+81.9%, 82.3% and 80.9% directly and 99.1%, 99.2% and 98.8% with Workers.
+Single-row p95 changed by +5.5%, −5.4% and +14.2% directly and −22.2%,
+−20.1% and +24.0% with Workers. Both modes exceeded the 5% single-row
+regression limit in at least one run despite identical scalar dispatch.
+Keep grouping opt-in. Alternating plans remain sequential.

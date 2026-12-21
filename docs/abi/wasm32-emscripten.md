@@ -608,3 +608,12 @@ These development measurements included concurrent repository checks.
 All 60 hits matched the reference ZIP for their workspace, with one
 version probe, no compile/link invocation and one Node verification each.
 First fills are single observations. Timing varies with host load and SDK layout.
+
+## Brownie tick deadline in 3.28
+
+The [movement adapter](../../examples/brownie_engine/README.md#whole-tick-deadlines-in-328)
+accepts an optional `tickTimeoutMs` in `advance` independently of the
+Worker's per-request `timeoutMs`. A single monotonic deadline covers
+the full sequence including grouped runs. Timeout rejects the promise
+without publishing positions. Direct execution observes the deadline
+between calls and before commit. The Wasm ABI and raw batch API are unchanged.
