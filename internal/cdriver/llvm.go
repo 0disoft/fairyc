@@ -26,6 +26,7 @@ import (
 // LLVMOptions selects the direct IR driver. CacheDir is an optional
 // user-private object store, separate from the workspace's C build cache.
 type LLVMOptions struct {
+	rv64Kernel       bool
 	SDKSource        func([]string) (string, error)
 	PrivateHeader    string
 	LTO, ProfileUse  string
@@ -95,7 +96,11 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		flags = append(flags, "-O0")
 	}
 	if rv {
-		flags = append(flags, "-march=rv64gc", "-mabi=lp64d")
+		if opt.rv64Kernel {
+			flags = append(flags, rv64KernelFlags...)
+		} else {
+			flags = append(flags, "-march=rv64gc", "-mabi=lp64d")
+		}
 	} else if arm {
 		flags = append(flags, "-march=armv8-a")
 	} else if opt.HostCPU {

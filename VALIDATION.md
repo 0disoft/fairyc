@@ -903,3 +903,16 @@ separate. The [two-module check](docs/ops/v3.40.0-brownie-handoff.md#reproduce-w
 also needs the reviewed Brownie engine and SDK. Record missing external
 prerequisites explicitly. The [candidate measurements](docs/benchmarks/frames-v2-340/README.md)
 are observations on one machine, not a portable timing threshold.
+
+### Experimental RV64 system boot
+
+With the [virt prerequisites](examples/rv64_kernel/README.md) on PATH,
+run from the repository root with absolute compiler and firmware paths.
+
+```sh
+FAIRYC=/path/to/fairyc OPENSBI=/path/to/fw_dynamic.bin go run ./tools/dev/fairyc-rv64-boot >boot.json
+```
+
+Require 100/100 fresh boots per profile, a 10 MHz OpenSBI S-mode
+handoff, one valid success marker and clean exit within ten seconds per
+boot. See [ADR 0609](docs/adr/0609-rv64-virt-boot.md) for timing scope.

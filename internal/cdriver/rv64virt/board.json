@@ -1,0 +1,12 @@
+{
+  "schema": "fairyc.rv64-virt/v1",
+  "isa": "rv64imac_zicsr_zifencei_zicntr",
+  "abi": "lp64",
+  "entry": "_start",
+  "imageStart": 2149580800,
+  "imageLimit": 2214592512,
+  "stackBytes": 65536,
+  "sections": [".text", ".rodata", ".data", ".bss", ".stack"],
+  "startupSHA256": "dae9e8ab541abeb9181022c8f1d8146bfa5418d0b4b25612d034ac798d2a1aaa",
+  "linkerSHA256": "389f2397372c75d5ad96c064b59a95b9958b931887a2fa7f7439cefa7d0b139e"
+}

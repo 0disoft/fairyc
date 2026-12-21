@@ -466,3 +466,4 @@ Product scope remains owned by `docs/product/02-spec.md`. Validation names are o
 
 - [0607: Freestanding RV64 board calls and bulk memory](0607-rv64-board-abi.md)
 - [0608: Freestanding x86-64 objects and board-owned startup](0608-x86-64-freestanding.md)
+- [0609: RV64 virt supervisor boot](0609-rv64-virt-boot.md)

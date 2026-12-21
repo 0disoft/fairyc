@@ -205,3 +205,9 @@ writes one [execution report](../../spec/cli/execution-v1.schema.json)
 to stdout. A violation returns the source diagnostic status. Other
 load or compilation failures use normal CLI errors without a report.
 Use `check --json` for standard diagnostic locations including E7103.
+
+### Experimental supervisor image
+
+`fairyc experimental build-kernel --board rv64-virt [--locked] [--release]`
+is outside the stable CLI. It publishes `build/rv64-virt/<package>.elf`
+only after [board validation](../adr/0609-rv64-virt-boot.md).
