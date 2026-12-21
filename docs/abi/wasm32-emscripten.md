@@ -759,3 +759,25 @@ If replacement fails, the session closes and throws an AggregateError
 containing the original trap and the recovery error in that order.
 The host must explicitly create a new session from a trusted checkpoint.
 See the [recovery example](../../examples/sprite_batch_v2/README.md#recovering-a-frame).
+
+## Frames v2 memory and lifetime in 3.35
+
+After initialization, `session.stats()` returns an immutable snapshot
+with `epoch`, `generation`, `pages`, `maxPages`, `reservedBytes` and
+`activeBytes`. Pages cover the whole non-shared Wasm memory. The byte
+counts cover only the two record buffers and the shared input area for
+delta or absolute updates. These reserve 2,621,440 bytes, with 40 × N
+bytes in use. No raw memory view escapes the session.
+
+`session.grow(count)` takes a positive safe integer in 64 KiB pages and
+returns the previous page count. Memory starts at 256 pages and may grow
+to 512. The loader rejects requests beyond the limit before calling Wasm.
+Growth refreshes the input view and preserves the frame, epoch, generation
+and 65,536-record limit. The next update reuses that input view. Trap
+recovery creates a fresh 256-page instance and restores only the records.
+
+Expected handles are compared by identity within a session. A foreign
+handle is rejected even when its epoch and generation match. After
+`shutdown()`, handles are stale, data and memory operations throw and a
+repeated shutdown returns false. Closing drops references to the module,
+instance and input view. Reclamation timing is up to the JS engine.

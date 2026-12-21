@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.34 development preview, language 23. Compare independent
+Fairy C 3.35 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -20,6 +20,7 @@ fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
   --frame-buffer-v2 --export main::move_axis=fairy_step --release --output build/batch.zip
 unzip build/batch.zip -d build/batch
 node verify.mjs build/batch
+node verify-memory.mjs build/batch
 ```
 
 In the browser, serve the extracted files together. Initialize once:
@@ -74,3 +75,21 @@ Render the returned frame, report any trap and wait for new input.
 A failed recovery closes the session and propagates both errors.
 The Node probe requires 3.34 and checks repeated recovery after an
 absolute update as well as invalidation of old handles.
+
+## Memory and session lifetime
+
+The 3.35 [memory probe](verify-memory.mjs) exercises both update modes
+through growth to the 32 MiB ceiling, trap recovery and shutdown.
+Grow only when the host needs additional pages. Record capacity stays fixed.
+
+```js
+const handle = session.frame();
+const before = session.stats();
+if (before.pages < before.maxPages) session.grow(1);
+const copy = handle.copyTo(new Int32Array(handle.bytes / 4));
+```
+
+Growth preserves the current handle. A successful update replaces it.
+Recovery also replaces the instance and resets the page count. Keep the
+copy if it must survive an update or shutdown. See the
+[Frames v2 memory contract](../../docs/abi/wasm32-emscripten.md#frames-v2-memory-and-lifetime-in-335).
