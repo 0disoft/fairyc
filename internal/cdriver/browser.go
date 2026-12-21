@@ -49,6 +49,9 @@ func (p BrowserPlan) BuildBrowserLibraryCached(ctx context.Context) (BrowserLibr
 
 func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
 	library := p.library
+	if p.PlanOnly || library.Browser.Options.BrowserFramesV2 {
+		return BrowserLibrary{}, fmt.Errorf("--frame-buffer-v2 supports planning only")
+	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "fairyc-wasm-")

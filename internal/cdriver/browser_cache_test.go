@@ -36,3 +36,18 @@ func TestBrowserCacheInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestFrameV2PlanCannotLink(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	profile, ok := (cbackend.CABILibraryOptions{BrowserFramesV2: true}).BrowserProfile()
+	if !ok {
+		t.Fatal("missing frames-v2 profile")
+	}
+	plan := PlanBrowserLibrary(cbackend.CABILibrary{Browser: profile, ExportedSymbols: []string{"fairy_step"}}, true)
+	if _, err := plan.BuildBrowserLibrary(t.Context()); err == nil || err.Error() != "--frame-buffer-v2 supports planning only" {
+		t.Fatal(err)
+	}
+	if _, _, err := plan.BuildBrowserLibraryCached(t.Context()); err == nil || err.Error() != "--frame-buffer-v2 supports planning only" {
+		t.Fatal(err)
+	}
+}

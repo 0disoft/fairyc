@@ -11,20 +11,22 @@ import (
 // BrowserPlan describes a verified emission before any external tools run.
 // Only the serialized projection is public. Execution uses the same inputs.
 type BrowserPlan struct {
-	Schema             string    `json:"schema"`
-	Target             target.ID `json:"target"`
-	Profile            string    `json:"profile"`
-	RecordSchema       string    `json:"recordSchema"`
-	Compiler           string    `json:"compiler"`
-	Emcc               string    `json:"emcc"`
-	Verifier           string    `json:"verifier"`
-	Loader             string    `json:"loader"`
-	MemoryBytes        int       `json:"memoryBytes"`
-	MaximumMemoryBytes int       `json:"maximumMemoryBytes"`
-	StackBytes         int       `json:"stackBytes"`
-	Exports            []string  `json:"exports"`
-	Arguments          []string  `json:"arguments"`
-	Files              []string  `json:"files"`
+	Schema             string       `json:"schema"`
+	Target             target.ID    `json:"target"`
+	Profile            string       `json:"profile"`
+	RecordSchema       string       `json:"recordSchema"`
+	Compiler           string       `json:"compiler"`
+	Emcc               string       `json:"emcc"`
+	Verifier           string       `json:"verifier"`
+	Loader             string       `json:"loader"`
+	MemoryBytes        int          `json:"memoryBytes"`
+	MaximumMemoryBytes int          `json:"maximumMemoryBytes"`
+	StackBytes         int          `json:"stackBytes"`
+	Exports            []string     `json:"exports"`
+	Arguments          []string     `json:"arguments"`
+	Files              []string     `json:"files"`
+	PlanOnly           bool         `json:"planOnly,omitempty"`
+	FrameLayout        *FrameLayout `json:"frameLayout,omitempty"`
 
 	library       cbackend.CABILibrary
 	bindings      bool
@@ -55,6 +57,13 @@ func PlanBrowserLibrary(library cbackend.CABILibrary, release bool) BrowserPlan 
 		p.Loader, p.loaderAPI = "frames", frameAPI
 		p.RecordSchema = "fairyc.browser-frames/v1"
 		p.MaximumMemoryBytes = 2 * p.MemoryBytes
+	}
+	if options.BrowserFramesV2 {
+		p.Schema, p.RecordSchema = "fairyc.browser-plan/v2", "fairyc.browser-frames/v2"
+		p.Loader, p.loaderAPI, p.PlanOnly = "frames-v2", "", true
+		p.MaximumMemoryBytes = 2 * p.MemoryBytes
+		p.FrameLayout = frameLayoutV2()
+		p.Exports = []string{"fairy_step", "fairy_frame_version", "fairy_frame_capacity", "fairy_frame_init", "fairy_frame_offset", "fairy_frame_bytes", "fairy_frame_generation", "fairy_frame_input_offset", "fairy_frame_tick_batch", "fairy_frame_apply_positions", "fairy_frame_shutdown"}
 	}
 	opt := "-O1"
 	if release {

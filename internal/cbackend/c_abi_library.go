@@ -71,17 +71,18 @@ func EmitCABILibrary(program mir.Program, exports []CABIExport, profile Profile)
 }
 
 type CABILibraryOptions struct {
-	BrowserF32Bits bool
-	BrowserCells   bool
-	BrowserRuntime bool
-	BrowserFrames  bool
-	Records        bool
-	NestedRecords  bool
-	ByteArrays     bool
-	IntegerArrays  bool
-	BundleName     string
-	Report         bool
-	CXX23          bool
+	BrowserF32Bits  bool
+	BrowserCells    bool
+	BrowserRuntime  bool
+	BrowserFrames   bool
+	BrowserFramesV2 bool `json:",omitempty"`
+	Records         bool
+	NestedRecords   bool
+	ByteArrays      bool
+	IntegerArrays   bool
+	BundleName      string
+	Report          bool
+	CXX23           bool
 }
 
 func (options CABILibraryOptions) Version() string {
@@ -149,8 +150,13 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	if options.BrowserCells && profile.Target != target.Wasm32Emscripten {
 		return CABILibrary{}, fmt.Errorf("--abi5-cells requires wasm32-unknown-emscripten")
 	}
-	if options.BrowserFrames && (profile.Target != target.Wasm32Emscripten || len(exports) != 1 || exports[0].Symbol != "fairy_step") {
-		return CABILibrary{}, fmt.Errorf("--frame-buffer requires one wasm32 export named fairy_step")
+	frames := options.BrowserFrames || options.BrowserFramesV2
+	if frames && (profile.Target != target.Wasm32Emscripten || len(exports) != 1 || exports[0].Symbol != "fairy_step") {
+		flag := "--frame-buffer"
+		if options.BrowserFramesV2 {
+			flag = "--frame-buffer-v2"
+		}
+		return CABILibrary{}, fmt.Errorf("%s requires one wasm32 export named fairy_step", flag)
 	}
 	if profile.Target == target.Wasm32Emscripten {
 		var ok bool
@@ -231,7 +237,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	for i, item := range exports {
 		index := indices[i]
 		fn := plan.functions[index]
-		if options.BrowserFrames && (fn.ResultType != hir.TypeI32 || !slices.Equal(fn.ParameterTypes, []hir.Type{hir.TypeI32, hir.TypeI32})) {
+		if frames && (fn.ResultType != hir.TypeI32 || !slices.Equal(fn.ParameterTypes, []hir.Type{hir.TypeI32, hir.TypeI32})) {
 			return CABILibrary{}, fmt.Errorf("fairy_step requires (i32, i32) -> i32")
 		}
 		result, ok := transport(fn.ResultType)
