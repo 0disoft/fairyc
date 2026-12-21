@@ -436,3 +436,29 @@ With `--plan`, an optional `--output` is checked for path syntax only.
 Invalid arguments and rejected programs retain the usual build-lib errors
 on stderr. To build, remove `--plan` and supply `--output build/browser.zip`.
 Existing build commands and archive layouts are unchanged.
+
+## Target-specific numeric SDK in 3.21
+
+A language 23 project can use `std.num` in a wasm32 source check. Try
+`fairyc check --target wasm32-unknown-emscripten` with this module:
+
+```fy
+use std.num as num
+
+main() -> i32 {
+    x := num.i64_from_usize(0xffffffff) catch err { return 2 }
+    if x == 4294967295 { return 0 }
+    return 1
+}
+```
+
+All 32-bit unsigned values fit in i64. The reverse conversion reports
+`Negative` below zero and `OutOfRange` above 4,294,967,295. The 64-bit
+SDK retains the upper bound of 9,223,372,036,854,775,807 for conversion
+to i64. A source check does not grant permission to export a Result
+through a scalar ABI. Other SDK imports remain outside this public
+browser profile. The reviewed Brownie adapter has a separate input list.
+
+The workspace lock identifies the distributed SDK. Compilation keys also
+bind the wasm32 SDK implementation to that base instance and SDK version.
+Switching back to a native target uses the original source and key.

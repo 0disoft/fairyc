@@ -7,14 +7,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/compiler"
-	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
-	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -54,10 +55,6 @@ func stage(root, tmp string) (string, error) {
 			return "", err
 		}
 		fmt.Fprintf(h, "%x  %s\n", sha256.Sum256(data), name)
-		// This unused native import only pins the Linux SDK module set.
-		if name == "src/main.fy" {
-			data = []byte(strings.Replace(string(data), "import std::vec as vec;\n", "", 1))
-		}
 		if err := os.WriteFile(filepath.Join(tmp, name), data, 0600); err != nil {
 			return "", err
 		}
@@ -90,37 +87,16 @@ func generate(root, out string) error {
 	if err != nil {
 		return err
 	}
-	for i := range input.Files {
-		f := &input.Files[i]
-		if f.BundledSDK && f.Path == "std/num.fy" {
-			// Every wasm32 usize fits i64. The SDK 2.0 LP64 guard itself is
-			// unrepresentable on ILP32. Specialize only the private SDK copy.
-			b, err := sdkstdlib.ReadSource(sdkstdlib.Version, f.Path)
-			if err != nil {
-				return err
-			}
-			const guard = "    if (value > 9223372036854775807) {\n        return .err(.OutOfRange);\n    }\n"
-			if strings.Count(string(b), guard) != 1 {
-				return fmt.Errorf("unexpected SDK usize conversion")
-			}
-			s := strings.Replace(string(b), guard, "", 1)
-			a, err := frontend.AnalyzeSyntax(source.NewFile(f.Path, []byte(s)), source.DefaultLimits())
-			if err != nil {
-				return err
-			}
-			if a.AST == nil {
-				return fmt.Errorf("invalid wasm32 SDK conversion")
-			}
-			f.Module = a.AST
-		}
-		f.Module.TargetID = string(target.Wasm32Emscripten)
+	input, err = engineInput(input)
+	if err != nil {
+		return err
 	}
 	r, err := compiler.CheckPackages(input)
 	if err != nil {
 		return err
 	}
 	if !r.Verified {
-		return fmt.Errorf("engine verification failed: %v %v", r.Semantic.Diagnostics, r.Semantic.Unsupported)
+		return fmt.Errorf("engine verification failed (std::vec is unavailable in this wasm32 profile): %v %v", r.Semantic.Diagnostics, r.Semantic.Unsupported)
 	}
 	id, err := w.RootPackageID()
 	if err != nil {
@@ -133,5 +109,49 @@ func generate(root, out string) error {
 	if err := os.WriteFile(filepath.Join(out, "engine.c"), []byte(src), 0600); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(out, "abi5_runtime.c"), []byte(cbackend.ABI5RuntimeSource()), 0600)
+	packages, err := w.SemanticPackages()
+	if err != nil {
+		return err
+	}
+	for _, pkg := range packages {
+		if pkg.Path != sdkstdlib.PackagePath {
+			continue
+		}
+		key, err := sdkstdlib.CompilationInstance(pkg.Instance, pkg.Version, target.Wasm32Emscripten)
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(out, "sdk.instance"), []byte(key.String()+"\n"), 0600); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(out, "abi5_runtime.c"), []byte(cbackend.ABI5RuntimeSource()), 0600)
+	}
+	return fmt.Errorf("missing engine SDK instance")
+}
+
+// Both reviewed snapshots pin std::vec in main only for the native SDK.
+// Remove that unused edge in the private graph, never from the staged bytes.
+func engineInput(input semantic.PackageInput) (semantic.PackageInput, error) {
+	input.Files = slices.Clone(input.Files)
+	var root hir.PackageID
+	for i, f := range input.Files {
+		m := *f.Module
+		m.TargetID = string(target.Wasm32Emscripten)
+		for _, imp := range m.Imports {
+			if imp.Path != "std::vec" {
+				continue
+			}
+			if f.BundledSDK || f.Path != "main.fy" || imp.Alias != "vec" || root != 0 {
+				return semantic.PackageInput{}, fmt.Errorf("%s requires unsupported wasm32 SDK import std::vec", f.Path)
+			}
+			root = f.Package
+			m.Imports = slices.DeleteFunc(slices.Clone(m.Imports), func(v ast.Import) bool { return v.Path == "std::vec" })
+		}
+		input.Files[i].Module = &m
+	}
+	if root == 0 {
+		return semantic.PackageInput{}, fmt.Errorf("missing reviewed main.fy std::vec pin")
+	}
+	input.Imports = slices.DeleteFunc(slices.Clone(input.Imports), func(v semantic.PackageImport) bool { return v.FromPackage == root && v.ImportPath == "std::vec" })
+	return workspaceloader.SelectBrowserSDK(input, sdkstdlib.Version)
 }

@@ -30,5 +30,5 @@ const sha256 = {};
 for (const file of ["engine.c","host.c","abi5_runtime.c","stage0_text_view.c","fairyc.wasm","fairyc.mjs","worker.mjs","client.mjs","movement.mjs"])
     sha256[file] = createHash("sha256").update(readFileSync(file)).digest("hex");
 writeFileSync("build.json", JSON.stringify({target:"wasm32-unknown-emscripten",emcc:"3.1.69",
-    engineSHA256:read("engine.sha256").trim(), language:21, sdk:"2.0.0", memoryBytes, stackBytes, args,
+    compiledSDK:read("sdk.instance").trim(), engineSHA256:read("engine.sha256").trim(), language:21, sdk:"2.0.0", memoryBytes, stackBytes, args,
     imports: WebAssembly.Module.imports(m), exports:WebAssembly.Module.exports(m), sha256}, null, 2)+"\n");

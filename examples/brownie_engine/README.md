@@ -32,10 +32,13 @@ Its digest must be
 `3a1b80856915f5641a492492c843483a49a17237b4184ccfae420fffcf056f33`.
 An upstream source change requires reviewing the adapter and pin together.
 
-The web build uses language 21 and SDK 2.0.0 only for this pinned source.
-It drops the unused Linux vec import and omits the unreachable LP64
-upper-bound test in a private copy of std::num.i64_from_usize. All wasm32
-usize values fit i64. Semantic checks and MIR verification still run.
+The two reviewed snapshots use language 21 and SDK 2.0.0. The adapter
+keeps the staged source bytes intact and excludes the unused Linux
+`std::vec` pin from the private import graph. Its browser SDK includes
+`std::bytes`, `std::text` and the embedded ILP32 `std::num`. The build
+records the target-specific SDK identity from `sdk.instance` in
+`build.json` as `compiledSDK`. The engine digest still covers the original
+manifest and source files. Semantic checks and MIR verification still run.
 The standard browser CLI keeps its language 23 admission policy.
 
 ## Browser

@@ -8,6 +8,7 @@ import (
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
@@ -21,11 +22,20 @@ func selectTarget(input semantic.PackageInput, id target.ID) (semantic.PackageIn
 }
 
 func applyTarget(input semantic.PackageInput, id target.ID) (semantic.PackageInput, error) {
+	if id == target.Wasm32Emscripten {
+		var err error
+		for _, f := range input.Files {
+			if !f.BundledSDK && (!f.StrictOwnership || !f.Module.V2) {
+				return semantic.PackageInput{}, &workspaceloader.LoadError{Path: f.Path, Reason: "browser target", Detail: "wasm32 source checks require language 23"}
+			}
+		}
+		input, err = workspaceloader.SelectBrowserSDK(input, sdkstdlib.NameFirstVersion)
+		if err != nil {
+			return semantic.PackageInput{}, err
+		}
+	}
 	var spec target.Spec
 	for i, file := range input.Files {
-		if id == target.Wasm32Emscripten && (!file.StrictOwnership || !file.Module.V2) {
-			return semantic.PackageInput{}, &workspaceloader.LoadError{Path: file.Path, Reason: "browser target", Detail: "wasm32 source checks require language 23"}
-		}
 		if !file.Module.V2 || file.Module.TargetID == string(id) {
 			continue
 		}

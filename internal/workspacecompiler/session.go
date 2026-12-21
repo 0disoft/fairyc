@@ -665,6 +665,11 @@ func (session *Session) packageInputs(metadata []workspaceloader.SemanticPackage
 		}
 		if loaded.Role == packagegraph.RoleStandardLibrary {
 			standardLibrary, runtimeABI = loaded.Instance, loaded.RuntimeABI
+			var sdkErr error
+			standardLibrary, sdkErr = sdkstdlib.CompilationInstance(standardLibrary, loaded.Version, session.target.ID)
+			if sdkErr != nil {
+				return nil, sdkErr
+			}
 		}
 	}
 	base := packagecache.Inputs{
