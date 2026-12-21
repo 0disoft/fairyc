@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूटेबल्स और लाइब्रेरीज़ के लिए एक प्रयोगात्मक नेटिव सिस्टम्स प्रोग्रामिंग भाषा है, जहाँ गार्बेज कलेक्टर या भारी रनटाइम के बिना पूर्वानुमेय मेमोरी ओनरशिप और C कॉल लागत का नियंत्रण आवश्यक होता है। वर्तमान `fairyc` कंपाइलर (`main` पर `v3.29.0` विकास सतह; नवीनतम प्रकाशित प्रीबिल्ट रिलीज़ `v3.19.0`) Go में लिखा गया Stage 0 प्रोटोटाइप है जो सत्यापित प्रोग्रामों को C11 में बदलता है और आपके सिस्टम C टूलचेन से नेटिव बाइनरी बनाता है।
+Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूटेबल्स और लाइब्रेरीज़ के लिए एक प्रयोगात्मक नेटिव सिस्टम्स प्रोग्रामिंग भाषा है, जहाँ गार्बेज कलेक्टर या भारी रनटाइम के बिना पूर्वानुमेय मेमोरी ओनरशिप और C कॉल लागत का नियंत्रण आवश्यक होता है। वर्तमान `fairyc` कंपाइलर (`v3.29.0`) Go में लिखा गया Stage 0 प्रोटोटाइप है जो सत्यापित प्रोग्रामों को C11 में बदलता है और आपके सिस्टम C टूलचेन से नेटिव बाइनरी बनाता है।
 
 [दस्तावेज़](docs-site/src/content/docs/en/index.md) ·
 [भाषा संदर्भ](docs/development/source-of-truth-language-and-backend.md) ·
@@ -77,14 +77,14 @@ main() -> i32 {
 ### इंस्टॉलेशन
 
 <!-- published-release:start -->
-Linux GNU AMD64 या Windows AMD64 के लिए [v3.19.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
+Linux GNU AMD64 या Windows AMD64 के लिए [v3.29.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
 <!-- published-release:end -->
 
 प्रीबिल्ट `fairyc` और `fairyc-lsp` बाइनरी को रनटाइम पर Go या Bun की आवश्यकता नहीं होती:
 
 - **Windows (amd64)**: नेटिव कंपाइलेशन और टेस्टिंग के लिए [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* वर्कलोड) इंस्टॉल करें। WSL2 की आवश्यकता नहीं है।
 - **Linux (GNU amd64)**: नेटिव बिल्ड के लिए GCC (अनुशंसित) या Clang इंस्टॉल करें ([Task Manager CLI उदाहरण](examples/task_manager_cli/README.md) देखें)।
-- **सोर्स से बिल्ड (`v3.29.0` विकास)**: [Windows कंपाइलर बिल्ड गाइड](DEVELOPMENT.md#building-the-windows-compiler-binary) या [योगदान गाइड](CONTRIBUTING.md) देखें।
+- **सोर्स से बिल्ड (`v3.29.0`)**: [Windows कंपाइलर बिल्ड गाइड](DEVELOPMENT.md#building-the-windows-compiler-binary) या [योगदान गाइड](CONTRIBUTING.md) देखें।
 
 होस्ट C टूलचेन की खोज जाँचने के लिए `fairyc doctor` चलाएँ, या [इंस्टॉलेशन स्मोक गाइड](docs/ops/release.md#local-installation-smoke) का पालन करें। सोर्स जाँच (`fairyc check`) बिना C टूलचेन इंस्टॉल किए भी चलती है।
 

@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가능한 메모리 소유권과 C 호출 비용 제어가 필요한 소형 네이티브 실행 파일 및 라이브러리를 위한 실험적 시스템 프로그래밍 언어입니다. 현재 `fairyc` 컴파일러(`main` 개발 기준 `v3.29.0`, 최신 공개 사전 빌드 릴리스 `v3.19.0`)는 Go로 작성된 Stage 0 프로토타입으로, 검증된 프로그램을 C11로 변환한 뒤 시스템 C 툴체인으로 네이티브 바이너리를 빌드합니다.
+Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가능한 메모리 소유권과 C 호출 비용 제어가 필요한 소형 네이티브 실행 파일 및 라이브러리를 위한 실험적 시스템 프로그래밍 언어입니다. 현재 `fairyc` 컴파일러(`v3.29.0`)는 Go로 작성된 Stage 0 프로토타입으로, 검증된 프로그램을 C11로 변환한 뒤 시스템 C 툴체인으로 네이티브 바이너리를 빌드합니다.
 
 [문서](docs-site/src/content/docs/ko/index.md) ·
 [언어 레퍼런스](docs/development/source-of-truth-language-and-backend.md) ·
@@ -77,14 +77,14 @@ main() -> i32 {
 ### 설치
 
 <!-- published-release:start -->
-Linux GNU AMD64 또는 Windows AMD64용 [v3.19.0 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
+Linux GNU AMD64 또는 Windows AMD64용 [v3.29.0 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
 <!-- published-release:end -->
 
 사전 빌드된 `fairyc`와 `fairyc-lsp` 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
 
 - **Windows (amd64)**: 네이티브 컴파일과 테스트를 위해 [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)(*C++를 사용한 데스크톱 개발* 워크로드)를 설치하세요. WSL2는 필요하지 않습니다.
 - **Linux (GNU amd64)**: 네이티브 빌드를 위해 GCC(권장) 또는 Clang을 설치하세요([Task Manager CLI 예제](examples/task_manager_cli/README.md) 참고).
-- **소스 빌드(`v3.29.0` 개발 버전)**: [Windows 컴파일러 빌드 가이드](DEVELOPMENT.md#building-the-windows-compiler-binary) 또는 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
+- **소스 빌드(`v3.29.0`)**: [Windows 컴파일러 빌드 가이드](DEVELOPMENT.md#building-the-windows-compiler-binary) 또는 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
 
 호스트 C 툴체인 탐색 상태를 확인하려면 `fairyc doctor`를 실행하거나 [설치 스모크 가이드](docs/ops/release.md#local-installation-smoke)를 따르세요. 소스 검사(`fairyc check`)는 C 툴체인이 설치되어 있지 않아도 실행할 수 있습니다.
 

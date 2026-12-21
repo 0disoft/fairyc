@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) est un langage de programmation système natif expérimental conçu pour produire de petits exécutables et bibliothèques nécessitant un contrôle prévisible de la propriété mémoire et du coût des appels C, sans ramasse-miettes ni runtime lourd. Le compilateur `fairyc` actuel (surface de développement `v3.29.0` sur `main` ; dernière version précompilée publiée `v3.19.0`) est un prototype Stage 0 écrit en Go qui abaisse les programmes vérifiés vers C11 et génère des binaires natifs avec la chaîne d'outils C du système.
+Fairy C (`.fy`) est un langage de programmation système natif expérimental conçu pour produire de petits exécutables et bibliothèques nécessitant un contrôle prévisible de la propriété mémoire et du coût des appels C, sans ramasse-miettes ni runtime lourd. Le compilateur `fairyc` actuel (`v3.29.0`) est un prototype Stage 0 écrit en Go qui abaisse les programmes vérifiés vers C11 et génère des binaires natifs avec la chaîne d'outils C du système.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Référence du langage](docs/development/source-of-truth-language-and-backend.md) ·
@@ -77,14 +77,14 @@ main() -> i32 {
 ### Installation
 
 <!-- published-release:start -->
-Téléchargez la [version v3.19.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
+Téléchargez la [version v3.29.0 et ses fichiers SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) pour Linux GNU AMD64 ou Windows AMD64. Vérifiez l'archive avant extraction, conservez les fichiers de licence avec les exécutables et exécutez `fairyc --release-version` pour confirmer la version installée.
 <!-- published-release:end -->
 
 Les binaires précompilés `fairyc` et `fairyc-lsp` ne nécessitent ni Go ni Bun à l'exécution :
 
 - **Windows (amd64)** : installez [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (charge de travail *Développement Desktop en C++*) pour la compilation et les tests natifs. WSL2 n'est pas requis.
 - **Linux (GNU amd64)** : installez GCC (recommandé) ou Clang pour les compilations natives (voir l'[exemple Task Manager CLI](examples/task_manager_cli/README.md)).
-- **Depuis les sources (développement `v3.29.0`)** : voir [Compiler le compilateur sous Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) ou [Contribuer](CONTRIBUTING.md).
+- **Depuis les sources (`v3.29.0`)** : voir [Compiler le compilateur sous Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) ou [Contribuer](CONTRIBUTING.md).
 
 Exécutez `fairyc doctor` pour vérifier la détection de la chaîne d'outils C hôte, ou suivez le [guide de test d'installation](docs/ops/release.md#local-installation-smoke). La vérification du code source (`fairyc check`) fonctionne même sans chaîne d'outils C installée.
 

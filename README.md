@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The current `fairyc` compiler (`v3.29.0` development surface on `main`; latest published prebuilt release `v3.19.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The current `fairyc` compiler (`v3.29.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Language Reference](docs/development/source-of-truth-language-and-backend.md) ·
@@ -77,7 +77,7 @@ main() -> i32 {
 ### Install
 
 <!-- published-release:start -->
-Download the [v3.19.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v3.29.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
@@ -87,7 +87,7 @@ Prebuilt `fairyc` and `fairyc-lsp` binaries do not require Go or Bun at runtime:
 
 - **Windows (amd64)**: Install [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* workload) for native compilation and testing. WSL2 is not required.
 - **Linux (GNU amd64)**: Install GCC (preferred) or Clang for native builds (see the [Task Manager CLI example](examples/task_manager_cli/README.md)).
-- **From source (`v3.29.0` dev)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
+- **From source (`v3.29.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
 
 Run `fairyc doctor` to verify host C toolchain discovery, or follow the [installation smoke guide](docs/ops/release.md#local-installation-smoke). Source checking (`fairyc check`) runs even without a C toolchain installed.
 

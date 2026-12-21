@@ -1,14 +1,14 @@
 ---
 title: Instalación y configuración
-description: Descarga la versión v3.19.0 o compila el compilador Stage 0 fairyc (v3.29.0 dev) desde el código fuente y verifica tu cadena de herramientas C.
+description: Descarga la versión v3.29.0 o compila el compilador Stage 0 fairyc (v3.29.0) desde el código fuente y verifica tu cadena de herramientas C.
 ---
 
-En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v3.19.0`). También puedes compilar la rama `main` más reciente (`v3.29.0` en desarrollo) desde el código fuente.
+En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v3.29.0`). También puedes compilar la rama `main` más reciente (`v3.29.0`) desde el código fuente.
 
 | Método | Versión / referencia | Cuándo conviene |
 | --- | --- | --- |
-| **Opción A: Archivo de versión** | `v3.19.0` (`2026-12-21`, commit `eb1c8ad8`) | Usar `fairyc` y `fairyc-lsp` en Linux GNU AMD64 o Windows AMD64 sin Go ni Bun |
-| **Opción B: Compilar desde fuente** | Compilación de desarrollo `main` (`3.29.0-dev`, commit `f1843974`) | Probar cambios de `v3.20`–`v3.29` o contribuir al compilador |
+| **Opción A: Archivo de versión** | `v3.29.0` (`2026-12-21`, commit `4c6664aa`) | Usar `fairyc` y `fairyc-lsp` en Linux GNU AMD64 o Windows AMD64 sin Go ni Bun |
+| **Opción B: Compilar desde fuente** | Compilación desde `main` (`3.29.0`, commit `4c6664aa`) | Probar cambios de `v3.20`–`v3.29` o contribuir al compilador |
 
 ## Compilador de C del sistema (requisito común)
 
@@ -17,9 +17,9 @@ En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64*
 - **Windows (AMD64)**: Visual Studio 2022 17.11 o posterior / Build Tools (carga de trabajo *Desarrollo para el escritorio con C++*, con **compilador C/C++ MSVC x64** y **Windows SDK**). No se requiere WSL2.
 - **Linux (GNU AMD64)**: `gcc` (preferido) o `clang` disponible en `PATH`.
 
-## Opción A: Archivos precompilados de `v3.19.0`
+## Opción A: Archivos precompilados de `v3.29.0`
 
-Descarga el archivo y su `.sha256` correspondiente desde [GitHub Releases (`v3.19.0`)](https://github.com/0disoft/fairyc/releases/tag/v3.19.0):
+Descarga el archivo y su `.sha256` correspondiente desde [GitHub Releases (`v3.29.0`)](https://github.com/0disoft/fairyc/releases/tag/v3.29.0):
 
 - **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `2577f80878598f2d8c316897618106792f71e4de36531a609ec603c7fff1319f`)
 - **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `7a65abbddaca1b31eff6ff93ac7c30bdc50080b3599ab859ba04689b630e2eeb`)
@@ -29,18 +29,18 @@ Verifica la suma de comprobación antes de extraer, conserva los archivos de lic
 ```powershell
 # Windows (PowerShell)
 Get-FileHash .\fairyc-windows-amd64-preview-candidate.zip -Algorithm SHA256
-Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v3.19.0
-.\fairyc-v3.19.0\fairyc.exe --release-version
+Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v3.29.0
+.\fairyc-v3.29.0\fairyc.exe --release-version
 ```
 
 ```bash
 # Linux (bash)
 sha256sum -c fairyc-linux-amd64-candidate.tar.gz.sha256
-mkdir -p fairyc-v3.19.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v3.19.0
-./fairyc-v3.19.0/fairyc --release-version
+mkdir -p fairyc-v3.29.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v3.29.0
+./fairyc-v3.29.0/fairyc --release-version
 ```
 
-Tanto `fairyc --release-version` como `fairyc-lsp --release-version` deben imprimir `v3.19.0`. Los binarios precompilados no requieren Go ni Bun en tiempo de ejecución.
+Tanto `fairyc --release-version` como `fairyc-lsp --release-version` deben imprimir `v3.29.0`. Los binarios precompilados no requieren Go ni Bun en tiempo de ejecución.
 
 ## Opción B: Compilar `fairyc` desde fuente (`main` / `v3.29.0`)
 
@@ -73,7 +73,7 @@ Ejemplo de salida de `--version` para una compilación desde fuente (`v3.29.0`):
 
 ```text
 Fairy C Stage 0
-product: 3.29.0-dev
+product: 3.29.0
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。当前的 `fairyc` 编译器（`main` 开发面为 `v3.29.0`，最新已发布的预编译版本为 `v3.19.0`）是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
+Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。当前的 `fairyc` 编译器(`v3.29.0`)是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
 
 [文档](docs-site/src/content/docs/zh/index.md) ·
 [语言参考](docs/development/source-of-truth-language-and-backend.md) ·
@@ -77,14 +77,14 @@ main() -> i32 {
 ### 安装
 
 <!-- published-release:start -->
-请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v3.19.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v3.29.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
 <!-- published-release:end -->
 
 预编译的 `fairyc` 与 `fairyc-lsp` 二进制文件在运行时无需 Go 或 Bun：
 
 - **Windows (amd64)**：请安装 [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)（*使用 C++ 的桌面开发*工作负载）以启用原生编译与测试。不需要 WSL2。
 - **Linux (GNU amd64)**：请安装 GCC（推荐）或 Clang 以进行原生构建（参见 [Task Manager CLI 示例](examples/task_manager_cli/README.md)）。
-- **从源码构建（`v3.29.0` 开发版）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
+- **从源码构建（`v3.29.0`）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
 
 运行 `fairyc doctor` 检查主机 C 工具链识别情况，或参照[安装冒烟测试指南](docs/ops/release.md#local-installation-smoke)。即使未安装 C 工具链，也可以运行源码检查（`fairyc check`）。
 
