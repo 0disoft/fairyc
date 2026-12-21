@@ -40,7 +40,7 @@ The standard browser CLI keeps its language 23 admission policy.
 
 ## Browser
 
-Serve only fairyc.mjs, fairyc.wasm and verify.mjs from the output directory
+Serve only fairyc.mjs, fairyc.wasm, verify.mjs and verify-batch.mjs from the output directory
 on localhost with JavaScript and Wasm MIME types. From the site root run
 `await (await import("./verify.mjs")).verify()` in a browser console.
 For application code use the matching loader and module as a pair.
@@ -140,5 +140,77 @@ and 16/1 and 8/1 MiB on the line-bound snapshot. These are move_x results,
 not measurements of worst-case stack use. The synchronous loader still
 has logical work polls only. External termination requires the Worker
 client. Use trusted source. The pinned build uses -O1 -fno-inline because
-unoptimized code exceeded the JS engine's Wasm local count limit. No
-public batch API is provided.
+unoptimized code exceeded the JS engine's Wasm local count limit.
+
+## Ordered batches in 3.18
+
+Use `tick` by default. Call `batchInto` explicitly for 1–4,096 independent
+rows of one approved plan. Split at a plan change or a dependency on an
+earlier result. The caller controls this grouping. The engine runs the VM in
+order and checks the remaining budget before every row. It never speculates
+past a failed row.
+
+```js
+// Reuse these fixed-size buffers across calls. Each row contains x and dx.
+const input = new BigInt64Array([10n, -3n, -7n, 2n]);
+const output = new Uint32Array(12);
+const result = await engine.batchInto(plan, input, output, 10, {timeoutMs: 1000});
+if (result.stop === "complete") {
+    // Publish only after all other checks for this game tick succeed.
+    console.log(output[0] | 0, output[6] | 0); // 7, -5
+}
+```
+
+A Worker takes the original plan object. The synchronous interface takes
+its numeric generation, returns directly and has no deadline options.
+The budget is a u32 total in addition to per-row approval. A row starts
+only if the budget remaining covers its proven worst case. Execution
+charges actual Fuel. To guarantee admission of all rows, reserve
+`count * plan.bound` within the u32 budget.
+
+- Inputs are pairs of sign-extended i32 values in little-endian 64-bit cells.
+  Output has six u32 words per row: x low, x high, Fuel used, source byte
+  offset, error and detail. Rule errors retain the input x. Error 40 is
+  guest failure. Other nonzero errors represent traps.
+- The result contains `generation`, `completed`, `spent` and `stop`.
+  `complete` includes every row. `fuel` and `argument` stop before an
+  underfunded or noncanonical row. `rule` includes the failing event.
+  Only the completed prefix is overwritten. Use partial output for
+  diagnostics and keep game state unchanged on failure.
+- Provide separate, ordinary fixed ArrayBuffers. Neither shared nor
+  resizable storage is accepted. The caller owns both buffers. Wait for
+  completion before reusing them. Worker dispatch transfers an exact
+  input copy and returns only the completed words. Aborted, timed out
+  and stale requests never publish output. Recovery never retries a batch.
+- Each Wasm instance privately reuses 65,536 bytes of input and 98,312
+  bytes of output including counters. Views live only inside that fixed
+  instance. No raw memory view is returned to the caller or the rule.
+
+## Chrome measurement
+
+Run `node serve.mjs` from the generated site and use the browser console:
+
+```js
+const {benchmark} = await import("./benchmark.mjs");
+console.table(await benchmark(false)); // direct
+console.table(await benchmark(true));  // Worker
+```
+
+Ubuntu AMD64, headless Chrome 159.0.8154.112, line-bound engine, 16 MiB
+memory and 4 MiB stack. Each path ran four warmup pairs and 36 measured
+pairs in alternating order. Values are nearest-rank p95 microseconds
+per complete set, based on block averages of 20,000 direct or 1,000
+Worker rows. Input construction, preparation and parity checks are
+outside timing. Both paths stage results. Worker times include scheduling,
+copies and one message exchange per call.
+
+| Rows | Direct ticks | Direct batch | Worker ticks | Worker batch |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.170 | 0.235 | 28.1 | 37.6 |
+| 100 | 19 | 7.5 | 2,350 | 50 |
+| 1,000 | 175 | 70 | 26,400 | 200 |
+
+The 1,000-row improvement exceeds 15% in this run, but sending a single
+row through the batch API exceeds the 5% regression limit. Automatic
+batching stays off. The large Worker difference includes replacing
+1,000 round trips with one. It does not measure VM arithmetic in isolation.

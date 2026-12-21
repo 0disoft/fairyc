@@ -377,3 +377,17 @@ defines fixed memory and stack settings. The defaults remain 16 MiB and
 The module has no imports. Rules receive no filesystem, network, GPU,
 shared-memory or host-clock capabilities. The plain synchronous adapter
 does not enforce wall time.
+
+## Brownie ordered row buffers in 3.18
+
+The [move_x batch contract](../../examples/brownie_engine/README.md#ordered-batches-in-318)
+adds an explicit `batchInto` method to the synchronous and Worker adapters.
+The private module exports `fairy_inputs`, `fairy_outputs`, `fairy_capacity`
+and `fairy_batch`. The loader checks alignment, disjoint ranges, stack
+separation and the fixed memory bound. The host supplies no raw pointers.
+The two output header words are the completed prefix length and total
+Fuel spent. The remaining records are six u32 words each. Failed or
+underfunded rows stop execution in input order. A cancelled Worker is
+discarded before publishing a result. Keep matching loader, Worker,
+client and Wasm artifacts together when deploying or rolling back.
+Existing scalar profiles and the default tick path remain available.

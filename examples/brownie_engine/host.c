@@ -89,3 +89,39 @@ uint32_t fairy_tick(uint32_t expected, int32_t x, int32_t dx) {
 int64_t fairy_roundtrip(int64_t x) {
     return bc5_cell_from_words(bc5_cell_low(x),bc5_cell_high(x));
 }
+
+// Fixed linear memory, one private staging area per instance. The first
+// two output words are completed rows and aggregate Fuel spent.
+enum { BATCH_MAX = 4096, EVENT_WORDS = 6, RULE_STOP = 7 };
+static int64_t inputs[BATCH_MAX][2];
+static uint32_t outputs[2 + EVENT_WORDS * BATCH_MAX];
+
+uintptr_t fairy_inputs(void) { return (uintptr_t)inputs; }
+uintptr_t fairy_outputs(void) { return (uintptr_t)outputs; }
+uint32_t fairy_capacity(void) { return BATCH_MAX; }
+
+uint32_t fairy_batch(uint32_t expected, uint32_t count, uint32_t budget) {
+    outputs[0] = outputs[1] = 0;
+    if (!generation || expected != generation) return REVOKED;
+    if (!count || count > BATCH_MAX) return ARGUMENT;
+    const Plan *p = &slots[generation & 1];
+    for (uint32_t i = 0; i < count; ++i) {
+        if (budget - outputs[1] < p->bound) return LIMIT;
+        const int64_t x = inputs[i][0], dx = inputs[i][1];
+        if (x < INT32_MIN || x > INT32_MAX || dx < INT32_MIN || dx > INT32_MAX)
+            return ARGUMENT;
+        uint32_t status = fairy_tick(expected, (int32_t)x, (int32_t)dx);
+        if (status) return status;
+        if (event[ERROR]) {
+            event[LOW] = (uint32_t)x;
+            event[HIGH] = x < 0 ? UINT32_MAX : 0;
+        } else if (event[HIGH] != (event[LOW] >> 31 ? UINT32_MAX : 0)) {
+            __builtin_trap();
+        }
+        memcpy(outputs + 2 + i * EVENT_WORDS, event, sizeof event);
+        outputs[0]++;
+        outputs[1] += event[USED];
+        if (event[ERROR]) return RULE_STOP;
+    }
+    return OK;
+}

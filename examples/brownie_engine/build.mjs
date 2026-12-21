@@ -11,7 +11,7 @@ function bytes(name, fallback) {
 const memoryBytes = bytes("FAIRYC_WASM_MEMORY", 16 << 20);
 const stackBytes = bytes("FAIRYC_WASM_STACK", 4 << 20);
 if (stackBytes >= memoryBytes) throw RangeError("stack must fit inside memory");
-const api = ["begin","push","prepare","generation","bound","event","tick","roundtrip"].map(s => "fairy_"+s);
+const api = ["begin","push","prepare","generation","bound","event","tick","roundtrip","inputs","outputs","capacity","batch"].map(s => "fairy_"+s);
 const stackAPI = ["emscripten_stack_init", "emscripten_stack_get_free", "emscripten_stack_get_base",
     "emscripten_stack_get_end", "emscripten_stack_get_current", "__set_stack_limits"];
 const args = ["-O1","-fno-inline","-std=gnu11","host.c","abi5_runtime.c","stage0_text_view.c",

@@ -35,5 +35,44 @@ async function openModule(module) {
         return e.fairy_roundtrip(value);
     }
     const limits = Object.freeze({memoryBytes:e.memory.buffer.byteLength, stackBytes:base-end});
-    return Object.freeze({prepare, tick, roundtrip, limits});
+    return Object.freeze({prepare, tick, roundtrip, limits, batchInto:bindBatch(e)});
+}
+
+// Only ordinary, fixed-size caller buffers may cross the Worker boundary.
+export const batchCapacity = 4096;
+export function checkBatch(input, output, budget) {
+    if (!(input instanceof BigInt64Array) || !(output instanceof Uint32Array) ||
+        !(input.buffer instanceof ArrayBuffer) || !(output.buffer instanceof ArrayBuffer) ||
+        input.buffer.resizable || output.buffer.resizable || input.buffer === output.buffer)
+        throw TypeError("expected separate fixed BigInt64Array and Uint32Array buffers");
+    const count = input.length / 2;
+    if (!Number.isInteger(count) || count < 1 || count > batchCapacity || output.length < count * 6)
+        throw RangeError("invalid batch length or output capacity");
+    if (!Number.isInteger(budget) || budget < 0 || budget > 0xffffffff)
+        throw RangeError("expected u32 Fuel budget");
+    return count;
+}
+
+function bindBatch(e) {
+    const memory = e.memory.buffer;
+    const src = e.fairy_inputs() >>> 0, dst = e.fairy_outputs() >>> 0;
+    const srcEnd = src + batchCapacity * 16, dstEnd = dst + 8 + batchCapacity * 24;
+    if (e.fairy_capacity() !== batchCapacity || src < stackBytes || dst < stackBytes ||
+        src % 8 || dst % 4 || srcEnd > memory.byteLength || dstEnd > memory.byteLength ||
+        (src < dstEnd && dst < srcEnd) || new Uint8Array(new Uint32Array([1]).buffer)[0] !== 1)
+        throw Error("invalid batch layout");
+    const cells = new BigInt64Array(memory, src, 2 * batchCapacity);
+    const words = new Uint32Array(memory, dst, 2 + 6 * batchCapacity);
+    const stops = {0:"complete", 1:"argument", 2:"fuel", 7:"rule"};
+    return function batchInto(plan, input, output, budget) {
+        const count = checkBatch(input, output, budget);
+        if (!Number.isInteger(plan) || plan < 1 || plan > 0xffffffff) throw RangeError("generation");
+        cells.set(input);
+        const status = e.fairy_batch(plan, count, budget);
+        const completed = words[0], spent = words[1], stop = stops[status];
+        if (!stop || completed > count || spent > budget || (status === 0 && completed !== count))
+            throw Error("batch rejected: " + status);
+        output.set(words.subarray(2, 2 + completed * 6));
+        return {generation:plan, completed, spent, stop};
+    };
 }

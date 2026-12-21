@@ -1,3 +1,5 @@
+import {checkBatch} from "./fairyc.mjs";
+
 // The host owns the deadline. Synchronous Wasm cannot service a cancel message.
 export class EngineWorker {
     #worker;
@@ -37,6 +39,17 @@ export class EngineWorker {
         if (message.failure || message.result === undefined)
             return this.#stop(Error(message.failure || "invalid worker response"));
         let result = message.result;
+        if (p.op === "batch") {
+            const {completed, spent, generation, stop} = result;
+            if (generation !== p.args[0] || !Number.isInteger(completed) || completed < 0 ||
+                completed > p.count || !Number.isInteger(spent) || spent < 0 || spent > p.args[2] ||
+                !["complete","argument","fuel","rule"].includes(stop) ||
+                (stop === "complete" && completed !== p.count) ||
+                !(message.words instanceof Uint32Array) || message.words.length !== completed * 6)
+                return this.#stop(Error("invalid batch response"));
+            if (p.output.length < p.count * 6) return this.#stop(Error("detached output"));
+            p.output.set(message.words);
+        }
         if (p.op === "start" || p.op === "recover") {
             this.#limits = Object.freeze(result.limits);
             result = p.op === "start" ? this.#limits : result.plan;
@@ -52,7 +65,7 @@ export class EngineWorker {
         p.resolve(result);
     }
 
-    async #request(op, args, {timeoutMs = op === "tick" ? 1000 : 5000, signal} = {}) {
+    async #request(op, args, {timeoutMs = (op === "tick" || op === "batch") ? 1000 : 5000, signal} = {}, output) {
         if (this.#closed || this.#pending) throw Error(this.#closed ? "closed" : "busy");
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000)
             throw RangeError("timeoutMs must be 1..60000");
@@ -82,9 +95,10 @@ export class EngineWorker {
                 clearTimeout(timer);
                 signal?.removeEventListener("abort", abort);
             };
-            this.#pending = {id, op, args, deadline, expire, cleanup, resolve, reject};
+            const count = op === "batch" ? args[1].length / 2 : 0;
+            this.#pending = {id, op, args, output, count, deadline, expire, cleanup, resolve, reject};
             signal?.addEventListener("abort", abort, {once:true});
-            try { this.#worker.postMessage({id, op, args}); }
+            try { this.#worker.postMessage({id, op, args}, op === "batch" ? [args[1].buffer] : []); }
             catch (error) { this.#stop(error); }
         });
     }
@@ -113,6 +127,12 @@ export class EngineWorker {
         if (!plan || plan !== this.#approved) throw Error("stale or unapproved plan");
         if ((x|0)!==x || (dx|0)!==dx) throw RangeError("expected i32 inputs");
         return this.#request("tick", [plan.generation, x, dx], options);
+    }
+
+    async batchInto(plan, input, output, budget, options) {
+        if (!plan || plan !== this.#approved) throw Error("stale or unapproved plan");
+        checkBatch(input, output, budget);
+        return this.#request("batch", [plan.generation, new BigInt64Array(input), budget], options, output);
     }
 
     async roundtrip(value, options) {

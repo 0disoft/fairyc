@@ -1,3 +1,4 @@
+import {verifyBatch, verifyBatchCancellation} from "./verify-batch.mjs";
 import {EngineWorker} from "./client.mjs";
 import {rule} from "./verify.mjs";
 
@@ -21,6 +22,7 @@ export async function verifyWorker() {
         const [addPlan, subPlan] = await Promise.all([a.prepare(rule,5), b.prepare(sub,5)]);
         check(addPlan.bound === 5 && subPlan.bound === 5, "Fuel proof");
         await rejects(a.tick(subPlan,10,-3), "stale or unapproved plan");
+        await verifyBatch(a, addPlan);
         const move = await a.tick(addPlan,10,-3);
         check(move.x === 7 && move.fuel_used === 5, "move");
         const trap = await a.tick(addPlan,2147483647,1);
@@ -59,6 +61,8 @@ export async function verifyWorker() {
         await rejects(closing,"AbortError");
         await rejects(a.start(),"closed");
         check((await b.tick(subPlan,10,-3)).x === 13, "independent close");
+        const fresh = await b.prepare(rule,5);
+        await verifyBatchCancellation(b, fresh);
         return {limits, move, trap, recovery:"passed"};
     } finally {
         a.close();
