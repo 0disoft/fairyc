@@ -67,6 +67,9 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	}
 	after, code := migrationProgram(staged, stderr)
 	if code != ExitSuccess {
+		if v3 {
+			fmt.Fprintln(stderr, "fairyc: review the reported language 23 boundaries in a separate copy, correct ownership and cleanup contracts, then rerun fairyc check. No files changed.")
+		}
 		return code
 	}
 	diffs := migrationDifferences(original, staged, before, after)
@@ -78,11 +81,20 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 		if report != nil {
 			report.Status = "different"
 		}
-		return packageFailure(stderr, fmt.Errorf("migration changed a verified signature, effect, foreign contract or cleanup path"))
+		return packageFailure(stderr, fmt.Errorf("migration changed a verified signature, effect, foreign contract or cleanup path. Review differences with --check --json before editing a separate copy"))
 	}
 	if tests {
 		if code := runStableTest(ctx, []string{"--list"}, temp, strings.NewReader(""), io.Discard, stderr); code != ExitSuccess {
 			return code
+		}
+	}
+	backup, version := ".fairyc-v1-backup", "22"
+	if v3 {
+		backup, version = ".fairyc-v2-backup", "23"
+		if _, err := root.Lstat(backup); err == nil {
+			return packageFailure(stderr, fmt.Errorf("%s already exists: review the previous migration and move its backup outside the workspace before retrying", backup))
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return packageFailure(stderr, err)
 		}
 	}
 	if report != nil {
@@ -107,10 +119,6 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	}
 	if !write {
 		return ExitFormattingDifference
-	}
-	backup, version := ".fairyc-v1-backup", "22"
-	if v3 {
-		backup, version = ".fairyc-v2-backup", "23"
 	}
 	if err := publishLanguage(ctx, root, edits, backup); err != nil {
 		return packageFailure(stderr, err)
@@ -290,7 +298,7 @@ func publishLanguage(ctx context.Context, root *os.Root, edits []migrationEdit, 
 		for j := last; j >= 0; j-- {
 			err = errors.Join(err, rollbackV2Edit(root, edits[j]))
 		}
-		return fmt.Errorf("originals retained in %s: %w", backup, err)
+		return fmt.Errorf("originals retained in %s: %w. Compare the backup with current files before retrying", backup, err)
 	}
 	return nil
 }

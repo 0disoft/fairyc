@@ -3,6 +3,7 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -112,6 +113,13 @@ func TestV324MigrationDifferences(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	unbound := program()
+	unbound.Functions[0].CleanupPaths[0].Actions[0].Binding.StartByte = 1
+	reverse := migrationDifferences(w, w, unbound, program())
+	if len(reverse) != 1 || reverse[0].Field != "cleanup[0].actions[0].resource" || reverse[0].Before != "unbound" || reverse[0].After == "unbound" {
+		t.Fatal(reverse)
+	}
+
 	p := program()
 	f := &p.Functions[0]
 	f.Resources[0].Binding.StartByte = 10
@@ -119,5 +127,82 @@ func TestV324MigrationDifferences(t *testing.T) {
 	f.ResultBranches[0].ErrorCleanupActions[0].Binding = f.Resources[0].Binding
 	if d := migrationDifferences(w, w, program(), p); len(d) != 0 {
 		t.Fatal(d)
+	}
+}
+
+func TestV3MigrationPlanMatchesPublishedFiles(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		root := boundaryProject(t, "v2")
+		if existing {
+			lockTestWorkspace(t, root)
+		}
+		before := remoteTree(t, root)
+		cmd := "migrate --from 2 --to 3 "
+		code, out, diag := runForTest(strings.Fields(cmd+"--check --json"), root)
+		var plan migrationPlan
+		if code != ExitFormattingDifference || diag != "" || json.Unmarshal([]byte(out), &plan) != nil || plan.From != 2 || plan.To != 3 || !plan.Ready || plan.Status != "equal" || len(plan.Files) != 2 || !reflect.DeepEqual(before, remoteTree(t, root)) {
+			t.Fatal(code, out, diag)
+		}
+		if code, _, diag := runForTest(strings.Fields(cmd+"--write"), root); code != 0 {
+			t.Fatal(diag)
+		}
+		for i, path := range []string{"fairy.toml", "fairy.lock"} {
+			change := plan.Files[i]
+			if change.File != path || change.After != fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, root, path))) {
+				t.Fatal(change)
+			}
+			backup := ".fairyc-v2-backup/" + path
+			if path == "fairy.lock" && !existing {
+				if _, err := os.Stat(filepath.Join(root, backup)); !os.IsNotExist(err) || change.Before != "" {
+					t.Fatal(change, err)
+				}
+			} else if change.Before != fmt.Sprintf("%x", sha256.Sum256(readSourceFixture(t, root, backup))) {
+				t.Fatal(change)
+			}
+		}
+		if code, _, diag := runForTest([]string{"test", "--locked"}, root); code != 0 {
+			t.Fatal(diag)
+		}
+	}
+}
+
+func TestV3MigrationBlockedPlan(t *testing.T) {
+	for _, tc := range []struct{ name, status, why string }{
+		{"backup", "equal", "move its backup outside the workspace"},
+		{"one unsupported module", "unavailable", "correct ownership and cleanup contracts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := boundaryProject(t, "v2")
+			if tc.name == "backup" {
+				if err := os.Mkdir(filepath.Join(root, ".fairyc-v2-backup"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				src := strings.Split(indirectFFI, "main()")[0]
+				if err := os.WriteFile(filepath.Join(root, "src", "other.fy"), []byte(src), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			lockTestWorkspace(t, root)
+			if c, _, d := runForTest([]string{"check", "--locked"}, root); c != 0 {
+				t.Fatal(d)
+			}
+			before := remoteTree(t, root)
+			cmd := "migrate --from 2 --to 3 "
+			code, out, diag := runForTest(strings.Fields(cmd+"--check --json"), root)
+			var p migrationPlan
+			if code == 0 || code == ExitFormattingDifference || diag != "" || json.Unmarshal([]byte(out), &p) != nil || p.Ready || p.Status != tc.status || !strings.Contains(p.Reason, tc.why) || len(p.Files) != 2 || len(p.Differences) != 0 || !reflect.DeepEqual(before, remoteTree(t, root)) {
+				t.Fatal(code, out, diag)
+			}
+			if tc.status == "unavailable" && (!strings.Contains(p.Reason, "other.fy") || !strings.Contains(p.Reason, "public_read reaches read_int: unchecked")) {
+				t.Fatal(p.Reason)
+			}
+			for _, mode := range []string{"--check", "--write"} {
+				c, _, d := runForTest(strings.Fields(cmd+mode), root)
+				if c != code || !strings.Contains(d, tc.why) || !reflect.DeepEqual(before, remoteTree(t, root)) {
+					t.Fatal(mode, c, d)
+				}
+			}
+		})
 	}
 }

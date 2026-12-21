@@ -185,3 +185,36 @@ func TestV2MigrationRollsBackFilesOnFinalLockConflict(t *testing.T) {
 		}
 	}
 }
+
+func TestV3MigrationLateConflict(t *testing.T) {
+	for _, path := range []string{"src/main.fy", "fairy.lock"} {
+		t.Run(path, func(t *testing.T) {
+			root := boundaryProject(t, "v2")
+			lockTestWorkspace(t, root)
+			before := remoteTree(t, root)
+			winner := strings.Repeat("x", len(readSourceFixture(t, root, path)))
+			var diag strings.Builder
+			code := Run(strings.Fields("migrate --from 2 --to 3 --write"), root, migrationLockChange{filepath.Join(root, path), winner}, &diag)
+			if code != ExitPackageFailure || !strings.Contains(diag.String(), "migration conflict at "+filepath.FromSlash(path)) || !strings.Contains(diag.String(), "originals retained in .fairyc-v2-backup") {
+				t.Fatal(code, diag.String())
+			}
+			after := remoteTree(t, root)
+			for file, original := range before {
+				backup, saved := after[".fairyc-v2-backup/"+file]
+				if file == "README.md" || file == ".gitignore" {
+					if saved {
+						t.Errorf("unrelated file backed up: %s", file)
+					}
+				} else if !saved || backup != original {
+					t.Errorf("backup differs: %s", file)
+				}
+				if file != path && after[file] != original {
+					t.Errorf("rollback failed: %s", file)
+				}
+			}
+			if string(readSourceFixture(t, root, path)) != winner {
+				t.Fatal("concurrent edit lost")
+			}
+		})
+	}
+}

@@ -164,14 +164,10 @@ func migrationDifferences(original, staged workspaceloader.Workspace, a, b mir.P
 				if i.Kind != o.Kind {
 					add(prefix+".kind", i.Kind, o.Kind, "cleanup operation changed")
 				}
-				for idx, r := range x.Resources {
-					if r.Binding != i.Binding {
-						continue
-					}
-					if idx >= len(y.Resources) || y.Resources[idx].Type != r.Type || y.Resources[idx].Binding != o.Binding {
-						add(prefix+".resource", migrationResource(x.Resources, i.Binding), migrationResource(y.Resources, o.Binding), "cleanup target or type changed")
-					}
-					break
+				before := migrationResource(x.Resources, i.Binding)
+				after := migrationResource(y.Resources, o.Binding)
+				if before != after {
+					add(prefix+".resource", before, after, "cleanup target or type changed")
 				}
 			}
 		}

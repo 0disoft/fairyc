@@ -284,3 +284,16 @@ use the resource ordinal and type so source offsets may change freely.
 `fairy.lock` when available and changed. An empty prior digest means a new
 file. A blocked plan can be partial. No backup is created by a check.
 Only local workspace members are converted.
+
+For 22 to 23, an existing `.fairyc-v2-backup` blocks both checks and writes.
+Even when `comparison` is `equal`, the plan then reports `ready: false` and
+exit code 7. Review the previous migration and move its backup outside
+the workspace before retrying. A successful check does not reserve the
+backup path. If an input differs at publication, compare the retained
+originals with the workspace before retrying. The writer attempts to
+restore earlier changes and reports rollback conflicts separately.
+
+If one module fails language 23 ownership checks, the plan may already
+list manifest and lock hashes. No edits are applied. Review the named
+boundary in a separate copy, including the ownership of foreign returns
+and resource cleanup, and run `fairyc check` there before adopting it.
