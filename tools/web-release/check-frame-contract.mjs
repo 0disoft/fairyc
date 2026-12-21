@@ -1,7 +1,7 @@
 // Exercise both profiles using the documented queries, with no writes to the checkout.
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
-import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync} from "node:fs";
+import {execFileSync, spawnSync} from "node:child_process";
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -10,7 +10,7 @@ import {createRequire} from "node:module";
 const Ajv = createRequire(import.meta.url)("ajv/dist/2020");
 const ajv = new Ajv({strict:false});
 const read = file => JSON.parse(readFileSync(file, "utf8"));
-for (const name of ["browser-plan-v1","browser-plan-v2","frame-capabilities-v1","browser-plan-v3",
+for (const name of ["browser-diagnostic-v1","browser-plan-v1","browser-plan-v2","frame-capabilities-v1","browser-plan-v3",
     "browser-bindings-v1","browser-bindings-v2","browser-frames-v1","browser-frames-v2"]) {
     ajv.addSchema(read("spec/cli/" + name + ".schema.json"));
 }
@@ -37,6 +37,53 @@ try {
     mkdirSync(join(work,"src"));
     for (const file of ["fairy.toml","src/main.fy","consumer.mts"])
         copyFileSync(join(source,file),join(work,file));
+    const automation = docs.split("## Automated browser builds\n")[1];
+    const steps = automation.match(/```sh\n([^`]+)```/)[1].trim().split("\n")
+        .map(line => line.split(/\s+/));
+    const [check, plan, link, extract, ...checks] = steps;
+    const product = run("--version").match(/^product: v?(\d+)\.(\d+)\./m);
+    assert(product && (+product[1] > 3 || (+product[1] === 3 && +product[2] >= 39)));
+    assert.deepEqual(check,["fairyc","check","--target",caps.target]);
+    assert.equal(plan[0],"fairyc");
+    assert.equal(link[0],"fairyc");
+    const probe = (args, status, code) => {
+        const result = spawnSync(fc,args.slice(1),{cwd:work,encoding:"utf8",env:{...process.env,PATH:""}});
+        assert.equal(result.status,status,result.stderr);
+        assert.equal(status ? result.stdout : result.stderr,"");
+        const report = JSON.parse(status ? result.stderr : result.stdout);
+        validate(report);
+        if (status) {
+            assert.equal(report.exitCode,status);
+            assert.equal(report.code,code);
+        }
+        return report;
+    };
+    run(...check.slice(1));
+    const wrong = plan.map(arg => arg.replace("=fairy_step","=fairy_wrong"));
+    const empty = probe(plan.map(arg => arg.startsWith("main::") ? "" : arg),2,"EXPORT_FORMAT");
+    assert.equal(empty.actual,"");
+    const error = probe(wrong,6,"FRAME_EXPORT");
+    const corrected = wrong.map(arg => arg.replace("="+error.actual,"="+error.expected));
+    assert.deepEqual(corrected,plan);
+    const planned = probe(corrected,0);
+    probe([...plan,"--frame-buffer"],2,"PROFILE_CONFLICT");
+    const main = join(work,"src/main.fy");
+    const original = readFileSync(main);
+    try {
+        writeFileSync(main,original.toString().replaceAll("i32","i64"));
+        const mismatch = probe(plan,6,"FRAME_SIGNATURE");
+        assert.equal(mismatch.actual,"(i64, i64) -> i64");
+        assert.equal(mismatch.expected,"(i32, i32) -> i32");
+    } finally {
+        writeFileSync(main,original);
+    }
+    run(...link.slice(1));
+    assert.deepEqual(extract,["unzip","build/auto.zip","-d","build/auto"]);
+    execFileSync("unzip",extract.slice(1),{cwd:work});
+    assert.deepEqual(read(join(work,"build/auto/build.json")).arguments,planned.build.arguments);
+    assert.deepEqual(checks,[["node","verify-bindings.mjs","build/auto"],["node","verify.mjs","build/auto"]]);
+    for (const [,script,dir] of checks)
+        execFileSync(process.execPath,[join(source,script),join(work,dir)],{stdio:"inherit"});
     const fixture = read(join(source,"fixture.json"));
     for (const [name,c] of Object.entries(caps.profiles)) {
         const command = commands[1].replace("--frame-buffer-v2",c.flag);

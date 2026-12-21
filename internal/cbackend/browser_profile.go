@@ -42,3 +42,13 @@ func browserType(t hir.Type) string {
 	}
 	return t.String()
 }
+
+// FrameSignatureError retains the verified export types for tooling.
+type FrameSignatureError struct {
+	Parameters []hir.Type
+	Result     hir.Type
+}
+
+const FrameSignature = "(i32, i32) -> i32"
+
+func (*FrameSignatureError) Error() string { return "fairy_step requires " + FrameSignature }

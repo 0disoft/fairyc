@@ -238,7 +238,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		index := indices[i]
 		fn := plan.functions[index]
 		if frames && (fn.ResultType != hir.TypeI32 || !slices.Equal(fn.ParameterTypes, []hir.Type{hir.TypeI32, hir.TypeI32})) {
-			return CABILibrary{}, fmt.Errorf("fairy_step requires (i32, i32) -> i32")
+			return CABILibrary{}, &FrameSignatureError{Parameters: fn.ParameterTypes, Result: fn.ResultType}
 		}
 		result, ok := transport(fn.ResultType)
 		if !ok {

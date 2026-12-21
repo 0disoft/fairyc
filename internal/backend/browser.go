@@ -9,6 +9,12 @@ import (
 	"github.com/0disoft/fairyc/internal/mir"
 )
 
+type MissingBrowserExport string
+
+func (name MissingBrowserExport) Error() string {
+	return fmt.Sprintf("missing browser export %q", string(name))
+}
+
 // Walk only selected roots. A predecessor per symbol gives a bounded,
 // deterministic diagnostic path even for recursive and shared helpers.
 func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFunction) bool) error {
@@ -28,7 +34,7 @@ func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFu
 	for _, name := range roots {
 		f := names[name]
 		if f == nil {
-			return fmt.Errorf("missing browser export %q", name)
+			return MissingBrowserExport(name)
 		}
 		parent[f] = nil
 		queue = append(queue, f)

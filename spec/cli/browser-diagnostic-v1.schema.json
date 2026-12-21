@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-diagnostic:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "code", "exitCode", "message", "hint"],
+  "properties": {
+    "schema": {"const": "fairyc.browser-diagnostic/v1"},
+    "code": {"type": "string"},
+    "exitCode": {"type": "integer", "minimum": 1},
+    "message": {"type": "string", "minLength": 1},
+    "hint": {"type": "string", "minLength": 1},
+    "actual": {"type": "string"},
+    "expected": {"type": "string", "minLength": 1}
+  },
+  "oneOf": [
+    {
+      "required": ["actual", "expected"],
+      "properties": {
+        "exitCode": {"const": 2},
+        "code": {"enum": ["PROFILE_CONFLICT", "EXPORT_FORMAT"]}
+      }
+    },
+    {
+      "required": ["actual", "expected"],
+      "properties": {
+        "exitCode": {"const": 6},
+        "code": {"enum": ["FRAME_EXPORT", "MISSING_EXPORT", "FRAME_SIGNATURE"]}
+      }
+    },
+    {"properties": {"code": {"const": "INVALID_INVOCATION"}, "exitCode": {"const": 2}}},
+    {"properties": {"code": {"const": "SOURCE_ERROR"}, "exitCode": {"const": 3}}},
+    {"properties": {"code": {"const": "BUILD_FAILURE"}, "exitCode": {"const": 6}}},
+    {"properties": {"code": {"const": "COMMAND_FAILURE"}, "exitCode": {"not": {"enum": [2, 3, 6]}}}}
+  ]
+}

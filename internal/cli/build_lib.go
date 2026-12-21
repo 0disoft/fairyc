@@ -25,6 +25,16 @@ import (
 var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, preview bool) int {
+	if preview && slices.Contains(arguments, "--diagnostics-json") {
+		var report browserDiagnostic
+		var messages bytes.Buffer
+		code := buildLibraryCommand(ctx, arguments, sourceRoot, stdout, &messages, preview, &report)
+		return report.write(stderr, code, messages.String())
+	}
+	return buildLibraryCommand(ctx, arguments, sourceRoot, stdout, stderr, preview, nil)
+}
+
+func buildLibraryCommand(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, preview bool, diag *browserDiagnostic) int {
 	var options stableNativeOptions
 	var previewTarget target.ID
 	var previewCompiler string
@@ -46,7 +56,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--plan"}, flagDefinition{Name: "--frame-contract"}, flagDefinition{Name: "--bindings"}, flagDefinition{Name: "--cache"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--plan"}, flagDefinition{Name: "--diagnostics-json"}, flagDefinition{Name: "--frame-contract"}, flagDefinition{Name: "--bindings"}, flagDefinition{Name: "--cache"})
 		for _, profile := range cbackend.BrowserProfiles() {
 			if profile.Flag != "" {
 				schema.Flags = append(schema.Flags, flagDefinition{Name: profile.Flag})
@@ -77,6 +87,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		case "--export":
 			name, symbol, found := strings.Cut(value, "=")
 			if !found || !cABIExportPath.MatchString(name) || symbol == "" {
+				if diag != nil {
+					diag.set("EXPORT_FORMAT", value, "module::function=C_symbol", "Supply a qualified function and a nonempty export name.")
+				}
 				return fmt.Errorf("build-lib --export requires module::function=C_symbol")
 			}
 			exports = append(exports, cbackend.CABIExport{Function: name, Symbol: symbol})
@@ -114,6 +127,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 		return invocationError(stderr, err.Error())
 	}
 	if preview {
+		if diag != nil && previewTarget != target.Wasm32Emscripten {
+			return invocationError(stderr, "--diagnostics-json requires wasm32-unknown-emscripten")
+		}
 		var selected cbackend.BrowserProfile
 		for _, profile := range cbackend.BrowserProfiles() {
 			if !seen[profile.Flag] {
@@ -123,6 +139,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 				return invocationError(stderr, profile.Flag+" requires wasm32-unknown-emscripten")
 			}
 			if selected.Flag != "" {
+				if diag != nil {
+					diag.set("PROFILE_CONFLICT", selected.Flag+" "+profile.Flag, "one browser profile", "Keep only one browser profile flag.")
+				}
 				return invocationError(stderr, "wasm32 build-lib cannot combine "+selected.Flag+" and "+profile.Flag)
 			}
 			selected = profile
@@ -137,7 +156,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			if previewCompiler != "emcc" || abi != (cbackend.CABILibraryOptions{}) || cmake {
 				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
 			}
-			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, selected.Options, seen["--plan"], seen["--frame-contract"], seen["--bindings"], seen["--cache"], stdout, stderr)
+			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, selected.Options, seen, diag, stdout, stderr)
 		}
 		if seen["--bindings"] {
 			return invocationError(stderr, "--bindings requires wasm32-unknown-emscripten")
@@ -323,7 +342,7 @@ func zipLibraryMembers(members []cABILibraryMember) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, planOnly, frameContract, bindings, cache bool, stdout, stderr io.Writer) int {
+func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, flags map[string]bool, diag *browserDiagnostic, stdout, stderr io.Writer) int {
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.Wasm32Emscripten}
 	w, lock, _, code := loadForLowering(root, options.locked, policy, stderr)
 	if code != ExitSuccess {
@@ -342,15 +361,18 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 	}
 	library, err := cbackend.EmitCABILibraryWithOptions(program, exports, cbackend.Profile{Target: target.Wasm32Emscripten, Dialect: cbackend.DialectC11}, abi)
 	if err != nil {
+		if diag != nil {
+			diag.emission(err, exports, abi)
+		}
 		return buildFailure(stderr, err)
 	}
 	plan := cdriver.PlanBrowserLibrary(library, options.release)
-	if bindings {
+	if flags["--bindings"] {
 		plan.EnableBindings()
 	}
-	if planOnly {
+	if flags["--plan"] {
 		var report any = plan
-		if frameContract {
+		if flags["--frame-contract"] {
 			report = map[string]any{"schema": "fairyc.browser-plan/v3", "build": plan, "frameContract": cdriver.FrameContracts()[plan.Profile]}
 		}
 		if err := json.NewEncoder(stdout).Encode(report); err != nil {
@@ -360,7 +382,7 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 	}
 	var metrics cdriver.BrowserCacheMetrics
 	var result cdriver.BrowserLibrary
-	if cache {
+	if flags["--cache"] {
 		result, metrics, err = plan.BuildBrowserLibraryCached(ctx)
 	} else {
 		result, err = plan.BuildBrowserLibrary(ctx)
@@ -383,7 +405,7 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 	if err = publishBuildArtifactWithOptions(root, output, bundle, false, buildPublicationOptions{Mode: 0644, Context: ctx}); err != nil {
 		return buildFailure(stderr, err)
 	}
-	if cache {
+	if flags["--cache"] {
 		if _, err = fmt.Fprintf(stdout, "wasm cache: %s, emcc_version=%d, compile_link=%d, node_verify=%d, cache_bytes=%d\n", metrics.Status, metrics.Probes, metrics.Links, metrics.Verifications, metrics.Bytes); err != nil {
 			return outputError(stderr)
 		}

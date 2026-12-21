@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.38 development preview, language 23. Compare independent
+Fairy C 3.39 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -171,3 +171,31 @@ little-endian i32 fields. For N records, each update needs 8 × N bytes
 in an Int32Array. Select `tickBatch` for deltas and `applyPositions` for
 absolute coordinates. Keep the returned handle for this session only.
 See the [contract](../../docs/abi/wasm32-emscripten.md#frame-input-discovery-in-338).
+
+## Automated browser builds
+
+Use Fairy C 3.39 or later for JSON diagnostics. Run the following from
+this directory. Stop on a nonzero exit and parse stderr as a single
+`fairyc.browser-diagnostic/v1` object for the build-lib commands.
+
+| Stage | Prerequisites | Result |
+| --- | --- | --- |
+| Check and plan | Fairy C alone | Checked source and a JSON plan on stdout |
+| Link | Emscripten 3.1.69 and Node | Verified archive at a fresh output path |
+| CPU | Node and unzip | Checked bindings and sprite bytes |
+| GPU | Playwright, browser and hardware WebGPU | Separate [pixel check](#hardware-webgpu-check) |
+
+```sh
+fairyc check --target wasm32-unknown-emscripten
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc --frame-buffer-v2 --export main::move_axis=fairy_step --bindings --release --plan --frame-contract --diagnostics-json
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc --frame-buffer-v2 --export main::move_axis=fairy_step --bindings --release --diagnostics-json --output build/auto.zip
+unzip build/auto.zip -d build/auto
+node verify-bindings.mjs build/auto
+node verify.mjs build/auto
+```
+
+For `FRAME_EXPORT`, preserve the function on the left of the equals sign
+and correct the symbol to `fairy_step`. For `FRAME_SIGNATURE`, compare the
+actual and expected parameter and return types before changing source.
+For `PROFILE_CONFLICT`, select only the intended profile. Request a new
+plan after correcting the input. See [failure reports](../../docs/abi/wasm32-emscripten.md#browser-diagnostics-in-339).

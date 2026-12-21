@@ -887,3 +887,10 @@ on the Node module path and TypeScript 5.9.3 on PATH. It checks the
 [documented queries](examples/sprite_batch_v2/README.md#frame-input-discovery),
 both profile schemas, mixed-profile rejection, checked Wasm calls and
 the TypeScript consumer in a temporary workspace. This check needs no GPU.
+
+The same workflow checks the [automated build commands](examples/sprite_batch_v2/README.md#automated-browser-builds)
+against Fairy C 3.39 or later. It runs plans without external tools on
+PATH, validates failure reports against the browser diagnostic schema,
+corrects an invalid export from that report and links the verified plan.
+The Node probes check the resulting bindings and sprite data. Hardware
+pixel verification remains a separate check.

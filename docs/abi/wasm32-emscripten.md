@@ -848,3 +848,28 @@ Register the frame capabilities schema and browser plan schemas v1 and v2
 by their declared IDs before validating the v3 report. The
 [contract check](../../tools/web-release/check-frame-contract.mjs) demonstrates
 discovery, validation and execution against both real modules.
+
+## Browser diagnostics in 3.39
+
+For browser `experimental build-lib`, opt in with `--diagnostics-json`.
+On failure, parse the [single JSON object](../../spec/cli/browser-diagnostic-v1.schema.json)
+on stderr and check the process exit status. Do not parse the human
+message or hint to select a recovery path. Success retains the existing
+stdout format. The `--plan` command already returns JSON. Do not add
+`--json`. Without the option the CLI retains its text errors and usage.
+
+| Code | Exit | Action |
+| --- | ---: | --- |
+| EXPORT_FORMAT | 2 | Use module::function=C_symbol |
+| PROFILE_CONFLICT | 2 | Choose one profile flag |
+| FRAME_EXPORT | 6 | Map exactly one function to fairy_step |
+| MISSING_EXPORT | 6 | Check the source module and function name |
+| FRAME_SIGNATURE | 6 | Compare the verified signature with (i32, i32) → i32 |
+| INVALID_INVOCATION | 2 | Correct command options |
+| SOURCE_ERROR | 3 | Resolve workspace diagnostics |
+| BUILD_FAILURE | 6 | Inspect the build or toolchain failure |
+| COMMAND_FAILURE | other | Inspect the reported command failure |
+
+The first five codes include `actual` and `expected`. All reports include
+`schema`, `code`, `exitCode`, `message` and `hint`. A new plan validates
+the corrected input without invoking a linker. See the [automation example](../../examples/sprite_batch_v2/README.md#automated-browser-builds).
