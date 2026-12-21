@@ -46,7 +46,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 	}
 	if preview {
 		schema.Experimental = true
-		schema.Flags = append(schema.Flags, flagDefinition{Name: "--plan"}, flagDefinition{Name: "--bindings"}, flagDefinition{Name: "--cache"})
+		schema.Flags = append(schema.Flags, flagDefinition{Name: "--plan"}, flagDefinition{Name: "--frame-contract"}, flagDefinition{Name: "--bindings"}, flagDefinition{Name: "--cache"})
 		for _, profile := range cbackend.BrowserProfiles() {
 			if profile.Flag != "" {
 				schema.Flags = append(schema.Flags, flagDefinition{Name: profile.Flag})
@@ -127,6 +127,9 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			}
 			selected = profile
 		}
+		if seen["--frame-contract"] && (!seen["--plan"] || !(selected.Options.BrowserFrames || selected.Options.BrowserFramesV2)) {
+			return invocationError(stderr, "--frame-contract requires --plan and either --frame-buffer or --frame-buffer-v2")
+		}
 		if seen["--cache"] && (previewTarget != target.Wasm32Emscripten || seen["--plan"]) {
 			return invocationError(stderr, "--cache requires a wasm32 build without --plan")
 		}
@@ -134,7 +137,7 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			if previewCompiler != "emcc" || abi != (cbackend.CABILibraryOptions{}) || cmake {
 				return invocationError(stderr, "wasm32 build-lib requires --cc emcc and scalar exports without native bundle options")
 			}
-			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, selected.Options, seen["--plan"], seen["--bindings"], seen["--cache"], stdout, stderr)
+			return buildBrowserLibrary(ctx, sourceRoot, output, exports, options, selected.Options, seen["--plan"], seen["--frame-contract"], seen["--bindings"], seen["--cache"], stdout, stderr)
 		}
 		if seen["--bindings"] {
 			return invocationError(stderr, "--bindings requires wasm32-unknown-emscripten")
@@ -320,7 +323,7 @@ func zipLibraryMembers(members []cABILibraryMember) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, planOnly, bindings, cache bool, stdout, stderr io.Writer) int {
+func buildBrowserLibrary(ctx context.Context, root, output string, exports []cbackend.CABIExport, options stableNativeOptions, abi cbackend.CABILibraryOptions, planOnly, frameContract, bindings, cache bool, stdout, stderr io.Writer) int {
 	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: target.Wasm32Emscripten}
 	w, lock, _, code := loadForLowering(root, options.locked, policy, stderr)
 	if code != ExitSuccess {
@@ -346,7 +349,11 @@ func buildBrowserLibrary(ctx context.Context, root, output string, exports []cba
 		plan.EnableBindings()
 	}
 	if planOnly {
-		if err := json.NewEncoder(stdout).Encode(plan); err != nil {
+		var report any = plan
+		if frameContract {
+			report = map[string]any{"schema": "fairyc.browser-plan/v3", "build": plan, "frameContract": cdriver.FrameContracts()[plan.Profile]}
+		}
+		if err := json.NewEncoder(stdout).Encode(report); err != nil {
 			return outputError(stderr)
 		}
 		return ExitSuccess

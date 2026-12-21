@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "urn:fairyc:browser-plan:v3",
+  "required": [
+    "schema",
+    "build",
+    "frameContract"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.browser-plan/v3"
+    },
+    "build": {
+      "type": "object"
+    },
+    "frameContract": {
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "build": {
+          "$ref": "urn:fairyc:browser-plan:v1",
+          "properties": {
+            "profile": {
+              "const": "frames"
+            }
+          }
+        },
+        "frameContract": {
+          "$ref": "urn:fairyc:frame-capabilities:v1#/properties/profiles/properties/frames"
+        }
+      }
+    },
+    {
+      "properties": {
+        "build": {
+          "$ref": "urn:fairyc:browser-plan:v2",
+          "properties": {
+            "profile": {
+              "const": "frames-v2"
+            }
+          }
+        },
+        "frameContract": {
+          "$ref": "urn:fairyc:frame-capabilities:v1#/properties/profiles/properties/frames-v2"
+        }
+      }
+    }
+  ]
+}

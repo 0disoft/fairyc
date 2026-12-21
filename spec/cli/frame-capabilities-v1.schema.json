@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "urn:fairyc:frame-capabilities:v1",
+  "required": [
+    "profiles",
+    "schema",
+    "target"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.frame-capabilities/v1"
+    },
+    "target": {
+      "const": "wasm32-unknown-emscripten"
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frames",
+        "frames-v2"
+      ],
+      "properties": {
+        "frames": {
+          "const": {
+            "flag": "--frame-buffer",
+            "version": 1,
+            "byteOrder": "little",
+            "recordBytes": 16,
+            "fields": [
+              {
+                "name": "x",
+                "type": "i32",
+                "offset": 0
+              },
+              {
+                "name": "y",
+                "type": "i32",
+                "offset": 4
+              },
+              {
+                "name": "width",
+                "type": "i32",
+                "offset": 8
+              },
+              {
+                "name": "height",
+                "type": "i32",
+                "offset": 12
+              }
+            ],
+            "minRecords": 1,
+            "maxRecords": 65536,
+            "inputBytesFormula": "fixedBytes + bytesPerRecord * recordCount",
+            "updates": [
+              {
+                "method": "tick",
+                "mode": "delta",
+                "transport": "scalar",
+                "bytesPerRecord": 0,
+                "fixedBytes": 4,
+                "fields": [
+                  {
+                    "name": "dx",
+                    "type": "i32",
+                    "offset": 0
+                  }
+                ],
+                "axes": [
+                  "x"
+                ]
+              }
+            ],
+            "atomic": true,
+            "handleScope": "session-instance-generation",
+            "invalidatedBy": [
+              "successful-update",
+              "instance-replacement",
+              "shutdown"
+            ],
+            "trapRestore": "initial",
+            "retryFailedTick": false
+          }
+        },
+        "frames-v2": {
+          "const": {
+            "flag": "--frame-buffer-v2",
+            "version": 2,
+            "byteOrder": "little",
+            "recordBytes": 16,
+            "fields": [
+              {
+                "name": "x",
+                "type": "i32",
+                "offset": 0
+              },
+              {
+                "name": "y",
+                "type": "i32",
+                "offset": 4
+              },
+              {
+                "name": "width",
+                "type": "i32",
+                "offset": 8
+              },
+              {
+                "name": "height",
+                "type": "i32",
+                "offset": 12
+              }
+            ],
+            "minRecords": 1,
+            "maxRecords": 65536,
+            "inputBytesFormula": "fixedBytes + bytesPerRecord * recordCount",
+            "updates": [
+              {
+                "method": "tickBatch",
+                "mode": "delta",
+                "transport": "Int32Array",
+                "bytesPerRecord": 8,
+                "fixedBytes": 0,
+                "fields": [
+                  {
+                    "name": "dx",
+                    "type": "i32",
+                    "offset": 0
+                  },
+                  {
+                    "name": "dy",
+                    "type": "i32",
+                    "offset": 4
+                  }
+                ],
+                "axes": [
+                  "x",
+                  "y"
+                ]
+              },
+              {
+                "method": "applyPositions",
+                "mode": "absolute",
+                "transport": "Int32Array",
+                "bytesPerRecord": 8,
+                "fixedBytes": 0,
+                "fields": [
+                  {
+                    "name": "x",
+                    "type": "i32",
+                    "offset": 0
+                  },
+                  {
+                    "name": "y",
+                    "type": "i32",
+                    "offset": 4
+                  }
+                ],
+                "axes": [
+                  "x",
+                  "y"
+                ]
+              }
+            ],
+            "atomic": true,
+            "handleScope": "session-instance-generation",
+            "invalidatedBy": [
+              "successful-update",
+              "instance-replacement",
+              "shutdown"
+            ],
+            "trapRestore": "last-published",
+            "retryFailedTick": false
+          }
+        }
+      }
+    }
+  }
+}

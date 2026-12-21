@@ -813,3 +813,38 @@ leave the previous attachment intact and obtain a new handle with
 `session.frame()` before redrawing. The example compares GPU records and
 pixels after both update modes, after a trap and after recovery. This
 optional check is independent of the projection release profile.
+
+## Frame input discovery in 3.38
+
+Use `fairyc capabilities --frame-contract --json` outside a workspace to
+read [frame capabilities](../../spec/cli/frame-capabilities-v1.schema.json).
+The only optional filter is `--target wasm32-unknown-emscripten`. This
+reports the two frame contracts regardless of local SDK installation.
+
+In the [sprite example](../../examples/sprite_batch_v2/README.md#frame-input-discovery),
+add `--frame-contract` to a frame profile's `experimental build-lib --plan`.
+The [v3 report](../../spec/cli/browser-plan-v3.schema.json) contains
+the original build plan under `build` and the selected discovery entry
+under `frameContract`. Do not add `--json` to the plan. The contract
+option does not apply to scalar libraries or actual builds. Omitting it
+keeps the original CLI reports, artifacts and cache inputs.
+
+1. Select the entry by profile key and verify its version. Select an
+   update by mode. Check the record count against both inclusive bounds.
+2. Initialize N records of `recordBytes` each. All field offsets are
+   zero-based bytes relative to one record or input element. Values are
+   signed little-endian i32. For updates, compute the byte count from
+   `fixedBytes + bytesPerRecord * recordCount` using the numeric fields.
+   Never evaluate the formula string as code.
+3. For `frames`, pass one signed number to `tick` for all x coordinates.
+   For `frames-v2`, pass exactly 2 × N Int32Array elements to `tickBatch`
+   or `applyPositions`. The listed axes change and dimensions are preserved.
+4. Retain handles only for the current session, instance and generation.
+   Growth preserves identity. A successful update, instance replacement
+   or shutdown invalidates earlier handles. Failed ticks are never replayed.
+   A trap restores initial records in v1 and the last published records in v2.
+
+Register the frame capabilities schema and browser plan schemas v1 and v2
+by their declared IDs before validating the v3 report. The
+[contract check](../../tools/web-release/check-frame-contract.mjs) demonstrates
+discovery, validation and execution against both real modules.

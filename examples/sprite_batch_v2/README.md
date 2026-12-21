@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.37 development preview, language 23. Compare independent
+Fairy C 3.38 development preview, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -154,3 +154,20 @@ The failed tick must leave the GPU attachment and buffers unchanged.
 Readbacks are for verification only. Exit 0 means hardware verification
 passed. Exit 2 with `not-run` means missing prerequisites or no accepted
 hardware adapter. A validation failure exits nonzero.
+
+## Frame input discovery
+
+From this directory, run these read-only commands without Emscripten.
+The first also works outside a workspace.
+
+```sh
+fairyc capabilities --frame-contract --json
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc --frame-buffer-v2 --export main::move_axis=fairy_step --bindings --plan --frame-contract
+```
+
+Read `profiles["frames-v2"]` from discovery or `frameContract` from the
+checked plan. The original plan is under `build`. Each record has four
+little-endian i32 fields. For N records, each update needs 8 × N bytes
+in an Int32Array. Select `tickBatch` for deltas and `applyPositions` for
+absolute coordinates. Keep the returned handle for this session only.
+See the [contract](../../docs/abi/wasm32-emscripten.md#frame-input-discovery-in-338).

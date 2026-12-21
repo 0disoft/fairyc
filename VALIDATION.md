@@ -877,3 +877,13 @@ path and run `sh examples/rv64_board/verify.sh`. Expect exit 42 for the
 valid probe and 132 for each deliberate trap in both modes. Neither probe
 certifies hardware startup. Follow the [release procedure](docs/ops/release.md)
 for fresh Linux and Windows receipts tied to the same final revision.
+
+## Browser frame input contracts
+
+The manually dispatched Web candidate evidence workflow runs
+`node tools/web-release/check-frame-contract.mjs` from the repository root.
+It needs Go, Emscripten 3.1.69, Node with Web Crypto, unzip, Ajv 8.20.0
+on the Node module path and TypeScript 5.9.3 on PATH. It checks the
+[documented queries](examples/sprite_batch_v2/README.md#frame-input-discovery),
+both profile schemas, mixed-profile rejection, checked Wasm calls and
+the TypeScript consumer in a temporary workspace. This check needs no GPU.

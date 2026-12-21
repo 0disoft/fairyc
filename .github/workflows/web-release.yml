@@ -40,9 +40,12 @@ jobs:
           ./emsdk/emsdk activate 3.1.69
           echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
           echo "EM_CONFIG=$RUNNER_TEMP/emsdk/.emscripten" >> "$GITHUB_ENV"
-          npm install --prefix pw --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          npm install --prefix pw --ignore-scripts --no-fund --no-audit playwright@1.62.1 ajv@8.20.0 typescript@5.9.3
           node pw/node_modules/playwright/cli.js install --with-deps chromium firefox
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/pw/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check frame discovery against Wasm, declarations and documented commands
+        run: node tools/web-release/check-frame-contract.mjs
       - name: Check web evidence rules
         run: node --test tools/web-release/*.test.mjs
       - name: Measure candidate profiles

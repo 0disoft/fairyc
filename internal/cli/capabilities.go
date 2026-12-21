@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/backend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hardware"
 	"github.com/0disoft/fairyc/internal/parallel"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
@@ -19,10 +20,12 @@ func capabilities(args []string, out, stderr io.Writer) int {
 	var id target.ID
 	var operation string
 	var kind backend.Kind
-	matrix, plans := false, false
+	matrix, plans, frames := false, false, false
 	jsonFlag, details := false, false
 	for len(args) > 0 {
 		switch {
+		case args[0] == "--frame-contract" && !frames:
+			frames = true
 		case args[0] == "--lowering" && !plans:
 			plans = true
 		case args[0] == "--matrix" && !matrix:
@@ -52,6 +55,15 @@ func capabilities(args []string, out, stderr io.Writer) int {
 		args = args[1:]
 	}
 	matrix = plans || matrix || operation != "" || kind != ""
+	if frames {
+		if !jsonFlag || matrix || details || (id != "" && id != target.Wasm32Emscripten) {
+			return invocationError(stderr, "expected capabilities --frame-contract --json [--target wasm32-unknown-emscripten]")
+		}
+		if json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.frame-capabilities/v1", "target": target.Wasm32Emscripten, "profiles": cdriver.FrameContracts()}) != nil {
+			return outputError(stderr)
+		}
+		return ExitSuccess
+	}
 	if !matrix && !jsonFlag && id == "" {
 		return invocationError(stderr, "expected --json or --target <id>")
 	}
