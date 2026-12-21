@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"reflect"
@@ -28,6 +29,7 @@ import (
 const bundleV2Schema = "fairyc.package-bundle/v2"
 
 type bundleV2 struct {
+	Mixed  bool   `json:"mixed_modules,omitempty"`
 	Schema string `json:"schema"`
 	bundleIdentity
 	Root    string                       `json:"root"`
@@ -41,9 +43,10 @@ type bundleDecision struct {
 	Action     string `json:"action"`
 }
 type bundleReport struct {
-	reused    int
-	Schema    string `json:"schema"`
-	Operation string `json:"operation"`
+	ModulesReused int `json:"modules_reused,omitempty"`
+	reused        int
+	Schema        string `json:"schema"`
+	Operation     string `json:"operation"`
 	bundleIdentity
 	Trust          string                           `json:"trust_sha256"`
 	ProducerNative string                           `json:"producer_native_sha256"`
@@ -87,6 +90,7 @@ func readTrustedBundle(root, file, trust string, report *bundleReport) (bundleV2
 	seen := map[string]bool{}
 	keys := map[packagecache.Key]bool{}
 	n := 0
+	stagingRecords := len(b.Records)
 	for _, p := range b.Plan.Packages {
 		if !slices.Contains(signer.Packages, p.UID) {
 			return b, fmt.Errorf("signer %s not authorized for %s", signer.ID, p.UID)
@@ -106,6 +110,29 @@ func readTrustedBundle(root, file, trust string, report *bundleReport) (bundleV2
 			return b, fmt.Errorf("invalid bundle package coordinate")
 		}
 		seen[p.Coordinate] = true
+		if b.Mixed {
+			if p.Key != nil {
+				stagingRecords++
+				if stagingRecords > 256 {
+					return b, fmt.Errorf("mixed bundle exceeds 256 staging records")
+				}
+			}
+			if p.Key != nil && !p.SourceOnly || p.Key == nil && len(p.Modules) > 0 {
+				return b, fmt.Errorf("invalid mixed package owner")
+			}
+			for i, m := range p.Modules {
+				if !fs.ValidPath(m.Path) || !strings.HasSuffix(m.Path, ".fy") || i > 0 && m.Path <= p.Modules[i-1].Path {
+					return b, fmt.Errorf("invalid module path or order")
+				}
+				if n >= len(b.Records) || b.Records[n].Key != m.Key || keys[m.Key] || b.Records[n].PublicInterface.String() != p.Interface {
+					return b, fmt.Errorf("invalid module record ownership")
+				}
+				keys[m.Key] = true
+				n++
+			}
+		} else if len(p.Modules) != 0 {
+			return b, fmt.Errorf("unexpected module records")
+		}
 		if p.SourceOnly && p.Key == nil {
 			return b, fmt.Errorf("missing source-only package key")
 		}
@@ -141,12 +168,16 @@ func readTrustedBundle(root, file, trust string, report *bundleReport) (bundleV2
 func runBundleV2(ctx context.Context, root string, args []string, release bool, out, stderr io.Writer) int {
 	op := args[0]
 	exporting := op == "export"
+	mixed := len(args) > 1 && args[len(args)-1] == "--mixed-modules"
+	if mixed {
+		args = args[:len(args)-1]
+	}
 	if op == "import" && len(args) == 5 && args[4] == "--dry-run" {
 		op = "dry-run"
 		args = args[:4]
 	}
 	if exporting && (len(args) != 2 || args[1] != "--v2") || !exporting && (len(args) != 4 || args[2] != "--trust" || args[1] == "" || args[3] == "" || strings.HasPrefix(args[1], "-") || strings.HasPrefix(args[3], "-")) {
-		return invocationError(stderr, "expected package-bundle export --v2 or verify/import/build <bundle> --trust <policy> [--dry-run for import] [--release]")
+		return invocationError(stderr, "expected package-bundle export --v2 or verify/import/build <bundle> --trust <policy> [--dry-run for import] [--mixed-modules] [--release]")
 	}
 	fail := func(err error) int { return packageFailure(stderr, err) }
 	report := bundleReport{Schema: "fairyc.package-bundle-report/v1", Operation: op}
@@ -157,6 +188,9 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 		if err != nil {
 			return fail(err)
 		}
+	}
+	if !exporting && signed.Mixed != mixed {
+		return fail(fmt.Errorf("bundle and --mixed-modules selection differ"))
 	}
 	var digest [32]byte
 	w, lockState, err := loadWorkspaceWithLockDigest(root, true, &digest)
@@ -190,7 +224,7 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 		return fail(err)
 	}
 	report.bundleIdentity = bundleIdentity{compilerID.String(), fmt.Sprintf("%x", digest), string(opt.targetID), nativeProfileName(release), opt.control.Lock.Expected}
-	current := bundleV2{Schema: bundleV2Schema, bundleIdentity: report.bundleIdentity, Root: coords[rootID].String()}
+	current := bundleV2{Mixed: mixed, Schema: bundleV2Schema, bundleIdentity: report.bundleIdentity, Root: coords[rootID].String()}
 	if !exporting && (signed.Root != current.Root || signed.Compiler != current.Compiler || signed.Target != current.Target || signed.Profile != current.Profile) {
 		return fail(fmt.Errorf("bundle compiler, root, target or profile mismatch"))
 	}
@@ -202,7 +236,11 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 	limits := bundleLimits()
 	cfg := workspacecompiler.Configuration{Target: opt.targetID, MaxArtifactBytes: 2 << 20, Persistent: &workspacecompiler.PersistentConfiguration{Root: temp, CompilerBuild: current.Compiler, Limits: limits, ReusePartial: true}}
 
-	checked, err := workspacecompiler.CheckBundleV2(ctx, w, cfg, func(plan workspacecompiler.BundlePlan) error {
+	check := workspacecompiler.CheckBundleV2
+	if mixed {
+		check = workspacecompiler.CheckMixedBundleV2
+	}
+	checked, err := check(ctx, w, cfg, func(plan workspacecompiler.BundlePlan) error {
 		current.Plan = plan
 		if exporting {
 			return nil
@@ -212,7 +250,7 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 	if err != nil {
 		return fail(err)
 	}
-	if checked.Cache.Hits != report.reused {
+	if checked.Cache.Hits != report.reused || mixed && checked.Cache.ModulesReused != report.ModulesReused {
 		return fail(fmt.Errorf("staged bundle reuse mismatch"))
 	}
 	if exporting || op == "import" || op == "dry-run" {
@@ -222,7 +260,25 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 		}
 		defer stage.Close()
 		skipped := checked.Cache.StoreSkipped
+		if mixed {
+			skipped = 0
+		}
 		for i, p := range current.Plan.Packages {
+			if mixed {
+				var available []workspacecompiler.BundleModule
+				for _, m := range p.Modules {
+					r, ok := stage.GetWithOptions(m.Key, packagecache.DiskGetOptions{Context: ctx})
+					if ctx.Err() != nil {
+						return fail(ctx.Err())
+					}
+					if ok {
+						current.Records = append(current.Records, r)
+						available = append(available, m)
+					}
+				}
+				current.Plan.Packages[i].Modules = available
+				continue
+			}
 			if p.Key == nil {
 				continue
 			}
@@ -240,7 +296,7 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 			}
 			current.Records = append(current.Records, r)
 		}
-		if skipped != 0 || len(current.Records) == 0 {
+		if skipped != 0 || len(current.Records) == 0 && (!mixed || exporting) {
 			return fail(fmt.Errorf("no complete set of cacheable package records"))
 		}
 		if exporting {
@@ -256,7 +312,7 @@ func runBundleV2(ctx context.Context, root string, args []string, release bool, 
 		if err = bindNativeLock(root, &opt, workspaceCompilePolicy{}, &digest); err != nil {
 			return fail(err)
 		}
-		if op == "import" {
+		if op == "import" && len(current.Records) > 0 {
 			if err = publishBundleRecords(ctx, w.Root, current.Plan.Namespace, limits, current.Records); err != nil {
 				return fail(err)
 			}
@@ -315,6 +371,8 @@ func (report *bundleReport) stageMatching(ctx context.Context, temp string, plan
 		return e
 	}
 	defer stage.Close()
+	batch := stage.BeginBatch()
+	defer batch.Close()
 	incoming := map[string]workspacecompiler.BundlePackage{}
 	records := map[packagecache.Key]packagecache.Record{}
 	for _, p := range signed.Plan.Packages {
@@ -330,6 +388,21 @@ func (report *bundleReport) stageMatching(ctx context.Context, temp string, plan
 		action := "interface-only"
 		if p.Key != nil {
 			action = "lowered"
+			if signed.Mixed {
+				old := incoming[p.Coordinate]
+				if old.UID == p.UID && old.Interface == p.Interface && reflect.DeepEqual(old.Ownership, p.Ownership) {
+					for _, m := range p.Modules {
+						if !slices.Contains(old.Modules, m) {
+							continue
+						}
+						if err := batch.Put(records[m.Key]); err != nil {
+							return err
+						}
+						report.ModulesReused++
+						action = "partial"
+					}
+				}
+			}
 			if old, ok := incoming[p.Coordinate]; ok && !old.SourceOnly && old.Key != nil && *old.Key == *p.Key {
 				if !reflect.DeepEqual(old, p) {
 					return fmt.Errorf("inconsistent signed metadata for %s", p.UID)
@@ -343,5 +416,5 @@ func (report *bundleReport) stageMatching(ctx context.Context, temp string, plan
 		}
 		report.Packages = append(report.Packages, bundleDecision{p.UID, p.Coordinate, p.Source, action})
 	}
-	return nil
+	return batch.Close()
 }

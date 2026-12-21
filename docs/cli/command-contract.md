@@ -154,6 +154,42 @@ manifests and lock before reopening with the previous compiler. See
 All four forms accept a final `--release`. See [ADR 0585](../adr/0585-signed-package-bundles-v2.md)
 for key rotation, package scopes, signing and recovery.
 
+### Experimental mixed module transfer (3.26)
+
+Append `--mixed-modules` on both sides, after `--dry-run` if used and
+before `--release`. The option requires ordinary source with inline
+functions and a resolved module graph. Use the existing source build for
+closures, state transactions, generic workspaces or uncertain dependencies.
+
+```sh
+fairyc package-bundle export --v2 --mixed-modules > modules.json
+# Sign the exact JSON line as modules.json.sig following ADR 0585.
+fairyc package-bundle verify modules.json --trust trust.json --mixed-modules
+fairyc package-bundle import modules.json --trust trust.json --dry-run --mixed-modules
+fairyc package-bundle build modules.json --trust trust.json --mixed-modules
+```
+
+The producer excludes inline providers and their direct and transitive
+importers. Only independent function modules from local, multi-module
+packages are eligible. Staging allows at most 256 records including
+locally rebuilt packages. Consumers recompute the graph, module keys and
+owner coordinates, lower misses and verify the combined program before use.
+Import publishes eligible module records only. The ordinary v2 format and
+commands remain available without this option.
+
+To compare warm compiler sessions, run the following from the repository root.
+
+```sh
+FAIRYC_MEASURE_MIXED_BUNDLE=1 go test -count=1 -v ./internal/workspacecompiler -run '^TestMixedInlineBundle$'
+```
+
+The fixture edits one file in a 100-module workspace. It alternates 30
+checks per store after warm-up, comparing a local cache with one seeded
+from producer projections. Times include session creation, checking and
+close. They exclude workspace loading, initial transfer, signing, C
+compilation and linking. The feature remains opt-in because a 20% p95
+reduction has not been demonstrated.
+
 ## Generic ownership review (Go CLI, language 21)
 
 `fairyc ownership-diff --templates <baseline-directory> <candidate-directory>`

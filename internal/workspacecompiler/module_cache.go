@@ -19,7 +19,7 @@ type moduleKeys map[hir.PackageID]map[string]packagecache.Key
 // Only on package misses. Use the resolved module graph, the exact
 // source file and checked module. Keep the public and dependency hashes,
 // replacing whole-package source identity with the stable coordinate.
-func identifyModules(ctx context.Context, w workspaceloader.Workspace, input semantic.PackageInput, live hir.Package, meta []workspaceloader.SemanticPackage, inputs map[hir.PackageID]packagecache.Inputs, inlineLeaves bool) moduleKeys {
+func identifyModules(ctx context.Context, w workspaceloader.Workspace, input semantic.PackageInput, live hir.Package, meta []workspaceloader.SemanticPackage, inputs map[hir.PackageID]packagecache.Inputs, inlineLeaves, independentOnly bool) moduleKeys {
 	counts := map[hir.PackageID]int{}
 	for _, m := range live.Modules {
 		if len(m.Functions) > 0 {
@@ -97,6 +97,9 @@ func identifyModules(ctx context.Context, w workspaceloader.Workspace, input sem
 		}
 		index, ok := graph.sources[source]
 		if !ok || graph.modules[index] != m.Path {
+			continue
+		}
+		if independentOnly && impact[index] != [32]byte{} {
 			continue
 		}
 		if seeds[index] != [32]byte{} && (!inlineLeaves || len(graph.forward[index]) != 0 || !inlineLeaf(m)) {

@@ -112,6 +112,7 @@ type Session struct {
 	// Test-only until the mixed edit benchmark meets the latency gate.
 	reuseInlineLeaves bool
 	bundle            bundleHook
+	bundleModules     moduleKeys
 	collectKeys       func([]hir.PackageID, map[hir.PackageID]packagecache.Key)
 	storage           string
 	target            target.Spec
@@ -293,7 +294,10 @@ func (session *Session) checkContext(ctx context.Context, workspace workspaceloa
 			session.collectKeys(owners, keys)
 		}
 		modules := func() moduleKeys {
-			return identifyModules(ctx, workspace, *input, analysis.Semantic.HIR, metadata, inputs, session.reuseInlineLeaves && session.bundle == nil && session.collectKeys == nil)
+			if session.bundleModules != nil {
+				return session.bundleModules
+			}
+			return identifyModules(ctx, workspace, *input, analysis.Semantic.HIR, metadata, inputs, session.reuseInlineLeaves && session.bundle == nil && session.collectKeys == nil, false)
 		}
 		return session.checkPersistent(ctx, analysis, identities, coordinates, interfaces, bodies, owners, keys, report, modules)
 	}

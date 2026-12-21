@@ -292,3 +292,88 @@ func TestSignedPackageBundleV2ProfileMatrix(t *testing.T) {
 		}
 	}
 }
+
+func TestSignedPackageBundleMixed(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	main := "module main; import leaf as leaf; import mid as mid; import answer as answer; fn i32 main(){return mid::value()+leaf::value()+answer::value()-46;}"
+	root := writeWorkspaceSessionFixture(t, main)
+	writeWorkspaceFile(t, root, "src/mid.fy", "module mid; import special as special; pub fn i32 value(){return special::value();}")
+	writeWorkspaceFile(t, root, "src/special.fy", "module special; @inline pub fn i32 value(){return 1;}")
+	writeWorkspaceFile(t, root, "src/leaf.fy", "module leaf; pub fn i32 value(){return 2;}")
+	prepareNativeProfile(t, root)
+	run := func(want int, args ...string) string {
+		t.Helper()
+		code, out, diag := runForTest(append([]string{"package-bundle"}, args...), root)
+		if code != want {
+			t.Fatalf("%v returned %d: %s %s", args, code, diag, out)
+		}
+		return out
+	}
+	run(ExitPackageFailure, "export", "--v2")
+	data := run(0, "export", "--v2", "--mixed-modules")
+	var b bundleV2
+	if err := json.Unmarshal([]byte(data), &b); err != nil || len(b.Records) != 1 || !b.Mixed {
+		t.Fatal(err, len(b.Records))
+	}
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeWorkspaceFile(t, root, "trust.json", fmt.Sprintf(`{"schema":"fairyc.package-bundle-trust/v1","keys":[{"id":"team","publicKey":"%x","revoked":false,"packages":["example.session.app","example.session.answer"]}]}`, pub))
+	sign := func(payload string) {
+		writeWorkspaceFile(t, root, "packages.json", payload)
+		writeWorkspaceFile(t, root, "packages.json.sig", string(ed25519.Sign(priv, []byte(payload))))
+	}
+	sign(data)
+	run(ExitPackageFailure, "verify", "packages.json", "--trust", "trust.json")
+	check := func(op string, want int, extra ...string) bundleReport {
+		t.Helper()
+		args := append([]string{op, "packages.json", "--trust", "trust.json"}, extra...)
+		out := run(0, append(args, "--mixed-modules")...)
+		var report bundleReport
+		if err := json.Unmarshal([]byte(out), &report); err != nil || report.ModulesReused != want {
+			t.Fatal(err, out)
+		}
+		return report
+	}
+	check("verify", 1)
+	original := b.Records[0].Artifacts[0].Data
+	b.Records[0].Artifacts[0].Data = []byte("{}")
+	broken, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sign(string(broken) + "\n")
+	run(ExitPackageFailure, "import", "packages.json", "--trust", "trust.json", "--mixed-modules")
+	b.Records[0].Artifacts[0].Data = original
+	sign(data)
+	writeWorkspaceFile(t, root, "src/special.fy", "module special; @inline pub fn i32 value(){return 2;}")
+	prepareNativeProfile(t, root)
+	check("import", 1, "--dry-run")
+	report := check("build", 1)
+	if report.Build == nil {
+		t.Fatal("missing receipt")
+	}
+	if err := exec.Command(filepath.Join(root, report.Build.Artifact.Path)).Run(); err != nil {
+		t.Fatal(err)
+	}
+	check("import", 1)
+	writeWorkspaceFile(t, root, "src/leaf.fy", "module leaf; pub fn i32 value(){return 4;}")
+	prepareNativeProfile(t, root)
+	check("verify", 0)
+	for i, p := range b.Plan.Packages {
+		if len(p.Modules) == 0 {
+			continue
+		}
+		if p.Modules[0].Path != "leaf.fy" {
+			t.Fatal(p.Modules)
+		}
+		b.Plan.Packages[i].Modules[0].Path = "../leaf.fy"
+	}
+	bad, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sign(string(bad) + "\n")
+	run(ExitPackageFailure, "verify", "packages.json", "--trust", "trust.json", "--mixed-modules")
+}

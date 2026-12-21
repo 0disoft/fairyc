@@ -212,6 +212,13 @@ failures 7. Native build failures retain status 6. A successful verification
 can have zero reusable packages. Only build checks the actual C tool work
 against the native lock.
 
+An opt-in mixed v2 envelope sets `mixed_modules: true`. Function owners
+are `source_only` at package level. Their optional `modules` list contains
+source-relative `path` and `key` pairs sorted by path. Records follow
+package and module order. No whole-package record is transferred. The
+report uses `partial` when a package reuses any verified module and includes
+`modules_reused` for a nonzero total. Verification may lower every module.
+
 ## Repository Type Contract
 
 This repository type owns command behavior, arguments, flags, config loading, exit codes, terminal output, JSON output, runtime compatibility, and shell integration contracts.

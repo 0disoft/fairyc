@@ -3,6 +3,8 @@ package workspacecompiler
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/0disoft/fairyc/internal/admission"
 	"github.com/0disoft/fairyc/internal/compiler"
@@ -60,6 +62,10 @@ type BundlePlan struct {
 	Language  string          `json:"language"`
 	Packages  []BundlePackage `json:"packages"`
 }
+type BundleModule struct {
+	Path string           `json:"path"`
+	Key  packagecache.Key `json:"key"`
+}
 type BundlePackage struct {
 	UID             string                         `json:"uid"`
 	Coordinate      string                         `json:"coordinate"`
@@ -70,6 +76,7 @@ type BundlePackage struct {
 	Ownership       []BundleContract               `json:"ownership,omitempty"`
 	Specializations []genericplan.SpecializationID `json:"specializations,omitempty"`
 	SourceOnly      bool                           `json:"source_only,omitempty"`
+	Modules         []BundleModule                 `json:"modules,omitempty"`
 	Key             *packagecache.Key              `json:"key,omitempty"`
 }
 type BundleContract struct {
@@ -83,6 +90,15 @@ type bundleHook func(string, []workspaceloader.SemanticPackage, hir.Package, map
 // CheckBundleV2 runs the normal source session against an isolated directory.
 // stage can seed exact records only after current keys have been calculated.
 func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configuration, stage func(BundlePlan) error) (Result, error) {
+	return checkBundleV2(ctx, w, cfg, stage, false)
+}
+
+// CheckMixedBundleV2 exchanges independent projections only, never package hits.
+func CheckMixedBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configuration, stage func(BundlePlan) error) (Result, error) {
+	return checkBundleV2(ctx, w, cfg, stage, true)
+}
+
+func checkBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configuration, stage func(BundlePlan) error, mixed bool) (Result, error) {
 	p, err := Prepare(w)
 	if err != nil {
 		return Result{}, err
@@ -94,11 +110,28 @@ func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configu
 	if cfg.Persistent == nil || !cfg.Persistent.ReusePartial || stage == nil {
 		return Result{}, fmt.Errorf("bundle requires a staging cache")
 	}
+	var ordinary *Session
 	hook := func(ns string, meta []workspaceloader.SemanticPackage, live hir.Package, coords map[hir.PackageID]packagegraph.CoordinateID, interfaces map[hir.PackageID]moduleinterface.Hash, inputs map[hir.PackageID]packagecache.Inputs, keys map[hir.PackageID]packagecache.Key, generic *compiler.GenericAnalysis) error {
-		if len(meta) > 256 || !reusableModules(live) {
+		if len(meta) > 256 || (!mixed && !reusableModules(live)) {
 			return fmt.Errorf("workspace exceeds bundle limits or requires full lowering")
 		}
 		plan := BundlePlan{Namespace: ns}
+		if mixed {
+			if ordinary == nil || !mixedInlineWorkspace(live) {
+				return fmt.Errorf("mixed module transfer requires ordinary inline sources without state or closures")
+			}
+			ordinary.bundleModules = identifyModules(ctx, w, p.input, live, meta, inputs, false, true)
+			if ordinary.bundleModules == nil {
+				return fmt.Errorf("cannot establish independent module graph")
+			}
+			count := len(keys)
+			for _, files := range ordinary.bundleModules {
+				count += len(files)
+			}
+			if count > 256 {
+				return fmt.Errorf("mixed bundle exceeds 256 staging records")
+			}
+		}
 		for _, pkg := range meta {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -110,6 +143,13 @@ func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configu
 			}
 			if key, ok := keys[id]; ok {
 				item.Key = &key
+				if mixed {
+					item.SourceOnly = true
+					files := ordinary.bundleModules[id]
+					for _, path := range slices.Sorted(maps.Keys(files)) {
+						item.Modules = append(item.Modules, BundleModule{path, files[path]})
+					}
+				}
 				base := inputs[id]
 				plan.ABI, plan.SDK, plan.Language, plan.Runtime = base.ABIProfile, base.StandardLibrary.String(), base.LanguageRevision, base.RuntimeABI
 			}
@@ -140,6 +180,7 @@ func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configu
 			return Result{}, e
 		}
 		defer s.Close()
+		ordinary = s
 		s.bundle = hook
 		r, err = s.checkContext(ctx, w, &p.input)
 	case sourceGeneric, sourceSDKStorage:
@@ -164,4 +205,28 @@ func CheckBundleV2(ctx context.Context, w workspaceloader.Workspace, cfg Configu
 		return Result{}, fmt.Errorf("bundle compilation or reassembly did not verify (verified=%t, owners=%d, hits=%d, rejected=%d, stored=%d, skipped=%d, failures=%d)", r.Compiler.Verified, r.Cache.Packages, r.Cache.Hits, r.Cache.Rejected, r.Cache.Stored, r.Cache.StoreSkipped, r.Cache.StoreFailed)
 	}
 	return r, nil
+}
+
+func mixedInlineWorkspace(live hir.Package) bool {
+	if len(live.StateLayouts)+len(live.StateTransactions) > 0 || hasClosureTargets(live) {
+		return false
+	}
+	inline := false
+	carriers := map[hir.Type]bool{hir.TypeClosureI32: true}
+	for _, m := range live.Modules {
+		for _, record := range m.Structs {
+			for _, field := range record.Fields {
+				if hir.IsClosureI32(field.Type) {
+					return false
+				}
+			}
+		}
+		for _, fn := range m.Functions {
+			if closureSourceFunction(fn, carriers) {
+				return false
+			}
+			inline = inline || fn.InlineBody != ""
+		}
+	}
+	return inline
 }

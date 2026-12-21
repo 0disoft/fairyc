@@ -39,6 +39,7 @@ func TestStableHelpInventoryOwnsTopLevelCommands(t *testing.T) {
 		"fairyc ownership-diff <baseline-directory> <candidate-directory>",
 		"fairyc ownership-diff --templates <baseline-directory> <candidate-directory>",
 		"fairyc package-bundle export --v2 [--release]",
+		"fairyc package-bundle export --v2 --mixed-modules [--release]",
 		"fairyc package-bundle verify <bundle> --trust <policy>",
 		"fairyc package-bundle import <bundle> --trust <policy> [--dry-run]",
 		"fairyc package-bundle build <bundle> --trust <policy>",
