@@ -3,11 +3,15 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
 func TestV31HandleTransitions(t *testing.T) {
@@ -62,7 +66,17 @@ int main(void) {
 		t.Fatal(err)
 	}
 	if runtime.GOOS == "windows" {
-		runCXXCompiler(t, root, "cl", "/nologo", "/std:c11", "/O2", "/W4", "/WX", "probe.c", "/Feprobe.exe")
+		tc, err := cdriver.ResolveWindowsHostMSVC()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, tc.Path, "/nologo", "/std:c11", "/O2", "/W4", "/WX", "probe.c", "/Feprobe.exe")
+		cmd.Dir, cmd.Env = root, tc.Environment
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", tc.Path, err, out)
+		}
 		runCXXCompiler(t, root, filepath.Join(root, "probe.exe"))
 		return
 	}
