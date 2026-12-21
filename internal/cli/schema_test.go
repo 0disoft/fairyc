@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -557,8 +558,13 @@ func TestTargetSpecSchemaProfilesMatchKnownTargets(t *testing.T) {
 	}
 	var schema struct {
 		OneOf []struct {
-			Properties map[string]struct {
-				Const string `json:"const"`
+			Properties struct {
+				ID struct {
+					Const string `json:"const"`
+				} `json:"id"`
+				Stack struct {
+					Const map[string]uint32 `json:"const"`
+				} `json:"stack"`
 			} `json:"properties"`
 		} `json:"oneOf"`
 		Defs struct {
@@ -576,9 +582,16 @@ func TestTargetSpecSchemaProfilesMatchKnownTargets(t *testing.T) {
 	}
 	var profileIDs []string
 	for _, profile := range schema.OneOf {
-		profileIDs = append(profileIDs, profile.Properties["id"].Const)
+		id := profile.Properties.ID.Const
+		profileIDs = append(profileIDs, id)
+		if id == string(target.X8664NoneELF) {
+			want := map[string]uint32{"callAlignmentBytes": 16, "redZoneBytes": 0, "shadowSpaceBytes": 0}
+			if got := profile.Properties.Stack.Const; !maps.Equal(got, want) {
+				t.Fatalf("%s stack = %v, want %v", id, got, want)
+			}
+		}
 	}
-	wantIDs := []string{string(target.X8664LinuxGNU), string(target.X8664WindowsMSVC), string(target.AArch64LinuxGNU), string(target.AArch64AppleDarwin), string(target.RISCV64LinuxGNU), string(target.Wasm32Emscripten)}
+	wantIDs := []string{string(target.X8664NoneELF), string(target.X8664LinuxGNU), string(target.X8664WindowsMSVC), string(target.AArch64LinuxGNU), string(target.AArch64AppleDarwin), string(target.RISCV64LinuxGNU), string(target.Wasm32Emscripten)}
 	if !slices.Equal(profileIDs, wantIDs) {
 		t.Fatalf("target schema profiles = %v, want %v", profileIDs, wantIDs)
 	}
