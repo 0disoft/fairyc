@@ -232,3 +232,28 @@ sources, unsaved source changes and mismatched input fingerprints return
 
 The checks cover the two named headers and contract file. Regenerate after
 changes to transitive includes, the sysroot or compiler configuration.
+
+## Reviewing ownership after a dependency change
+
+Before replacing a local provider, run
+`fairyc ownership-diff --callers . > baseline.json` in the verified
+language 23 caller workspace. Pass the **file contents as a UTF-8 string**
+in `initializationOptions.fairycCallerBaseline` when starting the server.
+Preserve the CLI field order. The complete initialize message must fit
+the 9 MiB framing limit. Restart with a new snapshot to switch baselines.
+Without this option the usual incremental checks apply.
+
+In a matching caller workspace, hover over the call name. The server uses
+current verified MIR spans and owner slots from the open document overlays
+and compares provider contracts with the CLI substitution rules. This
+requires a full check when the analysis changes. A moved call is reviewed
+at its new position. Unknown or indirect calls require manual review.
+A conflict includes the first affected path and its before and after
+values, such as the release function, live parent slots or nonzero-status
+cleanup obligation. An invalid current program or a different root has no
+review. A missing review conveys no approval.
+
+Clients may include the current integer `textDocument.version` on hover.
+A mismatched version returns ContentModified (-32801). Clients should
+discard replies if the document changed in transit. Hover is read-only.
+It neither inserts cleanup code nor authorizes compiler optimizations.

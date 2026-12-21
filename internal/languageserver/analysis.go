@@ -11,6 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/durablefile"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/interfacereview"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
@@ -51,6 +52,7 @@ type diagnosticRelatedInfo struct {
 	Message  string   `json:"message"`
 }
 type analysis struct {
+	callerReviews   map[hir.Span]interfacereview.Verdict
 	moduleGraph     *workspacecompiler.ModuleGraph
 	leavesChecked   int
 	moduleFallback  string
@@ -170,6 +172,7 @@ func (s *server) analyze(d *document, root string) *analysis {
 }
 
 type analysisOptions struct {
+	callerBaseline        *interfacereview.CallerEvidence
 	sourceLimit           int64
 	reserveSource         func(int64) (bool, error)
 	retainedSyntaxWeight  func() int64
@@ -194,6 +197,7 @@ func (options analysisOptions) syntaxRoom() int64 {
 func (s *server) analyzeContext(ctx context.Context, d *document, root string) (*analysis, error) {
 	return analyzeDocument(ctx, d, root, s.docs, analysisOptions{
 		sourceLimit:           s.analysisSourceLimit(),
+		callerBaseline:        s.callerBaseline,
 		reserveSource:         s.reserveAnalysisSource,
 		retainedSyntaxWeight:  s.retainedSyntaxWeight,
 		sdkSourceNavigation:   s.sdkSourceNavigation,
@@ -353,10 +357,17 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			return blockProject(), nil
 		}
 		current := workspaceloader.NewEditorFileSnapshot(workspace, overlays, lockDigest, lockPresent)
-		if facts, reused := a.checkEditedModules(ctx, prepared, current, d.View); reused {
+		previous := d.View
+		if options.callerBaseline != nil {
+			previous = nil
+		} // Review needs current MIR spans and owner slots.
+		if facts, reused := a.checkEditedModules(ctx, prepared, current, previous); reused {
 			a.result, a.snapshot = facts, current
 		} else {
 			result, err := prepared.CheckContext(ctx)
+			if err == nil && result.Verified && options.callerBaseline != nil {
+				a.callerReviews = interfacereview.ReviewCurrent(ctx, *options.callerBaseline, workspace, result)
+			}
 			a.result = projectEditorFacts(result)
 			if err == nil {
 				a.snapshot = current

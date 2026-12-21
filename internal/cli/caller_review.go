@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,7 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/interfacereview"
 )
 
-const maxCallerBytes = 32 << 20
+const maxCallerBytes = interfacereview.MaxCallerBytes
 
 func readCallerEvidence(path string) (interfacereview.CallerEvidence, error) {
 	var s interfacereview.CallerEvidence
@@ -20,16 +19,7 @@ func readCallerEvidence(path string) (interfacereview.CallerEvidence, error) {
 	if err != nil {
 		return s, err
 	}
-	if len(data) > maxCallerBytes || json.Unmarshal(data, &s) != nil {
-		return s, fmt.Errorf("expected a caller snapshot up to 32 MiB")
-	}
-	var compact bytes.Buffer
-	encoded, err := json.Marshal(s)
-	if err != nil || json.Compact(&compact, data) != nil || !bytes.Equal(compact.Bytes(), encoded) {
-		// Missing fields, duplicate keys and unrecognized formats cannot prove compatibility.
-		return interfacereview.CallerEvidence{}, nil
-	}
-	return s, nil
+	return interfacereview.DecodeCallerEvidence(data)
 }
 
 func runCallerReview(ctx context.Context, args []string, root string, out, stderr io.Writer) int {

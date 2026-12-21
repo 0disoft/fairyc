@@ -28,6 +28,16 @@ func (s *server) hover(d *document, offset int) *hoverResult {
 	s.touchAnalysis(view)
 	fact, detail := view.ownershipAt(d.Path, offset)
 	_, source := view.completionLocal(d.Path)
+	if view.clean {
+		if span, review := view.callerReviewAt(source, d.Text, offset); review != "" {
+			if detail == "" {
+				fact = span
+			} else {
+				detail += "\n"
+			}
+			detail += review
+		}
+	}
 	for _, p := range view.result.ffiPaths {
 		for _, step := range p.Steps {
 			if spanSourceKey(step.At) == source && step.At.StartByte <= offset && offset < step.At.EndByte {
@@ -214,4 +224,25 @@ func (a *analysis) ownershipAt(path string, offset int) (hir.Span, string) {
 		text += " | " + f.Action
 	}
 	return f.At, text + trace + semantic.OwnerLocations(a.files[key].Text, f)
+}
+
+// Keep a call's review off its arguments, especially nested calls.
+func (a *analysis) callerReviewAt(key sourceKey, text []byte, offset int) (hir.Span, string) {
+	for span, v := range a.callerReviews {
+		if spanSourceKey(span) != key || span.StartByte < 0 || span.EndByte > len(text) || offset < span.StartByte || offset >= span.EndByte {
+			continue
+		}
+		if pos := strings.IndexByte(string(text[span.StartByte:span.EndByte]), '('); pos > 0 {
+			span.EndByte = span.StartByte + pos
+		}
+		if offset >= span.EndByte {
+			continue
+		}
+		detail := "Ownership review [" + v.Status + "] " + v.Path + ": " + v.Reason
+		if v.Before != "" || v.After != "" {
+			detail += "\nBefore: " + v.Before + "\nAfter: " + v.After
+		}
+		return span, detail
+	}
+	return hir.Span{}, ""
 }

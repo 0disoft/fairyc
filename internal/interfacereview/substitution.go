@@ -104,7 +104,10 @@ func index(s CallerEvidence, uid string) (*evidenceIndex, string) {
 }
 
 func CompareCallers(before, after CallerEvidence) CallerReport {
-	uid := after.Root
+	return compareProvider(before, after, after.Root, before.Calls)
+}
+
+func compareProvider(before, after CallerEvidence, uid string, sites []CallSite) CallerReport {
 	r := CallerReport{Schema: "fairyc.caller-compatibility/v1", Provider: uid, Status: Manual, Decisions: []Decision{}}
 	a, why := index(before, uid)
 	if why != "" {
@@ -125,7 +128,7 @@ func CompareCallers(before, after CallerEvidence) CallerReport {
 		r.Reason = "public layout evidence differs"
 	}
 	cache := map[Endpoint]Verdict{}
-	for _, site := range before.Calls {
+	for _, site := range sites {
 		k := site.Callee
 		if k.Package != uid || (!k.Foreign && site.Caller.Package == uid) {
 			continue

@@ -17,7 +17,8 @@ type initializeParams struct {
 	RootPath              string            `json:"rootPath"`
 	WorkspaceFolders      []workspaceFolder `json:"workspaceFolders"`
 	InitializationOptions struct {
-		SDKSourceNavigation bool `json:"fairycSdkSourceNavigation"`
+		CallerBaseline      *string `json:"fairycCallerBaseline"`
+		SDKSourceNavigation bool    `json:"fairycSdkSourceNavigation"`
 	} `json:"initializationOptions"`
 	Capabilities struct {
 		TextDocument struct {

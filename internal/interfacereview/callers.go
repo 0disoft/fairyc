@@ -68,10 +68,10 @@ func CaptureCallers(ctx context.Context, root string) (CallerEvidence, error) {
 	if err != nil {
 		return s, err
 	}
-	return checkedCallers(w, checked, map[hir.SymbolID]Endpoint{})
+	return checkedCallers(w, checked, map[hir.SymbolID]Endpoint{}, nil)
 }
 
-func checkedCallers(w workspaceloader.Workspace, checked compiler.Result, symbols map[hir.SymbolID]Endpoint) (CallerEvidence, error) {
+func checkedCallers(w workspaceloader.Workspace, checked compiler.Result, symbols map[hir.SymbolID]Endpoint, visit func(CallSite, hir.Span)) (CallerEvidence, error) {
 	s := CallerEvidence{Schema: CallerSchema, Encoding: moduleinterface.BoundaryEncoding, Packages: map[string]Provider{}, Calls: []CallSite{}}
 	if !checked.Verified {
 		return s, fmt.Errorf("caller evidence requires a verified language 23 workspace")
@@ -150,6 +150,9 @@ func checkedCallers(w workspaceloader.Workspace, checked compiler.Result, symbol
 			}
 			slots := checked.Semantic.ParentCalls[semantic.ParentCall{Caller: f.Symbol, Callee: t.Callee, Start: t.Span.StartByte, End: t.Span.EndByte}]
 			s.Calls = append(s.Calls, CallSite{caller, t.Span.Source, t.Span.StartByte, to, slots})
+			if visit != nil {
+				visit(s.Calls[len(s.Calls)-1], t.Span)
+			}
 		}
 	}
 	slices.SortStableFunc(s.Calls, func(a, b CallSite) int {
@@ -173,7 +176,7 @@ func MatchedCalls(s CallerEvidence, w workspaceloader.Workspace, checked compile
 		return nil
 	}
 	symbols := map[hir.SymbolID]Endpoint{}
-	now, err := checkedCallers(w, checked, symbols)
+	now, err := checkedCallers(w, checked, symbols, nil)
 	if err != nil || s.Root != now.Root || s.SDK != now.SDK {
 		return nil
 	}

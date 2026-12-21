@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/0disoft/fairyc/internal/interfacereview"
 	"github.com/0disoft/fairyc/internal/source"
 	"io"
 	"path/filepath"
@@ -32,6 +33,7 @@ type server struct {
 	initialized, shutdown bool
 	versionedEdits        bool
 	renameSupported       bool
+	callerBaseline        *interfacereview.CallerEvidence
 	sdkSourceNavigation   bool
 	diagnosticRelatedInfo bool
 	analysisPending       bool
@@ -64,6 +66,13 @@ func (s *server) handle(m message) error {
 		roots, err := p.roots()
 		if err != nil {
 			return bad(err.Error())
+		}
+		if raw := p.InitializationOptions.CallerBaseline; raw != nil {
+			baseline, err := interfacereview.DecodeCallerEvidence([]byte(*raw))
+			if err != nil || baseline.Root == "" {
+				return bad("expected a canonical caller baseline")
+			}
+			s.callerBaseline = &baseline
 		}
 		s.workspaceRoots = roots
 		s.initialized = true
@@ -324,6 +333,19 @@ func (s *server) handle(m message) error {
 		d, err := s.synchronizedDocument(m.ID, p.TextDocument.URI)
 		if d == nil {
 			return err
+		}
+		if m.Method == "textDocument/hover" && s.callerBaseline != nil {
+			var request struct {
+				TextDocument struct {
+					Version *int `json:"version"`
+				} `json:"textDocument"`
+			}
+			if json.Unmarshal(m.Params, &request) != nil {
+				return bad("invalid document version")
+			}
+			if v := request.TextDocument.Version; v != nil && *v != d.Version {
+				return s.response(m.ID, nil, -32801, "document version changed")
+			}
 		}
 		var offset int
 		if m.Method != "textDocument/semanticTokens/full" {
