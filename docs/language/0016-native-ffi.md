@@ -24,8 +24,9 @@ record through the target's indirect result convention.
   result. Signatures must match the linked code. The compiler checks Fairy
   declarations and MIR, and cannot verify the behavior of the C implementation.
   The usual unsafe and ownership rules apply. See [native resource cleanup](0022-native-ownership.md).
-  Use the C backend for callbacks and private function exports. The interpreter and the
-  freestanding RV64 target reject foreign declarations.
+  Use the C backend for callbacks and private function exports. The interpreter rejects foreign declarations.
+  Freestanding RV64 accepts only checked [board imports](../adr/0607-rv64-board-abi.md)
+  with a `board_` link name, integer scalars and call-scoped borrowed pointers.
 - Use ordinary ASCII C identifiers. The entry symbol main, the fy_ prefix,
   _Exit, abort and memcmp are reserved in this preview.
 - Linux LLVM builds load the existing fairy.linux.json sources and libraries.
@@ -43,8 +44,9 @@ requires a non-null, naturally aligned address. Unaligned integer operations
 use byte alignment. The compiler barrier orders compiler operations within
 one thread. It provides no inter-thread synchronization.
 
-Linux supports mem.zero, mem.set, mem.copy_raw, mem.move and mem.compare.
+Linux and freestanding RV64 support mem.zero, mem.set, mem.copy_raw, mem.move and mem.compare.
 A zero count permits null pointers. With a positive count null pointers abort,
 and copy_raw rejects overlap. Use move for overlapping storage. Comparison
 returns -1, 0 or 1. The caller must ensure accessible, live storage for the
-entire range. Freestanding builds reject these bulk operations.
+entire range. Freestanding RV64 uses local byte loops and traps on invalid
+dynamic inputs. The SDK slice helpers mem.fill and mem.copy remain excluded.

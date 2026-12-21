@@ -1,0 +1,8 @@
+schema = "fairyc.manifest/v1"
+
+[package]
+uid = "example.rv64-board"
+name = "rv64-board"
+version = "0.1.0"
+language = "fairyc-language/23"
+source = "src"

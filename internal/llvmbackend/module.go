@@ -29,11 +29,14 @@ type Unit struct {
 	Blocks, Slots, Checks, Bounds                                 int
 }
 type Module struct {
-	SDKSymbols []string
-	Reused     int
-	Target     target.ID
-	Units      []Unit
+	boardImports map[string]bool
+	SDKSymbols   []string
+	Reused       int
+	Target       target.ID
+	Units        []Unit
 }
+
+func (m Module) HasBoardImport(symbol string) bool { return m.boardImports[symbol] }
 
 func (m Module) IR(units []Unit) string {
 	var out strings.Builder
@@ -249,6 +252,12 @@ func GenerateWorkspaceWithReads(p mir.Program, entry string, id target.ID, check
 		g.plans[e.Symbol] = plan
 		g.funcs[e.Symbol] = f
 		g.names[e.Symbol] = e.LinkName
+		if id == target.RISCV64NoneELF {
+			if g.boardImports == nil {
+				g.boardImports = make(map[string]bool)
+			}
+			g.boardImports[e.LinkName] = true
+		}
 	}
 	var problems []error
 	if !found {

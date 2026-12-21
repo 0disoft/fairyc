@@ -80,7 +80,8 @@ The Linux cross build uses Clang's RISC-V code generator and
 startup objects and libraries. The [RV64GC guidance](0013-hardware.md)
 also applies here. The freestanding experiment produces only
 `build/riscv64-none-elf/native-backend.o`, an ELF64 relocatable with
-no undefined symbols. It uses the same LP64D data layout, selects
+only explicitly declared [board imports](../adr/0607-rv64-board-abi.md) permitted as undefined symbols.
+It uses the same LP64D data layout, selects
 `target.os == none` and `target.env == elf`, and lowers traps to
 `llvm.trap`. A board still requires startup code, a stack and a linker
 script. The target is outside the published Linux target inventory.

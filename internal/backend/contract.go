@@ -5,6 +5,7 @@ package backend
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -89,7 +90,13 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 			}
 		}
 	}
-	if !Policy(k, id, Foreign).Available() {
+	if id == target.RISCV64NoneELF {
+		for _, f := range p.ForeignFunctions {
+			if reason := boardABI(f); reason != "" {
+				add("extern "+f.Name, reason, f.Span)
+			}
+		}
+	} else if !Policy(k, id, Foreign).Available() {
 		for _, f := range p.ForeignFunctions {
 			add("extern "+f.Name, "", f.Span)
 		}
@@ -99,6 +106,9 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 		at := f.Span
 		report := func(detail string) { add(f.Name, detail, at) }
 		if k == Native {
+			if id == target.RISCV64NoneELF && len(f.Effects) != 0 {
+				report("freestanding code cannot use hosted effects")
+			}
 			if f.CPU != "" && (id == target.RISCV64NoneELF || !hardware.Specializable(f.CPU)) {
 				report("CPU specialization " + f.CPU)
 			}
@@ -158,7 +168,8 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 						switch o.Operator {
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
 						case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones", "bytes::read_u32_le", "bytes::read_u32_be":
-						case "mem::fill", "mem::copy", "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
+						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
+						case "mem::fill", "mem::copy":
 							if id == target.RISCV64NoneELF {
 								report(o.Operator)
 							}
@@ -213,4 +224,32 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 		e.Items = append(e.Items, issues[key])
 	}
 	return e
+}
+
+var boardSymbol = regexp.MustCompile("^board_[A-Za-z0-9_]+$")
+
+func boardABI(f mir.ForeignFunction) string {
+	if f.ABI != "C" || !boardSymbol.MatchString(f.LinkName) {
+		return "freestanding extern requires a board_ C symbol"
+	}
+	scalar := func(t hir.Type) bool {
+		return t == hir.TypeI32 || t == hir.TypeU32 || t == hir.TypeI64 || t == hir.TypeUSize
+	}
+	if f.ResultType != hir.TypeVoid && !scalar(f.ResultType) {
+		return "freestanding extern requires a scalar or void result"
+	}
+	contract, ok := hir.DecodeOwnership(f.Ownership, f.ParameterTypes, f.ResultType)
+	if !ok || contract.Unchecked {
+		return "freestanding extern requires checked ownership"
+	}
+	for i, param := range f.ParameterTypes {
+		if scalar(param) {
+			continue
+		}
+		elem, _, ptr := hir.RawPointerElement(param)
+		if !ptr || (!scalar(elem) && elem != hir.TypeU8) || len(contract.Slots) <= i || contract.Slots[i] != hir.Borrow {
+			return "freestanding extern accepts only scalar or borrowed scalar pointer parameters"
+		}
+	}
+	return ""
 }

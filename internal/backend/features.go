@@ -37,7 +37,10 @@ func Policy(k Kind, id target.ID, feature Feature) Support {
 		}
 		return Support{"supported", "verified-mir"}
 	case Foreign:
-		if k == Interpreter || id == target.RISCV64NoneELF {
+		if id == target.RISCV64NoneELF {
+			return Support{"partial", "freestanding-board-c-abi"}
+		}
+		if k == Interpreter {
 			return Support{"unsupported", "requires-hosted-codegen"}
 		}
 		return Support{"partial", "requires-compatible-c-abi"}

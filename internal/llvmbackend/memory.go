@@ -182,7 +182,9 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 			bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ult i64 %s, %s", delta, n))
 		}
 		b.guardMemory(bad)
-		if fill {
+		if b.Target == target.RISCV64NoneELF {
+			b.bareMemory(o, x, y, n)
+		} else if fill {
 			b.unit.Declarations["llvm.memset.p0.i64"] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)"
 			b.line("  call void @llvm.memset.p0.i64(ptr %s, i8 %s, i64 %s, i1 false)", x, y, n)
 		} else if o.Operator == "mem_compare" {

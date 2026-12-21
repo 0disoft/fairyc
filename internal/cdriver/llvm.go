@@ -205,7 +205,7 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			return r, err
 		}
 		for _, sym := range symbols {
-			if sym.Section == elf.SHN_UNDEF && sym.Name != "" {
+			if sym.Section == elf.SHN_UNDEF && sym.Name != "" && !m.HasBoardImport(sym.Name) {
 				return r, fmt.Errorf("freestanding object requires external symbol %s", sym.Name)
 			}
 		}
