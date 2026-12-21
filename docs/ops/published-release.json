@@ -1,15 +1,15 @@
 {
   "schema": "fairyc.published-release/v1",
-  "version": "v2.102.0",
-  "revision": "4af86d707cf3f6486e224df838da266fb0792ad7",
+  "version": "v3.19.0",
+  "revision": "eb1c8ad86204201e0d34cfa7b3fdfc27e534012d",
   "archives": {
     "linux/x64": {
       "name": "fairyc-linux-amd64-candidate.tar.gz",
-      "sha256": "a11b2672f8db5aee30eb0078fa3391ff8e7e3e7214a98d2462cf211b2248306b"
+      "sha256": "2577f80878598f2d8c316897618106792f71e4de36531a609ec603c7fff1319f"
     },
     "win32/x64": {
       "name": "fairyc-windows-amd64-preview-candidate.zip",
-      "sha256": "74c3f6ac4a1319911c667f3696c79b0e1ab34a2703ce827be14c867803571488"
+      "sha256": "7a65abbddaca1b31eff6ff93ac7c30bdc50080b3599ab859ba04689b630e2eeb"
     }
   }
 }

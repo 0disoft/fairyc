@@ -61,7 +61,7 @@ main() -> i32 {
 ### इंस्टॉलेशन
 
 <!-- published-release:start -->
-Linux GNU AMD64 या Windows AMD64 के लिए [v2.102.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
+Linux GNU AMD64 या Windows AMD64 के लिए [v3.19.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
 <!-- published-release:end -->
 
 प्रीबिल्ट `fairyc` और `fairyc-lsp` बाइनरी को रनटाइम पर Go या Bun की आवश्यकता नहीं होती:

@@ -61,7 +61,7 @@ main() -> i32 {
 ### 설치
 
 <!-- published-release:start -->
-Linux GNU AMD64 또는 Windows AMD64용 [v2.102.0 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
+Linux GNU AMD64 또는 Windows AMD64용 [v3.19.0 릴리스 및 SHA-256 사이드카](docs/ops/release.md#published-linux-and-windows-amd64-release)를 다운로드하세요. 압축을 풀기 전에 아카이브를 검증하고, 라이선스 파일을 실행 파일과 함께 보관한 뒤 `fairyc --release-version`을 실행해 설치된 버전을 확인하세요.
 <!-- published-release:end -->
 
 사전 빌드된 `fairyc`와 `fairyc-lsp` 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
