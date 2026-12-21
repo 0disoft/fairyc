@@ -291,8 +291,8 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 			})
 		}
 	}
-	if options.BrowserFrames {
-		symbols = appendFrameAPI(&declarations, &wrappers, symbols, &library.BrowserFunctions)
+	if frames {
+		symbols = appendFrameAPI(&declarations, &wrappers, symbols, &library.BrowserFunctions, options.BrowserFramesV2)
 	}
 	body := declarations.String()
 	if options.CXX23 {

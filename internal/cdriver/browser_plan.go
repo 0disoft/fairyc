@@ -60,10 +60,9 @@ func PlanBrowserLibrary(library cbackend.CABILibrary, release bool) BrowserPlan 
 	}
 	if options.BrowserFramesV2 {
 		p.Schema, p.RecordSchema = "fairyc.browser-plan/v2", "fairyc.browser-frames/v2"
-		p.Loader, p.loaderAPI, p.PlanOnly = "frames-v2", "", true
+		p.Loader, p.loaderAPI = "frames-v2", frameV2API
 		p.MaximumMemoryBytes = 2 * p.MemoryBytes
 		p.FrameLayout = frameLayoutV2()
-		p.Exports = []string{"fairy_step", "fairy_frame_version", "fairy_frame_capacity", "fairy_frame_init", "fairy_frame_offset", "fairy_frame_bytes", "fairy_frame_generation", "fairy_frame_input_offset", "fairy_frame_tick_batch", "fairy_frame_apply_positions", "fairy_frame_shutdown"}
 	}
 	opt := "-O1"
 	if release {

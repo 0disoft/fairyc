@@ -19,7 +19,7 @@ func TestV331FramePlan(t *testing.T) {
 	for _, flags := range []string{"", " --release --bindings --output build/frames.zip"} {
 		code, out, msg := runForTest(strings.Fields(cmd+flags), root)
 		var p cdriver.BrowserPlan
-		if code != ExitSuccess || msg != "" || json.Unmarshal([]byte(out), &p) != nil || p.Schema != "fairyc.browser-plan/v2" || p.Profile != "frames-v2" || p.Loader != p.Profile || p.RecordSchema != "fairyc.browser-frames/v2" || !p.PlanOnly {
+		if code != ExitSuccess || msg != "" || json.Unmarshal([]byte(out), &p) != nil || p.Schema != "fairyc.browser-plan/v2" || p.Profile != "frames-v2" || p.Loader != p.Profile || p.RecordSchema != "fairyc.browser-frames/v2" || p.PlanOnly != (flags != "") {
 			t.Fatal(code, out, msg)
 		}
 		want := cdriver.FrameLayout{ByteOrder: "little", Scalar: "i32", RecordBytes: 16, RecordFields: [4]string{"x", "y", "width", "height"}, InputBytesPerRecord: 8, DeltaFields: [2]string{"dx", "dy"}, AbsoluteFields: [2]string{"x", "y"}, MaxRecords: 65536, BufferBytes: 2621440}
@@ -36,7 +36,8 @@ func TestV331FramePlan(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ args, want string }{
-		{strings.Replace(cmd, "--plan", "--output build/test.zip", 1), "requires --plan"},
+		{strings.Replace(cmd, "--plan", "--bindings --output build/test.zip", 1), "requires --plan"},
+		{strings.Replace(cmd, "--plan", "--cache --output build/test.zip", 1), "does not support --cache"},
 		{strings.Replace(cmd, "fairy_step", "fairy_wrong", 1), "requires one wasm32 export named fairy_step"},
 		{cmd + " --export main::other=fairy_other", "requires one wasm32 export named fairy_step"},
 	} {

@@ -30,6 +30,9 @@ var scalarAPI string
 //go:embed browser_frames.mjs
 var frameAPI string
 
+//go:embed browser_frames_v2.mjs
+var frameV2API string
+
 //go:embed browser_cells.mjs
 var cellAPI string
 
@@ -49,8 +52,8 @@ func (p BrowserPlan) BuildBrowserLibraryCached(ctx context.Context) (BrowserLibr
 
 func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
 	library := p.library
-	if p.PlanOnly || library.Browser.Options.BrowserFramesV2 {
-		return BrowserLibrary{}, fmt.Errorf("--frame-buffer-v2 supports planning only")
+	if p.PlanOnly || library.Browser.Options.BrowserFramesV2 && (metrics != nil || p.bindings) {
+		return BrowserLibrary{}, fmt.Errorf("frames-v2 bindings and cache are unavailable")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -149,7 +152,7 @@ func (p BrowserPlan) verifyBrowserLibrary(dir string, wasm []byte, invoke func(s
 		inspect = "inspectChecked"
 	}
 	verifyLoader := loader
-	if metrics != nil && metrics.Status != "bypass" && !p.bindings {
+	if (library.Browser.Options.BrowserFramesV2 || metrics != nil && metrics.Status != "bypass") && !p.bindings {
 		suffix, err := p.checkedLoader(wasm)
 		if err != nil {
 			return BrowserLibrary{}, err
@@ -181,6 +184,9 @@ func (p BrowserPlan) verifyBrowserLibrary(dir string, wasm []byte, invoke func(s
 	}
 	if p.MaximumMemoryBytes > p.MemoryBytes {
 		metadata["maximumMemoryBytes"] = p.MaximumMemoryBytes
+	}
+	if p.FrameLayout != nil {
+		metadata["frameLayout"] = p.FrameLayout
 	}
 	record, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {

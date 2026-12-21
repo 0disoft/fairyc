@@ -1,0 +1,96 @@
+// Run against a freshly extracted frames-v2 archive of move_x_v1.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const site = pathToFileURL(resolve(process.argv[2]) + "/");
+const {load, inspect} = await import(new URL("fairyc.mjs", site));
+const bytes = readFileSync(new URL("fairyc.wasm", site));
+const url = "data:application/wasm;base64," + bytes.toString("base64");
+const module = await inspect(bytes);
+const raw = new WebAssembly.Instance(module).exports;
+raw._initialize();
+assert.equal(raw.fairy_frame_version(), 2);
+assert.equal(raw.fairy_frame_init(65537), 0);
+assert.equal(raw.fairy_frame_init(1), 1);
+assert.equal(raw.fairy_frame_tick_batch(4, 1), 0);
+assert.equal(raw.fairy_frame_tick_batch(16, 1), 0);
+assert.equal(raw.fairy_frame_tick_batch(8, 0), 0);
+assert.equal(raw.fairy_frame_generation(), 1);
+
+// Count crossings while forwarding every call to the real module.
+async function countedSession() {
+    const original = WebAssembly.Instance;
+    const calls = [];
+    try {
+        WebAssembly.Instance = class {
+            constructor(compiled) {
+                const real = new original(compiled);
+                this.exports = Object.fromEntries(Object.entries(real.exports).map(([name, value]) =>
+                    [name, typeof value === "function" ? (...args) => {
+                        calls.push(name);
+                        return value(...args);
+                    } : value]));
+            }
+        };
+        return {session: await load(url), calls};
+    } finally {
+        WebAssembly.Instance = original;
+    }
+}
+
+for (const n of [1, 1000, 65536]) {
+    const {session, calls} = await countedSession();
+    assert.equal(session.capacity, 65536);
+    assert.throws(() => session.init(new Int32Array(65537 * 4)), RangeError);
+    const records = new Int32Array(n * 4), delta = new Int32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+        records.set([i, -i, i + 3, i + 7], 4 * i);
+        delta.set([i % 13 - 6, 5 - i % 11], 2 * i);
+    }
+    let previous = session.init(records);
+    const result = new Int32Array(records.length);
+    for (let k = 0; k < 3; k++) {
+        calls.length = 0;
+        const frame = session.tickBatch(delta, previous);
+        assert.deepEqual(calls, ["fairy_frame_tick_batch"]);
+        assert.equal(frame.generation, previous.generation + 1);
+        assert.equal(session.tickBatch(delta, previous), false);
+        assert.throws(() => previous.copyTo(result), /stale/);
+        for (let i = 0; i < n; i++) {
+            records[4*i] += delta[2*i];
+            records[4*i+1] += delta[2*i+1];
+        }
+        assert.deepEqual(frame.copyTo(result), records);
+        previous = frame;
+    }
+    session.shutdown();
+    console.log(n, "records, one Wasm call per tick");
+}
+
+const session = await load(url);
+const initial = session.init(Int32Array.of(10,20,8,8,30,10,6,6));
+assert.throws(() => session.tickBatch(Int32Array.of(1,2)), RangeError);
+assert.throws(() => session.tickBatch(new Int32Array(6)), RangeError);
+assert.equal(session.frame(), initial);
+const moved = session.tickBatch(Int32Array.of(-3,0,4,1));
+const result = moved.copyTo(new Int32Array(8));
+assert.equal(Buffer.from(result.buffer).toString("hex"),
+    "07000000140000000800000008000000220000000b0000000600000006000000");
+for (const axis of [0, 1]) {
+    const other = await load(url);
+    const records = Int32Array.of(10,20,8,8,30,10,6,6);
+    records[4 + axis] = 2147483647;
+    other.init(records);
+    const frame = other.tickBatch(Int32Array.of(1,2,0,0));
+    records.set([11,22]);
+    const delta = Int32Array.of(-3,0,1,1);
+    assert.equal(other.tickBatch(delta, moved), false);
+    assert.throws(() => other.tickBatch(delta), WebAssembly.RuntimeError);
+    assert.equal(other.frame(), frame);
+    assert.deepEqual(frame.copyTo(new Int32Array(8)), records);
+    other.shutdown();
+}
+session.shutdown();
+console.log("batch bytes and overflow isolation passed");

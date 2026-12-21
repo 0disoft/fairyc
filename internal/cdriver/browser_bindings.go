@@ -16,6 +16,9 @@ func (p *BrowserPlan) EnableBindings() {
 		return
 	}
 	p.bindings = true
+	if p.library.Browser.Options.BrowserFramesV2 {
+		p.PlanOnly = true
+	}
 	p.Files = append(p.Files, "bindings.json", "fairyc.d.ts", "fairyc.d.mts")
 }
 
@@ -24,7 +27,7 @@ func (p BrowserPlan) checkedLoader(wasm []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("\nconst signatures=%s, frameSession=%t, wasmDigest=%q;\n%s", signatures, p.library.Browser.Options.BrowserFrames, fmt.Sprintf("%x", sha256.Sum256(wasm)), checkedAPI), nil
+	return fmt.Sprintf("\nconst signatures=%s, frameSession=%t, wasmDigest=%q;\n%s", signatures, p.library.Browser.Options.BrowserFrames || p.library.Browser.Options.BrowserFramesV2, fmt.Sprintf("%x", sha256.Sum256(wasm)), checkedAPI), nil
 }
 
 func (p BrowserPlan) addBindings(files map[string][]byte) error {

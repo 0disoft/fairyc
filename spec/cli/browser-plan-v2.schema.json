@@ -18,7 +18,6 @@
     "exports",
     "arguments",
     "files",
-    "planOnly",
     "frameLayout"
   ],
   "properties": {
@@ -169,6 +168,27 @@
         "maxRecords": 65536,
         "bufferBytes": 2621440
       }
+    }
+  },
+  "if": {
+    "properties": {
+      "files": {
+        "contains": {
+          "const": "bindings.json"
+        }
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "planOnly"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "planOnly"
+      ]
     }
   }
 }

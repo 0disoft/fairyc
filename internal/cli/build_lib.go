@@ -127,8 +127,8 @@ func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string,
 			}
 			selected = profile
 		}
-		if selected.Options.BrowserFramesV2 && !seen["--plan"] {
-			return invocationError(stderr, "--frame-buffer-v2 requires --plan until batch linking is available")
+		if selected.Options.BrowserFramesV2 && !seen["--plan"] && (seen["--bindings"] || seen["--cache"]) {
+			return invocationError(stderr, "--frame-buffer-v2 requires --plan with --bindings and does not support --cache")
 		}
 		if seen["--cache"] && (previewTarget != target.Wasm32Emscripten || seen["--plan"]) {
 			return invocationError(stderr, "--cache requires a wasm32 build without --plan")

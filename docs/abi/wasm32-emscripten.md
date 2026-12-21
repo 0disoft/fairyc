@@ -662,22 +662,47 @@ the full sequence including grouped runs. Timeout rejects the promise
 without publishing positions. Direct execution observes the deadline
 between calls and before commit. The Wasm ABI and raw batch API are unchanged.
 
-## Frames v2 planning preview in 3.31
+## Frames v2 batch execution in 3.32
 
 From [webgpu_move_x](../../examples/webgpu_move_x/src/main.fy), inspect
-the proposed batch ABI without installing Emscripten:
+the batch ABI without installing Emscripten:
 
 ```sh
 fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
-  --frame-buffer-v2 --export main::move_x_v1=fairy_step --release --bindings --plan
+  --frame-buffer-v2 --export main::move_x_v1=fairy_step --release --plan
 ```
 
-The [v2 plan](../../spec/cli/browser-plan-v2.schema.json) sets
-`planOnly: true`. Exports, files and compiler arguments describe the
-intended module. No v2 loader, bindings, linked module or build receipt
-is produced in this preview. The [v2 record](../../spec/cli/browser-frames-v2.schema.json)
-reserves the eventual build manifest. Reject unknown versions before
-interpreting any buffers. Use `--frame-buffer` for working v1 builds.
+The [v2 plan](../../spec/cli/browser-plan-v2.schema.json) describes the
+linked exports. With Emscripten 3.1.69 and Node, build and check the
+[v2 record](../../spec/cli/browser-frames-v2.schema.json) and run the
+[batch probe](../../examples/webgpu_move_x/verify-batch.mjs) in a fresh directory:
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --frame-buffer-v2 --export main::move_x_v1=fairy_step --release --output build/batch.zip
+unzip build/batch.zip -d build/batch
+node verify-batch.mjs build/batch
+```
+
+Serve the extracted files together. The loader keeps both buffers private.
+
+```js
+import {load} from "./fairyc.mjs";
+const session = await load();
+const first = session.init(Int32Array.of(10, 20, 8, 8, 30, 10, 6, 6));
+const next = session.tickBatch(Int32Array.of(-3, 0, 4, 1), first);
+if (next) console.log(next.copyTo(new Int32Array(8)));
+session.shutdown();
+```
+
+Each tick writes exactly N pairs and crosses into Wasm once. The two
+consecutive output buffers alternate at a stride of 65,536 × 16 bytes.
+The optional expected handle defaults to the current frame. A stale or
+foreign handle returns false. Invalid lengths raise RangeError. After a
+trap, the last completed frame is readable. Copy it before closing the
+session and creating a fresh one. The JS API currently exposes delta
+updates only. The v2 bindings preview still requires `--plan` and reports
+`planOnly: true`. The v2 cache is unavailable. Keep `--frame-buffer` for v1.
 
 Select only one profile. The kernel must be a single exported
 `fairy_step(i32, i32) -> i32`. The two axes reuse this checked operation.
@@ -691,7 +716,7 @@ The plan uses 16 MiB initial memory, a 1 MiB stack and a 32 MiB limit.
 
 N ranges from 1 through 65,536. Two frames and one shared input area
 reserve 2,621,440 bytes at capacity. Host snapshots are separate.
-All offsets are four-byte aligned. The proposed `fairy_frame_input_offset()`
+All offsets are four-byte aligned. The function `fairy_frame_input_offset()`
 returns a module-owned buffer offset. Each update takes an exact byte length
 and the expected generation as u32 words. `fairy_frame_tick_batch` computes
 x then y in row order. `fairy_frame_apply_positions` copies the supplied
