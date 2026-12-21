@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:migration-plan:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "from", "to", "comparison", "ready", "reason", "files", "differences"],
+  "properties": {
+    "schema": {"const": "fairyc.migration-plan/v1"},
+    "from": {"enum": [1, 2]},
+    "to": {"enum": [2, 3]},
+    "comparison": {"enum": ["equal", "different", "unavailable"]},
+    "ready": {"type": "boolean"},
+    "reason": {"type": "string"},
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "beforeSha256", "afterSha256"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "beforeSha256": {"type": "string", "pattern": "^([a-f0-9]{64})?$"},
+          "afterSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "function", "field", "before", "after", "reason"],
+        "properties": {
+          "file": {"type": "string"},
+          "function": {"type": "string"},
+          "field": {"type": "string", "minLength": 1},
+          "before": true,
+          "after": true,
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"from": {"const": 1}}}, "then": {"properties": {"to": {"const": 2}}}, "else": {"properties": {"to": {"const": 3}}}},
+    {"if": {"properties": {"ready": {"const": true}}}, "then": {"properties": {"comparison": {"const": "equal"}}}},
+    {"if": {"properties": {"comparison": {"const": "different"}}}, "then": {"properties": {"differences": {"minItems": 1}}}, "else": {"properties": {"differences": {"maxItems": 0}}}}
+  ]
+}

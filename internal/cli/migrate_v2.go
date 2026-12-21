@@ -25,7 +25,7 @@ import (
 
 // Rebuild local source packages in isolation. No build scripts or user
 // programs run during conversion. Preserve the original files before writing.
-func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stderr io.Writer) int {
+func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stderr io.Writer, report *migrationPlan) int {
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -48,16 +48,36 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
+	if report != nil {
+		report.record(edits)
+	}
 	staged, err := workspaceloader.Load(temp)
 	if err != nil {
 		return packageFailure(stderr, err)
+	}
+	var previewErr error
+	if report != nil {
+		var lock migrationEdit
+		lock, previewErr = migrationLock(root, staged)
+		if previewErr == nil {
+			report.record([]migrationEdit{lock})
+		} else {
+			fmt.Fprintln(stderr, previewErr)
+		}
 	}
 	after, code := migrationProgram(staged, stderr)
 	if code != ExitSuccess {
 		return code
 	}
-	if !sameMigrationContract(before, after) {
-
+	diffs := migrationDifferences(original, staged, before, after)
+	if report != nil {
+		report.Differences = diffs
+		report.Status = "equal"
+	}
+	if len(diffs) > 0 {
+		if report != nil {
+			report.Status = "different"
+		}
 		return packageFailure(stderr, fmt.Errorf("migration changed a verified signature, effect, foreign contract or cleanup path"))
 	}
 	if tests {
@@ -65,19 +85,18 @@ func migrateLanguage(ctx context.Context, path string, write, v3 bool, out, stde
 			return code
 		}
 	}
-	doc, err := lockfile.FromWorkspace(staged)
+	if report != nil {
+		if previewErr != nil {
+			return packageFailure(stderr, nil)
+		}
+		report.Ready = true
+		return ExitFormattingDifference
+	}
+	lock, err := migrationLock(root, staged)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
-	next, err := lockfile.Marshal(doc)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	old, err := migrationRead(root, lockfile.FileName, lockfile.MaxBytes)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return packageFailure(stderr, err)
-	}
-	edits = append(edits, migrationEdit{lockfile.FileName, old, next})
+	edits = append(edits, lock)
 	for _, edit := range edits {
 		if v3 && bytes.Equal(edit.Before, edit.After) {
 			continue
@@ -332,34 +351,18 @@ func migrationProgram(w workspaceloader.Workspace, stderr io.Writer) (mir.Progra
 	return r.MIR, ExitSuccess
 }
 
-func sameMigrationContract(a, b mir.Program) bool {
-	if !slices.EqualFunc(a.ForeignFunctions, b.ForeignFunctions, func(x, y mir.ForeignFunction) bool {
-		return x.Name == y.Name && x.LinkName == y.LinkName && mir.CompatibleForeignSignature(x, y)
-	}) {
-		return false
+func migrationLock(root *os.Root, staged workspaceloader.Workspace) (migrationEdit, error) {
+	doc, err := lockfile.FromWorkspace(staged)
+	if err != nil {
+		return migrationEdit{}, err
 	}
-	return slices.EqualFunc(a.Functions, b.Functions, func(x, y mir.Function) bool {
-		if x.Name != y.Name || x.ResultType != y.ResultType || !slices.Equal(x.ParameterTypes, y.ParameterTypes) || !slices.Equal(x.Effects, y.Effects) || x.DropGlueFor != y.DropGlueFor {
-			return false
-		}
-		actions := func(u, v []mir.CleanupAction) bool {
-			return slices.EqualFunc(u, v, func(i, j mir.CleanupAction) bool {
-				if i.Kind != j.Kind {
-					return false
-				}
-				for k, r := range x.Resources {
-					if i.Binding == r.Binding {
-						return k < len(y.Resources) && y.Resources[k].Type == r.Type && y.Resources[k].Binding == j.Binding
-					}
-				}
-				return true
-			})
-		}
-		if !slices.EqualFunc(x.CleanupPaths, y.CleanupPaths, func(i, j mir.CleanupPathFact) bool { return i.ExitKind == j.ExitKind && actions(i.Actions, j.Actions) }) {
-			return false
-		}
-		return slices.EqualFunc(x.ResultBranches, y.ResultBranches, func(i, j mir.ResultBranchFact) bool {
-			return i.EvaluationCount == j.EvaluationCount && i.SuccessPayload == j.SuccessPayload && i.ErrorPayload == j.ErrorPayload && slices.Equal(i.ResultTemporaryDeadOn, j.ResultTemporaryDeadOn) && actions(i.ErrorCleanupActions, j.ErrorCleanupActions)
-		})
-	})
+	next, err := lockfile.Marshal(doc)
+	if err != nil {
+		return migrationEdit{}, err
+	}
+	old, err := migrationRead(root, lockfile.FileName, lockfile.MaxBytes)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return migrationEdit{}, err
+	}
+	return migrationEdit{lockfile.FileName, old, next}, nil
 }

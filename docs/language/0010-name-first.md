@@ -67,6 +67,7 @@ Its [tests](../../examples/name_first/tests/main.fy) import the root by its path
 
 ```sh
 fairyc migrate --from 1 --to 2 --check
+fairyc migrate --from 1 --to 2 --check --json
 fairyc migrate --from 1 --to 2 --write
 fairyc prepare --all
 fairyc test --native --locked

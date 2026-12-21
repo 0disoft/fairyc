@@ -82,6 +82,7 @@ workspace root with local packages using the standard src directory.
 
 ```sh
 fairyc migrate --from 2 --to 3 --check
+fairyc migrate --from 2 --to 3 --check --json
 fairyc migrate --from 2 --to 3 --write
 fairyc prepare --all
 fairyc check --locked
@@ -261,3 +262,25 @@ Optimized IR keys include the revision, parameter and both interface IDs.
 Omit `--reuse-loads` to return to ordinary code generation without clearing
 the cache. Keep the pass disabled by default. A single microbenchmark does
 not establish a gain for other workloads, targets or whole-module builds.
+
+## Read-only migration plans
+
+Both adjacent steps (1 to 2 and 2 to 3, language revisions 21 through 23)
+accept `--check --json`. The command writes one
+[`fairyc.migration-plan/v1`](../../spec/cli/migration-plan-v1.schema.json)
+object to stdout and retains the text check's exit codes, including 1 for
+pending edits. Inspect `ready` before planning a separate write. The write
+rechecks the workspace and never consumes a saved plan. JSON is unavailable
+with `--write`.
+
+`comparison` is `equal` or `different` only when both MIR programs verified.
+An `unavailable` comparison means verification or staging could not finish.
+The top-level `reason` carries diagnostics, including failures after an equal
+comparison. Each difference names the source, function, field path, old
+and new values and review reason. Indices are zero-based. Cleanup targets
+use the resource ordinal and type so source offsets may change freely.
+
+`files` lists changed inputs computed so far with SHA-256 digests, including
+`fairy.lock` when available and changed. An empty prior digest means a new
+file. A blocked plan can be partial. No backup is created by a check.
+Only local workspace members are converted.
