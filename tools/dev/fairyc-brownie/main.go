@@ -20,6 +20,7 @@ import (
 )
 
 const reviewed = "3a1b80856915f5641a492492c843483a49a17237b4184ccfae420fffcf056f33"
+const lineBoundEngine = "38975a95985b379b489edbe7e68e4c362192150d861417d70e348af1a00e93e8"
 
 func main() {
 	if len(os.Args) != 3 {
@@ -32,10 +33,10 @@ func main() {
 	}
 }
 
-func stage(root, tmp string) error {
+func stage(root, tmp string) (string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "src"))
 	if err != nil {
-		return err
+		return "", err
 	}
 	names := []string{"fairy.toml"}
 	for _, entry := range entries {
@@ -44,13 +45,13 @@ func stage(root, tmp string) error {
 		}
 	}
 	if err := os.Mkdir(filepath.Join(tmp, "src"), 0700); err != nil {
-		return err
+		return "", err
 	}
 	h := sha256.New()
 	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
-			return err
+			return "", err
 		}
 		fmt.Fprintf(h, "%x  %s\n", sha256.Sum256(data), name)
 		// This unused native import only pins the Linux SDK module set.
@@ -58,13 +59,14 @@ func stage(root, tmp string) error {
 			data = []byte(strings.Replace(string(data), "import std::vec as vec;\n", "", 1))
 		}
 		if err := os.WriteFile(filepath.Join(tmp, name), data, 0600); err != nil {
-			return err
+			return "", err
 		}
 	}
-	if got := fmt.Sprintf("%x", h.Sum(nil)); got != reviewed {
-		return fmt.Errorf("unreviewed Brownie engine snapshot %s", got)
+	got := fmt.Sprintf("%x", h.Sum(nil))
+	if got != reviewed && got != lineBoundEngine {
+		return "", fmt.Errorf("unreviewed Brownie engine snapshot %s", got)
 	}
-	return nil
+	return got, nil
 }
 
 func generate(root, out string) error {
@@ -73,10 +75,11 @@ func generate(root, out string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	if err := stage(root, tmp); err != nil {
+	digest, err := stage(root, tmp)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(out, "engine.sha256"), []byte(reviewed+"\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(out, "engine.sha256"), []byte(digest+"\n"), 0600); err != nil {
 		return err
 	}
 	w, err := workspaceloader.Load(tmp)

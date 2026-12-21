@@ -70,13 +70,75 @@ The offset depends on the exact source bytes. Checks also cover a rejected
 4-Fuel replacement, malformed source, wrong rule name, subtraction, stale
 generations, independent instances and 64-bit cell transport.
 
-## Limits
+## Worker isolation in 3.17
 
-The host uses scalar width 1, fixed private storage, 16 MiB non-shared
-memory and a 4 MiB stack. The stack reservation is a build choice, not a
-peak measurement. Work polls are logical counters. There is no asynchronous
-cancellation, wall-clock timeout, Worker recovery or bulk public API.
-Use trusted source only. The pinned build uses -O1 -fno-inline because
-unoptimized code exceeded the JS engine's Wasm local count limit.
-See build.json for the actual export list, linker command and input/output
-hashes, and host.c for the checked plan handoff.
+The adapter also accepts Brownie C commit
+`fd5db62970df9b07f3557620d925572b6d90884d` (line-bound returns),
+engine digest `38975a95985b379b489edbe7e68e4c362192150d861417d70e348af1a00e93e8`.
+Its Linux SDK library SHA-256 is
+`2d66e46ee0edb8a32bf06e7461690dd1792498a56befafb0774a2b5dab28ac9a`.
+Use the matching SDK for each comparison. The build record identifies
+the actual source digest, compiler arguments, exports and file hashes.
+
+Run `node serve.mjs` inside the built site and open http://127.0.0.1:8080/
+in a browser. The local server only serves the test page, JS modules, build
+record and Wasm. For deployment keep fairyc.mjs, fairyc.wasm, client.mjs
+and worker.mjs together on the same origin. Roll back all four together.
+
+```js
+import {EngineWorker} from "./client.mjs";
+const engine = new EngineWorker();
+try {
+    const limits = await engine.start();
+    const plan = await engine.prepare(trustedSource, 5);
+    if (plan.status !== 0) throw Error("preparation rejected");
+    const result = await engine.tick(plan, 10, -3, {timeoutMs: 1000});
+    if (result.outcome === "return") console.log(result.x, limits);
+} finally {
+    engine.close();
+}
+```
+
+- Each client has one dedicated module Worker and one in-flight request.
+  Calls while busy reject. Only the current, original plan object is valid.
+  A different Worker can have the same numeric generation.
+- Pass `{timeoutMs, signal}` to start, prepare, tick, roundtrip or recover.
+  Deadlines accept 1–60,000 ms. Defaults are 1,000 ms for tick and 5,000 ms
+  otherwise. A pre-aborted signal prevents dispatch. After dispatch, an
+  abort or `cancel()` terminates the Worker with AbortError. Timeouts reject
+  with TimeoutError. Late replies cannot commit. Browser scheduling can
+  delay termination while the parent event loop is blocked.
+- A Worker fault or Wasm runtime trap terminates the session. A Brownie
+  rule trap is a normal event with the original x. A rejected preparation
+  leaves the current plan active. Only the application commits state.
+- After a timeout, cancellation or fault, call `await engine.recover()` to
+  create a fresh instance and reapprove the last successfully accepted
+  source and Fuel. Use the returned plan. No tick is replayed. With no
+  approved source, call start and prepare. `reset()` discards approval and
+  allows a fresh start. `close()` is terminal.
+
+## Resource limits
+
+Set FAIRYC_WASM_MEMORY and FAIRYC_WASM_STACK in bytes at build time.
+Both must be positive multiples of 65,536 up to 2 GiB. Memory must fit
+the stack plus static storage. Insufficient space fails the link or smoke
+test. Defaults remain 16 MiB and 4 MiB.
+
+```sh
+FAIRYC_WASM_MEMORY=16777216 FAIRYC_WASM_STACK=1048576 \
+  sh examples/brownie_engine/build.sh "$sdk/../engine" /tmp/brownie-web-small
+```
+
+The loader checks the fixed, non-shared memory section and rejects imports.
+It validates the stack-first layout and initial pointer, sets the Emscripten
+stack limits with a 16-byte lower guard, then initializes the engine.
+The host does not expose memory to rules. Each Worker has its own budget.
+Browser overhead and JS heap usage are outside the Wasm limits.
+
+Chrome 159 passed the Worker checks at 16/4 MiB on the original snapshot
+and 16/1 and 8/1 MiB on the line-bound snapshot. These are move_x results,
+not measurements of worst-case stack use. The synchronous loader still
+has logical work polls only. External termination requires the Worker
+client. Use trusted source. The pinned build uses -O1 -fno-inline because
+unoptimized code exceeded the JS engine's Wasm local count limit. No
+public batch API is provided.

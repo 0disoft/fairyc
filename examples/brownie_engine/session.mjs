@@ -1,5 +1,11 @@
 async function openModule(module) {
     const {exports: e} = await WebAssembly.instantiate(module);
+    e.emscripten_stack_init();
+    const base = e.emscripten_stack_get_base() >>> 0;
+    const end = e.emscripten_stack_get_end() >>> 0;
+    if (end !== 0 || base !== stackBytes || base !== (e.emscripten_stack_get_current() >>> 0) ||
+        e.memory.buffer.byteLength !== pages * 65536) throw Error("unexpected engine limits");
+    e.__set_stack_limits(base, 16);
     e._initialize();
     const generation = () => e.fairy_generation() >>> 0;
     const diagnostic = () => ({error:e.fairy_event(4) >>> 0, offset:e.fairy_event(3) >>> 0});
@@ -28,5 +34,6 @@ async function openModule(module) {
         if (typeof value !== "bigint" || BigInt.asIntN(64,value)!==value) throw RangeError("expected i64");
         return e.fairy_roundtrip(value);
     }
-    return Object.freeze({prepare, tick, roundtrip});
+    const limits = Object.freeze({memoryBytes:e.memory.buffer.byteLength, stackBytes:base-end});
+    return Object.freeze({prepare, tick, roundtrip, limits});
 }

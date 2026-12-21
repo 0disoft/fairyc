@@ -361,3 +361,19 @@ is unsupported. The fixed 16 MiB instance reserves 4 MiB of stack.
 Fuel proofs cover VM execution. The synchronous prototype does not enforce
 a wall-clock deadline on compilation or execution. Use only trusted input.
 No filesystem, network, GPU or host clock imports are supplied.
+
+## Brownie Worker lifecycle in 3.17
+
+The [Worker client](../../examples/brownie_engine/client.mjs) runs each
+engine in a separate module Worker. Its host enforces elapsed deadlines
+and AbortSignal cancellation by terminating that Worker. Recovery is
+explicit and reapproves only the last accepted source and Fuel. Old plan
+objects become invalid. Failed ticks are never replayed. A normal Brownie
+error event leaves the instance available.
+
+The [build and failure contract](../../examples/brownie_engine/README.md#worker-isolation-in-317)
+defines fixed memory and stack settings. The defaults remain 16 MiB and
+4 MiB per instance. The inspected stack helpers are private to the loader.
+The module has no imports. Rules receive no filesystem, network, GPU,
+shared-memory or host-clock capabilities. The plain synchronous adapter
+does not enforce wall time.
