@@ -1,6 +1,6 @@
 import {EngineWorker} from "./client.mjs";
 import {load} from "./fairyc.mjs";
-import {rule} from "./verify.mjs";
+import {createMovement, rule} from "./movement.mjs";
 
 function summary(samples) {
     samples.sort((a,b)=>a-b);
@@ -59,4 +59,36 @@ export async function benchmark(worker = false) {
         }
     } finally { if (worker) engine.close(); }
     return results;
+}
+
+export async function benchmarkMovement(worker=false) {
+    const game = await createMovement({worker});
+    const results = [];
+    try {
+        for (const count of [1,100,1000]) for (const alternating of [false,true]) {
+            if (count === 1 && alternating) continue;
+            const modes = Uint8Array.from({length:count}, (_,i)=>alternating ? i%2 : 0);
+            const delta = new Int32Array(count).fill(-3);
+            const state = [new Int32Array(count).fill(10), new Int32Array(count).fill(10)];
+            const repeats = Math.ceil((worker ? 1000 : 20000)/count);
+            const samples = [[],[]];
+            for (let pair=-4; pair<36; pair++) {
+                for (let k=0; k<2; k++) {
+                    const key = (pair+k)&1, options = {grouped:!!key};
+                    const calls = key && !alternating ? 1 : count;
+                    const start = performance.now();
+                    for (let j=0; j<repeats; j++) {
+                        const r = await game.advance(state[key],delta,modes,count*5,options);
+                        if (r.stop !== "complete" || r.calls !== calls || r.spent !== count*5)
+                            throw Error("unexpected movement dispatch");
+                    }
+                    if (pair>=0) samples[key].push((performance.now()-start)*1000/repeats);
+                }
+                if (!state[0].every((value,i)=>value===state[1][i])) throw Error("position mismatch");
+            }
+            results.push({count,alternating,repeats,pairs:36,unit:"us",
+                sequential:summary(samples[0]),grouped:summary(samples[1])});
+        }
+        return results;
+    } finally { game.close(); }
 }

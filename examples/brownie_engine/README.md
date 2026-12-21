@@ -214,3 +214,77 @@ The 1,000-row improvement exceeds 15% in this run, but sending a single
 row through the batch API exceeds the 5% regression limit. Automatic
 batching stays off. The large Worker difference includes replacing
 1,000 round trips with one. It does not measure VM arithmetic in isolation.
+
+## Movement dispatch in 3.19
+
+Run this in the generated site's browser console:
+
+```js
+const {createMovement} = await import("./movement.mjs");
+const game = await createMovement({worker:true});
+const positions = new Int32Array([10,20,0]);
+try {
+    const result = await game.advance(positions, new Int32Array([-3,1,2]),
+        new Uint8Array([0,0,3]), 15, {grouped:true});
+    console.log(result, positions); // two calls, 15 Fuel, [7,21,19]
+} finally { game.close(); }
+```
+
+- Each game prepares add and subtract in separate instances with bound 5
+  each. The standard build reserves two 16 MiB linear memories, each
+  including a 4 MiB stack. Worker mode uses two Workers. Direct mode
+  (default) runs synchronously inside the async method.
+- Supply 1–4096 positions, equally many i32 deltas and u8 modes in fixed
+  ordinary buffers and a u32 Fuel budget. Keep positions separate and
+  exclusively owned until the promise settles. Inputs are snapshotted.
+  One advance may be active. Modes 0 and 1 add and subtract. Modes 2 and
+  3 do the same using the previous staged output and cannot start a tick.
+- Grouping is opt-in. Only consecutive independent rows of the same plan
+  with in-range results and enough Fuel for the entire run use a batch.
+  Singletons, dependent rows, potential overflows and underfunded runs
+  use scalar calls. The range check only selects dispatch. The Brownie VM
+  computes the published values and diagnostics.
+- `completed` counts executed rows including a trapping row. `index`
+  identifies that row (zero based). `spent` records actual Fuel and
+  `calls` counts VM dispatches. Only `stop === "complete"` commits the
+  staged positions. Fuel exhaustion, traps and rejected calls publish
+  nothing. Worker `timeoutMs` applies per dispatch. A signal can cancel
+  between dispatches or terminate an active Worker. Direct calls cannot
+  be interrupted mid-execution. After a Worker exception, close and
+  recreate the game for future ticks. Never replay the failed tick.
+- This is a consumer of the pinned ABI 5 example. It does not load
+  external bytecode or modify the Brownie SDK or its game loop.
+
+### Movement measurements
+
+```js
+const {benchmarkMovement} = await import("./benchmark.mjs");
+console.table(await benchmarkMovement());
+console.table(await benchmarkMovement(true));
+```
+
+Use the line-bound snapshot and standard build described above. Each
+run uses four warmup pairs and 36 measured pairs per case in alternating
+order with the block sizes from the raw benchmark. Times include input
+snapshots, dispatch, staging and publication. Initialization and position
+parity checks are outside timing. The alternating workload switches
+between addition and subtraction every row. Each path must make one
+call per row in that workload, including the single-row case.
+
+Ubuntu AMD64, headless Chrome 159.0.8154.112. Median of three run-level
+p95 values per column in microseconds per tick (block averages).
+
+| Plans | Rows | Direct sequential | Direct grouped | Worker sequential | Worker grouped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Add | 1 | 0.845 | 0.865 | 48.8 | 49.5 |
+| Add | 100 | 14 | 11 | 4,920 | 120 |
+| Add | 1,000 | 235 | 125 | 53,400 | 600 |
+| Alternating | 100 | 22.5 | 23.5 | 4,450 | 4,990 |
+| Alternating | 1,000 | 260 | 275 | 36,500 | 35,100 |
+
+The 1,000-row add case improved by 46.8% direct and 98.9% with Workers,
+including the reduction from 1,000 Worker round trips to one. Single-row
+Worker p95 varied from 48.8 to 70.4, 26.9 to 38.9 and 53.8 to 49.5
+(sequential to grouped in each run). Two runs exceeded the 5% regression
+limit despite identical scalar dispatch. Alternating plans showed no
+consistent benefit. Keep grouping opt-in pending more stable evidence.

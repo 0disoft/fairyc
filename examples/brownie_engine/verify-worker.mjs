@@ -1,3 +1,4 @@
+import {verifyMovement} from "./verify-movement.mjs";
 import {verifyBatch, verifyBatchCancellation} from "./verify-batch.mjs";
 import {EngineWorker} from "./client.mjs";
 import {rule} from "./verify.mjs";
@@ -13,6 +14,7 @@ async function rejects(task, expected) {
 }
 
 export async function verifyWorker() {
+    await verifyMovement(true);
     const a = new EngineWorker(), b = new EngineWorker();
     try {
         const [limits] = await Promise.all([a.start(), b.start()]);

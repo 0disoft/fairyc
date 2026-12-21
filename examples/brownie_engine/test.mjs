@@ -5,7 +5,7 @@ import {inspect, load} from "./fairyc.mjs";
 import {verify} from "./verify.mjs";
 
 const record = JSON.parse(readFileSync("build.json"));
-for (const file of ["fairyc.wasm","fairyc.mjs","client.mjs","worker.mjs"])
+for (const file of ["fairyc.wasm","fairyc.mjs","client.mjs","worker.mjs","movement.mjs"])
     equal(createHash("sha256").update(readFileSync(file)).digest("hex"),record.sha256[file],file);
 const bytes = readFileSync("fairyc.wasm");
 const {exports: e} = await WebAssembly.instantiate(await inspect(bytes));

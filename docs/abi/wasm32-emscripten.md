@@ -391,3 +391,13 @@ underfunded rows stop execution in input order. A cancelled Worker is
 discarded before publishing a result. Keep matching loader, Worker,
 client and Wasm artifacts together when deploying or rolling back.
 Existing scalar profiles and the default tick path remain available.
+
+## Brownie movement dispatch in 3.19
+
+The [movement example](../../examples/brownie_engine/README.md#movement-dispatch-in-319)
+combines two independently approved move_x instances. Its optional grouping
+preserves row order and reserves worst-case Fuel per run. Only a successful
+whole tick publishes positions. Raw `batchInto` retains its completed-prefix
+contract. No Wasm exports or CLI admission rules change. Deploy the matching
+`movement.mjs` alongside the 3.19 site. To revert to sequential execution,
+omit `grouped` or set it to false.

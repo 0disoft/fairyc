@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 
 const types = new Map([
     ["/fairyc.wasm","application/wasm"], ["/build.json","application/json"],
-    ...["fairyc","worker","client","verify","verify-worker","verify-batch","benchmark"].map(name=>["/"+name+".mjs","text/javascript"])
+    ...["fairyc","worker","client","verify","verify-worker","verify-batch","benchmark","movement","verify-movement"].map(name=>["/"+name+".mjs","text/javascript"])
 ]);
 createServer(async ({url}, res) => {
     res.setHeader("Cache-Control","no-store");

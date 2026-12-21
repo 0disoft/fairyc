@@ -1,9 +1,12 @@
+import {verifyMovement} from "./verify-movement.mjs";
 import {verifyBatch} from "./verify-batch.mjs";
 import {load} from "./fairyc.mjs";
+import {rule} from "./movement.mjs";
 
-export const rule = "rule move_x(x: i32, dx: i32): i32 {\n    return x + dx\n}\n";
+export {rule};
 function check(ok, what) { if (!ok) throw Error(what); }
 export async function verify(url, source=rule) {
+    await verifyMovement(false,url);
     const s = await load(url);
     let denied=false;
     try { s.tick(1,10,-3); } catch (err) { denied=err.message==="tick rejected: 5"; }
