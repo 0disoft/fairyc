@@ -7,6 +7,8 @@ Fairy C는 `Apache-2.0 WITH LLVM-exception` 라이선스로 개발 중인 **Stag
 
 > **검증 기준**: `2026-12-21` · `v3.29.0` 개발 (`v3.19.0` 공개 릴리스) · 커밋 [`f1843974`](https://github.com/0disoft/fairyc/commit/f1843974)
 
+> **주의**: `v7.7.0` 버전이 나오기 전까지는 중요한 프로젝트에 사용하는 것을 권장하지 않습니다. `v7.0.0`이 릴리스되면 이전의 모든 릴리스와 하위 의존성은 제거됩니다.
+
 ## 지금 쓸 수 있는 것
 
 - **Linux GNU AMD64** 및 **Windows AMD64**용 비서명 사전 빌드 `fairyc`·`fairyc-lsp` 릴리스(`v3.19.0`), 별도의 Apple Silicon(`macOS ARM64`) 개발 프리뷰

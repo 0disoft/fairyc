@@ -7,6 +7,8 @@ Fairy C is an active **Stage 0 compiler prototype** licensed under `Apache-2.0 W
 
 > **Verified snapshot**: `2026-12-21` · `v3.29.0` dev (`v3.19.0` published release) · commit [`f1843974`](https://github.com/0disoft/fairyc/commit/f1843974)
 
+> **Warning**: Do not use Fairy C for critical projects before `v7.7.0`. Once `v7.0.0` is released, all prior releases and downstream dependencies will be removed.
+
 ## What Works Today
 
 - Prebuilt unsigned `fairyc` and `fairyc-lsp` releases (`v3.19.0`) for **Linux GNU AMD64** and **Windows AMD64**, plus a separate Apple Silicon (`macOS ARM64`) development preview

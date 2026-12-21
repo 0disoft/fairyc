@@ -16,6 +16,10 @@ Fairy C(`.fy`)는 가비지 컬렉터나 무거운 런타임 없이 예측 가�
 [CLI 계약](docs/cli/stable-cli-contract-v0.md) ·
 [릴리스](https://github.com/0disoft/fairyc/releases)
 
+> [!WARNING]
+> `v7.7.0` 버전이 나오기 전까지는 중요한 프로젝트에 사용하는 것을 권장하지 않습니다.
+> `v7.0.0`이 릴리스되면 이전의 모든 릴리스와 하위 의존성은 제거됩니다.
+
 ## 지향점
 
 Fairy C는 실용적인 시스템 개발을 위해 아래 원칙을 목표로 합니다([제품 개요](docs/product/00-product-brief.md) 참고).

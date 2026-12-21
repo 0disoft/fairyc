@@ -16,6 +16,10 @@ Fairy C (`.fy`) est un langage de programmation système natif expérimental con
 [Contrat CLI](docs/cli/stable-cli-contract-v0.md) ·
 [Versions](https://github.com/0disoft/fairyc/releases)
 
+> [!WARNING]
+> Il n'est pas recommandé d'utiliser Fairy C pour des projets critiques avant `v7.7.0`.
+> À la sortie de `v7.0.0`, toutes les versions précédentes et leurs dépendances aval seront supprimées.
+
 ## Objectifs de conception
 
 Fairy C vise à rester pratique pour la programmation système avec les priorités suivantes (voir [Product Brief](docs/product/00-product-brief.md)) :

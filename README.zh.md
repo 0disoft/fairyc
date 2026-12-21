@@ -16,6 +16,10 @@ Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可�
 [CLI 契约](docs/cli/stable-cli-contract-v0.md) ·
 [发布版本](https://github.com/0disoft/fairyc/releases)
 
+> [!WARNING]
+> 在 `v7.7.0` 发布之前，不建议将 Fairy C 用于重要项目。
+> `v7.0.0` 发布后，之前的所有版本及其下游依赖将被移除。
+
 ## 设计目标
 
 Fairy C 面向实用系统编程，聚焦以下目标（参见[产品简介](docs/product/00-product-brief.md)）：

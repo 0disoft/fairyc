@@ -7,6 +7,8 @@ Fairy C 是一个以 `Apache-2.0 WITH LLVM-exception` 许可发布的活跃 <str
 
 > <strong>验证基线</strong>：`2026-12-21` · `v3.29.0` 开发版（`v3.19.0` 已发布） · 提交 [`f1843974`](https://github.com/0disoft/fairyc/commit/f1843974)
 
+> <strong>警告</strong>：在 `v7.7.0` 发布之前，不建议将 Fairy C 用于重要项目。`v7.0.0` 发布后，之前的所有版本及其下游依赖将被移除。
+
 ## 目前已支持的功能
 
 - 适用于 <strong>Linux GNU AMD64</strong> 与 <strong>Windows AMD64</strong> 的未签名预编译 `fairyc`、`fairyc-lsp` 发布包（`v3.19.0`），以及独立的 Apple Silicon（`macOS ARM64`）开发预览
