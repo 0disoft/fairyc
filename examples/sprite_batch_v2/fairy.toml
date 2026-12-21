@@ -1,0 +1,8 @@
+schema = "fairyc.manifest/v1"
+
+[package]
+uid = "example.sprite-batch-v2"
+name = "sprite-batch-v2"
+version = "0.1.0"
+language = "fairyc-language/23"
+source = "src"

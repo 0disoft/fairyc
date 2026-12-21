@@ -1,0 +1,54 @@
+# sprite_batch_v2
+
+Fairy C 3.33 development preview, language 23. Compare independent
+deltas with absolute positions from an external rule engine. The
+[fixture](fixture.json) and example run without Brownie C.
+
+From this directory, check the source and inspect the plan without a
+browser SDK:
+
+```sh
+fairyc check --target wasm32-unknown-emscripten
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --frame-buffer-v2 --export main::move_axis=fairy_step --release --plan
+```
+
+To link and verify with Emscripten 3.1.69, Node and unzip, use fresh paths:
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --frame-buffer-v2 --export main::move_axis=fairy_step --release --output build/batch.zip
+unzip build/batch.zip -d build/batch
+node verify.mjs build/batch
+```
+
+In the browser, serve the extracted files together. Initialize once:
+
+```js
+import {load} from "./build/batch/fairyc.mjs";
+import {applyCells} from "./positions.mjs";
+
+const session = await load();
+const initial = session.init(Int32Array.of(10,20,8,8, 30,10,6,6));
+const scratch = new Int32Array(4);
+const moved = session.tickBatch(Int32Array.of(-3,0, 4,1), initial);
+const frame = session.applyPositions(Int32Array.of(7,20, 34,11), moved);
+console.log(frame.copyTo(new Int32Array(8)));
+
+function publishCompletedTick(cells, expected) {
+    return applyCells(session, cells, scratch, expected);
+}
+```
+
+Use one update path per tick. The two calls above demonstrate that
+reapplying the resulting coordinates leaves positions unchanged.
+Capture the expected frame before starting an external calculation.
+Only pass a complete, successful result. A stale handle returns false.
+
+For Brownie ABI 5, supply one signed LE i64 cell per coordinate in
+x0,y0,x1,y1 order. The adapter checks i32 range before submission.
+Keep the reusable scratch array separate from the input and discard
+its contents on failure. For two sprites the external result takes
+32 bytes, the packed positions take 16 bytes and the output frame
+takes 32 bytes including width and height. Close the session with
+`session.shutdown()` when done. This probe checks CPU bytes only.

@@ -65,8 +65,16 @@ for (const n of [1, 1000, 65536]) {
         assert.deepEqual(frame.copyTo(result), records);
         previous = frame;
     }
+    for (let i = 0; i < n; i++) {
+        records[4*i] = delta[2*i];
+        records[4*i+1] = delta[2*i+1];
+    }
+    calls.length = 0;
+    const absolute = session.applyPositions(delta, previous);
+    assert.deepEqual(calls, ["fairy_frame_apply_positions"]);
+    assert.deepEqual(absolute.copyTo(result), records);
     session.shutdown();
-    console.log(n, "records, one Wasm call per tick");
+    console.log(n, "records, one Wasm call per delta or absolute update");
 }
 
 const session = await load(url);

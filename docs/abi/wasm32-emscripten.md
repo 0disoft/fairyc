@@ -700,8 +700,7 @@ consecutive output buffers alternate at a stride of 65,536 × 16 bytes.
 The optional expected handle defaults to the current frame. A stale or
 foreign handle returns false. Invalid lengths raise RangeError. After a
 trap, the last completed frame is readable. Copy it before closing the
-session and creating a fresh one. The JS API currently exposes delta
-updates only. The v2 bindings preview still requires `--plan` and reports
+session and creating a fresh one. The v2 bindings preview still requires `--plan` and reports
 `planOnly: true`. The v2 cache is unavailable. Keep `--frame-buffer` for v1.
 
 Select only one profile. The kernel must be a single exported
@@ -725,3 +724,17 @@ the entire frame and returns its new nonzero generation. Reject invalid
 inputs with zero before mutation. A trap must never expose a partial frame.
 Handles belong to one session, instance and generation. Changes to record
 stride or field meaning require a new schema version.
+
+## Frames v2 absolute positions in 3.33
+
+Use `session.applyPositions(positions, expected)` for a completed external
+update. Supply one interleaved `Int32Array` of x,y pairs in record order.
+Omitting `expected` selects the current handle. The same session can
+alternate between deltas and absolute positions. Each successful call
+advances the generation, even when positions are unchanged. The absolute
+path preserves width and height and never calls the movement kernel.
+
+The [sprite_batch_v2 example](../../examples/sprite_batch_v2/README.md)
+decodes signed little-endian 64-bit result cells before submitting a
+single batch. Never reinterpret the cells as packed 32-bit coordinates
+or submit a partially completed movement result.

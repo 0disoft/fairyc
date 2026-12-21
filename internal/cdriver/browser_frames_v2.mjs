@@ -31,6 +31,24 @@ function openModule(module) {
     function active() {
         if (closed || !current) throw Error("inactive frame session");
     }
+    function submit(pairs, expected, update, kind) {
+        active();
+        if (trapped) throw Error("trapped frame session");
+        if (expected !== current) return false;
+        if (!(pairs instanceof Int32Array) || pairs.length !== bytes / 8 || pairs.byteLength !== bytes / 2)
+            throw RangeError("expected one i32 " + kind + " pair per record");
+        view(input, bytes / 2).set(pairs);
+        let generation;
+        try {
+            generation = update(bytes / 2, current.generation) >>> 0;
+        } catch (error) {
+            // Keep the last published frame readable without re-entering Wasm.
+            trapped = true;
+            throw error;
+        }
+        if (!generation) return false;
+        return publish(current.offset === base ? base + stride : base, generation);
+    }
     return Object.freeze({
         version: 2, capacity,
         init(records) {
@@ -53,22 +71,10 @@ function openModule(module) {
         },
         frame() { active(); return current; },
         tickBatch(deltas, expected = current) {
-            active();
-            if (trapped) throw Error("trapped frame session");
-            if (expected !== current) return false;
-            if (!(deltas instanceof Int32Array) || deltas.length !== bytes / 8)
-                throw RangeError("expected one i32 delta pair per record");
-            view(input, bytes / 2).set(deltas);
-            let generation;
-            try {
-                generation = wasm.fairy_frame_tick_batch(bytes / 2, current.generation) >>> 0;
-            } catch (error) {
-                // Keep the last published frame readable without re-entering Wasm.
-                trapped = true;
-                throw error;
-            }
-            if (!generation) return false;
-            return publish(current.offset === base ? base + stride : base, generation);
+            return submit(deltas, expected, wasm.fairy_frame_tick_batch, "delta");
+        },
+        applyPositions(positions, expected = current) {
+            return submit(positions, expected, wasm.fairy_frame_apply_positions, "position");
         },
         shutdown() {
             if (closed) return false;
