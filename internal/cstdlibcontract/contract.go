@@ -287,6 +287,9 @@ func Admitted(symbol string) bool {
 // AdmittedForTarget reports whether one exact project-owned symbol belongs to
 // the closed C standard-library contract for targetID.
 func AdmittedForTarget(symbol string, targetID target.ID) bool {
+	if targetID == target.Wasm32Emscripten {
+		return symbol == "fy_std_text_utf8_valid_v0" || symbol == "fy_std_text_scan_utf8_v0"
+	}
 	_, linux := target.LinuxProfile(targetID)
 	switch {
 	case linux:

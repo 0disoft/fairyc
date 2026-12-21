@@ -344,3 +344,20 @@ codec, zero imports, explicit integer exports, 16 MiB fixed unshared
 linear memory and 1 MiB stack. The original `--abi5-cells` profile
 keeps its four-symbol contract and original bundle format. See the
 [reproduction and comparison commands](../../examples/brownie_runtime/README.md).
+
+## Brownie engine integration in 3.16
+
+The [developer adapter](../../examples/brownie_engine/README.md) accepts
+one reviewed Brownie C 3.27 ABI 5 engine snapshot. This is a separate build
+path from public language 23 projects and the scalar build-lib profiles.
+The adapter verifies language 21 engine sources with wasm32 usize semantics.
+The generated compiler, verifier, proof analysis, scalar VM, two internal
+UTF-8 routines and ABI 5 runtime link into a single import-free module.
+The entry points for these private stages are internal to the translation
+unit. The JS interface exposes source preparation, a generation-checked
+move_x tick and a signed BigInt cell round trip. External bytecode loading
+is unsupported. The fixed 16 MiB instance reserves 4 MiB of stack.
+
+Fuel proofs cover VM execution. The synchronous prototype does not enforce
+a wall-clock deadline on compilation or execution. Use only trusted input.
+No filesystem, network, GPU or host clock imports are supplied.
