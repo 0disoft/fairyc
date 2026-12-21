@@ -1,6 +1,6 @@
 # sprite_batch_v2
 
-Fairy C 3.39 development preview, language 23. Compare independent
+Fairy C 3.40 candidate, language 23. Compare independent
 deltas with absolute positions from an external rule engine. The
 [fixture](fixture.json) and example run without Brownie C.
 
@@ -199,3 +199,52 @@ and correct the symbol to `fairy_step`. For `FRAME_SIGNATURE`, compare the
 actual and expected parameter and return types before changing source.
 For `PROFILE_CONFLICT`, select only the intended profile. Request a new
 plan after correcting the input. See [failure reports](../../docs/abi/wasm32-emscripten.md#browser-diagnostics-in-339).
+
+## Candidate comparisons
+
+From this example directory, use Bash, a trusted Fairy C v3.40.0
+candidate on PATH, Emscripten 3.1.69, Node with Web Crypto and unzip.
+Start with a fresh build/compare directory. Keep the trusted records
+outside each served site. For a cold run set XDG_CACHE_HOME to an empty
+temporary directory. Keep Playwright's installed browser path explicit
+if overriding its cache location.
+
+```sh
+set -eu
+mkdir -p build/compare
+for mode in scalar frames batch; do
+  flags=()
+  case "$mode" in
+    frames) flags=(--frame-buffer) ;;
+    batch) flags=(--frame-buffer-v2) ;;
+  esac
+  for i in 0 1 2 3; do
+    fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+      --export main::move_axis=fairy_step --release --bindings "${flags[@]}" \
+      --cache --output "build/compare/$mode-$i.zip"
+    cmp "build/compare/$mode-0.zip" "build/compare/$mode-$i.zip"
+  done
+  unzip -p "build/compare/$mode-0.zip" bindings.json >"build/compare/$mode.json"
+  unzip -q "build/compare/$mode-0.zip" -d "build/compare/$mode"
+  node ../../tools/verify-browser.mjs "build/compare/$mode.json" "build/compare/$mode"
+done
+node verify.mjs build/compare/batch
+node verify-memory.mjs build/compare/batch
+node verify-bindings.mjs build/compare/batch
+node ../webgpu_move_x/verify-batch.mjs build/compare/batch
+for i in 1 2 3; do
+  node benchmark.mjs build/compare >"build/compare/run-$i.json"
+done
+```
+
+With Playwright, Chrome and Playwright Firefox installed, run the
+Worker probe separately from the hardware check. Both require verified
+bindings. A missing GPU cannot qualify as a pixel pass.
+
+```sh
+WEB_CHROME=1 node check-worker.mjs build/compare/batch.json build/compare/batch
+WEB_CHROME=1 WEB_VULKAN=1 node check-gpu.mjs build/compare/batch.json build/compare/batch
+```
+
+See the [timings and limits](../../docs/benchmarks/frames-v2-340/README.md)
+and the [optional Brownie engine comparison](../../docs/ops/v3.40.0-brownie-handoff.md).

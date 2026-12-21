@@ -873,3 +873,10 @@ stdout format. The `--plan` command already returns JSON. Do not add
 The first five codes include `actual` and `expected`. All reports include
 `schema`, `code`, `exitCode`, `message` and `hint`. A new plan validates
 the corrected input without invoking a linker. See the [automation example](../../examples/sprite_batch_v2/README.md#automated-browser-builds).
+
+## Frames v2 candidate validation in 3.40
+
+The [consumer handoff](../ops/v3.40.0-brownie-handoff.md) covers the
+signed ABI 5 cell conversion and whole-frame publication. See the
+[profile comparison](../benchmarks/frames-v2-340/README.md) before
+choosing between a shared X shift and independent XY updates.

@@ -894,3 +894,12 @@ PATH, validates failure reports against the browser diagnostic schema,
 corrects an invalid export from that report and links the verified plan.
 The Node probes check the resulting bindings and sprite data. Hardware
 pixel verification remains a separate check.
+
+## Frames v2 consumer checks
+
+Run the [three-profile comparison](examples/sprite_batch_v2/README.md#candidate-comparisons)
+on verified builds. Keep CPU, real Worker and hardware pixel results
+separate. The [two-module check](docs/ops/v3.40.0-brownie-handoff.md#reproduce-with-two-separate-modules)
+also needs the reviewed Brownie engine and SDK. Record missing external
+prerequisites explicitly. The [candidate measurements](docs/benchmarks/frames-v2-340/README.md)
+are observations on one machine, not a portable timing threshold.
