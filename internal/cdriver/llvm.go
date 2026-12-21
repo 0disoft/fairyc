@@ -73,10 +73,10 @@ type FunctionInfo struct {
 
 func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOptions) (LLVMResult, error) {
 	var r LLVMResult
-	bare := m.Target == target.RISCV64NoneELF
-	rv := m.Target == target.RISCV64LinuxGNU || bare
+	bare := target.Freestanding(m.Target)
+	rv := m.Target == target.RISCV64LinuxGNU || m.Target == target.RISCV64NoneELF
 	arm := m.Target == target.AArch64LinuxGNU
-	if runtime.GOOS != "linux" || (!arm && !rv && (runtime.GOARCH != "amd64" || m.Target != target.X8664LinuxGNU)) || (arm || rv) && opt.HostCPU {
+	if runtime.GOOS != "linux" || (!arm && !rv && (runtime.GOARCH != "amd64" || !target.SysVAMD64(m.Target))) || (arm || rv || bare) && opt.HostCPU {
 		return r, fmt.Errorf("unsupported LLVM host/target combination")
 	}
 	cc, err := exec.LookPath("clang")
@@ -102,6 +102,9 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 		flags = append(flags, "-march=native")
 	} else {
 		flags = append(flags, "-march=x86-64")
+		if bare {
+			flags = append(flags, "-mno-red-zone", "-ffunction-sections", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables")
+		}
 	}
 	crossLTO := (arm || rv) && opt.LTO != ""
 	if crossLTO {
@@ -197,8 +200,12 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			return r, err
 		}
 		defer f.Close()
-		if f.Machine != elf.EM_RISCV || f.Type != elf.ET_REL || f.Class != elf.ELFCLASS64 {
-			return r, fmt.Errorf("invalid RV64 relocatable object")
+		machine := elf.EM_RISCV
+		if m.Target == target.X8664NoneELF {
+			machine = elf.EM_X86_64
+		}
+		if f.Machine != machine || f.Type != elf.ET_REL || f.Class != elf.ELFCLASS64 || f.Data != elf.ELFDATA2LSB {
+			return r, fmt.Errorf("invalid %s relocatable object", m.Target)
 		}
 		symbols, err := f.Symbols()
 		if err != nil {
@@ -210,7 +217,10 @@ func LLVM(ctx context.Context, m llvmbackend.Module, mode string, opt LLVMOption
 			}
 		}
 		r.Compiled = len(m.Units)
+		r.ObjectCompiles = 1
+		r.Workers = 1
 		r.CompileNS = time.Since(started).Nanoseconds()
+		r.IRWorkNS = r.CompileNS
 		return r, nil
 	}
 	started := time.Now()
@@ -513,7 +523,7 @@ func inspectLLVM(m llvmbackend.Module, obj, asm, optimized string) ([]FunctionIn
 	inline, vectorized, details := optimizationRecords(string(remarks), names)
 	var result []FunctionInfo
 	for _, u := range m.Units {
-		if m.Target == target.RISCV64NoneELF {
+		if target.Freestanding(m.Target) {
 			bounds[u.Symbol] = nil
 		}
 		var vectors []string

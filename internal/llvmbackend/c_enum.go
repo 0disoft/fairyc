@@ -10,7 +10,7 @@ import (
 func (g *generator) enumScalar(t hir.Type) hir.Type {
 	switch g.enums[t].CBase {
 	case "c.char":
-		if g.Target == target.X8664LinuxGNU {
+		if target.SysVAMD64(g.Target) {
 			return hir.TypeI8
 		}
 		return hir.TypeU8

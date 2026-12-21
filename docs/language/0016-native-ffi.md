@@ -25,7 +25,7 @@ record through the target's indirect result convention.
   declarations and MIR, and cannot verify the behavior of the C implementation.
   The usual unsafe and ownership rules apply. See [native resource cleanup](0022-native-ownership.md).
   Use the C backend for callbacks and private function exports. The interpreter rejects foreign declarations.
-  Freestanding RV64 accepts only checked [board imports](../adr/0607-rv64-board-abi.md)
+  Freestanding RV64 and x86-64 accept only checked [board imports](../adr/0607-rv64-board-abi.md)
   with a `board_` link name, integer scalars and call-scoped borrowed pointers.
 - Use ordinary ASCII C identifiers. The entry symbol main, the fy_ prefix,
   _Exit, abort and memcmp are reserved in this preview.

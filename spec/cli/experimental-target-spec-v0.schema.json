@@ -4,9 +4,30 @@
   "title": "Fairy C target specification v0",
   "type": "object",
   "additionalProperties": false,
-  "if": { "properties": { "id": { "enum": ["riscv64-linux-gnu", "wasm32-unknown-emscripten"] } } },
+  "if": { "properties": { "id": { "enum": ["riscv64-linux-gnu", "x86_64-none-elf", "wasm32-unknown-emscripten"] } } },
   "else": { "properties": { "reprCFeatures": { "type": "array", "minItems": 1 } } },
   "oneOf": [
+    {
+      "properties": {
+        "id": { "const": "x86_64-none-elf" },
+        "architecture": { "const": "x86_64" },
+        "operatingSystem": { "const": "none" },
+        "environment": { "const": "elf" },
+        "dataModel": { "const": "lp64" },
+        "callingConvention": { "const": "sysv-amd64" },
+        "aggregateLayout": { "const": "sysv-amd64-lp64" },
+        "returnClassifier": { "const": "sysv-amd64" },
+        "stack": { "const": { "callAlignmentBytes": 16, "redZoneBytes": 0, "shadowSpaceBytes": 0 } },
+        "objectFormat": { "const": "elf64" },
+        "symbolModel": { "const": "elf" },
+        "unwindModel": { "const": "none" },
+        "debugContract": { "const": "unavailable" },
+        "reprCFeatures": { "maxItems": 0 },
+        "evidence": {
+          "properties": { "emissionSubset": { "const": "amd64-freestanding-llvm-object" }, "emittable": { "const": true } }
+        }
+      }
+    },
     {
       "properties": {
         "id": { "const": "x86_64-linux-gnu" },
@@ -151,10 +172,10 @@
   ],
   "properties": {
     "schemaVersion": { "const": "fairyc.target-spec/v0" },
-    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "aarch64-linux-gnu", "aarch64-apple-darwin", "riscv64-linux-gnu", "wasm32-unknown-emscripten"] },
+    "id": { "enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "aarch64-linux-gnu", "aarch64-apple-darwin", "riscv64-linux-gnu", "x86_64-none-elf", "wasm32-unknown-emscripten"] },
     "architecture": { "enum": ["x86_64", "aarch64", "riscv64", "wasm32"] },
-    "operatingSystem": { "enum": ["linux", "windows", "darwin", "unknown"] },
-    "environment": { "enum": ["gnu", "msvc", "apple", "emscripten"] },
+    "operatingSystem": { "enum": ["linux", "windows", "darwin", "none", "unknown"] },
+    "environment": { "enum": ["gnu", "msvc", "apple", "elf", "emscripten"] },
     "endianness": { "const": "little" },
     "dataModel": { "enum": ["lp64", "llp64", "ilp32"] },
     "pointer": { "$ref": "#/$defs/layout" },
@@ -226,7 +247,7 @@
       "additionalProperties": false,
       "required": ["emissionSubset", "emittable", "conformant", "supported", "missing"],
       "properties": {
-        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi", "rv64gc-lp64d-c11", "wasm32-scalar-library-c11"] },
+        "emissionSubset": { "enum": ["scalar-and-flat-i32-resource-tagged-c11", "scalar-and-flat-copy-resource-tagged-c11", "scalar-and-llp64-c-scalar-c11", "integer-and-flat-integer-record-c11", "generated-c11-and-flat-integer-record-abi", "rv64gc-lp64d-c11", "amd64-freestanding-llvm-object", "wasm32-scalar-library-c11"] },
         "emittable": { "type": "boolean" },
         "conformant": { "const": false },
         "supported": { "const": false },

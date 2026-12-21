@@ -22,6 +22,8 @@
     "totalNs"
   ],
   "properties": {
+    "objectCompiles": { "type": "integer", "minimum": 0 },
+    "workspaceLoadNs": { "type": "integer", "minimum": 0 },
     "schema": {
       "const": "fairyc.llvm-build-timings/v1"
     },
@@ -29,6 +31,7 @@
       "enum": [
         "x86_64-linux-gnu",
         "riscv64-linux-gnu",
+        "x86_64-none-elf",
         "riscv64-none-elf"
       ]
     },

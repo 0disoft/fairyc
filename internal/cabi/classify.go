@@ -136,7 +136,7 @@ var (
 func New(spec target.Spec) (*Engine, error) {
 	profile := abiProfile(0)
 	switch {
-	case spec.ID == target.X8664LinuxGNU && spec.CallingConvention == "sysv-amd64" &&
+	case target.SysVAMD64(spec.ID) && spec.CallingConvention == "sysv-amd64" &&
 		spec.AggregateLayout == "sysv-amd64-lp64" && spec.ReturnClassifier == "sysv-amd64":
 		profile = profileSysVAMD64
 	case spec.ID == target.X8664WindowsMSVC && spec.CallingConvention == "microsoft-x64" &&

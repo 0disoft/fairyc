@@ -86,6 +86,12 @@ It uses the same LP64D data layout, selects
 `llvm.trap`. A board still requires startup code, a stack and a linker
 script. The target is outside the published Linux target inventory.
 
+## Freestanding x86-64
+
+On Linux AMD64, `fairyc build --target x86_64-none-elf` emits a SysV LP64
+object without a red zone. The board supplies startup and linking. See the
+[link probe](../../examples/x86_64_board/README.md) and [ADR 0608](../adr/0608-x86-64-freestanding.md).
+
 ## Checked assembly
 
 Language 22 accepts one through eight consecutive instruction strings

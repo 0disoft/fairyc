@@ -30,14 +30,14 @@ func Policy(k Kind, id target.ID, feature Feature) Support {
 	switch feature {
 	case Resources, Enums:
 		if k == Native {
-			if id == target.RISCV64NoneELF {
+			if target.Freestanding(id) {
 				return Support{"unsupported", "requires-hosted-codegen"}
 			}
 			return Support{"partial", "private-scalar-layouts"}
 		}
 		return Support{"supported", "verified-mir"}
 	case Foreign:
-		if id == target.RISCV64NoneELF {
+		if target.Freestanding(id) {
 			return Support{"partial", "freestanding-board-c-abi"}
 		}
 		if k == Interpreter {
@@ -73,6 +73,6 @@ func Targets() []target.ID {
 	for _, s := range target.AllNativeSupport() {
 		ids = append(ids, s.ID)
 	}
-	ids = append(ids, target.RISCV64LinuxGNU, target.RISCV64NoneELF)
+	ids = append(ids, target.RISCV64LinuxGNU, target.RISCV64NoneELF, target.X8664NoneELF)
 	return ids
 }

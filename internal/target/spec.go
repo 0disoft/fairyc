@@ -274,6 +274,9 @@ func Lookup(id ID) (Spec, bool) {
 }
 
 func registeredSpec(id ID) (*Spec, bool) {
+	if id == X8664NoneELF {
+		return &x8664NoneELFSpec, true
+	}
 	if id == Wasm32Emscripten {
 		return &wasm32EmscriptenSpec, true
 	}
@@ -361,7 +364,7 @@ func validateKnownProfile(spec Spec) error {
 	if !ok {
 		return fmt.Errorf("target %q is not a known profile", spec.ID)
 	}
-	if spec.ID == Wasm32Emscripten {
+	if spec.ID == Wasm32Emscripten || spec.ID == X8664NoneELF {
 		if !reflect.DeepEqual(spec, *declared) {
 			return fmt.Errorf("target %q does not match its closed experimental profile", spec.ID)
 		}

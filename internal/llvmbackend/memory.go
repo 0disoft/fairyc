@@ -66,7 +66,7 @@ func (b *builder) guardMemory(bad string) {
 	id := b.next
 	b.line("  br i1 %s, label %%bad%d, label %%ok%d", bad, id, id)
 	b.line("bad%d:", id)
-	if b.Target == target.RISCV64NoneELF {
+	if target.Freestanding(b.Target) {
 		b.exit("0")
 	} else {
 		b.unit.Declarations["abort"] = "declare void @abort() noreturn"
@@ -182,7 +182,7 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 			bad = b.temp("or i1 %s, %s", bad, b.temp("icmp ult i64 %s, %s", delta, n))
 		}
 		b.guardMemory(bad)
-		if b.Target == target.RISCV64NoneELF {
+		if target.Freestanding(b.Target) {
 			b.bareMemory(o, x, y, n)
 		} else if fill {
 			b.unit.Declarations["llvm.memset.p0.i64"] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)"

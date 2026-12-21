@@ -77,6 +77,7 @@ func TestOperationAdmissionByHost(t *testing.T) {
 		{AArch64LinuxGNU, true, true, true, false},
 		{RISCV64LinuxGNU, true, true, false, false},
 		{RISCV64NoneELF, true, false, false, false},
+		{X8664NoneELF, true, false, false, false},
 		{Wasm32Emscripten, true, false, true, false},
 		{"wasm32-wasi", false, false, false, false},
 	} {

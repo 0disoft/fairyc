@@ -124,6 +124,10 @@ spill and vectorization evidence. These switches do not change the program.
 See [ownership and range proofs](../language/0025-ownership-optimization.md)
 for the additional static counts in `--cost` and `--bounds`.
 
+For `--target x86_64-none-elf` and `--target riscv64-none-elf`, the native
+build writes `build/<target>/<name>.o` without linking. Use whole-module
+compilation without `--cache` or `--jobs`. See [freestanding targets](../language/0014-native.md#freestanding-x86-64).
+
 ## Workspace preparation
 
 `fairyc prepare [--release | --all] [--dry-run] [--json]` prepares an executable

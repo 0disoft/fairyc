@@ -27,7 +27,7 @@ func Supports(k Kind, id target.ID) bool {
 	switch k {
 	case Native:
 		_, ok := target.LinuxProfile(id)
-		return ok || id == target.RISCV64NoneELF
+		return ok || target.Freestanding(id)
 	case C:
 		return target.Operations(id, target.Host{}).EmitC
 	case Interpreter:
@@ -90,7 +90,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 			}
 		}
 	}
-	if id == target.RISCV64NoneELF {
+	if target.Freestanding(id) {
 		for _, f := range p.ForeignFunctions {
 			if reason := boardABI(f); reason != "" {
 				add("extern "+f.Name, reason, f.Span)
@@ -106,10 +106,10 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 		at := f.Span
 		report := func(detail string) { add(f.Name, detail, at) }
 		if k == Native {
-			if id == target.RISCV64NoneELF && len(f.Effects) != 0 {
+			if target.Freestanding(id) && len(f.Effects) != 0 {
 				report("freestanding code cannot use hosted effects")
 			}
-			if f.CPU != "" && (id == target.RISCV64NoneELF || !hardware.Specializable(f.CPU)) {
+			if f.CPU != "" && (target.Freestanding(id) || !hardware.Specializable(f.CPU)) {
 				report("CPU specialization " + f.CPU)
 			}
 			if f.ClosureTarget {
@@ -137,7 +137,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 				at = o.Span
 				switch o.Kind {
 				case mir.OperationAssembly:
-					if k == Interpreter || !(id == target.AArch64LinuxGNU && o.Field == "aarch64" || id == target.X8664LinuxGNU && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
+					if k == Interpreter || !(id == target.AArch64LinuxGNU && o.Field == "aarch64" || target.SysVAMD64(id) && o.Field == "x86_64" || (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) && o.Field == "riscv64") {
 						report("inline assembly " + o.Field)
 					}
 					if k == Native && (o.Operator == "load" || o.Operator == "store") {
@@ -160,7 +160,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 							continue
 						}
 						if _, query := hardware.Query(o.Operator); query || o.Operator == "simd::add_sat_bytes" || o.Operator == "simd::lanes_u8" || o.Operator == "simd::add_sat_even_u8" || o.Operator == "simd::add_sat_u8" || o.Operator == "simd::scale_f32" {
-							if id == target.RISCV64NoneELF {
+							if target.Freestanding(id) {
 								report(o.Operator)
 							}
 							continue
@@ -170,7 +170,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 						case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones", "bytes::read_u32_le", "bytes::read_u32_be":
 						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 						case "mem::fill", "mem::copy":
-							if id == target.RISCV64NoneELF {
+							if target.Freestanding(id) {
 								report(o.Operator)
 							}
 						default:

@@ -73,7 +73,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		return invocationError(stderr, "--reuse-loads requires x86_64 Linux native build, inspect or IR/assembly emission")
 	}
 	explainDispatch := opts["--explain-dispatch"] != ""
-	if explainDispatch && (cmd != "inspect" || opts["--target"] == string(target.RISCV64NoneELF)) {
+	if explainDispatch && (cmd != "inspect" || target.Freestanding(target.ID(opts["--target"]))) {
 		return invocationError(stderr, "--explain-dispatch requires native Linux inspect")
 	}
 	if opts["--plan"] != "" {
@@ -94,12 +94,12 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 				return invocationError(stderr, "use explicit backend for "+k)
 			}
 		}
-		if opts["--target"] == string(target.RISCV64NoneELF) {
+		if target.Freestanding(target.ID(opts["--target"])) {
 			return invocationError(stderr, "bare metal requires explicit native backend")
 		}
 		opts["--backend"] = "native"
 	}
-	if opts["--input-digest"] != "" && (cmd != "build" || opts["--backend"] != "native" || opts["--locked"] == "" || opts["--target"] == string(target.RISCV64NoneELF)) {
+	if opts["--input-digest"] != "" && (cmd != "build" || opts["--backend"] != "native" || opts["--locked"] == "" || target.Freestanding(target.ID(opts["--target"]))) {
 		return invocationError(stderr, "--input-digest requires --backend native --locked on Linux")
 	}
 	var expectedProfile string
@@ -161,7 +161,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	}
 	var floors map[string]int
 	if raw := opts["--dispatch-map"]; raw != "" {
-		if opts["--backend"] == "c" || opts["--mir"] != "" || opts["--target"] == string(target.RISCV64NoneELF) || json.Unmarshal([]byte(raw), &floors) != nil || len(floors) == 0 {
+		if opts["--backend"] == "c" || opts["--mir"] != "" || target.Freestanding(target.ID(opts["--target"])) || json.Unmarshal([]byte(raw), &floors) != nil || len(floors) == 0 {
 			return invocationError(stderr, "expected a native function to byte floor JSON map")
 		}
 		for name, n := range floors {
@@ -173,7 +173,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 	var floor int
 	if raw := opts["--dispatch-min"]; raw != "" {
 		n, e := strconv.Atoi(raw)
-		if e != nil || n < 0 || n > 1<<30 || strconv.Itoa(n) != raw || opts["--backend"] == "c" || opts["--mir"] != "" || opts["--target"] == string(target.RISCV64NoneELF) {
+		if e != nil || n < 0 || n > 1<<30 || strconv.Itoa(n) != raw || opts["--backend"] == "c" || opts["--mir"] != "" || target.Freestanding(target.ID(opts["--target"])) {
 			return invocationError(stderr, "--dispatch-min requires Linux native code and 0..1073741824 bytes")
 		}
 		floor = n
@@ -235,7 +235,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		policy.onChecked = func(checked compiler.Result) { contracts = interfacereview.MatchedCalls(review, workspace, checked) }
 	}
 	var err error
-	if mode == "build" && id != target.RISCV64NoneELF {
+	if mode == "build" && !target.Freestanding(id) {
 		config.Project, err = linuxbuild.Load(root)
 		if err != nil {
 			return buildFailure(stderr, err)
@@ -488,7 +488,7 @@ func runCodegen(ctx context.Context, args []string, root string, out, stderr io.
 		if id == target.RISCV64LinuxGNU || id == target.AArch64LinuxGNU {
 			path = "build/" + string(id) + "/" + w.rootPackageName
 		}
-		if id == target.RISCV64NoneELF {
+		if target.Freestanding(id) {
 			publication.Mode = 0600
 			path = "build/" + string(id) + "/" + w.rootPackageName + ".o"
 		}

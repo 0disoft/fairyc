@@ -19,7 +19,7 @@ func (b *builder) bareMemory(o mir.Operation, dst, src, n string) {
 	}
 }
 
-const bareFill = `define internal void @fy_bare_fill(ptr %dst, i8 %value, i64 %n) {
+const bareFill = `define internal void @fy_bare_fill(ptr %dst, i8 %value, i64 %n) noredzone nounwind {
 entry:
   br label %loop
 loop:
@@ -33,7 +33,7 @@ end:
   ret void
 }`
 
-const bareMove = `define internal void @fy_bare_move(ptr %dst, ptr %src, i64 %n) {
+const bareMove = `define internal void @fy_bare_move(ptr %dst, ptr %src, i64 %n) noredzone nounwind {
 entry:
   %backwards = icmp ugt ptr %dst, %src
   %last = sub i64 %n, 1
@@ -55,7 +55,7 @@ end:
   ret void
 }`
 
-const bareCompare = `define internal i32 @fy_bare_compare(ptr %a, ptr %b, i64 %n) {
+const bareCompare = `define internal i32 @fy_bare_compare(ptr %a, ptr %b, i64 %n) noredzone nounwind {
 entry:
   br label %loop
 loop:

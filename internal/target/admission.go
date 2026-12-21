@@ -19,7 +19,7 @@ func Operations(id ID, host Host) Admission {
 	switch id {
 	case RISCV64LinuxGNU:
 		return Admission{Check: true, EmitC: true}
-	case RISCV64NoneELF:
+	case RISCV64NoneELF, X8664NoneELF:
 		return Admission{Check: true}
 	case Wasm32Emscripten:
 		return Admission{RecordLayout: true, Check: true, LinkLibrary: true, Tool: "emcc", Reason: "use experimental build-lib with --cc emcc for scalar libraries; standalone emission and host execution are unavailable"}

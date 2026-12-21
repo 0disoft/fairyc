@@ -59,7 +59,7 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	if id == "" {
 		id = target.X8664LinuxGNU
 	}
-	if !backend.Supports(backend.Native, id) || id == target.RISCV64NoneELF && (requested != "native" || opts["--cache"] != "") {
+	if !backend.Supports(backend.Native, id) || target.Freestanding(id) && (requested != "native" || opts["--cache"] != "") {
 		return invocationError(stderr, "unsupported plan target")
 	}
 	// Match the explicit C routes in runCodegen before loading a lock
@@ -128,7 +128,7 @@ func buildPlan(ctx context.Context, root string, opts map[string]string, out, st
 	if selected == "native" {
 		count = len(p.Program.Functions)
 	}
-	cacheSupported := id != target.RISCV64NoneELF && !(selected == "c" && id == target.RISCV64LinuxGNU)
+	cacheSupported := !target.Freestanding(id) && !(selected == "c" && id == target.RISCV64LinuxGNU)
 	report := map[string]any{"schema": "fairyc.build-plan/v1", "target": id, "requested": requested, "backend": selected, "reason": reason, "projection": p.Projection, "nativeFunctions": count, "runtime": components, "cacheRequested": opts["--cache"] != "", "cacheSupported": cacheSupported}
 	// The preview target can differ from the stable build host. Do not
 	// discover or run a compiler during planning.

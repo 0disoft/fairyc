@@ -10,7 +10,7 @@ import (
 )
 
 func (b *builder) exit(value string) {
-	if b.Target == target.RISCV64NoneELF {
+	if target.Freestanding(b.Target) {
 		b.unit.Declarations["llvm.trap"] = "declare void @llvm.trap()"
 		b.line("  call void @llvm.trap()")
 		b.line("  unreachable")

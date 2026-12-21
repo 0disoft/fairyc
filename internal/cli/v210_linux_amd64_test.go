@@ -71,7 +71,7 @@ func TestV210ParallelProtocol(t *testing.T) {
 
 func TestV210Capabilities(t *testing.T) {
 	root := "../../examples/parallel"
-	for _, id := range []string{"x86_64-linux-gnu", "riscv64-linux-gnu", "riscv64-none-elf", "x86_64-windows-msvc"} {
+	for _, id := range []string{"x86_64-linux-gnu", "riscv64-linux-gnu", "riscv64-none-elf", "x86_64-none-elf", "x86_64-windows-msvc"} {
 		var report struct {
 			SchemaVersion string
 			Targets       []struct {

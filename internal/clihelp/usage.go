@@ -37,7 +37,7 @@ var commands = [...]usageLine{
 	goOnly(`bind <header.h> [--contracts <file.json>] [--output <file.fy>]`),
 	goOnly(`layout <struct> [--analyze | --soa <length>] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
-	goOnly(`build --target riscv64-none-elf [--release] [--locked]`),
+	goOnly(`build --target <riscv64-none-elf|x86_64-none-elf> [--release] [--locked]`),
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked] [--timings] [--explain-cache]`),
 	goOnly(`build --plan [--json] [--backend <auto|native|c>] [--locked] [--cache] [--release] [--target <id>]`),
 	goOnly(`build --backend auto [--release] [--locked] [--cache] [--target <id>]`),

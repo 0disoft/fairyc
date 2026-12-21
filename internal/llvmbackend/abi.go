@@ -135,16 +135,16 @@ func (g *generator) plan(f *mir.Function) (signature, error) {
 			return transport{}
 		}
 		size := c.SizeBytes
-		if k == cabi.LocationIndirect || g.Target == target.X8664LinuxGNU && k == cabi.LocationStack && size > 8 {
+		if k == cabi.LocationIndirect || target.SysVAMD64(g.Target) && k == cabi.LocationStack && size > 8 {
 			ptr := "ptr"
 			if ret {
 				ptr = fmt.Sprintf("ptr sret(%s) align %d", r.ir, c.AlignmentBytes)
-			} else if g.Target == target.X8664LinuxGNU {
+			} else if target.SysVAMD64(g.Target) {
 				ptr = fmt.Sprintf("ptr byval(%s) align 8", r.ir)
 			}
 			return transport{typ: "void", parts: []string{ptr}, indirect: true}
 		}
-		if g.Target != target.X8664LinuxGNU {
+		if !target.SysVAMD64(g.Target) {
 			ty := "i64"
 			if size > 8 {
 				ty = "[2 x i64]"

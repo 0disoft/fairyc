@@ -172,7 +172,7 @@ func GenerateWorkspaceWithReads(p mir.Program, entry string, id target.ID, check
 			continue
 		}
 		owner, _ := e.Span.SourceFile()
-		if sdk == 0 || owner != sdk || id == target.RISCV64NoneELF || !cstdlibcontract.AdmittedForTarget(e.LinkName, id) {
+		if sdk == 0 || owner != sdk || target.Freestanding(id) || !cstdlibcontract.AdmittedForTarget(e.LinkName, id) {
 			return Module{}, fmt.Errorf("invalid or reserved native C symbol %q", e.LinkName)
 		}
 		args = args || e.LinkName == "fy_std_process_arg_count_v0" || e.LinkName == "fy_std_process_arg_v0"
@@ -252,7 +252,7 @@ func GenerateWorkspaceWithReads(p mir.Program, entry string, id target.ID, check
 		g.plans[e.Symbol] = plan
 		g.funcs[e.Symbol] = f
 		g.names[e.Symbol] = e.LinkName
-		if id == target.RISCV64NoneELF {
+		if target.Freestanding(id) {
 			if g.boardImports == nil {
 				g.boardImports = make(map[string]bool)
 			}
@@ -415,7 +415,7 @@ func (b *builder) abi(t hir.Type, result bool) string {
 	case hir.TypeU8, hir.TypeU16, hir.TypeBool:
 		ext = "zeroext"
 	case hir.TypeI32, hir.TypeU32:
-		if b.Target != target.X8664LinuxGNU {
+		if !target.SysVAMD64(b.Target) {
 			ext = "signext"
 		}
 	}
@@ -498,6 +498,9 @@ func (b *builder) function(f *mir.Function) {
 			b.avx2 = f.CPU == "avx2" || f.CPU == "fma"
 			attr = fmt.Sprintf(` noinline "target-features"="%s"`, feature.LLVM)
 		}
+	}
+	if b.Target == target.X8664NoneELF {
+		attr += " noredzone nounwind"
 	}
 	if f.CPU != "auto" || len(dispatchVariants(b.Target)) == 0 {
 		b.line("define %s @%s(%s)%s {", result, b.unit.Symbol, params, attr)

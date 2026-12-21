@@ -46,13 +46,13 @@ func resolveNativePlan(cmd string, opts map[string]string, rest []string, stderr
 		id = target.X8664LinuxGNU
 	}
 	if !backend.Supports(backend.Native, id) {
-		return nativePlan{}, invocationError(stderr, "expected aarch64-linux-gnu, x86_64-linux-gnu, riscv64-linux-gnu or riscv64-none-elf")
+		return nativePlan{}, invocationError(stderr, "expected aarch64-linux-gnu, x86_64-linux-gnu, riscv64-linux-gnu, riscv64-none-elf or x86_64-none-elf")
 	}
 	cpu := opts["--cpu"]
 	if cpu == "rv64gc" && (id == target.RISCV64LinuxGNU || id == target.RISCV64NoneELF) {
 		cpu = "baseline"
 	}
-	if id == target.RISCV64NoneELF && opts["--cache"] != "" || cpu == "native" && opts["--cache"] != "" {
+	if target.Freestanding(id) && opts["--cache"] != "" || cpu == "native" && opts["--cache"] != "" {
 		return nativePlan{}, invocationError(stderr, "--cache requires a Linux baseline CPU")
 	}
 	if cpu != "" && cpu != "baseline" && (cpu != "native" || id != target.X8664LinuxGNU) {
