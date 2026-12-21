@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 )
 
 var availableWorkloads = []string{"tokenizer", "many-modules", "file-search", "rust-dependencies"}
@@ -49,7 +51,7 @@ func sources(language string, modules, revision int) map[string]string {
 	publicEdit := revision/5%2 == 1
 	switch language {
 	case "fairy":
-		files["fairy.toml"] = "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"bench.footprint\"\nname = \"bench\"\nversion = \"0.1.0\"\nlanguage = \"fairyc-language/20\"\nsource = \"src\"\n"
+		files["fairy.toml"] = "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"bench.footprint\"\nname = \"bench\"\nversion = \"0.1.0\"\nlanguage = \"" + sdkstdlib.LanguageRevision + "\"\nsource = \"src\"\n"
 		var imports, calls strings.Builder
 		for i := 0; i < modules; i++ {
 			name := fmt.Sprintf("m%03d", i)
