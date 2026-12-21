@@ -1,0 +1,1491 @@
+{
+  "schema": "fairyc.build-footprint/v1",
+  "started": "2026-12-21T15:06:36Z",
+  "finished": "2026-12-21T15:06:51Z",
+  "commit": "198530d270eaffbfbd6483c7bfb5dc6316b842d4",
+  "dirty": false,
+  "host": {
+    "os": "linux",
+    "arch": "amd64",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "logicalCpus": 12,
+    "runnerGoVersion": "go1.27.1"
+  },
+  "method": "Build footprints sum logical file lengths after each command in disjoint output/cache roots. Toolchain installations are inventoried separately; transient peak disk usage is not measured. Cold means empty experiment caches, not OS page caches. Timings include driver startup. C directly rebuilds all sources, including no-op. Development profiles have different debug/safety defaults.",
+  "settings": {
+    "languages": [
+      "fairy"
+    ],
+    "profiles": [
+      "dev"
+    ],
+    "workloads": [
+      "many-modules"
+    ],
+    "edits": 20,
+    "modules": 16,
+    "repetitions": 1,
+    "commandTimeout": "3m0s"
+  },
+  "toolchains": [
+    {
+      "language": "fairy",
+      "version": "checkout 198530d270eaffbfbd6483c7bfb5dc6316b842d4",
+      "executable": "fairyc",
+      "executableSha256": "575cd6914c11c8a9e4fe1552e1c0f6363bb773b7f316de0dacb448a669de7971",
+      "executableBytes": 35190846,
+      "backend": "system C compiler; see C toolchain row",
+      "status": "ready"
+    }
+  ],
+  "installations": [
+    {
+      "name": "Fairy C compiler",
+      "usedBy": [
+        "fairy"
+      ],
+      "scope": "standalone executable; embedded SDK included; Go build environment excluded",
+      "bytes": 35190846,
+      "files": 1,
+      "skippedSymlinks": 0,
+      "status": "measured"
+    },
+    {
+      "name": "System C compiler and libc",
+      "usedBy": [
+        "fairy"
+      ],
+      "scope": "distributed OS packages",
+      "bytes": 0,
+      "files": 0,
+      "skippedSymlinks": 0,
+      "status": "unmeasured",
+      "reason": "no bounded installation root; executable identity is in toolchains"
+    }
+  ],
+  "cases": [
+    {
+      "id": "fairy-dev-many-modules-01",
+      "language": "fairy",
+      "profile": "dev",
+      "workload": "many-modules",
+      "repetition": 1,
+      "status": "passed",
+      "inputSha256": "e780da0d1fa7eecc5c157ea809a11f796bbcb4edf285c9314fe40485e660f523",
+      "samples": [
+        {
+          "stage": "cold",
+          "edit": 0,
+          "change": "none",
+          "sourceSha256": "61f8f5168c837757019bf1b085819b7520517203ea8ffe48664fc046c3060638",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 948.337,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 2.848
+            }
+          ],
+          "buildWallMs": 948.337,
+          "expectedStdout": "tokens=6400 checksum=450703\n",
+          "actualStdout": "tokens=6400 checksum=450703\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 95149,
+            "retainedTempBytes": 0,
+            "files": 22,
+            "totalBytes": 130981
+          }
+        },
+        {
+          "stage": "no-op",
+          "edit": 0,
+          "change": "none",
+          "sourceSha256": "61f8f5168c837757019bf1b085819b7520517203ea8ffe48664fc046c3060638",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 111.064,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 2.955
+            }
+          ],
+          "buildWallMs": 111.064,
+          "expectedStdout": "tokens=6400 checksum=450703\n",
+          "actualStdout": "tokens=6400 checksum=450703\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 95149,
+            "retainedTempBytes": 0,
+            "files": 22,
+            "totalBytes": 130981
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 1,
+          "change": "private",
+          "sourceSha256": "6cb6e4721651f963e92d621c9091f56d04ff377f7fd0cfe97ff304f072f9fd51",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 518.452,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 4.87
+            }
+          ],
+          "buildWallMs": 518.452,
+          "expectedStdout": "tokens=6400 checksum=561454\n",
+          "actualStdout": "tokens=6400 checksum=561454\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 109807,
+            "retainedTempBytes": 0,
+            "files": 24,
+            "totalBytes": 145639
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 2,
+          "change": "private",
+          "sourceSha256": "bb9ddc9d85749d44925b61cb79b426e26b2fc52ef1d0dd73723df1b4427c1148",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 554.072,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.166
+            }
+          ],
+          "buildWallMs": 554.072,
+          "expectedStdout": "tokens=6400 checksum=672205\n",
+          "actualStdout": "tokens=6400 checksum=672205\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 124465,
+            "retainedTempBytes": 0,
+            "files": 26,
+            "totalBytes": 160297
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 3,
+          "change": "private",
+          "sourceSha256": "1a4d758294d36773592b4b6c7d1a728de9f8e5e3dce1c0f05829fc8bfc2b665b",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 437.963,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.484
+            }
+          ],
+          "buildWallMs": 437.963,
+          "expectedStdout": "tokens=6400 checksum=782956\n",
+          "actualStdout": "tokens=6400 checksum=782956\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 139127,
+            "retainedTempBytes": 0,
+            "files": 28,
+            "totalBytes": 174959
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 4,
+          "change": "private",
+          "sourceSha256": "8a74b78b1295522204b6971aba5010c97b618d8778c69f56f5c66c6689049675",
+          "sourceBytes": 3391,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 473.892,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 4.543
+            }
+          ],
+          "buildWallMs": 473.892,
+          "expectedStdout": "tokens=6400 checksum=893707\n",
+          "actualStdout": "tokens=6400 checksum=893707\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 153789,
+            "retainedTempBytes": 0,
+            "files": 30,
+            "totalBytes": 189621
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 5,
+          "change": "public-interface",
+          "sourceSha256": "2349cf7b75f6f75deaad20c4f2f2b2eea15cbfc174dd34834a1a1656d3d39861",
+          "sourceBytes": 3411,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 754.027,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.636
+            }
+          ],
+          "buildWallMs": 754.027,
+          "expectedStdout": "tokens=6400 checksum=4455\n",
+          "actualStdout": "tokens=6400 checksum=4455\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 240605,
+            "retainedTempBytes": 0,
+            "files": 50,
+            "totalBytes": 276437
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 6,
+          "change": "private",
+          "sourceSha256": "34aeaf18a5509c8075415c4b5701ce68dd8cbc81aa21f6852a8806ec974ba59c",
+          "sourceBytes": 3411,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 499.523,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.428
+            }
+          ],
+          "buildWallMs": 499.523,
+          "expectedStdout": "tokens=6400 checksum=115206\n",
+          "actualStdout": "tokens=6400 checksum=115206\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 255471,
+            "retainedTempBytes": 0,
+            "files": 52,
+            "totalBytes": 291303
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 7,
+          "change": "private",
+          "sourceSha256": "911744a046b1da36a91edd04fc1b33d6d6979dc952f3b91d1f95be37ad59fb7c",
+          "sourceBytes": 3411,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 403.922,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.021
+            }
+          ],
+          "buildWallMs": 403.922,
+          "expectedStdout": "tokens=6400 checksum=225957\n",
+          "actualStdout": "tokens=6400 checksum=225957\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 270325,
+            "retainedTempBytes": 0,
+            "files": 54,
+            "totalBytes": 306157
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 8,
+          "change": "private",
+          "sourceSha256": "da8d120798a64ab44aee0b70ee7df0f597b3566a112de4abdc92d6f6bc6dd3a0",
+          "sourceBytes": 3411,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 408.508,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.026
+            }
+          ],
+          "buildWallMs": 408.508,
+          "expectedStdout": "tokens=6400 checksum=336708\n",
+          "actualStdout": "tokens=6400 checksum=336708\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 285187,
+            "retainedTempBytes": 0,
+            "files": 56,
+            "totalBytes": 321019
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 9,
+          "change": "private",
+          "sourceSha256": "ee4abf34f6eb8b15656b5046c0fdacc730d7a21668dd707783044705ee43a80f",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 430.951,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.119
+            }
+          ],
+          "buildWallMs": 430.951,
+          "expectedStdout": "tokens=6400 checksum=447459\n",
+          "actualStdout": "tokens=6400 checksum=447459\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 300045,
+            "retainedTempBytes": 0,
+            "files": 58,
+            "totalBytes": 335877
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 10,
+          "change": "public-interface",
+          "sourceSha256": "f863bba78d6365395462b0f554b53f61bcdd667f8166f0ac470151d5067d194c",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 482.109,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 4.439
+            }
+          ],
+          "buildWallMs": 482.109,
+          "expectedStdout": "tokens=6400 checksum=558210\n",
+          "actualStdout": "tokens=6400 checksum=558210\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 314707,
+            "retainedTempBytes": 0,
+            "files": 60,
+            "totalBytes": 350539
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 11,
+          "change": "private",
+          "sourceSha256": "79264b1c6aafd58f02b8c66e57659f74ef5f63b672e136fb20d478ab1089b324",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 543.346,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.222
+            }
+          ],
+          "buildWallMs": 543.346,
+          "expectedStdout": "tokens=6400 checksum=668961\n",
+          "actualStdout": "tokens=6400 checksum=668961\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 329369,
+            "retainedTempBytes": 0,
+            "files": 62,
+            "totalBytes": 365201
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 12,
+          "change": "private",
+          "sourceSha256": "abaf1e100ca06fd44d5d2153017d5c0b00867708bb837b080eeb8347b36b639d",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 555.76,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.027
+            }
+          ],
+          "buildWallMs": 555.76,
+          "expectedStdout": "tokens=6400 checksum=779712\n",
+          "actualStdout": "tokens=6400 checksum=779712\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 344023,
+            "retainedTempBytes": 0,
+            "files": 64,
+            "totalBytes": 379855
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 13,
+          "change": "private",
+          "sourceSha256": "7b96ad7c882685ad7fbb1c33758cd34670880641fcdf804d62b01db4c0c2c2c3",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 547.14,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.048
+            }
+          ],
+          "buildWallMs": 547.14,
+          "expectedStdout": "tokens=6400 checksum=890463\n",
+          "actualStdout": "tokens=6400 checksum=890463\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 358673,
+            "retainedTempBytes": 0,
+            "files": 66,
+            "totalBytes": 394505
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 14,
+          "change": "private",
+          "sourceSha256": "d0eb058c294ddc430a9e9cff545d52729ffc1e2456382b8b01ea79aeb95f8bae",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 413.881,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 2.719
+            }
+          ],
+          "buildWallMs": 413.881,
+          "expectedStdout": "tokens=6400 checksum=1211\n",
+          "actualStdout": "tokens=6400 checksum=1211\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 373327,
+            "retainedTempBytes": 0,
+            "files": 68,
+            "totalBytes": 409159
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 15,
+          "change": "public-interface",
+          "sourceSha256": "522edc7be429dfa85f4ba8041310cb10ad3b0eb220cb1a29dc0b018fd461115f",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 554.335,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.533
+            }
+          ],
+          "buildWallMs": 554.335,
+          "expectedStdout": "tokens=6400 checksum=111962\n",
+          "actualStdout": "tokens=6400 checksum=111962\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 388201,
+            "retainedTempBytes": 0,
+            "files": 70,
+            "totalBytes": 424033
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 16,
+          "change": "private",
+          "sourceSha256": "3c2ddea3ab23ed923c4b4c599afc1a6340169ccff3b5e8ec6c5df9fc4cfc66a7",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 664.543,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.86
+            }
+          ],
+          "buildWallMs": 664.543,
+          "expectedStdout": "tokens=6400 checksum=222713\n",
+          "actualStdout": "tokens=6400 checksum=222713\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 403055,
+            "retainedTempBytes": 0,
+            "files": 72,
+            "totalBytes": 438887
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 17,
+          "change": "private",
+          "sourceSha256": "129e316b8ed83c6996451cc5462f1752378a7332b90b7250494d42a2c5343c8b",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 602.625,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 4.112
+            }
+          ],
+          "buildWallMs": 602.625,
+          "expectedStdout": "tokens=6400 checksum=333464\n",
+          "actualStdout": "tokens=6400 checksum=333464\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 417913,
+            "retainedTempBytes": 0,
+            "files": 74,
+            "totalBytes": 453745
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 18,
+          "change": "private",
+          "sourceSha256": "297aa83d20eef0b6bab4621dd328cfba952e7983fbab606b3cebed4f693c907c",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 633.542,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 5.006
+            }
+          ],
+          "buildWallMs": 633.542,
+          "expectedStdout": "tokens=6400 checksum=444215\n",
+          "actualStdout": "tokens=6400 checksum=444215\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 432771,
+            "retainedTempBytes": 0,
+            "files": 76,
+            "totalBytes": 468603
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 19,
+          "change": "private",
+          "sourceSha256": "b3bbccc21be9cc66b43b5fc5ff3b4aa4bfaef5ee68e055b010ce488713a7c347",
+          "sourceBytes": 3412,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 586.357,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 3.536
+            }
+          ],
+          "buildWallMs": 586.357,
+          "expectedStdout": "tokens=6400 checksum=554966\n",
+          "actualStdout": "tokens=6400 checksum=554966\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 447629,
+            "retainedTempBytes": 0,
+            "files": 78,
+            "totalBytes": 483461
+          }
+        },
+        {
+          "stage": "edit",
+          "edit": 20,
+          "change": "public-interface",
+          "sourceSha256": "c1ae0d74eeb615854b6a64b3f9c730f8e4a780864e8075c5f7107e6d9fb9e04c",
+          "sourceBytes": 3392,
+          "sourceFiles": 18,
+          "commands": [
+            {
+              "argv": [
+                "$RUN/tooling/fairyc",
+                "build"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 514.3,
+              "log": "built: build/bench (x86_64-linux-gnu, development, lock unlocked)\n"
+            },
+            {
+              "argv": [
+                "$RUN/cases/fairy-dev-many-modules-01/project/build/bench"
+              ],
+              "environmentOverrides": [
+                "LOCALAPPDATA=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "XDG_CACHE_HOME=$RUN/cases/fairy-dev-many-modules-01/state/shared",
+                "TMPDIR=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "TEMP=$RUN/cases/fairy-dev-many-modules-01/state/tmp",
+                "CARGO_HOME=$RUN/cases/fairy-dev-many-modules-01/state/cargo",
+                "CARGO_NET_OFFLINE=true",
+                "CARGO_TERM_COLOR=never",
+                "NO_COLOR=1"
+              ],
+              "exitCode": 0,
+              "wallMs": 2.879
+            }
+          ],
+          "buildWallMs": 514.3,
+          "expectedStdout": "tokens=6400 checksum=665717\n",
+          "actualStdout": "tokens=6400 checksum=665717\n",
+          "verified": true,
+          "footprint": {
+            "binaryBytes": 35832,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 462287,
+            "retainedTempBytes": 0,
+            "files": 80,
+            "totalBytes": 498119
+          }
+        },
+        {
+          "stage": "clean",
+          "edit": 20,
+          "change": "none",
+          "sourceSha256": "",
+          "sourceBytes": 0,
+          "sourceFiles": 0,
+          "action": "remove project build outputs; preserve experiment shared caches",
+          "commands": null,
+          "buildWallMs": 0,
+          "expectedStdout": "",
+          "actualStdout": "",
+          "verified": false,
+          "footprint": {
+            "binaryBytes": 0,
+            "separateDebugBytes": 0,
+            "incrementalBytes": 0,
+            "intermediateBytes": 0,
+            "localCacheBytes": 0,
+            "sharedCacheBytes": 462287,
+            "retainedTempBytes": 0,
+            "files": 79,
+            "totalBytes": 462287
+          },
+          "reclaimedBytes": 35832
+        }
+      ]
+    }
+  ]
+}

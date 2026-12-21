@@ -154,7 +154,7 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 
 ## 빌드 용량
 
-[Fairy 단독 `2026-11-03` 스냅샷](docs/benchmarks/fairy-20261103/README.md)(`many-modules`, 모듈 16개, Windows/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **140.5 KiB**(`143,837`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
+[Fairy 단독 `2026-12-22` 스냅샷](docs/benchmarks/fairy-20261222/README.md)(`many-modules`, 모듈 16개, Ubuntu/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **486.4 KiB**(`498,119`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
 
 ## 상태 및 문서
 

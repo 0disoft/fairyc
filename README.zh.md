@@ -154,7 +154,7 @@ fairyc run
 
 ## 构建体积占用
 
-在 [仅 Fairy 的 `2026-11-03` 快照](docs/benchmarks/fairy-20261103/README.md)（`many-modules`，16 个模块，Windows/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **140.5 KiB**（`143,837` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
+在 [仅 Fairy 的 `2026-12-22` 快照](docs/benchmarks/fairy-20261222/README.md)（`many-modules`，16 个模块，Ubuntu/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **486.4 KiB**（`498,119` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
 
 ## 项目状态与文档
 

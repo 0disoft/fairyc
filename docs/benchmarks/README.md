@@ -9,9 +9,9 @@ inspecting build workflow cost; these synthetic workloads do not establish a uni
 
 ## Latest snapshot
 
-The newest receipt is the [Fairy-only 2026-11-03 snapshot](fairy-20261103/README.md), measured on
-Windows/amd64 with `dev`, `many-modules`, 16 configured modules, and one sequence. The files in
-`latest/` below remain the historical cross-language `ec446d2d` snapshot.
+The [2026-12-22 Ubuntu snapshot](fairy-20261222/README.md) compares two Fairy C revisions on the
+same host and measures cached Wasm builds. The [2026-11-03 Windows snapshot](fairy-20261103/README.md)
+and the cross-language `ec446d2d` reports in `latest/` remain separate historical results.
 
 [English](latest/report.html) · [한국어](latest/report.ko.html) · [中文](latest/report.zh.html) · [Español](latest/report.es.html) · [Français](latest/report.fr.html) · [हिन्दी](latest/report.hi.html)
 

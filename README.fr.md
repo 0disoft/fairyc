@@ -154,7 +154,7 @@ Utilisez `fairyc doctor --workspace --json` pour inspecter les sources, la chaî
 
 ## Empreinte de compilation
 
-Dans l'[instantané Fairy seul du `2026-11-03`](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 modules, Windows/amd64 `dev`, compilateur et chaîne d'outils C exclus), les sorties de compilation conservées plus le cache atteignaient **140,5 KiB** (`143 837` octets) après 20 modifications séquentielles des sources. Voir la [méthodologie des benchmarks](docs/benchmarks/README.md) et le [benchmark CLI de recherche de fichiers](docs/benchmarks/file-search/README.md) pour les comparaisons entre langages et limites de mesure.
+Dans l'[instantané Fairy seul du `2026-12-22`](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compilateur et chaîne d'outils C exclus), les sorties de compilation conservées plus le cache atteignaient **486,4 KiB** (`498 119` octets) après 20 modifications séquentielles des sources. Voir la [méthodologie des benchmarks](docs/benchmarks/README.md) et le [benchmark CLI de recherche de fichiers](docs/benchmarks/file-search/README.md) pour les comparaisons entre langages et limites de mesure.
 
 ## État et documentation
 

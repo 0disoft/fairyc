@@ -157,7 +157,7 @@ Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and
 
 ## Build Footprint
 
-In the [Fairy-only `2026-11-03` snapshot](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 modules, Windows/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **140.5 KiB** (`143,837` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
+In the [Fairy-only `2026-12-22` snapshot](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **486.4 KiB** (`498,119` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
 
 ## Status and Documentation
 

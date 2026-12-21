@@ -154,7 +154,7 @@ Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herr
 
 ## Huella de compilación
 
-En la [instantánea solo de Fairy del `2026-11-03`](docs/benchmarks/fairy-20261103/README.md) (`many-modules`, 16 módulos, Windows/amd64 `dev`, excluyendo compilador y cadena de herramientas C), las salidas de compilación retenidas más la caché midieron **140.5 KiB** (`143,837` bytes) tras 20 ediciones secuenciales de código fuente. Consulta la [metodología de referencia](docs/benchmarks/README.md) y la [comparativa CLI de búsqueda de archivos](docs/benchmarks/file-search/README.md) para ver comparaciones entre lenguajes y límites de medición.
+En la [instantánea solo de Fairy del `2026-12-22`](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 módulos, Ubuntu/amd64 `dev`, excluyendo compilador y cadena de herramientas C), las salidas de compilación retenidas más la caché midieron **486.4 KiB** (`498,119` bytes) tras 20 ediciones secuenciales de código fuente. Consulta la [metodología de referencia](docs/benchmarks/README.md) y la [comparativa CLI de búsqueda de archivos](docs/benchmarks/file-search/README.md) para ver comparaciones entre lenguajes y límites de medición.
 
 ## Estado y documentación
 
