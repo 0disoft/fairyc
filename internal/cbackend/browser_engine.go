@@ -11,40 +11,64 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 )
 
+type EngineRoot struct {
+	Function string `json:"function"`
+	Alias    string `json:"alias"`
+}
+
+type EngineImport struct {
+	Symbol     string     `json:"symbol"`
+	Ownership  string     `json:"ownership"`
+	Parameters []hir.Type `json:"parameters"`
+	Result     hir.Type   `json:"result"`
+}
+
+type BrownieEngine struct {
+	Source  string         `json:"-"`
+	Roots   []EngineRoot   `json:"roots"`
+	Imports []EngineImport `json:"cImports"`
+}
+
 // EmitBrownieEngine emits a private translation unit for the pinned SDK
 // adapter only. These entry points are never public Wasm exports.
-func EmitBrownieEngine(p mir.Program, prefix string) (string, error) {
-	names := []string{"ir::empty", "compiler::compile", "vm::execute", "proof::analyze", "bridge::describe", "bridge::freeze", "main::encoded_instruction", "ir::function"}
-	for i := range names {
-		names[i] = prefix + names[i]
+func EmitBrownieEngine(p mir.Program, prefix string) (BrownieEngine, error) {
+	engine := BrownieEngine{Roots: []EngineRoot{
+		{"ir::empty", "empty"}, {"compiler::compile", "compile"}, {"vm::execute", "execute"},
+		{"proof::analyze", "prove"}, {"bridge::describe", "describe"}, {"bridge::freeze", "freeze"},
+		{"main::encoded_instruction", "instruction"}, {"ir::function", "function"},
+	}}
+	names := make([]string, len(engine.Roots))
+	for i, root := range engine.Roots {
+		names[i] = prefix + root.Function
 	}
 	plan, err := prepareEmission(context.Background(), p, Profile{Target: target.Wasm32Emscripten, Dialect: DialectC11}, emissionRequest{entry: names[0], additionalRoots: names, library: true})
 	if err != nil {
-		return "", err
+		return BrownieEngine{}, err
 	}
 	ids, err := cABIAdditionalRoots(plan.functions, names, "engine")
 	if err != nil {
-		return "", err
+		return BrownieEngine{}, err
 	}
 	for _, f := range plan.foreignFunctions {
 		if !engineImport(f) {
-			return "", fmt.Errorf("unsupported engine import %s", f.LinkName)
+			return BrownieEngine{}, fmt.Errorf("unsupported engine import %s", f.LinkName)
 		}
+		engine.Imports = append(engine.Imports, EngineImport{f.LinkName, f.Ownership, append([]hir.Type{}, f.ParameterTypes...), f.ResultType})
 	}
 	e := &emitter{analysis: plan}
 	if err := e.emitUnitPrefix(&e.output); err != nil {
-		return "", err
+		return BrownieEngine{}, err
 	}
 	for i := range plan.functions {
 		if err := e.emitFunction(&e.output, i); err != nil {
-			return "", err
+			return BrownieEngine{}, err
 		}
 	}
-	aliases := [...]string{"empty", "compile", "execute", "prove", "describe", "freeze", "instruction", "function"}
 	for i, n := range ids {
-		fmt.Fprintf(&e.output, "#define engine_%s fy_fn_%d\n", aliases[i], n)
+		fmt.Fprintf(&e.output, "#define engine_%s fy_fn_%d\n", engine.Roots[i].Alias, n)
 	}
-	return e.output.String(), nil
+	engine.Source = e.output.String()
+	return engine, nil
 }
 
 func engineImport(f mir.ForeignFunction) bool {

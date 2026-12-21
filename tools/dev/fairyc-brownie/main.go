@@ -1,5 +1,5 @@
 // Command fairyc-brownie builds private engine inputs from the reviewed
-// Brownie 3.27 Linux SDK source snapshot. It never accepts C or bytecode.
+// Brownie Linux SDK source snapshots. It never accepts C or bytecode.
 package main
 
 import (
@@ -19,9 +19,6 @@ import (
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
-
-const reviewed = "3a1b80856915f5641a492492c843483a49a17237b4184ccfae420fffcf056f33"
-const lineBoundEngine = "38975a95985b379b489edbe7e68e4c362192150d861417d70e348af1a00e93e8"
 
 func main() {
 	if len(os.Args) != 3 {
@@ -60,7 +57,7 @@ func stage(root, tmp string) (string, error) {
 		}
 	}
 	got := fmt.Sprintf("%x", h.Sum(nil))
-	if got != reviewed && got != lineBoundEngine {
+	if reviewedVersion(got) == "" {
 		return "", fmt.Errorf("unreviewed Brownie engine snapshot %s", got)
 	}
 	return got, nil
@@ -102,11 +99,11 @@ func generate(root, out string) error {
 	if err != nil {
 		return err
 	}
-	src, err := cbackend.EmitBrownieEngine(r.MIR, hir.QualifiedModulePath(id, ""))
+	engine, err := cbackend.EmitBrownieEngine(r.MIR, hir.QualifiedModulePath(id, ""))
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(out, "engine.c"), []byte(src), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(out, "engine.c"), []byte(engine.Source), 0600); err != nil {
 		return err
 	}
 	packages, err := w.SemanticPackages()
@@ -124,12 +121,15 @@ func generate(root, out string) error {
 		if err = os.WriteFile(filepath.Join(out, "sdk.instance"), []byte(key.String()+"\n"), 0600); err != nil {
 			return err
 		}
+		if err = writeProfile(out, digest, key.String(), engine); err != nil {
+			return err
+		}
 		return os.WriteFile(filepath.Join(out, "abi5_runtime.c"), []byte(cbackend.ABI5RuntimeSource()), 0600)
 	}
 	return fmt.Errorf("missing engine SDK instance")
 }
 
-// Both reviewed snapshots pin std::vec in main only for the native SDK.
+// The reviewed snapshots pin std::vec in main only for the native SDK.
 // Remove that unused edge in the private graph, never from the staged bytes.
 func engineInput(input semantic.PackageInput) (semantic.PackageInput, error) {
 	input.Files = slices.Clone(input.Files)

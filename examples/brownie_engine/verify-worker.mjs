@@ -1,7 +1,7 @@
 import {verifyMovement} from "./verify-movement.mjs";
 import {verifyBatch, verifyBatchCancellation} from "./verify-batch.mjs";
 import {EngineWorker} from "./client.mjs";
-import {rule} from "./verify.mjs";
+import {rule, cellCases} from "./verify.mjs";
 
 function check(ok, label) { if (!ok) throw Error(label); }
 async function rejects(task, expected) {
@@ -49,7 +49,7 @@ export async function verifyWorker() {
         await rejects(late, "TimeoutError");
         check(!a.plan, "timeout discarded plan");
         await a.recover();
-        check(await a.roundtrip(-(1n<<63n)) === -(1n<<63n), "64-bit transport");
+        for (const n of cellCases) check(await a.roundtrip(n) === n, "64-bit transport");
         const cancelled = a.prepare(sub,5);
         a.cancel();
         await rejects(cancelled,"AbortError");

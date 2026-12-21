@@ -1,12 +1,17 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/ast"
+	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/semantic"
 )
 
@@ -51,5 +56,47 @@ func TestReviewedSDKProjection(t *testing.T) {
 	input.Files = append(input.Files, semantic.File{Path: "other.fy", Package: 1, Module: &ast.Module{Imports: main.Imports}})
 	if _, err := engineInput(input); err == nil || !strings.Contains(err.Error(), "std::vec") {
 		t.Fatal(err)
+	}
+}
+
+func TestReviewedLinkProfile(t *testing.T) {
+	for digest, version := range map[string]string{
+		"3a1b80856915f5641a492492c843483a49a17237b4184ccfae420fffcf056f33": "3.27.0",
+		"38975a95985b379b489edbe7e68e4c362192150d861417d70e348af1a00e93e8": "3.27.0",
+		"8cccdf55bd562df7d41eabcc0d9bd8b06e8986cdb30af1c13c1e550fec1b5ed1": "3.30.0",
+	} {
+		if reviewedVersion(digest) != version || reviewedVersion(digest+"0") != "" || reviewedVersion(digest[:63]) != "" {
+			t.Fatal(digest)
+		}
+	}
+	out := t.TempDir()
+	if err := writeProfile(out, "8cccdf55bd562df7d41eabcc0d9bd8b06e8986cdb30af1c13c1e550fec1b5ed1", "test", cbackend.BrownieEngine{}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "engine-profile.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p struct {
+		Sources []string
+		Inputs  map[string]string
+	}
+	if err := json.Unmarshal(data, &p); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(p.Sources, []string{"host.c", "abi5_runtime.c", "stage0_text_view.c"}) || len(p.Inputs) != 4 {
+		t.Fatal(p)
+	}
+	for name, path := range map[string]string{"host.c": "../../../examples/brownie_engine/host.c", "stage0_text_view.c": "../../../internal/cstdlib/stage0_text_view.c", "abi5_runtime.c": ""} {
+		b := []byte(cbackend.ABI5RuntimeSource())
+		if path != "" {
+			b, err = os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if fmt.Sprintf("%x", sha256.Sum256(b)) != p.Inputs[name] {
+			t.Fatal("review host input", name)
+		}
 	}
 }

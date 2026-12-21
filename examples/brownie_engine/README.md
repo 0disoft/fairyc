@@ -15,7 +15,7 @@ ABI 5 Linux SDK build from Brownie C commit
 fresh output path. The Brownie checkout stays read-only.
 
 ```sh
-sdk=$(realpath ../browniec/build/sdk5)
+sdk=$(realpath ../browniec/build/sdk5) # must point to a reviewed build
 sh examples/brownie_engine/build.sh "$sdk/../engine" /tmp/brownie-web
 sh examples/brownie_engine/compare.sh "$sdk" /tmp/brownie-web
 ```
@@ -32,7 +32,7 @@ Its digest must be
 `3a1b80856915f5641a492492c843483a49a17237b4184ccfae420fffcf056f33`.
 An upstream source change requires reviewing the adapter and pin together.
 
-The two reviewed snapshots use language 21 and SDK 2.0.0. The adapter
+The three reviewed snapshots use language 21 and SDK 2.0.0. The adapter
 keeps the staged source bytes intact and excludes the unused Linux
 `std::vec` pin from the private import graph. Its browser SDK includes
 `std::bytes`, `std::text` and the embedded ILP32 `std::num`. The build
@@ -43,8 +43,8 @@ The standard browser CLI keeps its language 23 admission policy.
 
 ## Browser
 
-Serve only fairyc.mjs, fairyc.wasm, verify.mjs and verify-batch.mjs from the output directory
-on localhost with JavaScript and Wasm MIME types. From the site root run
+Run `node serve.mjs` from the output directory to serve the complete test page
+on localhost. From the site root run
 `await (await import("./verify.mjs")).verify()` in a browser console.
 For application code use the matching loader and module as a pair.
 
@@ -291,3 +291,54 @@ Worker p95 varied from 48.8 to 70.4, 26.9 to 38.9 and 53.8 to 49.5
 (sequential to grouped in each run). Two runs exceeded the 5% regression
 limit despite identical scalar dispatch. Alternating plans showed no
 consistent benefit. Keep grouping opt-in pending more stable evidence.
+
+## Reviewed static archives in 3.22
+
+In addition to the two 3.27 snapshots, the adapter accepts the staged
+Brownie 3.30.0 engine from `97d9b4e8c3647146bd2618b3342b2cc41db61b2e`.
+
+- Engine SHA-256 `8cccdf55bd562df7d41eabcc0d9bd8b06e8986cdb30af1c13c1e550fec1b5ed1`
+- Reference Linux libbrownie.so.5 SHA-256 `fb2550c3db4ff35827561e8082dad4d11b9b429fe982fa34174a18d9800f1581`
+
+Use a matching Linux SDK and staged engine from that revision. A newer
+`build/sdk5` symlink can point at an unreviewed engine. Set `sdk` to the
+absolute path of the reviewed SDK directory before running these commands
+from the Fairy C root. Each output directory must be new.
+
+```sh
+sh examples/brownie_engine/build.sh "$sdk/../engine" /tmp/bc-web-source source
+sh examples/brownie_engine/build.sh "$sdk/../engine" /tmp/bc-web-static archive
+sh examples/brownie_engine/compare.sh "$sdk" /tmp/bc-web-static
+node --test examples/brownie_engine/tests/archive.test.mjs
+```
+
+Omitting the final argument selects `source`. In `archive` mode, the
+Emscripten 3.1.69 tools `emcc`, `emar` and `emnm` must be on PATH. The
+builder compiles the three reviewed translation units, creates
+`libbrownie_move.a` with deterministic member metadata and checks the
+ordered member list and all externally defined symbols before linking.
+The archive is a wasm32 link input. Use the matching link flags and
+loader. It cannot be linked into a Linux executable. To switch back,
+rebuild in a fresh directory with `source` and use its matching site files.
+
+The [review list](../../tools/dev/fairyc-brownie/profile.go) is compiled
+into the Go adapter. The adapter hashes the original manifest and staged
+Fairy sources and checks the reachable C signatures before emitting
+`engine-profile.json`. This generated record includes eight private roots
+and their C aliases, the actual C imports with ownership and type data,
+input hashes, required tools and link settings. It is an internal build
+output. The supported entry point accepts no external profile, digest,
+archive or custom linker flags. Keep the build directory private.
+
+`build.json` records the mode, actual compile, archive and link arguments,
+stack and memory limits, module interface and SHA-256 values including
+the profile and, in archive mode, the archive itself. The browser only
+needs the linked module and matching JS files. Source and archive modes
+may produce different Wasm bytes. Compare their runtime results.
+
+The comparison checks both complete SDK events and eight signed 64-bit
+cell round trips, including values outside the exact JS Number range.
+By default it compiles the generated cell runtime with the native C
+compiler. Set `BC5_CELL_CODEC` to the absolute path of the trusted
+matching Brownie `tools/abi5/cell_codec.h` to compare against Brownie's
+own native codec. This input is used only by the Linux comparison.

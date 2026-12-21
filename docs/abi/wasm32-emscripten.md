@@ -348,7 +348,7 @@ keeps its four-symbol contract and original bundle format. See the
 ## Brownie engine integration in 3.16
 
 The [developer adapter](../../examples/brownie_engine/README.md) accepts
-one reviewed Brownie C 3.27 ABI 5 engine snapshot. This is a separate build
+reviewed Brownie C ABI 5 engine snapshots. This is a separate build
 path from public language 23 projects and the scalar build-lib profiles.
 The adapter verifies language 21 engine sources with wasm32 usize semantics.
 The generated compiler, verifier, proof analysis, scalar VM, two internal
@@ -462,3 +462,13 @@ browser profile. The reviewed Brownie adapter has a separate input list.
 The workspace lock identifies the distributed SDK. Compilation keys also
 bind the wasm32 SDK implementation to that base instance and SDK version.
 Switching back to a native target uses the original source and key.
+
+## Reviewed engine linking in 3.22
+
+The [Brownie build guide](../../examples/brownie_engine/README.md#reviewed-static-archives-in-322)
+covers the original two 3.27 snapshots and the approved 3.30.0 snapshot.
+The developer adapter supports direct source linking and a tool-built
+static wasm32 archive. Both use the same reviewed inputs, fixed C
+signatures, checked memory limits and import-free Wasm boundary.
+The public language 23 build-lib profiles do not accept external objects
+or arbitrary FFI through this route.

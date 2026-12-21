@@ -4,6 +4,7 @@ import {load} from "./fairyc.mjs";
 import {rule} from "./movement.mjs";
 
 export {rule};
+export const cellCases = [0n, -1n, 0xffffffffn, 1n<<32n, (1n<<53n)+1n, -(1n<<63n), (1n<<63n)-1n, -0x76543210fedcba99n];
 function check(ok, what) { if (!ok) throw Error(what); }
 export async function verify(url, source=rule) {
     await verifyMovement(false,url);
@@ -27,7 +28,7 @@ export async function verify(url, source=rule) {
     let stale=false;
     try { s.tick(1,10,-3); } catch (err) { stale=err.message==="tick rejected: 5"; }
     check(stale,"stale plan");
-    for (const n of [0n, -1n, 1n<<32n, (1n<<53n)+1n, -(1n<<63n), (1n<<63n)-1n, -0x76543210fedcba99n])
+    for (const n of cellCases)
         check(s.roundtrip(n)===n,"cell round trip");
     const isolated=await load(url);
     check(isolated.prepare(source,5).generation===1 && isolated.tick(1,10,-3).x===7 &&
