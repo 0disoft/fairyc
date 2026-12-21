@@ -103,6 +103,8 @@ fairyc build --release
 
 你可以生成 Win32 桌面项目脚手架、配置图标与版本元数据、构建发布版可执行文件，并打包为未签名的便携式 ZIP。（当前 Win32 模板生成 `fairyc-language/21` 项目，构建与打包桌面资源需要 Windows x64、MSVC 和 Windows SDK。）
 
+请保留生成的语言版本设置。语言版本 23 需要验证文件任务的资源释放和窗口句柄的所有权。只修改清单会导致 `fairyc check` 失败。
+
 1. <strong>创建 Win32 项目</strong>：生成 `fairy.toml`、`app.toml`、`fairy.windows.json`、`native/app.ico`、`native/app.rc` 以及初始源码与测试。
 
    ```powershell

@@ -103,6 +103,8 @@ In the `2026-11-13` Windows x64 locked release build (`fairyc-go.exe build --loc
 
 You can scaffold a Win32 desktop project, customize its icon and version metadata, build a release executable, and package an unsigned portable ZIP. (The current Win32 starter generates a `fairyc-language/21` project, and building/packaging desktop resources require Windows x64, MSVC + Windows SDK.)
 
+Keep the generated language setting. Language 23 requires verified cleanup of file jobs and explicit ownership of window handles. Editing only the manifest will fail `fairyc check`.
+
 1. **Create the Win32 project**: Generates `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc`, and starter source/tests.
 
    ```powershell

@@ -105,6 +105,8 @@ fairyc build --release
 
 `--template win32`로 데스크톱 앱 프로젝트를 생성하고 `fairyc package`로 배포용 무서명 로컬 ZIP까지 만들 수 있습니다. (현재 Win32 스타터 템플릿은 `fairyc-language/21`을 생성하며, `build`와 `package` 단계에는 Windows x64와 MSVC 및 Windows SDK가 필요합니다.)
 
+생성된 언어판 설정을 유지하세요. 언어판 23은 파일 작업의 자원 해제와 창 핸들의 소유권을 검증해야 하므로 매니페스트만 바꾸면 `fairyc check`가 실패합니다.
+
 1. **프로젝트 생성**: `--template win32`로 기본 C 브리지, `fairy.windows.json`, `app.toml`, 기본 아이콘(`native/app.ico`), 리소스 스크립트(`native/app.rc`)가 포함된 스켈레톤을 만듭니다.
 
    ```powershell

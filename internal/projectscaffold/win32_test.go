@@ -103,6 +103,13 @@ func TestWin32CreateUsesEmbeddedStandaloneFiles(t *testing.T) {
 	if manifest.Package.Name != spec.Name || manifest.Package.UID != spec.UID || manifest.Package.Version != DefaultVersion {
 		t.Fatal("incorrect generated manifest")
 	}
+	if got := manifest.Package.Language; got != "fairyc-language/21" {
+		t.Fatalf("Win32 starter language = %q, want fairyc-language/21 (ADR 0606)", got)
+	}
+	license := sha256.Sum256([]byte(readScaffoldFile(t, root, "LICENSE")))
+	if hex.EncodeToString(license[:]) != "3a0b32a74c46bdda3499ec9f39ab4f2a98fc2b239a1c1c1592086d26fdf76159" {
+		t.Fatal("generated Win32 starter LICENSE differs from the reviewed license")
+	}
 	if got := strings.TrimSpace(readScaffoldFile(t, root, "fairy.desktop.json")); got != `{"schema":"fairyc.desktop-tools/v1"}` {
 		t.Fatalf("incorrect desktop tooling marker: %s", got)
 	}

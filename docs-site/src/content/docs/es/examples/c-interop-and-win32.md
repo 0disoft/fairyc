@@ -103,6 +103,8 @@ En la compilación release bloqueada en Windows x64 del `2026-11-13` (`--locked 
 
 Puedes crear un proyecto de escritorio Win32, personalizar su icono y versión, compilar el ejecutable release y empaquetar un ZIP portátil sin firmar. (La plantilla Win32 actual genera un proyecto `fairyc-language/21`, y compilar/empaquetar requiere Windows x64, MSVC y Windows SDK.)
 
+Conserva la versión de lenguaje generada. La versión 23 exige verificar la liberación de recursos de archivos y la propiedad de los identificadores de ventana. Cambiar solo el manifiesto hace que falle `fairyc check`.
+
 1. **Crear el proyecto Win32**: genera `fairy.toml`, `app.toml`, `fairy.windows.json`, `native/app.ico`, `native/app.rc` y fuentes/pruebas iniciales.
 
    ```powershell
