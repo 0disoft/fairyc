@@ -7,13 +7,30 @@ import (
 
 // The selected Fairy function computes one x value. Only the completed
 // back buffer becomes visible. A trapping kernel never reaches the swap.
-func appendFrameAPI(header, body *strings.Builder, symbols []string) []string {
+func appendFrameAPI(header, body *strings.Builder, symbols []string, functions *[]BrowserFunction) []string {
 	body.WriteString(`
 static int32_t fy_frames[2][65536][4];
 static uint32_t fy_count, fy_front, fy_generation;
 `)
 	add := func(name, params, code string) {
+		inputs := []string{}
+		result := "u32"
+		switch name {
+		case "init":
+			inputs = []string{"u32"}
+			result = "generation"
+		case "tick":
+			inputs = []string{"i32", "generation"}
+			result = "generation"
+		case "generation":
+			result = "generation"
+		case "offset":
+			result = "offset"
+		case "bytes":
+			result = "byte-length"
+		}
 		symbol := "fairy_frame_" + name
+		*functions = append(*functions, BrowserFunction{Symbol: symbol, Parameters: inputs, Result: result})
 		symbols = append(symbols, symbol)
 		signature := fmt.Sprintf("uint32_t %s(%s)", symbol, params)
 		fmt.Fprintf(header, "%s;\n", signature)

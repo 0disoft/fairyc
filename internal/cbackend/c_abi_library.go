@@ -31,6 +31,7 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
+	BrowserFunctions []BrowserFunction
 	Browser          BrowserProfile
 	ABI              string
 	Header           string
@@ -271,6 +272,13 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 		fmt.Fprintf(&wrappers, "\n%s {\n    return %s;\n}\n", signature, call)
 		symbols = append(symbols, item.Symbol)
+		if profile.Target == target.Wasm32Emscripten {
+			signature := BrowserFunction{Symbol: item.Symbol, Parameters: make([]string, len(fn.ParameterTypes)), Result: browserType(fn.ResultType)}
+			for i, t := range fn.ParameterTypes {
+				signature.Parameters[i] = browserType(t)
+			}
+			library.BrowserFunctions = append(library.BrowserFunctions, signature)
+		}
 		if library.Interface != nil {
 			library.Interface.Functions = append(library.Interface.Functions, cabi.LibraryFunction{
 				Symbol: item.Symbol, Result: cabi.LibraryType{C: result}, Parameters: signatureTypes,
@@ -278,7 +286,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 	}
 	if options.BrowserFrames {
-		symbols = appendFrameAPI(&declarations, &wrappers, symbols)
+		symbols = appendFrameAPI(&declarations, &wrappers, symbols, &library.BrowserFunctions)
 	}
 	body := declarations.String()
 	if options.CXX23 {

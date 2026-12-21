@@ -27,6 +27,7 @@ type BrowserPlan struct {
 	Files              []string  `json:"files"`
 
 	library       cbackend.CABILibrary
+	bindings      bool
 	loaderAPI     string
 	runtimeSource []byte
 }

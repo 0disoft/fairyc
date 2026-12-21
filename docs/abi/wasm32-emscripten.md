@@ -472,3 +472,70 @@ static wasm32 archive. Both use the same reviewed inputs, fixed C
 signatures, checked memory limits and import-free Wasm boundary.
 The public language 23 build-lib profiles do not accept external objects
 or arbitrary FFI through this route.
+
+## Checked JavaScript bindings in 3.23
+
+From [examples/browser_scalar](../../examples/browser_scalar/src/main.fy):
+
+```sh
+fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc \
+  --bindings --export main::add=fairy_add --output build/typed.zip
+unzip build/typed.zip -d build/typed
+```
+
+The optional flag works with all five browser profiles, including
+`--plan`. It adds [bindings.json](../../spec/cli/browser-bindings-v1.schema.json),
+`fairyc.d.ts` and the equivalent `fairyc.d.mts` for TypeScript resolution
+of `.mjs` imports. The contract lists the exported symbols in build order
+and preserves each parameter and result representation before ABI lowering.
+A plan lists the intended files without computing hashes or linking.
+
+Serve the matching loader and Wasm over HTTPS or localhost with Web Crypto
+available. The checked build also requires Node with global Web Crypto.
+
+```js
+import {loadChecked} from "./fairyc.mjs";
+const api = await loadChecked();
+console.log(api.fairy_add(10, -3)); // 7
+```
+
+- `inspectChecked(bytes)` snapshots a Uint8Array, runs the existing module
+  checks and resolves the export index through the function and type
+  sections. It checks argument and result widths, including the initializer,
+  and verifies the Wasm SHA-256 embedded in the loader before instantiation.
+- `loadChecked(url?)` fetches the Wasm and applies those checks. Calls
+  require exact arity and in-range integers. Supply i64/u64 as BigInt.
+  The checked wrapper returns u32/u64 as unsigned values. For f32-bits
+  pass an unsigned 32-bit word, including for negative zero and NaNs.
+  `F32Bits` is a number alias. Numeric ranges are checked at runtime.
+- The frames profile returns the existing frame session and enforces
+  handle identity on tick and copy. Its private raw exports describe
+  generations, offsets and byte lengths in the contract. They are not
+  callable properties of the session.
+- Existing `load` and `inspect` preserve their raw behavior. Omit
+  `--bindings` to reproduce the original archive layout.
+
+### Verify before deploying
+
+Keep an independent trusted copy of the build's `bindings.json` in your
+release records. From the repository root run the following against a
+fresh extraction, before importing any JavaScript from it:
+
+```sh
+node tools/verify-browser.mjs /trusted/bindings.json /staging/typed
+node tools/verify-browser.mjs /trusted/brownie/build.json /staging/brownie
+```
+
+The verifier compares the local record with the external copy, then checks
+the loader and Wasm hashes. For bindings it also checks both declarations
+and build.json. For the separate 3.22 Brownie adapter it checks worker.mjs,
+client.mjs and movement.mjs. The latter command needs the matching Brownie
+record and site, not a scalar library. The tool reads files without running
+the site's code. Hashes detect drift relative to a trusted record. They do
+not authenticate the publisher or protect files changed after verification.
+
+Run the opt-in end-to-end checks with Node, emcc 3.1.69, unzip and tsc:
+
+```sh
+node tools/check-browser-bindings.mjs /absolute/path/to/fairyc
+```

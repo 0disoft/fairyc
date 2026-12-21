@@ -1,5 +1,7 @@
 package cbackend
 
+import "github.com/0disoft/fairyc/internal/hir"
+
 type BrowserProfile struct {
 	Name    string
 	Flag    string
@@ -24,4 +26,18 @@ func (o CABILibraryOptions) BrowserProfile() (BrowserProfile, bool) {
 		}
 	}
 	return BrowserProfile{}, false
+}
+
+// BrowserFunction retains the meaning of each word before C ABI lowering.
+type BrowserFunction struct {
+	Symbol     string   `json:"symbol"`
+	Parameters []string `json:"parameters"`
+	Result     string   `json:"result"`
+}
+
+func browserType(t hir.Type) string {
+	if t == hir.TypeF32 {
+		return "f32-bits"
+	}
+	return t.String()
 }

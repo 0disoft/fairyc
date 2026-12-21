@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:browser-bindings:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "profile", "loader", "functions", "sha256"],
+  "properties": {
+    "schema": {"const": "fairyc.browser-bindings/v1"},
+    "target": {"const": "wasm32-unknown-emscripten"},
+    "profile": {"enum": ["scalar", "cells", "runtime", "frames", "f32-bits"]},
+    "loader": {"enum": ["scalar", "scalar+cells", "frames"]},
+    "functions": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["symbol", "parameters", "result"],
+        "properties": {
+          "symbol": {"type": "string", "pattern": "^fairy_[a-zA-Z0-9_]+$"},
+          "parameters": {"type": "array", "items": {"$ref": "#/$defs/word"}},
+          "result": {"$ref": "#/$defs/word"}
+        }
+      }
+    },
+    "sha256": {
+      "type": "object", "maxProperties": 5,
+      "required": ["fairyc.mjs", "fairyc.wasm", "fairyc.d.ts", "fairyc.d.mts", "build.json"],
+      "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+    }
+  },
+  "$defs": {
+    "word": {"enum": ["i8","u8","i16","u16","i32","u32","i64","u64","f32-bits","generation","offset","byte-length"]}
+  },
+  "oneOf": [
+    {"properties":{"profile":{"enum":["scalar","f32-bits"]},"loader":{"const":"scalar"}}},
+    {"properties":{"profile":{"enum":["cells","runtime"]},"loader":{"const":"scalar+cells"}}},
+    {"properties":{"profile":{"const":"frames"},"loader":{"const":"frames"}}}
+  ]
+}

@@ -84,10 +84,19 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 		return BrowserLibrary{}, err
 	}
 	loader := []byte(fmt.Sprintf("const api = %s, pages = %d, maxPages = %d;\n%s\n%s", api, p.MemoryBytes/65536, p.MaximumMemoryBytes/65536, browserLoader, p.loaderAPI))
+	inspect := "inspect"
+	if p.bindings {
+		suffix, err := p.checkedLoader(wasm)
+		if err != nil {
+			return BrowserLibrary{}, err
+		}
+		loader = append(loader, suffix...)
+		inspect = "inspectChecked"
+	}
 	if err = os.WriteFile(filepath.Join(dir, "fairyc.mjs"), loader, 0600); err != nil {
 		return BrowserLibrary{}, err
 	}
-	if _, err = invoke(p.Verifier, "--input-type=module", "-e", `import {inspect} from "./fairyc.mjs";import {readFileSync} from "node:fs";await inspect(readFileSync("fairyc.wasm"));`); err != nil {
+	if _, err = invoke(p.Verifier, "--input-type=module", "-e", `import {`+inspect+` as inspect} from "./fairyc.mjs";import {readFileSync} from "node:fs";await inspect(readFileSync("fairyc.wasm"));`); err != nil {
 		return BrowserLibrary{}, fmt.Errorf("verify browser module: %w", err)
 	}
 	files := map[string][]byte{library.HeaderName(): []byte(library.Header), "exports.c": []byte(library.Source), "fairyc.wasm": wasm, "fairyc.mjs": loader}
@@ -111,6 +120,11 @@ func (p BrowserPlan) BuildBrowserLibrary(ctx context.Context) (BrowserLibrary, e
 		return BrowserLibrary{}, err
 	}
 	files["build.json"] = append(record, '\n')
+	if p.bindings {
+		if err := p.addBindings(files); err != nil {
+			return BrowserLibrary{}, err
+		}
+	}
 	return BrowserLibrary{Files: files}, nil
 }
 

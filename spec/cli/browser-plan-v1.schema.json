@@ -33,7 +33,10 @@
     "files": {"type": "array"}
   },
   "$defs": {
-    "standardFiles": {"const": ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json"]}
+    "standardFiles": {"enum": [
+      ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json"],
+      ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json", "bindings.json", "fairyc.d.ts", "fairyc.d.mts"]
+    ]}
   },
   "oneOf": [
     {
@@ -57,7 +60,10 @@
         "loader": {"const": "scalar+cells"},
         "recordSchema": {"const": "fairyc.browser-abi5-runtime/v1"},
         "maximumMemoryBytes": {"const": 16777216},
-        "files": {"const": ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json", "abi5_runtime.c"]},
+        "files": {"enum": [
+          ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json", "abi5_runtime.c"],
+          ["fairyc_exports.h", "fairyc.wasm", "exports.c", "fairyc.mjs", "build.json", "abi5_runtime.c", "bindings.json", "fairyc.d.ts", "fairyc.d.mts"]
+        ]},
         "arguments": {"minItems": 14, "prefixItems": [
           {}, {}, {}, {}, {}, {}, {"const": "-sALLOW_MEMORY_GROWTH=0"}, {}, {}, {},
           {"const": "exports.c"}, {"const": "abi5_runtime.c"}, {"const": "-o"}, {"const": "fairyc.wasm"}
