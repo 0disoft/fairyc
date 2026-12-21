@@ -164,7 +164,10 @@ fn i32 cli_probe() {
 	backend := buildLinuxCompanion(t)
 	for _, profile := range []cdriver.Profile{cdriver.LowProfile, cdriver.OptimizedProfile} {
 		t.Run(profile.Name, func(t *testing.T) {
-			artifact, err := toolchain.Build(nativeBuildOptions(linux, profile, support, false))
+			// The full bootstrap shares one compile deadline across all C partitions.
+			options := nativeBuildOptions(linux, profile, support, false)
+			options.Control.CompileTimeout = 3 * time.Minute
+			artifact, err := toolchain.Build(options)
 			if err != nil {
 				t.Fatal(err)
 			}
