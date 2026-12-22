@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -91,7 +92,16 @@ func trainingInputs(ctx context.Context, root, exe, plan string) (map[string]any
 			cmd.Dir = root
 			dep, e := cmd.Output()
 			if e != nil {
-				return nil, e
+				if ctx.Err() != nil {
+					return nil, fmt.Errorf("clang dependencies for %s: %w", src.Name, ctx.Err())
+				}
+				var exit *exec.ExitError
+				if errors.As(e, &exit) {
+					if message := strings.TrimSpace(string(exit.Stderr)); message != "" {
+						return nil, fmt.Errorf("clang dependencies for %s: %w: %s", src.Name, e, message)
+					}
+				}
+				return nil, fmt.Errorf("clang dependencies for %s: %w", src.Name, e)
 			}
 			list, ok := strings.CutPrefix(strings.ReplaceAll(string(dep), "\\\n", " "), "input:")
 			if !ok || strings.ContainsAny(list, "\\$") {
