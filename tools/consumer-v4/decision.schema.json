@@ -31,10 +31,10 @@
         },
         "platforms":{
           "type":"object","additionalProperties":false,
-          "required":["linux/x64"],
+          "minProperties":1,
           "properties":{
             "linux/x64":{"$ref":"#/$defs/binaries"},
-            "win32/x64":{"$ref":"#/$defs/binaries"}
+            "win32/x64":{"oneOf":[{"$ref":"#/$defs/binaries"},{"type":"object","required":["compiler","lsp"],"additionalProperties":false,"properties":{"compiler":{"$ref":"#/$defs/sha"},"lsp":{"$ref":"#/$defs/sha"}}}]}
           }
         }
       }

@@ -17,7 +17,7 @@ function query(cwd, cmd, ok) {
 }
 function diagnostics(cwd,text) {
   return new Promise((accept,reject)=>{
-    const child=spawn(process.env.FAIRYC+'-lsp',[],{cwd,stdio:['pipe','pipe','inherit']});
+    const child=spawn(process.env.FAIRYC_LSP || process.env.FAIRYC+'-lsp',[],{cwd,stdio:['pipe','pipe','inherit']});
     let result;
     const timer=setTimeout(()=>{child.kill(); reject(Error('LSP timeout'));},15000);
     const uri=pathToFileURL(resolve(cwd,'src/main.fy')).href;

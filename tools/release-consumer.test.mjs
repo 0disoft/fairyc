@@ -145,3 +145,25 @@ test('local evidence must match every original output it claims',t=>{
   save();
   assert.throws(read);
 });
+
+test('Windows development kits have their own subject without a Linux probe',t=>{
+  const {kit,dir,local}=fixture(t);
+  rmSync(join(kit,'bin'),{recursive:true});
+  mkdirSync(join(kit,'bin'));
+  const files={REVISION:revision+'\n',IDENTITY:local.version,'bin/fairyc.exe':'win-compiler','bin/fairyc-lsp.exe':'win-lsp'};
+  let sums='';
+  for(const [path,data] of Object.entries(files)) {
+    writeFileSync(join(kit,path),data);
+    sums+=sha(data)+'  ./'+path+'\n';
+  }
+  writeFileSync(join(kit,'SHA256SUMS'),sums);
+  const subject=kitIdentity(kit);
+  assert.deepEqual(subject.platforms,{'win32/x64':{compiler:sha('win-compiler'),lsp:sha('win-lsp')}});
+  assert.throws(()=>review(subject,dir));
+  rmSync(join(dir,'local'),{recursive:true});
+  const draft=review(subject,dir);
+  assert.equal(draft.local,null);
+  assert.equal(draft.external.windows.status,'not-run');
+  writeFileSync(join(kit,'bin/fairyc-lsp.exe'),'modified');
+  assert.throws(()=>kitIdentity(kit));
+});

@@ -74,6 +74,9 @@ static Scene parse(void) {
 
 static void adapter_ready(WGPURequestAdapterStatus status, WGPUAdapter a,
                           WGPUStringView msg, void *p, void *unused) {
+#if defined(_WIN32) && defined(FY_CONSUMER_PROBE)
+  if (status == WGPURequestAdapterStatus_Unavailable) exit(77);
+#endif
   REQUIRE(status == WGPURequestAdapterStatus_Success);
   ((Session *)p)->adapter = a;
 }
@@ -117,6 +120,9 @@ static void open_device(Session *s, const Scene *cpu, uint64_t id,
   WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
   REQUIRE(wgpuAdapterGetInfo(s->adapter, &info) == WGPUStatus_Success &&
           info.backendType == BACKEND);
+#if defined(_WIN32) && defined(FY_CONSUMER_PROBE)
+  if (info.adapterType == WGPUAdapterType_CPU) puts("software adapter");
+#endif
   printf("backend %u, adapter %.*s\n", info.backendType,
          (int)info.device.length, info.device.data);
   wgpuAdapterInfoFreeMembers(info);

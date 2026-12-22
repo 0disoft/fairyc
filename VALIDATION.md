@@ -999,3 +999,13 @@ Test missing inputs, mixed compiler and SDK versions, reused logs, changed
 device descriptions, withdrawn results and archive substitutions. Preserve
 the original consumer report. Only the separate external counts describe
 reviewed external evidence. A successful verification cannot change channel.
+
+### Windows and Ubuntu portable consumers
+
+Use [the portable checks](tools/consumer-v4/README.md#portable-host-installation-411).
+Dispatch Frontend with mode windows-full and empty candidate_sha on the
+candidate ref. Check all twelve CLI shards, all four proof groups, core,
+native smoke and the separate consumer job at that SHA. Verify the ZIP
+digest, inspect each report lane and test rejection of a changed archive.
+Keep independent operator and hardware qualification separate. On Ubuntu
+exercise install, removal and rollback with the same isolated user paths.

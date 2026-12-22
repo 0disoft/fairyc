@@ -47,14 +47,16 @@ export function kitIdentity(dir) {
     assert.equal(hash(data),sha,name);
     files.set(name,sha);
   }
-  for(const file of ['REVISION','IDENTITY','bin/fairyc','bin/fairyc-lsp','bin/probe']) assert.ok(files.has(file),file);
+  const windows=files.has('bin/fairyc.exe');
+  const programs=windows?['bin/fairyc.exe','bin/fairyc-lsp.exe']:['bin/fairyc','bin/fairyc-lsp','bin/probe'];
+  for(const file of ['REVISION','IDENTITY',...programs]) assert.ok(files.has(file),file);
   const version=bytes(join(dir,'IDENTITY')).toString();
   const m=/^Fairy C Stage 0\nproduct: (\S+)\ncompiler: [^\n]+\nsdk: (\S+) (\S+)\nlanguage: (\S+)\ndefault console: fairyc-language\/23 \(SDK (\S+)\)\nruntime: (\S+)\nrevision: ([a-f0-9]{40})\nmodified: false\n$/.exec(version);
   assert.ok(m,'invalid compiler identity');
   const [,product,identity,sdkVersion,language,consoleSDK,runtime,revision]=m;
   assert.equal(bytes(join(dir,'REVISION')).toString(),revision+'\n');
   return {revision,product,sdk:{identity,version:sdkVersion,language_revision:language,runtime_abi:runtime,consoleSDK},
-    manifest:hash(sums),version,platforms:{'linux/x64':{compiler:files.get('bin/fairyc'),lsp:files.get('bin/fairyc-lsp'),probe:files.get('bin/probe')}}};
+    manifest:hash(sums),version,platforms:windows?{'win32/x64':{compiler:files.get('bin/fairyc.exe'),lsp:files.get('bin/fairyc-lsp.exe')}}:{'linux/x64':{compiler:files.get('bin/fairyc'),lsp:files.get('bin/fairyc-lsp'),probe:files.get('bin/probe')}}};
 }
 
 // Reuse the release verifier, including installed file lists, original smoke
@@ -204,7 +206,7 @@ function externalEvidence(candidate,root) {
   return result;
 }
 export function review(candidate,dir) {
-  const kit=!!candidate.manifest;
+  const kit=!!candidate.manifest && !!candidate.platforms['linux/x64'];
   assert.deepEqual(directory(dir),kit?['external','local']:['external']);
   if(kit) directory(join(dir,'local'));
   return {schema:'fairyc.review/v1',candidate,candidateSHA256:hash(encode(candidate)),

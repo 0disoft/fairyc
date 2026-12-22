@@ -9,6 +9,8 @@ on:
         options:
           - full
           - windows-preview
+          - windows-full
+          - windows-consumer
         default: full
       candidate_sha:
         description: 'Full lowercase commit SHA: run only Windows native smoke, overriding mode'
@@ -30,14 +32,14 @@ concurrency:
 jobs:
   validate:
     name: Go frontend (${{ matrix.os }})
-    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
+    if: ${{ (inputs.mode == 'full' || inputs.mode == 'windows-full') && inputs.candidate_sha == '' }}
     runs-on: ${{ matrix.os }}
     # Allow setup and vet in addition to the native-heavy Go package timeouts.
     timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 80 || 30 }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(inputs.mode == 'windows-full' && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -95,7 +97,7 @@ jobs:
 
   windows-cli:
     name: Windows Go CLI (shard ${{ matrix.shard }})
-    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
+    if: ${{ (inputs.mode == 'full' || inputs.mode == 'windows-full') && inputs.candidate_sha == '' }}
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
@@ -126,7 +128,7 @@ jobs:
 
   windows-native:
     name: Windows native target smoke
-    if: ${{ inputs.mode == 'full' || inputs.candidate_sha != '' }}
+    if: ${{ inputs.mode == 'full' || inputs.mode == 'windows-full' || inputs.candidate_sha != '' }}
     runs-on: windows-latest
     env:
       CANDIDATE_SHA: ${{ inputs.candidate_sha }}
@@ -206,7 +208,7 @@ jobs:
 
   windows-parser:
     name: Windows candidate proof (${{ matrix.group }})
-    if: ${{ inputs.mode == 'full' && inputs.candidate_sha == '' }}
+    if: ${{ (inputs.mode == 'full' || inputs.mode == 'windows-full') && inputs.candidate_sha == '' }}
     runs-on: windows-latest
     # Give the full lexer corpus its package timeout plus setup and cleanup.
     timeout-minutes: ${{ matrix.group == 'lexer' && 17 || 10 }}
@@ -253,3 +255,29 @@ jobs:
         run: bash .github/scripts/setup_linux_toolchain.sh "$RUNNER_TEMP/fairyc-toolchain/bin"
       - name: Run C differential, sanitizer, layout, ABI, and product build checks
         run: go run -mod=readonly ./tools/dev/fairyc-native-fixtures spec/fixtures/c-emission/manifest-v0.json
+
+  windows-consumer:
+    name: Windows portable consumer
+    if: ${{ (inputs.mode == 'windows-full' || inputs.mode == 'windows-consumer' || inputs.mode == 'full') && inputs.candidate_sha == '' }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Package and verify a fresh extraction outside the checkout
+        shell: pwsh
+        run: .github/scripts/consumer-windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-consumer
+          path: |
+            ${{ runner.temp }}/consumer/*.zip*
+            ${{ runner.temp }}/observed/report.json
+          if-no-files-found: error
+          retention-days: 14

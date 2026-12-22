@@ -56,7 +56,7 @@ observations from four external ones. The decision is always experimental.
 A verified failed observation is still a failure. The command's exit code
 indicates integrity of the records, never release authorization.
 
-Use a trusted checkout of the verifier. For a development rehearsal,
+Use a trusted checkout of the verifier. For a Linux development rehearsal,
 verify the archive digest received from the producer before extraction.
 The 4.10 kit includes IDENTITY and REVISION in SHA256SUMS. Keep the 4.9
 kit and its v1 results separate. Do not edit its manifest to qualify it.
@@ -76,7 +76,7 @@ windows.json created by [the release recorder](../release-candidate-record.mjs)
 using --platform, both archives and both checksum sidecars together in
 the transfer directory. The verifier combines the two original platform
 records and rechecks their installation evidence. The evidence directory
-in this mode contains only external/. A kit cannot attest a Windows
+in this mode contains only external/. A Linux kit cannot attest a Windows
 executable. A released binary and a development binary from the same
 commit have different identities.
 
@@ -127,3 +127,50 @@ and withdrawn approved results fail verification before any decision is
 printed. Store the review, its approval and the raw directory with the
 candidate. On failure restore the complete previous verified set including
 bindings and SDKs. Keep the failed set separate for investigation.
+
+## Portable host installation (4.11)
+
+Use a separately trusted copy of the launcher and an independently
+confirmed archive SHA-256. The launcher checks the archive, extracts
+into a fresh temporary install, runs only those binaries and removes
+the install on success or failure. Use a new absolute results directory.
+No system PATH changes, repository checkout, Git or Go are needed by
+the consumer. Keep results and the previous verified archive outside
+the installation. To upgrade run the new archive in a fresh install.
+To roll back rerun the previous archive with its own digest and SDKs.
+
+On Ubuntu use the Linux prerequisites above and an executable temporary
+filesystem. Set a fresh HOME and XDG cache for a clean-user rehearsal.
+The consumer uses the existing login and system toolchain.
+
+```sh
+sh run-linux.sh "$archive" "$approved_sha" "$results"
+```
+
+On Windows x64 use PowerShell 7.4+, Node 26, tar.exe and an x64 Visual
+Studio Developer shell with MSVC C11 and the Windows SDK. Make Playwright
+available via NODE_PATH and install Chrome. Set DAWN to the unpacked
+Dawn v20261218.113410 Windows Release SDK with include and lib directories.
+Use the matching portable ZIP and launcher.
+
+```powershell
+./run-windows.ps1 -Archive $zip -SHA256 $approvedHash -Results $results
+```
+
+report.json records diagnostic parity, six AoS/SoA MSVC executions,
+Chrome WebGPU and native D3D12 independently. A missing adapter is
+not-run. A software adapter is not hardware evidence. The GPU probes
+use the 64 x 64 fixture and do not certify the Brownie game loop.
+There is no Windows pthread lane. Retain failure logs, first-run
+manual interventions and the exact signed-off inputs for independent
+review. A hosted CI run does not establish independent operator status.
+
+Producers run package-windows.ps1 -OutputDirectory with a fresh absolute
+directory on a clean Windows checkout. Frontend windows-full runs the
+core, all CLI shards, four proof groups, native smoke and the portable
+consumer. windows-consumer runs only the kit job. Obtain the ZIP,
+checksum and report from the windows-consumer artifact. For the 4.10
+review flow use the extracted Windows kit as --kit, with only external/
+in the evidence directory. The operator supplies the actual report and
+supporting trace as run.log under external/windows/. Report unavailable
+devices separately and never approve unexecuted hardware checks.
