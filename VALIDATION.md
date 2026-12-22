@@ -1264,3 +1264,64 @@ node tools/brownie-baseline/stage-web.mjs "$bundle/web" "$work/test-core" "$cand
 ```
 
 Use absolute paths. Remove the disposable work directory to undo the run.
+
+### v4.25 Brownie P0 decision and cost attribution
+
+Use a freshly built Linux kit, the unchanged v4.20 control, the v4.21
+dependency catalog, the v4.24 approved review digest and the corresponding
+Brownie 3.70 checkout and bundle. Use the prerequisites of those steps
+plus unzip. Run from the Fairy root with absolute paths to trusted inputs.
+
+```sh
+node --test tools/brownie-baseline/gate.test.mjs
+bash tools/brownie-baseline/p0.sh "$kit" "$brownie" "$bundle" "$control" "$work" "$approved"
+node tools/brownie-baseline/gate.mjs "$work"
+```
+
+The [local runner](tools/brownie-baseline/p0.sh) requires a new work
+directory. A failed command or missing report stops the trial. The
+[decision](tools/brownie-baseline/gate.mjs) checks compiler and adapter
+identity, migrated source readiness, 33 native and reference observations
+each, host interruption probes, and the reviewed 3.70 verification set.
+A difference stops substitution. A successful command with decision hold
+still prohibits promotion. Never mix a manually edited migration with
+the original chain. The reference stream extension is unavailable.
+
+The Brownie suite uses its native and reference controls alongside the
+current web build. Keep the 58 SDK checks, 24 snapshots and nine named
+replays separate from candidate library results. Each movement-only path
+covers seven of 33 vectors. The 26 remaining inputs are unsupported.
+The scalar replay uses pinned identical bytes and cannot independently
+prove compiler provenance. Check Frames CPU cells and overflow rollback
+with the checked batch binding. Independent review and a complete
+candidate-native integration remain separate from these local checks.
+
+For optional F09 measurements, use GNU objdump and set EM_LLVM_ROOT to
+the directory containing llvm-objdump-19. Run on the same machine without
+other heavy workloads. Cost results do not participate in the P0 decision.
+
+```sh
+bash tools/brownie-baseline/cost.sh "$work" "$measurements"
+```
+
+The [report](tools/brownie-baseline/cost.mjs) matches exact emitter
+symbols to byte spans in the assembled Fairy sources. Never reuse a
+symbol across builds. Null bodies indicate no matching standalone symbol.
+Instruction bytes exclude metadata. Counts describe static calls and
+relocations to host or trap helpers in relocatable objects, including
+inlined code. Trap references do not count all checks or dynamic failures.
+GCC stack usage is per function, including its compiler classification.
+Wasm per-function stack is unknown. The module stack reservation is not
+a measurement of stack use.
+
+The move_x probe discards one warmup and records 30 samples in ns.
+Linux thread CPU covers workspace preparation through scratch setup,
+then 10,000 executions normalized per call. Plain and linker-wrapped
+clock and stop counters run separately. Only the engine optimization
+level changes between -O0 and -O2. Node elapsed times separate
+preparation after source upload, copying 16,000 bytes into Wasm,
+one 1,000-row batch and 1,000 individual calls. The batch includes
+one JS crossing and internal checks and writes. It is not isolated VM
+time. Compare link -O1 and -O2 with the same -O1 -fno-inline archive.
+Neither timing nor size alone changes defaults. Discard the local
+directories to undo the trial. No active Brownie install is modified.

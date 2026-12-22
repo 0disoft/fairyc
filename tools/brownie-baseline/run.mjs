@@ -59,7 +59,7 @@ export function native(dir,profile,input,spec) {
   });
 }
 
-async function scalar(loader,bytes,spec) {
+export async function scalar(loader,bytes,spec) {
   const {load}=await import('data:text/javascript;base64,'+loader.toString('base64'));
   const vm=await load('data:application/wasm;base64,'+bytes.toString('base64'));
   let previous;
