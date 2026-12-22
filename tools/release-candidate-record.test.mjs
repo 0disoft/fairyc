@@ -255,3 +255,19 @@ test('v2.96 requires both notices in each installed manifest', async t => {
     }
   }
 });
+
+test('consumer decisions use both checked platform records and actual archives', async t => {
+  const { releaseIdentity } = await import('./consumer-v4/decision.mjs');
+  const { linux, windows, transfer } = fixture(t);
+  for (const [name, data] of Object.entries({linux, windows})) {
+    const record = await createPlatformRecord(data.packagePath, data.smokePath);
+    writeFileSync(join(transfer, name + '.json'), JSON.stringify(record, null, 2) + '\n');
+  }
+  const candidate = await releaseIdentity(transfer);
+  assert.equal(candidate.revision, revision);
+  assert.equal(candidate.product, version);
+  assert.equal(candidate.platforms['win32/x64'].compiler, windows.smoke.files_sha256['fairyc.exe']);
+  assert.equal(candidate.platforms['linux/x64'].lsp, linux.smoke.files_sha256['fairyc-lsp']);
+  writeFileSync(join(transfer, windows.smoke.archive.name), 'mismatch');
+  await assert.rejects(releaseIdentity(transfer), /archive size differs/u);
+});

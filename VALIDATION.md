@@ -989,3 +989,13 @@ Check the archive independently, then compare report.json to the
 actual binaries, raw boot samples, diagnostics, browser captures and
 native replay. A local pass does not qualify a physical board, a
 different platform, an independent operator or a stable release.
+
+### Candidate decision integrity
+
+Run `node --test tools/release-consumer.test.mjs tools/release-candidate-record.test.mjs`
+and follow the [review procedure](tools/consumer-v4/README.md#reviewing-a-candidate-410).
+Validate the output against [fairyc.decision/v1](tools/consumer-v4/decision.schema.json).
+Test missing inputs, mixed compiler and SDK versions, reused logs, changed
+device descriptions, withdrawn results and archive substitutions. Preserve
+the original consumer report. Only the separate external counts describe
+reviewed external evidence. A successful verification cannot change channel.

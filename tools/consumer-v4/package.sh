@@ -19,8 +19,9 @@ test "$rev" = "$(git rev-parse HEAD)"
 test -z "$(git status --porcelain --untracked-files=all)"
 cd "$out/kit"
 echo "$rev" >REVISION
-bin/fairyc --version | grep -Fx "revision: $rev"
-bin/fairyc --version | grep -Fx "modified: false"
+bin/fairyc --version >IDENTITY
+grep -Fx "revision: $rev" IDENTITY
+grep -Fx "modified: false" IDENTITY
 find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >SHA256SUMS
 tar czf ../fairyc-consumer-linux-amd64.tar.gz .
 cd ..

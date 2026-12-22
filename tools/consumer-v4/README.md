@@ -46,3 +46,84 @@ Independent developer reproduction, physical board traces, Windows,
 private model trials and full performance campaigns need separate
 evidence. On regression, restore the entire last verified kit with its
 matching external SDKs. Keep the failed report for comparison.
+
+## Reviewing a candidate (4.10)
+
+The consumer still writes `fairyc.consumer/v1`. A separate reviewer
+checks a single immutable subject with [decision.mjs](decision.mjs).
+The [decision schema](decision.schema.json) separates the eight local
+observations from four external ones. The decision is always experimental.
+A verified failed observation is still a failure. The command's exit code
+indicates integrity of the records, never release authorization.
+
+Use a trusted checkout of the verifier. For a development rehearsal,
+verify the archive digest received from the producer before extraction.
+The 4.10 kit includes IDENTITY and REVISION in SHA256SUMS. Keep the 4.9
+kit and its v1 results separate. Do not edit its manifest to qualify it.
+An example with a new directory outside the kit follows.
+
+```sh
+kit=/absolute/path/to/extracted-kit
+work=$(mktemp -d)
+mkdir -p "$work/evidence/external"
+node "$kit/tools/consumer-v4/run.mjs" "$work/evidence/local"
+node tools/consumer-v4/decision.mjs --kit "$kit" "$work/evidence" --draft >"$work/review.json"
+```
+
+For a packaged release candidate, use `--release /path/to/transfer`
+instead of `--kit "$kit"`. Run from the repository with linux.json and
+windows.json created by [the release recorder](../release-candidate-record.mjs)
+using --platform, both archives and both checksum sidecars together in
+the transfer directory. The verifier combines the two original platform
+records and rechecks their installation evidence. The evidence directory
+in this mode contains only external/. A kit cannot attest a Windows
+executable. A released binary and a development binary from the same
+commit have different identities.
+
+### External observations
+
+Each independent runner keeps one directory under external/ named
+physicalBoard, independentOperator, agent or windows. Omit a directory
+for a run that did not happen. Do not copy a local pass into another
+lane. The platform names the compiler host, not the board. Record the
+actual device model or independent environment in device.json. Include
+firmware, driver and operator or model run identifiers where applicable.
+Use non-sensitive identifiers. Preserve all three inputs before recording
+an observation.
+
+* device.json is a JSON object with platform and a nonempty device string.
+  Use UTF-8, two-space JSON.stringify indentation, LF and one final newline.
+* input.bin is the exact nonempty test input or a frozen bundle of inputs
+  including the test plan and tool versions.
+* run.log is the nonempty original run record, including observed binary
+  hashes, test outcomes and raw samples. Never reuse a log between lanes.
+
+After actually testing the specified subject, the operator can create
+receipt.json with the following command. Use the observed lane, platform
+and outcome (passed, failed or unsupported). The receipt records identities
+and hashes. It does not run the test or infer its outcome.
+
+```sh
+node tools/consumer-v4/decision.mjs --kit "$kit" "$lane_dir" --observe "$lane" "$platform" "$outcome" >"$lane_dir/receipt.json"
+```
+
+### Approval boundary
+
+Regenerate the draft after adding observations. Review the raw evidence
+and the candidate, device, input and log hashes against independently
+obtained expectations. A reviewer must authenticate the operator, confirm
+the claimed outcome, and check the required coverage. Approve the exact
+SHA-256 of the reviewed draft out of band. Never take the expected digest
+from the submitting party or compute it from an unchecked new draft at
+verification time. Hashes alone cannot establish operator independence.
+
+```sh
+node tools/consumer-v4/decision.mjs --kit "$kit" "$work/evidence" --verify "$APPROVED_REVIEW_SHA256" >"$work/decision.json"
+```
+
+This re-reads all evidence. Missing directories count as not-run only
+in a new draft. Partial records, repeats, identity drift, modified files
+and withdrawn approved results fail verification before any decision is
+printed. Store the review, its approval and the raw directory with the
+candidate. On failure restore the complete previous verified set including
+bindings and SDKs. Keep the failed set separate for investigation.

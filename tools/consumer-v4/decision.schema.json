@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:decision:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema","candidate","candidateSHA256","local","external","reviewSHA256","externalCounts","decision"],
+  "properties": {
+    "schema": {"const":"fairyc.decision/v1"},
+    "decision": {"const":"experimental"},
+    "candidateSHA256": {"$ref":"#/$defs/sha"},
+    "reviewSHA256": {"$ref":"#/$defs/sha"},
+    "candidate": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["revision","product","sdk","platforms"],
+      "properties":{
+        "revision":{"type":"string","pattern":"^[0-9a-f]{40}$"},
+        "product":{"$ref":"#/$defs/text"},
+        "version":{"$ref":"#/$defs/text"},
+        "manifest":{"$ref":"#/$defs/sha"},
+        "sdk":{
+          "type":"object","additionalProperties":false,
+          "required":["identity","version","language_revision","runtime_abi"],
+          "properties":{
+            "identity":{"$ref":"#/$defs/text"},
+            "version":{"$ref":"#/$defs/text"},
+            "language_revision":{"$ref":"#/$defs/text"},
+            "runtime_abi":{"$ref":"#/$defs/text"},
+            "consoleSDK":{"$ref":"#/$defs/text"}
+          }
+        },
+        "platforms":{
+          "type":"object","additionalProperties":false,
+          "required":["linux/x64"],
+          "properties":{
+            "linux/x64":{"$ref":"#/$defs/binaries"},
+            "win32/x64":{"$ref":"#/$defs/binaries"}
+          }
+        }
+      }
+    },
+    "local":{
+      "oneOf":[
+        {"type":"null"},
+        {
+          "type":"object","additionalProperties":false,"required":["reportSHA256","host","lanes"],
+          "properties":{
+            "reportSHA256":{"$ref":"#/$defs/sha"},
+            "host":{
+              "type":"object","additionalProperties":false,
+              "required":["platform","arch","release","cpu","node"],
+              "properties":{
+                "platform":{"const":"linux"},"arch":{"const":"x64"},
+                "release":{"$ref":"#/$defs/text"},"cpu":{"$ref":"#/$defs/text"},"node":{"$ref":"#/$defs/text"}
+              }
+            },
+            "lanes":{
+              "type":"object","minProperties":8,
+              "propertyNames":{"enum":["diagnostics","linuxPool","chrome","dawnReplay","poll","timer","sv39","longMode"]},
+              "additionalProperties":{"enum":["passed","failed","not-run"]}
+            }
+          }
+        }
+      ]
+    },
+    "external":{
+      "type":"object","minProperties":4,
+      "propertyNames":{"enum":["physicalBoard","independentOperator","agent","windows"]},
+      "additionalProperties":{"$ref":"#/$defs/result"}
+    },
+    "externalCounts":{
+      "type":"object","minProperties":4,
+      "propertyNames":{"enum":["passed","failed","unsupported","not-run"]},
+      "additionalProperties":{"type":"integer","minimum":0,"maximum":4}
+    }
+  },
+  "$defs":{
+    "sha":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "text":{"type":"string","minLength":1},
+    "binaries":{
+      "type":"object","additionalProperties":false,"required":["compiler","lsp"],
+      "oneOf":[{"required":["probe"]},{"required":["archive"]}],
+      "properties":{
+        "compiler":{"$ref":"#/$defs/sha"},"lsp":{"$ref":"#/$defs/sha"},
+        "probe":{"$ref":"#/$defs/sha"},"archive":{"$ref":"#/$defs/sha"}
+      }
+    },
+    "result":{
+      "oneOf":[
+        {"const":{"status":"not-run"}},
+        {
+          "type":"object","additionalProperties":false,
+          "required":["platform","device","status","receiptSHA256","deviceSHA256","inputSHA256","logSHA256"],
+          "properties":{
+            "platform":{"enum":["linux/x64","win32/x64"]},
+            "device":{"$ref":"#/$defs/text"},
+            "status":{"enum":["passed","failed","unsupported"]},
+            "receiptSHA256":{"$ref":"#/$defs/sha"},
+            "deviceSHA256":{"$ref":"#/$defs/sha"},
+            "inputSHA256":{"$ref":"#/$defs/sha"},
+            "logSHA256":{"$ref":"#/$defs/sha"}
+          }
+        }
+      ]
+    }
+  }
+}
