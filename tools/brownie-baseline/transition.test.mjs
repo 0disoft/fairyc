@@ -23,7 +23,7 @@ test('three distinct alternating sets enforce the strict threshold and library i
   write('control.so',base);
   write('candidate',next);
   const check=()=>measurements(root,join(root,'candidate'),hash(base),hash(next));
-  function create(set,change) {
+  function create(set,change,totals) {
     mkdirSync(join(root,set),{recursive:true});
     write(set+'.boot','12345678-1234-1234-1234-123456789012\nCpus_allowed_list: 2\n');
     write(set+'/libraries.sha256',hash(base)+'  old\n'+hash(next)+'  new\n');
@@ -33,7 +33,11 @@ test('three distinct alternating sets enforce the strict threshold and library i
       const names=['shipping','checkout','ratio','eight'].flatMap(n=>['0-0','0-1','1-0','1-1'].map(m=>n+'-'+m));
       for(const name of ['checksum','header','packed']) names.push(name+'-65536',name+'-1048576');
       write(set+'/'+i+'.cpu',names.map(n=>(n+' '+pair+'\n').repeat(40)).join(''));
-      for(const side of [0,1]) write(set+'/'+i+'.'+side+'.wall','10 100 100\n'.repeat(100));
+      // Vary only the last transaction to keep p95, preparation and RSS constant.
+      const [control,candidate]=totals?.[i-1]??[10000,10000];
+      const times=i%2?[control,candidate]:[candidate,control];
+      for(const side of [0,1]) write(set+'/'+i+'.'+side+'.wall',
+        '10 100 100\n'.repeat(99)+'10 '+(times[side]-9900)+' 100\n');
     }
     const summary=summarize(join(root,set),join(root,'control.so'),join(root,'candidate'));
     write(set+'/summary.json',JSON.stringify(summary));
@@ -45,6 +49,29 @@ test('three distinct alternating sets enforce the strict threshold and library i
   create('3',105);
   assert.throws(check,/duplicate/);
   create('3',103);
+
+  function throughput(totals,repeats,hold) {
+    create('3',103,totals);
+    const result=check();
+    const metrics=result.sets[2].metrics;
+    assert.deepEqual(metrics.transactionP95Ns,{base:100,next:100,repeats:0});
+    assert.equal(metrics.transactionsPerSecond.repeats,repeats);
+    assert.deepEqual(result.hold,hold);
+    return metrics.transactionsPerSecond;
+  }
+  const boundary=throughput(Array(5).fill([19000,20000]),0,[]);
+  assert.equal(boundary.next,boundary.base*0.95);
+  const slow=[10000,11000],fast=[10000,10000],even=[20000,20000];
+  const twice=throughput([slow,slow,fast,even,even],2,[]);
+  assert.ok(twice.next<twice.base*0.95);
+  throughput([slow,slow,slow,fast,fast],3,['transactionsPerSecond']);
+  throughput([slow,slow,[20000,22000],[20000,10000],[20000,10000]],3,[]);
+
+  create('3',103);
+  assert.deepEqual(check().hold,[]);
+  write('larger',Buffer.alloc(106));
+  const larger=summarize(join(root,'3'),join(root,'control.so'),join(root,'larger'));
+  assert.deepEqual(larger.hold,['libraryBytes']);
   write('candidate',base);
   assert.throws(check);
 });
