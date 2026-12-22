@@ -71,7 +71,7 @@ var commands = [...]usageLine{
 	goOnly(`new <package-name> --uid <package-uid> --template v2`),
 	goOnly(`new <package-name> --uid <package-uid> --template v3`),
 	goOnly(`new <package-name> --uid <package-uid> --template v4`),
-	goOnly(`effects --json`),
+	goOnly(`effects --json [--trace]`),
 	goOnly(`migrate --from 3 --to 4 --check [--json] | --write`),
 	goOnly(`migrate --from 2 --to 3 --check [--json] | --write`),
 	goOnly(`migrate --from 1 --to 2 --check [--json] | --write`),

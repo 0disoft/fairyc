@@ -109,7 +109,7 @@ func Preserves(before []semantic.Diagnostic, target int, after []semantic.Diagno
 		}
 		got := after[j]
 		j++
-		if shifted(d.Primary) != got.Primary || d.Code != got.Code || d.ExpectedType != got.ExpectedType || d.ActualType != got.ActualType || d.ResourceName != got.ResourceName || d.DependentName != got.DependentName || !slices.Equal(d.MissingEffects, got.MissingEffects) || len(d.Related) != len(got.Related) {
+		if shifted(d.Primary) != got.Primary || d.Code != got.Code || d.ExecutionViolation != got.ExecutionViolation || d.ExpectedType != got.ExpectedType || d.ActualType != got.ActualType || d.ResourceName != got.ResourceName || d.DependentName != got.DependentName || !slices.Equal(d.MissingEffects, got.MissingEffects) || len(d.Related) != len(got.Related) {
 			return false
 		}
 		for k, related := range d.Related {

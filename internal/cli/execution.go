@@ -11,7 +11,7 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-func executionReport(ctx context.Context, root string, out, stderr io.Writer) int {
+func executionReport(ctx context.Context, root string, out, stderr io.Writer, trace bool) int {
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
 		return pipelineFailure(stderr, err)
@@ -26,7 +26,20 @@ func executionReport(ctx context.Context, root string, out, stderr io.Writer) in
 	if !result.Verified && len(result.Execution) == 0 {
 		return checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
 	}
-	if err := json.NewEncoder(out).Encode(map[string]any{"schema": "fairyc.execution/v1", "language": source.LanguageV4, "accepted": result.Verified, "functions": result.Execution}); err != nil {
+	report := map[string]any{"schema": "fairyc.execution/v1", "language": source.LanguageV4, "accepted": result.Verified, "functions": result.Execution}
+	if trace {
+		report["schema"] = "fairyc.execution/v2"
+		type traced struct {
+			checkJSONDiagnostic
+			Message string `json:"message"`
+		}
+		diagnostics := []traced{}
+		for _, d := range result.Semantic.Diagnostics {
+			diagnostics = append(diagnostics, traced{semanticJSONDiagnostic(w, d), d.SourceReport().Message})
+		}
+		report["diagnostics"] = diagnostics
+	}
+	if err := json.NewEncoder(out).Encode(report); err != nil {
 		return outputError(stderr)
 	}
 	if !result.Verified {

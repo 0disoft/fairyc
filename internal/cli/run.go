@@ -62,8 +62,8 @@ func RunWithContext(ctx context.Context, args []string, sourceRoot string, stdin
 	if reason := targetRestriction(args); reason != "" {
 		return invocationError(stderr, reason)
 	}
-	if slices.Equal(args, []string{"effects", "--json"}) {
-		return executionReport(ctx, sourceRoot, stdout, stderr)
+	if slices.Equal(args, []string{"effects", "--json"}) || slices.Equal(args, []string{"effects", "--json", "--trace"}) {
+		return executionReport(ctx, sourceRoot, stdout, stderr, len(args) == 3)
 	}
 	if args[0] == "language" || args[0] == "examples" {
 		return languageReference(args, stdout, stderr)

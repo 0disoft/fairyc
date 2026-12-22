@@ -422,7 +422,7 @@ func analyzeDocument(ctx context.Context, d *document, root string, documents ma
 			continue
 		}
 		var related []diagnosticRelatedInfo
-		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101" || diag.Code == "E1110" || diag.Code == "E7102") {
+		if options.diagnosticRelatedInfo && (diag.Code == "E2105" || diag.Code == "E1101" || diag.Code == "E1110" || diag.Code == "E7102" || diag.Code == "E7103") {
 			related = a.ownershipRelatedInfo(diag)
 		}
 		a.addSourceReport(f.Path, f.Text, diag.SourceReport(), related...)
@@ -473,6 +473,14 @@ func (a *analysis) ownershipRelatedInfo(diag semantic.Diagnostic) []diagnosticRe
 		switch related.Role {
 		case "declaration", "owner":
 			message = "Owner declared here"
+		case "execution-call":
+			message = "Execution cost crosses this call"
+		case "execution-drop":
+			message = "Implicit cleanup contributes this cost"
+		case "execution-indirect":
+			message = "Indirect call has unknown cost"
+		case "execution-origin":
+			message = "Cost originates here"
 		case "effect-declaration":
 			message = "Required effects declared here"
 		case "dependent":

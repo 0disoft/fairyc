@@ -1009,3 +1009,14 @@ native smoke and the separate consumer job at that SHA. Verify the ZIP
 digest, inspect each report lane and test rejection of a changed archive.
 Keep independent operator and hardware qualification separate. On Ubuntu
 exercise install, removal and rollback with the same isolated user paths.
+
+### Execution witness and offline model evaluation
+
+Use `go test -count=1 ./internal/mir ./internal/repair ./internal/languageserver`
+and `go test -count=1 ./internal/cli -run '^Test(V412|V4Execution|V4SDK)'`.
+Build fairyc and fairyc-lsp together. Run the consumer diagnostics script
+from an empty working directory with FAIRYC set to the compiler path.
+Compare both JSON schema versions, all local locations and UTF-16
+editor positions across open, repair and revert. Validate the
+[task bank](tools/agent-eval/README.md) separately. A reference pass
+cannot count toward the model gate.

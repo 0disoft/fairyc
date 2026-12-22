@@ -13,8 +13,9 @@ to a location containing Playwright. External inputs are trusted local
 tools and SDKs. Use absolute paths.
 
 * Linux pool and diagnostics run independently. The LSP process reads
-  the same source as check --json. Compare E7103 byte spans and the
-  execution path from effects --json, then check valid controls.
+  the same source as check --json. Compare E7103 primary and related spans and the
+  execution path from effects --json --trace. Recheck bad, good and bad
+  overlays in one session before running the on-disk control.
 * Chrome requires a graphical session, hardware WebGPU, Emscripten
   3.1.69, BROWNIE pointing at the Brownie web SDK and BROWNIE_SHA256
   pinning its build.json from a trusted source. Every served SDK asset

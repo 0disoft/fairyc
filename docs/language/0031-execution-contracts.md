@@ -69,6 +69,15 @@ creating a std.bytes buffer in a helper may schedule a release through
 the buffer's drop code. Preallocate and lend storage instead. The report
 uses build-local function names. It does not authorize an automatic
 effect expansion or an unsafe edit.
+For source locations use `fairyc effects --json --trace`. The primary
+span remains the rejected entry. Related roles identify a call site
+(`execution-call`), scheduled cleanup (`execution-drop`), an indirect
+call with unknown cost (`execution-indirect`) or a local cost or declared
+bound (`execution-origin`). A recursive witness ends at the first repeated
+function. This is one conservative path. The compiler does not infer an
+indirect target or relax the execution contract. Editors that advertise
+diagnostic related information receive navigable locations in UTF-16
+coordinates for available sources. Other editors retain the message.
 
 The MIR verifier repeats the check. Public interface hashes include the
 execution profile and declared bounds. Programs carrying profiles use

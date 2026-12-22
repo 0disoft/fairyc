@@ -10,6 +10,7 @@ import (
 	"github.com/0disoft/fairyc/internal/diagnostic"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/packagecontent"
+	"github.com/0disoft/fairyc/internal/semantic"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -83,19 +84,10 @@ func writeCheckJSONPackageFailure(stdout, stderr io.Writer, lockState string, er
 }
 
 func writeCheckJSONResult(stdout, stderr io.Writer, workspace workspaceloader.Workspace, lockState string, sourceFiles int, result compiler.Result) int {
-	locate := func(span hir.Span, bytes diagnostic.Span) *checkJSONLocation {
-		path, size := workspace.DiagnosticLocalSource(span)
-		return checkJSONSourceLocation(workspace.Root, path, bytes, size)
-	}
 	if values := result.Semantic.Diagnostics; len(values) != 0 {
 		diagnostics := make([]checkJSONDiagnostic, 0, len(values))
 		for _, value := range values {
-			report := value.SourceReport()
-			item := checkJSONDiagnostic{Code: report.Code, Location: locate(value.Primary, report.Span)}
-			for _, related := range value.Related {
-				span := diagnostic.Span{StartByte: related.Span.StartByte, EndByte: related.Span.EndByte}
-				item.Related = append(item.Related, checkJSONRelated{Role: related.Role, Location: locate(related.Span, span)})
-			}
+			item := semanticJSONDiagnostic(workspace, value)
 			diagnostics = append(diagnostics, item)
 		}
 		return writeCheckJSON(stdout, stderr, lockState, nil, diagnostics, ExitSourceDiagnostics)
@@ -103,8 +95,9 @@ func writeCheckJSONResult(stdout, stderr io.Writer, workspace workspaceloader.Wo
 	if values := result.Semantic.Unsupported; len(values) != 0 {
 		diagnostics := make([]checkJSONDiagnostic, 0, len(values))
 		for _, value := range values {
+			path, size := workspace.DiagnosticLocalSource(value.Span)
 			report := value.SourceReport()
-			diagnostics = append(diagnostics, checkJSONDiagnostic{Code: report.Code, Location: locate(value.Span, report.Span)})
+			diagnostics = append(diagnostics, checkJSONDiagnostic{Code: report.Code, Location: checkJSONSourceLocation(workspace.Root, path, report.Span, size)})
 		}
 		return writeCheckJSON(stdout, stderr, lockState, nil, diagnostics, ExitSourceDiagnostics)
 	}
@@ -128,4 +121,18 @@ func checkJSONSourceLocation(root, absolute string, span diagnostic.Span, size i
 		return nil
 	}
 	return &checkJSONLocation{Path: path, StartByte: span.StartByte, EndByte: span.EndByte}
+}
+
+func semanticJSONDiagnostic(workspace workspaceloader.Workspace, value semantic.Diagnostic) checkJSONDiagnostic {
+	locate := func(span hir.Span, bytes diagnostic.Span) *checkJSONLocation {
+		path, size := workspace.DiagnosticLocalSource(span)
+		return checkJSONSourceLocation(workspace.Root, path, bytes, size)
+	}
+	report := value.SourceReport()
+	item := checkJSONDiagnostic{Code: report.Code, Location: locate(value.Primary, report.Span)}
+	for _, related := range value.Related {
+		span := diagnostic.Span{StartByte: related.Span.StartByte, EndByte: related.Span.EndByte}
+		item.Related = append(item.Related, checkJSONRelated{Role: related.Role, Location: locate(related.Span, span)})
+	}
+	return item
 }

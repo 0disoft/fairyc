@@ -205,6 +205,12 @@ writes one [execution report](../../spec/cli/execution-v1.schema.json)
 to stdout. A violation returns the source diagnostic status. Other
 load or compilation failures use normal CLI errors without a report.
 Use `check --json` for standard diagnostic locations including E7103.
+`fairyc effects --json --trace` opts into the [execution trace](../../spec/cli/execution-v2.schema.json).
+It retains the function summaries and adds the first E7103 diagnostic,
+including the human-readable message, primary location and ordered
+related spans from `check --json`. Success has an empty diagnostics array.
+Positions are half-open UTF-8 byte offsets. An unavailable or nonlocal
+source location is null. A trace never discloses an absolute SDK path.
 
 ### Experimental supervisor image
 

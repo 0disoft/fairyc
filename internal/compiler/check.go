@@ -194,7 +194,11 @@ func lowerWithReuse(ctx context.Context, semanticResult semantic.Result, capabil
 	result.Execution = mir.ExecutionReports(program)
 	for _, report := range result.Execution {
 		if report.Forbidden != "" {
-			result.Semantic.Diagnostics = []semantic.Diagnostic{{Code: "E7103", Primary: report.Span, ExecutionViolation: report.Message()}}
+			d := semantic.Diagnostic{Code: "E7103", Primary: report.Span, ExecutionViolation: report.Message()}
+			for _, site := range report.Trace {
+				d.Related = append(d.Related, semantic.RelatedSpan{Role: site.Role, Span: site.Span})
+			}
+			result.Semantic.Diagnostics = []semantic.Diagnostic{d}
 			result.Semantic.CompletedThrough = semantic.PhaseType
 			result.Semantic.FailedPhase = semantic.PhaseFlow
 			return result, nil

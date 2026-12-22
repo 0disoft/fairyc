@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:execution:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "language", "accepted", "functions", "diagnostics"],
+  "properties": {
+    "schema": {"const": "fairyc.execution/v2"},
+    "language": {"const": "fairyc-language/24"},
+    "accepted": {"type": "boolean"},
+    "diagnostics": {
+      "type": "array", "maxItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["code", "location", "message"],
+        "properties": {
+          "code": {"const": "E7103"},
+          "location": {"$ref": "#/$defs/location"},
+          "message": {"type": "string", "minLength": 1},
+          "related": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["role", "location"],
+              "properties": {
+                "role": {"enum": ["execution-call", "execution-drop", "execution-indirect", "execution-origin"]},
+                "location": {"$ref": "#/$defs/location"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["function", "profile", "effects"],
+        "properties": {
+          "function": {"type": "string", "minLength": 1},
+          "profile": {"enum": ["private", "public", "frame.update", "frame.submit", "kernel.irq"]},
+          "effects": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+          "forbidden": {"type": "string", "minLength": 1},
+          "path": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+        },
+        "dependentRequired": {"forbidden": ["path"], "path": ["forbidden"]}
+      }
+    }
+  },
+  "$defs": {
+    "location": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["path", "startByte", "endByte"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "startByte": {"type": "integer", "minimum": 0},
+        "endByte": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "if": {"properties": {"accepted": {"const": true}}},
+  "then": {"properties": {"diagnostics": {"maxItems": 0}, "functions": {"not": {"contains": {"type": "object", "required": ["forbidden"]}}}}},
+  "else": {"properties": {"diagnostics": {"minItems": 1}, "functions": {"contains": {"type": "object", "required": ["forbidden"]}}}}
+}
