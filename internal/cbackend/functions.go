@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+func generatedFunctionName(index int) string { return "fy_fn_" + strconv.Itoa(index) }
+
 func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error {
 	function := &e.analysis.functions[functionIndex]
 	resultType, err := e.analysis.emittedFunctionResultType(function)
@@ -29,7 +31,7 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 	}
 	emitCPUAttribute(output, function.CPU)
 	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
-	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
+	fmt.Fprintf(output, "%s %s(", resultType, generatedFunctionName(functionIndex))
 	if err := e.emitParameters(output, function.Parameters, function.ParameterTypes); err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
 	}

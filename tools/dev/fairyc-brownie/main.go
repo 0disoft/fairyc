@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -138,6 +139,15 @@ func generateEngine(root, out string, approvedWeb bool) error {
 		}
 		if err = os.WriteFile(filepath.Join(out, "sdk.instance"), []byte(key.String()+"\n"), 0600); err != nil {
 			return err
+		}
+		if approvedWeb {
+			locations, err := json.Marshal(engine.Locations)
+			if err != nil {
+				return err
+			}
+			if err = os.WriteFile(filepath.Join(out, "locations.json"), locations, 0600); err != nil {
+				return err
+			}
 		}
 		if err = writeEngineProfile(out, digest, key.String(), engine, approvedWeb); err != nil {
 			return err

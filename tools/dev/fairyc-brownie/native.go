@@ -128,7 +128,7 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	if profile == "native-o0" {
 		opt = "-O0"
 	}
-	flags := []string{"-std=gnu11", opt, "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"}
+	flags := []string{"-std=gnu11", opt, "-fstack-usage", "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"}
 	if profile == "reference" {
 		flags = append(flags, "-fno-tree-vectorize")
 	}
@@ -136,6 +136,13 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	cmd.Dir = dir
 	if log, e := cmd.CombinedOutput(); e != nil {
 		return fmt.Errorf("compile native engine: %w: %s", e, log)
+	}
+	stack, err := os.ReadFile(filepath.Join(dir, "fc5.su"))
+	if err != nil {
+		return err
+	}
+	if err = os.Remove(filepath.Join(dir, "fc5.su")); err != nil {
+		return err
 	}
 	// The cell codec is internal. Leave only the header API globally defined.
 	localize := exec.CommandContext(ctx, "objcopy", "-w", "--keep-global-symbol=fc5_*", "fc5.o")
@@ -172,7 +179,7 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	record := map[string]any{"schema": "fairyc.fc5-native/v1", "adapter": hashNative(binary), "profile": profile, "target": target.X8664LinuxGNU, "revision": revision, "modified": modified,
 		"language": 21, "sdk": sdk, "runtime": sdkstdlib.RuntimeABI, "engine": nativeDigest, "lock": lock,
 		"header": hashNative(nativeHeader), "object": hashNative(object), "translationUnit": hashNative(unit),
-		"executionAudit": audit, "flags": flags, "imports": engine.Imports, "roots": engine.Roots,
+		"locations": engine.Locations, "stackUsage": string(stack), "executionAudit": audit, "flags": flags, "imports": engine.Imports, "roots": engine.Roots,
 		"ownership": "caller-owned, disjoint, call-scoped borrows; frozen image is immutable and address-stable",
 		"wordBytes": 8, "eventWords": []string{"low", "high", "fuel", "offset", "error", "detail"}}
 	data, err := json.MarshalIndent(record, "", "  ")

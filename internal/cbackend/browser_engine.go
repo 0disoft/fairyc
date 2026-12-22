@@ -23,10 +23,20 @@ type EngineImport struct {
 	Result     hir.Type   `json:"result"`
 }
 
+// EngineLocation associates a generated symbol with its source for this build only.
+type EngineLocation struct {
+	Function string `json:"function"`
+	Symbol   string `json:"symbol"`
+	Source   string `json:"source"`
+	Start    int    `json:"startByte"`
+	End      int    `json:"endByte"`
+}
+
 type BrownieEngine struct {
-	Source  string         `json:"-"`
-	Roots   []EngineRoot   `json:"roots"`
-	Imports []EngineImport `json:"cImports"`
+	Locations []EngineLocation `json:"-"`
+	Source    string           `json:"-"`
+	Roots     []EngineRoot     `json:"roots"`
+	Imports   []EngineImport   `json:"cImports"`
 }
 
 // EmitBrownieEngine emits a private translation unit for the pinned SDK
@@ -73,12 +83,15 @@ func emitEngine(p mir.Program, prefix string, id target.ID, extra []EngineRoot, 
 		return BrownieEngine{}, err
 	}
 	for i := range plan.functions {
+		f := &plan.functions[i]
+		_, src := f.Span.SourceFile()
+		engine.Locations = append(engine.Locations, EngineLocation{f.Name, generatedFunctionName(i), src, f.Span.StartByte, f.Span.EndByte})
 		if err := e.emitFunction(&e.output, i); err != nil {
 			return BrownieEngine{}, err
 		}
 	}
 	for i, n := range ids {
-		fmt.Fprintf(&e.output, "#define engine_%s fy_fn_%d\n", engine.Roots[i].Alias, n)
+		fmt.Fprintf(&e.output, "#define engine_%s %s\n", engine.Roots[i].Alias, generatedFunctionName(n))
 	}
 	engine.Source = e.output.String()
 	return engine, nil

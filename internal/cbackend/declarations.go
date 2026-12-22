@@ -24,7 +24,7 @@ func (e *emitter) emitPrototype(output *strings.Builder, functionIndex int) erro
 	}
 	emitCPUAttribute(output, function.CPU)
 	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
-	fmt.Fprintf(output, "%s fy_fn_%d(", resultType, functionIndex)
+	fmt.Fprintf(output, "%s %s(", resultType, generatedFunctionName(functionIndex))
 	// Shared prototypes need types only. Keeping definition-local names in every
 	// translation unit can push a large compiler over the bounded header limit.
 	if err := e.emitParameterList(output, function.Parameters, function.ParameterTypes, !e.partitioned); err != nil {

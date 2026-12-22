@@ -79,5 +79,5 @@ for(const file of ["engine-profile.json","libbrownie_move.a","brownie_move.h","w
     "movement-client.mjs","movement-worker.mjs","deadline.mjs","typed-cells.mjs"]) copy(file,"output/"+file);
 const sha256=Object.fromEntries(readdirSync("output").sort().map(file=>[file,hash("output/"+file)]));
 write("output/web-build.json",JSON.stringify({schema:"fairyc.brownie-web/v1",review:hash("review.json"),
-    adapter:hash(process.argv[2]),version,engine:review.engineSHA256,lock:review.engine["fairy.lock"],sdk:profile.compiledSDK,
+    locations:JSON.parse(text("locations.json")),adapter:hash(process.argv[2]),version,engine:review.engineSHA256,lock:review.engine["fairy.lock"],sdk:profile.compiledSDK,
     clock:review.clock,memoryBytes,stackBytes,inputBytes,compile,movement,scalar,sha256},null,2)+"\n");
