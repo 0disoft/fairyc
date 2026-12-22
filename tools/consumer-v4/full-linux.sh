@@ -4,6 +4,7 @@ out=${1:?new absolute directory}
 [[ "$out" == /* && -z "$(git status --porcelain)" ]]
 mkdir "$out"
 git rev-parse HEAD >"$out/revision"
+trap 'if [[ -f "$out/revision" ]]; then mv "$out/revision" "$out/failed"; fi' EXIT
 export CGO_ENABLED=0
 go test -mod=readonly -count=1 ./.github/scripts/evidence
 go vet -mod=readonly ./...

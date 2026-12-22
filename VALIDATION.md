@@ -1082,3 +1082,32 @@ of system packages. The installed archive and upgrade gate uses the separate
 release candidate verifier. A missing required result holds distribution.
 Optional lanes remain experimental even on success. A manual review must
 check raw evidence, device scope and operator independence before promotion.
+
+### v4.20 Brownie engine control
+
+Use a clean Brownie checkout at b2e7fdd0c3393e1787552c59dcda6bde8f2bd185
+and its reviewed Linux 3.70 development bundle containing engine, native,
+reference and web. Use Node 26, a C11 compiler and a fresh work directory.
+Use the extracted Linux kit from the same Fairy candidate as the support review.
+
+```sh
+mkdir "$work/brownie"
+node tools/brownie-baseline/run.mjs "$brownie" "$bundle" "$work/brownie/control.json"
+node tools/brownie-baseline/review.mjs "$work/pkg/kit" "$work/brownie" > "$work/brownie-review.json"
+node --test tools/release-brownie.test.mjs tools/release-support.test.mjs
+```
+
+The recorder checks pinned receipts, staged sources, lock, host inputs,
+toolchain and binaries before running the public tick API and scalar Wasm
+on the same 33 cases. The reference profile has no stream requirement.
+Review the control digest independently before changing the pinned corpus.
+Use a new directory for retries. The producer never writes to the SDK.
+
+Optional native, reference and scalar observations each use a profile-named
+.json and .bin pair. See compare in tools/brownie-baseline/review.mjs for
+the receipt fields. Only observed equivalence is compared. The supplied
+engine, host, lock and option hashes are declarations pending an independent
+build verifier. Neither matching rows nor game consumption qualify a rebuild.
+The Brownie adoption decision stays on hold independently of Fairy distribution.
+A Linux revision marker indicates an unfinished run. A failed marker records
+a nonzero exit. Discard interrupted work directories before a fresh attempt.

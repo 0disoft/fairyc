@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {kitIdentity,releaseIdentity,review} from './consumer-v4/decision.mjs';
 import {validate} from './web-release/evidence.mjs';
+import {brownieReview} from './brownie-baseline/review.mjs';
 import {report} from '../examples/scene/report.mjs';
 
 const json=file=>JSON.parse(readFileSync(file));
@@ -14,7 +15,7 @@ export function windows(run,revision) {
   assert.equal(run.headSha,revision);
   assert.equal(run.workflowName,'Frontend');
   assert.match(run.url,/^https:\/\/github\.com\/0disoft\/fairyc\/actions\/runs\/\d+$/);
-  if(run.status!=='completed') return 'not-run';
+  if(run.status!=='completed') return 'in-progress';
   const required=['Go frontend (windows-latest)','Windows native target smoke','Windows portable consumer',
     ...Array.from({length:12},(_,i)=>'Windows Go CLI (shard '+i+')'),
     ...['lexer','parser-a-h','parser-i-r','parser-s-z'].map(g=>'Windows candidate proof ('+g+')')];
@@ -38,6 +39,19 @@ export function rollback(before,after,revision) {
   return ok(JSON.stringify(tuple(before))===JSON.stringify(tuple(after)));
 }
 
+export function linuxState(path,revision) {
+  const markers=['revision','failed','passed'].filter(name=>existsSync(path('linux/'+name)));
+  if(!markers.length) return 'not-run';
+  assert.equal(markers.length,1,'conflicting Linux results');
+  const [marker]=markers;
+  assert.equal(readFileSync(path('linux/'+marker),'utf8'),revision+'\n');
+  if(marker==='revision') return 'in-progress';
+  if(marker==='failed') return 'failed';
+  const r=JSON.parse(readFileSync(path('linux/linux.log'),'utf8').trimEnd().split('\n').at(-1));
+  assert.equal(r.schema,'fairyc.phase2-linux-evidence/v5');
+  return ok(r.complete===true && r.passedCases.length>0 && !r.errors.length && !r.missing.length && !r.skipped.length);
+}
+
 export async function qualify(kit,dir) {
   const candidate=kitIdentity(kit);
   const {revision,product}=candidate;
@@ -48,15 +62,13 @@ export async function qualify(kit,dir) {
   function add(os,backend,device,feature,status,required=false) {
     rows.push({os,backend,device,feature,status,required});
   }
-  let linux='not-run';
-  if(existsSync(path('linux/passed'))) {
-    assert.equal(readFileSync(path('linux/passed'),'utf8'),revision+'\n');
-    const r=JSON.parse(readFileSync(path('linux/linux.log'),'utf8').trimEnd().split('\n').at(-1));
-    assert.equal(r.schema,'fairyc.phase2-linux-evidence/v5');
-    linux=ok(r.complete===true && r.passedCases.length>0 && !r.errors.length && !r.missing.length && !r.skipped.length);
-  } else if(existsSync(path('linux/revision'))) {
-    assert.equal(readFileSync(path('linux/revision'),'utf8'),revision+'\n');
-    linux='failed';
+  const linux=linuxState(path,revision);
+  const brownie=existsSync(path('brownie'))?brownieReview(candidate,path('brownie')):null;
+  add('Ubuntu','Brownie 3.70','amd64','control parity',brownie?'passed':'not-run');
+  for(const profile of ['native','reference','scalar']) {
+    const device=profile==='scalar'?'wasm32':'amd64';
+    add('Ubuntu',profile,device,'candidate observations',brownie?.observations[profile].status??'not-run');
+    add('Ubuntu',profile,device,'engine rebuild','not-run');
   }
   add('Ubuntu','Go','amd64','full',linux,true);
   add('Windows','Actions','amd64','full',existsSync(path('windows.json'))?windows(data('windows.json'),revision):'not-run',true);
@@ -91,7 +103,7 @@ export async function qualify(kit,dir) {
     for(const key of ['identity','version','language_revision','runtime_abi']) assert.equal(release.sdk[key],candidate.sdk[key]);
   }
   add('Ubuntu+Windows','installed','amd64','release archives and upgrade',release?'passed':'not-run',true);
-  return {schema:'fairyc.support/v1',revision,product,evidence,release,scene,rows,
+  return {schema:'fairyc.support/v1',revision,product,evidence,release,scene,brownie,rows,
     decision:rows.some(r=>r.required && r.status!=='passed')?'hold':'manual-review',optional:'experimental'};
 }
 
