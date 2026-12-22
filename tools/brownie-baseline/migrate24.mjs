@@ -8,12 +8,8 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkControl} from './review.mjs';
 
-export const migrated={
-  language:24,
-  engine:'d2716d8f26ebd278334a49438bf823cbbc807e39d91515960857b3ed6872a5e3',
-  lock:'d69d7762693c3e9a08b506b5cd0bbc7793148df93e63389f65525079e49fb602',
-  sdk:'fypi1-sha256-a334814e990087dd4c338793377d032edaef06ec9b8a53a11487c2a34271f306'
-};
+import {migrated} from "./pair.mjs";
+export {migrated};
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const read=(root,file)=>readFileSync(join(root,file));
 const names=root=>['fairy.toml',...readdirSync(join(root,'src')).sort().map(n=>'src/'+n)];

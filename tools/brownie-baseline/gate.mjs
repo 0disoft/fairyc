@@ -8,17 +8,19 @@ import {kitIdentity} from '../consumer-v4/decision.mjs';
 import {brownieReview,controlDigest} from './review.mjs';
 import {verifyTree,checkTrace,migrated} from './migrate24.mjs';
 import {scalar} from './run.mjs';
+import {verifyPair} from "./candidate.mjs";
+import {pair} from "./pair.mjs";
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const read=(dir,file)=>readFileSync(join(dir,file));
 const json=(dir,file)=>JSON.parse(read(dir,file));
 const replay=['hidden','short','wide','linked','linkedShort','linkedSuccess','sprite','overflow','bytes'];
-export function coverage(bundle,ids) {
+export function coverage(bundle,ids,paired=false) {
   assert.equal(bundle.version,'3.70.0');
   assert.equal(ids.length,33);
   assert.equal(new Set(ids).size,33);
   const {checks,target_verification:targets}=bundle;
-  for(const key of ['build_contract','sdk','chrome','parity']) assert.equal(checks[key].passed,true,key);
+  for(const key of [paired?'pair_contract':'build_contract','sdk','chrome','parity']) assert.equal(checks[key].passed,true,key);
   assert.equal(checks.sdk.passed_checks,58);
   const chrome=checks.chrome;
   assert.equal(chrome.snapshot_preflight.cases,24);
@@ -80,7 +82,7 @@ export function reviewedEffects(migration) {
   assert.equal(expected.size,0);
 }
 
-async function gate(root) {
+async function gate(root,paired) {
   const kitDir=join(root,'pkg/kit'),kit=kitIdentity(kitDir);
   const adapter=hash(read(kitDir,'bin/fairyc-brownie'));
   assert.ok(read(kitDir,'SHA256SUMS').toString().split('\n').includes(adapter+'  ./bin/fairyc-brownie'));
@@ -113,16 +115,25 @@ async function gate(root) {
       assert.equal(receipt.lanes,hash(read(root,'linked/src/tools/abi5/lanes.h')));
     }
   }
-  const bundle=json(root,'candidate/bundle.json'), web=json(root,'web/web-build.json');
+  const bundle=json(root,paired?'pair.json':'candidate/bundle.json'), web=json(root,'web/web-build.json');
   assert.equal(web.adapter,adapter);
-  assert.equal(web.review,hash(read(kitDir,'share/brownie/web370.json')));
-  assert.equal(web.engine,identity.engine);
-  assert.equal(web.lock,identity.files['engine/fairy.lock']);
+  if(paired) {
+    assert.ok(engine24);
+    assert.equal(bundle.schema,"fairyc.brownie-pair-run/v1");
+    assert.equal(web.review,pair.web24);
+    const actual=verifyPair(root);
+    for(const key of Object.keys(actual)) assert.deepEqual(bundle[key],actual[key]);
+    for(const name of ["chrome","parity","sdk","consumers"]) assert.equal(hash(read(root,name+".log")),bundle.checks[name].log_sha256);
+  } else {
+    assert.equal(web.review,hash(read(kitDir,"share/brownie/web370.json")));
+    assert.equal(web.engine,identity.engine);
+    assert.equal(web.lock,identity.files["engine/fairy.lock"]);
+  }
   assert.equal(bundle.web_build,hash(read(root,'candidate/web/build.json')));
   assert.equal(bundle.files['web/web-build.json'].sha256,hash(read(root,'web/web-build.json')));
   for(const name of ['native','reference']) {
     const lib=name+'/lib/libbrownie.so.5';
-    assert.equal(bundle.files[lib].sha256,identity.files[lib]);
+    assert.equal(bundle.files[lib].sha256,paired?native.observations[name].artifact:identity.files[lib]);
   }
   for(const name of ['scalar.wasm','scalar.mjs','fairyc.wasm','fairyc.mjs']) assert.ok(web.sha256[name]);
   for(const [name,sum] of Object.entries(web.sha256)) {
@@ -130,28 +141,34 @@ async function gate(root) {
     assert.equal(hash(read(root,'web/'+name)),sum,name);
     assert.equal(bundle.files['web/'+name].sha256,sum,name);
   }
-  // These bytes match the control. Replay them without claiming an
-  // independent scalar rebuild in the release review.
   const pinned=name=>{
     const data=read(root,'candidate/web/'+name);
-    assert.equal(hash(data),identity.files['web/'+name]);
+    assert.equal(hash(data),paired && name!=="parity.json"?web.sha256[name]:identity.files['web/'+name]);
     return data;
   };
   assert.deepEqual(await scalar(pinned('scalar.mjs'),pinned('scalar.wasm'),JSON.parse(pinned('parity.json'))),rows);
-  const controlSuite=coverage(bundle,rows.map(x=>x.id));
+  const suite=coverage(bundle,rows.map(x=>x.id),paired);
   assert.equal(read(root,'stream.log').toString().trim(),'native=available reference=unsupported');
   const frame=read(root,'frames.log').toString().trim();
   assert.equal(frame,'PASS sprite_batch_v2: deltas, Chrome cells and overflow rollback '+bundle.checks.chrome.sprite_batch_v2.typed.frameHexLE);
   const obs=read(root,'interrupt.log').toString().split('\n');
   for(const name of ['abi5_deadline','abi5_tick_interrupt','abi5_tick','priority']) assert.ok(obs.includes('PASS '+name));
+  if(paired) {
+    assert.deepEqual(bundle.target_verification.native.verified.toSorted(),rows.map(x=>x.id).sort());
+    return {schema:"fairyc.brownie-paired-gate/v1",revision:kit.revision,adapter,controlDigest,decision:"hold",
+      blockers:["independent review","release qualification"],migration,engine:migrated,
+      suite,events:6150,frames:"matched including overflow rollback",interruptPriority:"matched",
+      receipts:bundle.receipts,wasm:web.sha256["fairyc.wasm"],scalar:web.sha256["scalar.wasm"],report:hash(read(root,"pair.json"))};
+  }
   return {schema:'fairyc.brownie-p0/v1',revision:kit.revision,adapter,controlDigest,
     decision:'hold',blockers:[...(engine24?['web engine still language 21']:migration.ready?[]:['language migration']), 'independent review','native control used by Brownie suite'],
     migration,reviewedNative:engine24?migrated:null,candidate:{native:native.observations.native,reference:native.observations.reference,
       vectorsPerNativeProfile:rows.length,scalarControlReplay:rows.length,referenceStream:'unsupported',interruptPriority:'matched'},
-    controlSuite,frames:{cells:'matched',overflowRollback:'matched',wasm:hash(read(root,'sprite/build/checked/fairyc.wasm'))}};
+    controlSuite:suite,frames:{cells:'matched',overflowRollback:'matched',wasm:hash(read(root,'sprite/build/checked/fairyc.wasm'))}};
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  assert.equal(process.argv.length,3);
-  try {console.log(JSON.stringify(await gate(resolve(process.argv[2])),null,2));}
+  const paired=process.argv[3]==="--paired24";
+  assert.equal(process.argv.length,paired?4:3);
+  try {console.log(JSON.stringify(await gate(resolve(process.argv[2]),paired),null,2));}
   catch(error) {console.error(JSON.stringify({decision:'stop',reason:error.message}));process.exitCode=1;}
 }

@@ -24,11 +24,6 @@ import (
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
-const nativeDigest = "243f06f6ec73eaf37e4e0e75db93352635183252b0d60e8fcf219ec502485d37"
-
-// Language 24 admission is separate from legacy and signed web inputs.
-const migratedDigest = "d2716d8f26ebd278334a49438bf823cbbc807e39d91515960857b3ed6872a5e3"
-
 func native(root, out, profile string) error {
 	tmp, err := os.MkdirTemp("", "fairyc-linux-")
 	if err != nil {
@@ -107,6 +102,18 @@ var nativeBridge string
 func hashNative(input []byte) string { return fmt.Sprintf("%x", sha256.Sum256(input)) }
 
 func publishNative(out string, engine cbackend.BrownieEngine, digest, lock, sdk, profile string, audit []mir.ExecutionAudit) error {
+	review, err := reviewedEngine(digest)
+	if err != nil {
+		return err
+	}
+	if lock != review.Engine["fairy.lock"] || sdk != pair.NativeSDK[review.Language] || len(engine.Imports) != len(review.Symbols) {
+		return fmt.Errorf("native engine review mismatch")
+	}
+	for i, imp := range engine.Imports {
+		if imp.Symbol != review.Symbols[i] {
+			return fmt.Errorf("unexpected native import %s", imp.Symbol)
+		}
+	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return fmt.Errorf("native engine requires Linux AMD64")
 	}
@@ -128,14 +135,7 @@ func publishNative(out string, engine cbackend.BrownieEngine, digest, lock, sdk,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	opt := "-O2"
-	if profile == "native-o0" {
-		opt = "-O0"
-	}
-	flags := []string{"-std=gnu11", opt, "-fstack-usage", "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"}
-	if profile == "reference" {
-		flags = append(flags, "-fno-tree-vectorize")
-	}
+	flags := nativeFlags(profile)
 	cmd := exec.CommandContext(ctx, "gcc", flags...)
 	cmd.Dir = dir
 	if log, e := cmd.CombinedOutput(); e != nil {
@@ -180,10 +180,7 @@ func publishNative(out string, engine cbackend.BrownieEngine, digest, lock, sdk,
 	if err != nil {
 		return err
 	}
-	language := 21
-	if digest == migratedDigest {
-		language = 24
-	}
+	language := review.Language
 	record := map[string]any{"schema": "fairyc.fc5-native/v1", "adapter": hashNative(binary), "profile": profile, "target": target.X8664LinuxGNU, "revision": revision, "modified": modified,
 		"language": language, "sdk": sdk, "runtime": sdkstdlib.RuntimeABI, "engine": digest, "lock": lock,
 		"header": hashNative(nativeHeader), "object": hashNative(object), "translationUnit": hashNative(unit),

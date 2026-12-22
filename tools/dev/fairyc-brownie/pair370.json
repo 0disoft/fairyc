@@ -1,0 +1,13 @@
+{
+  "schema": "fairyc.brownie-pair/v1",
+  "controlManifest": "18fb8d9d05ae6b35952a56c02c40e9ac2152bfa031a0aa034e7eb15b1c250979",
+  "web21": "59b70400195013fdd1ec736b2998bac1d892a91cf749431536317c399d0d4bbe",
+  "web24": "29976e9819408c065cd4ec78de2d52117564211c515a0c87122823a20e5c8f87",
+  "nativeSDK": {
+    "21": "fypi1-sha256-85db9aa66bc144098de6b6f8385133fab47b03f686e27093156141bd74ab90af",
+    "24": "fypi1-sha256-a334814e990087dd4c338793377d032edaef06ec9b8a53a11487c2a34271f306"
+  },
+  "target": "x86_64-linux-gnu",
+  "flags": ["-std=gnu11", "-O2", "-fstack-usage", "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"],
+  "referenceFlags": ["-fno-tree-vectorize"]
+}

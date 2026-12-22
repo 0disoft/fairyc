@@ -1450,3 +1450,33 @@ bash "$t/test-web.sh" "$KIT" "$ENGINE" "$BROWNIE/tools/web" 59b70400195013fdd1ec
 Run only freshly built local modules. Keep both web build reports.
 The scalar rows must match the reviewed control. Malformed text must
 preserve the active plan. This rehearsal does not promote a candidate.
+
+## Paired Brownie language 24 rehearsal
+
+At a clean checkout use the Linux AMD64 consumer kit built from the same
+revision, the frozen Brownie 3.70 control manifest documented in
+`docs/engineering/abi5-370-handoff.md` in Brownie, and its control JSON.
+BUNDLE contains engine, native, reference and web. Use new WORK and COST
+paths. Brownie's external verifiers need its normal Rust, Python, Node,
+Playwright and Chrome environment. Keep Python assertions enabled.
+
+```sh
+set -e
+t=tools/brownie-baseline
+node --test "$t"/*.test.mjs
+bash "$t/p0.sh" "$KIT" "$BROWNIE" "$BUNDLE" "$CONTROL" "$WORK" 29976e9819408c065cd4ec78de2d52117564211c515a0c87122823a20e5c8f87 --paired24
+bash "$t/cost.sh" "$WORK" "$COST"
+node "$t/gate.mjs" "$WORK" --paired24
+```
+
+The [pair review](tools/dev/fairyc-brownie/pair370.json) references both
+independently pinned web inputs and supplies the native SDK and flags.
+The candidate uses fresh native and reference libraries and both Wasm
+outputs. Only the reviewed support files are reused. Equal Wasm bytes
+are permitted. Check the adapter, target receipts and file hashes before
+and after the external SDK, Chrome, reference and unpacked consumer runs.
+The local pair report stays outside the SDK. Brownie's release verifier
+still requires its original compiler and target. Keep the mixed control
+rehearsal available by omitting the flag and using the original web digest.
+Neither run authorizes promotion. Cost samples separate preparation, cell
+copy, batch and individual calls and exclude Worker messaging.

@@ -6,6 +6,7 @@ import {join,resolve} from 'node:path';
 import {kitIdentity} from '../consumer-v4/decision.mjs';
 import {checkControl,compare,controlDigest} from './review.mjs';
 import {migrated} from './migrate24.mjs';
+import {checkNative} from './pair.mjs';
 import {request,native} from './run.mjs';
 
 const use24=process.argv[8]==='--language24';
@@ -41,7 +42,7 @@ try {
     assert.equal(build.adapter,adapter);
     assert.equal(build.profile,profile);
     assert.equal(build.language,use24?migrated.language:identity.language);
-    if(use24) assert.equal(build.sdk,migrated.sdk);
+    if(use24) checkNative(build,profile,candidate.revision,adapter);
     assert.equal(build.engine,use24?migrated.engine:identity.engine);
     assert.equal(build.lock,use24?migrated.lock:identity.files['engine/fairy.lock']);
     assert.equal(build.header,hash(file('fc5.h')));

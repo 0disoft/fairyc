@@ -32,12 +32,17 @@ func writeProfile(out, digest, instance string, engine cbackend.BrownieEngine) e
 func writeEngineProfile(out, digest, instance string, engine cbackend.BrownieEngine, approvedWeb bool) error {
 	version := reviewedVersion(digest)
 	language, sdk := 21, sdkstdlib.Version
-	if approvedWeb && digest == migratedDigest {
-		language, sdk = 24, sdkstdlib.NameFirstVersion
-		version = "3.70.0"
-	}
-	if approvedWeb && digest == nativeDigest {
-		version = "3.70.0"
+	review := base
+	if approvedWeb {
+		var err error
+		review, err = reviewedEngine(digest)
+		if err != nil {
+			return err
+		}
+		if review.CompiledSDK != instance {
+			return fmt.Errorf("web SDK mismatch")
+		}
+		version, language, sdk = review.Version, review.Language, review.SDK
 	}
 	if version == "" {
 		return fmt.Errorf("unreviewed Brownie engine snapshot %s", digest)
@@ -55,9 +60,9 @@ func writeEngineProfile(out, digest, instance string, engine cbackend.BrownieEng
 			"stage0_text_view.c": "ad4190d9367b69ebcbc37533429478bb1f80987dda18bebe437b8158386d8151",
 		},
 		"privateDefinitions": []string{"fy_runtime_trap", "fy_runtime_trap_at_v0", "fy_std_text_slice_v0", "fy_std_text_validate_utf8_v0"},
-		"compileFlags":       []string{"-O1", "-fno-inline", "-std=gnu11"},
-		"linkFlags":          []string{"--no-entry", "-sSTANDALONE_WASM=1", "-sWASM_BIGINT=1", "-sALLOW_MEMORY_GROWTH=0", "-Wl,--stack-first", "-sSTACK_OVERFLOW_CHECK=2"},
-		"exports":            []string{"fairy_begin", "fairy_push", "fairy_prepare", "fairy_generation", "fairy_bound", "fairy_event", "fairy_tick", "fairy_roundtrip", "fairy_inputs", "fairy_outputs", "fairy_capacity", "fairy_batch"},
+		"compileFlags":       review.CompileFlags,
+		"linkFlags":          review.LinkFlags,
+		"exports":            review.Exports,
 	}
 	data, err := json.MarshalIndent(profile, "", "  ")
 	if err != nil {

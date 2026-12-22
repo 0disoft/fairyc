@@ -903,3 +903,8 @@ lock and projected SDK after excluding the unused vector dependency.
 The original lock still identifies the complete SDK. This does not admit
 arbitrary vector imports or qualify a paired native and browser release.
 See [validation](../../VALIDATION.md#language-24-browser-rehearsal).
+
+The [paired rehearsal](../../VALIDATION.md#paired-brownie-language-24-rehearsal)
+links the migrated engine for native, scalar reference and browser execution.
+It uses a verification-only SDK in a new directory. The original language 21
+SDK and its deployment pointer are unchanged.
