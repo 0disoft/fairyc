@@ -27,16 +27,16 @@ import (
 
 // Rebuild local source packages in isolation. No build scripts or user
 // programs run during conversion. Preserve the original files before writing.
-func migrateLanguage(ctx context.Context, path string, write bool, generation int, out, stderr io.Writer, report *migrationPlan) int {
+func migrateLanguage(ctx context.Context, path string, write bool, generation int, out, stderr io.Writer, report *migrationPlan, effects *effectMigration) int {
 	temp, err := os.MkdirTemp("", "fairyc-migrate-")
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
 	defer os.RemoveAll(temp)
-	return migrateIn(ctx, path, temp, write, generation, out, stderr, report, nil)
+	return migrateIn(ctx, path, temp, write, generation, out, stderr, report, nil, effects)
 }
 
-func migrateIn(ctx context.Context, path, temp string, write bool, generation int, out, stderr io.Writer, report *migrationPlan, chain *migrationStage) int {
+func migrateIn(ctx context.Context, path, temp string, write bool, generation int, out, stderr io.Writer, report *migrationPlan, chain *migrationStage, effects *effectMigration) int {
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -64,6 +64,15 @@ func migrateIn(ctx context.Context, path, temp string, write bool, generation in
 	staged, err := workspaceloader.Load(temp)
 	if err != nil {
 		return packageFailure(stderr, err)
+	}
+	if effects != nil {
+		if err = effects.stage(staged, edits, &before); err != nil {
+			return packageFailure(stderr, err)
+		}
+		staged, err = workspaceloader.LoadContext(ctx, temp)
+		if err != nil {
+			return packageFailure(stderr, err)
+		}
 	}
 	var previewErr error
 	var lock migrationEdit
@@ -133,6 +142,11 @@ func migrateIn(ctx context.Context, path, temp string, write bool, generation in
 		return packageFailure(stderr, err)
 	}
 	edits = append(edits, lock)
+	if effects != nil {
+		if code := effects.confirm(edits, write, out, stderr); !write || code != ExitSuccess {
+			return code
+		}
+	}
 	for _, edit := range edits {
 		if generation >= 2 && bytes.Equal(edit.Before, edit.After) {
 			continue

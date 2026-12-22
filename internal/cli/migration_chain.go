@@ -64,7 +64,7 @@ func migrationChainJSON(ctx context.Context, path string, out, stderr io.Writer,
 			}
 		}
 		var diag bytes.Buffer
-		code = migrateIn(ctx, path, next, false, from, io.Discard, &diag, &stage.Plan, &stage)
+		code = migrateIn(ctx, path, next, false, from, io.Discard, &diag, &stage.Plan, &stage, nil)
 		if trace && stage.Plan.Ready {
 			stage.Review.Status = "automatic"
 		}

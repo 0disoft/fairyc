@@ -40,11 +40,11 @@ test('recovery requires the original SDK, bindings, binaries and firmware',()=>{
 
 test('development kit matches only its corresponding release, revision and SDK',()=>{
   const sdk={identity:'fairyc-sdk-stdlib/0',version:'2.0.0',language_revision:'fairyc-language/21',runtime_abi:'fairyc-runtime/0'};
-  const kit={revision,product:'4.32.0-dev',sdk:{...sdk,consoleSDK:'2.2.0'}};
-  const release={revision,product:'v4.32.0',sdk};
+  const kit={revision,product:'4.33.0-dev',sdk:{...sdk,consoleSDK:'2.2.0'}};
+  const release={revision,product:'v4.33.0',sdk};
   checkReleaseIdentity(kit,release);
   checkReleaseIdentity({...kit,product:release.product},release);
-  for(const product of ['v4.31.0','v4.32.1','v4.32.0-rc.1'])
+  for(const product of ['v4.32.0','v4.33.1','v4.33.0-rc.1'])
     assert.throws(()=>checkReleaseIdentity(kit,{...release,product}));
   assert.throws(()=>checkReleaseIdentity(kit,{...release,revision:'b'.repeat(40)}));
   for(const key of Object.keys(sdk))

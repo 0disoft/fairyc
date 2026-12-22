@@ -1290,8 +1290,8 @@ the original chain. The reference stream extension is unavailable.
 The generic 21 to 22 converter renames colliding outer locals with
 a fresh local_ prefix only for unambiguous bare references. Review
 shadowed uses manually. Keep migration.json as the unmodified generic
-preview. For the pinned 3.70 engine, migrate24.mjs separately applies
-the first two verified conversions and explicitly declares allocation
+preview. For the pinned 3.70 engine, migrate24.mjs applies
+the first two verified conversions and checks the CLI effect plan before accepting allocation
 for source_snapshot.duplicate and source_snapshot.freeze_wide when
 moving to language 24. Both declarations cover Buffer ownership.
 The runner checks the exact new source and lock hashes, locked build

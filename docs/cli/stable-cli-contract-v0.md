@@ -237,6 +237,19 @@ The Go CLI adds [execution contracts](../language/0031-execution-contracts.md),
 The [migration plan](../../spec/cli/migration-plan-v1.schema.json) accepts
 the additional adjacent version pair.
 
+For E7103 in an unannotated local export, run
+`fairyc migrate --from 3 --to 4 --plan-effects --json` on the language 23 workspace.
+On success it returns zero and prints a [review plan](../../spec/cli/migration-effects-v1.schema.json)
+with original zero-based byte offsets, exact insertions and required execution effects.
+No workspace files change. Review **every** addition to the public contract.
+To accept exactly that plan, run
+`fairyc migrate --from 3 --to 4 --write --accept-effects <planSha256>`.
+The CLI regenerates the plan, checks the staged program and compares the digest
+of the plan and all staged input/output pairs including the lock before publishing.
+A stale digest, an existing effect declaration on an affected function or a
+restricted entry profile violation requires fresh review. When there are no
+additions, use the ordinary migration commands. Plain `--write` never grants effects.
+
 `fairyc effects --json` checks a language 24 workspace without building
 an executable. For an accepted program or execution-bound violation it
 writes one [execution report](../../spec/cli/execution-v1.schema.json)

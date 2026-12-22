@@ -74,6 +74,7 @@ var commands = [...]usageLine{
 	goOnly(`effects --json [--trace]`),
 	goOnly(`migrate --from 1 --to 4 --check --json [--trace]`),
 	goOnly(`migrate --from 3 --to 4 --check [--json] | --write`),
+	goOnly(`migrate --from 3 --to 4 --plan-effects --json | --write --accept-effects <sha256>`),
 	goOnly(`migrate --from 2 --to 3 --check [--json] | --write`),
 	goOnly(`migrate --from 1 --to 2 --check [--json] | --write`),
 	goOnly(`migrate --check | --plan | --apply | --rollback`),

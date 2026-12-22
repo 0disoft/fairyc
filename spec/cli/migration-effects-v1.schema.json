@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:migration-effects:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "changes", "planSha256"],
+  "properties": {
+    "schema": {"const": "fairyc.migration-effects/v1"},
+    "planSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "function", "startByte", "effects", "insert"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "function": {"type": "string", "minLength": 1},
+          "startByte": {"type": "integer", "minimum": 0},
+          "effects": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["alloc", "device", "submit", "wait"]}
+          },
+          "insert": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

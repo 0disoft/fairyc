@@ -39,15 +39,13 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   verifyTree(out,control.identity.engine,control.identity.files['engine/fairy.lock']);
   const run=(...args)=>execFileSync(cli,args,{cwd:out,encoding:'utf8',timeout:120000});
   for(const from of [1,2]) run('migrate','--from',String(from),'--to',String(from+1),'--write');
-  // Language 23 cannot express alloc. Review both declarations together
-  // with the edition switch, then check the exact resulting lock and tree.
-  const file='src/source_snapshot.fy';
-  let source=read(out,file).toString();
-  for(const name of ['duplicate','freeze_wide'])
-    source=source.replace('\nexport '+name+'(', '\n@effects(alloc)\nexport '+name+'(');
-  writeFileSync(join(out,file),source);
-  writeFileSync(join(out,'fairy.toml'),read(out,'fairy.toml').toString().replace('language/23','language/24'));
-  run('lock');
+  const migrate=['migrate','--from','3','--to','4'];
+  const plan=JSON.parse(run(...migrate,'--plan-effects','--json'));
+  assert.equal(plan.schema,'fairyc.migration-effects/v1');
+  assert.match(plan.planSha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(plan.changes.map(({file,function:fn,effects,insert})=>[file,fn,effects,insert]),
+    ['freeze_wide','duplicate'].map(name=>['src/source_snapshot.fy','$p1::source_snapshot::'+name,['alloc'],'@effects(alloc)\n']));
+  run(...migrate,'--write','--accept-effects',plan.planSha256);
   verifyTree(out,migrated.engine,migrated.lock);
   run('check','--locked');
   const trace=JSON.parse(run('effects','--json','--trace'));

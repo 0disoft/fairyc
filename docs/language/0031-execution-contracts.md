@@ -97,5 +97,7 @@ The write command `fairyc migrate --from 3 --to 4 --write` verifies staged
 sources, compares signatures and cleanup, updates manifests and lock, and
 keeps originals in .fairyc-v3-backup. It does not add effects or profiles.
 Run `fairyc prepare --all` and repeat checks. To revert, restore the
-original manifests and lock together from the backup, removing a newly
+original sources, manifests and lock together from the backup, removing a newly
 created lock if none existed. Use the original language 23 toolchain.
+
+For a separately approved public effect change, follow the [effect plan workflow](../cli/stable-cli-contract-v0.md#language-24-execution-preview).
