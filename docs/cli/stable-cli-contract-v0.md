@@ -220,3 +220,10 @@ publishes `build/batch/<triple>-<layout>.zip` with C11 source, header,
 [batch plan](../../spec/cli/batch-v3.schema.json) and a Wasm-only JS
 binding. This [experimental contract](../../examples/batch/README.md)
 is independent of build-lib frame v1/v2 profiles and caches.
+
+### Experimental WebGPU scene
+
+`fairyc experimental emit-webgpu [--locked]` produces
+`build/webgpu/scene.bin` from language 24 main::encode. It checks the
+[FGP1 command contract](../adr/0611-webgpu-sprite-submission.md) without
+opening a GPU device. No stable browser build or cache profile changes.

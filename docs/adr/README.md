@@ -468,3 +468,4 @@ Product scope remains owned by `docs/product/02-spec.md`. Validation names are o
 - [0608: Freestanding x86-64 objects and board-owned startup](0608-x86-64-freestanding.md)
 - [0609: RV64 virt supervisor boot](0609-rv64-virt-boot.md)
 - [0610: RV64 virt UART and supervisor timer](0610-rv64-timer-and-uart.md)
+- [0611: Shared WebGPU sprite submission](0611-webgpu-sprite-submission.md)

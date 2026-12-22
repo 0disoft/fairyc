@@ -948,3 +948,12 @@ Check the [UART and interrupt counters](examples/rv64_irq/README.md),
 S-mode, 10 MHz clock, successful register checks and clean shutdown.
 Reject unexpected instructions and locking helpers. Repeat the original
 boot command without the flag for 100 polling boots per mode.
+
+### Shared WebGPU sprite submission
+
+Run `go test -count=1 ./internal/layout ./internal/interpreter` and
+`go test -count=1 ./internal/cli -run '^Test(V45WebGPU|V310MoveXFrame|V4Execution)'`.
+Follow [the GPU host procedure](examples/webgpu_submit/README.md) for
+native and Chrome readback. Require all 4096 pixels and the two RGBA
+hashes to agree. Report the adapter and backend. Track D3D12 and Firefox
+GPU results separately. Worker checks cannot establish a GPU pass.
