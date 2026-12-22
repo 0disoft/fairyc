@@ -24,6 +24,9 @@ var supervisor = regexp.MustCompile("(?m)^Domain0 Next Mode +: S-mode$")
 var timer = regexp.MustCompile("(?m)^Platform Timer Device +: .* @ 10000000Hz$")
 
 type measurement struct {
+	Drained   int      `json:"drained,omitempty"`
+	Faults    int      `json:"faults,omitempty"`
+	Reclaimed int      `json:"reclaimed,omitempty"`
 	Delivered int      `json:"delivered,omitempty"`
 	Dropped   int      `json:"dropped,omitempty"`
 	Firmware  []uint64 `json:"preEntryTicks"`
@@ -75,12 +78,23 @@ func summary(ticks []uint64) string {
 
 func verify() error {
 	irq := slices.Equal(os.Args[1:], []string{"--timer-irq"})
-	if !irq && len(os.Args) > 1 {
-		return fmt.Errorf("usage: fairyc-rv64-boot [--timer-irq]")
+	mixed := len(os.Args) == 3 && os.Args[1] == "--mixed" && filepath.IsAbs(os.Args[2])
+	var evidence string
+	if mixed {
+		evidence = os.Args[2]
+		if err := os.Mkdir(evidence, 0700); err != nil {
+			return err
+		}
+	}
+	if !irq && !mixed && len(os.Args) > 1 {
+		return fmt.Errorf("usage: fairyc-rv64-boot [--timer-irq | --mixed /new/evidence]")
 	}
 	example, boots, limit, schema := "rv64_kernel", repetitions, 10*time.Second, "fairyc.rv64-boot/v1"
 	if irq {
 		example, boots, limit, schema = "rv64_irq", 1, 60*time.Second, "fairyc.rv64-irq/v1"
+	}
+	if mixed {
+		example, schema = "rv64_mixed", "fairyc.rv64-mixed/v1"
 	}
 	fc := os.Getenv("FAIRYC")
 	if fc == "" {
@@ -138,7 +152,9 @@ func verify() error {
 	profiles := map[string]measurement{}
 	for _, mode := range []string{"development", "release"} {
 		args := []string{"experimental", "build-kernel", "--board", "rv64-virt", "--locked"}
-		if irq {
+		if mixed {
+			args = append(args, "--timer-irq", "--sv39")
+		} else if irq {
 			args = append(args, "--timer-irq")
 		}
 		if mode == "release" {
@@ -153,7 +169,18 @@ func verify() error {
 			return err
 		}
 		result := measurement{Image: hash}
-		if irq {
+		if mixed {
+			imageCopy := filepath.Join(evidence, mode+".elf")
+			data, readErr := os.ReadFile(image)
+			if readErr != nil {
+				return readErr
+			}
+			if err := os.WriteFile(imageCopy, data, 0600); err != nil {
+				return err
+			}
+			image = imageCopy
+		}
+		if irq || mixed {
 			dump, err := run(root, 10*time.Second, "llvm-objdump", "-d", "--no-show-raw-insn", image)
 			if err != nil {
 				return err
@@ -163,7 +190,18 @@ func verify() error {
 			}
 		}
 		for i := 0; i < boots; i++ {
-			log, err := run(root, limit, qemu, "-machine", "virt", "-accel", "tcg", "-m", "128M", "-smp", "1", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none", "-net", "none", "-bios", bios, "-kernel", image)
+			opts := []string{"-machine", "virt", "-accel", "tcg", "-m", "128M", "-smp", "1", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none", "-net", "none", "-bios", bios, "-kernel", image}
+			var base string
+			if mixed {
+				base = filepath.Join(evidence, fmt.Sprintf("%s-%03d", mode, i+1))
+				opts = append(opts, "-d", "int", "-D", base+".trace")
+			}
+			log, err := run(root, limit, qemu, opts...)
+			if mixed {
+				if writeErr := os.WriteFile(base+".log", []byte(log), 0600); writeErr != nil {
+					return writeErr
+				}
+			}
 			if err != nil {
 				return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
 			}
@@ -171,7 +209,17 @@ func verify() error {
 			if err != nil {
 				return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
 			}
-			if irq {
+			if mixed {
+				trace, err := os.ReadFile(base + ".trace")
+				if err != nil {
+					return err
+				}
+				if err = checkMixed(log, string(trace)); err != nil {
+					return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
+				}
+				result.Delivered, result.Drained, result.Dropped = 70, 64, 6
+				result.Faults, result.Reclaimed = 5, 2
+			} else if irq {
 				if err = checkIRQLog(log); err != nil {
 					return err
 				}

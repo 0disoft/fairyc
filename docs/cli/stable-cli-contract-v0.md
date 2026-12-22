@@ -214,9 +214,10 @@ source location is null. A trace never discloses an absolute SDK path.
 
 ### Experimental supervisor image
 
-`fairyc experimental build-kernel --board <rv64-virt|x86_64-limine> [--timer-irq|--sv39] [--locked] [--release]`
+`fairyc experimental build-kernel --board <rv64-virt|x86_64-limine> [--timer-irq] [--sv39] [--locked] [--release]`
 is outside the stable CLI. It publishes `build/<board>/<package>.elf`
 only after board-specific validation. Both optional flags are RV64-only.
+They can be combined for the [shared vector profile](../../examples/rv64_mixed/README.md).
 See [Sv39 and Limine](../adr/0612-page-ownership-and-long-mode.md).
 The optional [supervisor timer](../adr/0610-rv64-timer-and-uart.md) requires a language 24 kernel.irq handler.
 

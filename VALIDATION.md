@@ -1037,3 +1037,12 @@ Run the existing FGP1 and FGP2 checks separately. Retain the device,
 raw samples and per-process p99 values. Record GPU timestamps as
 unmeasured when unavailable. Browser callback intervals do not certify
 physical display timing.
+
+### RV64 timer with Sv39
+
+Use the [combined workload and negative controls](examples/rv64_mixed/README.md).
+Run `go test -count=1 ./internal/cdriver ./internal/cli ./tools/dev/fairyc-rv64-boot -run '^Test(RV64|PageBoardContracts|V4Execution|IRQ|Mixed|BootTranscript)'`.
+Require 100 successful boots per mode, exact interleaving of 70 timer
+events and five page faults, 64 ordered dequeues, six drops and both
+frames reclaimed. Keep the timer-only, Sv39-only and polling checks
+separate. No QEMU observation qualifies a physical board.

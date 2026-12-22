@@ -87,7 +87,7 @@ func TestRV64FrameLifetime(t *testing.T) {
 
 func TestPageBoardContracts(t *testing.T) {
 	for _, tc := range []struct{ opts, source, want string }{
-		{"rv64-virt --timer-irq --sv39", "", "exclusive"},
+		{"rv64-virt --timer-irq --sv39", "", "requires main::timer_event"},
 		{"x86_64-limine --sv39", "", "require rv64-virt"},
 		{"x86_64-limine --timer-irq", "", "require rv64-virt"},
 		{"x86_64-limine", "", "requires board_protect"},
@@ -100,5 +100,39 @@ func TestPageBoardContracts(t *testing.T) {
 		if c, out, msg := runForTest(strings.Fields("experimental build-kernel --board "+tc.opts), root); c == 0 || !strings.Contains(msg, tc.want) {
 			t.Fatalf("%s %s: %d %s %s", tc.opts, tc.source, c, out, msg)
 		}
+	}
+}
+
+func TestRV64MixedContracts(t *testing.T) {
+	src, err := os.ReadFile("../../examples/rv64_mixed/src/main.fy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile("../../examples/rv64_mixed/fairy.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, from, to, diag string }{
+		{"live mapping", "old_mapping := rw.handle", "release(move a)\n    old_mapping := rw.handle", "E1110"},
+		{"double detach", "unmap(move rw)", "unmap(move rw)\n    unmap(move rw)", "E1101"},
+		{"IRQ allocation", "export timer_event", "@effects(alloc)\nexport timer_event", "kernel.irq: alloc via"},
+		{"IRQ wait", "export timer_event", "@effects(wait)\nexport timer_event", "kernel.irq: wait via"},
+		{"IRQ board call", "count := q[0]", "assert(unsafe { board_timer_wait() } == 1)\n    count := q[0]", "kernel.irq: unknown via"},
+		{"IRQ workers", "count := q[0]", "parallel {\n        spawn read_tick(view tick)\n    }\n    count := q[0]", "kernel.irq: wait via"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := strings.Replace(string(src), tc.from, tc.to, 1)
+			if tc.name == "IRQ workers" {
+				body += "\nread_tick(value: view usize) {}\n"
+			}
+			root := executionProject(t, "", body)
+			if err := os.WriteFile(filepath.Join(root, "fairy.toml"), manifest, 0600); err != nil {
+				t.Fatal(err)
+			}
+			c, out, msg := runForTest(strings.Fields("experimental build-kernel --board rv64-virt --sv39 --timer-irq"), root)
+			if c == 0 || !strings.Contains(msg, tc.diag) {
+				t.Fatalf("%d %s %s", c, out, msg)
+			}
+		})
 	}
 }

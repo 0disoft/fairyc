@@ -7,7 +7,7 @@ test -z "$(git status --porcelain --untracked-files=all)"
 rev=$(git rev-parse HEAD)
 mkdir "$out" "$out/kit" "$out/kit/bin"
 git archive "$rev" LICENSE NOTICE LICENSING.md THIRD_PARTY_NOTICES.md GO-LICENSE.txt LICENSE-LLVM-EXCEPTION \
-    tools/consumer-v4 examples/rv64_kernel examples/rv64_irq examples/sv39 examples/x86_64_kernel \
+    tools/consumer-v4 examples/rv64_kernel examples/rv64_irq examples/rv64_mixed examples/sv39 examples/x86_64_kernel \
     examples/frame examples/scene examples/engine_math/src examples/engine_math/fairy.toml examples/batch examples/webgpu_submit examples/webgpu_move_x/sprite.wgsl >"$out/inputs.tar"
 tar xf "$out/inputs.tar" -C "$out/kit"
 for cmd in fairyc fairyc-lsp probe; do

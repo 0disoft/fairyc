@@ -40,7 +40,7 @@ func buildKernel(ctx context.Context, args []string, root string, out, stderr io
 	}
 	if flags["--sv39"] {
 		if flags["--timer-irq"] {
-			return invocationError(stderr, "--sv39 and --timer-irq are exclusive")
+			label += ", timer IRQ"
 		}
 		label += ", Sv39"
 	}

@@ -97,7 +97,7 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer s
 	args := append([]string{"--target=riscv64-none-elf"}, rv64KernelFlags...)
 	if pages {
 		if timer != "" {
-			return nil, fmt.Errorf("Sv39 and timer entry are exclusive")
+			args = append(args, "-DFAIRY_COMBINED")
 		}
 		board.pages = true
 		startupSource = slices.Concat(startupSource, virtPages)

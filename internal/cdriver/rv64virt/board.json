@@ -13,13 +13,13 @@
     ".bss",
     ".stack"
   ],
-  "startupSHA256": "feaddd46df0e8461efcf352dcf3b41edd450ea4522f89617bcc5fd0d692f2943",
+  "startupSHA256": "2bdb92e86eeeb0dc6a91d7ade9295fa6e10cce425860c85a2027b615da060026",
   "linkerSHA256": "389f2397372c75d5ad96c064b59a95b9958b931887a2fa7f7439cefa7d0b139e",
   "uartSHA256": "eb9adfe79e2454ab95d5b27eac5dea3fe8127cdd597360391836b6bf778c2fc7",
-  "timerSHA256": "ae64c7af8c27a3a6e54b61f7259c1797bd7dfa6c7bac7429ce0346b64038bb6b",
+  "timerSHA256": "9a082874684c2f3aec3e26c10f1fc8b322fa00197ad640eb9be0375479c11818",
   "uartTX": 268435456,
   "uartStatus": 268435461,
   "registerBytes": 1,
-  "pagesSHA256": "bd61f4800e214a49e031a647514b2ddd821ddfcf58b2744921bf1adaa3b90f22",
+  "pagesSHA256": "b3d0a8a3e8177d6d0cb709de7829acbbee88f5953bd58c8a4f44fd34fad71b66",
   "pageLinkerSHA256": "69ac5fa6bb53b1b2732d1b1fb6872d508222aebc993de82bbc7760e1514b09fc"
 }

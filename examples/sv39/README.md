@@ -3,8 +3,8 @@
 Use the [virt prerequisites](../rv64_kernel/README.md). From this folder
 run `fairyc lock` and
 `fairyc experimental build-kernel --board rv64-virt --sv39 --locked`.
-The image is build/rv64-virt/sv39.elf. The timer and paging profiles
-each own stvec and cannot be combined.
+The image is build/rv64-virt/sv39.elf. For simultaneous timer and paging
+use the [combined profile](../rv64_mixed/README.md).
 
 From the repository root, set FAIRYC and OPENSBI to absolute paths and
 run `sh examples/sv39/verify.sh /absolute/new/output`. The runner

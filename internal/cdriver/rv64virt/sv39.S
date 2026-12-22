@@ -213,8 +213,12 @@ board_probe:
     li t3, 12
     mv t5, t4
 .Lexpect:
+#ifdef FAIRY_COMBINED
+    trap_window 1
+#else
     la t0, .Lfault
     csrw stvec, t0
+#endif
     mv a2, ra
     la ra, .Lfail
     jr t5
@@ -224,19 +228,30 @@ board_probe:
 .Lstore:
     sd zero, 0(t4)
     j .Lfail
+#ifdef FAIRY_COMBINED
+.Lpage_trap:
+    # The common entry saved all registers and left t3..t5 intact.
+    beqz t2, .Lfail
+#else
 .balign 4
 .Lfault:
     la t0, .Lfail
     csrw stvec, t0
     csrr t0, scause
+#endif
     bne t0, t3, .Lfail
     csrr t0, stval
     bne t0, t4, .Lfail
     csrr t0, sepc
     bne t0, t5, .Lfail
     la t0, .Lresume_page
+#ifdef FAIRY_COMBINED
+    sd t0, 0(sp)
+    j .Ltrap_return
+#else
     csrw sepc, t0
     sret
+#endif
 .Lresume_page:
     mv ra, a2
     j .Lnone

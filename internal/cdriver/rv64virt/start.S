@@ -44,6 +44,19 @@ _start:
     call .Lpages
 #endif
     call main
+#ifdef FAIRY_COMBINED
+    # Before publishing success, both leases and all four alias PTEs must be clear.
+    la t0, .Lowners
+    .irp offset,0,8,32,40
+        ld t1, \offset(t0)
+        bnez t1, .Lfail
+    .endr
+    la t0, .Lalias0
+    .irp offset,0,8,16,24
+        ld t1, \offset(t0)
+        bnez t1, .Lfail
+    .endr
+#endif
     rdtime s3
     la t0, __stack_bottom
     ld t1, 0(t0)

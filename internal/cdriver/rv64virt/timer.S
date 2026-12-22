@@ -8,18 +8,28 @@
     .endr
 .endm
 
+# Both entry windows set a stack guard. The second word records which
+# cause may resume. Only the timer window can enable interrupts.
+.macro trap_window page
+    la t0, .Lirq_bottom
+    sd sp, 0(t0)
+#ifdef FAIRY_COMBINED
+    li t1, \page
+    sd t1, 8(t0)
+#endif
+    la t0, .Lirq_top
+    csrw sscratch, t0
+    la t0, .Lvector
+    csrw stvec, t0
+.endm
+
 .globl board_timer_wait
 board_timer_wait:
     addi sp, sp, -256
     regs sd
     la t0, .Lsaved
     sd sp, 0(t0)
-    la t0, .Lirq_bottom
-    sd sp, 0(t0)
-    la t0, .Lirq_top
-    csrw sscratch, t0
-    la t0, .Lvector
-    csrw stvec, t0
+    trap_window 0
     la t0, .Lticks
     lw t1, 0(t0)
     bnez t1, .Lpending
@@ -74,13 +84,27 @@ board_timer_wait:
     csrw sie, zero
     csrr t0, sepc
     sd t0, 0(sp)
+#ifdef FAIRY_COMBINED
+    csrr t0, sscratch
+    sd t0, 16(sp)
+    la t1, .Lirq_bottom
+    ld t2, 0(t1)
+    bne t2, t0, .Lfail
+    ld t2, 8(t1)
+    csrr t0, scause
+    bgez t0, .Lpage_trap
+    bnez t2, .Lfail
+    ld t0, 0(sp)
+#endif
     la t1, .Lresume
     bne t0, t1, .Lfail
     csrr t0, scause
     li t1, 0x8000000000000005
     bne t0, t1, .Lfail
+#ifndef FAIRY_COMBINED
     csrr t0, sscratch
     sd t0, 16(sp)
+#endif
     la t0, .Lticks
     lw a1, 0(t0)
     addiw a1, a1, 1
@@ -90,6 +114,7 @@ board_timer_wait:
     call fy_timer_event
     bnez a0, .Lfail
     call .Larm
+.Ltrap_return:
     ld t0, 0(sp)
     csrw sepc, t0
     ld t0, 16(sp)

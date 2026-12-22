@@ -42,7 +42,33 @@ local translation fence before permitting reuse and fence.i when attaching.
 Only explicit fault probes can resume. They check scause, stval and sepc
 and resume at a fixed continuation. Other traps take the failure path.
 This is a trusted supervisor experiment. There is no process isolation,
-SMP shootdown, general allocator or simultaneous timer support.
+SMP shootdown or general allocator.
+
+## Combined RV64 profile
+
+With both `--timer-irq` and `--sv39`, the existing board import tables
+and [kernel.irq restrictions](0610-rv64-timer-and-uart.md) both apply.
+A single direct-mode trap vector uses sscratch to switch to the mapped
+16 KiB interrupt stack. Its 256-byte frame holds sepc at offset 0,
+the original stack pointer at offset 16, and the remaining integer
+registers at their architectural index times eight. Before the window
+opens, the board records the expected stack pointer and window kind
+in the first two words of the interrupt stack. On entry it redirects
+nested traps to failure and masks supervisor interrupts.
+
+An interrupt requires the timer window, supervisor timer cause 5 and
+the exact wait continuation. A synchronous trap requires the page
+window and the fixed probe's expected cause, stval and sepc. Only that
+probe substitutes the reviewed page continuation. Both paths restore
+the saved stack pointer and registers through the same sret path.
+Other traps outside these windows fail. No IRQ can change a page table.
+SBI TIME stays armed between waits but STIE stays masked in foreground
+code. The board still admits one hart and controlled delivery only.
+
+Before reporting success the combined startup checks both owner and
+mapping records and the four alias PTEs, including guard and scrub.
+The [mixed workload](../../examples/rv64_mixed/README.md) checks frame
+reuse, exact fault order and queue accounting on every boot.
 
 ## x86-64
 
