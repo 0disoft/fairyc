@@ -53,6 +53,13 @@ export function linuxState(path,revision) {
   return ok(r.complete===true && r.passedCases.length>0 && !r.errors.length && !r.missing.length && !r.skipped.length);
 }
 
+export function checkReleaseIdentity(candidate,release) {
+  assert.equal(release.revision,candidate.revision);
+  const dev=/^(\d+\.\d+\.\d+)-dev$/.exec(candidate.product);
+  assert.equal(release.product,dev?'v'+dev[1]:candidate.product);
+  for(const key of ['identity','version','language_revision','runtime_abi']) assert.equal(release.sdk[key],candidate.sdk[key]);
+}
+
 export async function qualify(kit,dir) {
   const candidate=kitIdentity(kit);
   const {revision,product}=candidate;
@@ -98,11 +105,7 @@ export async function qualify(kit,dir) {
   }
   add('Ubuntu','WebGPU',scene?.device||'unrecorded','cadence',scene?ok(scene.cadenceTargetMet):'not-run');
   const release=existsSync(path('transfer'))?await releaseIdentity(path('transfer')):null;
-  if(release) {
-    assert.equal(release.revision,revision);
-    assert.equal(release.product,product);
-    for(const key of ['identity','version','language_revision','runtime_abi']) assert.equal(release.sdk[key],candidate.sdk[key]);
-  }
+  if(release) checkReleaseIdentity(candidate,release);
   add('Ubuntu+Windows','installed','amd64','release archives and upgrade',release?'passed':'not-run',true);
   return {schema:'fairyc.support/v1',revision,product,evidence,release,scene,brownie,rows,
     decision:rows.some(r=>r.required && r.status!=='passed')?'hold':'manual-review',optional:'experimental'};
