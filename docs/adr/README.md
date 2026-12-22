@@ -470,3 +470,4 @@ Product scope remains owned by `docs/product/02-spec.md`. Validation names are o
 - [0610: RV64 virt UART and supervisor timer](0610-rv64-timer-and-uart.md)
 - [0611: Shared WebGPU sprite submission](0611-webgpu-sprite-submission.md)
 - [0612: Supervisor page ownership and x86-64 entry](0612-page-ownership-and-long-mode.md)
+- [0613: Fixed-width arithmetic through explicit intrinsics](0613-fixed-integer-intrinsics.md)

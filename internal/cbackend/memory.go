@@ -9,6 +9,9 @@ import (
 )
 
 func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
+	if op.Operator == "bits::u64_to_i64_bits" {
+		e.i64Helpers.bitcast = true
+	}
 	types := make([]hir.Type, len(op.Operands))
 	for i, v := range op.Operands {
 		t, err := e.operandType(index, v)
@@ -73,6 +76,9 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation, cpu string)
 	}
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
+	if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
+		return e.emitFixedInteger(out, op, dst, a, b)
+	}
 	switch op.Operator {
 	case "compiler_barrier":
 		if e.cxx23 {

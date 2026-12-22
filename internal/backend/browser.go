@@ -62,6 +62,9 @@ func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFu
 				case mir.OperationAssembly:
 					return reject("native assembly " + op.Field)
 				case mir.OperationMemory:
+					if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
+						continue
+					}
 					return reject("memory operation " + op.Operator)
 				case mir.OperationCCallback, mir.OperationClosureCreate:
 					return reject(op.Kind.String())

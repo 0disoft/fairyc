@@ -511,7 +511,11 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			}
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
-		for _, typ := range plan.localTypes[index] {
+		fixedResults := fixedIntegerResults(fn)
+		for local, typ := range plan.localTypes[index] {
+			if fixedResults[local] {
+				continue
+			}
 			if plan.targetSpec.ID == target.Wasm32Emscripten && typ == hir.TypeF64 {
 				return fmt.Errorf("browser Wasm libraries do not support f64 in %q", fn.Name)
 			}
@@ -555,6 +559,14 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			}
 			for _, op := range block.Operations {
 				switch op.Kind {
+				case mir.OperationMemory:
+					if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
+						continue
+					}
+				case mir.OperationResultSwitch, mir.OperationResultPayload:
+					if len(op.Operands) == 1 && op.Operands[0].Kind == mir.OperandLocal && fixedResults[op.Operands[0].Local] {
+						continue
+					}
 				case mir.OperationArithmeticCheck, mir.OperationCheckedDivision, mir.OperationUse:
 					if plan.targetSpec.ID == target.Wasm32Emscripten {
 						continue

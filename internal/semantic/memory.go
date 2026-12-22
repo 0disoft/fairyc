@@ -24,6 +24,9 @@ func registerAccess(name string) (string, hir.Type) {
 }
 
 func memoryBuiltin(name string, module *moduleScope) bool {
+	if _, _, ok := hir.FixedIntegerSignature(name); ok && !module.file.Module.V2 {
+		return false
+	}
 	if hir.HardwareOp(name) {
 		return module.file.Module.V2
 	}

@@ -1325,3 +1325,24 @@ one JS crossing and internal checks and writes. It is not isolated VM
 time. Compare link -O1 and -O2 with the same -O1 -fno-inline archive.
 Neither timing nor size alone changes defaults. Discard the local
 directories to undo the trial. No active Brownie install is modified.
+
+### v4.26 fixed integers
+
+From the root use a Linux AMD64 compiler, GCC, Emscripten 3.1.69,
+Node 26 and unzip. Provide an absolute new output directory. The existing
+Brownie 3.70 cell codec is checked by digest and copied into that directory.
+
+```sh
+go test -count=1 -mod=readonly ./internal/cli -run '^TestFixedInteger'
+go test -count=1 -mod=readonly ./internal/semantic -run '^TestIntegerTransportBoundaries$'
+bash tools/brownie-baseline/test-fixed.sh "$kit/bin/fairyc" "$brownie/tools/abi5/cell_codec.h" "$work/fixed"
+```
+
+The interpreter executes the [probe](examples/fixed_integer/src/main.fy)
+after MIR encode and decode. Run the same probe in debug and release C
+and the Wasm library. The separate C and Node consumers compare five
+operations over every ordered pair of eleven values, including 22 zero
+divisors. Never invoke the external codec with a zero divisor. Check the
+error codes independently with BigInt. The web check calls actual Wasm
+exports in Node. No GPU or Worker is involved. No Brownie policy, bytecode
+or active SDK is changed. Delete the disposable output to undo the trial.

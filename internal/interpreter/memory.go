@@ -12,6 +12,9 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 	if _, _, safe := hir.TypedMemorySignature(op.Operator, op.OwnerType); !safe {
 		return capabilityErrorKind("raw-address", "%s requires a native backend", op.Operator)
 	}
+	if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
+		return r.executeFixedInteger(locals, op)
+	}
 	if hir.HardwareOp(op.Operator) {
 		if _, ok := hardware.Query(op.Operator); ok {
 			locals[op.DestinationLocal] = boolRuntimeValue(false)

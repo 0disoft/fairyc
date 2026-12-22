@@ -9,9 +9,6 @@
 //   - wrapping and saturating behavior require explicit names;
 //   - parsing and byte conversion use exact target-independent widths.
 //
-// A later language ADR must wire these values through HIR, MIR verification,
-// interpretation, backend lowering, ABI layout, diagnostics, and fixtures as a
-// complete vertical slice. This package is only the arithmetic oracle for that
-// work; target identities, nominal values, cryptography, fixed-point values,
-// and execution costs remain unselected.
+// The name-first fixed integer intrinsics reuse the u64 arithmetic here.
+// This does not expose the wider integer types or impose guest fuel costs.
 package chainprimitives

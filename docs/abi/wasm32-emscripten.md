@@ -504,6 +504,11 @@ through a scalar ABI. Name-first projects may also import the pure f32
 [std.engine module](../language/0033-engine-math.md). Other SDK imports remain outside this public
 browser profile. The reviewed Brownie adapter has a separate input list.
 
+Name-first projects can use [fixed integer intrinsics](../adr/0613-fixed-integer-intrinsics.md)
+in scalar wrappers. Consume checked results directly in the wrapper. The
+public signature cannot expose a Result. The two halves of a u64 remain
+32-bit words even on wasm32.
+
 The workspace lock identifies the distributed SDK. Compilation keys also
 bind the wasm32 SDK implementation to that base instance and SDK version.
 Switching back to a native target uses the original source and key.

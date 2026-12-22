@@ -4,6 +4,9 @@ import "github.com/0disoft/fairyc/internal/hardware"
 
 // MemorySignature uses TypeInvalid for a raw integer pointer of either permission.
 func MemorySignature(name string) (params []Type, result Type, safe bool) {
+	if params, result, ok := FixedIntegerSignature(name); ok {
+		return params, result, true
+	}
 	if _, ok := hardware.Query(name); ok {
 		return []Type{}, TypeBool, true
 	}
