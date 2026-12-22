@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -65,12 +66,14 @@ func trainingCommand(ctx context.Context, args []string, root string, out, stder
 		return invocationError(stderr, usage)
 	}
 	if action == "report" {
-		f, err := os.Open(filepath.Join(root, dest, "report.json"))
+		data, err := os.ReadFile(filepath.Join(root, dest, "report.json"))
 		if err != nil {
 			return buildFailure(stderr, err)
 		}
-		defer f.Close()
-		if _, err = io.Copy(out, f); err != nil {
+		if !json.Valid(data) {
+			return buildFailure(stderr, fmt.Errorf("incomplete or invalid training report: %s", filepath.Join(dest, "report.json")))
+		}
+		if _, err = io.Copy(out, bytes.NewReader(data)); err != nil {
 			return outputError(stderr)
 		}
 		return ExitSuccess

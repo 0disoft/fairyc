@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0disoft/fairyc/internal/durablefile"
 	"golang.org/x/sys/cpu"
 )
 
@@ -272,5 +274,23 @@ func trainProfile(ctx context.Context, root, exe, plan, dest string, stderr io.W
 	if err != nil {
 		return err
 	}
-	return workspace.WriteFile(filepath.Join(dest, "report.json"), data, 0600)
+	return publishTrainingReport(ctx, workspace, dest, bytes.NewReader(data))
+}
+
+func publishTrainingReport(ctx context.Context, root *os.Root, dest string, data io.Reader) error {
+	f, tmp, err := durablefile.CreateTemporary(root, dest)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(tmp)
+	if _, err = io.Copy(f, data); err == nil {
+		err = f.Sync()
+	}
+	if err = errors.Join(err, f.Close(), ctx.Err()); err != nil {
+		return err
+	}
+	if err = root.Rename(tmp, filepath.Join(dest, "report.json")); err != nil {
+		return err
+	}
+	return durablefile.SyncDirectory(root, dest)
 }
