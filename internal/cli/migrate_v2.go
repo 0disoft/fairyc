@@ -12,8 +12,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/0disoft/fairyc/internal/compiler"
 	"github.com/0disoft/fairyc/internal/frontend"
 	"github.com/0disoft/fairyc/internal/genericplan"
+	"github.com/0disoft/fairyc/internal/genericsource"
 	"github.com/0disoft/fairyc/internal/lockfile"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/projectmanifest"
@@ -26,25 +28,33 @@ import (
 // Rebuild local source packages in isolation. No build scripts or user
 // programs run during conversion. Preserve the original files before writing.
 func migrateLanguage(ctx context.Context, path string, write bool, generation int, out, stderr io.Writer, report *migrationPlan) int {
-	root, err := os.OpenRoot(path)
-	if err != nil {
-		return packageFailure(stderr, err)
-	}
-	defer root.Close()
 	temp, err := os.MkdirTemp("", "fairyc-migrate-")
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
 	defer os.RemoveAll(temp)
+	return migrateIn(ctx, path, temp, write, generation, out, stderr, report, nil)
+}
+
+func migrateIn(ctx context.Context, path, temp string, write bool, generation int, out, stderr io.Writer, report *migrationPlan, chain *migrationStage) int {
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	defer root.Close()
+	var sourceInfo, targetInfo *migrationSnapshot
+	if chain != nil {
+		sourceInfo, targetInfo = &chain.Source, &chain.Target
+	}
 	original, err := workspaceloader.LoadContext(ctx, path)
 	if err != nil {
 		return pipelineFailure(stderr, err)
 	}
-	before, code := migrationProgram(original, stderr)
+	before, code := migrationProgram(original, stderr, sourceInfo)
 	if code != ExitSuccess {
 		return code
 	}
-	edits, tests, err := stageLanguage(root, temp, original, before, generation)
+	edits, tests, err := stageLanguage(root, temp, original, before, generation, chain)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
@@ -56,8 +66,8 @@ func migrateLanguage(ctx context.Context, path string, write bool, generation in
 		return packageFailure(stderr, err)
 	}
 	var previewErr error
+	var lock migrationEdit
 	if report != nil {
-		var lock migrationEdit
 		lock, previewErr = migrationLock(root, staged)
 		if previewErr == nil {
 			report.record([]migrationEdit{lock})
@@ -65,7 +75,7 @@ func migrateLanguage(ctx context.Context, path string, write bool, generation in
 			fmt.Fprintln(stderr, previewErr)
 		}
 	}
-	after, code := migrationProgram(staged, stderr)
+	after, code := migrationProgram(staged, stderr, targetInfo)
 	if code != ExitSuccess {
 		if generation == 3 {
 			fmt.Fprintln(stderr, "fairyc: review language 24 execution effects in a separate copy. No files changed.")
@@ -106,10 +116,15 @@ func migrateLanguage(ctx context.Context, path string, write bool, generation in
 		if previewErr != nil {
 			return packageFailure(stderr, nil)
 		}
+		if chain != nil {
+			if err := os.WriteFile(filepath.Join(temp, lockfile.FileName), lock.After, 0600); err != nil {
+				return packageFailure(stderr, err)
+			}
+		}
 		report.Ready = true
 		return ExitFormattingDifference
 	}
-	lock, err := migrationLock(root, staged)
+	lock, err = migrationLock(root, staged)
 	if err != nil {
 		return packageFailure(stderr, err)
 	}
@@ -134,7 +149,7 @@ func migrateLanguage(ctx context.Context, path string, write bool, generation in
 	return ExitSuccess
 }
 
-func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, program mir.Program, generation int) ([]migrationEdit, bool, error) {
+func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, program mir.Program, generation int, chain *migrationStage) ([]migrationEdit, bool, error) {
 	moves := map[string]map[int]int{}
 	for _, fn := range program.Functions {
 		for _, block := range fn.Blocks {
@@ -214,7 +229,14 @@ func stageLanguage(root *os.Root, temp string, w workspaceloader.Workspace, prog
 				relative = strings.TrimPrefix(filepath.ToSlash(relative), "src/")
 				converted := data
 				if generation == 1 {
-					converted, err = frontend.MigrateV2WithMoves(source.NewFile(relative, data), moves[filepath.Join(w.Root, name)])
+					var lines *[]int
+					if chain != nil {
+						lines = new([]int)
+					}
+					converted, err = frontend.MigrateV2Mapped(source.NewFile(relative, data), moves[filepath.Join(w.Root, name)], lines)
+					if lines != nil && *lines != nil {
+						chain.Lines[filepath.ToSlash(name)] = *lines
+					}
 					if err != nil {
 						return fmt.Errorf("%s: %w", name, err)
 					}
@@ -331,7 +353,10 @@ func rollbackV2Edit(root *os.Root, edit migrationEdit) error {
 	return nil
 }
 
-func migrationProgram(w workspaceloader.Workspace, stderr io.Writer) (mir.Program, int) {
+func migrationProgram(w workspaceloader.Workspace, stderr io.Writer, snapshot *migrationSnapshot) (mir.Program, int) {
+	if snapshot != nil {
+		snapshot.SDK = w.SDKVersion()
+	}
 	p, err := workspacecompiler.Prepare(w)
 	if err != nil {
 		return mir.Program{}, packageFailure(stderr, err)
@@ -343,22 +368,45 @@ func migrationProgram(w workspaceloader.Workspace, stderr io.Writer) (mir.Progra
 	if !r.Verified {
 		return mir.Program{}, checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
 	}
+	if snapshot != nil {
+		snapshot.Interfaces = map[string]string{}
+		snapshot.Generics = map[string]string{}
+		for _, entry := range r.GenericProvenance.PackageInterfaces() {
+			snapshot.Interfaces[entry.Coordinate.String()] = entry.Ordinary.String()
+			snapshot.Generics[entry.Coordinate.String()] = entry.Generic.String()
+		}
+	}
 	// Generated names contain the source digest, which changes with spelling.
 	// Compare instantiated declarations by module, template and concrete bindings.
-	decls := map[genericplan.DeclarationID]string{}
+	decls := map[genericplan.DeclarationID]compiler.GenericDeclaration{}
 	for _, d := range r.GenericProvenance.Declarations() {
-		decls[d.ID] = d.Name
+		decls[d.ID] = d
 	}
 	names := map[string]string{}
+	resources := map[string]string{}
 	for _, origin := range r.GenericProvenance.Specializations() {
-		if name, ok := decls[origin.Declaration]; ok {
-			names[origin.GeneratedName] = fmt.Sprintf("%s%v", name, origin.Bindings)
+		if d, ok := decls[origin.Declaration]; ok {
+			names[origin.GeneratedName] = fmt.Sprintf("%s%v", d.Name, origin.Bindings)
+			if d.Kind == genericsource.OriginResource {
+				resources[origin.GeneratedName] = migrationResourceName(d.Module, d.Name, origin.Bindings)
+			}
 		}
 	}
 	for i := range r.MIR.Functions {
 		f := &r.MIR.Functions[i]
+		f.DropGlueFor = migrationType(f.DropGlueFor, resources)
+		f.ResultType = migrationType(f.ResultType, resources)
+		for j, t := range f.ParameterTypes {
+			f.ParameterTypes[j] = migrationType(t, resources)
+		}
+		for j, r := range f.Resources {
+			f.Resources[j].Type = migrationType(r.Type, resources)
+		}
 		if pos := strings.LastIndex(f.Name, "::"); pos >= 0 {
-			if canonical, ok := names[f.Name[pos+2:]]; ok {
+			local := f.Name[pos+2:]
+			if canonical, ok := resources[strings.TrimPrefix(local, "$drop$")]; ok && strings.HasPrefix(local, "$drop$") {
+				f.Name = f.Name[:pos+2] + "$drop$" + canonical
+			} else if canonical, ok := names[local]; ok {
 				f.Name = f.Name[:pos+2] + canonical
 			}
 		}

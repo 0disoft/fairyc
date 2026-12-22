@@ -126,3 +126,22 @@ func TestV211Migration(t *testing.T) {
 		}
 	}
 }
+
+func TestV2MappedControls(t *testing.T) {
+	input := []byte("module main;\nfn Result<i32,i32> demo(){\nvar i32 n=0;\nwhile(n<5){n=1+read()?;discard read()?;}\nif((n>0)&&(n<4)){notify(n);}\nreturn .ok(n);\n}\n")
+	var lines []int
+	out, err := MigrateV2Mapped(source.NewFile("main.fy", input), nil, &lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"for(n<5)", "1+try read()", "discard try read()", "discard notify(n)"} {
+		if !bytes.Contains(out, []byte(s)) {
+			t.Fatal(string(out))
+		}
+	}
+	for i, line := range bytes.Split(out, []byte("\n")) {
+		if bytes.Contains(line, []byte("notify")) && lines[i] != 5 {
+			t.Fatal(lines)
+		}
+	}
+}

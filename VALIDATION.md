@@ -1111,3 +1111,22 @@ build verifier. Neither matching rows nor game consumption qualify a rebuild.
 The Brownie adoption decision stays on hold independently of Fairy distribution.
 A Linux revision marker indicates an unfinished run. A failed marker records
 a nonzero exit. Discard interrupted work directories before a fresh attempt.
+
+### v4.21 chained migration
+
+Run the migration tests and the Linux kit against the reviewed control.
+Use the Brownie 3.70 assembly from the previous step and the dependency
+catalog from Brownie commit d7a4c2ad. The recorder pins the catalog and
+engine digests and checks two fresh directories for identical reports and
+unchanged source, manifest and lock bytes.
+
+```sh
+go test -mod=readonly -count=1 ./internal/frontend
+go test -mod=readonly -count=1 ./internal/cli -run 'Test(Prepare.*|.*Migrat.*|V4.*)'
+node tools/brownie-baseline/migration.mjs "$work/pkg/kit/bin/fairyc" "$work/brownie/control.json" "$brownie" "$bundle/engine" "$work/migration.json"
+```
+
+The recorder preserves the compiler exit status. The pinned source currently
+stops at the local edit identifier in expressions.fy. Treat this as a manual
+review item. Use original line numbers directly only for byte-identical
+assembled files. Keep consumer-owned source changes outside the control.

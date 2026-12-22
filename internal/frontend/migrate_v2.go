@@ -18,6 +18,12 @@ func MigrateV2(file source.File) ([]byte, error) {
 // MigrateV2WithMoves accepts exact start/end byte pairs from verified MIR.
 // Only single named operands may receive an explicit transfer marker.
 func MigrateV2WithMoves(file source.File, moves map[int]int) ([]byte, error) {
+	return MigrateV2Mapped(file, moves, nil)
+}
+
+// MigrateV2Mapped records the original one-based line for each emitted line.
+// Entries identify the first non-whitespace token, with zero for blank lines.
+func MigrateV2Mapped(file source.File, moves map[int]int, lines *[]int) ([]byte, error) {
 	parsed, err := AnalyzeSyntax(file, source.DefaultLimits())
 	if err != nil || parsed.AST == nil || parsed.Tree.V2 {
 		return nil, fmt.Errorf("expected valid language 21 source")
@@ -74,8 +80,24 @@ func MigrateV2WithMoves(file source.File, moves map[int]int) ([]byte, error) {
 	}
 	propagating := map[syntax.NodeID]bool{}
 	for _, n := range tree.Nodes {
-		if (n.Kind == syntax.KindBinding || n.Kind == syntax.KindExprStmt) && len(n.Children) > 0 {
-			propagating[n.Children[len(n.Children)-1]] = true
+		if len(n.Children) == 0 {
+			continue
+		}
+		last := n.Children[len(n.Children)-1]
+		switch n.Kind {
+		case syntax.KindBinding, syntax.KindExprStmt, syntax.KindDiscard, syntax.KindAssignment, syntax.KindTail, syntax.KindPrefix:
+			propagating[last] = true
+		case syntax.KindBinary, syntax.KindCall:
+			for _, id := range n.Children {
+				propagating[id] = true
+			}
+		case syntax.KindBlock:
+			// Removing a trailing semicolon must not turn a call into the value of the block.
+			stmt := &tree.Nodes[last]
+			if stmt.Kind == syntax.KindExprStmt && len(stmt.Children) == 1 && tree.Nodes[stmt.Children[0]].Kind == syntax.KindCall {
+				text[stmt.TokenStart] = "discard " + text[stmt.TokenStart]
+				stmt.Kind = syntax.KindDiscard
+			}
 		}
 	}
 	for index, n := range tree.Nodes {
@@ -232,9 +254,33 @@ func MigrateV2WithMoves(file source.File, moves map[int]int) ([]byte, error) {
 
 		}
 	}
-	data := []byte(strings.TrimLeft(strings.Join(text, ""), "\r\n"))
+	joined := strings.Join(text, "")
+	data := []byte(strings.TrimLeft(joined, "\r\n"))
+	if lines != nil {
+		result := []int{0}
+		line := 1
+		for i, part := range text {
+			for _, c := range part {
+				if c == '\n' {
+					result = append(result, 0)
+				} else if c != ' ' && c != '\t' && c != '\r' && result[len(result)-1] == 0 {
+					result[len(result)-1] = line
+				}
+			}
+			line += strings.Count(tokens[i].Text(file.Bytes), "\n")
+		}
+		*lines = result[strings.Count(joined[:len(joined)-len(data)], "\n"):]
+	}
 	after, err := AnalyzeSyntax(source.NewFile(file.RelativePath, data), source.DefaultLimits())
 	if err != nil || after.AST == nil || !after.Tree.V2 || !sameProgram(tree, after.Tree) {
+		if after.Tree != nil && len(after.Tree.Diagnostics) > 0 {
+			issue := after.Tree.Diagnostics[0]
+			offset := issue.Span.StartByte
+			line := strings.Count(string(data[:offset]), "\n") + 1
+			if lines != nil && line <= len(*lines) {
+				return nil, fmt.Errorf("manual migration required: input line %d, converted line %d byte %d: %s near %q", (*lines)[line-1], line, offset, issue.Code, issue.Token)
+			}
+		}
 		return nil, fmt.Errorf("manual migration required: normalized syntax differs")
 	}
 	return data, nil
@@ -319,7 +365,15 @@ func sameProgram(a, b *syntax.Tree) bool {
 			return false
 		}
 		for i, id := range x.Children {
-			pending = append(pending, [2]syntax.NodeID{id, y.Children[i]})
+			next := y.Children[i]
+			// Language 21 consumes the control delimiters. The name-first
+			// parser retains that exact pair as an outer group.
+			if i == 0 && (x.Kind == syntax.KindIf || x.Kind == syntax.KindWhile) {
+				if group := b.Nodes[next]; group.Kind == syntax.KindGroup && len(group.Children) == 1 {
+					next = group.Children[0]
+				}
+			}
+			pending = append(pending, [2]syntax.NodeID{id, next})
 		}
 	}
 	return true

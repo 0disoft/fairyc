@@ -79,6 +79,11 @@ func TestV324MigrationDifferences(t *testing.T) {
 	}
 	w := workspaceloader.Workspace{}
 	for field, change := range map[string]func(*mir.Function, *mir.ForeignFunction){
+		"execution": func(f *mir.Function, _ *mir.ForeignFunction) { f.Execution = "frame.update" },
+		"loans":     func(f *mir.Function, _ *mir.ForeignFunction) { f.Loans = []mir.Loan{{Entity: "value"}} },
+		"returnOrigins": func(f *mir.Function, _ *mir.ForeignFunction) {
+			f.ReturnOrigins = []mir.ReturnOrigin{{Entity: "value", Returned: true}}
+		},
 		"foreign.name":                   func(_ *mir.Function, f *mir.ForeignFunction) { f.Name = "other" },
 		"foreign.linkName":               func(_ *mir.Function, f *mir.ForeignFunction) { f.LinkName = "other" },
 		"foreign.abi":                    func(_ *mir.Function, f *mir.ForeignFunction) { f.ABI = "C" },

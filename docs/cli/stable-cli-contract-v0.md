@@ -191,6 +191,34 @@ Windows amd64 with MSVC/SDK. Resource preparation and packaging use the
 built-in tools with or without the desktop tooling marker.
 The command performs no signing or remote publication.
 
+## Language 21 through 24 migration preview
+
+The Go CLI accepts `fairyc migrate --from 1 --to 4 --check --json`.
+The [chain report](../../spec/cli/migration-chain-v1.schema.json) embeds
+one [adjacent plan](../../spec/cli/migration-plan-v1.schema.json) per attempted
+step. Register both schema IDs when validating. Generation numbers 1 through 4
+correspond to language revisions 21 through 24. The same compiler checks
+each step. It advances only after a ready plan, passing the exact staged
+sources, manifests and regenerated lock into the next isolated workspace.
+The first blocked step is last in the report. Exit 1 means all three plans
+are ready with edits pending. Any rejected step retains its diagnostic exit
+code. No chained write or saved-plan application is available.
+
+Each snapshot identifies the selected SDK and ordinary and generic public
+interface hashes by package coordinate. An empty SDK or null hash map means
+the corresponding load or check did not complete. Compare the same stage
+across repetitions. Coordinates and descriptor versions may change on a
+language transition. The first step's sourceLines maps each converted file
+to one-based input lines indexed by converted line minus one, with zero for
+blank lines. Later steps preserve source text. Lines refer to assembled
+inputs if an external packager staged the workspace.
+
+The preview compares verified signatures, loan and return origins,
+foreign contracts, execution profiles, effects and cleanup paths. Language
+24 records default public/private visibility. No additional effect,
+authority or execution profile is inferred. Review the first reason and
+make manual changes only in a separate copy.
+
 ## Language 24 execution preview
 
 The Go CLI adds [execution contracts](../language/0031-execution-contracts.md),

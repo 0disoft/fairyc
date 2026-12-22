@@ -13,6 +13,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/source"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -40,9 +41,12 @@ type migrationDifference struct {
 	Reason   string `json:"reason"`
 }
 
-func migrationJSON(ctx context.Context, path string, from int, out, stderr io.Writer) int {
+func newMigrationPlan(from int) migrationPlan {
+	return migrationPlan{Schema: "fairyc.migration-plan/v1", From: from, To: from + 1, Status: "unavailable", Files: []migrationChange{}, Differences: []migrationDifference{}}
+}
 
-	p := migrationPlan{Schema: "fairyc.migration-plan/v1", From: from, To: from + 1, Status: "unavailable", Files: []migrationChange{}, Differences: []migrationDifference{}}
+func migrationJSON(ctx context.Context, path string, from int, out, stderr io.Writer) int {
+	p := newMigrationPlan(from)
 	var diag bytes.Buffer
 	code := migrateLanguage(ctx, path, false, from, io.Discard, &diag, &p)
 	p.Reason = strings.TrimSpace(diag.String())
@@ -67,6 +71,10 @@ func (p *migrationPlan) record(edits []migrationEdit) {
 
 func migrationDifferences(original, staged workspaceloader.Workspace, a, b mir.Program) []migrationDifference {
 	diffs := []migrationDifference{}
+	oldRoot, _ := original.Package(".")
+	newRoot, _ := staged.Package(".")
+	// Language 24 records visibility even when no execution profile was requested.
+	visibilityAdded := oldRoot.Manifest.Package.Language == source.LanguageV3 && newRoot.Manifest.Package.Language == source.LanguageV4
 	var file, name string
 	locate := func(w workspaceloader.Workspace, span hir.Span, n string) {
 		name = n
@@ -143,6 +151,15 @@ func migrationDifferences(original, staged workspaceloader.Workspace, a, b mir.P
 		}
 		if !slices.Equal(x.ParameterTypes, y.ParameterTypes) {
 			add("parameters", x.ParameterTypes, y.ParameterTypes, "function inputs changed")
+		}
+		if x.Execution != y.Execution && !(visibilityAdded && x.Execution == "" && (y.Execution == "public" || y.Execution == "private")) {
+			add("execution", x.Execution, y.Execution, "execution profile changed")
+		}
+		if !slices.Equal(x.Loans, y.Loans) {
+			add("loans", x.Loans, y.Loans, "borrow relationships changed")
+		}
+		if !slices.Equal(x.ReturnOrigins, y.ReturnOrigins) {
+			add("returnOrigins", x.ReturnOrigins, y.ReturnOrigins, "returned borrow origins changed")
 		}
 		if !slices.Equal(x.Effects, y.Effects) {
 			add("effects", x.Effects, y.Effects, "declared effects changed")
