@@ -1,0 +1,67 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/hir"
+	"github.com/0disoft/fairyc/internal/source"
+	"github.com/0disoft/fairyc/internal/target"
+)
+
+func emitBatch(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	schema := flagSchema{Command: "emit-batch", Experimental: true, Flags: []flagDefinition{{Name: "--target", Kind: flagScalar}, {Name: "--layout", Kind: flagScalar}, {Name: "--export", Kind: flagScalar}, {Name: "--locked"}}, Required: []string{"--target", "--layout", "--export"}}
+	values := map[string]string{}
+	flags, err := parseCommandFlags(args, schema, func(k, v string) error { values[k] = v; return nil })
+	if err != nil {
+		return invocationError(stderr, err.Error())
+	}
+	id := target.ID(values["--target"])
+	switch id {
+	case target.X8664LinuxGNU, target.X8664WindowsMSVC, target.Wasm32Emscripten:
+	default:
+		return invocationError(stderr, "unsupported batch target")
+	}
+	mode := values["--layout"]
+	if mode != "aos" && mode != "soa" {
+		return invocationError(stderr, "expected --layout aos or soa")
+	}
+	policy := workspaceCompilePolicy{stableDiagnostics: true, selection: id}
+	ws, _, _, code := loadForLowering(root, flags["--locked"], policy, stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	if ws.Packages[0].Manifest.Package.Language != source.LanguageV4 {
+		return invocationError(stderr, "batch requires fairyc-language/24")
+	}
+	program, code := checkWorkspaceMIR(ws, policy, "batch", stderr)
+	if code != ExitSuccess {
+		return code
+	}
+	pkg, err := ws.RootPackageID()
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	bundle, err := cbackend.EmitBatch(ctx, program, hir.QualifiedModulePath(pkg, values["--export"]), id, mode)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	files := []cABILibraryMember{{"batch.c", []byte(bundle.Source)}, {"batch.h", []byte(bundle.Header)}, {"batch.json", bundle.Plan}}
+	if id == target.Wasm32Emscripten {
+		files = append(files, cABILibraryMember{"batch.mjs", []byte(bundle.Binding)})
+	}
+	data, err := zipLibraryMembers(files)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	path := "build/batch/" + string(id) + "-" + mode + ".zip"
+	if err = publishBuildArtifactWithOptions(root, path, data, true, buildPublicationOptions{Context: ctx, Mode: 0600}); err != nil {
+		return buildFailure(stderr, err)
+	}
+	if _, err = fmt.Fprintln(out, "built:", path); err != nil {
+		return outputError(stderr)
+	}
+	return ExitSuccess
+}

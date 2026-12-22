@@ -211,3 +211,11 @@ Use `check --json` for standard diagnostic locations including E7103.
 `fairyc experimental build-kernel --board rv64-virt [--locked] [--release]`
 is outside the stable CLI. It publishes `build/rv64-virt/<package>.elf`
 only after [board validation](../adr/0609-rv64-virt-boot.md).
+
+### Experimental batch source
+
+`fairyc experimental emit-batch --target <triple> --layout <aos|soa> --export <module::function> [--locked]`
+publishes `build/batch/<triple>-<layout>.zip` with C11 source, header,
+[batch plan](../../spec/cli/batch-v3.schema.json) and a Wasm-only JS
+binding. This [experimental contract](../../examples/batch/README.md)
+is independent of build-lib frame v1/v2 profiles and caches.

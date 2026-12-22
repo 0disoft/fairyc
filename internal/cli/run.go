@@ -316,6 +316,8 @@ func runExperimental(ctx context.Context, args []string, sourceRoot string, stdi
 		return writeHelp(stdout, stderr)
 	}
 	switch command {
+	case "emit-batch":
+		return emitBatch(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "build-kernel":
 		return buildKernel(ctx, args[1:], sourceRoot, stdout, stderr)
 	case "atlas-edit":

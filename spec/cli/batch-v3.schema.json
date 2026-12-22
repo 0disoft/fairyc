@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:batch:v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "layout", "capacity", "input", "output", "overlap", "byteOrder", "offsetMultiplier"],
+  "properties": {
+    "schema": {"const": "fairyc.batch/v3"},
+    "target": {"enum": ["x86_64-linux-gnu", "x86_64-windows-msvc", "wasm32-unknown-emscripten"]},
+    "layout": {"enum": ["aos", "soa"]},
+    "capacity": {"type": "integer", "minimum": 1, "maximum": 65536},
+    "input": {"$ref": "#/$defs/record"},
+    "output": {
+      "$ref": "#/$defs/record",
+      "properties": {"fields": {"prefixItems": [{"properties": {
+        "name": {"const": "status"}, "length": {"const": 1}, "element": {"const": "u32"}
+      }}]}}
+    },
+    "overlap": {"const": "disjoint"},
+    "byteOrder": {"const": "little"},
+    "offsetMultiplier": {"enum": ["one", "count"]}
+  },
+  "if": {"properties": {"layout": {"const": "aos"}}},
+  "then": {"properties": {"offsetMultiplier": {"const": "one"}}},
+  "else": {"properties": {"offsetMultiplier": {"const": "count"}}},
+  "$defs": {
+    "size": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strideBytes", "alignmentBytes", "fields"],
+      "properties": {
+        "strideBytes": {"$ref": "#/$defs/size"},
+        "alignmentBytes": {"enum": [1, 2, 4, 8]},
+        "fields": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/field"}}
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "element", "length", "sizeBytes", "alignmentBytes", "offsetBytes", "stepBytes"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "element": {"enum": ["i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "f32"]},
+        "length": {"$ref": "#/$defs/size"},
+        "sizeBytes": {"$ref": "#/$defs/size"},
+        "alignmentBytes": {"enum": [1, 2, 4, 8]},
+        "offsetBytes": {"type": "integer", "minimum": 0, "maximum": 4095},
+        "stepBytes": {"$ref": "#/$defs/size"}
+      }
+    }
+  }
+}

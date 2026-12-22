@@ -916,3 +916,19 @@ FAIRYC=/path/to/fairyc OPENSBI=/path/to/fw_dynamic.bin go run ./tools/dev/fairyc
 Require 100/100 fresh boots per profile, a 10 MHz OpenSBI S-mode
 handoff, one valid success marker and clean exit within ten seconds per
 boot. See [ADR 0609](docs/adr/0609-rv64-virt-boot.md) for timing scope.
+
+### Experimental batch v3
+
+Run `go test -count=1 ./internal/cli -run '^TestV43Batch'`. From
+[examples/batch](examples/batch/README.md), with a C11 compiler, unzip,
+Emscripten 3.1.69 and Node, run
+`FAIRYC=/absolute/path/to/fairyc sh verify.sh /absolute/new/directory`.
+This runs six Linux C tests, emits Windows bundles, builds six Wasm
+modules and the v2 control. For Windows compile native.c against each
+Windows bundle using SOA=1 for soa, CULL=1 for cull, TRAP=1 for
+checked_row and zero otherwise. Run each executable separately.
+Serve the output directory on loopback. From a page at its root run
+`await (await import('./verify.mjs')).run()` in Chrome. Save results for
+three fresh browser processes. Check 0, 1, 3, 1000, 65536 and over-limit
+counts, aliasing, first failed row, retained output, stale handles and
+heap growth. Compare the paired 1000-row p95 medians with v2.

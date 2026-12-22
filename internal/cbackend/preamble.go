@@ -244,7 +244,9 @@ func (e *emitter) emitPreamble(output *strings.Builder) error {
 		}
 		fmt.Fprintf(output, "%svoid fy_runtime_trap(uint32_t category);\n\n", trapPrefix)
 		fmt.Fprintf(output, "%svoid fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t source_length, uint64_t start_byte, uint64_t end_byte);\n\n", trapPrefix)
-		if e.analysis.targetSpec.ID == target.Wasm32Emscripten {
+		if e.batch {
+			output.WriteString(batchTraps)
+		} else if e.analysis.targetSpec.ID == target.Wasm32Emscripten {
 			output.WriteString(`_Noreturn void fy_runtime_trap(uint32_t category) { (void)category; __builtin_trap(); }
 _Noreturn void fy_runtime_trap_at_v0(uint32_t category, const char *source, uint32_t length, uint64_t start, uint64_t end) {
     (void)source; (void)length; (void)start; (void)end; fy_runtime_trap(category);
