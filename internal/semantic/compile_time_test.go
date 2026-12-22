@@ -78,3 +78,25 @@ func hasDiagnosticCode(result semantic.Result, code string) bool {
 	}
 	return false
 }
+
+func TestCompileTimeDirectI32MinimumWithoutIntegerContext(t *testing.T) {
+	t.Parallel()
+	for _, literal := range []string{"-2147483648", "-0x8000_0000", "-0b10000000_00000000_00000000_00000000"} {
+		t.Run(literal, func(t *testing.T) {
+			result := analyzeText(t, map[string]string{"main.fy": "module main;\n" +
+				"const i64 WIDE = (" + literal + ") as i64;\n" +
+				"static_assert(" + literal + " < 0 && 0 > " + literal + ");\n" +
+				"fn i32 main() { return 0; }\n"})
+			assertCleanTypeResult(t, result)
+			if len(result.Constants) != 1 || result.Constants[0].Type != hir.TypeI64 || result.Constants[0].Value != "-2147483648" {
+				t.Fatalf("widened minimum = %+v", result.Constants)
+			}
+		})
+	}
+	for _, literal := range []string{"2147483648", "-(2147483648)", "-2147483649", "-(-2147483648)"} {
+		result := analyzeText(t, map[string]string{"main.fy": "module main;\nstatic_assert(" + literal + " < 0);\nfn i32 main() { return 0; }\n"})
+		if !hasDiagnosticCode(result, "E4303") {
+			t.Fatalf("%s: expected E4303, got %+v", literal, result.Diagnostics)
+		}
+	}
+}

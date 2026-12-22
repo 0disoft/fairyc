@@ -477,12 +477,18 @@ func (e *compileTimeEvaluator) prefix(module *moduleScope, expression *ast.Expre
 		e.rejectExpression(module, expression)
 		return compileTimeValue{}, false
 	}
+	// Comparisons pass their boolean result type and casts have no operand
+	// context. Their untyped integer literals default to i32.
+	minimumType := expected
+	if expected == hir.TypeInvalid || expected == hir.TypeBool {
+		minimumType = hir.TypeI32
+	}
 	width := uint(32)
 	minimum := int64(math.MinInt32)
 	if expected == hir.TypeI64 {
 		width, minimum = 64, math.MinInt64
 	}
-	if expression.Text == "-" && (expected == hir.TypeI32 || expected == hir.TypeI64) && directSignedMinimumLiteral(expression.Children[0], width) {
+	if expression.Text == "-" && (minimumType == hir.TypeI32 || minimumType == hir.TypeI64) && directSignedMinimumLiteral(expression.Children[0], width) {
 		if e.exhausted[module.key.packageID] {
 			return compileTimeValue{}, false
 		}
@@ -492,7 +498,7 @@ func (e *compileTimeEvaluator) prefix(module *moduleScope, expression *ast.Expre
 			e.exhausted[module.key.packageID] = true
 			return compileTimeValue{}, false
 		}
-		return compileTimeValue{typ: expected, i: minimum}, true
+		return compileTimeValue{typ: minimumType, i: minimum}, true
 	}
 	value, ok := e.eval(module, expression.Children[0], expected, environment, depth)
 	if !ok {
