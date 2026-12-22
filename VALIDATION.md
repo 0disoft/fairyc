@@ -932,3 +932,19 @@ Serve the output directory on loopback. From a page at its root run
 three fresh browser processes. Check 0, 1, 3, 1000, 65536 and over-limit
 counts, aliasing, first failed row, retained output, stale handles and
 heap growth. Compare the paired 1000-row p95 medians with v2.
+
+### RV64 supervisor timer
+
+With the same environment as the RV64 boot test and llvm-objdump on
+PATH, run from the repository root:
+
+```sh
+FAIRYC=/path/to/fairyc OPENSBI=/path/to/fw_dynamic.bin go run ./tools/dev/fairyc-rv64-boot --timer-irq
+go test -count=1 ./internal/cli ./tools/dev/fairyc-rv64-boot -run '^Test(RV64|V4Execution|IRQ|BootTranscript)'
+```
+
+Require one development and one release boot within 60 seconds each.
+Check the [UART and interrupt counters](examples/rv64_irq/README.md),
+S-mode, 10 MHz clock, successful register checks and clean shutdown.
+Reject unexpected instructions and locking helpers. Repeat the original
+boot command without the flag for 100 polling boots per mode.

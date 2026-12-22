@@ -36,6 +36,9 @@ type virtBoard struct {
 	ImageStart, ImageLimit, StackBytes uint64
 	Sections                           []string
 	StartupSHA256, LinkerSHA256        string
+	UARTSHA256, TimerSHA256            string
+	UARTTX, UARTStatus, RegisterBytes  uint64
+	timer                              bool
 }
 
 func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
@@ -46,6 +49,8 @@ func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
 	if b.Schema != "fairyc.rv64-virt/v1" || b.ISA != virtISA || b.ABI != "lp64" || b.Entry != "_start" ||
 		b.ImageStart != 0x80200000 || b.ImageLimit != 0x84000000 || b.StackBytes != 65536 ||
 		!slices.Equal(b.Sections, []string{".text", ".rodata", ".data", ".bss", ".stack"}) ||
+		b.UARTTX != 0x10000000 || b.UARTStatus != 0x10000005 || b.RegisterBytes != 1 ||
+		fmt.Sprintf("%x", sha256.Sum256(virtUART)) != b.UARTSHA256 || fmt.Sprintf("%x", sha256.Sum256(virtTimer)) != b.TimerSHA256 ||
 		fmt.Sprintf("%x", sha256.Sum256(start)) != b.StartupSHA256 || fmt.Sprintf("%x", sha256.Sum256(script)) != b.LinkerSHA256 {
 		return b, fmt.Errorf("rv64-virt board manifest or input digest mismatch")
 	}
@@ -54,13 +59,25 @@ func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
 
 // RV64Kernel links only the compiler's reviewed boot inputs. The object-only
 // RV64GC route never participates in this LP64 link.
-func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool) ([]byte, error) {
+func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer string) ([]byte, error) {
 	if m.Target != target.RISCV64NoneELF {
 		return nil, fmt.Errorf("expected RV64 freestanding module")
 	}
 	board, err := readVirtBoard(virtManifest, virtStartup, virtScript)
 	if err != nil {
 		return nil, err
+	}
+	startupSource := virtStartup
+	if m.HasBoardImport("board_map") || m.HasBoardImport("board_read") || m.HasBoardImport("board_write") {
+		startupSource = slices.Concat(startupSource, virtUART)
+	}
+	if timer != "" {
+		board.timer = true
+		startupSource = slices.Concat(startupSource, virtTimer)
+		m, err = m.WithTimerEvent(timer)
+		if err != nil {
+			return nil, err
+		}
 	}
 	cc, err := exec.LookPath("clang")
 	if err != nil {
@@ -83,7 +100,7 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool) ([]byte
 	}
 	defer os.RemoveAll(dir)
 	path := func(name string) string { return filepath.Join(dir, name) }
-	for name, data := range map[string][]byte{"kernel.o": result.Image, "layout.ld": virtScript, "start.S": virtStartup} {
+	for name, data := range map[string][]byte{"kernel.o": result.Image, "layout.ld": virtScript, "start.S": startupSource} {
 		if err = os.WriteFile(path(name), data, 0600); err != nil {
 			return nil, err
 		}
@@ -155,7 +172,10 @@ func (b virtBoard) inspect(data []byte, name string) error {
 			continue
 		}
 		if s.Section == elf.SHN_UNDEF {
-			if name == "kernel.o" && (s.Name == "board_hart" || s.Name == "board_dtb") {
+			if call, ok := virtCalls[s.Name]; name == "kernel.o" && ok && (!call.timer || b.timer) {
+				continue
+			}
+			if name == "start.o" && b.timer && s.Name == "fy_timer_event" {
 				continue
 			}
 			if name == "start.o" && slices.Contains([]string{"main", "__stack_bottom", "__stack_top", "__bss_start", "__bss_end"}, s.Name) {

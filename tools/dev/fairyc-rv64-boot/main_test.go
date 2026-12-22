@@ -16,3 +16,24 @@ func TestBootTranscript(t *testing.T) {
 		}
 	}
 }
+
+func TestIRQChecks(t *testing.T) {
+	const good = "S-mode\nIRQ\n100000 035999\nFAIRY-RV64 OK 0000000000000001 0000000000000001\n"
+	if err := checkIRQLog(good); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{good + good, strings.Replace(good, "035999", "036000", 1), strings.Replace(good, "IRQ", "", 1)} {
+		if checkIRQLog(bad) == nil {
+			t.Fatal("accepted invalid counters")
+		}
+	}
+	const code = "8000: csrrw sp,sscratch,sp\n8004: fence\n8008: wfi\n800c: ecall\n8010: sret\n"
+	if err := checkIRQCode(code); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []string{"fadd.s", "c.fld", "vsetvli", "<unknown>", "jal __atomic_load_8", "jal pthread_mutex_lock"} {
+		if checkIRQCode(code+"8014: "+op+"\n") == nil {
+			t.Fatal(op)
+		}
+	}
+}

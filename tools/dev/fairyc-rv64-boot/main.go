@@ -24,9 +24,11 @@ var supervisor = regexp.MustCompile("(?m)^Domain0 Next Mode +: S-mode$")
 var timer = regexp.MustCompile("(?m)^Platform Timer Device +: .* @ 10000000Hz$")
 
 type measurement struct {
-	Firmware []uint64 `json:"preEntryTicks"`
-	Kernel   []uint64 `json:"kernelTicks"`
-	Image    string   `json:"elfSHA256"`
+	Delivered int      `json:"delivered,omitempty"`
+	Dropped   int      `json:"dropped,omitempty"`
+	Firmware  []uint64 `json:"preEntryTicks"`
+	Kernel    []uint64 `json:"kernelTicks"`
+	Image     string   `json:"elfSHA256"`
 }
 
 func run(root string, limit time.Duration, bin string, args ...string) (string, error) {
@@ -72,6 +74,14 @@ func summary(ticks []uint64) string {
 }
 
 func verify() error {
+	irq := slices.Equal(os.Args[1:], []string{"--timer-irq"})
+	if !irq && len(os.Args) > 1 {
+		return fmt.Errorf("usage: fairyc-rv64-boot [--timer-irq]")
+	}
+	example, boots, limit, schema := "rv64_kernel", repetitions, 10*time.Second, "fairyc.rv64-boot/v1"
+	if irq {
+		example, boots, limit, schema = "rv64_irq", 1, 60*time.Second, "fairyc.rv64-irq/v1"
+	}
 	fc := os.Getenv("FAIRYC")
 	if fc == "" {
 		fc = "fairyc"
@@ -109,7 +119,7 @@ func verify() error {
 		return err
 	}
 	for _, rel := range []string{"fairy.toml", "src/main.fy"} {
-		data, err := os.ReadFile(filepath.Join("examples/rv64_kernel", rel))
+		data, err := os.ReadFile(filepath.Join("examples", example, rel))
 		if err != nil {
 			return err
 		}
@@ -128,20 +138,32 @@ func verify() error {
 	profiles := map[string]measurement{}
 	for _, mode := range []string{"development", "release"} {
 		args := []string{"experimental", "build-kernel", "--board", "rv64-virt", "--locked"}
+		if irq {
+			args = append(args, "--timer-irq")
+		}
 		if mode == "release" {
 			args = append(args, "--release")
 		}
 		if _, err = run(root, time.Minute, fc, args...); err != nil {
 			return err
 		}
-		image := filepath.Join(root, "build/rv64-virt/rv64-kernel.elf")
+		image := filepath.Join(root, "build/rv64-virt", strings.ReplaceAll(example, "_", "-")+".elf")
 		hash, err := digest(image)
 		if err != nil {
 			return err
 		}
 		result := measurement{Image: hash}
-		for i := 0; i < repetitions; i++ {
-			log, err := run(root, 10*time.Second, qemu, "-machine", "virt", "-accel", "tcg", "-m", "128M", "-smp", "1", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none", "-net", "none", "-bios", bios, "-kernel", image)
+		if irq {
+			dump, err := run(root, 10*time.Second, "llvm-objdump", "-d", "--no-show-raw-insn", image)
+			if err != nil {
+				return err
+			}
+			if err = checkIRQCode(dump); err != nil {
+				return err
+			}
+		}
+		for i := 0; i < boots; i++ {
+			log, err := run(root, limit, qemu, "-machine", "virt", "-accel", "tcg", "-m", "128M", "-smp", "1", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none", "-net", "none", "-bios", bios, "-kernel", image)
 			if err != nil {
 				return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
 			}
@@ -149,13 +171,24 @@ func verify() error {
 			if err != nil {
 				return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
 			}
+			if irq {
+				if err = checkIRQLog(log); err != nil {
+					return err
+				}
+				result.Delivered = 100000
+				result.Dropped = 35999
+			}
 			result.Firmware = append(result.Firmware, start)
 			result.Kernel = append(result.Kernel, elapsed)
 		}
 		profiles[mode] = result
+		if irq {
+			fmt.Fprintf(os.Stderr, "%s: %d interrupts, %d dropped, register checks passed\n", mode, result.Delivered, result.Dropped)
+			continue
+		}
 		fmt.Fprintf(os.Stderr, "%s %d/%d: pre-entry %s, kernel %s\n", mode, repetitions, repetitions, summary(result.Firmware), summary(result.Kernel))
 	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{"schema": "fairyc.rv64-boot/v1", "qemu": strings.Split(version, "\n")[0], "opensbiSHA256": fwHash, "compilerSHA256": compilerHash, "timerHz": 10000000, "profiles": profiles})
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{"schema": schema, "qemu": strings.Split(version, "\n")[0], "opensbiSHA256": fwHash, "compilerSHA256": compilerHash, "timerHz": 10000000, "profiles": profiles})
 }
 
 func main() {
@@ -163,4 +196,35 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func checkIRQLog(log string) error {
+	if strings.Count(log, "\nIRQ\n") != 1 || !strings.Contains(log, "\nIRQ\n100000 035999\nFAIRY-RV64 OK ") {
+		return fmt.Errorf("invalid UART or timer counters: %s", log)
+	}
+	return nil
+}
+
+var instruction = regexp.MustCompile("(?m)^\\s*[0-9a-f]+:[ \\t]+([^ \\t\\n]+)")
+
+func checkIRQCode(dump string) error {
+	for _, name := range []string{"__atomic", "__sync", "pthread", "mutex", "spin_lock"} {
+		if strings.Contains(dump, name) {
+			return fmt.Errorf("unexpected helper: %s", name)
+		}
+	}
+	seen := map[string]bool{}
+	for _, m := range instruction.FindAllStringSubmatch(dump, -1) {
+		op := strings.TrimPrefix(m[1], "c.")
+		if op == "<unknown>" || strings.HasPrefix(op, "v") || strings.HasPrefix(op, "f") && op != "fence" && op != "fence.i" {
+			return fmt.Errorf("unexpected instruction: %s", op)
+		}
+		seen[op] = true
+	}
+	for _, op := range []string{"sret", "csrrw", "ecall", "fence", "wfi"} {
+		if !seen[op] {
+			return fmt.Errorf("missing %s", op)
+		}
+	}
+	return nil
 }

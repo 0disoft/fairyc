@@ -6,7 +6,18 @@
   "imageStart": 2149580800,
   "imageLimit": 2214592512,
   "stackBytes": 65536,
-  "sections": [".text", ".rodata", ".data", ".bss", ".stack"],
+  "sections": [
+    ".text",
+    ".rodata",
+    ".data",
+    ".bss",
+    ".stack"
+  ],
   "startupSHA256": "dae9e8ab541abeb9181022c8f1d8146bfa5418d0b4b25612d034ac798d2a1aaa",
-  "linkerSHA256": "389f2397372c75d5ad96c064b59a95b9958b931887a2fa7f7439cefa7d0b139e"
+  "linkerSHA256": "389f2397372c75d5ad96c064b59a95b9958b931887a2fa7f7439cefa7d0b139e",
+  "uartSHA256": "eb9adfe79e2454ab95d5b27eac5dea3fe8127cdd597360391836b6bf778c2fc7",
+  "timerSHA256": "ae64c7af8c27a3a6e54b61f7259c1797bd7dfa6c7bac7429ce0346b64038bb6b",
+  "uartTX": 268435456,
+  "uartStatus": 268435461,
+  "registerBytes": 1
 }
