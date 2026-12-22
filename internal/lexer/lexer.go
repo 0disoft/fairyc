@@ -335,17 +335,36 @@ func (s *scanner) emitTrivia(kind TriviaKind, start, end int) {
 		}
 		return
 	}
+	if len(s.tokens) == cap(s.tokens) && len(s.tokens) >= 256 {
+		s.growTokens(start)
+	}
 	s.tokens = append(s.tokens, Token{
 		Kind: Trivia, Trivia: kind, Span: diagnostic.Span{StartByte: start, EndByte: end},
 	})
 }
 
 func (s *scanner) emitWithoutBudget(kind Kind, start, end int, cooked string) {
+	if len(s.tokens) == cap(s.tokens) && len(s.tokens) >= 256 {
+		s.growTokens(start)
+	}
 	s.tokens = append(s.tokens, Token{
 		Kind:   kind,
 		Span:   diagnostic.Span{StartByte: start, EndByte: end},
 		Cooked: cooked,
 	})
+}
+
+func (s *scanner) growTokens(start int) {
+	n := len(s.tokens)
+	if start > 0 {
+		// Estimate from the consumed prefix. Bound growth by doubling in case
+		// dense code is followed by a large comment or literal.
+		used := int64(start)
+		remaining := int64(len(s.source)) - used
+		estimate := remaining * int64(n) / used
+		extra := min(int64(n), estimate+int64(n)/16)
+		s.tokens = slices.Grow(s.tokens, int(extra))
+	}
 }
 
 func (s *scanner) emitDiagnostic(code string, start, end int, repair diagnostic.Repair, token string) {
