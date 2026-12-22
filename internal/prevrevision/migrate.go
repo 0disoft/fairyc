@@ -82,25 +82,7 @@ func MigrateDeclarations(path string, input []byte) (Result, error) {
 }
 
 func parseMigrationSource(path string, input []byte) *syntax.Tree {
-	lexed := lexer.Lex(source.NewFile(path, input), source.NewBudget(source.DefaultLimits(), len(input)))
-	module := ""
-	for index := 0; index < len(lexed.Tokens); index++ {
-		if lexed.Tokens[index].Text(lexed.Source) != "module" {
-			continue
-		}
-		for index++; index < len(lexed.Tokens); index++ {
-			token := lexed.Tokens[index]
-			text := token.Text(lexed.Source)
-			if text == ";" {
-				break
-			}
-			if token.Kind != lexer.Trivia {
-				module += text
-			}
-		}
-		break
-	}
-	virtualPath := migrationVirtualPathForModule(path, module)
+	virtualPath := migrationVirtualPath(path, input)
 	return syntax.ParsePreviousRevision(source.NewFile(virtualPath, input), source.DefaultLimits())
 }
 

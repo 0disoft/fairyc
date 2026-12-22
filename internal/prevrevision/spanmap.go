@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"slices"
-
-	"github.com/0disoft/fairyc/internal/source"
-	"github.com/0disoft/fairyc/internal/syntax"
 )
 
 // SpanMapper maps byte spans through the exact two-pass previous-revision edit plan.
@@ -33,7 +30,7 @@ func BuildSpanMapper(path string, input []byte) ([]byte, SpanMapper, error) {
 	if err != nil {
 		return nil, SpanMapper{}, err
 	}
-	intermediateTree := syntax.ParsePreviousRevision(source.NewFile(migrationVirtualPath(path, intermediate), intermediate), source.DefaultLimits())
+	intermediateTree := parseMigrationSource(path, intermediate)
 	if len(intermediateTree.Diagnostics) != 0 {
 		return nil, SpanMapper{}, fmt.Errorf("intermediate parse produced %d diagnostics", len(intermediateTree.Diagnostics))
 	}
@@ -45,7 +42,7 @@ func BuildSpanMapper(path string, input []byte) ([]byte, SpanMapper, error) {
 	if err != nil {
 		return nil, SpanMapper{}, err
 	}
-	finalTree := syntax.Parse(source.NewFile(migrationVirtualPath(path, final), final), source.DefaultLimits())
+	finalTree := parseCurrentSource(path, final)
 	if len(finalTree.Diagnostics) != 0 {
 		return nil, SpanMapper{}, fmt.Errorf("final parse produced %d diagnostics", len(finalTree.Diagnostics))
 	}
