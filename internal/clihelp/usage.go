@@ -38,7 +38,7 @@ var commands = [...]usageLine{
 	goOnly(`layout <struct> [--analyze | --soa <length>] [--target <id>] [--json]`),
 	goOnly(`check --backend <c|native|interpreter> [--target <id>] [--locked]`),
 	goOnly(`experimental emit-webgpu [--locked]`),
-	goOnly(`experimental emit-batch --target <triple> --layout <aos|soa> --export <module::function> [--locked]`),
+	goOnly(`experimental emit-batch --target <triple> --layout <aos|soa> --export <module::function> [--simd128|--scalar] [--locked]`),
 	goOnly(`experimental build-kernel --board rv64-virt [--timer-irq] [--release] [--locked]`),
 	goOnly(`build --target <riscv64-none-elf|x86_64-none-elf> [--release] [--locked]`),
 	goOnly(`build --backend <native|c> [--target <id>] [--cpu <baseline|native|rv64gc>] [--release] [--cache] [--locked] [--timings] [--explain-cache]`),

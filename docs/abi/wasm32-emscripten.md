@@ -500,7 +500,8 @@ All 32-bit unsigned values fit in i64. The reverse conversion reports
 `Negative` below zero and `OutOfRange` above 4,294,967,295. The 64-bit
 SDK retains the upper bound of 9,223,372,036,854,775,807 for conversion
 to i64. A source check does not grant permission to export a Result
-through a scalar ABI. Other SDK imports remain outside this public
+through a scalar ABI. Name-first projects may also import the pure f32
+[std.engine module](../language/0033-engine-math.md). Other SDK imports remain outside this public
 browser profile. The reviewed Brownie adapter has a separate input list.
 
 The workspace lock identifies the distributed SDK. Compilation keys also

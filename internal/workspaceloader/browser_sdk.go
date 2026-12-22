@@ -25,6 +25,9 @@ func SelectBrowserSDK(input semantic.PackageInput, version string) (semantic.Pac
 	}
 	nameFirst := version == sdkstdlib.NameFirstVersion
 	allowed := []string{"std::num"}
+	if nameFirst {
+		allowed = append(allowed, "std::engine")
+	}
 	if !nameFirst {
 		if version != sdkstdlib.Version {
 			return semantic.PackageInput{}, fmt.Errorf("unsupported wasm32 SDK %s", version)

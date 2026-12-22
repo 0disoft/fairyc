@@ -42,7 +42,19 @@ static uint32_t fy_compute(const unsigned char *src, uint32_t n) {
         return FY_TRAP;
     }
 #endif
-    for (uint32_t i = 0; i < n; ++i) {
+    uint32_t i = 0;
+#ifdef FY_VECTOR_ROWS
+    if (n == 1) {
+        // The verified row always returns status zero. Keep the ordinary
+        // scalar rounding steps but specialize all column offsets.
+        fy_row(src, fy_buffers[back], 0, 1);
+        fy_size = FY_OUTPUT;
+        fy_front = back;
+        return FY_OK;
+    }
+    for (; i + 4 <= n; i += 4) fy_four(src, fy_buffers[back], i, n);
+#endif
+    for (; i < n; ++i) {
 #ifdef FY_BATCH_TRAPS
         active = i;
 #endif

@@ -134,7 +134,7 @@ func RuntimeRequirement(name string) string {
 		return "Linux hardware helpers"
 	case "std::vec", "std::allocator":
 		return "private storage"
-	case "std::search", "std::numeric":
+	case "std::search", "std::numeric", "std::engine":
 		return "scalar or vector IR"
 	default:
 		return "SDK core"

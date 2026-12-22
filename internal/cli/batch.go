@@ -12,11 +12,14 @@ import (
 )
 
 func emitBatch(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	schema := flagSchema{Command: "emit-batch", Experimental: true, Flags: []flagDefinition{{Name: "--target", Kind: flagScalar}, {Name: "--layout", Kind: flagScalar}, {Name: "--export", Kind: flagScalar}, {Name: "--locked"}}, Required: []string{"--target", "--layout", "--export"}}
+	schema := flagSchema{Command: "emit-batch", Experimental: true, Flags: []flagDefinition{{Name: "--target", Kind: flagScalar}, {Name: "--layout", Kind: flagScalar}, {Name: "--export", Kind: flagScalar}, {Name: "--simd128"}, {Name: "--scalar"}, {Name: "--locked"}}, Required: []string{"--target", "--layout", "--export"}}
 	values := map[string]string{}
 	flags, err := parseCommandFlags(args, schema, func(k, v string) error { values[k] = v; return nil })
 	if err != nil {
 		return invocationError(stderr, err.Error())
+	}
+	if flags["--simd128"] && flags["--scalar"] {
+		return invocationError(stderr, "choose either --simd128 or --scalar")
 	}
 	id := target.ID(values["--target"])
 	switch id {
@@ -44,7 +47,9 @@ func emitBatch(ctx context.Context, args []string, root string, out, stderr io.W
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	bundle, err := cbackend.EmitBatch(ctx, program, hir.QualifiedModulePath(pkg, values["--export"]), id, mode)
+	// Linux amd64 passed both workload gates. Other hosts require opt-in.
+	vector := flags["--simd128"] || (id == target.X8664LinuxGNU && mode == "soa" && !flags["--scalar"])
+	bundle, err := cbackend.EmitBatch(ctx, program, hir.QualifiedModulePath(pkg, values["--export"]), id, mode, vector)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -55,6 +60,11 @@ func emitBatch(ctx context.Context, args []string, root string, out, stderr io.W
 	data, err := zipLibraryMembers(files)
 	if err != nil {
 		return buildFailure(stderr, err)
+	}
+	if flags["--simd128"] {
+		mode += "-simd128"
+	} else if flags["--scalar"] {
+		mode += "-scalar"
 	}
 	path := "build/batch/" + string(id) + "-" + mode + ".zip"
 	if err = publishBuildArtifactWithOptions(root, path, data, true, buildPublicationOptions{Context: ctx, Mode: 0600}); err != nil {

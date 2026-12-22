@@ -64,7 +64,7 @@ func (a *emissionAnalysis) batchRecord(index int, mode string) (batchRecord, err
 }
 
 // EmitBatch uses target layouts for both the host plan and private row access.
-func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mode string) (BatchBundle, error) {
+func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mode string, simd128 bool) (BatchBundle, error) {
 	var b BatchBundle
 	if mode != "aos" && mode != "soa" {
 		return b, fmt.Errorf("invalid batch layout")
@@ -149,6 +149,16 @@ func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mo
 	w.WriteString("    return 0;\n}\n")
 	if len(a.structTypes[out].layout.Padding) != 0 {
 		w.WriteString("#define FY_PADDED_OUTPUT 1\n")
+	}
+	if simd128 {
+		lanes := 1
+		if mode == "soa" {
+			if code, ok := batchVectors(fn, input, output); ok {
+				w.WriteString(code)
+				lanes = 4
+			}
+		}
+		b.Header = fmt.Sprintf("#define FY_BATCH_LANES %d\n", lanes) + b.Header
 	}
 	w.WriteString(batchRuntime)
 	b.Source = w.String()

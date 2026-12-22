@@ -957,3 +957,11 @@ Follow [the GPU host procedure](examples/webgpu_submit/README.md) for
 native and Chrome readback. Require all 4096 pixels and the two RGBA
 hashes to agree. Report the adapter and backend. Track D3D12 and Firefox
 GPU results separately. Worker checks cannot establish a GPU pass.
+
+### Engine math and SIMD128
+
+Run `go test -count=1 ./internal/cli -run '^Test(V46|V43Batch|V258Typed)'`
+and the [paired native and Wasm harness](examples/engine_math/README.md).
+Require matching status and f32 results including tails. Check trap and
+status kernels still select scalar. Assess each target independently
+against the [two-workload gate](docs/benchmarks/engine-460/README.md).
