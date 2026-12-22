@@ -472,3 +472,4 @@ Product scope remains owned by `docs/product/02-spec.md`. Validation names are o
 - [0612: Supervisor page ownership and x86-64 entry](0612-page-ownership-and-long-mode.md)
 - [0613: Fixed-width arithmetic through explicit intrinsics](0613-fixed-integer-intrinsics.md)
 - [0614: Endian reads and call-scoped workspace](0614-endian-reads-and-borrowed-workspace.md)
+- [0615: Fixed-block aggregation](0615-bulk-lanes.md)

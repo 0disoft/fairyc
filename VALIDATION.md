@@ -1367,3 +1367,20 @@ the pinned engine and check abi5_composition for every input split,
 capacity zero then one, consumed and produced counts, truncated header
 and payload, and oversized frames. The reference profile lacks streams.
 No Brownie installation, guest policy or public C signature is changed.
+
+### v4.28 fixed-block aggregation
+
+Use the v4.22 frozen native object and linked profiles from the same
+checkout on Linux AMD64 with Go, GCC, GNU ld, objdump and jq. Run from
+the Fairy root with a new output path. See [ADR 0615](docs/adr/0615-bulk-lanes.md).
+
+```sh
+bash tools/brownie-baseline/test-lanes.sh "$work/objects/native" "$work/linked" "$work/lanes"
+```
+
+The runner executes the Brownie 3.70 bulk suite, all 16-bit equality
+masks, guarded tails, field offsets, forced scalar dispatch, fuel and
+stop checks. It retains generated C and disassembly. Each medians.csv
+row summarizes seven rotated samples of 20 executions per approved
+64 KiB plan. The thread CPU times include the test wrappers and VM.
+These are local comparisons, not release acceptance thresholds.
