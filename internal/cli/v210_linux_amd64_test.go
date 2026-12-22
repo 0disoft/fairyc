@@ -84,7 +84,11 @@ func TestV210Capabilities(t *testing.T) {
 			t.Fatal(out)
 		}
 		row := report.Targets[0]
-		if row.Features[backend.C][backend.Parallel].Available() != strings.Contains(id, "linux") || row.Features[backend.Native][backend.Resources].Available() != strings.Contains(id, "linux") || row.Features[backend.Native][backend.Enums].Available() != strings.Contains(id, "linux") || row.Features[backend.Interpreter][backend.Atomic].Available() {
+		resources := row.Features[backend.Native][backend.Resources]
+		if row.ID == target.RISCV64NoneELF && resources != (backend.Support{Status: "partial", Reason: "single-usize-board-handle"}) {
+			t.Fatal(out)
+		}
+		if row.Features[backend.C][backend.Parallel].Available() != strings.Contains(id, "linux") || resources.Available() != (strings.Contains(id, "linux") || row.ID == target.RISCV64NoneELF) || row.Features[backend.Native][backend.Enums].Available() != strings.Contains(id, "linux") || row.Features[backend.Interpreter][backend.Atomic].Available() {
 			t.Fatal(out)
 		}
 	}
