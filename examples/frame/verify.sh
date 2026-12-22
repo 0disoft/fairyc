@@ -4,6 +4,7 @@ root=$PWD
 dest=${1:?absolute fresh directory}
 case "$dest" in /*) ;; *) exit 2;; esac
 mkdir "$dest" "$dest/demo"
+sha256sum <"$FAIRYC" >"$dest/compiler.sha256"
 cp -R src fairy.toml "$dest/demo"
 cd "$dest/demo"
 "$FAIRYC" lock

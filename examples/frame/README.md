@@ -71,7 +71,52 @@ and trap (4 and 5) expose row and reason through batch getters or the
 returned object. Cancellation, deadline and worker failure are 6, 7
 and 8. Invalid JS arguments and overlapping submissions throw.
 
-## Local measurements
+## Per-workload selection on Linux amd64
+
+Run the two scripts above with the same compiler. Node.js reads the five
+fresh process logs and recomputes the decision from the raw pairs. Each
+process takes 50,000 pairs at one row and 200 at each of 64, 1,024, 4,099
+and 65,536 rows after ten warmups. The single-row frame entry delegates
+to the serial API. Compare medians of process p99 times for that entry
+and medians of process p50 times for throughput. Require a maximum 5%
+single-row regression and at least 2x speedup at the exact requested size.
+Each process checks output bytes and the integer case also compares the
+first trap and status row and reason. The report replays the selected
+paths and verifies the output fingerprints.
+
+```sh
+node --test policy.test.mjs
+taskset -c 0,2,4,6 node policy.mjs run "$out/x86_64-linux-gnu-aos-w4" 65536
+taskset -c 0,2,4,6 node policy.mjs run "$out/math" 65536
+```
+
+Use only trusted local build directories. Open `openPolicy(dir)` once at
+host startup and call the returned function with a row count. Reopen on
+any binary, plan, compiler, device or affinity change. The calibration
+pins the compiler bytes, generated C, header, layout, complete plan,
+linked benchmark executable, Linux version, device and four distinct
+physical cores. A missing or rejected calibration, insufficient evidence
+or an unmeasured count keeps the single-thread path. A verified four-lane
+SoA bundle uses SIMD there for groups of four with a scalar tail. Only
+`parallel` uses the pool. This example selects between the existing APIs
+for calls without timeout or cancellation. Continue using fy_frame_run
+for interruptible calls. A different engine executable needs its own
+calibration. Neither the compiler default nor browser scheduling changes.
+
+A separate build with `-DFY_FRAME_PROFILE` exposes `fy_frame_last` to
+the submitting owner after successful pool calls with at least two
+rows. The profile process records input snapshot, dispatch including
+setup, caller work, remaining join wait and output copy in nanoseconds.
+The single-row fast path leaves those fields untouched. Profile times
+do not enter the gate. For browser frames pass `{profile:true}` to run.
+Successful nonempty calls return per-slot timings in milliseconds.
+packMs and unpackMs cover host copies, postMs measures postMessage,
+roundTripMs includes scheduling, startup, Worker computation and reply,
+and runMs covers the Worker batch call. These intervals overlap and
+may round to zero at browser timer resolution.
+
+## Local measurements (historical baseline)
+
 
 Ubuntu, i5-12450H, GCC 15.2 -O3, four physical cores (0,2,4,6).
 Each run alternates call order, warms up ten pairs, then takes 100

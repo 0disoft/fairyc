@@ -23,13 +23,13 @@ async function check() {
       console.log(layout,width,await page.evaluate(async ({layout,width}) => {
         const {createFrame} = await import('./wasm32-unknown-emscripten-'+layout+'-w'+width+'/frame.mjs');
         const Real = Worker;
-        let stale = false;
+        let stale = false, delay = true;
         // Delay real replies only. Exercise the generation guard once.
         window.Worker = class extends Real {
           set onmessage(fn) {
             super.onmessage = fn && (e => {
               if (stale) e.data.generation--;
-              setTimeout(()=>fn(e), Math.random()*20);
+              if (delay) setTimeout(()=>fn(e), Math.random()*20); else fn(e);
             });
           }
         };
@@ -81,10 +81,16 @@ async function check() {
           stale=false;
           init();
           await run(0);
+          delay=false;
+          const {timings}=await run(0,{profile:true});
+          assert(timings.length===width && timings.reduce((s,t)=>s+t.count,0)===n);
+          for (const t of timings) for (const key of ['packMs','postMs','roundTripMs','runMs','unpackMs'])
+            assert(Number.isFinite(t[key]) && t[key]>=0);
+          assert(!('timings' in await run(0)));
           const closing=f.run(n,bytes);
           f.close();
           assert((await closing).code===6 && !f.read().length);
-          return 'e5b71fe4';
+          return JSON.stringify({hash:'e5b71fe4',timings});
         } finally { f.close(); window.Worker=Real; }
       },{layout,width}));
     }

@@ -21,9 +21,9 @@ export function createFrame() {
     for (const w of pool) w?.terminate();
     pool.length = 0;
   }
-  function run(n, input, {signal, timeoutMs = 0} = {}) {
+  function run(n, input, {signal, timeoutMs = 0, profile = false} = {}) {
     if (closed || stop || generation === Number.MAX_SAFE_INTEGER) throw new Error('frame unavailable');
-    if (!Number.isInteger(n) || n < 0 || n > plan.capacity ||
+    if (typeof profile !== 'boolean' || !Number.isInteger(n) || n < 0 || n > plan.capacity ||
         !(input instanceof Uint8Array) || !(input.buffer instanceof ArrayBuffer) ||
         input.length !== n * plan.input.strideBytes ||
         !Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 2147483647 ||
@@ -33,6 +33,7 @@ export function createFrame() {
     const deadline = timeoutMs && performance.now() + timeoutMs;
     const back = new Uint8Array(n * plan.output.strideBytes);
     const results = [];
+    const timings = profile ? [] : null;
     return new Promise(resolve => {
       let pending = 0, timer;
       function finish(result) {
@@ -43,7 +44,7 @@ export function createFrame() {
         if (!result.code) front = back;
         if (result.code >= 6 || result.code === 1) reset();
         for (const w of pool) if (w) w.onmessage = w.onerror = w.onmessageerror = null;
-        resolve(result);
+        resolve(profile && !result.code ? {...result, timings} : result);
       }
       function abort() { finish({code: 6}); }
       stop = abort;
@@ -55,8 +56,11 @@ export function createFrame() {
           const count = Math.floor(n * cuts[slot+1] / 8) - start;
           if (!count) continue;
           const w = pool[slot] ??= new Worker(new URL('./worker.mjs', import.meta.url), {type:'module'});
+          const before = profile && performance.now();
           const part = new Uint8Array(count * plan.input.strideBytes);
           copy(plan.input, input, n, start, part, count, 0, count);
+          const packed = profile && performance.now();
+          let sent, posted;
           const bytes = count * plan.output.strideBytes;
           pending++;
           w.onerror = w.onmessageerror = () => finish({code:8});
@@ -67,7 +71,10 @@ export function createFrame() {
             const {result, output} = data;
             if (result?.code === 0 && output instanceof Uint8Array &&
                 output.buffer instanceof ArrayBuffer && output.length === bytes) {
+              const received = profile && performance.now();
               copy(plan.output, output, count, 0, back, n, start, count);
+              if (profile) timings.push({slot, count, packMs:packed-before, postMs:posted-sent,
+                roundTripMs:received-sent, runMs:data.runMs, unpackMs:performance.now()-received});
               results[slot] = {code:0};
             } else if ([4,5].includes(result?.code) && Number.isInteger(result.row) &&
                        result.row >= 0 && result.row < count && Number.isInteger(result.reason) &&
@@ -79,7 +86,9 @@ export function createFrame() {
               finish(results.find(r => r?.code) ?? {code:0});
             }
           };
-          w.postMessage({generation:id, slot, count, input:part, bytes}, [part.buffer]);
+          if (profile) sent = performance.now();
+          w.postMessage({generation:id, slot, count, input:part, bytes, profile}, [part.buffer]);
+          if (profile) posted = performance.now();
         }
       } catch { finish({code:8}); }
     });

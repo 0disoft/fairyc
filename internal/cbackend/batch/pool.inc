@@ -78,6 +78,13 @@ static void fy_shutdown(void) {
     fy_frame.stop = fy_frame.generation = 0;
 }
 
+#ifdef FY_FRAME_PROFILE
+struct fy_frame_times fy_frame_last;
+#define FY_MARK(field) do { uint64_t end = fy_now(); fy_frame_last.field = end - stamp; stamp = end; } while (0)
+#else
+#define FY_MARK(field) ((void)0)
+#endif
+
 uint32_t fy_frame_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
                       void *output, uint32_t capacity, const _Atomic uint32_t *cancel,
                       uint32_t timeout_ms) {
@@ -94,7 +101,11 @@ uint32_t fy_frame_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
         fy_frame.deadline = now + (uint64_t)timeout_ms * 1000000;
     }
     if ((rc = fy_interrupted())) return rc;
+#ifdef FY_FRAME_PROFILE
+    uint64_t stamp = fy_now();
+#endif
     memcpy(fy_frame.snapshot, input, bytes);
+    FY_MARK(snapshot_ns);
 #ifdef FY_PADDED_OUTPUT
     memset(fy_buffers[fy_front ^ 1u], 0, capacity);
 #endif
@@ -114,10 +125,13 @@ uint32_t fy_frame_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
     ++fy_frame.generation;
     pthread_cond_broadcast(&fy_frame.ready);
     pthread_mutex_unlock(&fy_frame.lock);
+    FY_MARK(dispatch_ns);
     fy_chunk(&fy_frame.slots[0]);
+    FY_MARK(caller_ns);
     pthread_mutex_lock(&fy_frame.lock);
     while (fy_frame.pending) pthread_cond_wait(&fy_frame.done, &fy_frame.lock);
     pthread_mutex_unlock(&fy_frame.lock);
+    FY_MARK(join_ns);
     if ((rc = fy_interrupted())) return rc;
     for (unsigned i = 0; i < FY_WORKERS; ++i) {
         struct fy_slot s = fy_frame.slots[i];
@@ -131,6 +145,10 @@ uint32_t fy_frame_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
     }
     fy_size = capacity;
     fy_front ^= 1u;
+#ifdef FY_FRAME_PROFILE
+    stamp = fy_now();
+#endif
     memcpy(output, fy_buffers[fy_front], capacity);
+    FY_MARK(copy_ns);
     return FY_OK;
 }
