@@ -1046,3 +1046,13 @@ Require 100 successful boots per mode, exact interleaving of 70 timer
 events and five page faults, 64 ordered dequeues, six drops and both
 frames reclaimed. Keep the timer-only, Sv39-only and polling checks
 separate. No QEMU observation qualifies a physical board.
+
+### IRQ telemetry and repeated IDT regression
+
+Use the [mixed measurement protocol](examples/rv64_mixed/README.md#irq-measurements)
+and [x86-64 repeat procedure](examples/x86_64_kernel/README.md#repeated-regression).
+Check 100 fresh boots per profile in each emulator. Preserve uninstrumented
+mixed kernel behavior. Run the trace negative controls and
+`go test -count=1 ./tools/dev/fairyc-rv64-boot ./internal/cdriver`.
+Physical captures have their own pre-approved profile and manual review.
+When no board is present, keep physicalBoard at not-run.

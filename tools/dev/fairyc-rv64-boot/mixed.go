@@ -12,6 +12,10 @@ func checkMixed(log, trace string) error {
 	if strings.Count(log, counters) != 1 || !strings.Contains(log, "\n"+counters+"\nFAIRY-RV64 OK ") {
 		return fmt.Errorf("unexpected delivered, drained or dropped counts")
 	}
+	return checkInterleaving(trace)
+}
+
+func checkInterleaving(trace string) error {
 	faults := map[int]string{
 		1: "0000000040002000, desc=load_page_fault",
 		2: "0000000040000000, desc=exec_page_fault",

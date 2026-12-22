@@ -14,7 +14,7 @@ import (
 )
 
 func buildKernel(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	schema := flagSchema{Command: "build-kernel", Experimental: true, Flags: []flagDefinition{{Name: "--board", Kind: flagScalar}, {Name: "--sv39"}, {Name: "--timer-irq"}, {Name: "--release"}, {Name: "--locked"}}, Required: []string{"--board"}}
+	schema := flagSchema{Command: "build-kernel", Experimental: true, Flags: []flagDefinition{{Name: "--board", Kind: flagScalar}, {Name: "--sv39"}, {Name: "--timer-irq"}, {Name: "--irq-metrics"}, {Name: "--release"}, {Name: "--locked"}}, Required: []string{"--board"}}
 	board := ""
 	flags, err := parseCommandFlags(args, schema, func(name, value string) error {
 		if name == "--board" {
@@ -29,6 +29,9 @@ func buildKernel(ctx context.Context, args []string, root string, out, stderr io
 		return invocationError(stderr, err.Error())
 	}
 
+	if flags["--irq-metrics"] && !(flags["--sv39"] && flags["--timer-irq"]) {
+		return invocationError(stderr, "--irq-metrics requires --timer-irq and --sv39")
+	}
 	id := target.RISCV64NoneELF
 	label := "rv64-virt, LP64, OpenSBI S-mode"
 	if board == "x86_64-limine" {
@@ -86,7 +89,7 @@ func buildKernel(ctx context.Context, args []string, root string, out, stderr io
 	if id == target.X8664NoneELF {
 		image, err = cdriver.X86Kernel(ctx, plan.Module, flags["--release"])
 	} else {
-		image, err = cdriver.RV64Kernel(ctx, plan.Module, flags["--release"], timer, flags["--sv39"])
+		image, err = cdriver.RV64Kernel(ctx, plan.Module, flags["--release"], timer, flags["--sv39"], flags["--irq-metrics"])
 	}
 	if err != nil {
 		return buildFailure(stderr, err)

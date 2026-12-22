@@ -68,7 +68,7 @@ func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
 
 // RV64Kernel links only the compiler's reviewed boot inputs. The object-only
 // RV64GC route never participates in this LP64 link.
-func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer string, pages bool) ([]byte, error) {
+func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer string, pages, metrics bool) ([]byte, error) {
 	if m.Target != target.RISCV64NoneELF {
 		return nil, fmt.Errorf("expected RV64 freestanding module")
 	}
@@ -95,6 +95,12 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer s
 
 	script := virtScript
 	args := append([]string{"--target=riscv64-none-elf"}, rv64KernelFlags...)
+	if metrics {
+		if timer == "" || !pages {
+			return nil, fmt.Errorf("IRQ metrics require timer and Sv39")
+		}
+		args = append(args, "-DFAIRY_IRQ_METRICS")
+	}
 	if pages {
 		if timer != "" {
 			args = append(args, "-DFAIRY_COMBINED")

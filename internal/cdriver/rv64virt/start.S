@@ -43,6 +43,17 @@ _start:
 #ifdef FAIRY_SV39
     call .Lpages
 #endif
+#ifdef FAIRY_IRQ_METRICS
+    # The first two words belong to the trap window guard and kind.
+    la t0, .Lirq_bottom
+    addi t0, t0, 16
+    la t1, .Lirq_top
+    li t2, 0xa5a5a5a5a5a5a5a5
+.Lpaint:
+    sd t2, 0(t0)
+    addi t0, t0, 8
+    bltu t0, t1, .Lpaint
+#endif
     call main
 #ifdef FAIRY_COMBINED
     # Before publishing success, both leases and all four alias PTEs must be clear.
@@ -62,6 +73,26 @@ _start:
     ld t1, 0(t0)
     bne t1, sp, .Lfail
     bnez a0, .Lfail
+#ifdef FAIRY_IRQ_METRICS
+    la t0, .Lirq_bottom
+    addi t0, t0, 16
+    la t1, .Lirq_top
+    li t2, 0xa5a5a5a5a5a5a5a5
+.Lwater:
+    bgeu t0, t1, .Ldepth
+    ld t3, 0(t0)
+    bne t3, t2, .Ldepth
+    addi t0, t0, 8
+    j .Lwater
+.Ldepth:
+    sub s4, t1, t0
+    la a0, .Lstack_msg
+    call .Lprint
+    mv a0, s4
+    call .Lhex
+    li a0, 10
+    call .Lput
+#endif
     sub s3, s3, s2
     la a0, .Lok
     call .Lprint
@@ -136,6 +167,11 @@ board_dtb:
     ret
 .option pop
 .section .rodata.boot,"a",@progbits
+#ifdef FAIRY_IRQ_METRICS
+.Lstack_msg: .asciz "IRQ-STACK "
+.Lcycles_msg: .asciz "IRQ-CYCLES "
+.Lfault_msg: .asciz "PAGE-RETURN "
+#endif
 .Lok: .asciz "FAIRY-RV64 OK "
 .Lbad: .asciz "FAIRY-RV64 FAIL\n"
 .section .bss.boot,"aw",@nobits

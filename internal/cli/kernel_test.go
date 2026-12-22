@@ -88,6 +88,9 @@ func TestRV64FrameLifetime(t *testing.T) {
 func TestPageBoardContracts(t *testing.T) {
 	for _, tc := range []struct{ opts, source, want string }{
 		{"rv64-virt --timer-irq --sv39", "", "requires main::timer_event"},
+		{"rv64-virt --irq-metrics --timer-irq", "", "requires --timer-irq and --sv39"},
+		{"rv64-virt --irq-metrics --sv39", "", "requires --timer-irq and --sv39"},
+		{"x86_64-limine --timer-irq --sv39 --irq-metrics", "", "require rv64-virt"},
 		{"x86_64-limine --sv39", "", "require rv64-virt"},
 		{"x86_64-limine --timer-irq", "", "require rv64-virt"},
 		{"x86_64-limine", "", "requires board_protect"},

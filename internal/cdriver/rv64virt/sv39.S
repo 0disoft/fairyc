@@ -253,6 +253,21 @@ board_probe:
     sret
 #endif
 .Lresume_page:
+#ifdef FAIRY_IRQ_METRICS
+    # The print helpers clobber t0..t5 but preserve the argument registers.
+    mv a3, t3
+    mv a4, t4
+    la a0, .Lfault_msg
+    call .Lprint
+    mv a0, a3
+    call .Lhex
+    li a0, 32
+    call .Lput
+    mv a0, a4
+    call .Lhex
+    li a0, 10
+    call .Lput
+#endif
     mv ra, a2
     j .Lnone
 .option pop

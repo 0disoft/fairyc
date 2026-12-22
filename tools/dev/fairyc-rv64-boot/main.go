@@ -24,14 +24,15 @@ var supervisor = regexp.MustCompile("(?m)^Domain0 Next Mode +: S-mode$")
 var timer = regexp.MustCompile("(?m)^Platform Timer Device +: .* @ 10000000Hz$")
 
 type measurement struct {
-	Drained   int      `json:"drained,omitempty"`
-	Faults    int      `json:"faults,omitempty"`
-	Reclaimed int      `json:"reclaimed,omitempty"`
-	Delivered int      `json:"delivered,omitempty"`
-	Dropped   int      `json:"dropped,omitempty"`
-	Firmware  []uint64 `json:"preEntryTicks"`
-	Kernel    []uint64 `json:"kernelTicks"`
-	Image     string   `json:"elfSHA256"`
+	IRQ       *irqSummary `json:"irq,omitempty"`
+	Drained   int         `json:"drained,omitempty"`
+	Faults    int         `json:"faults,omitempty"`
+	Reclaimed int         `json:"reclaimed,omitempty"`
+	Delivered int         `json:"delivered,omitempty"`
+	Dropped   int         `json:"dropped,omitempty"`
+	Firmware  []uint64    `json:"preEntryTicks"`
+	Kernel    []uint64    `json:"kernelTicks"`
+	Image     string      `json:"elfSHA256"`
 }
 
 func run(root string, limit time.Duration, bin string, args ...string) (string, error) {
@@ -77,8 +78,12 @@ func summary(ticks []uint64) string {
 }
 
 func verify() error {
+	if len(os.Args) == 4 && os.Args[1] == "--physical" {
+		return physical(os.Args[2], os.Args[3])
+	}
 	irq := slices.Equal(os.Args[1:], []string{"--timer-irq"})
-	mixed := len(os.Args) == 3 && os.Args[1] == "--mixed" && filepath.IsAbs(os.Args[2])
+	metrics := len(os.Args) == 3 && os.Args[1] == "--metrics"
+	mixed := len(os.Args) == 3 && (os.Args[1] == "--mixed" || metrics) && filepath.IsAbs(os.Args[2])
 	var evidence string
 	if mixed {
 		evidence = os.Args[2]
@@ -87,7 +92,7 @@ func verify() error {
 		}
 	}
 	if !irq && !mixed && len(os.Args) > 1 {
-		return fmt.Errorf("usage: fairyc-rv64-boot [--timer-irq | --mixed /new/evidence]")
+		return fmt.Errorf("usage: fairyc-rv64-boot [--timer-irq | --mixed /new/evidence | --metrics /new/evidence | --physical DIR PROFILE_SHA256]")
 	}
 	example, boots, limit, schema := "rv64_kernel", repetitions, 10*time.Second, "fairyc.rv64-boot/v1"
 	if irq {
@@ -95,6 +100,9 @@ func verify() error {
 	}
 	if mixed {
 		example, schema = "rv64_mixed", "fairyc.rv64-mixed/v1"
+	}
+	if metrics {
+		schema = "fairyc.rv64-virt-metrics/v1"
 	}
 	fc := os.Getenv("FAIRYC")
 	if fc == "" {
@@ -154,6 +162,9 @@ func verify() error {
 		args := []string{"experimental", "build-kernel", "--board", "rv64-virt", "--locked"}
 		if mixed {
 			args = append(args, "--timer-irq", "--sv39")
+			if metrics {
+				args = append(args, "--irq-metrics")
+			}
 		} else if irq {
 			args = append(args, "--timer-irq")
 		}
@@ -189,6 +200,7 @@ func verify() error {
 				return err
 			}
 		}
+		var series irqSeries
 		for i := 0; i < boots; i++ {
 			opts := []string{"-machine", "virt", "-accel", "tcg", "-m", "128M", "-smp", "1", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none", "-net", "none", "-bios", bios, "-kernel", image}
 			var base string
@@ -214,7 +226,14 @@ func verify() error {
 				if err != nil {
 					return err
 				}
-				if err = checkMixed(log, string(trace)); err != nil {
+				if metrics {
+					if err = series.add(log); err == nil {
+						err = checkInterleaving(string(trace))
+					}
+				} else {
+					err = checkMixed(log, string(trace))
+				}
+				if err != nil {
 					return fmt.Errorf("%s boot %d: %w", mode, i+1, err)
 				}
 				result.Delivered, result.Drained, result.Dropped = 70, 64, 6
@@ -229,6 +248,7 @@ func verify() error {
 			result.Firmware = append(result.Firmware, start)
 			result.Kernel = append(result.Kernel, elapsed)
 		}
+		result.IRQ = series.summary()
 		profiles[mode] = result
 		if irq {
 			fmt.Fprintf(os.Stderr, "%s: %d interrupts, %d dropped, register checks passed\n", mode, result.Delivered, result.Dropped)

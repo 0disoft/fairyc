@@ -19,3 +19,27 @@ Require the debug console marker `FAIRY-X64 LONG IDT WP-PF OK`, one
 vector 14 protection write in the trace and isa-debug-exit status 33.
 Status 35 indicates a board failure. A reboot or timeout is a failed test.
 See [ADR 0612](../../docs/adr/0612-page-ownership-and-long-mode.md).
+
+## Repeated regression
+
+From the kit or checkout root, set absolute FAIRYC, LIMINE and BIOS paths.
+Use the same QEMU_DATA override as for the single run if required.
+
+```sh
+work=$(mktemp -d)
+sh examples/x86_64_kernel/verify.sh "$work/boots" --repeat
+gzip -dc "$work/boots/development-001.trace.gz" >"$work/one.trace"
+sh examples/x86_64_kernel/check-trace.sh "$work/one.trace"
+(cd "$work/boots" && sha256sum --quiet -c inputs.sha256 && sha256sum --quiet -c boots.sha256)
+```
+
+Each mode builds one ISO and starts 100 fresh QEMU processes. Each boot
+must exit with status 33, emit exactly one successful debug line and
+raise exactly one supervisor write protection fault. The register dump
+at that fault must have CR0.WP set, CR2 at the constant page, and the
+fixture's 4096-byte IDT at 0xffffffff80003000. The checker rejects altered
+fault codes, addresses, WP bits, IDT limits and duplicate records.
+Keep the raw serial data, exit status, debug output, compressed traces,
+QEMU version and checksums. Input checksums include absolute paths to
+external tools and firmware on the measurement host. Without --repeat,
+the usual two uncompressed traces remain available.
