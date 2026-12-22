@@ -50,7 +50,8 @@ func TestTraining(t *testing.T) {
 			t.Fatalf("%v: %v %s", args, e, b)
 		}
 	}
-	const plan = `{"program":"native-backend", "runs":[[]],"exitCodes":[42]}`
+	const plan = `{"program":"native-backend", "runs":[[]],"exitCodes":[42],"dependencies":["settings.txt"]}`
+	write("settings.txt", "original")
 	write("plan.json", plan)
 	source := read("src/main.fy")
 	write("src/main.fy", `
@@ -79,6 +80,13 @@ main() -> i32 {
 	run("", "train", "--plan", "plan.json", "--output", "trial")
 	verify := func(want string) { t.Helper(); run(want, "verify", "--plan", "plan.json", "--output", "trial") }
 	verify("")
+	for path, field := range map[string]string{"trial/train.profdata": "profileSHA256", "settings.txt": "sources"} {
+		saved := read(path)
+		write(path, saved+"changed")
+		verify("training inputs changed: " + field)
+		write(path, saved)
+		verify("")
+	}
 	for _, path := range []string{"plan.json", "trial/plan.json"} {
 		saved := read(path)
 		write(path, strings.Replace(plan, "[[]]", `[["changed"]]`, 1))
