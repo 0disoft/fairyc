@@ -87,3 +87,47 @@ func TestV43BatchRejections(t *testing.T) {
 		}
 	}
 }
+
+func TestV48Frame(t *testing.T) {
+	data, err := os.ReadFile("../../examples/frame/src/main.fy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := executionProject(t, "", string(data))
+	const cmd = "experimental emit-batch --export main::advance --layout soa --target "
+	for _, id := range []string{"x86_64-linux-gnu", "wasm32-unknown-emscripten"} {
+		if c, out, msg := runForTest(strings.Fields(cmd+id+" --workers 4"), root); c != 0 {
+			t.Fatal(c, out, msg)
+		}
+		z, err := zip.OpenReader(filepath.Join(root, "build", "batch", id+"-soa-w4.zip"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		for _, name := range []string{"batch.c", "batch.h", "batch.json", "worker.mjs", "frame.mjs"} {
+			raw, err := fs.ReadFile(z, name)
+			web := strings.HasPrefix(id, "wasm")
+			if !web && strings.HasSuffix(name, ".mjs") {
+				if err == nil {
+					t.Fatal(name)
+				}
+				continue
+			}
+			if err != nil || len(raw) == 0 || strings.Contains(string(raw), "__CUTS__") || strings.Contains(string(raw), "__PLAN__") {
+				t.Fatal(name, err)
+			}
+			if name == "batch.h" && strings.Contains(string(raw), "fy_frame_run") == web {
+				t.Fatal(id)
+			}
+		}
+	}
+	for _, args := range []string{"x86_64-linux-gnu --workers 3", "x86_64-linux-gnu --workers 0", "x86_64-windows-msvc --workers 4"} {
+		if c, _, msg := runForTest(strings.Fields(cmd+args), root); c == 0 || !strings.Contains(msg, "--workers") {
+			t.Fatal(args, c, msg)
+		}
+	}
+	irq := executionProject(t, "kernel.irq", "export struct P { status: u32 }\nexport tick(p: P) -> P { return p }")
+	if c, _, msg := runForTest(strings.Fields(strings.Replace(cmd, "advance", "tick", 1)+"x86_64-linux-gnu --workers 2"), irq); c == 0 || !strings.Contains(msg, "frame workers unavailable") {
+		t.Fatal(c, msg)
+	}
+}

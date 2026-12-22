@@ -216,11 +216,14 @@ The optional [supervisor timer](../adr/0610-rv64-timer-and-uart.md) requires a l
 
 ### Experimental batch source
 
-`fairyc experimental emit-batch --target <triple> --layout <aos|soa> --export <module::function> [--simd128|--scalar] [--locked]`
+`fairyc experimental emit-batch --target <triple> --layout <aos|soa> --export <module::function> [--simd128|--scalar] [--workers <1|2|4|8>] [--locked]`
 publishes `build/batch/<triple>-<layout>.zip` with C11 source, header,
 [batch plan](../../spec/cli/batch-v3.schema.json) and a Wasm-only JS
 binding. This [experimental contract](../../examples/batch/README.md)
 is independent of build-lib frame v1/v2 profiles and caches.
+The optional [frame executor](../../examples/frame/README.md) adds a
+`-wN` suffix after any scalar or SIMD suffix on Linux amd64 and Emscripten.
+The batch plan and default serial API are unchanged.
 
 ### Experimental WebGPU scene
 

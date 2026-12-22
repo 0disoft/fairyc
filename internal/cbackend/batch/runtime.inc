@@ -10,8 +10,14 @@ uint32_t fy_batch_open(void) {
     fy_owner = ++fy_epoch;
     return fy_owner;
 }
+#ifdef FY_FRAME_POOL
+static void fy_shutdown(void);
+#endif
 uint32_t fy_batch_close(uint32_t h) {
     if (!h || h != fy_owner) return FY_STALE;
+#ifdef FY_FRAME_POOL
+    fy_shutdown();
+#endif
     fy_owner = 0;
     return FY_OK;
 }
@@ -77,13 +83,19 @@ uint32_t fy_batch_read(uint32_t h, void *output, uint32_t bytes) {
     if (bytes) memcpy(output, fy_buffers[fy_front], bytes);
     return FY_OK;
 }
-uint32_t fy_batch_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
+static uint32_t fy_spans(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
                       void *output, uint32_t capacity) {
     uint32_t rc = fy_validate(h, n, bytes, capacity);
     if (rc || !n) return rc;
     if (!input || !output) return FY_LENGTH;
     uintptr_t a = (uintptr_t)input, b = (uintptr_t)output;
     if (a <= b ? b - a < bytes : a - b < capacity) return FY_OVERLAP;
+    return FY_OK;
+}
+uint32_t fy_batch_run(uint32_t h, uint32_t n, const void *input, uint32_t bytes,
+                      void *output, uint32_t capacity) {
+    uint32_t rc = fy_spans(h,n,input,bytes,output,capacity);
+    if (rc || !n) return rc;
     rc = fy_compute(input, n);
     return rc ? rc : fy_batch_read(h, output, capacity);
 }

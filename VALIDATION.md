@@ -974,3 +974,10 @@ Follow the [Sv39](examples/sv39/README.md) and
 fresh absolute output paths. Require both development and release images
 to pass their exception traces. The x86 object link probe alone does not
 exercise the IDT. Recheck the RV64 polling and timer runners separately.
+
+### Range frames (experimental)
+
+Run the [native and Worker checks](examples/frame/README.md) with a fresh
+absolute directory. Recheck all four widths, both layouts, the old batch
+tests and structured capture rejections. Measure sequential and parallel
+execution separately for each workload before enabling a host policy.

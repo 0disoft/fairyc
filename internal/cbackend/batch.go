@@ -5,11 +5,13 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/0disoft/fairyc/internal/backend"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/layout"
 	"github.com/0disoft/fairyc/internal/mir"
+	"github.com/0disoft/fairyc/internal/parallel"
 	"github.com/0disoft/fairyc/internal/target"
 )
 
@@ -23,6 +25,7 @@ var batchHeader string
 var batchSession string
 
 type BatchBundle struct {
+	Frame, Worker           string
 	Source, Header, Binding string
 	Plan                    []byte
 }
@@ -64,7 +67,7 @@ func (a *emissionAnalysis) batchRecord(index int, mode string) (batchRecord, err
 }
 
 // EmitBatch uses target layouts for both the host plan and private row access.
-func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mode string, simd128 bool) (BatchBundle, error) {
+func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mode string, simd128 bool, workers int) (BatchBundle, error) {
 	var b BatchBundle
 	if mode != "aos" && mode != "soa" {
 		return b, fmt.Errorf("invalid batch layout")
@@ -81,6 +84,9 @@ func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mo
 		return b, err
 	}
 	for _, fn := range a.functions {
+		if workers > 0 && fn.Execution == "kernel.irq" {
+			return b, fmt.Errorf("frame workers unavailable in kernel.irq")
+		}
 		if fn.ClosureTarget || len(fn.Effects)+len(fn.Resources)+len(fn.RegionScopes) != 0 || !allowedLibraryUnsafe(fn, false) {
 			return b, fmt.Errorf("batch requires effect-free safe functions")
 		}
@@ -163,6 +169,23 @@ func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mo
 	w.WriteString(batchRuntime)
 	b.Source = w.String()
 	b.Binding = batchSession
+	if workers > 0 {
+		cuts, err := parallel.FrameCuts(workers)
+		if err != nil {
+			return b, err
+		}
+		data, _ := json.Marshal(cuts)
+		switch id {
+		case target.X8664LinuxGNU:
+			b.Header += fmt.Sprintf("\n#define FY_WORKERS %d\n", workers) + frameHeader
+			b.Source = "#define FY_FRAME_POOL 1\n" + b.Source + "\nstatic const unsigned fy_cuts[] = {" + string(data[1:len(data)-1]) + "};\n" + framePool
+		case target.Wasm32Emscripten:
+			b.Frame = strings.NewReplacer("__PLAN__", string(b.Plan), "__CUTS__", string(data)).Replace(frameSession)
+			b.Worker = frameWorker
+		default:
+			return b, fmt.Errorf("unsupported frame target")
+		}
+	}
 	return b, nil
 }
 
@@ -171,8 +194,13 @@ func EmitBatch(ctx context.Context, p mir.Program, name string, id target.ID, mo
 const batchTraps = `
 #include <setjmp.h>
 #define FY_BATCH_TRAPS 1
+#ifdef FY_FRAME_POOL
+static _Thread_local jmp_buf fy_escape;
+static _Thread_local uint32_t fy_category;
+#else
 static jmp_buf fy_escape;
 static uint32_t fy_category;
+#endif
 _Noreturn void fy_runtime_trap(uint32_t category) {
     fy_category = category;
     longjmp(fy_escape, 1);
@@ -183,3 +211,15 @@ _Noreturn void fy_runtime_trap_at_v0(uint32_t category, const char *source,
     fy_runtime_trap(category);
 }
 `
+
+//go:embed batch/pool.h
+var frameHeader string
+
+//go:embed batch/pool.inc
+var framePool string
+
+//go:embed batch/frame.mjs
+var frameSession string
+
+//go:embed batch/worker.mjs
+var frameWorker string
