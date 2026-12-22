@@ -35,12 +35,12 @@ function preview() {
   try {
     mkdirSync(join(cwd,'src'));
     for(const [path,bytes] of Object.entries(files)) writeFileSync(join(cwd,path),bytes);
-    const p=spawnSync(cli,['migrate','--from','1','--to','4','--check','--json'],
+    const p=spawnSync(cli,['migrate','--from','1','--to','4','--check','--json','--trace'],
       {cwd,encoding:'utf8',timeout:120000,maxBuffer:8<<20});
     if(p.error) throw p.error;
     assert.equal(p.stderr,'');
     const chain=JSON.parse(p.stdout);
-    assert.equal(chain.schema,'fairyc.migration-chain/v1');
+    assert.equal(chain.schema,'fairyc.migration-chain/v2');
     assert.equal(chain.ready,p.status===1);
     assert.ok([1,3,7].includes(p.status));
     assert.deepEqual(readdirSync(cwd).sort(),['fairy.lock','fairy.toml','src']);

@@ -77,11 +77,7 @@ func executionReports(p Program, observe func(*Function, hir.SymbolID, Execution
 		f := &p.ForeignFunctions[i]
 		foreign[f.Symbol] = f
 	}
-	resources := map[hir.Type]*ResourceType{}
-	for i := range p.ResourceTypes {
-		r := &p.ResourceTypes[i]
-		resources[r.Type] = r
-	}
+	resources := NewDropIndex(p.ResourceTypes)
 	type fact struct {
 		node *executionNode
 		cost hir.Effect
@@ -144,31 +140,7 @@ func executionReports(p Program, observe func(*Function, hir.SymbolID, Execution
 				add(n, hir.EffectAlloc, witness, site)
 			}
 		}
-		locals := map[hir.SymbolID]hir.Type{}
-		for _, r := range f.Resources {
-			locals[r.Symbol] = r.Type
-		}
-		seen := map[hir.Type]bool{}
-		var drop func(hir.Type, hir.Span)
-		drop = func(t hir.Type, span hir.Span) {
-			if seen[t] {
-				return
-			}
-			seen[t] = true
-			if r := resources[t]; r != nil {
-				if r.DropSymbol != hir.NoSymbol {
-					link(r.DropSymbol, ExecutionSite{"execution-drop", span})
-				}
-				for _, field := range r.Fields {
-					drop(field.Type, span)
-				}
-			} else if v, ok := hir.OptionElement(t); ok {
-				drop(v, span)
-			} else if a, b, ok := hir.ResultElements(t); ok {
-				drop(a, span)
-				drop(b, span)
-			}
-		}
+		drop := resources.Walker(f, link)
 		for _, b := range f.Blocks {
 			for _, op := range b.Operations {
 				origin.Span = op.Span
@@ -181,7 +153,7 @@ func executionReports(p Program, observe func(*Function, hir.SymbolID, Execution
 				case OperationRegionPlace, OperationRegionReset:
 					add(n, hir.EffectAlloc, nil, origin)
 				case OperationDrop:
-					drop(locals[op.Symbol], op.Span)
+					drop(op.Symbol, op.Span)
 				case OperationAssembly, OperationCCallback:
 					add(n, unknown, nil, origin)
 				case OperationMemory:
@@ -291,4 +263,46 @@ func executionAllowed(f *Function, e hir.Effect) bool {
 		return e == floating || e == recursive || e == hir.EffectSubmit && f.Execution == "frame.submit"
 	}
 	return false
+}
+
+// DropIndex shares implicit cleanup edges between effects and target checks.
+type DropIndex map[hir.Type]*ResourceType
+
+func NewDropIndex(types []ResourceType) DropIndex {
+	index := DropIndex{}
+	for i := range types {
+		index[types[i].Type] = &types[i]
+	}
+	return index
+}
+
+// Walker reports each reachable cleanup type once per function.
+func (resources DropIndex) Walker(f *Function, link func(hir.SymbolID, ExecutionSite)) func(hir.SymbolID, hir.Span) {
+	locals := map[hir.SymbolID]hir.Type{}
+	for _, r := range f.Resources {
+		locals[r.Symbol] = r.Type
+	}
+	seen := map[hir.Type]bool{}
+	var drop func(hir.Type, hir.Span)
+	drop = func(t hir.Type, span hir.Span) {
+		if seen[t] {
+			return
+		}
+		seen[t] = true
+		if r := resources[t]; r != nil {
+			if r.DropSymbol != hir.NoSymbol {
+				link(r.DropSymbol, ExecutionSite{"execution-drop", span})
+			}
+			for _, field := range r.Fields {
+				drop(field.Type, span)
+			}
+		} else if v, ok := hir.OptionElement(t); ok {
+			drop(v, span)
+		} else if a, b, ok := hir.ResultElements(t); ok {
+			drop(a, span)
+			drop(b, span)
+		}
+	}
+
+	return func(id hir.SymbolID, span hir.Span) { drop(locals[id], span) }
 }

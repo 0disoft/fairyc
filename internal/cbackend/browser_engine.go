@@ -64,6 +64,11 @@ func emitEngine(p mir.Program, prefix string, id target.ID, extra []EngineRoot, 
 	for i, root := range engine.Roots {
 		names[i] = prefix + root.Function
 	}
+	if id == target.Wasm32Emscripten {
+		if err := backend.CheckBrowserLibrary(p, names, engineImport); err != nil {
+			return BrownieEngine{}, err
+		}
+	}
 	plan, err := prepareEmission(context.Background(), p, Profile{Target: id, Dialect: DialectC11}, emissionRequest{entry: names[0], additionalRoots: names, library: true, storageTransfers: storage})
 	if err != nil {
 		return BrownieEngine{}, err

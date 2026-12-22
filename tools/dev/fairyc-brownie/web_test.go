@@ -45,3 +45,21 @@ func TestWebReview(t *testing.T) {
 		}
 	}
 }
+
+func TestWeb24Review(t *testing.T) {
+	files, err := approvedInputs(web24Review, hashNative(web24Review))
+	if err != nil || len(files.Engine) != 26 || files.Engine["fairy.lock"] != "d69d7762693c3e9a08b506b5cd0bbc7793148df93e63389f65525079e49fb602" || files.Brownie["target.json"] == "" {
+		t.Fatal(err, files)
+	}
+	var r struct {
+		Language          int
+		SDK, EngineSHA256 string
+	}
+	if err = json.Unmarshal(web24Review, &r); err != nil || r.Language != 24 || r.SDK != sdkstdlib.NameFirstVersion || r.EngineSHA256 != migratedDigest {
+		t.Fatal(err, r)
+	}
+	bad := bytes.Replace(web24Review, []byte("2.2.0"), []byte("2.0.0"), 1)
+	if _, err := approvedInputs(bad, hashNative(bad)); err == nil {
+		t.Fatal("accepted substituted SDK")
+	}
+}

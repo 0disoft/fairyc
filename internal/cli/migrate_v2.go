@@ -50,7 +50,7 @@ func migrateIn(ctx context.Context, path, temp string, write bool, generation in
 	if err != nil {
 		return pipelineFailure(stderr, err)
 	}
-	before, code := migrationProgram(original, stderr, sourceInfo)
+	before, code := migrationProgram(original, stderr, sourceInfo, nil)
 	if code != ExitSuccess {
 		return code
 	}
@@ -75,7 +75,11 @@ func migrateIn(ctx context.Context, path, temp string, write bool, generation in
 			fmt.Fprintln(stderr, previewErr)
 		}
 	}
-	after, code := migrationProgram(staged, stderr, targetInfo)
+	var review *migrationReview
+	if chain != nil {
+		review = chain.Review
+	}
+	after, code := migrationProgram(staged, stderr, targetInfo, review)
 	if code != ExitSuccess {
 		if generation == 3 {
 			fmt.Fprintln(stderr, "fairyc: review language 24 execution effects in a separate copy. No files changed.")
@@ -353,7 +357,7 @@ func rollbackV2Edit(root *os.Root, edit migrationEdit) error {
 	return nil
 }
 
-func migrationProgram(w workspaceloader.Workspace, stderr io.Writer, snapshot *migrationSnapshot) (mir.Program, int) {
+func migrationProgram(w workspaceloader.Workspace, stderr io.Writer, snapshot *migrationSnapshot, review *migrationReview) (mir.Program, int) {
 	if snapshot != nil {
 		snapshot.SDK = w.SDKVersion()
 	}
@@ -366,6 +370,9 @@ func migrationProgram(w workspaceloader.Workspace, stderr io.Writer, snapshot *m
 		return mir.Program{}, pipelineFailure(stderr, err)
 	}
 	if !r.Verified {
+		if review != nil {
+			review.capture(w, r.Execution)
+		}
 		return mir.Program{}, checkLoadedWorkspace(w, "unlocked", workspaceCheckOptions{stable: true}, io.Discard, stderr)
 	}
 	if snapshot != nil {

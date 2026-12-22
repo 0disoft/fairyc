@@ -57,7 +57,27 @@ export function migrationGate(report,kit) {
   }
   assert.equal(ready,stages.length===3 && stages.at(-1).plan.ready);
   assert.equal(ready,report.status===1);
-  return {ready,stages:stages.map(({plan:{from,to,ready,reason}})=>({from,to,ready,reason}))};
+  return {ready,stages:stages.map(({plan:{from,to,ready,reason},review})=>({from,to,ready,reason,review}))};
+}
+
+export function reviewedEffects(migration) {
+  assert.equal(migration.stages.length,3);
+  const review=migration.stages[2].review;
+  assert.equal(review.status,'manual');
+  assert.equal(migration.ready,false);
+  const expected=new Map([
+    ['$p1::source_snapshot::duplicate','execution-call'],
+    ['$p1::source_snapshot::freeze_wide','execution-drop']
+  ]);
+  for(const d of review.diagnostics) {
+    assert.equal(d.code,'E7103');
+    assert.equal(d.effect,'alloc');
+    assert.equal(d.path[0],d.function);
+    assert.equal(d.sites[0].file,'src/source_snapshot.fy');
+    assert.equal(d.sites[1].role,expected.get(d.function));
+    assert.ok(expected.delete(d.function));
+  }
+  assert.equal(expected.size,0);
 }
 
 async function gate(root) {
@@ -71,8 +91,7 @@ async function gate(root) {
   if(engine24) {
     verifyTree(join(root,'engine24'),migrated.engine,migrated.lock);
     checkTrace(json(root,'effects24.json'));
-    assert.equal(migration.stages.length,3);
-    assert.ok(migration.ready || /^source_snapshot\.fy:[0-9]+:[0-9]+: E7103: execution contract public: alloc via .*::source_snapshot::(duplicate|freeze_wide) /.test(migration.stages[2].reason));
+    reviewedEffects(migration);
   }
   for(const name of ['native','reference']) {
     const receipt=json(root,'brownie/'+name+'.json');

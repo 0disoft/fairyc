@@ -90,7 +90,7 @@ func generateEngine(root, out string, approvedWeb bool) error {
 	defer os.RemoveAll(tmp)
 	digest, err := stage(root, tmp, func(sum string) bool {
 		if approvedWeb {
-			return sum == nativeDigest
+			return sum == nativeDigest || sum == migratedDigest
 		}
 		return reviewedVersion(sum) != ""
 	})
@@ -108,7 +108,7 @@ func generateEngine(root, out string, approvedWeb bool) error {
 	if err != nil {
 		return err
 	}
-	input, err = engineInput(input)
+	input, err = engineInput(input, w.SDKVersion())
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func generateEngine(root, out string, approvedWeb bool) error {
 
 // The reviewed snapshots pin std::vec in main only for the native SDK.
 // Remove that unused edge in the private graph, never from the staged bytes.
-func engineInput(input semantic.PackageInput) (semantic.PackageInput, error) {
+func engineInput(input semantic.PackageInput, version string) (semantic.PackageInput, error) {
 	input.Files = slices.Clone(input.Files)
 	var root hir.PackageID
 	for i, f := range input.Files {
@@ -186,5 +186,5 @@ func engineInput(input semantic.PackageInput) (semantic.PackageInput, error) {
 		return semantic.PackageInput{}, fmt.Errorf("missing reviewed main.fy std::vec pin")
 	}
 	input.Imports = slices.DeleteFunc(slices.Clone(input.Imports), func(v semantic.PackageImport) bool { return v.FromPackage == root && v.ImportPath == "std::vec" })
-	return workspaceloader.SelectBrowserSDK(input, sdkstdlib.Version)
+	return workspaceloader.SelectBrowserSDK(input, version)
 }

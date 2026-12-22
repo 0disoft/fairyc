@@ -18,6 +18,12 @@ import (
 //go:embed web370.json
 var webReview []byte
 
+// The alternate review only replaces the engine and its SDK. The host,
+// options and allowed symbols still come from the pinned base review.
+//
+//go:embed web370-24.json
+var web24Review []byte
+
 //go:embed web.mjs
 var webDriver []byte
 
@@ -29,6 +35,23 @@ func approvedInputs(data []byte, digest string) (webInputs, error) {
 	var inputs webInputs
 	if hashNative(data) != digest {
 		return inputs, fmt.Errorf("web review digest mismatch")
+	}
+	if bytes.Equal(data, web24Review) {
+		var overlay struct {
+			Base   string
+			Engine map[string]string
+		}
+		if err := json.Unmarshal(data, &overlay); err != nil {
+			return inputs, err
+		}
+		if overlay.Base != hashNative(webReview) {
+			return inputs, fmt.Errorf("web base review drift")
+		}
+		if err := json.Unmarshal(webReview, &inputs); err != nil {
+			return inputs, err
+		}
+		inputs.Engine = overlay.Engine
+		return inputs, nil
 	}
 	if !bytes.Equal(data, webReview) {
 		return inputs, fmt.Errorf("unsupported web review")
@@ -100,6 +123,9 @@ func web(review, digest, root, brownie, out string) error {
 		}
 	}
 	if err = generateEngine(engine, tmp, true); err != nil {
+		return err
+	}
+	if err = os.WriteFile(filepath.Join(tmp, "base.json"), webReview, 0600); err != nil {
 		return err
 	}
 	if err = os.WriteFile(filepath.Join(tmp, "review.json"), data, 0600); err != nil {

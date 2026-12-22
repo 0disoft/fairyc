@@ -6,11 +6,13 @@ import {verifyArchive} from "./archive.mjs";
 
 const hash=file=>createHash("sha256").update(read(file)).digest("hex");
 const text=file=>read(file,"utf8");
-const review=JSON.parse(text("review.json")), profile=JSON.parse(text("engine-profile.json"));
+const baseReview=JSON.parse(text("base.json")), selected=JSON.parse(text("review.json"));
+if(selected.schema==="fairyc.brownie-web-overlay/v1") assert.equal(selected.base,hash("base.json"));
+const review={...baseReview,...selected}, profile=JSON.parse(text("engine-profile.json"));
 const target=JSON.parse(text("target.json"));
 for(const key of ["engineSHA256","target","language","sdk","emcc","compileFlags","linkFlags","exports"]) {
     assert.deepEqual(profile[key],review[key],key);
-    assert.deepEqual(target[key],review[key],key);
+    assert.deepEqual(target[key],baseReview[key],key);
 }
 for(const key of ["memoryBytes","stackBytes","scalarExports"]) assert.deepEqual(target[key],review[key],key);
 assert.equal(profile.version,review.version);

@@ -10,8 +10,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -R "$engine" "$tmp/engine"
 mkdir "$tmp/web"
-review="$kit/share/brownie/web370.json"
-for file in $(jq -r '.brownie | keys[]' "$review"); do cp "$web/$file" "$tmp/web/"; done
+base="$kit/share/brownie/web370.json"
+case ${6:-21} in
+  21) review=$base ;;
+  24) review="$kit/share/brownie/web370-24.json" ;;
+  *) exit 2 ;;
+esac
+for file in $(jq -r '.brownie | keys[]' "$base"); do cp "$web/$file" "$tmp/web/"; done
 cd "$tmp"
 adapter="$kit/bin/fairyc-brownie"
 reject() {
@@ -20,7 +25,7 @@ reject() {
   test ! -e rejected
 }
 reject "$review" invalid "web review digest mismatch"
-sed 's/-O1/-O3/' "$review" >other.json
+sed 's/-O1/-O3/;s/2\.2\.0/2.2.1/' "$review" >other.json
 reject other.json "$(sha256sum other.json | cut -d' ' -f1)" "unsupported web review"
 for file in engine/src/vm.fy engine/fairy.lock web/scalar.c web/target.json; do
   cp "$file" saved

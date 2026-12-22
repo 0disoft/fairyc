@@ -204,6 +204,16 @@ The first blocked step is last in the report. Exit 1 means all three plans
 are ready with edits pending. Any rejected step retains its diagnostic exit
 code. No chained write or saved-plan application is available.
 
+Append `--trace` to this exact chain preview for the
+[version 2 report](../../spec/cli/migration-chain-v2.schema.json).
+Each attempted stage has a review status (`automatic` for a ready plan,
+`manual` otherwise). For E7103, inspect diagnostics by code, function,
+effect and path. Sites distinguish the declaration, call and implicit drop.
+Lines are one-based. Use `convertedLine` for the analyzed snapshot and
+`originalLine` only when mapped to local language 21 source. SDK sites
+may lack an original location. Exit codes and write restrictions are
+unchanged. The preview never grants an execution effect.
+
 Each snapshot identifies the selected SDK and ordinary and generic public
 interface hashes by package coordinate. An empty SDK or null hash map means
 the corresponding load or check did not complete. Compare the same stage

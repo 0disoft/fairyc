@@ -93,3 +93,26 @@ func TestMigrationResourceIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationTrace24(t *testing.T) {
+	root := boundaryProject(t, "v1")
+	putBoundary(t, root, "module main;\nimport std::bytes as bytes;\npub fn i32 answer(){let b=bytes::empty();return 77;}\nfn i32 main(){return answer()-77;}\n")
+	before := remoteTree(t, root)
+	var previous string
+	for range 2 {
+		code, out, msg := runForTest(strings.Fields("migrate --from 1 --to 4 --check --json --trace"), root)
+		var c migrationChain
+		if code != ExitSourceDiagnostics || msg != "" || json.Unmarshal([]byte(out), &c) != nil || c.Schema != "fairyc.migration-chain/v2" || c.Ready || len(c.Stages) != 3 || previous != "" && out != previous || !reflect.DeepEqual(before, remoteTree(t, root)) {
+			t.Fatal(code, out, msg)
+		}
+		previous = out
+		r := c.Stages[2].Review
+		if c.Stages[0].Review.Status != "automatic" || r.Status != "manual" || len(r.Diagnostics) != 1 {
+			t.Fatal(out)
+		}
+		d := r.Diagnostics[0]
+		if d.Code != "E7103" || d.Effect != "alloc" || d.Function != "$p1::main::answer" || len(d.Sites) < 2 || d.Sites[0].Original != 3 || d.Sites[0].File != "src/main.fy" || d.Sites[1].Role != "execution-drop" {
+			t.Fatal(d)
+		}
+	}
+}

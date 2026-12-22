@@ -49,3 +49,28 @@ main() -> i32 {
 		t.Fatal(code, out, msg)
 	}
 }
+
+func TestBrowser24Projection(t *testing.T) {
+	root := executionProject(t, "", `use std.text as text
+use std.bytes as bytes
+export clean() -> i32 {return 7}
+@effects(alloc)
+export denied() -> i32 {
+    b := bytes.empty()
+    return 0
+}
+export valid() -> bool {return text.validate_utf8(b"ok").is_ok}
+`)
+	run := func(cmd string) (int, string) {
+		code, out, msg := runForTest(strings.Fields(cmd), root)
+		return code, out + msg
+	}
+	for _, cmd := range []string{"lock", "check --target wasm32-unknown-emscripten", browserPlanCommand + "--export main::clean=fairy_clean", "check --locked"} {
+		if code, msg := run(cmd); code != ExitSuccess {
+			t.Fatal(cmd, code, msg)
+		}
+	}
+	if code, msg := run(browserPlanCommand + "--export main::denied=fairy_denied"); code == 0 || !strings.Contains(msg, "denied") || !strings.Contains(msg, "fy_std_buffer_drop_v0") {
+		t.Fatal(code, msg)
+	}
+}

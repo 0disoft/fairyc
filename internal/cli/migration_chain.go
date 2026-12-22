@@ -23,6 +23,7 @@ type migrationSnapshot struct {
 }
 
 type migrationStage struct {
+	Review *migrationReview  `json:"review,omitempty"`
 	Lines  map[string][]int  `json:"sourceLines,omitempty"`
 	Source migrationSnapshot `json:"source"`
 	Target migrationSnapshot `json:"target"`
@@ -38,9 +39,12 @@ type migrationChain struct {
 
 // Advance only via the exact verified output of the preceding preview.
 // No plan or file supplied by the caller is used to authorize writes.
-func migrationChainJSON(ctx context.Context, path string, out, stderr io.Writer) int {
+func migrationChainJSON(ctx context.Context, path string, out, stderr io.Writer, trace bool) int {
 	info, _ := debug.ReadBuildInfo()
 	report := migrationChain{Schema: "fairyc.migration-chain/v1", Compiler: versionText(info)}
+	if trace {
+		report.Schema = "fairyc.migration-chain/v2"
+	}
 	parent, err := os.MkdirTemp("", "fairyc-chain-")
 	if err != nil {
 		return packageFailure(stderr, err)
@@ -53,8 +57,17 @@ func migrationChainJSON(ctx context.Context, path string, out, stderr io.Writer)
 			return packageFailure(stderr, err)
 		}
 		stage := migrationStage{Plan: newMigrationPlan(from), Lines: map[string][]int{}}
+		if trace {
+			stage.Review = &migrationReview{Status: "manual"}
+			if from > 1 {
+				stage.Review.sourceLines = report.Stages[0].Lines
+			}
+		}
 		var diag bytes.Buffer
 		code = migrateIn(ctx, path, next, false, from, io.Discard, &diag, &stage.Plan, &stage)
+		if trace && stage.Plan.Ready {
+			stage.Review.Status = "automatic"
+		}
 		stage.Plan.Reason = strings.ReplaceAll(strings.TrimSpace(diag.String()), parent, "<preview>")
 		report.Stages = append(report.Stages, stage)
 		if code != ExitFormattingDifference || !stage.Plan.Ready {

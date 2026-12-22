@@ -57,3 +57,17 @@ test('reviewed snapshot effects require exactly the two audited allocation paths
   assert.throws(()=>checkTrace({...trace,functions:trace.functions.slice(1)}));
   assert.throws(()=>checkTrace({...trace,functions:[...trace.functions,{function:'$p1::vm::execute',effects:['alloc']}]}));
 });
+
+test('review the two snapshot diagnostics without reading message text',async()=>{
+  const {reviewedEffects}=await import('./gate.mjs');
+  const diagnostics=['duplicate','freeze_wide'].map((name,i)=>{
+    const fn='$p1::source_snapshot::'+name;
+    return {code:'E7103',function:fn,path:[fn],effect:'alloc',
+      sites:[{file:'src/source_snapshot.fy'},{role:i?'execution-drop':'execution-call'}]};
+  });
+  const review=ds=>reviewedEffects({ready:false,stages:[{},{},{reason:'translated',review:{status:'manual',diagnostics:ds}}]});
+  review(diagnostics);
+  assert.throws(()=>review(diagnostics.slice(1)));
+  assert.throws(()=>review([...diagnostics,diagnostics[0]]));
+  assert.throws(()=>review([diagnostics[0],{...diagnostics[1],effect:'wait'}]));
+});

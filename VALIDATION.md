@@ -1428,3 +1428,25 @@ A timing report alone never authorizes promotion. Record the mixed web
 control separately. Restore the previous kit and approved SDK in new
 slots, retaining the old lock, approvals and live sessions. Require a
 new generation and reject cross-session handles before migration.
+
+## Language 24 browser rehearsal
+
+Use a clean consumer kit, the reviewed Brownie 3.70 control, its original
+language 21 engine and web assets, Node and Emscripten 3.1.69. Set KIT,
+CONTROL, ENGINE, BROWNIE and a fresh OUT directory to absolute paths.
+The generic preview should stop for manual E7103 review. The second tool
+checks a separate, pinned conversion with the reviewed effects.
+
+```sh
+set -e
+t=tools/brownie-baseline
+node "$t/migration.mjs" "$KIT/bin/fairyc" "$CONTROL" "$BROWNIE" "$ENGINE" "$OUT/preview.json" || test "$?" = 3
+node "$t/migrate24.mjs" "$KIT/bin/fairyc" "$CONTROL" "$ENGINE" "$OUT/engine24"
+bash "$t/test-web.sh" "$KIT" "$OUT/engine24" "$BROWNIE/tools/web" 29976e9819408c065cd4ec78de2d52117564211c515a0c87122823a20e5c8f87 "$OUT/web24" 24
+node "$t/web24.mjs" "$OUT/web24" "$CONTROL" "$BROWNIE/build/web5/parity.json"
+bash "$t/test-web.sh" "$KIT" "$ENGINE" "$BROWNIE/tools/web" 59b70400195013fdd1ec736b2998bac1d892a91cf749431536317c399d0d4bbe "$OUT/web21"
+```
+
+Run only freshly built local modules. Keep both web build reports.
+The scalar rows must match the reviewed control. Malformed text must
+preserve the active plan. This rehearsal does not promote a candidate.

@@ -886,3 +886,20 @@ The [consumer handoff](../ops/v3.40.0-brownie-handoff.md) covers the
 signed ABI 5 cell conversion and whole-frame publication. See the
 [profile comparison](../benchmarks/frames-v2-340/README.md) before
 choosing between a shared X shift and independent XY updates.
+
+## Experimental language 24 byte and text projection
+
+Language 24 with SDK 2.2.0 can import `std.bytes` and `std.text` for
+read-only operations such as UTF-8 validation. Export signatures remain
+restricted. Reachability starts at the exports and includes implicit
+cleanup. Region allocation and calls to unapproved foreign symbols
+(including buffer release) reject the reachable path. Unused functions
+do not grant permission to call their dependencies.
+
+For the reviewed Brownie 3.70 engine only, the installed adapter can use
+[the language 24 overlay](../../tools/dev/fairyc-brownie/web370-24.json)
+with the unchanged language 21 host review. This pins the migrated tree,
+lock and projected SDK after excluding the unused vector dependency.
+The original lock still identifies the complete SDK. This does not admit
+arbitrary vector imports or qualify a paired native and browser release.
+See [validation](../../VALIDATION.md#language-24-browser-rehearsal).

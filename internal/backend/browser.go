@@ -29,6 +29,7 @@ func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFu
 	for _, f := range p.ForeignFunctions {
 		foreign[f.Symbol] = f
 	}
+	resources := mir.NewDropIndex(p.ResourceTypes)
 	parent := map[*mir.Function]*mir.Function{}
 	var queue []*mir.Function
 	for _, name := range roots {
@@ -56,9 +57,28 @@ func CheckBrowserLibrary(p mir.Program, roots []string, allow func(mir.ForeignFu
 		if f.CPU != "" || f.InlineBody != "" {
 			return reject("native CPU specialization or inline body")
 		}
+		var missingDrop bool
+		drop := resources.Walker(f, func(id hir.SymbolID, _ mir.ExecutionSite) {
+			next := symbols[id]
+			if next == nil {
+				missingDrop = true
+				return
+			}
+			if _, seen := parent[next]; !seen {
+				parent[next] = f
+				queue = append(queue, next)
+			}
+		})
 		for _, b := range f.Blocks {
 			for _, op := range b.Operations {
 				switch op.Kind {
+				case mir.OperationDrop:
+					drop(op.Symbol, op.Span)
+					if missingDrop {
+						return reject("unresolved cleanup")
+					}
+				case mir.OperationRegionPlace, mir.OperationRegionReset:
+					return reject("region allocation")
 				case mir.OperationAssembly:
 					return reject("native assembly " + op.Field)
 				case mir.OperationMemory:

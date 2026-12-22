@@ -31,6 +31,11 @@ func writeProfile(out, digest, instance string, engine cbackend.BrownieEngine) e
 
 func writeEngineProfile(out, digest, instance string, engine cbackend.BrownieEngine, approvedWeb bool) error {
 	version := reviewedVersion(digest)
+	language, sdk := 21, sdkstdlib.Version
+	if approvedWeb && digest == migratedDigest {
+		language, sdk = 24, sdkstdlib.NameFirstVersion
+		version = "3.70.0"
+	}
 	if approvedWeb && digest == nativeDigest {
 		version = "3.70.0"
 	}
@@ -39,7 +44,7 @@ func writeEngineProfile(out, digest, instance string, engine cbackend.BrownieEng
 	}
 	profile := map[string]any{
 		"schema": "fairyc.brownie-engine/v1", "target": target.Wasm32Emscripten,
-		"version": version, "engineSHA256": digest, "language": 21, "sdk": sdkstdlib.Version,
+		"version": version, "engineSHA256": digest, "language": language, "sdk": sdk,
 		"compiledSDK": instance, "emcc": cdriver.BrowserCompilerVersion,
 		"emission": engine,
 		"sources":  []string{"host.c", "abi5_runtime.c", "stage0_text_view.c"},

@@ -12,6 +12,7 @@ import (
 
 	"github.com/0disoft/fairyc/internal/ast"
 	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/semantic"
 )
 
@@ -43,7 +44,7 @@ func TestReviewedSDKProjection(t *testing.T) {
 		},
 		Imports: []semantic.PackageImport{{FromPackage: 1, ToPackage: 2, ImportPath: "std::vec"}, {FromPackage: 1, ToPackage: 2, ImportPath: "std::num"}},
 	}
-	got, err := engineInput(input)
+	got, err := engineInput(input, sdkstdlib.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestReviewedSDKProjection(t *testing.T) {
 		t.Fatal("mutated native input")
 	}
 	input.Files = append(input.Files, semantic.File{Path: "other.fy", Package: 1, Module: &ast.Module{Imports: main.Imports}})
-	if _, err := engineInput(input); err == nil || !strings.Contains(err.Error(), "std::vec") {
+	if _, err := engineInput(input, sdkstdlib.Version); err == nil || !strings.Contains(err.Error(), "std::vec") {
 		t.Fatal(err)
 	}
 }

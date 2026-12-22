@@ -27,6 +27,12 @@ func SelectBrowserSDK(input semantic.PackageInput, version string) (semantic.Pac
 	allowed := []string{"std::num"}
 	if nameFirst {
 		allowed = append(allowed, "std::engine")
+		for _, f := range input.Files {
+			if !f.BundledSDK && f.ExecutionContracts {
+				allowed = append(allowed, "std::bytes", "std::text")
+				break
+			}
+		}
 	}
 	if !nameFirst {
 		if version != sdkstdlib.Version {

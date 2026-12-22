@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:migration-chain:v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "compiler",
+    "ready",
+    "stages"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fairyc.migration-chain/v2"
+    },
+    "compiler": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ready": {
+      "type": "boolean"
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/stage"
+      },
+      "allOf": [
+        {
+          "prefixItems": [
+            {
+              "properties": {
+                "plan": {
+                  "properties": {
+                    "from": {
+                      "const": 1
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "plan": {
+                  "properties": {
+                    "from": {
+                      "const": 2
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "plan": {
+                  "properties": {
+                    "from": {
+                      "const": 3
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "if": {
+    "properties": {
+      "ready": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "stages": {
+        "minItems": 3,
+        "items": {
+          "properties": {
+            "plan": {
+              "properties": {
+                "ready": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sdk",
+        "interfaces",
+        "genericInterfaces"
+      ],
+      "properties": {
+        "sdk": {
+          "type": "string"
+        },
+        "interfaces": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "genericInterfaces": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "target",
+        "plan",
+        "review"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "target": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "plan": {
+          "$ref": "urn:fairyc:migration-plan:v1"
+        },
+        "sourceLines": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "review": {
+          "$ref": "#/$defs/review"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "automatic",
+            "manual"
+          ]
+        },
+        "diagnostics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/effect"
+          }
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "function",
+        "effect",
+        "path",
+        "sites"
+      ],
+      "properties": {
+        "code": {
+          "const": "E7103"
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sites": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "convertedLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "originalLine": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
