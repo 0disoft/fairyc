@@ -92,5 +92,5 @@ lane('d3d12',()=>{
   if(log===null) return {unavailable:'D3D12 adapter unavailable'};
   const digest=hash(join(work,'native.rgba'));
   assert.equal(digest,'f8cdc9e02e2c5f2b3333b13f3d1a43cfa71cdf2e32e86d18b19ebc19a2c6d8d4');
-  return {log,digest,dawn:hash(lib),hardware:!log.includes('software adapter')};
+  return {log,digest,dawn:hash(lib),hardware:!log.includes('software adapter') && !log.includes('Microsoft Basic Render Driver')};
 });

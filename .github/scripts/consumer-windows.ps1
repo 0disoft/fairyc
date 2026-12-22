@@ -10,6 +10,8 @@ $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Componen
 if (!$vs) { throw 'Visual Studio x64 tools unavailable' }
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+$dxc = Join-Path $env:WindowsSdkVerBinPath "x64"
+if (Test-Path "$dxc/dxcompiler.dll") { $env:PATH = "$dxc;$env:PATH" }
 Set-Location $env:RUNNER_TEMP
 npm install --prefix pw --ignore-scripts --no-fund --no-audit playwright@1.62.1
 $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"

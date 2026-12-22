@@ -82,6 +82,8 @@ static void adapter_ready(WGPURequestAdapterStatus status, WGPUAdapter a,
 }
 static void device_ready(WGPURequestDeviceStatus status, WGPUDevice d,
                          WGPUStringView msg, void *p, void *unused) {
+  if (status != WGPURequestDeviceStatus_Success && msg.data)
+    fprintf(stderr, "device request: %.*s\n", (int)msg.length, msg.data);
   REQUIRE(status == WGPURequestDeviceStatus_Success);
   ((Session *)p)->device = d;
 }
@@ -121,7 +123,8 @@ static void open_device(Session *s, const Scene *cpu, uint64_t id,
   REQUIRE(wgpuAdapterGetInfo(s->adapter, &info) == WGPUStatus_Success &&
           info.backendType == BACKEND);
 #if defined(_WIN32) && defined(FY_CONSUMER_PROBE)
-  if (info.adapterType == WGPUAdapterType_CPU) puts("software adapter");
+  if (info.adapterType == WGPUAdapterType_CPU || info.vendorID == 0x1414)
+    puts("software adapter");
 #endif
   printf("backend %u, adapter %.*s\n", info.backendType,
          (int)info.device.length, info.device.data);
