@@ -1,0 +1,118 @@
+--- host.c
++++ host.c
+@@ -9,8 +9 @@
+-static inline uint32_t bc5_bounded_word(uintptr_t value){
+-    if(value>UINT32_MAX)abort();
+-    return (uint32_t)value;
+-}
+-#define main bc5_unused_driver
+-#include "generated.c"
+-#undef main
+-#include "bindings.h"
++#include "fc5.h"
+@@ -20,6 +13 @@
+-typedef __typeof__(V1()) workspace;
+-typedef __typeof__(V8()) instruction;
+-typedef __typeof__(V9()) function_info;
+-_Static_assert(BC5_INSTRUCTION_MAX<=65536,"slot and destination indices must fit u16");
+-_Static_assert(sizeof(instruction)==24 && _Alignof(instruction)==_Alignof(uint32_t),
+-               "frozen instruction must occupy six aligned words");
++
+@@ -30,3 +18 @@
+-    fy_struct_slice code,functions;
+-    fy_i64_slice constants;
+-    fy_usize_slice sites;
++    const fc5_image *frozen;
+@@ -75,7 +61 @@
+-_Static_assert(_Alignof(bc5_image)%_Alignof(instruction)==0 &&
+-               _Alignof(bc5_image)%_Alignof(function_info)==0 &&
+-               sizeof(instruction)%_Alignof(function_info)==0 &&
+-               _Alignof(bc5_image)%_Alignof(int64_t)==0 &&
+-               sizeof(instruction)%_Alignof(int64_t)==0 &&
+-               sizeof(function_info)%_Alignof(int64_t)==0 &&
+-               _Alignof(int64_t)%_Alignof(uintptr_t)==0, "image slice alignment");
++
+@@ -84,4 +64,4 @@
+-static bc5_image *freeze(const workspace *p,const uint8_t *source,size_t size){
+-    uintptr_t meta[30]={0};
+-    uint8_t digest[64];
+-    const size_t pool=V6(p,(fy_mut_usize_slice){meta,30},(fy_mut_byte_slice){digest,64});
++static bc5_image *freeze(const fc5_workspace *p,const uint8_t *source,size_t size){
++    fc5_description description;
++    if(!fc5_describe(p,&description) || sizeof(bc5_image)%fc5_image_alignment())return NULL;
++    const size_t *meta=description.meta;
+@@ -89,4 +69 @@
+-    if(!count || count>BC5_INSTRUCTION_MAX || !functions || functions>BC5_FUNCTION_MAX || pool>count || meta[2]>BC5_PARAM_MAX)
+-        return NULL;
+-    size_t bytes=sizeof(bc5_image)+count*(sizeof(instruction)+sizeof(uintptr_t))+
+-                 functions*sizeof(function_info)+pool*sizeof(int64_t)+size;
++    size_t bytes=sizeof(bc5_image)+description.image_bytes+size;
+@@ -97,11 +74,4 @@
+-    instruction *code=(instruction *)(image+1);
+-    function_info *fn=(function_info *)(code+count);
+-    int64_t *values=(int64_t *)(fn+functions);
+-    uintptr_t *sites=(uintptr_t *)(values+pool);
+-    uint8_t *src=(uint8_t *)(sites+count);
+-    uintptr_t sizes[4]={0};
+-    if(!V7(p,(fy_mut_struct_slice){code,count},(fy_mut_i64_slice){values,pool},
+-           (fy_mut_usize_slice){sites,count},(fy_mut_struct_slice){fn,functions},
+-           (fy_mut_usize_slice){sizes,4}) || !sizes[0] || sizes[0]>count ||
+-           sizes[1]>sizes[0] || sizes[2]>sizes[0] ||
+-           sizes[3]>sizes[0] || meta[2]>sizes[0]-sizes[3]){
++    uint8_t *src=(uint8_t *)(image+1)+description.image_bytes;
++    size_t sizes[4];
++    image->frozen=fc5_freeze(p,image+1,description.image_bytes,sizes);
++    if(!image->frozen){
+@@ -116,4 +86 @@
+-    image->code=(fy_struct_slice){code,count};
+-    image->functions=(fy_struct_slice){fn,functions};
+-    image->constants=(fy_i64_slice){values,pool};
+-    image->sites=(fy_usize_slice){sites,count};
++    /* The frozen image owns all private slice descriptors. */
+@@ -131 +98 @@
+-    memcpy(d->digest,digest,sizeof digest);
++    memcpy(d->digest,description.digest,sizeof description.digest);
+@@ -145,3 +112,6 @@
+-    workspace *p=malloc(sizeof(*p)+size);
+-    if(!p)return BC5_LIMIT;
+-    uint8_t *src=(uint8_t *)(p+1);
++    size_t capacity=fc5_workspace_bytes();
++    void *storage=malloc(capacity+size);
++    if(!storage)return BC5_LIMIT;
++    fc5_workspace *p=fc5_init(storage,capacity);
++    if(!p){free(storage);return BC5_LIMIT;}
++    uint8_t *src=(uint8_t *)storage+capacity;
+@@ -149,2 +119 @@
+-    *p=V1();
+-    __auto_type e=V2(p,src,size);
++    fc5_event e=fc5_compile(p,src,size);
+@@ -153 +122 @@
+-        free(p);
++        free(storage);
+@@ -157 +126 @@
+-    free(p);
++    free(storage);
+@@ -245,2 +213,0 @@
+-    uint64_t *bases=storage+w->values,*lengths=bases+w->views,*stack=lengths+w->views;
+-    uint8_t *tags=(uint8_t *)(stack+w->frames);
+@@ -248,4 +215,2 @@
+-    __auto_type e=V3(im->code,im->constants,im->sites,im->functions,n?input:&empty,n,l->fuel,bc5_bits(until),mode,invalid,
+-        (fy_mut_i64_slice){(int64_t *)storage,w->values},(fy_mut_usize_slice){bases,w->views},
+-        (fy_mut_usize_slice){lengths,w->views},(fy_mut_byte_slice){tags,w->flags},
+-        (fy_mut_usize_slice){stack,w->frames});
++    fc5_event e=fc5_execute(im->frozen,n?input:&empty,n,l->fuel,bc5_bits(until),
++                            mode,invalid,storage,w->words);
+@@ -348,2 +313,5 @@
+-    __auto_type v=V5(im->code,im->constants,im->sites,im->functions,n,
+-                     (fy_mut_usize_slice){scratch,words},(fy_i64_slice){bounds,count?3*d->count:0});
++    fc5_proof v;
++    if(!fc5_analyze(im->frozen,n,scratch,words,bounds,count?3*d->count:0,&v)){
++        free(scratch);
++        return BC5_ARGUMENT;
++    }
+@@ -417 +385 @@
+-    __auto_type candidate=V4(src,n,(fy_mut_byte_slice){converted,sizeof converted});
++    fc5_conversion candidate=fc5_convert(src,n,converted,sizeof converted);
+@@ -477 +445 @@
+-    size_t used=V10(im->source,im->source_size,(fy_mut_usize_slice){words,sizeof words/sizeof *words});
++    size_t used=fc5_layouts(im->source,im->source_size,words,sizeof words/sizeof *words);

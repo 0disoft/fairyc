@@ -32,16 +32,29 @@ type BrownieEngine struct {
 // EmitBrownieEngine emits a private translation unit for the pinned SDK
 // adapter only. These entry points are never public Wasm exports.
 func EmitBrownieEngine(p mir.Program, prefix string) (BrownieEngine, error) {
+	return emitEngine(p, prefix, target.Wasm32Emscripten, nil, false)
+}
+
+// EmitNativeBrownieEngine uses the same resolved MIR roots as the Wasm
+// adapter. The migration and layout roots stay private to Linux.
+func EmitNativeBrownieEngine(p mir.Program, prefix string, storage bool) (BrownieEngine, error) {
+	return emitEngine(p, prefix, target.X8664LinuxGNU, []EngineRoot{
+		{"migration::convert", "convert"}, {"layouts::describe", "layouts"},
+	}, storage)
+}
+
+func emitEngine(p mir.Program, prefix string, id target.ID, extra []EngineRoot, storage bool) (BrownieEngine, error) {
 	engine := BrownieEngine{Roots: []EngineRoot{
 		{"ir::empty", "empty"}, {"compiler::compile", "compile"}, {"vm::execute", "execute"},
 		{"proof::analyze", "prove"}, {"bridge::describe", "describe"}, {"bridge::freeze", "freeze"},
 		{"main::encoded_instruction", "instruction"}, {"ir::function", "function"},
 	}}
+	engine.Roots = append(engine.Roots, extra...)
 	names := make([]string, len(engine.Roots))
 	for i, root := range engine.Roots {
 		names[i] = prefix + root.Function
 	}
-	plan, err := prepareEmission(context.Background(), p, Profile{Target: target.Wasm32Emscripten, Dialect: DialectC11}, emissionRequest{entry: names[0], additionalRoots: names, library: true})
+	plan, err := prepareEmission(context.Background(), p, Profile{Target: id, Dialect: DialectC11}, emissionRequest{entry: names[0], additionalRoots: names, library: true, storageTransfers: storage})
 	if err != nil {
 		return BrownieEngine{}, err
 	}

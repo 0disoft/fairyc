@@ -30,4 +30,3 @@ uint32_t bc5_bounded_word(uintptr_t value) {
 #endif
     return (uint32_t)value;
 }
-uint32_t bc5_width(void) { return 1; }

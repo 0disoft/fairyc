@@ -100,3 +100,34 @@ func TestReviewedLinkProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeProfileIsSeparate(t *testing.T) {
+	if reviewedVersion(nativeDigest) != "" {
+		t.Fatal("native digest admitted for Wasm")
+	}
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "src"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "fairy.toml"), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, profile := range []string{"native", "reference"} {
+		dir := filepath.Join(root, profile)
+		if err := native(root, dir, profile); err == nil || !strings.Contains(err.Error(), "unreviewed") {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Fatal("published rejected input")
+		}
+	}
+	for _, private := range []string{"fy_fn_", "fy_b_", "fy_struct", "__typeof__", "engine_instruction", "engine_function"} {
+		if strings.Contains(string(nativeHeader), private) {
+			t.Fatal(private)
+		}
+	}
+	if !strings.HasSuffix(cbackend.ABI5RuntimeSource(), "uint32_t bc5_width(void) { return 1; }\n") ||
+		strings.Contains(cbackend.ABI5CellRuntimeSource(), "bc5_width") {
+		t.Fatal("lane dispatch belongs to the host on Linux only")
+	}
+}

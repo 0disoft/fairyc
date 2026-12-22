@@ -20,7 +20,7 @@ const pins={
   'native/include/brownie_v5.h':'d1789c26f11b5cf283e8e5962901a75dc83a9ef777dfe8eb5ba901ac329e93eb',
 };
 
-function request(v,p) {
+export function request(v,p) {
   const src=Buffer.from(v.source),sig=Buffer.from(p.signature,'hex');
   const input=v.hex===undefined?Buffer.alloc(8*v.cells.length):Buffer.from(v.hex.repeat(v.repeat??1),'hex');
   v.cells?.forEach((x,i)=>input.writeBigUInt64LE(BigInt.asUintN(64,BigInt(x)),8*i));
@@ -29,7 +29,7 @@ function request(v,p) {
   return Buffer.concat([header,src,sig,input]);
 }
 
-function native(dir,profile,input,spec) {
+export function native(dir,profile,input,spec) {
   const exe=join(dir,profile);
   execFileSync('cc',['-std=c11','-Wall','-Wextra','-Werror','-I',dir,
     fileURLToPath(new URL('probe.c',import.meta.url)),join(dir,profile+"-lib","libbrownie.so.5"),'-o',exe]);

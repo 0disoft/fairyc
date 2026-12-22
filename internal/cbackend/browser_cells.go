@@ -14,7 +14,12 @@ var cellHelpers string
 var runtimeHelpers string
 
 // ABI5RuntimeSource returns the exact private C input used for static linking.
-func ABI5RuntimeSource() string { return "#define FY_CELL\n" + cellHelpers + runtimeHelpers }
+func ABI5RuntimeSource() string {
+	return ABI5CellRuntimeSource() + "uint32_t bc5_width(void) { return 1; }\n"
+}
+
+// ABI5CellRuntimeSource leaves lane dispatch to the native host.
+func ABI5CellRuntimeSource() string { return "#define FY_CELL\n" + cellHelpers + runtimeHelpers }
 
 // MIR verification has already bound each unsafe operation to its source
 // scope. Keep only direct call sites to the validated scalar declarations.

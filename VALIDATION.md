@@ -1130,3 +1130,45 @@ The recorder preserves the compiler exit status. The pinned source currently
 stops at the local edit identifier in expressions.fy. Treat this as a manual
 review item. Use original line numbers directly only for byte-identical
 assembled files. Keep consumer-owned source changes outside the control.
+
+### v4.22 native Brownie rehearsal
+
+The Linux kit includes fairyc-brownie. Use the v4.20 control, Brownie 3.70
+bundle and matching source repository. Run at the clean Fairy candidate
+checkout with GCC, GNU binutils, Node 26, jq, patch and rustc. Use separate
+output directories for the two builds. Only the pinned language 21 source
+snapshot and its exact regenerated lock are admitted.
+
+```sh
+kit="$work/pkg/kit"
+mkdir "$work/objects"
+"$kit/bin/fairyc-brownie" --native "$bundle/engine" "$work/objects/native"
+"$kit/bin/fairyc-brownie" --reference "$bundle/engine" "$work/objects/reference"
+bash tools/brownie-baseline/link-native.sh "$brownie" "$work/objects" "$work/linked"
+bash tools/brownie-baseline/test-native.sh "$work/objects" "$work/linked" "$bundle/native"
+node tools/brownie-baseline/record-native.mjs "$kit" "$control" "$bundle" "$work/objects" "$work/linked" "$work/brownie"
+node tools/brownie-baseline/review.mjs "$kit" "$work/brownie" > "$work/brownie-review.json"
+```
+
+The [header](tools/dev/fairyc-brownie/fc5.h) defines a version 1 trusted
+host boundary. Use only the header and object from the same output as
+fc5.json. The manifest identifies the compiler adapter, SDK instance, engine,
+lock, object, flags and private roots. The host supplies clock, cancellation
+and lane functions and links the five pinned runtime components. The
+reference build disables tree vectorization in both translation units.
+
+The link script applies [the host adaptation](tools/brownie-baseline/native-host.patch)
+to an isolated archive of Brownie commit b2e7fdd0. The host uses opaque
+workspace and image storage. Internal instruction and function types never
+cross the boundary. The adapter controls initialization, compilation, freeze,
+analysis, execution, conversion and layout queries. Host admission and policy
+checks still precede execution. Compile once per initialization and discard
+failed images. Release the workspace after freezing. Retain the image at its
+original address through all calls and allocate separate scratch per execution.
+No external bytecode loader or arbitrary C import facility is provided.
+
+Check both header identities, exported symbols, six-word events, short buffers,
+reference traces, packaged Rust bindings and all 33 native and reference
+observations. Keep the control unchanged. Treat these as local observations
+until independent reproduction. The Wasm adapter and general build-lib
+admission remain separate. Remove the rehearsal directory to undo the trial.

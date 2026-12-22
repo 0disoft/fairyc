@@ -10,9 +10,10 @@ git archive "$rev" LICENSE NOTICE LICENSING.md THIRD_PARTY_NOTICES.md GO-LICENSE
     tools/consumer-v4 examples/rv64_kernel examples/rv64_irq examples/rv64_mixed examples/sv39 examples/x86_64_kernel \
     examples/frame examples/scene examples/engine_math/src examples/engine_math/fairy.toml examples/batch examples/webgpu_submit examples/webgpu_move_x/sprite.wgsl >"$out/inputs.tar"
 tar xf "$out/inputs.tar" -C "$out/kit"
-for cmd in fairyc fairyc-lsp probe; do
+for cmd in fairyc fairyc-lsp probe fairyc-brownie; do
     pkg=./cmd/$cmd
     if [ "$cmd" = probe ]; then pkg=./tools/dev/fairyc-rv64-boot; fi
+    if [ "$cmd" = fairyc-brownie ]; then pkg=./tools/dev/fairyc-brownie; fi
     go build -mod=readonly -trimpath -buildvcs=true -o "$out/kit/bin/$cmd" "$pkg"
 done
 test "$rev" = "$(git rev-parse HEAD)"

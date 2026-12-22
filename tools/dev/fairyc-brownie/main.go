@@ -21,8 +21,15 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 4 && (os.Args[1] == "--native" || os.Args[1] == "--reference") {
+		if err := native(os.Args[2], os.Args[3], os.Args[1][2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie ENGINE_SOURCE OUTPUT_DIR")
+		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie [--native|--reference] ENGINE_SOURCE OUTPUT_DIR")
 		os.Exit(2)
 	}
 	if err := generate(os.Args[1], os.Args[2]); err != nil {
@@ -31,7 +38,7 @@ func main() {
 	}
 }
 
-func stage(root, tmp string) (string, error) {
+func stage(root, tmp string, native bool) (string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "src"))
 	if err != nil {
 		return "", err
@@ -57,7 +64,7 @@ func stage(root, tmp string) (string, error) {
 		}
 	}
 	got := fmt.Sprintf("%x", h.Sum(nil))
-	if reviewedVersion(got) == "" {
+	if (native && got != nativeDigest) || (!native && reviewedVersion(got) == "") {
 		return "", fmt.Errorf("unreviewed Brownie engine snapshot %s", got)
 	}
 	return got, nil
@@ -69,7 +76,7 @@ func generate(root, out string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	digest, err := stage(root, tmp)
+	digest, err := stage(root, tmp, false)
 	if err != nil {
 		return err
 	}
