@@ -66,7 +66,15 @@ func TestMigrationChain(t *testing.T) {
 		t.Fatal(detail)
 	}
 	root := boundaryProject(t, "v1")
-	putBoundary(t, root, "module main;\nfn i32 main(){\n let bool edit=true;\n if(edit){return 0;}\n return 1;\n}\n")
+	putBoundary(t, root, "module main;\nfn i32 main(){\n let bool edit=true;\n if(edit){return 0;}\n return 1;\n}\npub fn i32 answer(){return 77;}\n")
+	converted, result := check(root, ExitFormattingDifference)
+	if !converted.Ready || len(converted.Stages) != 3 {
+		t.Fatal(result)
+	}
+
+	// Ambiguous uses still carry the original line, not the output line.
+	root = boundaryProject(t, "v1")
+	putBoundary(t, root, "module main;\nfn i32 main(){\n if(true){let bool edit=true;\n if(edit){return 0;}}\n return 1;\n}\n")
 	c, out := check(root, ExitPackageFailure)
 	if c.Ready || len(c.Stages) != 1 || !strings.Contains(c.Stages[0].Plan.Reason, "input line 4") {
 		t.Fatal(out)

@@ -145,3 +145,24 @@ func TestV2MappedControls(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrateLocalPrefixNames(t *testing.T) {
+	const src = `module main;
+fn i32 main(){
+ let bool local_edit=false;
+ let bool edit=true;
+ // edit stays in prose
+ let key=b"edit";
+ if(edit && !local_edit){return 0;}
+ return 1;
+}`
+	data, err := MigrateV2(source.NewFile("main.fy", []byte(src)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"local_edit_: bool=true", "if(local_edit_ && !local_edit)", `b"edit"`, "// edit stays in prose"} {
+		if !bytes.Contains(data, []byte(part)) {
+			t.Fatalf("missing %q in %s", part, data)
+		}
+	}
+}

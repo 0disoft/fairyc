@@ -69,6 +69,7 @@ func MigrateV2Mapped(file source.File, moves map[int]int, lines *[]int) ([]byte,
 			text[i] = ""
 		}
 	}
+	renamePrefixLocals(tree, text, names)
 	clearTokens := func(start, end int) error {
 		for i := start; i < end; i++ {
 			if tokens[i].Kind == lexer.Trivia && tokens[i].Trivia != lexer.TriviaWhitespace {
@@ -401,4 +402,72 @@ func rangeHeader(t *syntax.Tree, n syntax.Node) (string, int, bool) {
 		}
 	}
 	return "for " + v[4] + " in " + v[6] + ".." + v[10], end, true
+}
+
+// Prefix operators can shadow a v1 local in expression position. Only
+// rename direct function-body locals when every occurrence in that
+// function is either the declaration or a subsequent bare path. A nested
+// declaration, capture, shorthand or ambiguous use stays manual.
+func renamePrefixLocals(tree *syntax.Tree, text []string, names map[int]int) {
+	paths := map[int]int{}
+	taken := map[string]bool{}
+	for i, tok := range tree.Tokens {
+		if tok.Kind == lexer.Identifier {
+			taken[text[i]] = true
+		}
+	}
+	for i, n := range tree.Nodes {
+		if n.Kind == syntax.KindPath && n.TokenEnd == n.TokenStart+1 {
+			paths[n.TokenStart] = i
+		}
+	}
+	for _, fn := range tree.Nodes {
+		if fn.Kind != syntax.KindFunction {
+			continue
+		}
+		for _, child := range fn.Children {
+			body := tree.Nodes[child]
+			if body.Kind != syntax.KindBlock {
+				continue
+			}
+			for _, id := range body.Children {
+				b := &tree.Nodes[id]
+				if b.Kind != syntax.KindBinding {
+					continue
+				}
+				switch b.Text {
+				case "edit", "view", "move", "try":
+				default:
+					continue
+				}
+				name := names[b.NameSpan.StartByte]
+				var refs []int
+				ok := true
+				for i := fn.TokenStart; i < fn.TokenEnd; i++ {
+					if i == name || tree.Tokens[i].Text(tree.Source) != b.Text {
+						continue
+					}
+					index, found := paths[i]
+					if !found || i < b.TokenEnd || tree.Nodes[index].Text != b.Text {
+						ok = false
+						break
+					}
+					refs = append(refs, i)
+				}
+				if !ok || len(refs) == 0 {
+					continue
+				}
+				fresh := "local_" + b.Text
+				for taken[fresh] {
+					fresh += "_"
+				}
+				b.Text = fresh
+				text[name] = fresh
+				for _, i := range refs {
+					tree.Nodes[paths[i]].Text = fresh
+					text[i] = fresh
+				}
+			}
+		}
+	}
 }
