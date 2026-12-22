@@ -44,3 +44,23 @@ export cull(b: Box) -> Visibility {
 export checked_row(m: Motion) -> Position {
     return Position{status: 0, x: m.x + m.dx, y: m.y + m.dy}
 }
+
+// Closed AABBs in the orthographic camera's clip space.
+export struct Bounds3 {
+    x: f32
+    y: f32
+    z: f32
+    radius: f32
+}
+
+export cull3(b: Bounds3) -> Visibility {
+    if !(b.radius >= 0.0 && b.x == b.x && b.y == b.y && b.z == b.z) {
+        return Visibility{status: 7, visible: 0}
+    }
+    if b.x + b.radius < -1.0 || b.x - b.radius > 1.0 ||
+       b.y + b.radius < -1.0 || b.y - b.radius > 1.0 ||
+       b.z + b.radius < 0.0 || b.z - b.radius > 1.0 {
+        return Visibility{status: 0, visible: 0}
+    }
+    return Visibility{status: 0, visible: 1}
+}

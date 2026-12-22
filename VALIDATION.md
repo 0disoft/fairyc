@@ -1028,3 +1028,12 @@ and follow the [native game instructions](tools/consumer-v4/README.md#independen
 from the extracted kit. Record native.json, both surface captures, web.json
 and comparison.json. Keep platform-specific SDK availability separate from
 the existing dawnReplay result.
+
+### 1080p sprite and visibility rehearsal
+
+Use the [mixed scene procedure](examples/scene/README.md) for native
+boundary checks, report tests, a pilot and five separate browser runs.
+Run the existing FGP1 and FGP2 checks separately. Retain the device,
+raw samples and per-process p99 values. Record GPU timestamps as
+unmeasured when unavailable. Browser callback intervals do not certify
+physical display timing.

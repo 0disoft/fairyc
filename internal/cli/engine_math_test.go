@@ -65,7 +65,7 @@ func TestV46FallibleBatchStaysScalar(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := executionProject(t, "", string(data))
-	for _, fn := range []string{"move_row", "checked_row", "cull"} {
+	for _, fn := range []string{"move_row", "checked_row", "cull", "cull3"} {
 		if c, out, msg := runForTest(strings.Fields("experimental emit-batch --target x86_64-linux-gnu --layout soa --simd128 --export main::"+fn), root); c != 0 {
 			t.Fatal(c, out, msg)
 		}

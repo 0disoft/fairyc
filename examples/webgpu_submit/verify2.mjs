@@ -35,7 +35,8 @@ export async function verify() {
     device.createRenderPipeline=desc=>{ pipelines++; return pipeline(desc); };
     const owner=scene.attach(device,context);
     const capture=async (token,w,h)=>{
-        const result=await scene.submit(token,true).done;
+        const result=await scene.submit(token,true,{profile:true}).done;
+        check(result.gpuMs===null && result.uploadMs>=0,"unrequested timestamps");
         check(result.pixels.length===w*h*4 && canvas.width===w && canvas.height===h,"resize");
         return digest(result.pixels);
     };

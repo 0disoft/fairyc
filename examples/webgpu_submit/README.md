@@ -96,3 +96,10 @@ the same context to resume the current packet. For continuous animation,
 submit on animation frames and keep at most three outstanding tickets.
 A stale completion resolves to null. Capture with `submit(owner,true)`
 only for offscreen validation. Each update must advance the revision.
+
+For optional pass timestamps and CPU upload timing, see the
+[mixed scene procedure](../scene/README.md#interpreting-evidence).
+Use a device requested with timestamp-query to collect GPU time.
+Without it the profiling result returns null for gpuMs. A free slot
+can retain a larger vertex buffer. The bound range is always the
+current packet's validated vertex length.

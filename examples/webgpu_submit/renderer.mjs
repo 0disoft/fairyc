@@ -32,10 +32,17 @@ export function createScene(packet, shader) {
     let cpu = parse(packet);
     let active, epoch = 0;
     const pending = new Set();
+    function destroySlot(slot) {
+        for (const b of slot.buffers) b?.destroy();
+        slot.buffers=[];
+        slot.clock?.query.destroy();
+        slot.clock?.resolve.destroy();
+        slot.clock?.read.destroy();
+        slot.clock=null;
+    }
     function clear(state) {
         for (const slot of state.slots) if (!slot.busy) {
-            for (const b of slot.buffers) b?.destroy();
-            slot.buffers=[];
+            destroySlot(slot);
         }
         state.context?.unconfigure();
     }
@@ -77,7 +84,7 @@ export function createScene(packet, shader) {
         clear(active);
         active=null;
     }
-    function submit(owner, capture=false) {
+    function submit(owner, capture=false, {profile=false}={}) {
         if (!active || active.owner!==owner || !Number.isSafeInteger(active.serial+1))
             throw Error("stale device");
         if (active.inFlight>=3) throw Error("in-flight limit");
@@ -94,14 +101,16 @@ export function createScene(packet, shader) {
         function keep(resource) { held.push(resource); return resource; }
         function upload(data,usage) {
             let b=slot.buffers[index];
-            if (!b || b.size!==data.byteLength) {
+            if (!b || b.size<data.byteLength) {
                 b?.destroy();
                 slot.buffers[index]=undefined;
                 b=d.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
                 slot.buffers[index]=b;
             }
             index++;
+            const start=profile && performance.now();
             d.queue.writeBuffer(b,0,data);
+            if (profile) uploadMs+=performance.now()-start;
             return b;
         }
         function release() {
@@ -109,14 +118,14 @@ export function createScene(packet, shader) {
             state.inFlight--;
             slot.busy=false;
             if (!revision || active!==state) {
-                for (const b of slot.buffers) b?.destroy();
-                slot.buffers=[];
+                destroySlot(slot);
             }
             for (const r of held) r.destroy();
         }
         pending.add(ticket);
         state.inFlight++;
-        let read;
+        let read,clock,uploadMs=0;
+        const timer=profile && revision && d.features.has("timestamp-query");
         try {
             const vertices=upload(cpu.vertices,GPUBufferUsage.VERTEX);
             const image=state.context && !capture ? state.context.getCurrentTexture() : keep(d.createTexture({size:[width,height],format:"rgba8unorm",
@@ -126,13 +135,29 @@ export function createScene(packet, shader) {
                 {binding:1,resource:{buffer:upload(cpu.uniform,GPUBufferUsage.UNIFORM)}}
             ]});
             const encoder=d.createCommandEncoder();
-            const pass=encoder.beginRenderPass({colorAttachments:[{view:image.createView(),
+            if (timer) {
+                if (!slot.clock) {
+                    const query=keep(d.createQuerySet({type:"timestamp",count:2}));
+                    const resolve=keep(d.createBuffer({size:16,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC}));
+                    const read=keep(d.createBuffer({size:16,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}));
+                    slot.clock={query,resolve,read};
+                    held.splice(-3);
+                }
+                clock=slot.clock;
+            }
+            const pass=encoder.beginRenderPass({
+                timestampWrites:clock ? {querySet:clock.query,beginningOfPassWriteIndex:0,endOfPassWriteIndex:1} : undefined,
+                colorAttachments:[{view:image.createView(),
                 loadOp:"clear",storeOp:"store",clearValue:[0,0,0,1]}]});
             pass.setPipeline(pipeline);
             pass.setBindGroup(0,group);
-            pass.setVertexBuffer(0,vertices);
+            pass.setVertexBuffer(0,vertices,0,cpu.vertices.byteLength);
             for (const [first,count] of cpu.draws) pass.draw(6,count,0,first);
             pass.end();
+            if (clock) {
+                encoder.resolveQuerySet(clock.query,0,2,clock.resolve,0);
+                encoder.copyBufferToBuffer(clock.resolve,0,clock.read,0,16);
+            }
             if (capture) {
                 read=keep(d.createBuffer({size:pitch*height,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST}));
                 encoder.copyTextureToBuffer({texture:image},{buffer:read,bytesPerRow:pitch},[width,height]);
@@ -149,13 +174,22 @@ export function createScene(packet, shader) {
             }
             finally { read.unmap(); }
         };
-        const done=Promise.allSettled([d.queue.onSubmittedWorkDone(),mapped()]).then(results=>{
+        const elapsed=async()=>{
+            if (!clock) return null;
+            await clock.read.mapAsync(GPUMapMode.READ);
+            try {
+                const [start,end]=new BigUint64Array(clock.read.getMappedRange());
+                if (end<start) throw Error("invalid GPU timestamps");
+                return Number(end-start)/1e6;
+            } finally { clock.read.unmap(); }
+        };
+        const done=Promise.allSettled([d.queue.onSubmittedWorkDone(),mapped(),elapsed()]).then(results=>{
             if (revision!==cpu.revision || active?.owner!==owner || ticket.deviceID!==owner.deviceID ||
                 ticket.generation!==epoch || ticket.submission>active.serial || ticket.submission<=active.published ||
                 !pending.has(ticket)) return null;
             for (const result of results) if (result.status==="rejected") throw result.reason;
             active.published=ticket.submission;
-            return {ticket,pixels:results[1].value};
+            return {ticket,pixels:results[1].value,...(profile?{uploadMs,gpuMs:results[2].value}:{})};
         }).finally(release);
         return {ticket,done};
     }
