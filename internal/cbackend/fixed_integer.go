@@ -87,16 +87,22 @@ func (e *emitter) emitFixedInteger(out *strings.Builder, op mir.Operation, dst, 
 	return nil
 }
 
-// Only direct checked-intrinsic temporaries are private to the scalar
+// Only direct checked results and byte inputs are private to the scalar
 // library. This does not admit arbitrary tagged locals or exported results.
-func fixedIntegerResults(fn mir.Function) map[mir.LocalID]bool {
+func intrinsicLocals(fn mir.Function) (map[mir.LocalID]bool, map[mir.LocalID]bool) {
 	results := make(map[mir.LocalID]bool)
+	views := make(map[mir.LocalID]bool)
 	for _, block := range fn.Blocks {
 		for _, op := range block.Operations {
 			if op.Kind != mir.OperationMemory {
 				continue
 			}
-			if _, _, ok := hir.FixedIntegerSignature(op.Operator); !ok {
+			_, _, fixed := hir.FixedIntegerSignature(op.Operator)
+			_, read := hir.Endian(op.Operator)
+			if read && len(op.Operands) == 2 && op.Operands[0].Kind == mir.OperandLocal {
+				views[op.Operands[0].Local] = true
+			}
+			if !fixed && !read {
 				continue
 			}
 			if _, _, checked := hir.ResultElements(op.Type); checked {
@@ -104,5 +110,16 @@ func fixedIntegerResults(fn mir.Function) map[mir.LocalID]bool {
 			}
 		}
 	}
-	return results
+	// MIR freezes the view before evaluating the offset. Include its source,
+	// but do not admit unrelated slices or mutable storage.
+	if len(views) > 0 {
+		for _, block := range fn.Blocks {
+			for _, op := range block.Operations {
+				if op.Kind == mir.OperationAssign && views[op.DestinationLocal] && len(op.Operands) == 1 && op.Operands[0].Kind == mir.OperandLocal {
+					views[op.Operands[0].Local] = true
+				}
+			}
+		}
+	}
+	return results, views
 }

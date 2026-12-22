@@ -151,6 +151,9 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 						report("assembly memory operand")
 					}
 				case mir.OperationMemory:
+					if _, ok := hir.Endian(o.Operator); ok {
+						continue
+					}
 					if _, ok := hir.VectorOperation(o.Operator); ok && hir.IsSIMD(o.OwnerType) {
 						plan := VectorPolicy(k, id, o.Operator, o.OwnerType)
 						if plan.Path == "unsupported" || plan.Path == "guarded-only" && f.CPU != "fma" {
@@ -174,7 +177,7 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 						}
 						switch o.Operator {
 						case "read_unaligned", "write_unaligned", "volatile_read", "volatile_write", "byte_swap", "compiler_barrier":
-						case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones", "bytes::read_u32_le", "bytes::read_u32_be":
+						case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
 						case "mem_copy", "mem_move", "mem_set", "mem_zero", "mem_compare":
 						case "mem::fill", "mem::copy":
 							if target.Freestanding(id) {

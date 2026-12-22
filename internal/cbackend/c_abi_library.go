@@ -511,8 +511,11 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			}
 			return fmt.Errorf("C ABI v1 requires an effect-free scalar body in %q", fn.Name)
 		}
-		fixedResults := fixedIntegerResults(fn)
+		fixedResults, readInputs := intrinsicLocals(fn)
 		for local, typ := range plan.localTypes[index] {
+			if plan.targetSpec.ID == target.Wasm32Emscripten && readInputs[local] && typ == hir.SharedBorrow(hir.TypeByteSlice) {
+				continue
+			}
 			if fixedResults[local] {
 				continue
 			}
@@ -560,6 +563,9 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			for _, op := range block.Operations {
 				switch op.Kind {
 				case mir.OperationMemory:
+					if _, ok := hir.Endian(op.Operator); ok {
+						continue
+					}
 					if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
 						continue
 					}

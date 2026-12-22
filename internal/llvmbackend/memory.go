@@ -78,6 +78,10 @@ func (b *builder) guardMemory(bad string) {
 
 func (b *builder) memory(o mir.Operation, a [3]string) {
 	x, y, n := a[0], a[1], a[2]
+	if read, ok := hir.Endian(o.Operator); ok {
+		b.decodeWord(o, x, y, read)
+		return
+	}
 	if f, ok := hardware.Query(o.Operator); ok {
 		spec, _ := target.Lookup(b.Target)
 		v := "false"
@@ -145,8 +149,6 @@ func (b *builder) memory(o mir.Operation, a [3]string) {
 		}
 		b.unit.Declarations[name] = fmt.Sprintf("declare i64 @%s(i64%s)", name, flag)
 		b.store(o.DestinationLocal, b.temp("call i64 @%s(i64 %s%s)", name, x, arg))
-	case "bytes::read_u32_le", "bytes::read_u32_be":
-		b.decodeWord(o, x, y)
 	case "mem::fill", "mem::copy":
 		n = b.temp("extractvalue %s %s, 1", viewIR, x)
 		x = b.temp("extractvalue %s %s, 0", viewIR, x)
@@ -218,26 +220,41 @@ func (b *builder) guardPointer(x string, align int) {
 
 // All currently supported native targets are little endian. Test the
 // offset separately so subtraction cannot turn an invalid offset into a hit.
-func (b *builder) decodeWord(o mir.Operation, view, off string) {
+func (b *builder) decodeWord(o mir.Operation, view, off string, read hir.EndianRead) {
 	n := b.temp("extractvalue %s %s, 1", viewIR, view)
 	valid := b.temp("icmp ule i64 %s, %s", off, n)
-	enough := b.temp("icmp uge i64 %s, 4", b.temp("sub i64 %s, %s", n, off))
+	safeOffset := b.temp("select i1 %s, i64 %s, i64 0", valid, off)
+	enough := b.temp("icmp uge i64 %s, %d", b.temp("sub i64 %s, %s", n, safeOffset), read.Width)
 	ok := b.temp("and i1 %s, %s", valid, enough)
 	id := b.next
 	t := b.typ(o.Type)
 	b.line("  br i1 %s, label %%word%d, label %%short%d", ok, id, id)
 	b.line("word%d:", id)
 	ptr := b.temp("extractvalue %s %s, 0", viewIR, view)
-	word := b.temp("load i32, ptr %s, align 1", b.temp("getelementptr i8, ptr %s, i64 %s", ptr, off))
-	if o.Operator == "bytes::read_u32_be" {
-		b.unit.Declarations["llvm.bswap.i32"] = "declare i32 @llvm.bswap.i32(i32)"
-		word = b.temp("call i32 @llvm.bswap.i32(i32 %s)", word)
+	width := fmt.Sprintf("i%d", read.Width*8)
+	word := b.temp("load %s, ptr %s, align 1", width, b.temp("getelementptr i8, ptr %s, i64 %s", ptr, off))
+	if read.Big {
+		name := "llvm.bswap." + width
+		b.unit.Declarations[name] = fmt.Sprintf("declare %s @%s(%s)", width, name, width)
+		word = b.temp("call %s @%s(%s %s)", width, name, width, word)
 	}
-	good := b.temp("insertvalue %s zeroinitializer, i32 %s, 1", t, word)
+	result := b.typ(read.Value)
+	if width != result {
+		ext := "zext"
+		if read.Signed {
+			ext = "sext"
+		}
+		word = b.temp("%s %s %s to %s", ext, width, word, result)
+	}
+	good := b.temp("insertvalue %s zeroinitializer, %s %s, 1", t, result, word)
 	b.line("  br label %%decoded%d", id)
 	b.line("short%d:", id)
 	tag := b.temp("insertvalue %s zeroinitializer, i32 1, 0", t)
-	bad := b.temp("insertvalue %s %s, i64 %s, 2", t, tag, off)
+	failure := "i64 " + off
+	if !read.OffsetError() {
+		failure = "i32 " + b.temp("select i1 %s, i32 %d, i32 %d", valid, hir.ReadShort, hir.ReadOffset)
+	}
+	bad := b.temp("insertvalue %s %s, %s, 2", t, tag, failure)
 	b.line("  br label %%decoded%d", id)
 	b.line("decoded%d:", id)
 	b.store(o.DestinationLocal, b.temp("phi %s [ %s, %%word%d ], [ %s, %%short%d ]", t, good, id, bad, id))

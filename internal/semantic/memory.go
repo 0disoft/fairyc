@@ -182,7 +182,7 @@ func (c *typeChecker) checkMemoryRanges(e *ast.Expression, name string, origins 
 
 func memoryName(name string, m *moduleScope) string {
 	prefix, member, ok := strings.Cut(name, "::")
-	if ok && (member == "read_u32_le" || member == "read_u32_be") {
+	if _, read := hir.Endian("bytes::" + member); ok && read {
 		if imported := m.imports[prefix]; imported != nil && imported.file.Module.Path == "std::bytes" {
 			return "bytes::" + member
 		}

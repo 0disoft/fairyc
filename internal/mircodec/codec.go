@@ -116,11 +116,14 @@ func programMIRVersion(program mir.Program) string {
 				case mir.OperationAssembly:
 					assembly = true
 				case mir.OperationMemory:
+					if _, ok := hir.Endian(block.Operations[i].Operator); ok {
+						unaligned = true
+					}
 					if hir.IsSIMD(block.Operations[i].OwnerType) {
 						simd = true
 					}
 					switch block.Operations[i].Operator {
-					case "read_unaligned", "write_unaligned", "byte_swap", "bytes::read_u32_le", "bytes::read_u32_be":
+					case "read_unaligned", "write_unaligned", "byte_swap":
 						unaligned = true
 					case "volatile_read", "volatile_write", "compiler_barrier":
 						volatile = true

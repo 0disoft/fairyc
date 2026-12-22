@@ -49,7 +49,10 @@ func (e *analysisBuilder) inspectMemory(index int, op mir.Operation) error {
 			return CapabilityError{Function: e.functions[index].Name, Feature: "volatile " + op.OwnerType.String()}
 		}
 	}
-	if op.Operator == "bytes::read_u32_le" || op.Operator == "bytes::read_u32_be" {
+	if read, ok := hir.Endian(op.Operator); ok {
+		if read.Signed {
+			e.i64Helpers.bitcast = true
+		}
 		_, _, feature, ok := e.resultCSpec(op.Type)
 		if !ok {
 			return fmt.Errorf("missing byte read result type")
@@ -76,6 +79,44 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation, cpu string)
 	}
 	a, b, n := args[0], args[1], args[2]
 	dst := fmt.Sprintf("fy_l_%d", op.DestinationLocal)
+	if read, ok := hir.Endian(op.Operator); ok {
+		tag, found := e.analysis.taggedByType[op.Type]
+		if !found {
+			return fmt.Errorf("missing byte read tag")
+		}
+		fmt.Fprintf(out, "    { uintptr_t offset = %s, length = (%s).length;\n", b, a)
+		failure := "offset"
+		if !read.OffsetError() {
+			failure = fmt.Sprintf("(offset > length ? %d : %d)", hir.ReadOffset, hir.ReadShort)
+		}
+		fmt.Fprintf(out, "      if (offset > length || length - offset < %d) %s = (fy_tagged_%d){ .tag = FY_RESULT_ERR, .p_1 = %s };\n", read.Width, dst, tag, failure)
+		fmt.Fprintf(out, "      else { const uint8_t *p = (%s).data + offset;\n", a)
+		width := 32
+		if read.Width == 8 || read.Signed {
+			width = 64
+		}
+		fmt.Fprintf(out, "        uint%d_t word = ", width)
+		for i := 0; i < read.Width; i++ {
+			if i != 0 {
+				out.WriteString(" | ")
+			}
+			j := i
+			if read.Big {
+				j = read.Width - 1 - i
+			}
+			fmt.Fprintf(out, "((uint%d_t)p[%d] << %d)", width, j, 8*i)
+		}
+		out.WriteString(";\n")
+		value := "word"
+		if read.Signed {
+			if read.Width < 8 {
+				fmt.Fprintf(out, "        if (word & (UINT64_C(1) << %d)) word |= UINT64_MAX << %d;\n", read.Width*8-1, read.Width*8)
+			}
+			value = "fy_bits_to_i64(word)"
+		}
+		fmt.Fprintf(out, "        %s = (fy_tagged_%d){ .tag = FY_RESULT_OK, .p_0 = %s }; } }\n", dst, tag, value)
+		return nil
+	}
 	if _, _, ok := hir.FixedIntegerSignature(op.Operator); ok {
 		return e.emitFixedInteger(out, op, dst, a, b)
 	}
@@ -114,27 +155,6 @@ func (e *emitter) emitMemory(out *strings.Builder, op mir.Operation, cpu string)
 			out.WriteString("      for (uintptr_t i = 0; i < sizeof(value); ++i) bytes[i] = ((const unsigned char *)&value)[sizeof(value)-1-i];\n")
 			fmt.Fprintf(out, "      memcpy(&%s, bytes, sizeof(value)); }\n", dst)
 		}
-		return nil
-	case "bytes::read_u32_le", "bytes::read_u32_be":
-		tag, ok := e.analysis.taggedByType[op.Type]
-		if !ok {
-			return fmt.Errorf("missing byte read tag")
-		}
-		fmt.Fprintf(out, "    { uintptr_t offset = %s, length = (%s).length;\n", b, a)
-		fmt.Fprintf(out, "      if (offset > length || length - offset < 4) %s = (fy_tagged_%d){ .tag = FY_RESULT_ERR, .p_1 = offset };\n", dst, tag)
-		fmt.Fprintf(out, "      else { const uint8_t *p = (%s).data + offset;\n", a)
-		fmt.Fprintf(out, "        %s = (fy_tagged_%d){ .tag = FY_RESULT_OK, .p_0 = ", dst, tag)
-		for i := 0; i < 4; i++ {
-			if i != 0 {
-				out.WriteString(" | ")
-			}
-			j := i
-			if op.Operator == "bytes::read_u32_be" {
-				j = 3 - i
-			}
-			fmt.Fprintf(out, "((uint32_t)p[%d] << %d)", j, 8*i)
-		}
-		out.WriteString(" }; } }\n")
 		return nil
 	case "bits::trailing_zeros", "bits::leading_zeros", "bits::count_ones":
 		fmt.Fprintf(out, "    { uint64_t x_bits = %s; %s = 0; ", a, dst)

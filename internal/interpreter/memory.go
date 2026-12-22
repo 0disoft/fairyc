@@ -126,23 +126,41 @@ func (r *executionState) executeMemory(locals map[mir.LocalID]runtimeValue, op m
 		return capabilityError("invalid byte slice operation")
 	}
 	n := dst.view().length
-	if op.Operator == "bytes::read_u32_le" || op.Operator == "bytes::read_u32_be" {
+	if read, ok := hir.Endian(op.Operator); ok {
 		offset := src.u64()
+		width := uint64(read.Width)
 		variant, payload := "err", src
-		if offset <= n && n-offset >= 4 {
-			var value uint32
-			for i := uint64(0); i < 4; i++ {
-				b, err := dst.byteAt(offset + i)
+		if offset > n || width > n-offset {
+			if !read.OffsetError() {
+				code := uint64(hir.ReadShort)
+				if offset > n {
+					code = hir.ReadOffset
+				}
+				payload = unsignedRuntimeValue(hir.TypeU32, code)
+			}
+		} else {
+			var word uint64
+			for i := uint64(0); i < width; i++ {
+				v, err := dst.byteAt(offset + i)
 				if err != nil {
 					return err
 				}
 				shift := i
-				if op.Operator == "bytes::read_u32_be" {
-					shift = 3 - i
+				if read.Big {
+					shift = width - 1 - i
 				}
-				value |= uint32(b) << (8 * shift)
+				word |= uint64(v) << (shift * 8)
 			}
-			variant, payload = "ok", runtimeValue{kind: valueU32, scalar: uint64(value), typ: hir.TypeU32}
+			variant = "ok"
+			switch read.Value {
+			case hir.TypeI64:
+				shift := 64 - 8*width
+				payload = i64Value(int64(word<<shift) >> shift)
+			case hir.TypeU64:
+				payload = runtimeValue{kind: valueStorageScalar, typ: read.Value, scalar: word}
+			default:
+				payload = unsignedRuntimeValue(read.Value, word)
+			}
 		}
 		result, err := r.resultValue(variant, payload)
 		if err != nil {

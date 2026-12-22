@@ -1,0 +1,11 @@
+schema = "fairyc.manifest/v1"
+
+[package]
+uid = "example.borrowed-workspace"
+name = "borrowed-workspace"
+version = "0.1.0"
+language = "fairyc-language/24"
+source = "src"
+
+[execution]
+"main::publish" = "frame.update"

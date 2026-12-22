@@ -353,7 +353,8 @@ func (p *parser) pathNode() (NodeID, string, bool) {
 		}
 		raw := (parts[0] == "str" || parts[0] == "CStr" || parts[0] == "byte_slice") && (p.peekText(1) == "from_raw_parts" || p.peekText(1) == "from_raw_parts_mut")
 		fixed := parts[0] == "bits" && p.peekText(2) == "(" && (strings.HasPrefix(p.peekText(1), "u64_") || strings.HasPrefix(p.peekText(1), "i64_checked_"))
-		if (p.v2.namespaces[parts[0]] || raw || (parts[0] == "bits" && (fixed || p.peekText(1) == "trailing_zeros" || p.peekText(1) == "leading_zeros" || p.peekText(1) == "count_ones"))) && p.match(".") {
+		endian := parts[0] == "bytes" && strings.HasPrefix(p.peekText(1), "read_") && p.peekText(2) == "("
+		if (p.v2.namespaces[parts[0]] || raw || endian || (parts[0] == "bits" && (fixed || p.peekText(1) == "trailing_zeros" || p.peekText(1) == "leading_zeros" || p.peekText(1) == "count_ones"))) && p.match(".") {
 			parts = append(parts, p.parseName())
 		}
 	}

@@ -1346,3 +1346,24 @@ divisors. Never invoke the external codec with a zero divisor. Check the
 error codes independently with BigInt. The web check calls actual Wasm
 exports in Node. No GPU or Worker is involved. No Brownie policy, bytecode
 or active SDK is changed. Delete the disposable output to undo the trial.
+
+### v4.27 endian reads and borrowed workspace
+
+Use Linux AMD64, GCC, the native LLVM toolchain, Emscripten 3.1.69,
+Node 26 and unzip. Use a new output directory. See the
+[read and lifetime contract](docs/adr/0614-endian-reads-and-borrowed-workspace.md).
+
+```sh
+go test -count=1 -mod=readonly ./internal/cli -run '^Test(Endian.*|BorrowedWorkspace.*|FixedScratch.*)$'
+bash tools/brownie-baseline/test-endian.sh "$kit/bin/fairyc" "$work/reads"
+```
+
+The interpreter runs the numeric fixture after a MIR codec round trip.
+The C and LLVM programs check numeric and ownership examples. Node
+compares WebAssembly against DataView at offsets 0 through 7. The
+scratch example uses raw cursor operations and requires a native host.
+For the Brownie 3.70 control, run the v4.22 link and native tests on
+the pinned engine and check abi5_composition for every input split,
+capacity zero then one, consumed and produced counts, truncated header
+and payload, and oversized frames. The reference profile lacks streams.
+No Brownie installation, guest policy or public C signature is changed.
