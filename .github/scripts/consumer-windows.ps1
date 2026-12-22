@@ -10,8 +10,6 @@ $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Componen
 if (!$vs) { throw 'Visual Studio x64 tools unavailable' }
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-$dxc = Join-Path $env:WindowsSdkVerBinPath "x64"
-if (Test-Path "$dxc/dxcompiler.dll") { $env:PATH = "$dxc;$env:PATH" }
 Set-Location $env:RUNNER_TEMP
 npm install --prefix pw --ignore-scripts --no-fund --no-audit playwright@1.62.1
 $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"
@@ -22,6 +20,12 @@ if ((Get-FileHash dawn.tgz).Hash -ne '9207c1c0796154f4167b458e0a94b90b68648f9e2c
 }
 tar -xzf dawn.tgz
 $env:DAWN = Join-Path $env:RUNNER_TEMP $asset
+curl.exe -fsSL --retry 3 -o dxc.zip https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip
+if ((Get-FileHash dxc.zip).Hash -ne "c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113") {
+    throw "DirectX Shader Compiler archive mismatch"
+}
+Expand-Archive dxc.zip dxc
+$env:DXC_BIN = Join-Path $env:RUNNER_TEMP "dxc/bin/x64"
 try {
     & $runner -Archive $zip -SHA256 $sha -Results "$env:RUNNER_TEMP\observed"
 } finally {

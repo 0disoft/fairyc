@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {cpus,release} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -88,9 +88,22 @@ lane('d3d12',()=>{
   const lib=join(env.DAWN,'lib/webgpu_dawn.lib');
   run(work,'cl.exe',['/nologo','/O2','/std:c11','/MD','/DFY_CONSUMER_PROBE','/I'+join(env.DAWN,'include'),
     join(dir,'dawn.c'),'/Fe:render.exe','/link',lib,'user32.lib','onecore_apiset.lib','dxguid.lib','d3d12.lib','dxgi.lib']);
-  const log=run(work,join(work,'render.exe'),[],true);
+  const dxc=env.DXC_BIN || (env.WindowsSdkVerBinPath && join(env.WindowsSdkVerBinPath,"x64"));
+  assert.ok(dxc,"Set DXC_BIN to the x64 DirectX Shader Compiler directory");
+  const libraries=["dxcompiler.dll","dxil.dll"];
+  const shaders={};
+  let log;
+  try {
+    for(const name of libraries) {
+      cpSync(join(dxc,name),join(work,name));
+      shaders[name]=hash(join(work,name));
+    }
+    log=run(work,join(work,"render.exe"),[],true);
+  } finally {
+    for(const name of libraries) rmSync(join(work,name),{force:true});
+  }
   if(log===null) return {unavailable:'D3D12 adapter unavailable'};
   const digest=hash(join(work,'native.rgba'));
   assert.equal(digest,'f8cdc9e02e2c5f2b3333b13f3d1a43cfa71cdf2e32e86d18b19ebc19a2c6d8d4');
-  return {log,digest,dawn:hash(lib),hardware:!log.includes('software adapter') && !log.includes('Microsoft Basic Render Driver')};
+  return {log,digest,shaders,dawn:hash(lib),hardware:!log.includes('software adapter') && !log.includes('Microsoft Basic Render Driver')};
 });

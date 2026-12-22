@@ -151,6 +151,9 @@ On Windows x64 use PowerShell 7.4+, Node 26, tar.exe and an x64 Visual
 Studio Developer shell with MSVC C11 and the Windows SDK. Make Playwright
 available via NODE_PATH and install Chrome. Set DAWN to the unpacked
 Dawn v20261218.113410 Windows Release SDK with include and lib directories.
+Set DXC_BIN to the x64 folder containing dxcompiler.dll and dxil.dll
+from DirectX Shader Compiler v1.10.2611. They are staged beside the
+renderer during device creation and removed after the process exits.
 Use the matching portable ZIP and launcher.
 
 ```powershell
