@@ -19,7 +19,7 @@ func rejects(t *testing.T, f func()) {
 func TestStamp(t *testing.T) {
 	src := "module public_cli_data;\npub fn ref str help(){return \"help\";}\npub fn ref str version(){return \"old\\n\";}\n"
 	valid := "Fairy C Stage 0\ncompiler: development\nsdk: sdk 1\nlanguage: lang/1\nruntime: abi/1\nrevision: unknown\nmodified: unknown\n"
-	for _, s := range []string{valid, strings.Replace(valid, "development", "a\"b", 1), strings.NewReplacer("development", "v0.0.0-20261016000000-0123456789ab+dirty", "revision: unknown", "revision: 0123456789abcdef", "modified: unknown", "modified: true").Replace(valid), strings.NewReplacer("development", "v1.2.3", "revision: unknown", "revision: 0123456789abcdef", "modified: unknown", "modified: false").Replace(valid), strings.NewReplacer("compiler:", "product: 4.28.0-dev\ncompiler:", "runtime:", "default console: fairyc-language/23\nruntime:").Replace(valid)} {
+	for _, s := range []string{valid, strings.Replace(valid, "development", "a\"b", 1), strings.NewReplacer("development", "v0.0.0-20261016000000-0123456789ab+dirty", "revision: unknown", "revision: 0123456789abcdef", "modified: unknown", "modified: true").Replace(valid), strings.NewReplacer("development", "v1.2.3", "revision: unknown", "revision: 0123456789abcdef", "modified: unknown", "modified: false").Replace(valid), strings.NewReplacer("compiler:", "product: 4.29.0-dev\ncompiler:", "runtime:", "default console: fairyc-language/23\nruntime:").Replace(valid)} {
 		if stamp(src, s) != strings.Replace(src, "\"old\\n\"", strconv.Quote(s), 1) {
 			t.Fatal(s)
 		}

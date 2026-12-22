@@ -1384,3 +1384,29 @@ stop checks. It retains generated C and disassembly. Each medians.csv
 row summarizes seven rotated samples of 20 executions per approved
 64 KiB plan. The thread CPU times include the test wrappers and VM.
 These are local comparisons, not release acceptance thresholds.
+
+### v4.29 same-revision rehearsal
+
+Follow the v4.19 support review with the previous kit and the v4.25
+Brownie rehearsal from the same clean candidate. Keep the installed kit
+under pkg/kit in the Brownie work directory before gate.mjs runs.
+Confirm the native receipt and 33 comparisons before timing. With the
+machine otherwise idle, run from the repository root on Ubuntu AMD64.
+
+```sh
+bash tools/brownie-baseline/compare.sh "$brownie" "$bundle/native" "$work/linked/native/libbrownie.so.5" "$work/performance"
+```
+
+The pinned 3.70 scalar and packet consumers compare results before
+printing thread CPU ns per row or packet. The last two scalar labels
+select range approval and batch mode (0 off, 1 on). Each of five fresh
+process pairs alternates library order. Keep all 40 paired measurements
+per condition. The separate wall probe measures preparation, in-process
+transaction p95, throughput and process peak RSS for an increment rule
+after four warmups. Library bytes exclude SDK assets. Compare medians
+of run medians (or run p95 values). Hold for >5% regression reproduced
+in at least three rounds, a >5% library size increase, or any mismatch.
+A timing report alone never authorizes promotion. Record the mixed web
+control separately. Restore the previous kit and approved SDK in new
+slots, retaining the old lock, approvals and live sessions. Require a
+new generation and reject cross-session handles before migration.
