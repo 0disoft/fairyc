@@ -1,9 +1,10 @@
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtempSync,rmSync,writeFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {decide,measurements} from './transition.mjs';
+import {checkConsumerArchive,decide,measurements} from './transition.mjs';
 import {summarize} from './compare.mjs';
 import {hash} from './pair.mjs';
 
@@ -46,4 +47,22 @@ test('three distinct alternating sets enforce the strict threshold and library i
   create('3',103);
   write('candidate',base);
   assert.throws(check);
+});
+
+test('consumer rollback must exercise the paired native and web files',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'fairyc-rollback-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const archive=join(dir,'candidate.tar.gz');
+  const files={'native/receipt.json':{sha256:hash('current')},'web/engine.wasm':{sha256:hash('paired')},
+    'reference/receipt.json':{sha256:hash('reference')}};
+  for(const name of ['native','web']) mkdirSync(join(dir,name));
+  function check(native,web) {
+    writeFileSync(join(dir,'native/receipt.json'),native);
+    writeFileSync(join(dir,'web/engine.wasm'),web);
+    execFileSync('tar',['-czf',archive,'-C',dir,'native','web']);
+    checkConsumerArchive(archive,files);
+  }
+  check('current','paired');
+  assert.throws(()=>check('previous','paired'),/native\/receipt.json/);
+  assert.throws(()=>check('current','previous'),/web\/engine.wasm/);
 });

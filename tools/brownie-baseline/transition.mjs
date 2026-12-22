@@ -17,6 +17,24 @@ const archive='pkg/fairyc-consumer-linux-amd64.tar.gz';
 
 const digest=(root,file)=>hash(read(root,file));
 const size=(root,file)=>statSync(join(root,file)).size;
+// The consumer report identifies the archive it ran, not the paired build.
+// Compare its two shipped trees with the inventory verified by gate().
+export function checkConsumerArchive(file,files) {
+  const shipped=Object.keys(files).filter(name=>name.startsWith('native/')||name.startsWith('web/'));
+  const names=execFileSync('tar',['-tzf',file],{encoding:'utf8'}).trimEnd().split('\n');
+  assert.deepEqual(names.filter(name=>!name.endsWith('/')).sort(),shipped.sort(),'consumer archive file list differs');
+  for(const name of shipped) {
+    const entry=files[name];
+    if(entry.link) {
+      const line=execFileSync('tar',['-tvzf',file,'--',name],{encoding:'utf8'});
+      assert.ok(line.startsWith('l') && line.endsWith(' '+name+' -> '+entry.link+'\n'),name);
+    } else {
+      const data=execFileSync('tar',['-xOzf',file,'--',name],{maxBuffer:64<<20});
+      assert.equal(hash(data),entry.sha256,'consumer archive differs from paired build: '+name);
+    }
+  }
+}
+
 
 export function decide(rows) {
   if(rows.some(r=>r.required && r.status==='failed')) return 'stop';
@@ -112,6 +130,7 @@ export async function transition(root) {
     assert.deepEqual(results.map(r=>[r.phase,r.version]),[['before','3.60.0'],['candidate','3.70.0'],['rollback','3.60.0']]);
     const previous=digest(dir,'previous.tar.gz');
     assert.deepEqual(results.map(r=>r.sha256),[previous,digest(dir,'candidate.tar.gz'),previous]);
+    checkConsumerArchive(join(dir,'candidate.tar.gz'),load('p0/pair.json').files);
     report.bytes.consumer=size(dir,'candidate.tar.gz');
     report.recovery={controlSwitches:100,consumerSHA256:results[1].sha256};
   }
