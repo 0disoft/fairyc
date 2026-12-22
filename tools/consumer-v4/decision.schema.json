@@ -79,7 +79,7 @@
     "text":{"type":"string","minLength":1},
     "binaries":{
       "type":"object","additionalProperties":false,"required":["compiler","lsp"],
-      "oneOf":[{"required":["probe"]},{"required":["archive"]}],
+      "minProperties":3,"maxProperties":3,
       "properties":{
         "compiler":{"$ref":"#/$defs/sha"},"lsp":{"$ref":"#/$defs/sha"},
         "probe":{"$ref":"#/$defs/sha"},"archive":{"$ref":"#/$defs/sha"}
