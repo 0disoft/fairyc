@@ -9,7 +9,9 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The current `fairyc` compiler (`main · v3.30.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The published `fairyc` compiler (`v3.30.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+
+**Development candidate · 4.32.0-dev.** The [Brownie transition review](VALIDATION.md#brownie-transition-review) covers the pinned 3.70 engine on Ubuntu AMD64 and experimental language 24 WebAssembly. The deployment switch still requires separate Brownie approval. Windows compiler tests do not qualify a Windows Brownie engine, GPU timing or physical boards.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Language Reference](docs/development/source-of-truth-language-and-backend.md) ·

@@ -1480,3 +1480,50 @@ still requires its original compiler and target. Keep the mixed control
 rehearsal available by omitting the flag and using the original web digest.
 Neither run authorizes promotion. Cost samples separate preparation, cell
 copy, batch and individual calls and exclude Worker messaging.
+
+## Brownie transition review
+
+The published v3.30.0 archives and the 4.32.0 development kit have
+different roles. Use a fresh WORK directory for one clean revision.
+Run the v4.19 full Linux, Windows, portable restore and web checks in WORK.
+Build the paired language 24 rehearsal in WORK/p0 using WORK/pkg/kit.
+Keep the original approved Brownie 3.60 and 3.70 bundles from the
+Brownie abi5-370-handoff document. Never use a live deployment directory.
+
+```sh
+set -e
+t=tools/brownie-baseline
+node --test "$t"/*.test.mjs
+bash "$t/recovery.sh" "$WORK" "$BROWNIE" "$BUNDLE" "$PRIOR360"
+# On an idle host, use one available logical CPU for all three sets.
+taskset -c "$CPU" bash "$t/measure.sh" "$WORK" "$BROWNIE" "$BUNDLE"
+node "$t/transition.mjs" "$WORK" >"$WORK/transition.json"
+```
+
+The transition tool runs the trusted local scalar replay. It recomputes
+the paired result and three sets of five alternating comparisons. Any
+set with a median regression above 5% in three or more rounds holds the
+candidate. The same limit applies separately to library growth. Keep the
+CPU results per row or packet, wall preparation and transaction p95,
+throughput, peak RSS and archive bytes distinct. Invalid inputs stop the
+review. Missing mandatory results or regressions hold it.
+
+The archived C, Rust and Worker consumers exercise 3.60 → paired 3.70 →
+3.60. The 100 Brownie deployment switches, generation isolation, rejected
+approvals and delayed responses use a separately reproduced language 21
+control. The paired SDK has no deployment approval. Never relabel a
+verification-only receipt as an approved release. Retain the original
+lock, approvals, session, kit and archive hashes in their own slots.
+
+Place verified stamped platform records and archives under WORK/transfer
+as linux.json and windows.json with their original archive names and
+sidecars. The tag must match the kit product without the development suffix.
+For an independent run use consumer-v4/decision.mjs with the release identity
+and WORK/operator/external/independentOperator. Record the actual host,
+raw game and boot traces and approved candidate switch and recovery log.
+The input.bin JSON binds kitSHA256, pair (paired report SHA-256), consumer
+(consumer archive SHA-256) and scenarios in order: game, boot,
+approved-candidate-switch, rollback. Manual reviewers must independently
+check operator identity, approval authority and the raw observations.
+A manual-review result never publishes or switches a channel. Board, Windows
+GPU and frame claims require separate measurements.

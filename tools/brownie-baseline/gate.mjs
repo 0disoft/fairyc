@@ -82,7 +82,7 @@ export function reviewedEffects(migration) {
   assert.equal(expected.size,0);
 }
 
-async function gate(root,paired) {
+export async function gate(root,paired) {
   const kitDir=join(root,'pkg/kit'),kit=kitIdentity(kitDir);
   const adapter=hash(read(kitDir,'bin/fairyc-brownie'));
   assert.ok(read(kitDir,'SHA256SUMS').toString().split('\n').includes(adapter+'  ./bin/fairyc-brownie'));
