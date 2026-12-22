@@ -60,3 +60,26 @@ func TestV45WebGPU(t *testing.T) {
 		}
 	}
 }
+
+func TestV414Packet(t *testing.T) {
+	words := []int32{2, 7, 1, 1, 1, 7, 20, 8, 8, 2, 1280, 720, 3, 4, 0, 255, 0, 5, 0, 1, 6}
+	b, err := gpuPacket(words)
+	if err != nil || len(b) != 132 || string(b[:4]) != "FGP2" {
+		t.Fatal(err, len(b))
+	}
+	for i, v := range map[int]uint32{1: 7, 2: 1, 3: 16, 4: 32, 5: 16, 6: 1, 7: 1, 13: 1280, 14: 720, 17: math.Float32bits(1280), 18: math.Float32bits(720)} {
+		if binary.LittleEndian.Uint32(b[i*4:]) != v {
+			t.Fatal(i)
+		}
+	}
+	for _, tc := range [][2]int32{{0, 3}, {1, 0}, {1, -1}, {2, 0}, {2, 2}, {10, 0}, {11, -1}, {10, 4097}, {18, 1}, {19, 0}} {
+		bad := append([]int32(nil), words...)
+		bad[tc[0]] = tc[1]
+		if _, err := gpuPacket(bad); err == nil {
+			t.Fatal(tc)
+		}
+	}
+	if _, err := gpuPacket(words[3:]); err == nil {
+		t.Fatal("FGP1 size")
+	}
+}

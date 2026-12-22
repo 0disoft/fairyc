@@ -60,6 +60,14 @@ func emitWebGPU(ctx context.Context, args []string, root string, out, stderr io.
 
 func gpuPacket(w []int32) ([]byte, error) {
 	invalid := fmt.Errorf("invalid WebGPU sprite command list")
+	var generation int32
+	if len(w) >= 3 && w[0] == 2 {
+		generation = w[1]
+		if generation < 1 || w[2] != 1 {
+			return nil, invalid
+		}
+		w = w[3:]
+	}
 	if len(w) < 17 || w[0] != 1 || w[1] < 1 || w[1] > 65536 {
 		return nil, invalid
 	}
@@ -68,7 +76,10 @@ func gpuPacket(w []int32) ([]byte, error) {
 		return nil, invalid
 	}
 	t := w[off:]
-	if t[0] != 2 || t[1] != 64 || t[2] != 64 || t[3] != 3 || t[4] != 4 || t[len(t)-1] != 6 || (len(t)-9)%3 != 0 {
+	if t[1] < 1 || t[2] < 1 || t[1] > 4096 || t[2] > 4096 || (generation == 0 && (t[1] != 64 || t[2] != 64)) {
+		return nil, invalid
+	}
+	if t[0] != 2 || t[3] != 3 || t[4] != 4 || t[len(t)-1] != 6 || (len(t)-9)%3 != 0 {
 		return nil, invalid
 	}
 	for i := 8; i < len(t)-1; i += 3 {
@@ -95,6 +106,14 @@ func gpuPacket(w []int32) ([]byte, error) {
 	}
 	put(n+params[1].Offset, 1)
 	packet := []byte("FGP1")
+	if generation > 0 {
+		packet = []byte("FGP2")
+		for _, x := range []uint32{uint32(generation), 1, uint32(w[1]) * 16, n, m} {
+			packet = binary.LittleEndian.AppendUint32(packet, x)
+		}
+		put(0, float32(t[1]))
+		put(4, float32(t[2]))
+	}
 	for _, x := range w[:off+5] {
 		packet = binary.LittleEndian.AppendUint32(packet, uint32(x))
 	}

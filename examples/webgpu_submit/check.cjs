@@ -8,6 +8,7 @@ const {once} = require("node:events");
 const {strict: assert} = require("node:assert");
 
 async function main() {
+    const v2 = process.argv[2] === "--v2";
     const independent = process.argv[2] === "--independent";
     const native = independent ? null : readFileSync("native.rgba");
     if (!independent) assert.equal(native.length, 64*64*4);
@@ -15,8 +16,10 @@ async function main() {
         ["/scene.bin", readFileSync("scene.bin")],
         ["/scene.wgsl", readFileSync("scene.wgsl")],
         ["/renderer.mjs", readFileSync(join(__dirname,"renderer.mjs"))],
-        ["/verify.mjs", readFileSync(join(__dirname,"verify.mjs"))]
+        ["/verify.mjs", readFileSync(join(__dirname,v2?"verify2.mjs":"verify.mjs"))]
     ]);
+    const sizes=["hd","full","odd"];
+    if(v2) for(const name of sizes) files.set("/"+name+".bin",readFileSync(name+".bin"));
     const server = createServer((req,res)=>{
         if (req.url === "/") return res.end('<!doctype html><link rel="icon" href="data:,">');
         if (!files.has(req.url)) return res.writeHead(404).end();
@@ -37,6 +40,7 @@ async function main() {
         }
         const result = await page.evaluate(async()=> (await import("/verify.mjs")).verify());
         assert.equal(result.digest, independent ? "f8cdc9e02e2c5f2b3333b13f3d1a43cfa71cdf2e32e86d18b19ebc19a2c6d8d4" : createHash("sha256").update(native).digest("hex"));
+        if(v2) for(const name of sizes) assert.equal(result.hashes[name],createHash("sha256").update(readFileSync(name+"/native.rgba")).digest("hex"));
         console.log(JSON.stringify({chrome:browser.version(),...result}));
     } finally {
         server.close();

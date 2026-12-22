@@ -65,3 +65,32 @@ recreates its pipeline and uploads a retained CPU scene on a new submit.
 The hosts use the [WebGPU queue contract](https://www.w3.org/TR/webgpu/#gpu-queue).
 
 See [reproduction and platform scope](../../examples/webgpu_submit/README.md).
+
+## FGP2 opt-in target and persistent uploads
+
+The original FGP1 command sequence remains unchanged. For FGP2 prepend
+three source words `[2, revision, 1]` before opcode 1. Revision is in
+1..2147483647. Format 1 denotes linear RGBA8Unorm. Opcode 2 now accepts
+width and height independently in 1..4096. The added words leave room
+for 1019 instances in a 4096-word source array with one draw.
+
+Replace the four magic bytes with ASCII FGP2 and five little-endian u32
+words in this order: revision, format, vertex byte length (16 × N),
+storage byte length (32) and uniform byte length (16). The remaining
+opcodes and binding offsets are relative to the same body as FGP1.
+The first two storage floats contain the exact width and height for
+the FGP2 vertex entry. Readers check both against opcode 2. Draw ranges
+continue to use instance units. No stride, address or buffer outside the
+declared ranges is supplied by the guest. Both hosts cap packets at 16 MiB.
+Readback copies use a 256-byte aligned pitch and strip padding on export.
+
+The owner may replay the active revision. Replacing the scene requires
+a strictly greater revision, even on resize. Exhaustion requires a new
+scene. Device identity, attachment generation and packet revision are
+distinct. A late completion from any obsolete scope cannot publish a
+result. Three upload slots per attachment retain vertex, storage and
+uniform buffers until teardown or replacement. Only a free slot can be
+written, after queue and optional map settlement. The pipeline survives
+resize. A new device starts with fresh resources. Canvas presentation
+uses RGBA8Unorm. The Linux X11 surface uses BGRA8Unorm for presentation
+with identical logical channels. Verification uses RGBA8Unorm offscreen.
