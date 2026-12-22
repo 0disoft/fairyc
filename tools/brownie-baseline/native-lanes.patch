@@ -1,0 +1,24 @@
+--- lanes.h
++++ lanes.h
+@@ -12,0 +13,10 @@
++    /* One biased i32le per eight-byte record. Shift within each \
++       record so offsets 0..4 never read across a lane boundary. */ \
++    if (__builtin_expect(mode == 9, 1)) { \
++        V shifted=RIGHT(x,_mm_cvtsi32_si128((int)(8*arg))); \
++        uint64_t records[N/8]; \
++        memcpy(records,&shifted,N); \
++        uint64_t total=0; \
++        for (unsigned i=0;i<N/8;i++) total+=((uint32_t)records[i]^0x80000000u); \
++        return total; \
++    } \
+@@ -39,10 +48,0 @@
+-    } \
+-    /* One biased i32le per eight-byte record. Shift within each \
+-       record so offsets 0..4 never read across a lane boundary. */ \
+-    if (mode == 9) { \
+-        V shifted=RIGHT(x,_mm_cvtsi32_si128((int)(8*arg))); \
+-        uint64_t records[N/8]; \
+-        memcpy(records,&shifted,N); \
+-        uint64_t total=0; \
+-        for (unsigned i=0;i<N/8;i++) total+=((uint32_t)records[i]^0x80000000u); \
+-        return total; \

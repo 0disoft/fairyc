@@ -23,7 +23,9 @@
 -    fy_i64_slice constants;
 -    fy_usize_slice sites;
 +    const fc5_image *frozen;
-@@ -75,7 +61 @@
+@@ -36,0 +23 @@
++    int full_words;
+@@ -75,7 +62 @@
 -_Static_assert(_Alignof(bc5_image)%_Alignof(instruction)==0 &&
 -               _Alignof(bc5_image)%_Alignof(function_info)==0 &&
 -               sizeof(instruction)%_Alignof(function_info)==0 &&
@@ -32,7 +34,7 @@
 -               sizeof(function_info)%_Alignof(int64_t)==0 &&
 -               _Alignof(int64_t)%_Alignof(uintptr_t)==0, "image slice alignment");
 +
-@@ -84,4 +64,4 @@
+@@ -84,4 +65,4 @@
 -static bc5_image *freeze(const workspace *p,const uint8_t *source,size_t size){
 -    uintptr_t meta[30]={0};
 -    uint8_t digest[64];
@@ -41,13 +43,13 @@
 +    fc5_description description;
 +    if(!fc5_describe(p,&description) || sizeof(bc5_image)%fc5_image_alignment())return NULL;
 +    const size_t *meta=description.meta;
-@@ -89,4 +69 @@
+@@ -89,4 +70 @@
 -    if(!count || count>BC5_INSTRUCTION_MAX || !functions || functions>BC5_FUNCTION_MAX || pool>count || meta[2]>BC5_PARAM_MAX)
 -        return NULL;
 -    size_t bytes=sizeof(bc5_image)+count*(sizeof(instruction)+sizeof(uintptr_t))+
 -                 functions*sizeof(function_info)+pool*sizeof(int64_t)+size;
 +    size_t bytes=sizeof(bc5_image)+description.image_bytes+size;
-@@ -97,11 +74,4 @@
+@@ -97,11 +75,4 @@
 -    instruction *code=(instruction *)(image+1);
 -    function_info *fn=(function_info *)(code+count);
 -    int64_t *values=(int64_t *)(fn+functions);
@@ -63,16 +65,21 @@
 +    size_t sizes[4];
 +    image->frozen=fc5_freeze(p,image+1,description.image_bytes,sizes);
 +    if(!image->frozen){
-@@ -116,4 +86 @@
+@@ -116,4 +87 @@
 -    image->code=(fy_struct_slice){code,count};
 -    image->functions=(fy_struct_slice){fn,functions};
 -    image->constants=(fy_i64_slice){values,pool};
 -    image->sites=(fy_usize_slice){sites,count};
 +    /* The frozen image owns all private slice descriptors. */
-@@ -131 +98 @@
+@@ -131 +99 @@
 -    memcpy(d->digest,digest,sizeof digest);
 +    memcpy(d->digest,description.digest,sizeof description.digest);
-@@ -145,3 +112,6 @@
+@@ -132,0 +101 @@
++    image->full_words=1;
+@@ -135,0 +105,2 @@
++        if(field[0]!=BC5_I64 && field[0]!=BC5_U64 && field[0]!=BC5_INDEX)
++            image->full_words=0;
+@@ -145,3 +116,6 @@
 -    workspace *p=malloc(sizeof(*p)+size);
 -    if(!p)return BC5_LIMIT;
 -    uint8_t *src=(uint8_t *)(p+1);
@@ -82,27 +89,39 @@
 +    fc5_workspace *p=fc5_init(storage,capacity);
 +    if(!p){free(storage);return BC5_LIMIT;}
 +    uint8_t *src=(uint8_t *)storage+capacity;
-@@ -149,2 +119 @@
+@@ -149,2 +123 @@
 -    *p=V1();
 -    __auto_type e=V2(p,src,size);
 +    fc5_event e=fc5_compile(p,src,size);
-@@ -153 +122 @@
+@@ -153 +126 @@
 -        free(p);
 +        free(storage);
-@@ -157 +126 @@
+@@ -157 +130 @@
 -    free(p);
 +    free(storage);
-@@ -245,2 +213,0 @@
+@@ -223 +196,3 @@
+-        for(size_t i=0;i<im->desc.count;i++){
++        // Every bit pattern is canonical for full-width integer rows.
++        if(im->full_words)memcpy(cells,input,n);
++        else for(size_t i=0;i<im->desc.count;i++){
+@@ -236,2 +211,4 @@
+-            if((invalid && !canonical_cell(t,v)) || ordered(t,v)<ordered(t,r.minimum) ||
+-               ordered(t,v)>ordered(t,r.maximum))return BC5_DENIED;
++            // Approval already checks canonical, ordered endpoints. Unsigned
++            // distance from the lower bound also spans signed zero.
++            if((invalid && !canonical_cell(t,v)) ||
++               v-r.minimum>r.maximum-r.minimum)return BC5_DENIED;
+@@ -245,2 +221,0 @@
 -    uint64_t *bases=storage+w->values,*lengths=bases+w->views,*stack=lengths+w->views;
 -    uint8_t *tags=(uint8_t *)(stack+w->frames);
-@@ -248,4 +215,2 @@
+@@ -248,4 +223,2 @@
 -    __auto_type e=V3(im->code,im->constants,im->sites,im->functions,n?input:&empty,n,l->fuel,bc5_bits(until),mode,invalid,
 -        (fy_mut_i64_slice){(int64_t *)storage,w->values},(fy_mut_usize_slice){bases,w->views},
 -        (fy_mut_usize_slice){lengths,w->views},(fy_mut_byte_slice){tags,w->flags},
 -        (fy_mut_usize_slice){stack,w->frames});
 +    fc5_event e=fc5_execute(im->frozen,n?input:&empty,n,l->fuel,bc5_bits(until),
 +                            mode,invalid,storage,w->words);
-@@ -348,2 +313,5 @@
+@@ -348,2 +321,5 @@
 -    __auto_type v=V5(im->code,im->constants,im->sites,im->functions,n,
 -                     (fy_mut_usize_slice){scratch,words},(fy_i64_slice){bounds,count?3*d->count:0});
 +    fc5_proof v;
@@ -110,9 +129,9 @@
 +        free(scratch);
 +        return BC5_ARGUMENT;
 +    }
-@@ -417 +385 @@
+@@ -417 +393 @@
 -    __auto_type candidate=V4(src,n,(fy_mut_byte_slice){converted,sizeof converted});
 +    fc5_conversion candidate=fc5_convert(src,n,converted,sizeof converted);
-@@ -477 +445 @@
+@@ -477 +453 @@
 -    size_t used=V10(im->source,im->source_size,(fy_mut_usize_slice){words,sizeof words/sizeof *words});
 +    size_t used=fc5_layouts(im->source,im->source_size,words,sizeof words/sizeof *words);

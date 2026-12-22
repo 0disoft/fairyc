@@ -12,6 +12,7 @@ git -C "$brownie" archive b2e7fdd0c3393e1787552c59dcda6bde8f2bd185 \
   include tools/abi5 native/runtime-engine tests/embed tests/consumers | tar -C "$src" -xf -
 patch --batch --fuzz=0 -s "$src/tools/abi5/host.c" tools/brownie-baseline/native-host.patch
 host="$src/tools/abi5"
+patch --batch --fuzz=0 -s "$host/lanes.h" tools/brownie-baseline/native-lanes.patch
 runtime="$src/native/runtime-engine"
 # Retain the five reviewed GNU runtime sources and the compile-session hooks.
 jq -r '.runtimeInputs[]|select(.path|contains("windows")|not)|.sha256+"  "+.path' "$runtime/transport.json" |

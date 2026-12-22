@@ -6,6 +6,7 @@ import "strings"
 // Each emission gets its own builder, so a completed plan can be emitted again.
 type emitter struct {
 	batch         bool
+	inlineRoot    string
 	analysis      *emissionAnalysis
 	output        strings.Builder
 	partitioned   bool
@@ -29,11 +30,13 @@ func (e *emitter) aggregateValueType(cType string) string {
 	return "(" + cType + ")"
 }
 
-func (e *emitter) writeFunctionPrefix(output *strings.Builder, inline, nonReturning bool) {
+func (e *emitter) writeFunctionPrefix(output *strings.Builder, name string, inline, nonReturning bool) {
 	if e.cxx23 && nonReturning {
 		output.WriteString("[[noreturn]] ")
 	}
-	if inline {
+	if e.inlineRoot != "" && name == e.inlineRoot {
+		output.WriteString("static inline __attribute__((always_inline)) ")
+	} else if inline {
 		output.WriteString("static inline ")
 	} else {
 		output.WriteString(e.functionLinkage())

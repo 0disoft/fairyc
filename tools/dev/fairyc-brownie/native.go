@@ -26,13 +26,17 @@ import (
 
 const nativeDigest = "243f06f6ec73eaf37e4e0e75db93352635183252b0d60e8fcf219ec502485d37"
 
+// Language 24 admission is separate from legacy and signed web inputs.
+const migratedDigest = "d2716d8f26ebd278334a49438bf823cbbc807e39d91515960857b3ed6872a5e3"
+
 func native(root, out, profile string) error {
 	tmp, err := os.MkdirTemp("", "fairyc-linux-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	if _, err = stage(root, tmp, true); err != nil {
+	digest, err := stage(root, tmp, func(sum string) bool { return sum == nativeDigest || sum == migratedDigest })
+	if err != nil {
 		return err
 	}
 	w, err := workspaceloader.Load(tmp)
@@ -89,7 +93,7 @@ func native(root, out, profile string) error {
 		if err := checkObservation(audit, hir.QualifiedModulePath(id, "")); err != nil {
 			return err
 		}
-		return publishNative(out, engine, hashNative(actual), key.String(), profile, audit)
+		return publishNative(out, engine, digest, hashNative(actual), key.String(), profile, audit)
 	}
 	return fmt.Errorf("missing SDK instance")
 }
@@ -102,7 +106,7 @@ var nativeBridge string
 
 func hashNative(input []byte) string { return fmt.Sprintf("%x", sha256.Sum256(input)) }
 
-func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile string, audit []mir.ExecutionAudit) error {
+func publishNative(out string, engine cbackend.BrownieEngine, digest, lock, sdk, profile string, audit []mir.ExecutionAudit) error {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return fmt.Errorf("native engine requires Linux AMD64")
 	}
@@ -176,8 +180,12 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	if err != nil {
 		return err
 	}
+	language := 21
+	if digest == migratedDigest {
+		language = 24
+	}
 	record := map[string]any{"schema": "fairyc.fc5-native/v1", "adapter": hashNative(binary), "profile": profile, "target": target.X8664LinuxGNU, "revision": revision, "modified": modified,
-		"language": 21, "sdk": sdk, "runtime": sdkstdlib.RuntimeABI, "engine": nativeDigest, "lock": lock,
+		"language": language, "sdk": sdk, "runtime": sdkstdlib.RuntimeABI, "engine": digest, "lock": lock,
 		"header": hashNative(nativeHeader), "object": hashNative(object), "translationUnit": hashNative(unit),
 		"locations": engine.Locations, "stackUsage": string(stack), "executionAudit": audit, "flags": flags, "imports": engine.Imports, "roots": engine.Roots,
 		"ownership": "caller-owned, disjoint, call-scoped borrows; frozen image is immutable and address-stable",

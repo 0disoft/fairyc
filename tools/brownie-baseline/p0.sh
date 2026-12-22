@@ -10,19 +10,21 @@ digest=${6:?approved review SHA-256}
 b=tools/brownie-baseline
 engine="$bundle/engine"
 mkdir "$work"
-mkdir "$work/objects"
+mkdir "$work/objects" "$work/pkg"
+ln -s "$kit" "$work/pkg/kit"
 (cd "$kit"; sha256sum --quiet -c SHA256SUMS)
 status=0
 node "$b/migration.mjs" "$kit/bin/fairyc" "$control" "$brownie" "$engine" "$work/migration.json" || status=$?
 [[ $status == 1 || $status == 3 || $status == 7 ]]
 test -s "$work/migration.json"
+node "$b/migrate24.mjs" "$kit/bin/fairyc" "$control" "$engine" "$work/engine24" >"$work/effects24.json"
 for p in native-o0 native reference; do
-  "$kit/bin/fairyc-brownie" --"$p" "$engine" "$work/objects/$p"
+  "$kit/bin/fairyc-brownie" --"$p" "$work/engine24" "$work/objects/$p"
 done
 bash "$b/link-native.sh" "$brownie" "$work/objects" "$work/linked"
 bash "$b/test-native.sh" "$work/objects" "$work/linked" "$bundle/native"
 bash "$b/test-observation.sh" "$kit" "$work/objects" "$work/linked" | tee "$work/interrupt.log"
-node "$b/record-native.mjs" "$kit" "$control" "$bundle" "$work/objects" "$work/linked" "$work/brownie"
+node "$b/record-native.mjs" "$kit" "$control" "$bundle" "$work/objects" "$work/linked" "$work/brownie" --language24
 bash "$b/test-web.sh" "$kit" "$engine" "$brownie/tools/web" "$digest" "$work/web"
 candidate="$work/candidate"
 mkdir -p "$candidate/.build/native"

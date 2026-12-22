@@ -14,6 +14,9 @@ for p in native reference; do
     "${flags[@]}" tools/brownie-baseline/boundary.c "$src/tools/abi5/host.c" "$src/tools/abi5/reference_clock.c" \
     "$out/runtime.c" "$objects/$p/fc5.o" -o "$lib/boundary"
   "$lib/boundary"
+  gcc -std=c11 -O2 -I"$src/include" tools/brownie-baseline/ranges.c -L"$lib" -lbrownie -o "$lib/ranges"
+  "$lib/ranges"
+  echo "PASS signed ranges ($p)"
   for t in abi5_cells abi5_reference; do
     gcc -std=c11 -O2 -I"$src/include" "$tests/$t.c" -L"$lib" -lbrownie -o "$lib/$t"
   done

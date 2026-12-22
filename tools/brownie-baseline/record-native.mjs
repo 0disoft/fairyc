@@ -5,10 +5,12 @@ import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,renameSync,rmSync} from
 import {join,resolve} from 'node:path';
 import {kitIdentity} from '../consumer-v4/decision.mjs';
 import {checkControl,compare,controlDigest} from './review.mjs';
+import {migrated} from './migrate24.mjs';
 import {request,native} from './run.mjs';
 
-assert.equal(process.argv.length,8,'usage: node record-native.mjs KIT CONTROL BUNDLE OBJECTS LINKED NEW_DIR');
-const [kit,path,bundle,objects,linked,out]=process.argv.slice(2).map(x=>resolve(x));
+const use24=process.argv[8]==='--language24';
+assert.equal(process.argv.length,use24?9:8,'usage: node record-native.mjs KIT CONTROL BUNDLE OBJECTS LINKED NEW_DIR [--language24]');
+const [kit,path,bundle,objects,linked,out]=process.argv.slice(2,8).map(x=>resolve(x));
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const candidate=kitIdentity(kit);
 const control=JSON.parse(readFileSync(path));
@@ -38,9 +40,10 @@ try {
     assert.equal(build.modified,'false');
     assert.equal(build.adapter,adapter);
     assert.equal(build.profile,profile);
-    assert.equal(build.language,identity.language);
-    assert.equal(build.engine,identity.engine);
-    assert.equal(build.lock,identity.files['engine/fairy.lock']);
+    assert.equal(build.language,use24?migrated.language:identity.language);
+    if(use24) assert.equal(build.sdk,migrated.sdk);
+    assert.equal(build.engine,use24?migrated.engine:identity.engine);
+    assert.equal(build.lock,use24?migrated.lock:identity.files['engine/fairy.lock']);
     assert.equal(build.header,hash(file('fc5.h')));
     assert.equal(build.object,hash(file('fc5.o')));
     assert.equal(build.flags.includes('-fno-tree-vectorize'),profile==='reference');
@@ -52,7 +55,7 @@ try {
       revision:candidate.revision,compiler:candidate.platforms['linux/x64'].compiler,
       sdk:candidate.sdk,profile,target:build.target,engine:build.engine,lock:build.lock,
       options:hash(JSON.stringify(build.flags)),host:hash(readFileSync(join(linked,'src/tools/abi5/host.c'))),
-      runtime:hash(readFileSync(join(linked,'runtime.c'))),artifact:hash(lib),build,rows};
+      lanes:hash(readFileSync(join(linked,'src/tools/abi5/lanes.h'))),runtime:hash(readFileSync(join(linked,'runtime.c'))),artifact:hash(lib),build,rows};
     compare(candidate,control,profile,receipt,lib);
     writeFileSync(join(dir,profile+'.json'),JSON.stringify(receipt,null,2)+'\n');
     writeFileSync(join(dir,profile+'.bin'),lib);

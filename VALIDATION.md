@@ -1287,6 +1287,24 @@ A difference stops substitution. A successful command with decision hold
 still prohibits promotion. Never mix a manually edited migration with
 the original chain. The reference stream extension is unavailable.
 
+The generic 21 to 22 converter renames colliding outer locals with
+a fresh local_ prefix only for unambiguous bare references. Review
+shadowed uses manually. Keep migration.json as the unmodified generic
+preview. For the pinned 3.70 engine, migrate24.mjs separately applies
+the first two verified conversions and explicitly declares allocation
+for source_snapshot.duplicate and source_snapshot.freeze_wide when
+moving to language 24. Both declarations cover Buffer ownership.
+The runner checks the exact new source and lock hashes, locked build
+inputs and effects before rebuilding all three Linux profiles. The
+reviewedNative field identifies this conversion independently of the
+generic preview. The web review continues to pin language 21.
+
+Linux maps the inlined VM root to fc5_execute in object cost reports.
+The host uses a full-row copy only for unconstrained bit patterns
+(i64, u64 and index), then checks approved ranges. Mode 9 keeps the
+existing lane math and dispatches before the other codecs. Exercise
+signed ranges across zero and both extreme endpoints with test-native.sh.
+
 The Brownie suite uses its native and reference controls alongside the
 current web build. Keep the 58 SDK checks, 24 snapshots and nine named
 replays separate from candidate library results. Each movement-only path

@@ -46,7 +46,7 @@ func main() {
 	}
 }
 
-func stage(root, tmp string, native bool) (string, error) {
+func stage(root, tmp string, approved func(string) bool) (string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "src"))
 	if err != nil {
 		return "", err
@@ -72,7 +72,7 @@ func stage(root, tmp string, native bool) (string, error) {
 		}
 	}
 	got := fmt.Sprintf("%x", h.Sum(nil))
-	if (native && got != nativeDigest) || (!native && reviewedVersion(got) == "") {
+	if !approved(got) {
 		return "", fmt.Errorf("unreviewed Brownie engine snapshot %s", got)
 	}
 	return got, nil
@@ -88,7 +88,12 @@ func generateEngine(root, out string, approvedWeb bool) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	digest, err := stage(root, tmp, approvedWeb)
+	digest, err := stage(root, tmp, func(sum string) bool {
+		if approvedWeb {
+			return sum == nativeDigest
+		}
+		return reviewedVersion(sum) != ""
+	})
 	if err != nil {
 		return err
 	}

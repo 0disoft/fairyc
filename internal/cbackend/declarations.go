@@ -23,7 +23,7 @@ func (e *emitter) emitPrototype(output *strings.Builder, functionIndex int) erro
 		return fmt.Errorf("prototype for %s: %w", function.Name, err)
 	}
 	emitCPUAttribute(output, function.CPU)
-	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
+	e.writeFunctionPrefix(output, function.Name, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s %s(", resultType, generatedFunctionName(functionIndex))
 	// Shared prototypes need types only. Keeping definition-local names in every
 	// translation unit can push a large compiler over the bounded header limit.

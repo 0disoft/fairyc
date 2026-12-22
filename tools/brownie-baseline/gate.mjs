@@ -6,6 +6,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {kitIdentity} from '../consumer-v4/decision.mjs';
 import {brownieReview,controlDigest} from './review.mjs';
+import {verifyTree,checkTrace,migrated} from './migrate24.mjs';
 import {scalar} from './run.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -66,6 +67,13 @@ async function gate(root) {
   const native=brownieReview(kit,join(root,'brownie'));
   const {identity,rows}=json(root,'brownie/control.json');
   const migration=migrationGate(json(root,'migration.json'),kit);
+  const engine24=json(root,'brownie/native.json').build.language===24;
+  if(engine24) {
+    verifyTree(join(root,'engine24'),migrated.engine,migrated.lock);
+    checkTrace(json(root,'effects24.json'));
+    assert.equal(migration.stages.length,3);
+    assert.ok(migration.ready || /^source_snapshot\.fy:[0-9]+:[0-9]+: E7103: execution contract public: alloc via .*::source_snapshot::(duplicate|freeze_wide) /.test(migration.stages[2].reason));
+  }
   for(const name of ['native','reference']) {
     const receipt=json(root,'brownie/'+name+'.json');
     const obj='objects/'+name+'/';
@@ -76,8 +84,15 @@ async function gate(root) {
     assert.equal(receipt.runtime,hash(read(root,"linked/runtime.c")));
     assert.equal(receipt.build.object,hash(read(root,obj+'fc5.o')));
     assert.equal(receipt.artifact,hash(read(root,'linked/'+name+'/libbrownie.so.5')));
-    assert.equal(receipt.engine,identity.engine);
-    assert.equal(receipt.lock,identity.files['engine/fairy.lock']);
+    assert.equal(receipt.build.language,engine24?24:identity.language);
+    assert.equal(receipt.engine,engine24?migrated.engine:identity.engine);
+    assert.equal(receipt.lock,engine24?migrated.lock:identity.files['engine/fairy.lock']);
+    assert.equal(receipt.build.engine,receipt.engine);
+    assert.equal(receipt.build.lock,receipt.lock);
+    if(engine24) {
+      assert.equal(receipt.build.sdk,migrated.sdk);
+      assert.equal(receipt.lanes,hash(read(root,'linked/src/tools/abi5/lanes.h')));
+    }
   }
   const bundle=json(root,'candidate/bundle.json'), web=json(root,'web/web-build.json');
   assert.equal(web.adapter,adapter);
@@ -111,8 +126,8 @@ async function gate(root) {
   const obs=read(root,'interrupt.log').toString().split('\n');
   for(const name of ['abi5_deadline','abi5_tick_interrupt','abi5_tick','priority']) assert.ok(obs.includes('PASS '+name));
   return {schema:'fairyc.brownie-p0/v1',revision:kit.revision,adapter,controlDigest,
-    decision:'hold',blockers:[...(migration.ready?[]:['language migration']), 'independent review','native control used by Brownie suite'],
-    migration,candidate:{native:native.observations.native,reference:native.observations.reference,
+    decision:'hold',blockers:[...(engine24?['web engine still language 21']:migration.ready?[]:['language migration']), 'independent review','native control used by Brownie suite'],
+    migration,reviewedNative:engine24?migrated:null,candidate:{native:native.observations.native,reference:native.observations.reference,
       vectorsPerNativeProfile:rows.length,scalarControlReplay:rows.length,referenceStream:'unsupported',interruptPriority:'matched'},
     controlSuite,frames:{cells:'matched',overflowRollback:'matched',wasm:hash(read(root,'sprite/build/checked/fairyc.wasm'))}};
 }

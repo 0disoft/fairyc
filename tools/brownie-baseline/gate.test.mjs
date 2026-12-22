@@ -46,3 +46,14 @@ test('manual migration is a hold, not evidence for a later stage or a different 
   report.chain.stages.push({plan:{from:2,to:3,ready:false}});
   assert.throws(()=>migrationGate(report,kit));
 });
+
+test('reviewed snapshot effects require exactly the two audited allocation paths', async()=>{
+  const {checkTrace}=await import('./migrate24.mjs');
+  const trace={language:'fairyc-language/24',accepted:true,diagnostics:[],
+    functions:['duplicate','freeze_wide'].map(name=>({function:'$p1::source_snapshot::'+name,effects:['alloc','unknown']}))};
+  checkTrace(trace);
+  assert.throws(()=>checkTrace({...trace,accepted:false}));
+  assert.throws(()=>checkTrace({...trace,language:'fairyc-language/23'}));
+  assert.throws(()=>checkTrace({...trace,functions:trace.functions.slice(1)}));
+  assert.throws(()=>checkTrace({...trace,functions:[...trace.functions,{function:'$p1::vm::execute',effects:['alloc']}]}));
+});

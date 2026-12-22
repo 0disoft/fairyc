@@ -79,13 +79,22 @@ func emitEngine(p mir.Program, prefix string, id target.ID, extra []EngineRoot, 
 		engine.Imports = append(engine.Imports, EngineImport{f.LinkName, f.Ownership, append([]hir.Type{}, f.ParameterTypes...), f.ResultType})
 	}
 	e := &emitter{analysis: plan}
+	// The pinned Linux bridge calls this root once per row. Fuse its
+	// slice arguments and result with the wrapper without changing the ABI.
+	if id == target.X8664LinuxGNU {
+		e.inlineRoot = prefix + "vm::execute"
+	}
 	if err := e.emitUnitPrefix(&e.output); err != nil {
 		return BrownieEngine{}, err
 	}
 	for i := range plan.functions {
 		f := &plan.functions[i]
 		_, src := f.Span.SourceFile()
-		engine.Locations = append(engine.Locations, EngineLocation{f.Name, generatedFunctionName(i), src, f.Span.StartByte, f.Span.EndByte})
+		symbol := generatedFunctionName(i)
+		if f.Name == e.inlineRoot {
+			symbol = "fc5_execute"
+		}
+		engine.Locations = append(engine.Locations, EngineLocation{f.Name, symbol, src, f.Span.StartByte, f.Span.EndByte})
 		if err := e.emitFunction(&e.output, i); err != nil {
 			return BrownieEngine{}, err
 		}

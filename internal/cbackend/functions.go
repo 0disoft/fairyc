@@ -30,7 +30,7 @@ func (e *emitter) emitFunction(output *strings.Builder, functionIndex int) error
 		}
 	}
 	emitCPUAttribute(output, function.CPU)
-	e.writeFunctionPrefix(output, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
+	e.writeFunctionPrefix(output, function.Name, function.InlineBody != "", e.analysis.nonReturning[function.Symbol])
 	fmt.Fprintf(output, "%s %s(", resultType, generatedFunctionName(functionIndex))
 	if err := e.emitParameters(output, function.Parameters, function.ParameterTypes); err != nil {
 		return fmt.Errorf("function %s: %w", function.Name, err)
