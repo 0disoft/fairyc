@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {windows,rollback} from './release-support.mjs';
+
+const revision='a'.repeat(40);
+test('Windows native smoke alone is not a full run',()=>{
+  const run={headSha:revision,workflowName:'Frontend',status:'completed',conclusion:'success',
+    url:'https://github.com/0disoft/fairyc/actions/runs/123',jobs:[{name:'Windows native target smoke',conclusion:'success'}]};
+  assert.throws(()=>windows(run,'b'.repeat(40)));
+  assert.equal(windows(run,revision),'not-run');
+  for(const name of ['Windows portable consumer','Go frontend (windows-latest)',
+    ...Array.from({length:12},(_,i)=>'Windows Go CLI (shard '+i+')'),
+    ...['lexer','parser-a-h','parser-i-r','parser-s-z'].map(g=>'Windows candidate proof ('+g+')')])
+    run.jobs.push({name,conclusion:'success'});
+  assert.equal(windows(run,revision),'passed');
+  run.jobs.at(-1).conclusion='failure';
+  assert.equal(windows(run,revision),'failed');
+});
+
+test('recovery requires the original SDK, bindings, binaries and firmware',()=>{
+  const hash='d'.repeat(64);
+  const before={commit:'c'.repeat(40),manifest:hash,version:'previous',binaries:{fairyc:hash},lanes:{}};
+  for(const name of ['diagnostics','linuxPool','chrome','dawnReplay','poll','timer','sv39','longMode'])
+    before.lanes[name]={status:'passed',evidence:{metadata:hash,assets:{'/scene.wgsl':hash},dawn:hash,firmware:hash}};
+  const after=structuredClone(before);
+  assert.equal(rollback(before,after,revision),'passed');
+  assert.throws(()=>rollback(before,after,before.commit));
+  after.lanes.sv39.evidence.firmware='e'.repeat(64);
+  assert.equal(rollback(before,after,revision),'failed');
+  after.lanes.sv39.status='not-run';
+  assert.equal(rollback(before,after,revision),'not-run');
+});

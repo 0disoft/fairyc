@@ -9,7 +9,7 @@ case "$digest" in *[!0-9a-f]*) exit 2;; esac
 test "${#digest}" -eq 64
 actual=$(sha256sum <"$archive")
 test "${actual%% *}" = "$digest" || { echo 'Archive digest mismatch' >&2; exit 1; }
-root=$(mktemp -d "${TMPDIR:-/tmp}/fairyc-consumer.XXXXXXXX")
+root=$(mktemp -d "${FAIRYC_INSTALL_ROOT:-${TMPDIR:-/tmp}}/fairyc-consumer.XXXXXXXX")
 trap 'rm -rf -- "$root"' EXIT
 trap 'exit 1' HUP INT TERM
 tar -xzf "$archive" -C "$root"

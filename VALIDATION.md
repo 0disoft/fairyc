@@ -1056,3 +1056,29 @@ mixed kernel behavior. Run the trace negative controls and
 `go test -count=1 ./tools/dev/fairyc-rv64-boot ./internal/cdriver`.
 Physical captures have their own pre-approved profile and manual review.
 When no board is present, keep physicalBoard at not-run.
+
+### v4.19 support review
+
+Run from a clean checkout with a fresh absolute work directory. Use the
+consumer prerequisites and trusted archive digests. Preserve raw logs and
+review the operator identity separately. No invocation approves a release.
+
+```sh
+sh tools/consumer-v4/package.sh "$work/pkg"
+bash tools/consumer-v4/full-linux.sh "$work/linux"
+sh tools/consumer-v4/restore.sh "$previous" "$previous_sha" "$work/pkg/fairyc-consumer-linux-amd64.tar.gz" "$candidate_sha" "$work/cycle"
+node tools/release-web-record.mjs run "$(git rev-parse HEAD)" "$work/web.json"
+gh run view "$run" --json headSha,workflowName,url,status,conclusion,jobs > "$work/windows.json"
+node tools/release-support.mjs "$work/pkg/kit" "$work" > "$work/support.json"
+```
+
+Use the Frontend windows-full run. Omit unavailable inputs. Keep the raw
+scene plan and five trials in fullScene, independent receipts in
+cycle/evidence/external and any official two-platform transfer under transfer.
+The Linux cycle removes each private installation, reinstalls the prior kit
+and checks its manifest, binaries, SDK metadata, shader, Dawn and firmware.
+Shared external dependencies stay pinned. This does not exercise replacement
+of system packages. The installed archive and upgrade gate uses the separate
+release candidate verifier. A missing required result holds distribution.
+Optional lanes remain experimental even on success. A manual review must
+check raw evidence, device scope and operator independence before promotion.
