@@ -21,6 +21,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 7 && os.Args[1] == "--web" {
+		if err := web(os.Args[2], os.Args[3], os.Args[4], os.Args[5], os.Args[6]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 4 && (os.Args[1] == "--native" || os.Args[1] == "--native-o0" || os.Args[1] == "--reference") {
 		if err := native(os.Args[2], os.Args[3], os.Args[1][2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -29,7 +36,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie [--native|--native-o0|--reference] ENGINE_SOURCE OUTPUT_DIR")
+		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie --web REVIEW SHA256 ENGINE_SOURCE BROWNIE_WEB OUTPUT_DIR\nfairyc-brownie [--native|--native-o0|--reference] ENGINE_SOURCE OUTPUT_DIR")
 		os.Exit(2)
 	}
 	if err := generate(os.Args[1], os.Args[2]); err != nil {
@@ -71,12 +78,16 @@ func stage(root, tmp string, native bool) (string, error) {
 }
 
 func generate(root, out string) error {
+	return generateEngine(root, out, false)
+}
+
+func generateEngine(root, out string, approvedWeb bool) error {
 	tmp, err := os.MkdirTemp("", "fairyc-engine-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	digest, err := stage(root, tmp, false)
+	digest, err := stage(root, tmp, approvedWeb)
 	if err != nil {
 		return err
 	}
@@ -128,7 +139,7 @@ func generate(root, out string) error {
 		if err = os.WriteFile(filepath.Join(out, "sdk.instance"), []byte(key.String()+"\n"), 0600); err != nil {
 			return err
 		}
-		if err = writeProfile(out, digest, key.String(), engine); err != nil {
+		if err = writeEngineProfile(out, digest, key.String(), engine, approvedWeb); err != nil {
 			return err
 		}
 		return os.WriteFile(filepath.Join(out, "abi5_runtime.c"), []byte(cbackend.ABI5RuntimeSource()), 0600)

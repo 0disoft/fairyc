@@ -26,12 +26,20 @@ func reviewedVersion(digest string) string {
 }
 
 func writeProfile(out, digest, instance string, engine cbackend.BrownieEngine) error {
-	if reviewedVersion(digest) == "" {
+	return writeEngineProfile(out, digest, instance, engine, false)
+}
+
+func writeEngineProfile(out, digest, instance string, engine cbackend.BrownieEngine, approvedWeb bool) error {
+	version := reviewedVersion(digest)
+	if approvedWeb && digest == nativeDigest {
+		version = "3.70.0"
+	}
+	if version == "" {
 		return fmt.Errorf("unreviewed Brownie engine snapshot %s", digest)
 	}
 	profile := map[string]any{
 		"schema": "fairyc.brownie-engine/v1", "target": target.Wasm32Emscripten,
-		"version": reviewedVersion(digest), "engineSHA256": digest, "language": 21, "sdk": sdkstdlib.Version,
+		"version": version, "engineSHA256": digest, "language": 21, "sdk": sdkstdlib.Version,
 		"compiledSDK": instance, "emcc": cdriver.BrowserCompilerVersion,
 		"emission": engine,
 		"sources":  []string{"host.c", "abi5_runtime.c", "stage0_text_view.c"},

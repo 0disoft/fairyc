@@ -1214,3 +1214,53 @@ revokes the plan on the same clock read that reaches the deadline. The host
 rechecks revocation first and leaves the result untouched. VM code 30 alone
 does not distinguish these causes. This does not test Worker termination,
 establish wall-clock bounds or prove a Fuel budget.
+
+### v4.24 reviewed Brownie web build
+
+Install the Linux consumer kit. Use the same locked 3.70 engine as v4.22,
+the corresponding Brownie tools/web directory, Emscripten 3.1.69 (emcc,
+emar, emnm), Node 26 and GNU patch. Run from any directory. The reviewer
+supplies the lower-case SHA-256 of the exact [review list](tools/dev/fairyc-brownie/web370.json)
+through a separate trusted channel. Do not authorize an input by hashing
+the supplied list at build time.
+
+```sh
+"$kit/bin/fairyc-brownie" --web "$kit/share/brownie/web370.json" "$approved" \
+    "$bundle/engine" "$brownie/tools/web" "$work/web-core"
+```
+
+Only the embedded review is eligible. Moving to new inputs requires a
+reviewed kit update. The old positional adapter still admits only its
+original snapshots. The new path stages verified files and publishes a new
+directory only after both modules pass inspection. It does not need a
+Fairy checkout, Go compiler, external bytecode or arbitrary host sources.
+The movement patch still applies to a temporary JS copy. The scalar loader
+still uses three checked substitutions. Neither changes Fairy Go code.
+The clock counts polls. It cannot enforce a wall-clock deadline.
+
+The web-build.json receipt identifies the adapter, engine, lock, SDK,
+tool version, link and compile options, observed symbols and output hashes.
+Each module must have no imports, fixed nonshared 16 MiB memory, a 4 MiB
+stack and a 65,536-byte source limit. Check the scalar byte capacity too.
+
+For the negative and integration tests run from the Fairy checkout.
+Use a new candidate folder and a trusted Brownie 3.70 control bundle.
+The SDK build itself never uses the old Wasm binaries. The verification
+helper checks every newly built file against the control and carries over
+only the remaining support files. Brownie build.json binds fairyRevision
+to the **native control**. See web-build.json for the actual web adapter.
+This mixed verification set is never a release candidate. The unmodified
+Brownie suite additionally tests its old adapter rejection path, requiring
+the historical checkout, Python, Rust, Playwright and Chrome.
+
+```sh
+bash tools/brownie-baseline/test-web.sh "$kit" "$bundle/engine" "$brownie/tools/web" "$approved" "$work/test-core"
+candidate="$work/check"
+mkdir -p "$candidate/.build/native"
+cp -a "$bundle/native" "$bundle/reference" "$candidate/"
+cp -a "$bundle/engine" "$candidate/.build/native/"
+node tools/brownie-baseline/stage-web.mjs "$bundle/web" "$work/test-core" "$candidate/web"
+(cd "$brownie" && python3 -B -c 'from tools.abi5.bundle import verify; from pathlib import Path; import sys; print(verify(Path(sys.argv[1])))' "$candidate")
+```
+
+Use absolute paths. Remove the disposable work directory to undo the run.
