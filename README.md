@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The published `fairyc` compiler (`v3.30.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The published `fairyc` compiler (`v4.32.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
 
-**Development candidate · 4.32.0-dev.** The [Brownie transition review](VALIDATION.md#brownie-transition-review) covers the pinned 3.70 engine on Ubuntu AMD64 and experimental language 24 WebAssembly. The deployment switch still requires separate Brownie approval. Windows compiler tests do not qualify a Windows Brownie engine, GPU timing or physical boards.
+**v4.32.0 covers the compiler and LSP only.** Independent operator verification is incomplete. The [Brownie transition review](VALIDATION.md#brownie-transition-review) remains on hold.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Language Reference](docs/development/source-of-truth-language-and-backend.md) ·
@@ -30,7 +30,7 @@ Fairy C aims to stay practical for systems programming with the following priori
 - **Fast edit-check-build loops**: Keep iteration quick with `fairyc check` and verified reuse across MIR, native objects/images, and Wasm links.
 - **Bounded build artifacts**: Avoid accumulating large intermediate directories like Rust's `target/`, keeping build outputs and caches small and manageable (see [Build Footprint](#build-footprint)).
 - **Embedded- and low-level-friendly**: Maintain predictable layouts, direct `extern C` interop, bare-metal targets such as `riscv64-none-elf`, and browser `wasm32` library profiles for constrained environments.
-- **[v3.30.0 · Release notes](docs/ops/v3.30.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
+- **[v4.32.0 · Release notes](docs/ops/v4.32.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
 - **Consistent safety traps**: Do not silently disable integer overflow or bounds traps in release builds.
 
 *(These are design goals. Actual Stage 0 coverage and measurement boundaries appear under [Build Footprint](#build-footprint) and [Status and Documentation](#status-and-documentation).)*
@@ -80,7 +80,7 @@ main() -> i32 {
 ### Install
 
 <!-- published-release:start -->
-Download the [v3.30.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v4.32.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
@@ -90,7 +90,7 @@ Prebuilt `fairyc` and `fairyc-lsp` binaries do not require Go or Bun at runtime:
 
 - **Windows (amd64)**: Install [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* workload) for native compilation and testing. WSL2 is not required.
 - **Linux (GNU amd64)**: Install GCC (preferred) or Clang for native builds (see the [Task Manager CLI example](examples/task_manager_cli/README.md)).
-- **From source (`v3.30.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
+- **From source (`v4.32.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
 
 Run `fairyc doctor` to verify host C toolchain discovery, or follow the [installation smoke guide](docs/ops/release.md#local-installation-smoke). Source checking (`fairyc check`) runs even without a C toolchain installed.
 
