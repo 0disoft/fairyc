@@ -981,3 +981,11 @@ Run the [native and Worker checks](examples/frame/README.md) with a fresh
 absolute directory. Recheck all four widths, both layouts, the old batch
 tests and structured capture rejections. Measure sequential and parallel
 execution separately for each workload before enabling a host policy.
+
+### Installed consumer rehearsal
+
+Follow the [Linux consumer procedure](tools/consumer-v4/README.md).
+Check the archive independently, then compare report.json to the
+actual binaries, raw boot samples, diagnostics, browser captures and
+native replay. A local pass does not qualify a physical board, a
+different platform, an independent operator or a stable release.
