@@ -6,6 +6,9 @@
 #include <time.h>
 #ifdef FY_X11
 #include <X11/Xlib.h>
+#elif defined(_WIN32) && defined(FY_GAME)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #endif
 #include <webgpu/webgpu.h>
 
@@ -42,6 +45,8 @@ typedef struct {
 #ifdef FY_X11
   Display *display;
   Window window;
+#elif defined(_WIN32) && defined(FY_GAME)
+  HWND window;
 #endif
   WGPUInstance instance;
   WGPUAdapter adapter;
@@ -150,8 +155,8 @@ static void open_device(Session *s, const Scene *cpu, uint64_t id,
   REQUIRE(s->instance);
   WGPURequestAdapterOptions opts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
   opts.backendType = BACKEND;
-#ifdef FY_X11
   if (present) {
+#ifdef FY_X11
     s->display = XOpenDisplay(NULL);
     REQUIRE(s->display);
     s->window = XCreateSimpleWindow(s->display, DefaultRootWindow(s->display),
@@ -161,15 +166,29 @@ static void open_device(Session *s, const Scene *cpu, uint64_t id,
     WGPUSurfaceSourceXlibWindow source = WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT;
     source.display = s->display;
     source.window = s->window;
+#elif defined(_WIN32) && defined(FY_GAME)
+    HINSTANCE app = GetModuleHandleW(NULL);
+    RECT bounds = {0, 0, (LONG)cpu->width, (LONG)cpu->height};
+    DWORD style = WS_POPUP | WS_VISIBLE;
+    REQUIRE(AdjustWindowRect(&bounds, style, FALSE));
+    s->window = CreateWindowW(
+        L"STATIC", L"Fairy C", style, 20, 20, bounds.right - bounds.left,
+        bounds.bottom - bounds.top, NULL, NULL, app, NULL);
+    REQUIRE(s->window);
+    WGPUSurfaceSourceWindowsHWND source = WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT;
+    source.hinstance = app;
+    source.hwnd = s->window;
+#endif
+#if defined(FY_X11) || (defined(_WIN32) && defined(FY_GAME))
     WGPUSurfaceDescriptor sd = WGPU_SURFACE_DESCRIPTOR_INIT;
     sd.nextInChain = &source.chain;
     opts.compatibleSurface = s->surface =
         wgpuInstanceCreateSurface(s->instance, &sd);
     REQUIRE(s->surface);
-  }
 #else
-  REQUIRE(!present);
+    REQUIRE(!present);
 #endif
+  }
   WGPURequestAdapterCallbackInfo ac = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
   ac.mode = WGPUCallbackMode_AllowProcessEvents;
   ac.callback = adapter_ready;
@@ -279,7 +298,7 @@ static void upload(Session *s, WGPUBuffer *b, WGPUBufferUsage usage,
 // The frame address remains stable until both notifications arrive.
 static void submit(Session *s, Frame *f, const Scene *cpu, int capture) {
   REQUIRE(!s->lost && s->serial < UINT64_MAX && !f->session);
-  REQUIRE(cpu->revision == s->revision && !(capture && s->surface));
+  REQUIRE(cpu->revision == s->revision);
   Slot *slot = available(s);
   REQUIRE(slot);
   slot->busy = 1;
@@ -399,12 +418,10 @@ static void close_device(Session *s) {
     if (slot->uniforms)
       wgpuBufferRelease(slot->uniforms);
   }
-#ifdef FY_X11
   if (s->surface) {
     wgpuSurfaceUnconfigure(s->surface);
     wgpuSurfaceRelease(s->surface);
   }
-#endif
   wgpuRenderPipelineRelease(s->pipeline);
   wgpuQueueRelease(s->queue);
   if (!s->lost)
@@ -417,8 +434,12 @@ static void close_device(Session *s) {
     XDestroyWindow(s->display, s->window);
     XCloseDisplay(s->display);
   }
+#elif defined(_WIN32) && defined(FY_GAME)
+  if (s->window)
+    DestroyWindow(s->window);
 #endif
 }
+#ifndef FY_GAME
 #ifdef FY_X11
 static void display_frames(Scene *cpu, int count, char **paths) {
   Session s;
@@ -535,3 +556,4 @@ int main(int argc, char **argv) {
   free(cpu.shader);
   printf("%u pixels OK\n", verified);
 }
+#endif

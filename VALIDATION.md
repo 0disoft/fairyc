@@ -1020,3 +1020,11 @@ Compare both JSON schema versions, all local locations and UTF-16
 editor positions across open, repair and revert. Validate the
 [task bank](tools/agent-eval/README.md) separately. A reference pass
 cannot count toward the model gate.
+
+### Independent native game and web parity
+
+Run `node --test tools/consumer-v4/loop.test.mjs tools/release-consumer.test.mjs`
+and follow the [native game instructions](tools/consumer-v4/README.md#independent-two-sprite-loop-415)
+from the extracted kit. Record native.json, both surface captures, web.json
+and comparison.json. Keep platform-specific SDK availability separate from
+the existing dawnReplay result.

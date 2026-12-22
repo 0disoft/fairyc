@@ -1,4 +1,5 @@
-import {createMovement} from './brownie/movement.mjs';
+import {scenario} from "./scenario.mjs";
+import {createMovement,rule} from './brownie/movement.mjs';
 import {createFrame} from './frame.mjs';
 import {createScene} from './renderer.mjs';
 
@@ -9,6 +10,7 @@ async function digest(bytes) {
 }
 
 export async function play() {
+  check(rule===scenario.rule,"movement rule mismatch");
   const adapter=await navigator.gpu?.requestAdapter();
   check(adapter,'no WebGPU adapter');
   const device=await adapter.requestDevice();
@@ -19,11 +21,12 @@ export async function play() {
   const draws=[];
   const canvas=document.querySelector('canvas').getContext('2d');
   try {
-    for (const delta of [-1,-3]) {
-      const positions=new Int32Array([10,39]);
-      const movement=await game.advance(positions,new Int32Array([delta,1]),new Uint8Array(2),10,{grouped:true});
+    for (const [x,x2,delta,dx2] of scenario.moves.slice(0,2)) {
+      const positions=new Int32Array([x,x2]);
+      const movement=await game.advance(positions,new Int32Array([delta,dx2]),new Uint8Array(2),scenario.budget,{grouped:true});
       check(movement.stop==='complete' && movement.spent===10 && movement.calls===1,'Brownie batch');
-      const input=new Int32Array([positions[0],19,0,1,positions[1],9,0,1]);
+      const [y,y2,dy]=scenario.vertical;
+      const input=new Int32Array([positions[0],y,0,dy,positions[1],y2,0,dy]);
       const result=await frame.run(2,new Uint8Array(input.buffer),{timeoutMs:10000});
       check(result.code===0,'frame');
       const rows=new Int32Array(frame.read().buffer);
@@ -46,18 +49,21 @@ export async function play() {
       await new Promise(requestAnimationFrame);
       const hash=await digest(pixels);
       check(await digest(canvas.getImageData(0,0,64,64).data)===hash,'canvas');
-      draws.push({delta,x:rows[1],fuel:movement.spent,hash});
+      draws.push({delta,rows:Array.from(rows),x:rows[1],fuel:movement.spent,hash});
     }
-    const positions=new Int32Array([10,2147483647]);
-    const trap=await game.advance(positions,new Int32Array([-3,1]),new Uint8Array(2),10,{grouped:true});
-    check(trap.stop==='rule' && trap.error===6 && trap.offset===49 && trap.spent===9 &&
-      positions.join()==='10,2147483647','Brownie rollback');
+    const positions=new Int32Array(scenario.moves[2].slice(0,2));
     const before=await digest(frame.read());
-    const invalid=new Int32Array([2,1,0,0,2147483647,0,1,0]);
+    const trap=await game.advance(positions,new Int32Array(scenario.moves[2].slice(2)),new Uint8Array(2),scenario.budget,{grouped:true});
+    check(trap.index===1 && trap.stop==='rule' && trap.error===6 && trap.offset===49 && trap.spent===9 &&
+      positions.join()==='10,2147483647','Brownie rollback');
+    check(await digest(frame.read())===before,"rule published a frame");
+    const invalid=new Int32Array(scenario.invalid);
     const failure=await frame.run(2,new Uint8Array(invalid.buffer),{timeoutMs:10000});
     check(failure.code===4 && failure.row===1 && failure.reason===6 && await digest(frame.read())===before &&
           await digest(canvas.getImageData(0,0,64,64).data)===draws.at(-1).hash,'publication on failure');
     const {vendor,architecture,isFallbackAdapter}=adapter.info;
-    return {vendor,architecture,isFallbackAdapter,draws,packet:Array.from(packet)};
+    const rollback={positions:Array.from(positions),fuel:trap.spent,row:trap.index,error:trap.error,offset:trap.offset,
+      frame:[failure.code,failure.row,failure.reason],rows:Array.from(new Int32Array(frame.read().buffer))};
+    return {vendor,architecture,isFallbackAdapter,scenario:await digest(new TextEncoder().encode(JSON.stringify(scenario))),draws,rollback,render:"WebGPU RGBA8 readback to Canvas2D",packet:Array.from(packet)};
   } finally { frame.close(); game.close(); device.destroy(); }
 }

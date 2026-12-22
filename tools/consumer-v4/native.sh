@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+if [ "$#" -eq 1 ]; then
+  exec node "$(dirname "$0")/loop.mjs" "$1"
+fi
+# Two-argument legacy dawnReplay. Never used for independent game evidence.
 mkdir "$1"
 cp "$2/scene.wgsl" "$1/"
 cp "$2/committed.bin" "$1/scene.bin"

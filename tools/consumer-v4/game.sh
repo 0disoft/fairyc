@@ -4,7 +4,8 @@ out=$1
 mkdir "$out"
 cp -R examples/batch "$out/kernel"
 cp -R examples/webgpu_submit "$out/scene"
-cp examples/webgpu_submit/renderer.mjs tools/consumer-v4/game.mjs "$out/"
+cp examples/webgpu_submit/renderer.mjs "$out/"
+cp tools/consumer-v4/scenario.mjs tools/consumer-v4/game.mjs "$out/"
 cat examples/webgpu_move_x/sprite.wgsl examples/webgpu_submit/bindings.wgsl >"$out/scene.wgsl"
 (
   cd "$out/kernel"

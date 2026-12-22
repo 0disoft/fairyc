@@ -100,6 +100,7 @@ function verifyLocalLane(dir,name,e,compiler) {
       check('web/canvas.png',e.screenshot);
       for(const asset of ['frame.mjs','worker.mjs','batch.mjs','kernel.mjs','kernel.wasm','renderer.mjs','scene.bin','scene.wgsl','game.mjs'])
         check('web/'+asset,e.assets['/'+asset]);
+      if(e.scenario) check('web/scenario.mjs',e.assets['/scenario.mjs']);
       digest(e.metadata);
       digest(e.assets['/brownie/fairyc.wasm']);
       break;

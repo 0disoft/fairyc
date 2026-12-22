@@ -178,3 +178,58 @@ review flow use the extracted Windows kit as --kit, with only external/
 in the evidence directory. The operator supplies the actual report and
 supporting trace as run.log under external/windows/. Report unavailable
 devices separately and never approve unexecuted hardware checks.
+
+## Independent two-sprite loop (4.15)
+
+Use the extracted kit root. This opt-in rehearsal has its own report.
+The existing consumer/v1 dawnReplay lane still replays a browser packet
+and does not count as native execution.
+
+For Linux amd64 set FAIRYC to the absolute path of the kit's bin/fairyc.
+Set DAWN as above and provide an X11 display, Xlib headers and Vulkan.
+BROWNIE_NATIVE must point to a trusted Brownie C 3.70.0 native ABI 5
+SDK. Set BROWNIE_NATIVE_SHA256 to the independently obtained SHA-256
+of its receipt.json. The runner checks the target, version, ABI, profile
+and lib/libbrownie.so.5 against the receipt. At startup the binary checks
+engine v1 and tick support before preparing the shared rule.
+
+```sh
+out=$(mktemp -d)
+sh tools/consumer-v4/native.sh "$out/standalone"
+(cd "$out/standalone" && ./game)
+# For comparison also set BROWNIE and BROWNIE_SHA256 and install the
+# Chrome lane prerequisites described above.
+sh tools/consumer-v4/parity.sh "$out/pair"
+cat "$out/pair/comparison.json"
+```
+
+The one-argument native.sh builds and verifies a native game without
+Chrome, Playwright, Emscripten or the Brownie web package. Keep its
+local SDK library with the executable. Use only your trusted SDK and
+observe its redistribution terms. Running game without --verify presents
+directly without reading pixels. The comparison script finishes native
+execution first. It checks that the Linux and web SDKs identify the same
+native library and compiler revision before opening Chrome.
+
+Both hosts use scenario.mjs. Two independent snapshots produce x values
+9 and 7 at Fuel 10 each. The native engine executes two requests through
+bc5_engine_tick, then uses a two-worker Fairy frame. The web engine uses
+grouped movement in a Worker and a Wasm frame pool. Each host fills its
+own FGP1 instances. Native verification copies the submitted BGRA8
+swap-chain textures before presentation and normalizes them to RGBA.
+The web path reads RGBA8 into Canvas2D and checks the canvas. Compare
+all 4,096 pixels per draw, both state rows, the first guest error
+(row 1, code 6, offset 49, Fuel 9), the failed Fairy row (1, reason 6)
+and the retained state. This fixed workload measures correctness only.
+
+The conditional Win32/D3D12 build uses a serial Fairy batch because the
+MSVC target has no pthread frame pool. It requires a matching Windows
+x64 Brownie ABI 5 SDK. Linux shared objects and older Windows ABIs are
+ineligible. The expected local layout is receipt.json with target
+x86_64-windows-msvc and librarySha256 for bin/brownie.dll, include/
+with the ABI 5 headers and lib/brownie.lib. This is an integration
+requirement, not a claim that a Windows SDK has shipped. From a Developer
+shell with FAIRYC, DAWN, DXC_BIN and the native SDK variables set, run
+`node tools/consumer-v4/loop.mjs <fresh-directory>`. Compare with the
+same scenario using `node tools/consumer-v4/loop.mjs <directory> <web.json>`.
+Keep Windows execution unverified until a real SDK and device are available.
