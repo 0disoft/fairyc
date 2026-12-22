@@ -34,22 +34,23 @@ func TestRouting(t *testing.T) {
 	for _, job := range regexp.MustCompile("(?m)^  ([a-z-]+):$").FindAllStringSubmatch(jobs, -1) {
 		guards[job[1]] = regexp.MustCompile("(?m)^  " + job[1] + ":\n(?:    .*\n)*?    if: (.*)$").FindStringSubmatch(jobs)[1]
 	}
-	if len(guards) != 6 {
+	full := "(inputs.mode == 'full' || inputs.mode == 'windows-full') && inputs.candidate_sha == ''"
+	expected := map[string]string{
+		"validate": full, "windows-cli": full, "windows-parser": full,
+		"windows-native":   "inputs.mode == 'full' || inputs.mode == 'windows-full' || inputs.candidate_sha != ''",
+		"windows-consumer": "(inputs.mode == 'windows-full' || inputs.mode == 'windows-consumer' || inputs.mode == 'full') && inputs.candidate_sha == ''",
+		"windows-preview":  "inputs.mode == 'windows-preview' && inputs.candidate_sha == ''",
+		"native-c":         "inputs.mode == 'full' && inputs.candidate_sha == ''",
+	}
+	if len(guards) != len(expected) {
 		t.Fatal(guards)
 	}
-	for _, name := range []string{"validate", "windows-cli", "windows-native", "windows-parser", "windows-preview", "native-c"} {
-		want := "inputs.mode == 'full' && inputs.candidate_sha == ''"
-		if name == "windows-native" {
-			want = "inputs.mode == 'full' || inputs.candidate_sha != ''"
-		}
-		if name == "windows-preview" {
-			want = "inputs.mode == 'windows-preview' && inputs.candidate_sha == ''"
-		}
+	for name, want := range expected {
 		if guards[name] != "$"+"{{ "+want+" }}" {
 			t.Fatal(name, guards[name])
 		}
 	}
-	if !strings.Contains(strings.Split(jobs, "\n  windows-cli:")[0], "os: [ubuntu-latest, windows-latest]") || !strings.Contains(strings.Split(jobs, "\n  native-c:")[1], "needs: [validate, windows-cli, windows-native, windows-parser]") {
+	if !strings.Contains(strings.Split(jobs, "\n  windows-cli:")[0], "os: ${{ fromJSON(inputs.mode == 'windows-full' && '[\"windows-latest\"]' || '[\"ubuntu-latest\",\"windows-latest\"]') }}") || !strings.Contains(strings.Split(jobs, "\n  native-c:")[1], "needs: [validate, windows-cli, windows-native, windows-parser]") {
 		t.Fatal("matrix or dependencies")
 	}
 }
