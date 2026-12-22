@@ -50,6 +50,10 @@ type executionNode struct {
 // ExecutionReports propagates each cost once per edge, including implicit
 // cleanup edges. A first witness is retained without enumerating call paths.
 func ExecutionReports(p Program) []ExecutionSummary {
+	return executionReports(p, nil)
+}
+
+func executionReports(p Program, observe func(*Function, hir.SymbolID, ExecutionSite)) []ExecutionSummary {
 	enabled := false
 	for i := range p.Functions {
 		if p.Functions[i].Execution != "" {
@@ -109,6 +113,9 @@ func ExecutionReports(p Program) []ExecutionSummary {
 			checkType(t)
 		}
 		link := func(id hir.SymbolID, site ExecutionSite) {
+			if observe != nil {
+				observe(f, id, site)
+			}
 			if to := nodes[id]; to != nil {
 				to.callers = append(to.callers, executionEdge{n, site})
 				n.outgoing = append(n.outgoing, executionEdge{to, site})

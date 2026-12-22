@@ -17,6 +17,7 @@ import (
 	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/sdkstdlib"
 	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
@@ -84,7 +85,11 @@ func native(root, out, profile string) error {
 		if err != nil {
 			return err
 		}
-		return publishNative(out, engine, hashNative(actual), key.String(), profile)
+		audit := mir.AuditExecution(r.MIR, hir.QualifiedModulePath(id, "vm::execute"))
+		if err := checkObservation(audit, hir.QualifiedModulePath(id, "")); err != nil {
+			return err
+		}
+		return publishNative(out, engine, hashNative(actual), key.String(), profile, audit)
 	}
 	return fmt.Errorf("missing SDK instance")
 }
@@ -97,7 +102,7 @@ var nativeBridge string
 
 func hashNative(input []byte) string { return fmt.Sprintf("%x", sha256.Sum256(input)) }
 
-func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile string) error {
+func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile string, audit []mir.ExecutionAudit) error {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return fmt.Errorf("native engine requires Linux AMD64")
 	}
@@ -119,7 +124,11 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	flags := []string{"-std=gnu11", "-O2", "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"}
+	opt := "-O2"
+	if profile == "native-o0" {
+		opt = "-O0"
+	}
+	flags := []string{"-std=gnu11", opt, "-fPIC", "-ffunction-sections", "-fdata-sections", "-c", "private.c", "-o", "fc5.o"}
 	if profile == "reference" {
 		flags = append(flags, "-fno-tree-vectorize")
 	}
@@ -163,7 +172,7 @@ func publishNative(out string, engine cbackend.BrownieEngine, lock, sdk, profile
 	record := map[string]any{"schema": "fairyc.fc5-native/v1", "adapter": hashNative(binary), "profile": profile, "target": target.X8664LinuxGNU, "revision": revision, "modified": modified,
 		"language": 21, "sdk": sdk, "runtime": sdkstdlib.RuntimeABI, "engine": nativeDigest, "lock": lock,
 		"header": hashNative(nativeHeader), "object": hashNative(object), "translationUnit": hashNative(unit),
-		"flags": flags, "imports": engine.Imports, "roots": engine.Roots,
+		"executionAudit": audit, "flags": flags, "imports": engine.Imports, "roots": engine.Roots,
 		"ownership": "caller-owned, disjoint, call-scoped borrows; frozen image is immutable and address-stable",
 		"wordBytes": 8, "eventWords": []string{"low", "high", "fuel", "offset", "error", "detail"}}
 	data, err := json.MarshalIndent(record, "", "  ")

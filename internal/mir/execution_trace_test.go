@@ -35,3 +35,25 @@ func TestExecutionCycleSkipsTerminatingCallees(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestAuditLegacyExecutionCleanup(t *testing.T) {
+	site := hir.Span{Source: "vm.fy", StartByte: 17, EndByte: 42}
+	p := Program{
+		ResourceTypes:    []ResourceType{{Type: hir.ParseType("main::Guard"), DropSymbol: 2}},
+		ForeignFunctions: []ForeignFunction{{Symbol: 3, LinkName: "malloc", ExecutionEffects: []hir.Effect{hir.EffectWait}}},
+		Functions: []Function{
+			{Name: "entry", Symbol: 1, Resources: []ResourceLocal{{Type: hir.ParseType("main::Guard"), Symbol: 5}}, Blocks: []Block{{Operations: []Operation{{Kind: OperationDrop, Symbol: 5, Span: site}}}}},
+			{Name: "cleanup", Symbol: 2, Blocks: []Block{{Terminator: Terminator{Kind: TerminatorCall, Callee: 3, Span: site}}}},
+			{Name: "unreachable", Symbol: 4},
+		},
+	}
+	a := AuditExecution(p, "entry")
+	if len(a) != 2 || !reflect.DeepEqual(a[0].Effects, []hir.Effect{hir.EffectAlloc, unknown, hir.EffectWait}) ||
+		!reflect.DeepEqual(a[0].Calls, []AuditCall{{"execution-drop", "cleanup", false, "vm.fy", 17, 42}}) ||
+		!reflect.DeepEqual(a[1].Calls, []AuditCall{{"execution-call", "malloc", true, "vm.fy", 17, 42}}) {
+		t.Fatalf("missing transitive cleanup costs or sources: %+v", a)
+	}
+	if ExecutionReports(p) != nil || len(AuditExecution(p, "missing")) != 0 {
+		t.Fatal("audit altered execution profiles or invented a root")
+	}
+}

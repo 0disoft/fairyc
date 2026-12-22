@@ -1172,3 +1172,45 @@ reference traces, packaged Rust bindings and all 33 native and reference
 observations. Keep the control unchanged. Treat these as local observations
 until independent reproduction. The Wasm adapter and general build-lib
 admission remain separate. Remove the rehearsal directory to undo the trial.
+
+### v4.23 Brownie host observations
+
+After the v4.22 commands, use the same Linux AMD64 kit, engine and linked
+profiles. The additional object is an unoptimized probe, never a baseline
+replacement. Discard the rehearsal directory to roll back.
+
+```sh
+"$kit/bin/fairyc-brownie" --native-o0 "$bundle/engine" "$work/objects/native-o0"
+bash tools/brownie-baseline/test-observation.sh "$kit" "$work/objects" "$work/linked"
+```
+
+The adapter adds executionAudit to fc5.json. Start at vm::execute and
+follow calls by qualified target. External targets are C link names.
+Source byte ranges are half-open. The graph includes implicit drop edges
+as modeled by the MIR effect pass, which can coalesce repeated drops of
+the same type. Effects are conservative sets, not dynamic counts.
+The three arithmetic helpers for admission, destination and projection
+stride must have empty bounds. The VM, bulk reduction and record loops
+must each retain both foreign observations as unknown. No link permission
+proves an external implementation pure. The language 21 snapshot does
+not acquire language 24 contracts. The separate [language 24 fixture](tools/brownie-baseline/host-poll/src/main.fy)
+checks that effects --json --trace accepts the cadence calculation in
+frame.update and rejects the host wrapper there with E7103.
+
+The [probe](tools/brownie-baseline/observation.c) wraps only the two
+imports at link time. Compare [the expected rows](tools/brownie-baseline/observation.events)
+with GCC -O0, -O2 and the reference profile. Each row records clock
+reads, stop reads and the six event words in header order. Cases cover
+rejected admission, first poll before instruction Fuel, exhausted Fuel,
+guest failure, then cancellation and coincident timeout for a nested call,
+8192 bytes and 8190 bytes of three-byte records, followed by successful
+record completion. The VM polls at tick zero and multiples of 16.
+Byte scans use 256-byte intervals and the three-byte records use 255.
+An expired clock short-circuits the stop read. Neither read adds guest Fuel.
+
+The linked Brownie deadline and tick suites verify completed prefixes and
+atomic tick publication. The [priority probe](tools/brownie-baseline/priority.c)
+revokes the plan on the same clock read that reaches the deadline. The host
+rechecks revocation first and leaves the result untouched. VM code 30 alone
+does not distinguish these causes. This does not test Worker termination,
+establish wall-clock bounds or prove a Fuel budget.

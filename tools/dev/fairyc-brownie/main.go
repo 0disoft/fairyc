@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	if len(os.Args) == 4 && (os.Args[1] == "--native" || os.Args[1] == "--reference") {
+	if len(os.Args) == 4 && (os.Args[1] == "--native" || os.Args[1] == "--native-o0" || os.Args[1] == "--reference") {
 		if err := native(os.Args[2], os.Args[3], os.Args[1][2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -29,7 +29,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie [--native|--reference] ENGINE_SOURCE OUTPUT_DIR")
+		fmt.Fprintln(os.Stderr, "usage: fairyc-brownie [--native|--native-o0|--reference] ENGINE_SOURCE OUTPUT_DIR")
 		os.Exit(2)
 	}
 	if err := generate(os.Args[1], os.Args[2]); err != nil {
