@@ -1,5 +1,6 @@
 // Checkout-side review only. No execution of submitted artifacts or promotion.
 import assert from 'node:assert/strict';
+import {isDeepStrictEqual} from 'node:util';
 import {readFileSync,existsSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -36,7 +37,7 @@ export function rollback(before,after,revision) {
   if(statuses.includes('failed')) return 'failed';
   if(!statuses.every(s=>s==='passed')) return 'not-run';
   for(const r of [before,after]) for(const hash of tuple(r).slice(4)) assert.match(hash,/^[a-f0-9]{64}$/);
-  return ok(JSON.stringify(tuple(before))===JSON.stringify(tuple(after)));
+  return ok(isDeepStrictEqual(tuple(before),tuple(after)));
 }
 
 export function linuxState(path,revision) {

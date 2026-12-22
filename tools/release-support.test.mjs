@@ -25,6 +25,13 @@ test('recovery requires the original SDK, bindings, binaries and firmware',()=>{
   const after=structuredClone(before);
   assert.equal(rollback(before,after,revision),'passed');
   assert.throws(()=>rollback(before,after,before.commit));
+  const previous={...before,binaries:{fairyc:hash,probe:'a'.repeat(64)}};
+  const restored={...after,binaries:{probe:previous.binaries.probe,fairyc:hash}};
+  assert.equal(rollback(previous,restored,revision),'passed');
+  restored.binaries.probe='b'.repeat(64);
+  assert.equal(rollback(previous,restored,revision),'failed');
+  delete restored.binaries.probe;
+  assert.equal(rollback(previous,restored,revision),'failed');
   after.lanes.sv39.evidence.firmware='e'.repeat(64);
   assert.equal(rollback(before,after,revision),'failed');
   after.lanes.sv39.status='not-run';
