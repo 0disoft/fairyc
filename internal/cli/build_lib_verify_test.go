@@ -28,8 +28,11 @@ func TestCABIVerifiedBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := cABICopyExample(t, "c_byte_array_library", "records")
-	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+	if got := observePublicCLI(t, root, compiler, "lock"); got.status != ExitSuccess || got.stderr != "" {
 		t.Fatalf("prepare lock: %+v", got)
+	}
+	if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+		t.Fatalf("check locked fixture: %+v", got)
 	}
 	lockPath := filepath.Join(root, "fairy.lock")
 	lock, err := os.ReadFile(lockPath)

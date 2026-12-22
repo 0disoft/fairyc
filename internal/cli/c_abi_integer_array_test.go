@@ -73,8 +73,11 @@ func TestCABIInstalledIntegerArrayBundle(t *testing.T) {
 	}
 	build := func(label string) *zip.ReadCloser {
 		t.Helper()
-		if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+		if got := observePublicCLI(t, root, compiler, "lock"); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare lock: %+v", got)
+		}
+		if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+			t.Fatalf("check locked fixture: %+v", got)
 		}
 		lockFile := filepath.Join(root, "fairy.lock")
 		lock, err := os.ReadFile(lockFile)

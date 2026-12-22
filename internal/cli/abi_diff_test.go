@@ -60,8 +60,11 @@ func TestCABIInstalledInterfaceReport(t *testing.T) {
 	build := func(name, records, scalar string, report bool, extraExports ...string) *zip.ReadCloser {
 		t.Helper()
 		writeTestSource(t, root, "src/records.fy", records+"\n"+scalar+"\n")
-		if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+		if got := observePublicCLI(t, root, compiler, "lock"); got.status != ExitSuccess || got.stderr != "" {
 			t.Fatalf("prepare lock: %+v", got)
+		}
+		if got := observePublicCLI(t, root, compiler, "check"); got.status != ExitSuccess || got.stderr != "" {
+			t.Fatalf("check locked fixture: %+v", got)
 		}
 		output := "build/" + name + ".zip"
 		args := []string{"build-lib", "--locked", "--abi-byte-arrays", "--cmake", "--bundle-name", "packet", "--output", output,
