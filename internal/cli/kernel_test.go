@@ -60,3 +60,45 @@ func TestRV64TimerBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestRV64FrameLifetime(t *testing.T) {
+	src, err := os.ReadFile("../../examples/sv39/src/main.fy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := string(src)
+	for _, tc := range []struct{ name, find, replace, diag string }{
+		{"live mapping", "previous := rw.handle", "release(move a)\n    previous := rw.handle", "E1110"},
+		{"double unmap", "unmap(move rw)", "unmap(move rw)\n    unmap(move rw)", "E1101"},
+		{"double release", "release(move a)", "release(move a)\n    release(move a)", "E1101"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := executionProject(t, "", original)
+			if c, out, msg := runForTest([]string{"check"}, root); c != 0 {
+				t.Fatal(c, out, msg)
+			}
+			putBoundary(t, root, strings.Replace(original, tc.find, tc.replace, 1))
+			if c, out, msg := runForTest(strings.Fields("experimental build-kernel --board rv64-virt --sv39"), root); c == 0 || !strings.Contains(msg, tc.diag) {
+				t.Fatal(c, out, msg)
+			}
+		})
+	}
+}
+
+func TestPageBoardContracts(t *testing.T) {
+	for _, tc := range []struct{ opts, source, want string }{
+		{"rv64-virt --timer-irq --sv39", "", "exclusive"},
+		{"x86_64-limine --sv39", "", "require rv64-virt"},
+		{"x86_64-limine --timer-irq", "", "require rv64-virt"},
+		{"x86_64-limine", "", "requires board_protect"},
+		{"x86_64-limine", "extern C board_protect(x: i32) -> i32\n", "only admits board_protect"},
+		{"rv64-virt", "extern C board_take(index: usize) -> usize\n", "registered board signatures"},
+		{"rv64-virt --sv39", "extern C board_attach(x: usize) -> usize\n", "registered board signatures"},
+		{"rv64-virt --sv39", "resource Pair {\n    a: usize\n    b: usize\n    drop {}\n}\n", "one usize"},
+	} {
+		root := executionProject(t, "", tc.source+"main() -> i32 {return 0}\n")
+		if c, out, msg := runForTest(strings.Fields("experimental build-kernel --board "+tc.opts), root); c == 0 || !strings.Contains(msg, tc.want) {
+			t.Fatalf("%s %s: %d %s %s", tc.opts, tc.source, c, out, msg)
+		}
+	}
+}

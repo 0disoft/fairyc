@@ -208,9 +208,10 @@ Use `check --json` for standard diagnostic locations including E7103.
 
 ### Experimental supervisor image
 
-`fairyc experimental build-kernel --board rv64-virt [--timer-irq] [--locked] [--release]`
-is outside the stable CLI. It publishes `build/rv64-virt/<package>.elf`
-only after [board validation](../adr/0609-rv64-virt-boot.md).
+`fairyc experimental build-kernel --board <rv64-virt|x86_64-limine> [--timer-irq|--sv39] [--locked] [--release]`
+is outside the stable CLI. It publishes `build/<board>/<package>.elf`
+only after board-specific validation. Both optional flags are RV64-only.
+See [Sv39 and Limine](../adr/0612-page-ownership-and-long-mode.md).
 The optional [supervisor timer](../adr/0610-rv64-timer-and-uart.md) requires a language 24 kernel.irq handler.
 
 ### Experimental batch source

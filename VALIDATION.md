@@ -965,3 +965,12 @@ and the [paired native and Wasm harness](examples/engine_math/README.md).
 Require matching status and f32 results including tails. Check trap and
 status kernels still select scalar. Assess each target independently
 against the [two-workload gate](docs/benchmarks/engine-460/README.md).
+
+### Supervisor page and long-mode probes
+
+Run `go test -count=1 ./internal/cli -run '^Test(RV64|X86Freestanding|PageBoard)'`.
+Follow the [Sv39](examples/sv39/README.md) and
+[Limine](examples/x86_64_kernel/README.md) runners independently with
+fresh absolute output paths. Require both development and release images
+to pass their exception traces. The x86 object link probe alone does not
+exercise the IDT. Recheck the RV64 polling and timer runners separately.

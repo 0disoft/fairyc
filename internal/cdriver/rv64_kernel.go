@@ -27,6 +27,12 @@ var virtStartup []byte
 //go:embed rv64virt/layout.ld
 var virtScript []byte
 
+//go:embed rv64virt/sv39.S
+var virtPages []byte
+
+//go:embed rv64virt/sv39.ld
+var pageScript []byte
+
 const virtISA = "rv64imac_zicsr_zifencei_zicntr"
 
 var rv64KernelFlags = []string{"-march=" + virtISA, "-mabi=lp64", "-mcmodel=medany", "-mno-relax", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables"}
@@ -37,6 +43,8 @@ type virtBoard struct {
 	Sections                           []string
 	StartupSHA256, LinkerSHA256        string
 	UARTSHA256, TimerSHA256            string
+	PagesSHA256, PageLinkerSHA256      string
+	pages                              bool
 	UARTTX, UARTStatus, RegisterBytes  uint64
 	timer                              bool
 }
@@ -50,6 +58,7 @@ func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
 		b.ImageStart != 0x80200000 || b.ImageLimit != 0x84000000 || b.StackBytes != 65536 ||
 		!slices.Equal(b.Sections, []string{".text", ".rodata", ".data", ".bss", ".stack"}) ||
 		b.UARTTX != 0x10000000 || b.UARTStatus != 0x10000005 || b.RegisterBytes != 1 ||
+		fmt.Sprintf("%x", sha256.Sum256(virtPages)) != b.PagesSHA256 || fmt.Sprintf("%x", sha256.Sum256(pageScript)) != b.PageLinkerSHA256 ||
 		fmt.Sprintf("%x", sha256.Sum256(virtUART)) != b.UARTSHA256 || fmt.Sprintf("%x", sha256.Sum256(virtTimer)) != b.TimerSHA256 ||
 		fmt.Sprintf("%x", sha256.Sum256(start)) != b.StartupSHA256 || fmt.Sprintf("%x", sha256.Sum256(script)) != b.LinkerSHA256 {
 		return b, fmt.Errorf("rv64-virt board manifest or input digest mismatch")
@@ -59,7 +68,7 @@ func readVirtBoard(manifest, start, script []byte) (virtBoard, error) {
 
 // RV64Kernel links only the compiler's reviewed boot inputs. The object-only
 // RV64GC route never participates in this LP64 link.
-func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer string) ([]byte, error) {
+func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer string, pages bool) ([]byte, error) {
 	if m.Target != target.RISCV64NoneELF {
 		return nil, fmt.Errorf("expected RV64 freestanding module")
 	}
@@ -79,6 +88,26 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer s
 			return nil, err
 		}
 	}
+	result, err := LLVM(ctx, m, "build", LLVMOptions{Release: release, rv64Kernel: true})
+	if err != nil {
+		return nil, err
+	}
+
+	script := virtScript
+	args := append([]string{"--target=riscv64-none-elf"}, rv64KernelFlags...)
+	if pages {
+		if timer != "" {
+			return nil, fmt.Errorf("Sv39 and timer entry are exclusive")
+		}
+		board.pages = true
+		startupSource = slices.Concat(startupSource, virtPages)
+		script = slices.Concat(script, pageScript)
+		args = append(args, "-DFAIRY_SV39")
+	}
+	return linkKernel(ctx, result.Image, startupSource, script, args, []string{"-m", "elf64lriscv", "-static", "--no-relax"}, board.inspect)
+}
+
+func linkKernel(ctx context.Context, object, startupSource, script []byte, args, link []string, inspect func([]byte, string) error) ([]byte, error) {
 	cc, err := exec.LookPath("clang")
 	if err != nil {
 		return nil, err
@@ -87,25 +116,21 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer s
 	if err != nil {
 		return nil, err
 	}
-	result, err := LLVM(ctx, m, "build", LLVMOptions{Release: release, rv64Kernel: true})
-	if err != nil {
+	if err = inspect(object, "kernel.o"); err != nil {
 		return nil, err
 	}
-	if err = board.inspect(result.Image, "kernel.o"); err != nil {
-		return nil, err
-	}
-	dir, err := os.MkdirTemp("", "fairyc-rv64-*")
+	dir, err := os.MkdirTemp("", "fairyc-kernel-*")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	path := func(name string) string { return filepath.Join(dir, name) }
-	for name, data := range map[string][]byte{"kernel.o": result.Image, "layout.ld": virtScript, "start.S": startupSource} {
+	for name, data := range map[string][]byte{"kernel.o": object, "layout.ld": script, "start.S": startupSource} {
 		if err = os.WriteFile(path(name), data, 0600); err != nil {
 			return nil, err
 		}
 	}
-	args := append([]string{"--target=riscv64-none-elf"}, rv64KernelFlags...)
+
 	args = append(args, "-c", path("start.S"), "-o", path("start.o"))
 	if _, err = runBoundedContext(ctx, commandTimeout, cc, args...); err != nil {
 		return nil, err
@@ -114,17 +139,17 @@ func RV64Kernel(ctx context.Context, m llvmbackend.Module, release bool, timer s
 	if err != nil {
 		return nil, err
 	}
-	if err = board.inspect(startup, "start.o"); err != nil {
+	if err = inspect(startup, "start.o"); err != nil {
 		return nil, err
 	}
-	if _, err = runBoundedContext(ctx, commandTimeout, ld, "-m", "elf64lriscv", "-static", "--no-relax", "-T", path("layout.ld"), path("start.o"), path("kernel.o"), "-o", path("kernel.elf")); err != nil {
+	if _, err = runBoundedContext(ctx, commandTimeout, ld, append(link, "-T", path("layout.ld"), path("start.o"), path("kernel.o"), "-o", path("kernel.elf"))...); err != nil {
 		return nil, err
 	}
 	image, err := readArtifact(path("kernel.elf"))
 	if err != nil {
 		return nil, err
 	}
-	if err = board.inspect(image, "kernel.elf"); err != nil {
+	if err = inspect(image, "kernel.elf"); err != nil {
 		return nil, err
 	}
 	return image, nil
@@ -172,7 +197,10 @@ func (b virtBoard) inspect(data []byte, name string) error {
 			continue
 		}
 		if s.Section == elf.SHN_UNDEF {
-			if call, ok := virtCalls[s.Name]; name == "kernel.o" && ok && (!call.timer || b.timer) {
+			if call, ok := virtCalls[s.Name]; name == "kernel.o" && ok && (!call.timer || b.timer) && (!call.pages || b.pages) {
+				continue
+			}
+			if name == "start.o" && b.pages && (s.Name == "__ro_start" || s.Name == "__rw_start") {
 				continue
 			}
 			if name == "start.o" && b.timer && s.Name == "fy_timer_event" {

@@ -40,6 +40,9 @@ _start:
     la t0, .Lboot
     sd a0, 0(t0)
     sd a1, 8(t0)
+#ifdef FAIRY_SV39
+    call .Lpages
+#endif
     call main
     rdtime s3
     la t0, __stack_bottom

@@ -29,6 +29,9 @@ func Policy(k Kind, id target.ID, feature Feature) Support {
 	spec, _ := target.Lookup(id)
 	switch feature {
 	case Resources, Enums:
+		if k == Native && id == target.RISCV64NoneELF && feature == Resources {
+			return Support{"partial", "single-usize-board-handle"}
+		}
 		if k == Native {
 			if target.Freestanding(id) {
 				return Support{"unsupported", "requires-hosted-codegen"}

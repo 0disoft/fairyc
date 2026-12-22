@@ -72,6 +72,13 @@ func Check(p mir.Program, k Kind, id target.ID, libraryRoots ...string) error {
 	}
 	allowParallel := Policy(k, id, Parallel).Available()
 	allowAtomic := Policy(k, id, Atomic).Available()
+	if k == Native && id == target.RISCV64NoneELF {
+		for _, r := range p.ResourceTypes {
+			if len(r.Fields) != 1 || r.Fields[0].Type != hir.TypeUSize || len(r.DropEffects) != 0 {
+				add("resource "+r.Type.String(), "board handles require one usize and no hosted drop effects", r.Span)
+			}
+		}
+	}
 	if !Policy(k, id, Resources).Available() {
 		for _, r := range p.ResourceTypes {
 			add("resource "+r.Type.String(), "", r.Span)
