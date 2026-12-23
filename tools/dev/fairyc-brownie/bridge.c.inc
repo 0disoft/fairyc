@@ -32,7 +32,11 @@ size_t fc5_image_alignment(void) { return _Alignof(fc5_image); }
 fc5_workspace *fc5_init(void *storage,size_t bytes) {
     if (!storage || bytes<sizeof(fc5_workspace) || (uintptr_t)storage%_Alignof(fc5_workspace)) return NULL;
     fc5_workspace *w=storage;
+#ifdef engine_init
+    engine_init(&w->data);
+#else
     w->data=engine_empty();
+#endif
     w->ready=0;
     return w;
 }

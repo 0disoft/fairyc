@@ -107,6 +107,9 @@ func emitEngine(p mir.Program, prefix string, id target.ID, extra []EngineRoot, 
 	for i, n := range ids {
 		fmt.Fprintf(&e.output, "#define engine_%s %s\n", engine.Roots[i].Alias, generatedFunctionName(n))
 	}
+	if id == target.X8664LinuxGNU {
+		e.output.WriteString(plan.engineInitializer(ids[0]))
+	}
 	engine.Source = e.output.String()
 	return engine, nil
 }

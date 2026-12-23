@@ -1553,3 +1553,28 @@ Check the ten BROWNIE_5 entry points, then run the existing Linux consumers
 with LD_LIBRARY_PATH pointing at that build directory and compare the native
 event stream. This path does not produce reference, browser or approval receipts.
 Discard the isolated copy to undo the rehearsal.
+
+### Linux ABI 5 transaction phases
+
+Use a quiet Linux AMD64 host with GCC, Node 26, a trusted 3.70 native SDK
+and two distinct shared libraries. For a compiler comparison, stage the
+same reviewed engine and host inputs on both sides, including the matching
+bridge from each revision. Keep the CPU, toolchain and optimization flags fixed.
+
+```sh
+taskset -c 2 node tools/brownie-baseline/phase-pairs.mjs "$SDK" "$BASE_SO" "$NEXT_SO" "$NEW_DIR"
+node --test tools/brownie-baseline/phase-pairs.test.mjs
+```
+
+Each process discards four warmups and records 100 transactions. The wall
+driver retains the existing preparation and transaction boundaries. A second
+build with FC_PHASES adds two clock reads to distinguish compile, approval
+(including digest copy), execution and teardown. Compile includes Brownie's
+internal verification. The public ABI provides no separate verifier timer.
+Small phases include clock overhead. Do not add independent percentiles.
+
+Each mode alternates process order over 40 baseline/baseline and 40
+baseline/candidate pairs. Files use mode, comparison, zero-based pair and
+side (0 baseline, 1 comparison). The report retains median p95 values in
+nanoseconds, the median of paired ratios and the count above 1.05. These
+diagnostics do not replace the three sets in measure.sh or clear a hold.
