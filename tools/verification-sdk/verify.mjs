@@ -60,10 +60,13 @@ export async function inputs(root) {
   return {control,source:{revision,version,engine,controlDigest,target:pair.target,migrated}};
 }
 
+export const api=['bc5_analyze','bc5_engine_execute','bc5_engine_features','bc5_engine_prepare','bc5_engine_release',
+    'bc5_engine_tick','bc5_engine_version','bc5_execute_mode','bc5_query_extension','bc_get_api_v5'];
+export const eventHash='85fb6b9a0c25ebb36294a865e11ee22d9e366f8b36357c7e3fe32cd43932e529';
+export const cellHash='905dbe0a1ec6e36017539ad48e053daeae4801e2cbba4419ef9e261eba19273c';
+
 function checkABI(root,work,lib) {
   const names=run('nm',['-D','--defined-only',lib]).toString().trim().split('\n').map(s=>s.split(/\s+/).at(-1)).sort();
-  const api=['bc5_analyze','bc5_engine_execute','bc5_engine_features','bc5_engine_prepare','bc5_engine_release',
-    'bc5_engine_tick','bc5_engine_version','bc5_execute_mode','bc5_query_extension','bc_get_api_v5'];
   assert.deepEqual(names,['BROWNIE_5',...api.map(n=>n+'@@BROWNIE_5')]);
   const tests=join(root,'brownie/tests/embed');
   const execute=(file,args=[])=>{
@@ -76,7 +79,9 @@ function checkABI(root,work,lib) {
   run(process.execPath,[join(tests,'abi5_cells.mjs')],{input:cells});
   const events=execute(join(tests,'abi5_reference.c'),['native']);
   writeFileSync(join(work,'events'),events);
-  assert.equal(hash(events),'85fb6b9a0c25ebb36294a865e11ee22d9e366f8b36357c7e3fe32cd43932e529');
+  assert.equal(hash(events),eventHash);
+  assert.equal(hash(cells),cellHash);
+  writeFileSync(join(work,'cells.bin'),cells);
   return {exports:api,events:hash(events),cells:hash(cells)};
 }
 
@@ -109,19 +114,29 @@ async function verify(root,expected,out) {
   const lib=join(work,'build/libbrownie.so.5');
   console.error('Comparing public ABI and native events');
   const abi=checkABI(root,work,lib);
-  const {native,request}=await import('../brownie-baseline/run.mjs');
+  const {captureNative,decodeNative,request}=await import('../brownie-baseline/run.mjs');
   const spec=json(join(dir,'parity.json'));
   const input=Buffer.concat(spec.vectors.map(v=>request(v,spec.profiles[v.profile])));
   const probe=join(work,'probe');
   mkdirSync(join(probe,'native-lib'),{recursive:true});
   for(const h of ['brownie_engine_v1.h','brownie_v5.h']) copyFileSync(join(work,'host',h),join(probe,h));
   copyFileSync(lib,join(probe,'native-lib/libbrownie.so.5'));
-  const rows=native(probe,'native',input,spec);
+  const raw=captureNative(probe,'native',input);
+  const rows=decodeNative(raw,spec);
+  writeFileSync(join(work,'probe.bin'),raw);
   assert.deepEqual(rows,control.rows);
   const report={schema:'fairyc.verification-run/v1',manifest:expected,compiler:manifest.compiler,source,
     node:process.version,gcc:run('gcc',['--version']).toString().split('\n')[0],
-    locked,host,artifact:digest(lib),abi,rows};
-  writeFileSync(join(work,'verification.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+    locked,host,artifact:digest(lib),probe:hash(raw),effects:hash(trace),abi,rows};
+  const handoff=join(work,'handoff');
+  mkdirSync(handoff);
+  for(const name of ['effects.json','fairy.lock','events','cells.bin','probe.bin'])
+    copyFileSync(join(work,name),join(handoff,name));
+  copyFileSync(lib,join(handoff,'libbrownie.so.5'));
+  const data=JSON.stringify(report,null,2)+'\n';
+  writeFileSync(join(handoff,'verification.json'),data,{flag:'wx'});
+  writeFileSync(join(work,'verification.json'),data,{flag:'wx'});
+  console.log('Report SHA-256',hash(data));
   console.log(rows.length,'matching native vectors, ABI 5 events and cells verified');
 }
 

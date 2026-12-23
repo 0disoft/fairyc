@@ -30,11 +30,18 @@ export function request(v,p) {
   return Buffer.concat([header,src,sig,input]);
 }
 
-export function native(dir,profile,input,spec) {
+export function captureNative(dir,profile,input) {
   const exe=join(dir,profile);
   execFileSync('cc',['-std=c11','-Wall','-Wextra','-Werror','-I',dir,
     fileURLToPath(new URL('probe.c',import.meta.url)),join(dir,profile+"-lib","libbrownie.so.5"),'-o',exe]);
-  const raw=execFileSync(exe,[],{input,timeout:30000,env:{LD_LIBRARY_PATH:join(dir,profile+'-lib')}});
+  return execFileSync(exe,[],{input,timeout:30000,env:{LD_LIBRARY_PATH:join(dir,profile+'-lib')}});
+}
+
+export function native(dir,profile,input,spec) {
+  return decodeNative(captureNative(dir,profile,input),spec);
+}
+
+export function decodeNative(raw,spec) {
   assert.equal(raw.length,232*spec.vectors.length);
   return spec.vectors.map(({id,profile},i)=>{
     const report=raw.subarray(i*232+104,(i+1)*232);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Producer only. Run from a clean Fairy checkout on Linux x86-64.
 set -euo pipefail
-[[ $# == 4 && $(uname -sm) == 'Linux x86_64' ]]
+[[ ( $# == 4 || ( $# == 6 && $5 == --published ) ) && $(uname -sm) == 'Linux x86_64' ]]
 brownie=$(realpath "$1")
 bundle=$(realpath "$2")
 control=$(realpath "$3")
@@ -16,7 +16,11 @@ git archive "$revision" LICENSE NOTICE LICENSING.md THIRD_PARTY_NOTICES.md GO-LI
   tools/brownie-baseline/{review.mjs,migrate24.mjs,pair.mjs,run.mjs,scalar-rows.mjs,probe.c,ranges.c} \
   tools/dev/fairyc-brownie/{pair370,web370,web370-24}.json | tar -xf - -C "$kit"
 mv "$kit"/tools/verification-sdk/README.md "$kit/"
-go build -mod=readonly -trimpath -buildvcs=true -o "$kit/bin/fairyc" ./cmd/fairyc
+if [[ $# == 6 ]]; then
+  node tools/verification-sdk/published.mjs "$6" "$kit"
+else
+  go build -mod=readonly -trimpath -buildvcs=true -o "$kit/bin/fairyc" ./cmd/fairyc
+fi
 cp "$control" "$kit/inputs/control.json"
 cp "$bundle/web/parity.json" "$kit/inputs/parity.json"
 mkdir -p "$kit/inputs/engine/src"

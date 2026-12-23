@@ -1659,3 +1659,49 @@ order. Compare the median of paired p95 ratios and inspect typedAssets.
 The original host modules are shared. Identical runtime bytes measure
 noise and cannot establish a compiler speedup. These diagnostics confer
 no release approval or independent operator status.
+
+### Published compiler and independent handoff
+
+Use a trusted clean checkout with the publication tag and
+[the publication index](docs/ops/published-release.json). TRANSFER must
+contain both platform smoke records (linux.json and windows.json), both
+original release archives and checksum sidecars. The release verifier
+checks the records and installed identities. The producer also requires
+the published archive hashes and exact tag commit. A matching product
+string alone is insufficient.
+
+```sh
+set -eu
+v=tools/verification-sdk
+node --test "$v"/*.test.mjs tools/release-*.test.mjs tools/brownie-baseline/*.test.mjs
+node "$v/published.mjs" "$TRANSFER"
+bash "$v/package.sh" "$BROWNIE" "$BUNDLE" "$CONTROL" "$NEW_OUTPUT" --published "$TRANSFER"
+```
+
+This extracts only the reviewed Linux compiler from the release. It
+never falls back to a local build. A prior release lacking the effect
+planner or locked host library commands cannot complete this run. Keep
+that failure and use a different output path for a development rehearsal.
+Do not publish the partial directory. Never relabel a rehearsal as a
+release. The SDK producer revision may postdate the compiler revision.
+
+Give the sealed archive and separate pins to the operator following
+[the handoff instructions](tools/verification-sdk/README.md#operator-handoff).
+Keep an authenticated reference extraction as KIT. On the reviewer
+machine use the original manifest pin and the separately received report
+pin. HANDOFF is the returned directory, never a script to run.
+
+```sh
+node tools/verification-sdk/review.mjs "$KIT" "$MANIFEST_SHA256" "$HANDOFF" "$REPORT_SHA256" "$TRANSFER"
+```
+
+For development only, omit both the producer's --published pair and the
+reviewer's last TRANSFER argument. The resulting subject is rehearsal.
+Review uses fairyc.verification-review/v1 and refuses mixed subjects,
+unknown files, stale locks and mismatched probes. Exit zero establishes
+internal consistency only. It never asserts operator identity or approval.
+Keep the original report, archive pins, device record and actual operator
+log for the [external review](tools/consumer-v4/README.md#external-observations).
+Only a real independent run may use decision.mjs --release with the
+independentOperator lane. Browser diagnostics and performance holds
+remain separate. No tag, installed file or release status changes here.
