@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ejecutables y bibliotecas nativos pequeños que requieren control predecible de la propiedad de memoria y del costo de llamadas a C, sin recolector de basura ni un entorno de ejecución pesado. El compilador `fairyc` actual (`main · v4.32.0`) es un prototipo Stage 0 escrito en Go que reduce programas verificados a C11 y compila binarios nativos con la cadena de herramientas C del sistema.
+Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ejecutables y bibliotecas nativos pequeños que requieren control predecible de la propiedad de memoria y del costo de llamadas a C, sin recolector de basura ni un entorno de ejecución pesado. El compilador `fairyc` actual (`main · v4.38.0`) es un prototipo Stage 0 escrito en Go que reduce programas verificados a C11 y compila binarios nativos con la cadena de herramientas C del sistema.
 
 [Documentación](docs-site/src/content/docs/es/index.md) ·
 [Referencia del lenguaje](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,7 +28,7 @@ Fairy C busca ser un lenguaje práctico para programación de sistemas con estas
 - **Ciclo rápido de edición, verificación y compilación**: agilizar la iteración con `fairyc check` y reutilización verificada de MIR, objetos/imágenes nativos y enlaces Wasm.
 - **Artefactos de compilación acotados**: evitar acumular grandes directorios intermedios como `target/` en Rust, manteniendo salidas y cachés pequeñas y manejables (consulta [Huella de compilación](#huella-de-compilación)).
 - **Orientado a entornos embebidos y de bajo nivel**: diseños predecibles, interoperabilidad directa con `extern C`, destinos bare-metal como `riscv64-none-elf` y perfiles de biblioteca `wasm32` para navegador en entornos con recursos limitados.
-- **[v4.32.0 · Notas de la versión](docs/ops/v4.32.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
+- **[v4.38.0 · Notas de la versión](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
 - **Comprobaciones de seguridad coherentes**: no desactivar en silencio las trampas de desbordamiento entero ni de límites en compilaciones release.
 
 *(Son objetivos de diseño. El alcance actual de Stage 0 y los límites de medición se describen en [Huella de compilación](#huella-de-compilación) y [Estado y documentación](#estado-y-documentación).)*
@@ -78,14 +78,14 @@ main() -> i32 {
 ### Instalación
 
 <!-- published-release:start -->
-Descarga la [versión v4.32.0 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
+Descarga la [versión v4.38.0 y los archivos SHA-256](docs/ops/release.md#published-linux-and-windows-amd64-release) para Linux GNU AMD64 o Windows AMD64. Verifica el archivo comprimido antes de extraerlo, conserva los archivos de licencia junto a los ejecutables y ejecuta `fairyc --release-version` para confirmar la versión instalada.
 <!-- published-release:end -->
 
 Los binarios precompilados `fairyc` y `fairyc-lsp` no requieren Go ni Bun en tiempo de ejecución:
 
 - **Windows (amd64)**: instala [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (carga de trabajo *Desarrollo para el escritorio con C++*) para compilación y pruebas nativas. No se requiere WSL2.
 - **Linux (GNU amd64)**: instala GCC (preferido) o Clang para compilaciones nativas (consulta el [ejemplo Task Manager CLI](examples/task_manager_cli/README.md)).
-- **Desde código fuente (`v4.32.0`)**: consulta [Compilación del compilador en Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) o [Cómo contribuir](CONTRIBUTING.md).
+- **Desde código fuente (`v4.38.0`)**: consulta [Compilación del compilador en Windows](DEVELOPMENT.md#building-the-windows-compiler-binary) o [Cómo contribuir](CONTRIBUTING.md).
 
 Ejecuta `fairyc doctor` para comprobar la detección de la cadena de herramientas C del host, o sigue la [guía de prueba de instalación](docs/ops/release.md#local-installation-smoke). La comprobación de código fuente (`fairyc check`) funciona incluso sin una cadena de herramientas C instalada.
 
