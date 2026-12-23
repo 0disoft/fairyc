@@ -1,4 +1,5 @@
 // Execute only the reviewed Brownie 3.70 controls. Never load submitted evidence as code.
+import {scalarRows} from './scalar-rows.mjs';
 import {checkControl} from "./review.mjs";
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -62,26 +63,7 @@ export function native(dir,profile,input,spec) {
 export async function scalar(loader,bytes,spec) {
   const {load}=await import('data:text/javascript;base64,'+loader.toString('base64'));
   const vm=await load('data:application/wasm;base64,'+bytes.toString('base64'));
-  let previous;
-  return spec.vectors.map(v=>{
-    const profile=spec.profiles[v.profile];
-    const plan=vm.prepare(v.source,profile,v.fuel,v.input_bytes);
-    assert.equal(plan.status,0,v.id);
-    if(previous) {
-      assert.notEqual(plan.generation,previous.generation);
-      assert.throws(()=>vm.tick(previous,[]),/stale or unapproved/);
-    }
-    const args=v.hex!==undefined?[Uint8Array.fromHex(v.hex.repeat(v.repeat??1))]:
-      profile.params.map(([,kind],i)=>kind==='bool'?v.cells[i]==='1':
-        kind.endsWith('64')?BigInt(v.cells[i]):Number(v.cells[i]));
-    const {generation,value,fuel_used,...event}=vm.tick(plan,args);
-    assert.equal(generation,plan.generation);
-    const generation_change=previous?'replaced':'initial';
-    previous=plan;
-    return {id:v.id,...event,generation_change,value:value===null?null:String(typeof value==='boolean'?+value:value),
-      fuel_used:fuel_used===null?null:String(fuel_used),completed:event.outcome==='denied'?0:1,
-      committed:event.outcome==='return'};
-  });
+  return scalarRows(vm,spec);
 }
 
 async function record(root,bundle,dir) {

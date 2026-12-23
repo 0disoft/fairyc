@@ -1600,3 +1600,62 @@ PATH. Require exit zero and a new fairyc.verification-run/v1 report.
 Reject changed files, extra binaries and incorrect pins. The output
 is local diagnostic evidence only. Preserve the full consumer-v4 kit
 for reference, web, performance and independent review.
+
+### Language 24 Chrome and Worker verification
+
+Use the full consumer kit, a fresh reviewed migrated engine, Emscripten
+3.1.69, Node 26 with Playwright, installed Chrome and the pinned Brownie
+3.70 bundle. This producer-side rehearsal still uses the web adapter.
+The standalone Linux SDK does not include the web toolchain.
+
+Set BUNDLE to the original bundle directory, CONTROL to its reviewed
+control.json, BROWNIE to the reviewed 3.70 checkout and KIT to the full kit.
+Use new absolute paths for WEB, GRANTS and REPORTS. The external Brownie
+SDK owner supplies prepared grants. The following commands illustrate
+their preparation with that SDK's own CLI.
+
+```sh
+set -eu
+mkdir "$GRANTS" "$REPORTS"
+for rule in move_x_v1 damage_v1 ledger; do
+  set -- --fuel 5
+  if [ "$rule" = ledger ]; then set -- --input-bytes 9; fi
+  "$BUNDLE/native/bin/brownie" prepare "$BUNDLE/web/$rule.brc" \
+    --output "$GRANTS/$rule" --require-proof "$@"
+done
+b=tools/brownie-baseline
+node --test "$b"/*.test.mjs
+bash "$b/test-web.sh" "$KIT" "$ENGINE24" "$BROWNIE/tools/web" \
+  "$(jq -r .web24 tools/dev/fairyc-brownie/pair370.json)" "$WEB" 24
+node "$b/web24.mjs" "$WEB" "$CONTROL" "$BUNDLE/web/parity.json"
+pin=$(sha256sum "$WEB/web-build.json" | cut -d' ' -f1)
+for run in 1 2 3; do
+  node "$b/browser24.mjs" "$WEB" "$pin" "$KIT/bin/fairyc-brownie" \
+    "$CONTROL" "$BUNDLE/web" "$GRANTS" "$REPORTS/$run.json"
+done
+```
+
+Pin only a trusted local build. Never execute a submitted kit or recompute
+trust from an external report. The loopback server uses fixed routes and
+verified in-memory assets. Each fresh Chrome run requires cross-origin
+isolation, 33 scalar results in both realms, cancellation, reapproval,
+stale plan rejection, reset, overflow and atomic movement publication.
+The movement modes use direct execution, two Workers or a single Worker.
+Each mode checks dependent and alternating plans, partial failures and
+Fuel exhaustion before timing independent additions.
+
+In fairyc.browser-abi5/v1, movement times are microseconds per advance,
+including transport. Four warmup pairs precede 36 alternating pairs for
+1, 100 and 1,000 rows. Short samples average the stated number of
+repetitions. Compare nearest-rank p95s. Require at least 15% improvement
+at 1,000 rows and at most 5% slowdown at one row in every run before
+considering a default change. No default is changed by the runner.
+
+The separate typed series revisits three earlier outliers, one row from
+the alternating session workload, 100 ledger rows with fuelBatch and
+4,096 ledger rows with a session. Each side uses fresh plans, one warmup
+and 100 measured ticks in milliseconds per round. Five rounds alternate
+order. Compare the median of paired p95 ratios and inspect typedAssets.
+The original host modules are shared. Identical runtime bytes measure
+noise and cannot establish a compiler speedup. These diagnostics confer
+no release approval or independent operator status.

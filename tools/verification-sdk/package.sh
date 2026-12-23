@@ -13,7 +13,7 @@ kit="$out/verification-sdk"
 mkdir "$kit" "$kit/bin" "$kit/inputs" "$kit/brownie"
 git archive "$revision" LICENSE NOTICE LICENSING.md THIRD_PARTY_NOTICES.md GO-LICENSE.txt LICENSE-LLVM-EXCEPTION \
   tools/verification-sdk/{README.md,verify.mjs} tools/consumer-v4/decision.mjs \
-  tools/brownie-baseline/{review.mjs,migrate24.mjs,pair.mjs,run.mjs,probe.c,ranges.c} \
+  tools/brownie-baseline/{review.mjs,migrate24.mjs,pair.mjs,run.mjs,scalar-rows.mjs,probe.c,ranges.c} \
   tools/dev/fairyc-brownie/{pair370,web370,web370-24}.json | tar -xf - -C "$kit"
 mv "$kit"/tools/verification-sdk/README.md "$kit/"
 go build -mod=readonly -trimpath -buildvcs=true -o "$kit/bin/fairyc" ./cmd/fairyc
