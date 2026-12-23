@@ -1527,3 +1527,29 @@ approved-candidate-switch, rollback. Manual reviewers must independently
 check operator identity, approval authority and the raw observations.
 A manual-review result never publishes or switches a channel. Board, Windows
 GPU and frame claims require separate measurements.
+
+### Linux host library rehearsal
+
+From the Fairy repository root, point FAIRYC at the absolute compiler path,
+BROWNIE at the Brownie checkout and ENGINE at a fresh copy of the reviewed
+language 24 engine from migrate24.mjs. Keep the source-only lock for the
+original adapter in its own copy. The staging script checks the original
+engine and lock digests before adding the reviewed C inputs. It uses the
+pinned Brownie commit and existing host patches, with no Go adapter build.
+
+```sh
+bash tools/brownie-baseline/stage-host.sh "$BROWNIE" "$ENGINE"
+(
+  cd "$ENGINE"
+  "$FAIRYC" prepare --host-library --all --dry-run --json
+  "$FAIRYC" prepare --host-library --all
+  "$FAIRYC" build-lib --host-library --release --locked --output build/libbrownie.so.5
+  nm -D --defined-only build/libbrownie.so.5
+)
+go test -count=1 -mod=readonly ./internal/cli -run '^TestHostLibrary'
+```
+
+Check the ten BROWNIE_5 entry points, then run the existing Linux consumers
+with LD_LIBRARY_PATH pointing at that build directory and compare the native
+event stream. This path does not produce reference, browser or approval receipts.
+Discard the isolated copy to undo the rehearsal.

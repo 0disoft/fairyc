@@ -99,6 +99,15 @@ func (options CABILibraryOptions) Version() string {
 }
 
 func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions) (CABILibrary, error) {
+	return emitCABILibrary(program, exports, profile, options, nil)
+}
+
+// EmitHostLibrary admits only explicitly named C integer imports in a Linux shared library.
+func EmitHostLibrary(program mir.Program, exports []CABIExport, imports []string) (CABILibrary, error) {
+	return emitCABILibrary(program, exports, Profile{Target: target.X8664LinuxGNU, Dialect: DialectC11}, CABILibraryOptions{}, imports)
+}
+
+func emitCABILibrary(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions, imports []string) (CABILibrary, error) {
 	library := CABILibrary{BundleName: options.BundleName}
 	if options.BundleName != "" && !ValidCABIBundleName(options.BundleName) {
 		return CABILibrary{}, fmt.Errorf("invalid C ABI bundle name %q", options.BundleName)
@@ -187,7 +196,7 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 		}
 	}
 	recordDepths := plan.cABIRecordDepths(options)
-	if err := validateCABILibrary(plan, options, recordDepths, label); err != nil {
+	if err := validateCABILibrary(plan, options, recordDepths, label, imports); err != nil {
 		return CABILibrary{}, err
 	}
 	indices, err := cABIAdditionalRoots(plan.functions, names, label)
@@ -493,13 +502,33 @@ func cABIFixedInteger(typ hir.Type) (string, bool) {
 	}
 }
 
-func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, recordDepths map[hir.Type]int, label string) error {
+func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, recordDepths map[hir.Type]int, label string, imports []string) error {
 	allow := options.allowForeign()
+	if imports != nil {
+		if len(plan.foreignFunctions) != len(imports) {
+			return fmt.Errorf("host imports must match reachable C declarations")
+		}
+		allow = func(f mir.ForeignFunction) bool {
+			if f.ABI != "C" || !slices.Contains(imports, f.LinkName) {
+				return false
+			}
+			for _, t := range f.ParameterTypes {
+				if _, ok := cABIFixedInteger(t); !ok {
+					return false
+				}
+			}
+			_, ok := cABIFixedInteger(f.ResultType)
+			return ok || f.ResultType == hir.TypeVoid
+		}
+	}
 	for _, f := range plan.foreignFunctions {
 		if allow == nil {
 			return fmt.Errorf("%s does not admit foreign calls", label)
 		}
 		if !allow(f) {
+			if imports != nil {
+				return fmt.Errorf("unsupported host import %q", f.LinkName)
+			}
 			return fmt.Errorf("unsupported browser primitive %q", f.LinkName)
 		}
 	}

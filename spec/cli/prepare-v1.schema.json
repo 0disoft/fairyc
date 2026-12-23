@@ -12,13 +12,24 @@
     "source": {"enum": ["missing", "invalid", "stale", "matched"]},
     "native": {
       "type": "array",
-      "oneOf": [{"minItems": 2, "maxItems": 2}, {"minItems": 4, "maxItems": 4}],
+      "minItems": 1,
+      "maxItems": 4,
+      "oneOf": [
+        {
+          "maxItems": 2,
+          "items": {"type": "object", "properties": {"key": {"type": "string", "pattern": "^x86_64-linux-gnu/host-"}}}
+        },
+        {
+          "oneOf": [{"minItems": 2, "maxItems": 2}, {"minItems": 4, "maxItems": 4}],
+          "items": {"type": "object", "properties": {"key": {"type": "string", "pattern": "^x86_64-linux-gnu/(development|release)"}}}
+        }
+      ],
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["key", "reason"],
         "properties": {
-          "key": {"type": "string", "pattern": "^x86_64-linux-gnu/(development|release)(-run)?$"},
+          "key": {"type": "string", "pattern": "^x86_64-linux-gnu/((development|release)(-run)?|host-(development|release))$"},
           "reason": {"enum": ["missing", "matched", "inputs_or_toolchain_changed"]}
         }
       }

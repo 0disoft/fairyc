@@ -25,6 +25,9 @@ import (
 var cABIExportPath = regexp.MustCompile(`^(?:[a-zA-Z_][a-zA-Z0-9_]*::)+[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 func runBuildLibrary(ctx context.Context, arguments []string, sourceRoot string, stdout, stderr io.Writer, preview bool) int {
+	if !preview && slices.Contains(arguments, "--host-library") {
+		return buildHostLibrary(ctx, arguments, sourceRoot, stdout, stderr)
+	}
 	if preview && slices.Contains(arguments, "--diagnostics-json") {
 		var report browserDiagnostic
 		var messages bytes.Buffer

@@ -130,6 +130,59 @@ the build failure path before ZIP publication. Native tests cancel outstanding
 builds on early return and wait for cleanup. The test execution timeout
 applies to the launched program.
 
+## Linux host libraries
+
+On Linux AMD64 with GCC and GNU ld, opt into a shared library with a
+[host manifest](../../spec/cli/host-library-v1.schema.json) at the workspace
+root named `fairy.host.json`. Only use trusted C inputs and a trusted
+toolchain. Neither compilation nor preprocessing is sandboxed. The lock
+checks reproducibility before publication. It does not authorize C code.
+
+```json
+{
+  "schema": "fairyc.host-library/v1",
+  "profile": "cabi",
+  "sources": ["host.c"],
+  "headers": ["config.h"],
+  "imports": ["offset"],
+  "exports": ["main::answer=fairy_answer"]
+}
+```
+
+For example, declare `extern C offset(x: i32) -> i32` and write
+`export answer(x: i32) -> i32 { return unsafe { offset(x) } }` in
+`src/main.fy`. Put `#define DELTA 2` in `host/config.h` and include
+`"config.h"` from `host/host.c`, defining `int offset(int x){return x+DELTA;}`.
+The C provider is responsible for matching the declared ABI.
+
+```sh
+fairyc prepare --host-library --all --dry-run --json
+fairyc prepare --host-library --all
+fairyc build-lib --host-library --locked --release --output build/libdemo.so
+```
+
+The dry run compiles and links in temporary storage. It publishes neither
+a lock nor a library. The development and release keys use `host-development`
+and `host-release` under `x86_64-linux-gnu/` in fairy.lock. Omit `--all` to
+prepare development alone, or use `--release` for release alone. Both profiles
+must succeed before an all-profile update. Each locked build recompiles and
+checks GCC, fixed arguments, manifest bytes, host files, generated source,
+preprocessed translation units and linked bytes. Re-prepare after reviewing
+changes. Non-reproducible C inputs such as current timestamps can invalidate
+a lock. Keep separate copies of the previous lock and library for rollback.
+
+Declare flat files under `host/` (4 MiB each, 32 MiB total). The cabi
+profile admits named C imports with fixed-width integer parameters and
+integer or void results. The existing export checks still apply. The
+linker requires all named imports and exports and hides other definitions.
+Ordinary prepare continues to check executable entry points. The opt-in
+library command emits an ELF file, separate from the C ABI ZIP protocol.
+
+The `brownie-abi5` profile selects the reviewed engine root set and fixed
+versioned exports. It requires sorted imports, fc5.h and bridge.inc. See
+[host staging](../../VALIDATION.md#linux-host-library-rehearsal) for the
+pinned host files. A successful link does not qualify an engine for deployment.
+
 `internal/cdriver` owns platform execution, trap-channel receipt validation,
 output rejection and process-status normalization. Windows run stays isolated,
 Linux stable run uses the workspace root, and native tests run isolated on

@@ -73,8 +73,8 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 }
 
 type lockRequest struct {
-	native, release, debug, verify bool
-	prepare, all, dryRun, json     bool
+	native, release, debug, verify   bool
+	prepare, all, dryRun, json, host bool
 }
 
 type preparationEntry struct {
@@ -115,14 +115,14 @@ func preparationSuggestion(entries []preparationEntry) string {
 }
 
 func runPrepare(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	flags, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--release"}, {Name: "--all"}, {Name: "--dry-run"}, {Name: "--json"}}}, func(string, string) error { return nil })
+	flags, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--release"}, {Name: "--all"}, {Name: "--host-library"}, {Name: "--dry-run"}, {Name: "--json"}}}, func(string, string) error { return nil })
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
 	if flags["--release"] && flags["--all"] {
 		return invocationError(stderr, "choose either --release or --all")
 	}
-	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
+	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, host: flags["--host-library"], release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
 }
 
 func sourceLockStatus(doc lockfile.Document, readErr error, w workspaceloader.Workspace) (string, error) {
@@ -157,7 +157,11 @@ func prepareLock(ctx context.Context, root string, req lockRequest, out, stderr 
 	if report.Source == "matched" {
 		doc.Native = old.Native
 	}
-	if req.native {
+	if req.host {
+		if err := prepareHostLibrary(ctx, root, w, req, &doc, &report); err != nil {
+			return buildFailure(stderr, err)
+		}
+	} else if req.native {
 		if code := prepareNativeLock(ctx, root, w, req, &doc, &report, stderr); code != ExitSuccess {
 			return code
 		}

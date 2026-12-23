@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fairyc:host-library:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "profile", "sources", "imports"],
+  "properties": {
+    "schema": {"const": "fairyc.host-library/v1"},
+    "profile": {"enum": ["cabi", "brownie-abi5"]},
+    "sources": {
+      "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+      "items": {"type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.c$", "not": {"const": "engine.c"}}
+    },
+    "headers": {
+      "type": "array", "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "maxLength": 240, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.(h|inc)$"}
+    },
+    "imports": {
+      "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"}
+    },
+    "exports": {
+      "type": "array", "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^([A-Za-z_][A-Za-z0-9_]*::)+[A-Za-z_][A-Za-z0-9_]*=fairy_[A-Za-z0-9_]+$"}
+    }
+  },
+  "if": {"properties": {"profile": {"const": "cabi"}}},
+  "then": {"required": ["exports"], "properties": {"exports": {"type": "array", "minItems": 1}}},
+  "else": {"required": ["headers"], "properties": {
+    "exports": {"type": "array", "maxItems": 0},
+    "headers": {"type": "array", "allOf": [
+      {"contains": {"const": "bridge.inc"}}, {"contains": {"const": "fc5.h"}}
+    ]}
+  }}
+}
