@@ -1578,3 +1578,25 @@ baseline/candidate pairs. Files use mode, comparison, zero-based pair and
 side (0 baseline, 1 comparison). The report retains median p95 values in
 nanoseconds, the median of paired ratios and the count above 1.05. These
 diagnostics do not replace the three sets in measure.sh or clear a hold.
+
+### Standalone native verification SDK
+
+Producer inputs are the pinned Brownie 3.70 checkout, the directory
+containing the reviewed bundle.json, engine/ and web/parity.json, and the
+original control.json from run.mjs. Use a clean Fairy commit, Linux AMD64,
+Go, Git, GNU tar, gzip, patch, jq and the consumer prerequisites in
+[the SDK guide](tools/verification-sdk/README.md). Keep output private.
+
+```sh
+node --test tools/verification-sdk/*.test.mjs tools/brownie-baseline/*.test.mjs
+bash tools/verification-sdk/package.sh "$BROWNIE" "$BUNDLE" "$CONTROL" "$NEW_OUTPUT"
+```
+
+The producer stages the patched host once and seals compiler identity,
+engine, SDK and all files in fairyc.verification-sdk/v1. Transfer the
+archive and independently communicate both hashes from SHA256SUMS.
+Follow the guide outside both repositories, with no Go or adapter on
+PATH. Require exit zero and a new fairyc.verification-run/v1 report.
+Reject changed files, extra binaries and incorrect pins. The output
+is local diagnostic evidence only. Preserve the full consumer-v4 kit
+for reference, web, performance and independent review.
