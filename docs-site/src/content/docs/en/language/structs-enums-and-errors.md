@@ -1,6 +1,6 @@
 ---
 title: Structs, Enums, and Switch
-description: Learn Fairy C language 22 structs, enums, exhaustive switch matching, result[T, E], and fails/try/catch error propagation.
+description: Learn Fairy C language 23 structs, enums, exhaustive switch matching, result[T, E], and fails/try/catch error propagation.
 ---
 
 Once programs grow past a few integers, you will want to group fields together and model multiple outcomes cleanly. Fairy C combines `struct`, `enum`, exhaustive `switch`, and `result[T, E]` / `fails` / `try`.
@@ -69,7 +69,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`, `fails`, `try`, and `catch`
 
-In language 22, fallible functions declare `-> T fails E`. Inside the body, `return value` constructs `.ok(value)` and `fail error` constructs `.err(error)`:
+In name-first syntax (language 22+), fallible functions declare `-> T fails E`. Inside the body, `return value` constructs `.ok(value)` and `fail error` constructs `.err(error)`:
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

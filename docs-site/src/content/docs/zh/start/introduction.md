@@ -1,25 +1,25 @@
 ---
 title: 简介
-description: 了解 Fairy C 的设计动机、语言 22 的核心思路，以及它与 Brownie C 的区别。
+description: 了解 Fairy C 的设计动机、语言 23（以及可选语言 24）的核心思路，以及它与 Brownie C 的区别。
 ---
 
 使用 C 语言能直接掌控内存和操作系统 API，但也很容易忘记调用 `free()`、访问已释放的数据，或者让整数在溢出时静默回绕。
 
 Fairy C 是一门实验性系统编程语言，它在不引入垃圾回收（GC）的情况下保留了接近 C 的原生执行模型，同时让编译器提前拦截所有权、借用与算术错误。
 
-## 语言的核心思路（语言 22）
+## 语言的核心思路（语言 23 / 可选 24）
 
 - <strong>资源自行负责清理</strong>：持有句柄或缓冲区的类型可以声明为 `resource` 并附带 `drop { ... }` 代码块。存活资源离开作用域时，编译器会自动安排清理。
 - <strong>移动与借用（`view` 和 `edit`）</strong>：通过 `move` 显式转移所有权，或以只读（`view T`）/ 独占可变（`edit T`）借用方式临时访问，编译期会检查是否存在重叠冲突。
 - <strong>受检整数算术</strong>：整数溢出与除零会触发陷阱（trap）而不会静默回绕。
-- <strong>显式错误与 `@effects(...)` 标签</strong>：可能失败的函数声明 `-> T fails E` 并使用 `try`/`catch`；接触控制台、文件系统、时钟或网络的函数会在 `@effects(...)` 中列出这些副作用。
+- <strong>显式错误与 `@effects(...)` 标签</strong>：可能失败的函数声明 `-> T fails E` 并使用 `try`/`catch`；接触控制台、文件系统、时钟或网络的函数会在 `@effects(...)` 中列出这些副作用。可选语言 24（`--template v4`）还新增了 `[execution]` 契约以及 `alloc`、`wait`、`device`、`submit` 开销上界，可通过 `fairyc effects --json` 检查。
 - <strong>直接 C 互操作</strong>：`@repr(C)` 结构体与 `extern C` 声明（带显式指针所有权契约）可直接调用现有 C 库和 Win32 API。
 
 ## 目前适合哪些场景？
 
 Fairy C 适合编写小型原生 CLI 工具、C ABI 封装层以及轻量的 Win32 桌面小工具。
 
-由于当前编译器是 <strong>Stage 0 原型（`v2.95.0`）</strong>，请优先使用稳定工作区命令（`new`、`check`、`lock`、`prepare`、`build`、`run`、`test`、`bind`、`explain`、`doctor`、`targets`），将 `fairyc experimental ...` 视为编译器内部开发工具。正式目标规范一致性（`fairyc targets` 目前显示 `supported: no`）和完整的标准库仍在完善中。
+由于当前编译器是 <strong>Stage 0 原型（`v4.38.0`）</strong>，请优先使用稳定工作区命令（`new`、`check`、`lock`、`prepare`、`effects`、`build`、`run`、`test`、`bind`、`ffi-check`、`build-lib`、`migrate`、`explain`、`doctor`、`targets`），将 `fairyc experimental ...` 视为编译器内部开发工具。正式目标规范一致性（`fairyc targets` 目前显示 `supported: no`）和完整的标准库仍在完善中。
 
 ## 与 C++ 和 Rust 相比有何不同？
 

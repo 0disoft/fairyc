@@ -1,13 +1,13 @@
 ---
 title: Módulos, paquetes y std
-description: Aprende módulos por ruta, importaciones use, visibilidad export, espacios de trabajo fairy.toml y los módulos std del SDK 2.2.0 en Fairy C lenguaje 22.
+description: Aprende módulos por ruta, importaciones use, visibilidad export, espacios de trabajo fairy.toml y los módulos std del SDK 2.2.0 en Fairy C lenguaje 23.
 ---
 
 En cuanto dividas el código entre varios archivos o incorpores bibliotecas, usarás el sistema de módulos y paquetes de Fairy C. No hay archivos de cabecera (`#include`) ni macros del preprocesador de C.
 
 ## 1. Las rutas de archivo definen el nombre del módulo
 
-El lenguaje 22 omite declaraciones `module` explícitas. La ruta bajo `source = "src"` define su nombre de módulo (`src/app/math.fy` → `app.math`):
+La sintaxis name-first (lenguaje 22+) omite declaraciones `module` explícitas. La ruta bajo `source = "src"` define su nombre de módulo (`src/app/math.fy` → `app.math`):
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {
@@ -67,7 +67,7 @@ features = []
 
 ## 4. Módulos `std.*` integrados (SDK `2.2.0`)
 
-El lenguaje 22 (`SDK 2.2.0`) incluye módulos estándar name-first:
+El lenguaje 23 (`SDK 2.2.0`) incluye módulos estándar name-first:
 
 | Módulo | Propósito | Funciones o tipos representativos |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ El lenguaje 22 (`SDK 2.2.0`) incluye módulos estándar name-first:
 | `std.process` | Argumentos del proceso | `arg_count`, `arg` |
 | `std.alloc` | Interfaz explícita de arena | `Arena`, `create`, `error_status` |
 
-También se admiten módulos opcionales seleccionados por importación (`vec`, `json`, `alloc`) y memoria alineada (`std.memory`).
+Los módulos opcionales seleccionados por importación en SDK `2.2.0` son `std.vec`, `std.json`, `std.allocator`, `std.memory`, `std.search`, `std.numeric`, `std.simd`, `std.matcher`, `std.scratch` y `std.engine`.
 
 ---
 

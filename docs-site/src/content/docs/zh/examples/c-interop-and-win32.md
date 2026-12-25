@@ -3,7 +3,7 @@ title: C 互操作与 Win32 桌面应用
 description: 使用 @repr(C)、extern C 所有权契约与 C 绑定校验工具调用 C API，并了解 win32_minimal 与 win32_hash 示例。
 ---
 
-当你需要复用现有 C 库或直接调用 Windows Win32 API 时，Fairy C 提供了显式的 C 布局与外部函数原语（以下示例使用语言 22 语法）。
+当你需要复用现有 C 库或直接调用 Windows Win32 API 时，Fairy C 提供了显式的 C 布局与外部函数原语（以下示例使用与语言 22 共享的名称优先语言 23 语法）。
 
 ## 1. C 互操作的三个核心要素
 

@@ -1,14 +1,14 @@
 ---
 title: 설치와 환경 준비
-description: v3.30.0 릴리스 아카이브를 설치하거나 소스에서 fairyc(v3.30.0)를 빌드하고 C 툴체인 연결을 확인하는 방법을 설명합니다.
+description: v4.38.0 릴리스 아카이브를 설치하거나 소스에서 fairyc(4.38.0-dev)를 빌드하고 C 툴체인 연결을 확인하는 방법을 설명합니다.
 ---
 
-GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사전 빌드 아카이브(`v3.30.0`)를 받아 바로 사용할 수 있습니다. 최신 `main` 브랜치(`v3.30.0`)를 직접 빌드해 쓸 수도 있습니다.
+GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사전 빌드 아카이브(`v4.38.0`)를 받아 바로 사용할 수 있습니다. 이번 릴리스의 정식 배포 범위는 컴파일러와 LSP뿐이며, 독립 운영자 검증은 완료되지 않았습니다. 최신 `main` 브랜치(`4.38.0-dev`)를 직접 빌드해 쓸 수도 있습니다.
 
 | 설치 방식 | 대응 버전 / 기준 | 포함 범위 및 권장 용도 |
 | --- | --- | --- |
-| **방법 A: 릴리스 아카이브** | `v3.30.0` (`2026-12-21`, 커밋 `2359bd86`) | Go/Bun 없이 Linux GNU AMD64 또는 Windows AMD64에서 `fairyc`와 `fairyc-lsp`를 바로 쓸 때 |
-| **방법 B: 소스 빌드** | `main` 소스 빌드 (`3.30.0`) | `v3.30` 기능을 시험하거나 컴파일러 개발에 참여할 때 |
+| **방법 A: 릴리스 아카이브** | `v4.38.0` (`2026-12-23`, 커밋 `972726047`) | Go/Bun 없이 Linux GNU AMD64 또는 Windows AMD64에서 `fairyc`와 `fairyc-lsp`를 바로 쓸 때 |
+| **방법 B: 소스 빌드** | `main` 소스 빌드 (`4.38.0-dev`) | `v4.38` 기능을 시험하거나 컴파일러 개발에 참여할 때 |
 
 ## 운영체제 C 컴파일러 준비 (공통)
 
@@ -17,32 +17,32 @@ GitHub Releases에서 **Linux GNU AMD64**와 **Windows AMD64**용 비서명 사�
 - **Windows (AMD64)**: Visual Studio 2022 17.11 이상 또는 Build Tools에서 *C++를 사용한 데스크톱 개발* 워크로드(**MSVC x64 C/C++ 컴파일러**와 **Windows SDK**)를 설치해 주세요. WSL2는 필요하지 않습니다.
 - **Linux (GNU AMD64)**: `PATH`에서 `gcc`(권장) 또는 `clang`을 실행할 수 있어야 합니다.
 
-## 방법 A: `v3.30.0` 사전 빌드 릴리스 아카이브 설치
+## 방법 A: `v4.38.0` 사전 빌드 릴리스 아카이브 설치
 
-[GitHub Releases (`v3.30.0`)](https://github.com/0disoft/fairyc/releases/tag/v3.30.0)에서 운영체제에 맞는 아카이브와 `.sha256` 파일을 내려받습니다.
+[GitHub Releases (`v4.38.0`)](https://github.com/0disoft/fairyc/releases/tag/v4.38.0)에서 운영체제에 맞는 아카이브와 `.sha256` 파일을 내려받습니다.
 
-- **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `2577f80878598f2d8c316897618106792f71e4de36531a609ec603c7fff1319f`)
-- **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `7a65abbddaca1b31eff6ff93ac7c30bdc50080b3599ab859ba04689b630e2eeb`)
+- **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `13f28df72f067171a5453d31d53d39b5bebb58e18aec413629a09eb635dba9bd`)
+- **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `04edd5e04f7283e7de78c793ed3848e550e6b22188f60792754579cc3248809d`)
 
 압축을 풀기 전에 체크섬을 확인하고, 라이선스 파일을 실행 파일과 같은 폴더에 둔 채 버전을 확인해 주세요.
 
 ```powershell
 # Windows (PowerShell)
 Get-FileHash .\fairyc-windows-amd64-preview-candidate.zip -Algorithm SHA256
-Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v3.30.0
-.\fairyc-v3.30.0\fairyc.exe --release-version
+Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v4.38.0
+.\fairyc-v4.38.0\fairyc.exe --release-version
 ```
 
 ```bash
 # Linux (bash)
 sha256sum -c fairyc-linux-amd64-candidate.tar.gz.sha256
-mkdir -p fairyc-v3.30.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v3.30.0
-./fairyc-v3.30.0/fairyc --release-version
+mkdir -p fairyc-v4.38.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v4.38.0
+./fairyc-v4.38.0/fairyc --release-version
 ```
 
-`fairyc --release-version`과 `fairyc-lsp --release-version` 모두 `v3.30.0`을 출력하면 정상입니다. 사전 빌드 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
+`fairyc --release-version`과 `fairyc-lsp --release-version` 모두 `v4.38.0`을 출력하면 정상입니다. 사전 빌드 바이너리는 런타임에 Go나 Bun을 필요로 하지 않습니다.
 
-## 방법 B: 저장소 소스에서 최신 `fairyc` 빌드하기 (`main` / `v3.30.0`)
+## 방법 B: 저장소 소스에서 최신 `fairyc` 빌드하기 (`main` / `4.38.0-dev`)
 
 최신 `main` 브랜치를 직접 빌드하려면 **Git, Go, Bun**을 준비한 뒤 [fairyc GitHub 저장소](https://github.com/0disoft/fairyc)를 복제해 빌드합니다.
 
@@ -67,11 +67,11 @@ fairyc doctor
 fairyc targets
 ```
 
-`main` 소스 빌드(`v3.30.0`)에서 `--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다.
+`main` 소스 빌드(`4.38.0-dev`)에서 `--version`을 실행하면 다음과 비슷한 버전 정보가 출력됩니다(`compiler`, `revision`, `modified`는 체크아웃 상태에 따라 다릅니다).
 
 ```text
 Fairy C Stage 0
-product: 3.30.0
+product: 4.38.0-dev
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

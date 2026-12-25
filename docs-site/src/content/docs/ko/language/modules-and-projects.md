@@ -1,13 +1,13 @@
 ---
 title: 모듈, 패키지, 표준 라이브러리
-description: Fairy C(언어 22)의 경로 기반 모듈, use 임포트, export 가시성, fairy.toml 워크스페이스와 std 표준 모듈을 알아봅니다.
+description: Fairy C(언어 23)의 경로 기반 모듈, use 임포트, export 가시성, fairy.toml 워크스페이스와 std 표준 모듈을 알아봅니다.
 ---
 
 단일 파일 연습을 넘어가면 기능을 여러 파일과 패키지로 나누고, 표준 라이브러리를 가져다 쓰게 됩니다. Fairy C는 헤더 파일(`#include`)이나 매크로 전처리기 없이 파일 경로 기반 모듈 시스템을 씁니다.
 
 ## 1. 파일 경로가 곧 모듈 이름
 
-언어 22에서는 파일 상단에 `module ...;` 선언을 쓰지 않습니다. `fairy.toml`의 `source = "src"` 기준 파일 경로가 곧 모듈 이름입니다(`src/app/math.fy` → `app.math`).
+이름 우선 문법(언어 22+)에서는 파일 상단에 `module ...;` 선언을 쓰지 않습니다. `fairy.toml`의 `source = "src"` 기준 파일 경로가 곧 모듈 이름입니다(`src/app/math.fy` → `app.math`).
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {
@@ -68,7 +68,7 @@ features = []
 
 ## 4. 기본 내장 `std.*` 모듈 (SDK `2.2.0`)
 
-언어 22(`SDK 2.2.0`)는 아래 이름 우선 모듈들을 내장하고 있습니다.
+언어 23(`SDK 2.2.0`)은 아래 이름 우선 모듈들을 내장하고 있습니다.
 
 | 모듈 | 주요 역할 | 대표 기능 |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ features = []
 | `std.process` | 실행 인자 접근 | `arg_count`, `arg` |
 | `std.alloc` | 명시적 아레나 할당 인터페이스 | `Arena`, `create`, `error_status` |
 
-또한 임포트 시 선택되는 옵션 모듈(`vec`, `json`, `alloc`)과 정렬 메모리용 `std.memory`도 지원됩니다.
+SDK `2.2.0`에서 임포트 시 선택되는 옵션 모듈은 `std.vec`, `std.json`, `std.allocator`, `std.memory`, `std.search`, `std.numeric`, `std.simd`, `std.matcher`, `std.scratch`, `std.engine`입니다.
 
 이제 기본 문법부터 모듈 구성까지 모두 훑었으니, 실제 C 연동과 Win32 예제로 넘어가 보겠습니다.
 

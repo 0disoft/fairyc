@@ -1,6 +1,6 @@
 ---
 title: 结构体、枚举与 Switch
-description: 学习 Fairy C（语言 22）的 struct、enum、穷举式 switch 匹配、result[T, E] 以及 fails/try/catch 错误处理。
+description: 学习 Fairy C（语言 23）的 struct、enum、穷举式 switch 匹配、result[T, E] 以及 fails/try/catch 错误处理。
 ---
 
 当程序规模超过几个整数变量时，你会希望把相关字段组织在一起，并清晰地对多种结果建模。Fairy C 通过 `struct`、`enum`、穷举式 `switch` 以及 `result[T, E]` / `fails` / `try` 来实现这一点。
@@ -69,7 +69,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`、`fails`、`try` 与 `catch`
 
-在语言 22 中，可能失败的函数在签名上声明 `-> T fails E`。函数体内的 `return 值` 会构造 `.ok(值)`，`fail 错误` 会构造 `.err(错误)`：
+在名称优先语法（语言 22+）中，可能失败的函数在签名上声明 `-> T fails E`。函数体内的 `return 值` 会构造 `.ok(值)`，`fail 错误` 会构造 `.err(错误)`：
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

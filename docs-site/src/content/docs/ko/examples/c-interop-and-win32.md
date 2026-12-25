@@ -3,7 +3,7 @@ title: C 연동과 Win32 데스크톱 앱 입문
 description: "@repr(C), extern C 소유권 계약, C 바인딩 검증 도구, Win32 예제(win32_minimal, win32_hash) 구성을 살펴봅니다."
 ---
 
-기존 C 라이브러리나 Windows Win32 API를 불러 쓰고 싶을 때 Fairy C가 제공하는 연동 문법(언어 22 기준)과 실제 예제 구성을 살펴보겠습니다.
+기존 C 라이브러리나 Windows Win32 API를 불러 쓰고 싶을 때 Fairy C가 제공하는 연동 문법(언어 22와 공통인 이름 우선 언어 23 문법 기준)과 실제 예제 구성을 살펴보겠습니다.
 
 ## 1. C 연동의 핵심 문법 3가지
 

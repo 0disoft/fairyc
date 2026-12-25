@@ -1,9 +1,9 @@
 ---
 title: Variables, tipos y operadores
-description: Aprende enlaces := y var, const en compilación, tipos escalares y de vista, literales, aritmética verificada y conversiones explícitas as en Fairy C lenguaje 22.
+description: Aprende enlaces := y var, const en compilación, tipos escalares y de vista, literales, aritmética verificada y conversiones explícitas as en Fairy C lenguaje 23.
 ---
 
-El lenguaje 22 utiliza **declaraciones con el nombre primero**. Las sentencias terminan con salto de línea, llave de cierre (`}`) o fin de archivo; no se usan puntos y coma. Las líneas pueden continuar tras un operador binario.
+El lenguaje 23 (compartiendo la sintaxis name-first introducida en lenguaje 22) utiliza **declaraciones con el nombre primero**. Las sentencias terminan con salto de línea, llave de cierre (`}`) o fin de archivo; no se usan puntos y coma. Las líneas pueden continuar tras un operador binario.
 
 ## 1. Enlaces inmutables (`:=`), variables mutables (`var`) y `const`
 
@@ -39,7 +39,7 @@ Se admiten comentarios de línea `//`, comentarios de documentación `///` y com
 | Enteros con signo | `i8`, `i16`, `i32`, `i64`, `isize` | `i32` para enteros generales, `i64` para 64 bits |
 | Enteros sin signo | `u8`, `u16`, `u32`, `u64`, `usize` | `u8` para bytes, `usize` para índices y longitudes |
 | Booleano | `bool` | `true`, `false` (nunca se mezcla con enteros) |
-| Punto flotante | `f32`, `f64` | Campos `@repr(C)` y rutas vectoriales/de núcleo seleccionadas |
+| Punto flotante | `f32`, `f64` | Aritmética y conversiones verificadas `f32` (`v3.12`–`v3.14`), campos `@repr(C)` y rutas vectoriales/de núcleo |
 | Escalares ABI de C | `c.int`, `c.uint`, `c.size_t`, ... | Usados al declarar funciones `extern C` |
 | Vistas de texto y bytes | `view str`, `view CStr`, `view []u8` | Cadenas UTF-8, cadenas C terminadas en `\0`, slices de bytes |
 

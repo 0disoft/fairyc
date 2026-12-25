@@ -1,13 +1,13 @@
 ---
 title: Modules, Packages, and std
-description: Learn path-based modules, use imports, export visibility, fairy.toml workspaces, and the SDK 2.2.0 std modules in Fairy C language 22.
+description: Learn path-based modules, use imports, export visibility, fairy.toml workspaces, and the SDK 2.2.0 std modules in Fairy C language 23.
 ---
 
 Once you split code across multiple files or bring in libraries, you will use Fairy C's module and package system. There are no header files (`#include`) or C preprocessor macros.
 
 ## 1. File Paths Match Module Names
 
-Language 22 omits explicit `module` declarations. The file path under `source = "src"` defines its module name (`src/app/math.fy` -> `app.math`):
+Name-first syntax (language 22+) omits explicit `module` declarations. The file path under `source = "src"` defines its module name (`src/app/math.fy` -> `app.math`):
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {
@@ -67,7 +67,7 @@ features = []
 
 ## 4. Bundled `std.*` Modules (SDK `2.2.0`)
 
-Language 22 (`SDK 2.2.0`) ships name-first standard modules:
+Language 23 (`SDK 2.2.0`) ships name-first standard modules:
 
 | Module | Purpose | Example Functions / Types |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Language 22 (`SDK 2.2.0`) ships name-first standard modules:
 | `std.process` | Process arguments | `arg_count`, `arg` |
 | `std.alloc` | Explicit arena allocator interface | `Arena`, `create`, `error_status` |
 
-Optional import-selected modules (`vec`, `json`, `alloc`) and aligned memory (`std.memory`) are also supported.
+Optional import-selected modules in SDK `2.2.0` include `std.vec`, `std.json`, `std.allocator`, `std.memory`, `std.search`, `std.numeric`, `std.simd`, `std.matcher`, `std.scratch`, and `std.engine`.
 
 ---
 

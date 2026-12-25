@@ -1,13 +1,13 @@
 ---
 title: 模块、包与 std
-description: 学习 Fairy C（语言 22）的路径模块、use 导入、export 可见性、fairy.toml 工作区以及 SDK 2.2.0 标准模块。
+description: 学习 Fairy C（语言 23）的路径模块、use 导入、export 可见性、fairy.toml 工作区以及 SDK 2.2.0 标准模块。
 ---
 
 当代码拆分为多个文件或引入其他库时，就会用到 Fairy C 的模块与包系统。这里没有头文件（`#include`）或 C 预处理器宏。
 
 ## 1. 文件路径即模块名
 
-语言 22 省略了显式的 `module` 声明。`source = "src"` 下的文件路径直接决定模块名（`src/app/math.fy` → `app.math`）：
+名称优先语法（语言 22+）省略了显式的 `module` 声明。`source = "src"` 下的文件路径直接决定模块名（`src/app/math.fy` → `app.math`）：
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {
@@ -67,7 +67,7 @@ features = []
 
 ## 4. 内置 `std.*` 模块（SDK `2.2.0`）
 
-语言 22（`SDK 2.2.0`）内置了以下名称优先模块：
+语言 23（`SDK 2.2.0`）内置了以下名称优先模块：
 
 | 模块 | 用途 | 代表函数 / 类型 |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ features = []
 | `std.process` | 进程参数 | `arg_count`、`arg` |
 | `std.alloc` | 显式 arena 分配器接口 | `Arena`、`create`、`error_status` |
 
-此外还支持按需导入的可选模块（`vec`、`json`、`alloc`）以及对齐内存模块 `std.memory`。
+SDK `2.2.0` 中的按需导入可选模块包括 `std.vec`、`std.json`、`std.allocator`、`std.memory`、`std.search`、`std.numeric`、`std.simd`、`std.matcher`、`std.scratch` 和 `std.engine`。
 
 ---
 

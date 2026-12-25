@@ -1,13 +1,13 @@
 ---
 title: Arrays, Slices, and Views
-description: Learn fixed arrays [N]T, slice views view []T / edit []T, range slicing, and str/[]u8/CStr differences in Fairy C language 22.
+description: Learn fixed arrays [N]T, slice views view []T / edit []T, range slicing, and str/[]u8/CStr differences in Fairy C language 23.
 ---
 
 Systems code works constantly with contiguous memory blocks. Fairy C separates **fixed-size arrays** (whose length is known at compile time) from **slice views** (which borrow a range of memory without copying it).
 
 ## 1. Fixed Arrays (`[N]T`)
 
-In language 22, write array types as `[Length]ElementType` (Stage 0 supports lengths from `1` to `4096`):
+In name-first syntax (language 22+), write array types as `[Length]ElementType` (Stage 0 supports lengths from `1` to `4096`):
 
 ```fairyc
 scores: [3]i32 = [10, 20, 30]

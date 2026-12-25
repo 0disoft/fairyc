@@ -3,7 +3,7 @@ title: C Interop and Win32 Apps
 description: Call C functions with @repr(C) and extern C ownership contracts, use C binding verifiers, and explore real Win32 examples (win32_minimal and win32_hash).
 ---
 
-When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives (shown in language 22 syntax below).
+When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives (shown in name-first language 23 syntax, shared with language 22, below).
 
 ## 1. Three C-Interop Building Blocks
 

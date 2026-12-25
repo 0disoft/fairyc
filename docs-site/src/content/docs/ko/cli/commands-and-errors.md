@@ -1,6 +1,6 @@
 ---
 title: CLI 사용법과 자주 만나는 오류
-description: fairyc v3.30.0 주요 명령어 정리와 함께 자주 만나는 컴파일·실행 오류 해결법을 알려드립니다.
+description: fairyc v4.38.0 주요 명령어 정리와 함께 자주 만나는 컴파일·실행 오류 해결법을 알려드립니다.
 ---
 
 개발할 때 자주 쓰게 되는 `fairyc` 명령어와, 에러 코드가 떴을 때 해결하는 방법을 정리했습니다.
@@ -9,23 +9,24 @@ description: fairyc v3.30.0 주요 명령어 정리와 함께 자주 만나는 �
 
 | 명령어 | 언제 쓰나요? |
 | --- | --- |
-| `fairyc new <이름> --uid <고유ID> [--template <console\|v1\|v2\|v3\|win32>]` | 콘솔(기본 `v3` / 언어 23, `v2`는 언어 22, `v1`은 언어 21) 또는 Win32 데스크톱 프로젝트 생성 |
+| `fairyc new <이름> --uid <고유ID> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | 콘솔(기본 `v3` / 언어 23, 선택형 `v4`는 언어 24, `v2`는 언어 22, `v1`은 언어 21) 또는 Win32 데스크톱 프로젝트 생성 |
 | `fairyc check [--locked] [--cache]` | 실행 파일은 안 만들고 문법·타입·빌림·효과 검사 (`fairy.lock` 수정 안 함) |
+| `fairyc effects --json [--trace]` | 언어 24 실행 계약 비용(`alloc`, `wait`, `device`, `submit`)과 `E7103` 추적 조회 |
 | `fairyc lock [--native]` | 소스와 선택적 네이티브 입력을 `fairy.lock`에 명시적으로 기록 |
-| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | Linux AMD64 GCC 및 Windows AMD64 MSVC 네이티브 잠금 준비 |
+| `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | Linux AMD64 GCC 및 Windows AMD64 MSVC 네이티브·Linux 호스트 라이브러리 잠금 준비 |
 | `fairyc build [--release] [--locked] [--cache] [--explain-cache[=v2]]` | `build/` 아래에 네이티브 실행 파일 생성 (`--release`는 최적화) |
 | `fairyc run [--release] [--locked] [-- <인자...>]` | 임시로 빌드해서 바로 실행 (`--` 뒤 인자와 stdin 전달) |
 | `fairyc test [--native] [--release] [--locked]` | `tests/` 아래 테스트를 인터프리터 또는 네이티브 바이너리(`--native`)로 실행 |
 | `fairyc fmt --check [--workspace \| <파일.fy>]` / `fairyc fix --preview` | 포맷 검사 또는 자동 수정 미리보기 |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | C 헤더 점검, 타깃별 ABI 바인딩 검증, 핸들 소유권 계약 제안 |
 | `fairyc ffi-check <모듈> --header <헤더>` / `fairyc ffi-wrap <모듈> [--results]` | C 어댑터 선언·소유권 리포트 검사 또는 C11 헬퍼 생성 |
-| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C에서 호출 가능한 정적 라이브러리와 헤더 빌드 |
+| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C에서 호출 가능한 정적 라이브러리와 헤더 빌드(Linux GNU AMD64 호스트 라이브러리는 `--host-library --locked [--release] --output <build/library.so>`) |
 | `fairyc package [--locked] [--json]` | Windows x64 Win32 프로젝트 릴리스 빌드 및 무서명 로컬 ZIP 검증·생성 |
 | `fairyc ownership-diff --contracts <dir> [cand]` / `--callers` / `<이전> <이후>` | 언어 23 `v7` 계약, 호출자 호환성 또는 워크스페이스 소유권 차이 비교 |
-| `fairyc migrate --from 2 --to 3 --check [--json] \| --write` / `--plan` | 계약 차이 미리보기 및 이전 언어 버전 전환 |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 검토 기반 언어 24 전환 미리보기·적용(`--from 2 --to 3` 및 `--plan` 포함) |
 | `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `package-bundle --v2 [--mixed-modules]` | 디스패치·재사용 리포트 조회 또는 검증된 패키지·혼합 모듈 번들 교환 |
-| `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--cache]` | 실험적 브라우저 Wasm 라이브러리, TypeScript 바인딩 및 링크 캐시 빌드 |
-| `fairyc language --json` / `fairyc examples --list \| --topic <이름>` | 내장 언어 22 문법 메타데이터와 예제 오프라인 조회 |
+| `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--diagnostics-json] [--cache]` | 실험적 브라우저 Wasm 라이브러리(`--plan --frame-contract --frame-buffer-v2` 포함), TypeScript 바인딩 및 링크 캐시 빌드 |
+| `fairyc language --json` / `fairyc examples --list \| --topic <이름>` | 내장 언어 23 문법 메타데이터와 예제 오프라인 조회 |
 | `fairyc doctor [--workspace --json]` / `fairyc targets` | 호스트 C 툴체인·캐시·오프라인 준비 상태와 타깃 지원 현황 확인 |
 | `fairyc explain <에러코드>` / `fairyc explain ownership <파일>:<줄>` | 진단 코드 설명 또는 소유권 경로 추적 |
 
@@ -52,3 +53,4 @@ description: fairyc v3.30.0 주요 명령어 정리와 함께 자주 만나는 �
 4. **`E2101` — 빌린 동안 원본 수정**: `r := view data`로 빌려놓고 아래에서 계속 쓰는데 중간에 `data`를 고치려고 하면 납니다. 읽기 빌림(`view`) 사용이 끝난 뒤 수정하세요.
 5. **`E4101` — `result` 결과 안 챙김**: 파일 열기나 `io.write`의 `result`를 그냥 무시하면 에러가 납니다. `switch`, `try`, `catch`, 또는 `discard`로 처리하세요.
 6. **`E7102` — `@effects(...)` 누락**: 콘솔이나 파일을 건드리는 함수를 불렀는데 내 함수 선언 위에 `@effects(console)` 등을 안 적었을 때 발생합니다.
+7. **`E7103` — 언어 24 실행 계약 위반**: `[execution]` 엔트리가 허용되지 않은 비용(`alloc`, `wait`, `device`, `submit`)이나 알 수 없는 연산에 도달했을 때 발생합니다. `fairyc effects --json --trace`로 호출·정리 경로를 확인하세요.

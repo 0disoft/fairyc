@@ -1,6 +1,6 @@
 ---
 title: Primer programa
-description: Crea tu primer paquete de Fairy C (lenguaje 22), lee el código generado y ejecuta comprobaciones, bloqueos, pruebas y compilaciones nativas.
+description: Crea tu primer paquete de Fairy C (lenguaje 23), lee el código generado y ejecuta comprobaciones, bloqueos, pruebas y compilaciones nativas.
 ---
 
 Vamos a crear un paquete inicial de Fairy C, leer los archivos generados y ejecutarlo. Las plantillas de consola predeterminadas usan **`fairyc-language/23` (SDK `2.2.0`)**, que mantiene la sintaxis de lenguaje 22 y refuerza las fronteras públicas de propiedad C.
@@ -46,7 +46,7 @@ Un breve repaso:
 - `export answer() -> i32` coloca el tipo de retorno tras `->`, y `export` permite que otros módulos (como `tests/main.fy`) la llamen.
 - `main() -> i32` es el punto de entrada. El `i32` que devuelva se convierte en el código de salida del proceso (`77 - 77` devuelve `0`).
 
-> Los proyectos heredados en lenguaje 21 (`--template v1`) siguen usando `module main;`, `pub fn i32 answer()` y puntos y coma; usa `--template v2` para lenguaje 22. Los nuevos paquetes de consola usan lenguaje 23 (`v3`) por defecto.
+> Los proyectos heredados en lenguaje 21 (`--template v1`) siguen usando `module main;`, `pub fn i32 answer()` y puntos y coma; usa `--template v2` para lenguaje 22 y `--template v4` para contratos de ejecución opcionales de lenguaje 24. Los nuevos paquetes de consola usan lenguaje 23 (`v3`) por defecto.
 
 ## 2. Comprobar sintaxis, tipos y bloquear explícitamente
 

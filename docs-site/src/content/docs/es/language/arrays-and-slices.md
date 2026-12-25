@@ -1,13 +1,13 @@
 ---
 title: Arreglos, slices y vistas
-description: Aprende arreglos fijos [N]T, vistas slice view []T / edit []T, rangos y diferencias entre str, []u8 y CStr en Fairy C lenguaje 22.
+description: Aprende arreglos fijos [N]T, vistas slice view []T / edit []T, rangos y diferencias entre str, []u8 y CStr en Fairy C lenguaje 23.
 ---
 
 El código de sistemas trabaja continuamente con bloques contiguos de memoria. Fairy C separa los **arreglos de tamaño fijo** (cuya longitud se conoce en compilación) de las **vistas slice** (que prestan un rango de memoria sin copiarlo).
 
 ## 1. Arreglos fijos (`[N]T`)
 
-En lenguaje 22, los tipos de arreglo se escriben `[Longitud]TipoElemento` (Stage 0 admite longitudes de `1` a `4096`):
+En sintaxis name-first (lenguaje 22+), los tipos de arreglo se escriben `[Longitud]TipoElemento` (Stage 0 admite longitudes de `1` a `4096`):
 
 ```fairyc
 scores: [3]i32 = [10, 20, 30]

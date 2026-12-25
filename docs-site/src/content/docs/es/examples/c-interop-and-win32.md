@@ -3,7 +3,7 @@ title: Interoperabilidad con C y aplicaciones Win32
 description: Llama a funciones de C con @repr(C) y contratos de propiedad extern C, usa verificadores de enlaces C y explora win32_minimal y win32_hash.
 ---
 
-Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño C y funciones externas (en sintaxis de lenguaje 22).
+Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño C y funciones externas (en sintaxis name-first de lenguaje 23, compartida con lenguaje 22).
 
 ## 1. Tres piezas clave de interoperabilidad con C
 

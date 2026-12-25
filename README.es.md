@@ -9,7 +9,9 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ejecutables y bibliotecas nativos pequeños que requieren control predecible de la propiedad de memoria y del costo de llamadas a C, sin recolector de basura ni un entorno de ejecución pesado. El compilador `fairyc` actual (`main · v4.38.0`) es un prototipo Stage 0 escrito en Go que reduce programas verificados a C11 y compila binarios nativos con la cadena de herramientas C del sistema.
+Fairy C (`.fy`) es un lenguaje de programación de sistemas experimental para ejecutables y bibliotecas nativos pequeños que requieren control predecible de la propiedad de memoria y del costo de llamadas a C, sin recolector de basura ni un entorno de ejecución pesado. El compilador `fairyc` publicado (`v4.38.0`) es un prototipo Stage 0 escrito en Go que reduce programas verificados a C11 y compila binarios nativos con la cadena de herramientas C del sistema.
+
+**v4.38.0 cubre únicamente el compilador y el servidor LSP.** La verificación independiente por un operador está incompleta. La [revisión de transición de Brownie](VALIDATION.md#brownie-transition-review) sigue en espera.
 
 [Documentación](docs-site/src/content/docs/es/index.md) ·
 [Referencia del lenguaje](docs/development/source-of-truth-language-and-backend.md) ·
@@ -28,7 +30,6 @@ Fairy C busca ser un lenguaje práctico para programación de sistemas con estas
 - **Ciclo rápido de edición, verificación y compilación**: agilizar la iteración con `fairyc check` y reutilización verificada de MIR, objetos/imágenes nativos y enlaces Wasm.
 - **Artefactos de compilación acotados**: evitar acumular grandes directorios intermedios como `target/` en Rust, manteniendo salidas y cachés pequeñas y manejables (consulta [Huella de compilación](#huella-de-compilación)).
 - **Orientado a entornos embebidos y de bajo nivel**: diseños predecibles, interoperabilidad directa con `extern C`, destinos bare-metal como `riscv64-none-elf` y perfiles de biblioteca `wasm32` para navegador en entornos con recursos limitados.
-- **[v4.38.0 · Notas de la versión](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
 - **Comprobaciones de seguridad coherentes**: no desactivar en silencio las trampas de desbordamiento entero ni de límites en compilaciones release.
 
 *(Son objetivos de diseño. El alcance actual de Stage 0 y los límites de medición se describen en [Huella de compilación](#huella-de-compilación) y [Estado y documentación](#estado-y-documentación).)*
@@ -42,9 +43,9 @@ Fairy C busca ser un lenguaje práctico para programación de sistemas con estas
 - **Fronteras ABI de C verificadas**: llama a APIs de C existentes con contratos de propiedad `extern C` (`@ffi_release`, `borrow`, `consume`, `retain`, `out owned`), o exporta funciones de Fairy C como biblioteca estática y cabecera C con `fairyc build-lib`.
 - Las [operaciones de memoria nativa](docs/language/0005-surface-syntax-v0.md#native-memory-operations) incluyen punteros sin procesar, SIMD y ensamblador en línea para Linux x86-64. En código `unsafe`, debes garantizar los límites y la vida útil de los punteros. Se mantienen las comprobaciones de propiedad y préstamos.
 
-El compilador Go Stage 0 admite C11, un backend nativo LLVM para destinos Linux seleccionados y un destino experimental de biblioteca WebAssembly para navegador `wasm32-unknown-emscripten` (`v3.5`–`v3.29`). Usa `fairyc capabilities --matrix --json` para consultar el soporte de vectores fijos.
+El compilador Go Stage 0 admite C11, un backend nativo LLVM para destinos Linux seleccionados y un destino experimental de biblioteca WebAssembly para navegador `wasm32-unknown-emscripten` (`v3.5`–`v4.38`, con `Frames v2` y paridad de navegador en lenguaje 24). Usa `fairyc capabilities --matrix --json` para consultar el soporte de vectores fijos.
 
-[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) ([referencia de lenguaje 22](docs/language/0021-language-sdk.md))
+[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · [contratos de ejecución de lenguaje 24](docs/language/0031-execution-contracts.md) (opcional) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md) ([referencia de lenguaje 22](docs/language/0021-language-sdk.md))
 
 ```fairyc
 use std.bytes
@@ -105,7 +106,7 @@ fairyc run
 
 En Windows AMD64 (Visual Studio 2022 17.11 o posterior) y Linux AMD64 GCC, ejecuta `fairyc prepare --all` para crear los [bloqueos nativos de compilación y ejecución](docs/cli/command-contract.md#stable-build-policy) antes de usar `fairyc build --locked` o `fairyc run --locked` (añade `--dry-run --json` para previsualizar los cambios sin escribir el archivo de bloqueo).
 
-Para un proyecto en lenguaje 20, comienza con `fairyc migrate --plan`. Para un proyecto en lenguaje 22, ejecuta `fairyc migrate --from 2 --to 3 --check --json` para revisar las diferencias de contrato verificadas antes de `--write`. Ejecuta siempre `fairyc lock` antes de `check --locked`. Consulta la [guía de migración a lenguaje 21](docs/adr/0577-language-21-ownership-and-explicit-locks.md) y las [fronteras públicas de lenguaje 23](docs/language/0030-public-boundaries.md). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
+Para un proyecto en lenguaje 20, comienza con `fairyc migrate --plan`. Para un proyecto en lenguaje 22, ejecuta `fairyc migrate --from 2 --to 3 --check --json` para revisar las diferencias de contrato verificadas antes de `--write`. Para activar los [contratos de ejecución de lenguaje 24](docs/language/0031-execution-contracts.md), pasa `--template v4` a `fairyc new`, o ejecuta `fairyc migrate --from 3 --to 4 --check --json` (y revisa los costos públicos propuestos con `--plan-effects --json` antes de `--write --accept-effects <sha256>`). Ejecuta siempre `fairyc lock` antes de `check --locked`. Consulta la [guía de migración a lenguaje 21](docs/adr/0577-language-21-ownership-and-explicit-locks.md) y las [fronteras públicas de lenguaje 23](docs/language/0030-public-boundaries.md). Ejecuta `fairyc test --list --json` para inspeccionar identidades de prueba, o `--native` para compilar y ejecutar cada prueba como un binario nativo aislado.
 
 Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herramientas, caché y disponibilidad sin conexión. Las [compilaciones revisadas](docs/adr/0586-reviewed-build-evidence.md) registran entradas nativas sin modificar el bloqueo de fuentes aprobado.
 
@@ -113,10 +114,11 @@ Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herr
 
 | Comando | Propósito |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|win32>]` | Crea un paquete de consola (`v3` / lenguaje 23 por defecto, `v2` para lenguaje 22, `v1` para lenguaje 21) o escritorio Win32 |
+| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | Crea un paquete de consola (`v3` / lenguaje 23 por defecto, `v4` opcional para lenguaje 24, `v2` para lenguaje 22, `v1` para lenguaje 21) o escritorio Win32 |
 | `fairyc check [--locked]` | Comprueba sintaxis, tipos, préstamos y efectos sin modificar `fairy.lock` |
 | `fairyc check --locked --cache` | [Reutiliza MIR verificado entre ediciones de paquetes y módulos](docs/adr/0581-module-and-nominal-mir-reuse.md) |
-| `fairyc prepare [--release \| --all] [--dry-run] [--json]` | [Prepara bloqueos nativos de compilación y ejecución](docs/cli/command-contract.md#workspace-preparation) en Linux AMD64 GCC y Windows AMD64 MSVC |
+| `fairyc effects --json [--trace]` | Inspecciona costos de [contratos de ejecución de lenguaje 24](docs/language/0031-execution-contracts.md) (`alloc`, `wait`, `device`, `submit`) y trazas `E7103` |
+| `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | [Prepara bloqueos nativos de compilación, ejecución o biblioteca host en Linux](docs/cli/command-contract.md#workspace-preparation) en Linux AMD64 GCC y Windows AMD64 MSVC |
 | `fairyc lock [--native]` | Registra fuentes y entradas nativas opcionales en `fairy.lock` |
 | `fairyc package-bundle export --v2 [--mixed-modules]` / `verify` / `import` / `build` | [Verifica firmantes con ámbito, reutiliza paquetes o módulos independientes opcionales y registra evidencia](docs/adr/0585-signed-package-bundles-v2.md) |
 | `fairyc package-bundle export` / `import` | [Transfiere registros firmados de caché de paquetes sin conexión](docs/adr/0579-package-reuse-and-signed-bundles.md) |
@@ -127,19 +129,19 @@ Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herr
 | `fairyc ownership-diff --templates <before> <after>` | Compara [firmas genéricas y orígenes de retorno](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | Compara [contratos públicos de propiedad](docs/adr/0578-dependent-resources-and-ownership-review.md) entre dos espacios de trabajo |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | Comprueba el formato o previsualiza correcciones automáticas |
-| `fairyc migrate --from 2 --to 3 --check [--json] \| --write` / `--plan` | Previsualiza diferencias de contrato y migra revisiones anteriores del lenguaje |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | Previsualiza y aplica migraciones revisadas a lenguaje 24 (también admite `--from 2 --to 3` y `--plan`) |
 | `fairyc build [--release] [--locked]` | Compila un ejecutable nativo en `build/` (reutiliza objetos sin cambios en Linux AMD64 GCC e imágenes verificadas en Windows AMD64 MSVC) |
 | `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | Planifica compilaciones e informa en stderr la reutilización de imágenes, decisiones MIR y llamadas nativas |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Compila y ejecuta un binario nativo temporal reenviando stdin y código de salida |
 | `fairyc test [--native] [--release] [--locked]` | Ejecuta pruebas en el intérprete semántico o como binarios nativos aislados |
-| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Compila un archivo de biblioteca estática y cabecera generada para consumidores en C |
+| `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Compila un archivo de biblioteca estática y cabecera generada para consumidores en C (o usa `--host-library --locked [--release] --output <build/library.so>` para bibliotecas host en Linux GNU AMD64) |
 | `fairyc package [--locked] [--json]` | Compila y verifica un ZIP portátil sin firmar para aplicaciones de escritorio en Windows |
 | `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `layout` / `emit` / `profile` | Inspecciona código generado, umbrales de dispatch, informes de optimización, diseños struct/SoA, IR/ensamblador y perfiles PGO |
 | `fairyc language --json` / `fairyc examples --list \| --topic <name>` | Consulta metadatos del lenguaje y programas de ejemplo integrados sin conexión |
-| `fairyc capabilities --matrix --json` | Consulta el soporte de backends y vectores fijos |
+| `fairyc capabilities --matrix --json` / `--frame-contract --json` | Consulta el soporte de backends, vectores fijos y contratos de fotogramas para navegador |
 | `fairyc explain <code>` / `fairyc explain ownership <file.fy>:<line>` | Muestra detalles de diagnóstico o traza rutas de propiedad |
 | `fairyc doctor` / `fairyc targets` | Inspecciona la cadena de herramientas C del host y el soporte de destinos |
-| `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--cache]` | [Compila bibliotecas Wasm experimentales para navegador](docs/abi/wasm32-emscripten.md) con declaraciones TypeScript y caché de enlazado |
+| `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--diagnostics-json] [--cache]` | [Compila bibliotecas Wasm experimentales para navegador](docs/abi/wasm32-emscripten.md) (incluye `--plan --frame-contract --frame-buffer-v2`), declaraciones TypeScript y caché de enlazado |
 
 *Los subcomandos `fairyc experimental ...` son herramientas inestables para desarrollo del compilador. El alias corto `fyc` está reservado para adopción futura (`fc` no se usa).*
 
@@ -150,7 +152,7 @@ Usa `fairyc doctor --workspace --json` para inspeccionar fuentes, cadena de herr
 - **Interoperabilidad con C**: importa funciones externas de C y callbacks síncronos acotados por llamada sin captura mediante `extern C` (consulta el [ejemplo de interoperabilidad con callbacks en C](examples/c_interop_callback/README.md)), o exporta ABIs escalares y de registros para consumidores en C con [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) en Windows amd64 y Linux GNU amd64 (consulta las [comprobaciones de consumidor en C instalado](VALIDATION.md#local-release-candidate-checks)).
 - Sigue una conexión y sentencia a través de siete rutas en el [recorrido de propiedad de SQLite](examples/sqlite_resource/README.md).
 - [Rastrea la propiedad de SQLite durante un escaneo de archivos](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) y reproduce dos diagnósticos de propiedad en tiempo de compilación.
-- **WebAssembly en navegador y `f32` (`v3.5`–`v3.29`, experimental)**: explora el [perfil `wasm32-unknown-emscripten`](docs/abi/wasm32-emscripten.md), la [aritmética `f32`](docs/adr/0605-f32-arithmetic.md), enlaces JS/TypeScript verificados (`--bindings`), caché de enlazado Wasm (`--cache`) y los ejemplos de [motor](examples/brownie_engine/README.md), [celdas](examples/brownie_cells/README.md) y [runtime](examples/brownie_runtime/README.md) de Brownie en Wasm.
+- **WebAssembly en navegador y `f32` (`v3.5`–`v4.38`, experimental)**: explora el [perfil `wasm32-unknown-emscripten`](docs/abi/wasm32-emscripten.md), la [aritmética `f32`](docs/adr/0605-f32-arithmetic.md), enlaces JS/TypeScript verificados (`--bindings`), `Frames v2` (`--frame-buffer-v2`, [notas v3.40](docs/ops/v3.40.0-notes.md)), caché de enlazado Wasm (`--cache`) y los ejemplos de [motor](examples/brownie_engine/README.md), [celdas](examples/brownie_cells/README.md) y [runtime](examples/brownie_runtime/README.md) de Brownie en Wasm.
 - **Aplicaciones de escritorio Windows**: genera una plantilla Win32 independiente con `fairyc new my-tool --uid example.my-tool --template win32`, y compila y verifica un ZIP portátil con `cd my-tool`, `fairyc lock`, `fairyc check --locked` y `fairyc package --json` (requiere Windows x64 con MSVC y Windows SDK). Consulta las [herramientas de escritorio Win32](tools/win32_app/README.md), el [ejemplo mínimo de GUI Win32](examples/win32_minimal/README.md) y los [módulos de trabajos asíncronos Win32](modules/win32_jobs/README.md).
 
 ## Huella de compilación
@@ -159,13 +161,15 @@ En la [instantánea solo de Fairy del `v3.29.0 · 2026-12-22`](docs/benchmarks/f
 
 ## Estado y documentación
 
+**[v4.38.0 · Notas de la versión](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Solo se generan objetos ELF experimentales. La placa requiere código de arranque y un script de enlace.
+
 La [vista previa de desarrollo para Apple Silicon](docs/abi/apple-silicon-preview.md) utiliza un destino macOS ARM64 separado y su propia comprobación de instalación.
 
 Este repositorio aloja el prototipo de compilador Stage 0 en Go y los contratos del lenguaje, no un compilador autoalojado ni de producción.
 
 | Tema | Documento |
 | --- | --- |
-| Arquitectura y reglas del lenguaje | [ARCHITECTURE.md](ARCHITECTURE.md) · [Lenguaje y backend](docs/development/source-of-truth-language-and-backend.md) · [Lenguaje 23](docs/language/0030-public-boundaries.md) |
+| Arquitectura y reglas del lenguaje | [ARCHITECTURE.md](ARCHITECTURE.md) · [Lenguaje y backend](docs/development/source-of-truth-language-and-backend.md) · [Lenguaje 23](docs/language/0030-public-boundaries.md) · [Lenguaje 24](docs/language/0031-execution-contracts.md) |
 | Documentación e índice de fuentes de verdad | [docs/README.md](docs/README.md) · [Fuentes de verdad](docs/development/source-of-truth.md) |
 | Contrato CLI y validación | [Contrato CLI estable](docs/cli/stable-cli-contract-v0.md) · [VALIDATION.md](VALIDATION.md) |
 | Progreso por fases y ejemplos del prototipo | [Estado de fases](docs/development/phase-status.md) · [Estado de implementación](docs/development/implementation-status.md) · [Uso del prototipo](docs/development/prototype-usage.md) |

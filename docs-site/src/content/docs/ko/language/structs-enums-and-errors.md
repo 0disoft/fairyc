@@ -1,6 +1,6 @@
 ---
 title: 구조체, enum, switch
-description: Fairy C(언어 22)의 struct, enum, switch 패턴 매칭, result[T, E], fails/try/catch 오류 처리를 익힙니다.
+description: Fairy C(언어 23)의 struct, enum, switch 패턴 매칭, result[T, E], fails/try/catch 오류 처리를 익힙니다.
 ---
 
 조금만 프로그램이 커져도 여러 값을 하나로 묶고, 성공/실패나 여러 상태 중 하나를 깔끔하게 표현하고 싶어집니다. Fairy C는 `struct`, `enum`, `switch`, 그리고 `result[T, E]`·`fails`·`try` 조합으로 이를 명확하게 다룹니다.
@@ -70,7 +70,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`, `fails`, `try`, `catch`
 
-언어 22에서는 실패할 수 있는 함수 시그니처에 `-> T fails E`를 씁니다. 함수 본문 안의 `return 값`과 `fail 오류`는 각각 성공과 실패 `result[T, E]` 값을 만듭니다.
+이름 우선 문법(언어 22+)에서는 실패할 수 있는 함수 시그니처에 `-> T fails E`를 씁니다. 함수 본문 안의 `return 값`과 `fail 오류`는 각각 성공과 실패 `result[T, E]` 값을 만듭니다.
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

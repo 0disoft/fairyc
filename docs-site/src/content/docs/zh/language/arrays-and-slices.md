@@ -1,13 +1,13 @@
 ---
 title: 数组、切片与视图
-description: 学习 Fairy C（语言 22）的定长数组 [N]T、切片视图 view []T / edit []T、范围切片以及 str/[]u8/CStr 区别。
+description: 学习 Fairy C（语言 23）的定长数组 [N]T、切片视图 view []T / edit []T、范围切片以及 str/[]u8/CStr 区别。
 ---
 
 系统编程经常处理连续内存块。Fairy C 将<strong>定长数组</strong>（长度在编译期确定）与<strong>切片视图</strong>（不复制内存地借用一段区间）明确区分开来。
 
 ## 1. 定长数组（`[N]T`）
 
-语言 22 中数组类型写作 `[长度]元素类型`（Stage 0 支持 `1` 到 `4096` 的长度）：
+名称优先语法（语言 22+）中数组类型写作 `[长度]元素类型`（Stage 0 支持 `1` 到 `4096` 的长度）：
 
 ```fairyc
 scores: [3]i32 = [10, 20, 30]
