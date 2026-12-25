@@ -38,14 +38,14 @@ Fairy C aims to stay practical for systems programming with the following priori
 
 - **Explicit resource ownership**: `resource` types carry `drop { ... }` blocks that run automatically when a live value leaves scope, instead of relying on manual `free()` pairs.
 - **Compile-time borrow checking**: Lend read-only (`view T`) or exclusive mutable (`edit T`) access without overlapping mutation conflicts or dangling references.
-- **Checked arithmetic and explicit errors**: Integer overflow, division by zero, and out-of-bounds accesses trap instead of wrapping silently, and `result[T, E]` requires explicit handling or `try` propagation. Binary32 (`f32`) arithmetic and checked conversions are also supported (`v3.12`–`v3.14`).
+- **Checked arithmetic and explicit errors**: Integer overflow, division by zero, and out-of-bounds accesses trap instead of wrapping silently, and `result[T, E]` requires explicit handling or `try` propagation. Binary32 (`f32`) arithmetic and checked conversions are also supported.
 - **Explicit capability tags**: Functions declare side effects such as `@effects(console)` or `@effects(filesystem)` in their signatures.
 - **Checked C ABI boundaries**: Call existing C APIs with `extern C` ownership contracts (`@ffi_release`, `borrow`, `consume`, `retain`, `out owned`), or export Fairy C functions as a static library and C header via `fairyc build-lib`.
 - [Native memory operations](docs/language/0005-surface-syntax-v0.md#native-memory-operations) cover raw pointers, SIMD and Linux x86-64 inline assembly. In `unsafe` code, you must establish raw pointer bounds and lifetime. Ownership and borrow checks still apply.
 
-The Go Stage 0 compiler supports C11, a native LLVM backend for selected Linux targets, and an experimental `wasm32-unknown-emscripten` browser library target (`v3.5`–`v4.38`, including `Frames v2` and language 24 browser parity). Use `fairyc capabilities --matrix --json` for fixed vector support.
+The Go Stage 0 compiler supports C11, a native LLVM backend for selected Linux targets, and an experimental `wasm32-unknown-emscripten` browser library target (including `Frames v2` and language 24 browser parity). Use `fairyc capabilities --matrix --json` for fixed vector support.
 
-[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · opt-in [language 24 execution contracts](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md) ([language 22 reference](docs/language/0021-language-sdk.md))
+[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · opt-in [language 24 execution contracts](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md)
 
 ```fairyc
 use std.bytes
@@ -109,7 +109,7 @@ fairyc run
 
 On Windows AMD64 (Visual Studio 2022 17.11 or later) and Linux AMD64 GCC, run `fairyc prepare --all` to create [native build and run locks](docs/cli/command-contract.md#stable-build-policy) before using `fairyc build --locked` or `fairyc run --locked` (add `--dry-run --json` to preview changes without writing the lock).
 
-For a language 20 project, start with `fairyc migrate --plan`. For a language 22 project, run `fairyc migrate --from 2 --to 3 --check --json` to inspect verified contract differences before `--write`. To opt into [language 24 execution contracts](docs/language/0031-execution-contracts.md), pass `--template v4` to `fairyc new`, or run `fairyc migrate --from 3 --to 4 --check --json` (and review proposed public cost additions with `--plan-effects --json` before `--write --accept-effects <sha256>`). Always run `fairyc lock` before `check --locked`. See the [language 21 migration guide](docs/adr/0577-language-21-ownership-and-explicit-locks.md) and [language 23 public boundaries](docs/language/0030-public-boundaries.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
+To opt into [language 24 execution contracts](docs/language/0031-execution-contracts.md), pass `--template v4` to `fairyc new`, or run `fairyc migrate --from 3 --to 4 --check --json` (and review proposed public cost additions with `--plan-effects --json` before `--write --accept-effects <sha256>`). Always run `fairyc lock` before `check --locked`. See [language 23 public boundaries](docs/language/0030-public-boundaries.md). Run `fairyc test --list --json` to inspect test identities, or `--native` to compile and execute each test as an isolated native binary.
 
 Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and offline readiness. [Reviewed builds](docs/adr/0586-reviewed-build-evidence.md) record native inputs without changing the approved source lock.
 
@@ -117,14 +117,13 @@ Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and
 
 | Command | Purpose |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | Create a console (`v3` / language 23 by default, `v4` for opt-in language 24, `v2` for language 22, `v1` for language 21) or Win32 desktop starter |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | Create a console (`v3` / language 23 by default, `v4` for opt-in language 24) or Win32 desktop starter |
 | `fairyc check [--locked]` | Run syntax, type, borrow, and effect checks without writing the lock |
 | `fairyc check --locked --cache` | [Reuse verified MIR across package and module edits](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc effects --json [--trace]` | Inspect [language 24 execution contract](docs/language/0031-execution-contracts.md) costs (`alloc`, `wait`, `device`, `submit`) and `E7103` violation traces |
 | `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | [Prepare native build, run, or Linux host-library locks](docs/cli/command-contract.md#workspace-preparation) on Linux AMD64 GCC and Windows AMD64 MSVC |
 | `fairyc lock [--native]` | Record source and optional native inputs in `fairy.lock` |
 | `fairyc package-bundle export --v2 [--mixed-modules]` / `verify` / `import` / `build` | [Check scoped signers, reuse matching packages or opt-in independent modules, and record build evidence](docs/adr/0585-signed-package-bundles-v2.md) |
-| `fairyc package-bundle export` / `import` | [Transfer signed package cache records offline](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | Inspect C headers, verify target-aware ABI bindings, diff header upgrades, and suggest handle contracts |
 | `fairyc ffi-check <module> --header <header>` | [Check C adapter declarations](docs/adr/0582-ffi-contract-and-header-checks.md) and ownership reports |
 | `fairyc ffi-wrap <module> [--results [--review <report.json>]] [--check <header>]` | Generate or check C11 ownership helpers and failure-aware handle results |
@@ -132,7 +131,7 @@ Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and
 | `fairyc ownership-diff --templates <before> <after>` | Compare [generic signatures and return origins](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | Compare [public ownership contracts](docs/adr/0578-dependent-resources-and-ownership-review.md) across two workspaces |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | Check formatting or preview automated fixes |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | Preview and apply review-bound language 24 migrations (also supports `--from 2 --to 3` and `--plan`) |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | Preview and apply review-bound language 24 migrations |
 | `fairyc build [--release] [--locked]` | Compile a native executable under `build/` (reusing unchanged objects on Linux AMD64 GCC and verified images on Windows AMD64 MSVC) |
 | `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | Plan builds and report image reuse, MIR decisions, and native calls on stderr |
 | `fairyc run [--release] [--locked] [-- <args...>]` | Build and run a temporary native binary with stdin and exit code forwarded |
@@ -151,16 +150,16 @@ Use `fairyc doctor --workspace --json` to inspect sources, toolchain, cache, and
 ## C Interoperability, Browser WebAssembly, and Windows Desktop Apps
 
 - **Resource cleanup**: Try [SQLite](examples/sqlite_resource/README.md) (including failure-aware `results/`), [zlib](examples/zlib_resource/README.md), and [libpng](examples/libpng_resource/README.md) with successful calls, failed acquisition, early returns, and multi-resource ownership verification (`bind --suggest-contracts` and `ffi-check --ownership-report --strict`).
-- **Dependent lifetimes**: [Track shared aliases, close children early and inspect ownership in the editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md) (with caller ownership overlays in `v3.25`).
+- **Dependent lifetimes**: [Track shared aliases, close children early and inspect ownership in the editor](docs/adr/0583-dependent-cleanup-and-editor-ownership.md) (including caller ownership overlays).
 - **C interoperability**: Import foreign C functions and synchronous, call-bounded, non-capturing callbacks using `extern C` (see the [C callback interop example](examples/c_interop_callback/README.md)), or export scalar and record ABIs for C callers with [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) on Windows amd64 and Linux GNU amd64 (see [installed C consumer checks](VALIDATION.md#local-release-candidate-checks)).
 - Follow a connection and statement through seven paths in the [SQLite ownership walkthrough](examples/sqlite_resource/README.md).
 - [Trace SQLite ownership during a file scan](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) and reproduce two compile-time ownership diagnostics.
-- **Browser WebAssembly & `f32` (`v3.5`–`v4.38`, experimental)**: Explore the [`wasm32-unknown-emscripten` profile](docs/abi/wasm32-emscripten.md), [`f32` arithmetic](docs/adr/0605-f32-arithmetic.md), checked JS/TypeScript bindings (`--bindings`), `Frames v2` (`--frame-buffer-v2`, [v3.40 notes](docs/ops/v3.40.0-notes.md)), verified Wasm link caching (`--cache`), and the [Brownie Wasm engine](examples/brownie_engine/README.md), [cells](examples/brownie_cells/README.md), and [runtime](examples/brownie_runtime/README.md) examples.
+- **Browser WebAssembly & `f32` (experimental)**: Explore the [`wasm32-unknown-emscripten` profile](docs/abi/wasm32-emscripten.md), [`f32` arithmetic](docs/adr/0605-f32-arithmetic.md), checked JS/TypeScript bindings (`--bindings`), `Frames v2` (`--frame-buffer-v2`), verified Wasm link caching (`--cache`), and the [Brownie Wasm engine](examples/brownie_engine/README.md), [cells](examples/brownie_cells/README.md), and [runtime](examples/brownie_runtime/README.md) examples.
 - **Windows desktop apps**: Generate a standalone Win32 starter with `fairyc new my-tool --uid example.my-tool --template win32`, then build and verify a portable ZIP with `cd my-tool`, `fairyc lock`, `fairyc check --locked` and `fairyc package --json` (Windows x64 with MSVC and Windows SDK). See [Win32 desktop tooling](tools/win32_app/README.md), the [minimal Win32 GUI example](examples/win32_minimal/README.md), and [Win32 async job modules](modules/win32_jobs/README.md).
 
 ## Build Footprint
 
-In the [Fairy-only `v3.29.0 · 2026-12-22` snapshot](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **486.4 KiB** (`498,119` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
+In the latest [Fairy-only snapshot (`2026-12-22`)](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 modules, Ubuntu/amd64 `dev`, compiler and C toolchain excluded), retained build outputs plus cache measured **486.4 KiB** (`498,119` bytes) after 20 sequential source edits. See [benchmark methodology](docs/benchmarks/README.md) and the [file-search CLI benchmark](docs/benchmarks/file-search/README.md) for cross-language comparisons and measurement boundaries.
 
 ## Status and Documentation
 

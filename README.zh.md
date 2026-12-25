@@ -38,14 +38,14 @@ Fairy C 面向实用系统编程，聚焦以下目标（参见[产品简介](doc
 
 - **显式资源所有权**：`resource` 类型自带 `drop { ... }` 代码块，存活值离开作用域时会自动执行清理，无需依赖手动成对调用 `free()`。
 - **编译期借用检查**：支持只读借用（`view T`）和独占可变借用（`edit T`），在编译期阻止重叠可变冲突和悬垂引用。
-- **受检算术与显式错误处理**：整数溢出、除零和越界访问会触发陷阱（trap）而不会静默回绕；`result[T, E]` 必须显式处理或使用 `try` 传播。同时支持 binary32（`f32`）算术及受检转换（`v3.12`–`v3.14`）。
+- **受检算术与显式错误处理**：整数溢出、除零和越界访问会触发陷阱（trap）而不会静默回绕；`result[T, E]` 必须显式处理或使用 `try` 传播。同时支持 binary32（`f32`）算术及受检转换。
 - **显式能力标签**：函数签名需显式声明副作用，例如 `@effects(console)` 或 `@effects(filesystem)`。
 - **受检的 C ABI 边界**：通过 `extern C` 所有权契约（`@ffi_release`、`borrow`、`consume`、`retain`、`out owned`）调用现有 C API，或通过 `fairyc build-lib` 将 Fairy C 函数导出为静态库和 C 头文件。
 - [原生内存操作](docs/language/0005-surface-syntax-v0.md#native-memory-operations)涵盖裸指针、SIMD 和 Linux x86-64 内联汇编。在 `unsafe` 中，开发者须保证裸指针的访问范围和生命周期。所有权和借用检查仍然有效。
 
-基于 Go 的 Stage 0 编译器支持 C11、面向部分 Linux 目标的 LLVM 原生后端，以及实验性的 `wasm32-unknown-emscripten` 浏览器库目标（`v3.5`–`v4.38`，含 `Frames v2` 与语言 24 浏览器一致性）。固定宽度向量支持范围可通过 `fairyc capabilities --matrix --json` 查看。
+基于 Go 的 Stage 0 编译器支持 C11、面向部分 Linux 目标的 LLVM 原生后端，以及实验性的 `wasm32-unknown-emscripten` 浏览器库目标（含 `Frames v2` 与语言 24 浏览器一致性）。固定宽度向量支持范围可通过 `fairyc capabilities --matrix --json` 查看。
 
-[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · 可选[语言 24 执行契约](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md)（[语言 22 参考](docs/language/0021-language-sdk.md)）
+[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · 可选[语言 24 执行契约](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md)
 
 ```fairyc
 use std.bytes
@@ -106,7 +106,7 @@ fairyc run
 
 在 Windows AMD64（Visual Studio 2022 17.11 或更高版本）和 Linux AMD64 GCC 上，请先运行 `fairyc prepare --all` 生成[原生构建与运行锁定信息](docs/cli/command-contract.md#stable-build-policy)，再运行 `fairyc build --locked` 或 `fairyc run --locked`（加上 `--dry-run --json` 可在不写入锁文件的前提下预览变更）。
 
-语言 20 项目请先运行 `fairyc migrate --plan`；语言 22 项目请在 `--write` 前运行 `fairyc migrate --from 2 --to 3 --check --json` 查看已验证的契约差异。如需启用[语言 24 执行契约](docs/language/0031-execution-contracts.md)，请给 `fairyc new` 传入 `--template v4`，或运行 `fairyc migrate --from 3 --to 4 --check --json`（并在执行 `--write --accept-effects <sha256>` 前用 `--plan-effects --json` 审阅公开副作用变更）。运行 `check --locked` 前请务必先执行 `fairyc lock`。参见[语言 21 迁移指南](docs/adr/0577-language-21-ownership-and-explicit-locks.md)与[语言 23 公开边界](docs/language/0030-public-boundaries.md)。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
+如需启用[语言 24 执行契约](docs/language/0031-execution-contracts.md)，请给 `fairyc new` 传入 `--template v4`，或运行 `fairyc migrate --from 3 --to 4 --check --json`（并在执行 `--write --accept-effects <sha256>` 前用 `--plan-effects --json` 审阅公开副作用变更）。运行 `check --locked` 前请务必先执行 `fairyc lock`。参见[语言 23 公开边界](docs/language/0030-public-boundaries.md)。使用 `fairyc test --list --json` 查看测试标识，或使用 `--native` 将每个测试编译为独立原生二进制文件并运行。
 
 使用 `fairyc doctor --workspace --json` 检查源码、工具链、缓存及离线就绪状态。[已审阅构建（Reviewed builds）](docs/adr/0586-reviewed-build-evidence.md)会在不改动已批准源码锁的前提下记录原生输入信息。
 
@@ -114,14 +114,13 @@ fairyc run
 
 | 命令 | 用途 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | 创建控制台（默认 `v3` / 语言 23，可选 `v4` 为语言 24，语言 22 使用 `v2`，语言 21 使用 `v1`）或 Win32 桌面入门项目包 |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | 创建控制台（默认 `v3` / 语言 23，可选 `v4` 为语言 24）或 Win32 桌面入门项目包 |
 | `fairyc check [--locked]` | 检查语法、类型、借用和副作用，不修改 `fairy.lock` |
 | `fairyc check --locked --cache` | [在包和模块编辑间复用已验证的 MIR](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc effects --json [--trace]` | 查看[语言 24 执行契约](docs/language/0031-execution-contracts.md)开销（`alloc`、`wait`、`device`、`submit`）与 `E7103` 违规追踪 |
 | `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | [在 Linux AMD64 GCC 和 Windows AMD64 MSVC 上准备原生构建、运行或 Linux 宿主库锁定信息](docs/cli/command-contract.md#workspace-preparation) |
 | `fairyc lock [--native]` | 将源码及可选的原生输入信息记录到 `fairy.lock` |
 | `fairyc package-bundle export --v2 [--mixed-modules]` / `verify` / `import` / `build` | [校验作用域签名者、复用匹配包或可选独立模块并记录构建证据](docs/adr/0585-signed-package-bundles-v2.md) |
-| `fairyc package-bundle export` / `import` | [离线传递已签名的包缓存记录](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | 检查 C 头文件、校验目标感知的 ABI 绑定、对比头文件升级差异并建议句柄契约 |
 | `fairyc ffi-check <module> --header <header>` | [检查 C 适配器声明](docs/adr/0582-ffi-contract-and-header-checks.md)与所有权报告 |
 | `fairyc ffi-wrap <module> [--results [--review <report.json>]] [--check <header>]` | 生成或检查 C11 所有权辅助函数与失败感知句柄结果 |
@@ -129,7 +128,7 @@ fairyc run
 | `fairyc ownership-diff --templates <before> <after>` | 对比[泛型签名与返回来源](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | 在两个工作区之间对比[公开所有权契约](docs/adr/0578-dependent-resources-and-ownership-review.md) |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | 检查格式或预览自动修复 |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 预览并应用经审阅的语言 24 迁移（亦支持 `--from 2 --to 3` 与 `--plan`） |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 预览并应用经审阅的语言 24 迁移 |
 | `fairyc build [--release] [--locked]` | 在 `build/` 下编译原生可执行文件（Linux AMD64 GCC 复用未变更对象，Windows AMD64 MSVC 复用已验证镜像） |
 | `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | 生成构建计划并在 stderr 输出镜像复用、MIR 决策与原生调用信息 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 构建并运行临时原生二进制文件，透传标准输入与退出码 |
@@ -148,16 +147,16 @@ fairyc run
 ## C 互操作、浏览器 WebAssembly 与 Windows 桌面应用
 
 - **资源清理**：尝试 [SQLite](examples/sqlite_resource/README.md)（含失败感知 `results/`）、[zlib](examples/zlib_resource/README.md) 和 [libpng](examples/libpng_resource/README.md) 示例，覆盖成功调用、获取失败、提前返回和多资源所有权验证（`bind --suggest-contracts` 与 `ffi-check --ownership-report --strict`）。
-- **依赖生命周期**：[追踪共享别名、提前关闭子资源并在编辑器中检查所有权](docs/adr/0583-dependent-cleanup-and-editor-ownership.md)（含 `v3.25` 调用方所有权叠加提示）。
+- **依赖生命周期**：[追踪共享别名、提前关闭子资源并在编辑器中检查所有权](docs/adr/0583-dependent-cleanup-and-editor-ownership.md)（含调用方所有权叠加提示）。
 - **C 互操作性**：使用 `extern C` 导入外部 C 函数以及调用期有界的同步非捕获回调（参见 [C 回调互操作示例](examples/c_interop_callback/README.md)），或在 Windows amd64 与 Linux GNU amd64 上通过 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) 为 C 调用方导出标量与结构体 ABI（参见[已安装 C 调用方检查](VALIDATION.md#local-release-candidate-checks)）。
 - 在 [SQLite 所有权示例](examples/sqlite_resource/README.md)中沿着七条路径追踪连接与语句的清理过程。
 - [在文件扫描中追踪 SQLite 所有权](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan)并复现两条编译期所有权诊断。
-- **浏览器 WebAssembly 与 `f32`（`v3.5`–`v4.38`，实验性）**：了解 [`wasm32-unknown-emscripten` 配置](docs/abi/wasm32-emscripten.md)、[`f32` 算术](docs/adr/0605-f32-arithmetic.md)、受检 JS/TypeScript 绑定（`--bindings`）、`Frames v2`（`--frame-buffer-v2`，[v3.40 说明](docs/ops/v3.40.0-notes.md)）、已验证 Wasm 链接缓存（`--cache`）以及 Brownie Wasm [引擎](examples/brownie_engine/README.md)、[单元](examples/brownie_cells/README.md)与[运行时](examples/brownie_runtime/README.md)示例。
+- **浏览器 WebAssembly 与 `f32`（实验性）**：了解 [`wasm32-unknown-emscripten` 配置](docs/abi/wasm32-emscripten.md)、[`f32` 算术](docs/adr/0605-f32-arithmetic.md)、受检 JS/TypeScript 绑定（`--bindings`）、`Frames v2`（`--frame-buffer-v2`）、已验证 Wasm 链接缓存（`--cache`）以及 Brownie Wasm [引擎](examples/brownie_engine/README.md)、[单元](examples/brownie_cells/README.md)与[运行时](examples/brownie_runtime/README.md)示例。
 - **Windows 桌面应用**：通过 `fairyc new my-tool --uid example.my-tool --template win32` 生成独立 Win32 入门模板，再运行 `cd my-tool`, `fairyc lock`, `fairyc check --locked` 和 `fairyc package --json` 构建并验证便携式 ZIP（需 Windows x64、MSVC 和 Windows SDK）。详见 [Win32 桌面工具](tools/win32_app/README.md)、[最小 Win32 GUI 示例](examples/win32_minimal/README.md) 与 [Win32 异步任务模块](modules/win32_jobs/README.md)。
 
 ## 构建体积占用
 
-在 [仅 Fairy 的 `v3.29.0 · 2026-12-22` 快照](docs/benchmarks/fairy-20261222/README.md)（`many-modules`，16 个模块，Ubuntu/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **486.4 KiB**（`498,119` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
+在最新的[仅 Fairy 快照（`2026-12-22`）](docs/benchmarks/fairy-20261222/README.md)（`many-modules`，16 个模块，Ubuntu/amd64 `dev`，不含编译器与 C 工具链）中，连续 20 次源码编辑后保留的构建产物与缓存总计为 **486.4 KiB**（`498,119` 字节）。跨语言对比与测量边界请参见[基准测试方法论](docs/benchmarks/README.md)和[文件搜索 CLI 基准测试](docs/benchmarks/file-search/README.md)。
 
 ## 项目状态与文档
 

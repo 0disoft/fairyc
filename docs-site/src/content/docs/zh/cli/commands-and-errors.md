@@ -9,7 +9,7 @@ description: fairyc v4.38.0 常用命令速查、退出码含义与常见编译�
 
 | 命令 | 适用场景 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | 创建控制台（默认 `v3` / 语言 23，可选 `v4` 为语言 24，语言 22 使用 `v2`，语言 21 使用 `v1`）或 Win32 桌面项目 |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | 创建控制台（默认 `v3` / 语言 23，可选 `v4` 为语言 24）或 Win32 桌面项目 |
 | `fairyc check [--locked] [--cache]` | 快速检查语法、类型、借用与副作用，不修改 `fairy.lock` |
 | `fairyc effects --json [--trace]` | 查看语言 24 执行契约开销（`alloc`、`wait`、`device`、`submit`）与 `E7103` 追踪 |
 | `fairyc lock [--native]` | 显式将源码及可选的原生输入记录到 `fairy.lock` |
@@ -23,7 +23,7 @@ description: fairyc v4.38.0 常用命令速查、退出码含义与常见编译�
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | 构建供 C 调用的静态库归档及生成头文件（Linux GNU AMD64 宿主库使用 `--host-library --locked [--release] --output <build/library.so>`） |
 | `fairyc package [--locked] [--json]` | 构建发布版 Win32 桌面项目并在 `dist/` 下校验未签名本地 ZIP |
 | `fairyc ownership-diff --contracts <dir> [cand]` / `--callers` / `<before> <after>` | 审查语言 23 `v7` 契约、调用方兼容性或工作区差异 |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 预览并应用经审阅的语言 24 迁移（亦支持 `--from 2 --to 3` 与 `--plan`） |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 预览并应用经审阅的语言 24 迁移 |
 | `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `package-bundle --v2 [--mixed-modules]` | 检查分发/复用报告，或交换已验证的包与混合模块归档 |
 | `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--diagnostics-json] [--cache]` | 构建实验性浏览器 Wasm 库（含 `--plan --frame-contract --frame-buffer-v2`）、TypeScript 绑定与链接缓存 |
 | `fairyc language --json` / `fairyc examples --list \| --topic <name>` | 离线查看内置语言 23 元数据与独立示例程序 |

@@ -3,7 +3,7 @@ title: Interoperabilidad con C y aplicaciones Win32
 description: Llama a funciones de C con @repr(C) y contratos de propiedad extern C, usa verificadores de enlaces C y explora win32_minimal y win32_hash.
 ---
 
-Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño C y funciones externas (en sintaxis name-first de lenguaje 23, compartida con lenguaje 22).
+Cuando quieras reutilizar bibliotecas C existentes o llamar directamente a las API de Windows Win32, Fairy C ofrece primitivas explícitas de diseño C y funciones externas (en sintaxis de lenguaje 23).
 
 ## 1. Tres piezas clave de interoperabilidad con C
 
@@ -44,9 +44,9 @@ extern C c_strlen(text: borrow *const u8) -> usize
 
 ### Verificación de cabeceras y ejemplos de propiedad multirrecurso
 El repositorio incluye tres recorridos de limpieza de recursos C:
-- `examples/sqlite_resource` (con versión en lenguaje 22 bajo `examples/sqlite_resource/language22`)
+- `examples/sqlite_resource`
 - `examples/zlib_resource`
-- `examples/libpng_resource` (añadido en `v2.93.0` para verificar propiedad multirrecurso)
+- `examples/libpng_resource` (verificación de propiedad multirrecurso)
 
 Puedes inspeccionar cabeceras y verificar contratos de enlace con:
 

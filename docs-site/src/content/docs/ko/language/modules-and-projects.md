@@ -7,7 +7,7 @@ description: Fairy C(언어 23)의 경로 기반 모듈, use 임포트, export �
 
 ## 1. 파일 경로가 곧 모듈 이름
 
-이름 우선 문법(언어 22+)에서는 파일 상단에 `module ...;` 선언을 쓰지 않습니다. `fairy.toml`의 `source = "src"` 기준 파일 경로가 곧 모듈 이름입니다(`src/app/math.fy` → `app.math`).
+언어 23에서는 파일 상단에 `module ...;` 선언을 쓰지 않습니다. `fairy.toml`의 `source = "src"` 기준 파일 경로가 곧 모듈 이름입니다(`src/app/math.fy` → `app.math`).
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {

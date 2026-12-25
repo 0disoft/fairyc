@@ -9,7 +9,7 @@ Este capítulo cubre las ideas centrales de Fairy C: evitar el uso después de l
 
 Los valores pequeños e inertes (`i32`, `bool`, los `struct` simples) se copian automáticamente al asignarse o pasarse a una función.
 
-Los valores declarados como `resource`, en cambio, representan propiedad única (como un archivo abierto o un búfer asignado). En sintaxis name-first (lenguaje 22+), pasa un recurso con nombre usando `move nombre` de forma explícita; volver a usar la variable original después se rechaza con `E1101`.
+Los valores declarados como `resource`, en cambio, representan propiedad única (como un archivo abierto o un búfer asignado). En lenguaje 23, pasa un recurso con nombre usando `move nombre` de forma explícita; volver a usar la variable original después se rechaza con `E1101`.
 
 ## 2. Préstamos con `view` y `edit`
 
@@ -91,7 +91,7 @@ Al llamar a funciones Win32 o C (`extern C`), usa `*T`, `*const T` y una funció
 extern C c_free(p: consume *void)
 ```
 
-- Las declaraciones `extern C` en lenguaje 22+ anotan cada parámetro de puntero sin procesar con un contrato de propiedad (`borrow`, `consume`, `retain`, `out owned`) o marcan `@ffi_unchecked`. El lenguaje 23 añade `@ffi_release` para reforzar las fronteras públicas de propiedad C.
+- Las declaraciones `extern C` en lenguaje 23 anotan cada parámetro de puntero sin procesar con un contrato de propiedad (`borrow`, `consume`, `retain`, `out owned`) o marcan `@ffi_unchecked`, y admiten `@ffi_release` para reforzar las fronteras públicas de propiedad C.
 - `unsafe` solo habilita conversiones de punteros sin procesar, desreferencias y llamadas externas; **no** omite `@effects(...)`.
 - El literal `null` solo puede usarse para inicializar o comparar (`p == null`, `p != null`) punteros sin procesar, nunca préstamos seguros `view T` ni `edit T`.
 

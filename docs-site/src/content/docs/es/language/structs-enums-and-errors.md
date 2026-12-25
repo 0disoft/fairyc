@@ -69,7 +69,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`, `fails`, `try` y `catch`
 
-En sintaxis name-first (lenguaje 22+), las funciones que pueden fallar declaran `-> T fails E`. Dentro del cuerpo, `return valor` construye `.ok(valor)` y `fail error` construye `.err(error)`:
+En lenguaje 23, las funciones que pueden fallar declaran `-> T fails E`. Dentro del cuerpo, `return valor` construye `.ok(valor)` y `fail error` construye `.err(error)`:
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

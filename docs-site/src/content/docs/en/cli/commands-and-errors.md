@@ -9,7 +9,7 @@ Here is a practical cheat sheet for the stable `fairyc` CLI commands and the com
 
 | Command | When to Use It |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | Create a console (`v3` / language 23 by default, `v4` for opt-in language 24, `v2` for language 22, `v1` for language 21) or Win32 desktop package |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | Create a console (`v3` / language 23 by default, `v4` for opt-in language 24) or Win32 desktop package |
 | `fairyc check [--locked] [--cache]` | Fast syntax, type, borrow, and effect check without modifying `fairy.lock` |
 | `fairyc effects --json [--trace]` | Inspect language 24 execution contract costs (`alloc`, `wait`, `device`, `submit`) and `E7103` traces |
 | `fairyc lock [--native]` | Explicitly record source and optional native inputs in `fairy.lock` |
@@ -23,7 +23,7 @@ Here is a practical cheat sheet for the stable `fairyc` CLI commands and the com
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | Build a C-consumable static library archive and generated header (or `--host-library --locked [--release] --output <build/library.so>` on Linux GNU AMD64) |
 | `fairyc package [--locked] [--json]` | Build a release Win32 desktop project and validate an unsigned local ZIP under `dist/` |
 | `fairyc ownership-diff --contracts <dir> [cand]` / `--callers` / `<before> <after>` | Review language 23 `v7` contracts, caller compatibility, or workspace diffs |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | Preview and apply review-bound language 24 migrations (also supports `--from 2 --to 3` and `--plan`) |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | Preview and apply review-bound language 24 migrations |
 | `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `package-bundle --v2 [--mixed-modules]` | Inspect dispatch/reuse reports or exchange verified package/module bundles |
 | `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--diagnostics-json] [--cache]` | Build experimental browser Wasm libraries (plus `--plan --frame-contract --frame-buffer-v2`), TypeScript bindings, and link caching |
 | `fairyc language --json` / `fairyc examples --list \| --topic <name>` | Inspect bundled language 23 metadata and standalone examples offline |

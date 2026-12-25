@@ -7,7 +7,7 @@ description: 学习 Fairy C（语言 23）的路径模块、use 导入、export 
 
 ## 1. 文件路径即模块名
 
-名称优先语法（语言 22+）省略了显式的 `module` 声明。`source = "src"` 下的文件路径直接决定模块名（`src/app/math.fy` → `app.math`）：
+语言 23 省略了显式的 `module` 声明。`source = "src"` 下的文件路径直接决定模块名（`src/app/math.fy` → `app.math`）：
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {

@@ -9,7 +9,7 @@ This chapter covers Fairy C's defining ideas: preventing use-after-free and forg
 
 Small inert values (`i32`, `bool`, plain `struct`s) copy automatically when assigned or passed to a function.
 
-Values declared as a `resource`, however, represent unique ownership (such as an open file handle or allocated buffer). In name-first syntax (language 22+), pass a named resource with explicit `move name` to transfer ownership—using the original variable afterward is rejected (`E1101`).
+Values declared as a `resource`, however, represent unique ownership (such as an open file handle or allocated buffer). In language 23, pass a named resource with explicit `move name` to transfer ownership—using the original variable afterward is rejected (`E1101`).
 
 ## 2. Borrowing with `view` and `edit`
 
@@ -91,7 +91,7 @@ When calling Win32 or C functions (`extern C`), use `*T`, `*const T`, and an `un
 extern C c_free(p: consume *void)
 ```
 
-- Language 22+ `extern C` declarations annotate each raw pointer parameter with an ownership contract (`borrow`, `consume`, `retain`, `out owned`) or mark the boundary `@ffi_unchecked`. Language 23 adds `@ffi_release` on acquiring foreign declarations to tighten public C ownership boundaries.
+- Language 23 `extern C` declarations annotate each raw pointer parameter with an ownership contract (`borrow`, `consume`, `retain`, `out owned`) or mark the boundary `@ffi_unchecked`, and support `@ffi_release` on acquiring foreign declarations to tighten public C ownership boundaries.
 - `unsafe` only unlocks raw pointer casts, dereferences, and foreign calls—it does **not** bypass `@effects(...)` checking.
 - The `null` literal may be used only to initialize or compare (`p == null`, `p != null`) raw pointers—never safe `view T` or `edit T` borrows.
 

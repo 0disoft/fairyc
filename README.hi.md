@@ -38,14 +38,14 @@ Fairy C व्यावहारिक सिस्टम्स प्रोग�
 
 - **स्पष्ट संसाधन स्वामित्व (Resource Ownership)**: `resource` प्रकारों में `drop { ... }` ब्लॉक होते हैं जो मान के स्कोप से बाहर निकलने पर स्वतः चलते हैं, जिससे मैनुअल `free()` जोड़ों पर निर्भर नहीं रहना पड़ता।
 - **कंपाइल-टाइम बॉरो जाँच**: बिना म्यूटेशन टकराव या डैंगलिंग रेफ़रेंस के रीड-ओनली (`view T`) या एक्सक्लूसिव म्यूटेबल (`edit T`) एक्सेस उधार दें।
-- **जाँचा हुआ अंकगणित और स्पष्ट त्रुटियाँ**: इंटीजर ओवरफ़्लो, शून्य से विभाजन और सीमा से बाहर एक्सेस चुपचाप रैप होने के बजाय ट्रैप करते हैं, तथा `result[T, E]` के लिए स्पष्ट हैंडलिंग या `try` प्रोपैगेशन आवश्यक है। Binary32 (`f32`) अंकगणित और जाँचे गए रूपांतरण भी समर्थित हैं (`v3.12`–`v3.14`)।
+- **जाँचा हुआ अंकगणित और स्पष्ट त्रुटियाँ**: इंटीजर ओवरफ़्लो, शून्य से विभाजन और सीमा से बाहर एक्सेस चुपचाप रैप होने के बजाय ट्रैप करते हैं, तथा `result[T, E]` के लिए स्पष्ट हैंडलिंग या `try` प्रोपैगेशन आवश्यक है। Binary32 (`f32`) अंकगणित और जाँचे गए रूपांतरण भी समर्थित हैं।
 - **स्पष्ट क्षमता टैग**: फ़ंक्शन अपने सिग्नेचर में `@effects(console)` या `@effects(filesystem)` जैसे साइड इफ़ेक्ट घोषित करते हैं।
 - **जाँची हुई C ABI सीमाएँ**: `extern C` स्वामित्व अनुबंधों (`@ffi_release`, `borrow`, `consume`, `retain`, `out owned`) से मौजूदा C API को कॉल करें, या `fairyc build-lib` से Fairy C फ़ंक्शन को स्टैटिक लाइब्रेरी और C हेडर के रूप में एक्सपोर्ट करें।
 - [नेटिव मेमोरी ऑपरेशन](docs/language/0005-surface-syntax-v0.md#native-memory-operations) में रॉ पॉइंटर, SIMD और Linux x86-64 पर इनलाइन असेंबली के उदाहरण हैं। `unsafe` में भी स्वामित्व और उधार की जाँच जारी रहती है। रॉ पॉइंटर की सीमा और जीवनकाल सुनिश्चित करना आपकी ज़िम्मेदारी है।
 
-Go Stage 0 कंपाइलर C11, चुनिंदा Linux टारगेट्स के लिए LLVM नेटिव बैकएंड और प्रयोगात्मक `wasm32-unknown-emscripten` ब्राउज़र लाइब्रेरी टारगेट (`v3.5`–`v4.38`, `Frames v2` और भाषा 24 ब्राउज़र समानता सहित) का समर्थन करता है। फिक्स्ड वेक्टर समर्थन के लिए `fairyc capabilities --matrix --json` चलाएँ।
+Go Stage 0 कंपाइलर C11, चुनिंदा Linux टारगेट्स के लिए LLVM नेटिव बैकएंड और प्रयोगात्मक `wasm32-unknown-emscripten` ब्राउज़र लाइब्रेरी टारगेट (`Frames v2` और भाषा 24 ब्राउज़र समानता सहित) का समर्थन करता है। फिक्स्ड वेक्टर समर्थन के लिए `fairyc capabilities --matrix --json` चलाएँ।
 
-[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · वैकल्पिक [भाषा 24 निष्पादन अनुबंध](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md) ([भाषा 22 संदर्भ](docs/language/0021-language-sdk.md))
+[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · वैकल्पिक [भाषा 24 निष्पादन अनुबंध](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md)
 
 ```fairyc
 use std.bytes
@@ -106,7 +106,7 @@ fairyc run
 
 Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Linux AMD64 GCC पर `fairyc build --locked` या `fairyc run --locked` से पहले `fairyc prepare --all` चलाकर [नेटिव बिल्ड और रन लॉक](docs/cli/command-contract.md#stable-build-policy) बनाएँ (लॉक लिखे बिना बदलाव देखने के लिए `--dry-run --json` जोड़ें)।
 
-भाषा 20 प्रोजेक्ट के लिए `fairyc migrate --plan` से शुरुआत करें। भाषा 22 प्रोजेक्ट के लिए `--write` से पहले `fairyc migrate --from 2 --to 3 --check --json` चलाकर सत्यापित अनुबंध अंतर देखें। वैकल्पिक [भाषा 24 निष्पादन अनुबंध](docs/language/0031-execution-contracts.md) चुनने के लिए `fairyc new` में `--template v4` पास करें, या `fairyc migrate --from 3 --to 4 --check --json` चलाएँ (सार्वजनिक लागत परिवर्धन को `--write --accept-effects <sha256>` से पहले `--plan-effects --json` में जाँचें)। `check --locked` से पहले हमेशा `fairyc lock` चलाएँ। [भाषा 21 माइग्रेशन गाइड](docs/adr/0577-language-21-ownership-and-explicit-locks.md) और [भाषा 23 सार्वजनिक सीमाएँ](docs/language/0030-public-boundaries.md) देखें। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
+वैकल्पिक [भाषा 24 निष्पादन अनुबंध](docs/language/0031-execution-contracts.md) चुनने के लिए `fairyc new` में `--template v4` पास करें, या `fairyc migrate --from 3 --to 4 --check --json` चलाएँ (सार्वजनिक लागत परिवर्धन को `--write --accept-effects <sha256>` से पहले `--plan-effects --json` में जाँचें)। `check --locked` से पहले हमेशा `fairyc lock` चलाएँ। [भाषा 23 सार्वजनिक सीमाएँ](docs/language/0030-public-boundaries.md) देखें। टेस्ट पहचान देखने के लिए `fairyc test --list --json` चलाएँ, या प्रत्येक टेस्ट को अलग नेटिव बाइनरी के रूप में कंपाइल और चलाने के लिए `--native` उपयोग करें।
 
 सोर्स, टूलचेन, कैश और ऑफ़लाइन तैयारी जाँचने के लिए `fairyc doctor --workspace --json` चलाएँ। [रिव्यूड बिल्ड्स](docs/adr/0586-reviewed-build-evidence.md) स्वीकृत सोर्स लॉक बदले बिना नेटिव इनपुट दर्ज करते हैं।
 
@@ -114,14 +114,13 @@ Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Li
 
 | कमांड | उद्देश्य |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | कंसोल (डिफ़ॉल्ट `v3` / भाषा 23, वैकल्पिक `v4` भाषा 24 के लिए, भाषा 22 के लिए `v2`, भाषा 21 के लिए `v1`) या Win32 डेस्कटॉप स्टार्टर बनाएँ |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | कंसोल (डिफ़ॉल्ट `v3` / भाषा 23, वैकल्पिक `v4` भाषा 24 के लिए) या Win32 डेस्कटॉप स्टार्टर बनाएँ |
 | `fairyc check [--locked]` | `fairy.lock` बदले बिना सिंटैक्स, टाइप, बॉरो और इफ़ेक्ट की जाँच करें |
 | `fairyc check --locked --cache` | [पैकेज और मॉड्यूल संपादनों में सत्यापित MIR पुनः उपयोग करें](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc effects --json [--trace]` | [भाषा 24 निष्पादन अनुबंध](docs/language/0031-execution-contracts.md) लागत (`alloc`, `wait`, `device`, `submit`) और `E7103` ट्रेस देखें |
 | `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | [Linux AMD64 GCC और Windows AMD64 MSVC पर नेटिव बिल्ड, रन या Linux होस्ट-लाइब्रेरी लॉक तैयार करें](docs/cli/command-contract.md#workspace-preparation) |
 | `fairyc lock [--native]` | सोर्स और वैकल्पिक नेटिव इनपुट `fairy.lock` में दर्ज करें |
 | `fairyc package-bundle export --v2 [--mixed-modules]` / `verify` / `import` / `build` | [स्कोप्ड साइनर जाँचें, मिलते-जुलते पैकेज या वैकल्पिक स्वतंत्र मॉड्यूल पुनः उपयोग करें और प्रमाण दर्ज करें](docs/adr/0585-signed-package-bundles-v2.md) |
-| `fairyc package-bundle export` / `import` | [हस्ताक्षरित पैकेज कैश रिकॉर्ड ऑफ़लाइन स्थानांतरित करें](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | C हेडर जाँचें, टारगेट-अवेयर ABI बाइंडिंग सत्यापित करें, हेडर अंतर देखें और हैंडल अनुबंध सुझाएँ |
 | `fairyc ffi-check <module> --header <header>` | [C अडैप्टर घोषणाएँ](docs/adr/0582-ffi-contract-and-header-checks.md) और स्वामित्व रिपोर्ट जाँचें |
 | `fairyc ffi-wrap <module> [--results [--review <report.json>]] [--check <header>]` | C11 स्वामित्व हेल्पर और विफलता-सचेत हैंडल परिणाम बनाएँ या जाँचें |
@@ -129,7 +128,7 @@ Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Li
 | `fairyc ownership-diff --templates <before> <after>` | [जेनेरिक सिग्नेचर और रिटर्न ओरिजिन की तुलना करें](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | दो वर्कस्पेस के बीच [सार्वजनिक स्वामित्व अनुबंधों की तुलना करें](docs/adr/0578-dependent-resources-and-ownership-review.md) |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | फ़ॉर्मैटिंग जाँचें या स्वचालित सुधारों का पूर्वावलोकन देखें |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | समीक्षित भाषा 24 माइग्रेशन का पूर्वावलोकन और अनुप्रयोग करें (`--from 2 --to 3` और `--plan` भी समर्थित) |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | समीक्षित भाषा 24 माइग्रेशन का पूर्वावलोकन और अनुप्रयोग करें |
 | `fairyc build [--release] [--locked]` | `build/` के अंतर्गत नेटिव एग्ज़िक्यूटेबल कंपाइल करें (Linux AMD64 GCC पर ऑब्जेक्ट और Windows AMD64 MSVC पर सत्यापित इमेज पुनः उपयोग) |
 | `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | बिल्ड योजना बनाएँ और इमेज पुनः उपयोग, MIR निर्णय तथा नेटिव कॉल stderr पर दिखाएँ |
 | `fairyc run [--release] [--locked] [-- <args...>]` | अस्थायी नेटिव बाइनरी बिल्ड कर चलाएँ और stdin तथा एग्ज़िट कोड फॉरवर्ड करें |
@@ -148,16 +147,16 @@ Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Li
 ## C इंटरऑपरेबिलिटी, ब्राउज़र WebAssembly और Windows डेस्कटॉप ऐप्स
 
 - **संसाधन क्लीनअप**: सफल कॉल, विफल अधिग्रहण, प्रारंभिक रिटर्न और बहु-संसाधन स्वामित्व सत्यापन (`bind --suggest-contracts` और `ffi-check --ownership-report --strict`) के साथ [SQLite](examples/sqlite_resource/README.md) (विफलता-सचेत `results/` सहित), [zlib](examples/zlib_resource/README.md) और [libpng](examples/libpng_resource/README.md) आज़माएँ।
-- **आश्रित जीवनकाल**: [साझा उपनाम ट्रैक करें, चाइल्ड संसाधन पहले बंद करें और एडिटर में स्वामित्व जाँचें](docs/adr/0583-dependent-cleanup-and-editor-ownership.md) (`v3.25` कॉलर स्वामित्व ओवरले सहित)।
+- **आश्रित जीवनकाल**: [साझा उपनाम ट्रैक करें, चाइल्ड संसाधन पहले बंद करें और एडिटर में स्वामित्व जाँचें](docs/adr/0583-dependent-cleanup-and-editor-ownership.md) (कॉलर स्वामित्व ओवरले सहित)।
 - **C इंटरऑपरेबिलिटी**: `extern C` के साथ बाहरी C फ़ंक्शन और सिंक्रोनस, कॉल-बाउंडेड, नॉन-कैप्चरिंग कॉलबैक इम्पोर्ट करें ([C कॉलबैक इंटरऑप उदाहरण](examples/c_interop_callback/README.md) देखें), या Windows amd64 और Linux GNU amd64 पर [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build) से C कॉलर के लिए स्केलर और रिकॉर्ड ABI एक्सपोर्ट करें ([इंस्टॉल्ड C कंज़्यूमर जाँच](VALIDATION.md#local-release-candidate-checks) देखें)।
 - [SQLite स्वामित्व वॉकथ्रू](examples/sqlite_resource/README.md) में सात पथों के दौरान कनेक्शन और स्टेटमेंट क्लीनअप देखें।
 - [फ़ाइल स्कैन के दौरान SQLite स्वामित्व ट्रेस करें](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan) और दो कंपाइल-टाइम स्वामित्व डायग्नोस्टिक्स पुनः उत्पन्न करें।
-- **ब्राउज़र WebAssembly और `f32` (`v3.5`–`v4.38`, प्रयोगात्मक)**: [`wasm32-unknown-emscripten` प्रोफ़ाइल](docs/abi/wasm32-emscripten.md), [`f32` अंकगणित](docs/adr/0605-f32-arithmetic.md), जाँची हुई JS/TypeScript बाइंडिंग (`--bindings`), `Frames v2` (`--frame-buffer-v2`, [v3.40 नोट्स](docs/ops/v3.40.0-notes.md)), सत्यापित Wasm लिंक कैश (`--cache`) और Brownie Wasm [इंजन](examples/brownie_engine/README.md), [सेल्स](examples/brownie_cells/README.md) व [रनटाइम](examples/brownie_runtime/README.md) उदाहरण देखें।
+- **ब्राउज़र WebAssembly और `f32` (प्रयोगात्मक)**: [`wasm32-unknown-emscripten` प्रोफ़ाइल](docs/abi/wasm32-emscripten.md), [`f32` अंकगणित](docs/adr/0605-f32-arithmetic.md), जाँची हुई JS/TypeScript बाइंडिंग (`--bindings`), `Frames v2` (`--frame-buffer-v2`), सत्यापित Wasm लिंक कैश (`--cache`) और Brownie Wasm [इंजन](examples/brownie_engine/README.md), [सेल्स](examples/brownie_cells/README.md) व [रनटाइम](examples/brownie_runtime/README.md) उदाहरण देखें।
 - **Windows डेस्कटॉप ऐप्स**: `fairyc new my-tool --uid example.my-tool --template win32` से स्टैंडअलोन Win32 स्टार्टर बनाएँ, फिर `cd my-tool`, `fairyc lock`, `fairyc check --locked` और `fairyc package --json` से पोर्टेबल ZIP बिल्ड और सत्यापित करें (Windows x64, MSVC और Windows SDK आवश्यक)। [Win32 डेस्कटॉप टूलिंग](tools/win32_app/README.md), [मिनिमल Win32 GUI उदाहरण](examples/win32_minimal/README.md) और [Win32 असिंक जॉब मॉड्यूल](modules/win32_jobs/README.md) देखें।
 
 ## बिल्ड फ़ुटप्रिंट
 
-[केवल Fairy `v3.29.0 · 2026-12-22` स्नैपशॉट](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 मॉड्यूल, Ubuntu/amd64 `dev`, कंपाइलर और C टूलचेन को छोड़कर) में, लगातार 20 सोर्स संपादनों के बाद बचे हुए बिल्ड आउटपुट और कैश का कुल आकार **486.4 KiB** (`498,119` बाइट्स) था। क्रॉस-लैंग्वेज तुलना और मापन सीमाओं के लिए [बेंचमार्क पद्धति](docs/benchmarks/README.md) और [फ़ाइल-सर्च CLI बेंचमार्क](docs/benchmarks/file-search/README.md) देखें।
+नवीनतम [केवल Fairy स्नैपशॉट (`2026-12-22`)](docs/benchmarks/fairy-20261222/README.md) (`many-modules`, 16 मॉड्यूल, Ubuntu/amd64 `dev`, कंपाइलर और C टूलचेन को छोड़कर) में, लगातार 20 सोर्स संपादनों के बाद बचे हुए बिल्ड आउटपुट और कैश का कुल आकार **486.4 KiB** (`498,119` बाइट्स) था। क्रॉस-लैंग्वेज तुलना और मापन सीमाओं के लिए [बेंचमार्क पद्धति](docs/benchmarks/README.md) और [फ़ाइल-सर्च CLI बेंचमार्क](docs/benchmarks/file-search/README.md) देखें।
 
 ## स्थिति और दस्तावेज़
 

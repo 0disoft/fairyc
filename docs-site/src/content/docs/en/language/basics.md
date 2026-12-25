@@ -3,7 +3,7 @@ title: Variables, Types, and Operators
 description: Learn := and var bindings, compile-time const, scalar and view types, literals, checked arithmetic, and explicit as casts in Fairy C language 23.
 ---
 
-Language 23 (sharing the name-first syntax introduced in language 22) uses **name-first declarations**. Statements end at a newline, a closing brace (`}`), or EOF—there are no semicolons. Lines may continue after a binary operator.
+Language 23 uses **name-first declarations**. Statements end at a newline, a closing brace (`}`), or EOF—there are no semicolons. Lines may continue after a binary operator.
 
 ## 1. Immutable Bindings (`:=`), Mutable Variables (`var`), and `const`
 
@@ -39,7 +39,7 @@ Comments support `//` line comments, `///` doc comments, and nested `/* ... */` 
 | Signed integers | `i8`, `i16`, `i32`, `i64`, `isize` | `i32` for general integers, `i64` for 64-bit |
 | Unsigned integers | `u8`, `u16`, `u32`, `u64`, `usize` | `u8` for bytes, `usize` for array indexes and lengths |
 | Boolean | `bool` | `true`, `false` (never mixed with integers) |
-| Floating point | `f32`, `f64` | Binary32 (`f32`) arithmetic and checked conversions (`v3.12`–`v3.14`), `@repr(C)` fields, and vector/kernel paths |
+| Floating point | `f32`, `f64` | Binary32 (`f32`) arithmetic and checked conversions, `@repr(C)` fields, and vector/kernel paths |
 | C ABI scalars | `c.int`, `c.uint`, `c.size_t`, ... | Used when binding `extern C` functions |
 | Text & byte views | `view str`, `view CStr`, `view []u8` | UTF-8 strings, NUL-terminated C strings, byte slices |
 

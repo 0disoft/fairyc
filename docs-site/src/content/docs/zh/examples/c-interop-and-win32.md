@@ -3,7 +3,7 @@ title: C 互操作与 Win32 桌面应用
 description: 使用 @repr(C)、extern C 所有权契约与 C 绑定校验工具调用 C API，并了解 win32_minimal 与 win32_hash 示例。
 ---
 
-当你需要复用现有 C 库或直接调用 Windows Win32 API 时，Fairy C 提供了显式的 C 布局与外部函数原语（以下示例使用与语言 22 共享的名称优先语言 23 语法）。
+当你需要复用现有 C 库或直接调用 Windows Win32 API 时，Fairy C 提供了显式的 C 布局与外部函数原语（以下示例使用语言 23 语法）。
 
 ## 1. C 互操作的三个核心要素
 
@@ -20,7 +20,7 @@ export struct Observation {
 ```
 
 ### `extern C` 所有权契约与 `unsafe { ... }`
-声明外部 C 函数时使用 `extern C`，在语言 22 中需为每个裸指针参数标注 `borrow`、`consume`、`retain` 或 `out owned`（或标记 `@ffi_unchecked`）。将 `unsafe` 调用封装进 `resource` 的 `drop` 块，可让外部 Fairy C 代码保持安全：
+声明外部 C 函数时使用 `extern C`，需为每个裸指针参数标注 `borrow`、`consume`、`retain` 或 `out owned`（或标记 `@ffi_unchecked`）。将 `unsafe` 调用封装进 `resource` 的 `drop` 块，可让外部 Fairy C 代码保持安全：
 
 ```fairyc
 @effects(filesystem)
@@ -44,9 +44,9 @@ extern C c_strlen(text: borrow *const u8) -> usize
 
 ### 头文件检查与多资源所有权示例
 仓库提供了三个 C 资源清理示例：
-- `examples/sqlite_resource`（含语言 22 版本 `examples/sqlite_resource/language22`）
+- `examples/sqlite_resource`
 - `examples/zlib_resource`
-- `examples/libpng_resource`（`v2.93.0` 新增，用于验证多资源所有权）
+- `examples/libpng_resource`（多资源所有权验证）
 
 可以使用以下命令检查头文件并校验绑定契约：
 

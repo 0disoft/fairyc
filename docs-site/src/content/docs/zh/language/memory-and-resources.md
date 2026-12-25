@@ -9,7 +9,7 @@ description: 理解 Fairy C（语言 23）中的 Copy 与 move、view/edit 借�
 
 小型惰性值（`i32`、`bool`、普通 `struct`）在赋值或传参时会自动复制。
 
-声明为 `resource` 的值代表唯一所有权（例如打开的文件句柄或已分配的缓冲区）。在名称优先语法（语言 22+）中，传递具名资源时需显式写出 `move 名称` 以转移所有权；转移后继续使用原变量会被编译器拒绝（`E1101`）。
+声明为 `resource` 的值代表唯一所有权（例如打开的文件句柄或已分配的缓冲区）。在语言 23 中，传递具名资源时需显式写出 `move 名称` 以转移所有权；转移后继续使用原变量会被编译器拒绝（`E1101`）。
 
 ## 2. 使用 `view` 和 `edit` 进行借用
 
@@ -91,7 +91,7 @@ greet() {
 extern C c_free(p: consume *void)
 ```
 
-- 语言 22+ 的 `extern C` 声明要求为每个原始指针参数标注所有权契约（`borrow`、`consume`、`retain`、`out owned`）或标记 `@ffi_unchecked`。语言 23 还增加了 `@ffi_release` 以收紧公开 C 所有权边界。
+- 语言 23 的 `extern C` 声明要求为每个原始指针参数标注所有权契约（`borrow`、`consume`、`retain`、`out owned`）或标记 `@ffi_unchecked`，并支持 `@ffi_release` 以收紧公开 C 所有权边界。
 - `unsafe` 仅解锁原始指针转换、解引用与外部调用，<strong>不会</strong>绕过 `@effects(...)` 检查。
 - `null` 字面量仅可用于初始化或比较（`p == null`、`p != null`）原始指针，绝不能用于安全的 `view T` 或 `edit T`。
 

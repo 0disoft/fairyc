@@ -7,7 +7,7 @@ El código de sistemas trabaja continuamente con bloques contiguos de memoria. F
 
 ## 1. Arreglos fijos (`[N]T`)
 
-En sintaxis name-first (lenguaje 22+), los tipos de arreglo se escriben `[Longitud]TipoElemento` (Stage 0 admite longitudes de `1` a `4096`):
+En lenguaje 23, los tipos de arreglo se escriben `[Longitud]TipoElemento` (Stage 0 admite longitudes de `1` a `4096`):
 
 ```fairyc
 scores: [3]i32 = [10, 20, 30]

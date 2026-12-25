@@ -7,7 +7,7 @@ Once you split code across multiple files or bring in libraries, you will use Fa
 
 ## 1. File Paths Match Module Names
 
-Name-first syntax (language 22+) omits explicit `module` declarations. The file path under `source = "src"` defines its module name (`src/app/math.fy` -> `app.math`):
+Language 23 omits explicit `module` declarations. The file path under `source = "src"` defines its module name (`src/app/math.fy` -> `app.math`):
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {

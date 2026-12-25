@@ -3,7 +3,7 @@ title: C Interop and Win32 Apps
 description: Call C functions with @repr(C) and extern C ownership contracts, use C binding verifiers, and explore real Win32 examples (win32_minimal and win32_hash).
 ---
 
-When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives (shown in name-first language 23 syntax, shared with language 22, below).
+When you want to reuse existing C libraries or call Windows Win32 APIs directly, Fairy C provides explicit C-layout and foreign-function primitives (shown in language 23 syntax below).
 
 ## 1. Three C-Interop Building Blocks
 
@@ -44,9 +44,9 @@ extern C c_strlen(text: borrow *const u8) -> usize
 
 ### Header Checks and Multi-Resource Ownership Examples
 The repository includes three C resource cleanup walkthroughs:
-- `examples/sqlite_resource` (including a language 22 version under `examples/sqlite_resource/language22`)
+- `examples/sqlite_resource`
 - `examples/zlib_resource`
-- `examples/libpng_resource` (added in `v2.93.0` to verify multi-resource ownership)
+- `examples/libpng_resource` (multi-resource ownership verification)
 
 You can inspect headers and verify binding contracts with:
 

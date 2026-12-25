@@ -16,13 +16,13 @@ Fairy C는 `Apache-2.0 WITH LLVM-exception` 라이선스로 개발 중인 **Stag
 - **Linux GNU AMD64** 및 **Windows AMD64**용 비서명 사전 빌드 `fairyc`·`fairyc-lsp` 릴리스(`v4.38.0`), 별도의 Apple Silicon(`macOS ARM64`) 개발 프리뷰
 - 로컬 패키지, `[workspace]` 경로 의존성, 명시적 잠금(`fairy.toml`, `fairy.lock`, `fairyc lock`), Linux AMD64 GCC 및 Windows AMD64 MSVC(Visual Studio 2022 17.11 이상) 네이티브 잠금 준비(`fairyc prepare --all`, Linux GNU AMD64 호스트 라이브러리 `prepare --host-library` / `build-lib --host-library --locked` 포함)
 - Windows AMD64 MSVC 검증 이미지 재사용, Linux AMD64 GCC 잠금 오브젝트 재사용, MIR 재사용(`fairyc check --locked --cache`), 선택적 혼합 모듈 번들(`--v2 --mixed-modules`), Wasm 링크 캐시
-- C11 백엔드, 일부 Linux 타깃용 LLVM 네이티브 백엔드(`fairyc capabilities --matrix --json`), 검사된 JS/TypeScript 바인딩·`Frames v2`(`--frame-buffer-v2`)·언어 24 브라우저 동등성을 포함한 실험적 `wasm32-unknown-emscripten` 브라우저 라이브러리 타깃(`v3.5`~`v4.38`)
-- 공개 C 소유권 경계를 강화한 기본 콘솔 `fairyc-language/23`(`@ffi_release`, `v7` 인터페이스 증거, `ownership-diff --contracts` / `--callers`, `migrate --from 2 --to 3 --check --json`)
+- C11 백엔드, 일부 Linux 타깃용 LLVM 네이티브 백엔드(`fairyc capabilities --matrix --json`), 검사된 JS/TypeScript 바인딩·`Frames v2`(`--frame-buffer-v2`)·언어 24 브라우저 동등성을 포함한 실험적 `wasm32-unknown-emscripten` 브라우저 라이브러리 타깃
+- 공개 C 소유권 경계를 강화한 기본 콘솔 `fairyc-language/23`(`@ffi_release`, `v7` 인터페이스 증거, `ownership-diff --contracts` / `--callers`)
 - 선택형 `fairyc-language/24` 실행 계약(`--template v4`, `[execution]`, `alloc`/`wait`/`device`/`submit`, `fairyc effects --json --trace`, `E7103`, 검토 기반 `migrate --from 3 --to 4 --plan-effects --json` / `--accept-effects <sha256>`), `std.scratch`와 `std.engine`
-- `resource` 소유권 자동 정리(언어 22~24 `drop`, 언어 20/21 `cleanup`), 컴파일 타임 빌림 검사(언어 22~24 `view`/`edit`, 언어 20/21 `ref`/`ref mut`), 슬라이스 뷰, 의존 수명(`@depends_on`), `@effects(...)`
-- 오버플로 트랩이 동작하는 정수 연산, 단정밀도(`f32`) 산술 및 검사된 변환(`v3.12`~`v3.14`), 명시적 오류 처리(언어 22~24 `T fails E` / `try` / `catch`; 언어 20/21 `Option<T>` / `Result<T, E>` / `?`)
+- `resource` 소유권 자동 `drop` 정리, 컴파일 타임 `view`/`edit` 빌림 검사, 슬라이스 뷰, 의존 수명(`@depends_on`), `@effects(...)`
+- 오버플로 트랩이 동작하는 정수 연산, 단정밀도(`f32`) 산술 및 검사된 변환, 명시적 오류 처리(`T fails E` / `try` / `catch`)
 - 타깃 인식 C ABI 연동(`@repr(C)`, `extern C`, 동기식 C 콜백, `fairyc bind`, `ffi-check`, `ffi-wrap --results`, `build-lib`, SQLite·zlib·libpng·Win32·Brownie Wasm 예제)
-- 내장 Stage 0 SDK(`fairyc-language/22`~`24` 기본 `2.2.0`; `fairyc-language/21` 기본 `2.0.0`)와 오프라인 레퍼런스 명령(`fairyc language --json`, `fairyc examples --list`)
+- 내장 Stage 0 SDK(`fairyc-language/23`·`24` 기본 `2.2.0`)와 오프라인 레퍼런스 명령(`fairyc language --json`, `fairyc examples --list`)
 
 Windows(MSVC + Windows SDK)와 Linux(GCC/Clang) 환경이 준비되어 있으면 위 기능들로 콘솔 도구, C 연동 라이브러리, 작은 Win32 프로그램을 직접 빌드해 볼 수 있습니다. 다만 `fairyc targets`를 실행하면 두 타깃(`x86_64-windows-msvc`, `x86_64-linux-gnu`) 모두 공식 사양 적합성 기준으로는 `supported: no`로 표시되는데, 이는 전체 표준 라이브러리와 전체 ABI 테스트가 아직 끝나지 않았기 때문입니다.
 

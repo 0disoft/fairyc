@@ -7,7 +7,7 @@ En cuanto dividas el código entre varios archivos o incorpores bibliotecas, usa
 
 ## 1. Las rutas de archivo definen el nombre del módulo
 
-La sintaxis name-first (lenguaje 22+) omite declaraciones `module` explícitas. La ruta bajo `source = "src"` define su nombre de módulo (`src/app/math.fy` → `app.math`):
+El lenguaje 23 omite declaraciones `module` explícitas. La ruta bajo `source = "src"` define su nombre de módulo (`src/app/math.fy` → `app.math`):
 
 ```fairyc
 export add(a: i32, b: i32) -> i32 {

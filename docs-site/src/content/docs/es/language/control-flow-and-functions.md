@@ -3,7 +3,7 @@ title: Funciones y flujo de control
 description: Aprende declaraciones de funciones, genéricos, expresiones if, bucles for unificados y defer en Fairy C lenguaje 23.
 ---
 
-Ahora que las variables y operadores están claros, veamos funciones y flujo de control en lenguaje 23 (compartiendo la sintaxis name-first de lenguaje 22). Las funciones usan `nombre(parámetros) -> TipoRetorno` y todos los bucles comparten la palabra clave `for`.
+Ahora que las variables y operadores están claros, veamos funciones y flujo de control en lenguaje 23. Las funciones usan `nombre(parámetros) -> TipoRetorno` y todos los bucles comparten la palabra clave `for`.
 
 ## 1. Funciones
 
@@ -49,12 +49,11 @@ demo_generic() -> i32 {
 ```
 
 - Los argumentos de tipo se especializan en tiempo de compilación.
-- El lenguaje 23/22 también admite `struct Box[T]`, `resource Box[T]` y dimensiones constantes (`[const N: usize]`).
-- Nota: los cierres acotados `fn i32(i32)` por captura de valor de lenguaje 20/21 no están cubiertos por completo en la superficie name-first.
+- El lenguaje 23 también admite `struct Box[T]`, `resource Box[T]` y dimensiones constantes (`[const N: usize]`).
 
 ## 3. `if / else` como expresiones
 
-Los paréntesis alrededor de la condición `if` son opcionales en sintaxis name-first (lenguaje 22+). Si cada rama termina con una expresión de valor, `if` se evalúa directamente a un valor:
+Los paréntesis alrededor de la condición `if` son opcionales. Si cada rama termina con una expresión de valor, `if` se evalúa directamente a un valor:
 
 ```fairyc
 score: i32 = 85
@@ -71,7 +70,7 @@ Todas las ramas deben producir exactamente el mismo tipo.
 
 ## 4. Bucles `for` unificados
 
-El lenguaje 23/22 usa `for` para bucles condicionales, bucles de rango semiabierto e iteración sobre colecciones:
+El lenguaje 23 usa `for` para bucles condicionales, bucles de rango semiabierto e iteración sobre colecciones:
 
 ```fairyc
 // Bucle condicional (reemplaza while)

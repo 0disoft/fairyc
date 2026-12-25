@@ -69,7 +69,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`、`fails`、`try` 与 `catch`
 
-在名称优先语法（语言 22+）中，可能失败的函数在签名上声明 `-> T fails E`。函数体内的 `return 值` 会构造 `.ok(值)`，`fail 错误` 会构造 `.err(错误)`：
+在语言 23 中，可能失败的函数在签名上声明 `-> T fails E`。函数体内的 `return 值` 会构造 `.ok(值)`，`fail 错误` 会构造 `.err(错误)`：
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

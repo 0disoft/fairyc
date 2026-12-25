@@ -3,7 +3,7 @@ title: Functions and Control Flow
 description: Learn function declarations, generics, if-expressions, unified for loops, and defer in Fairy C language 23.
 ---
 
-Now that variables and operators are clear, let's look at functions and control flow in language 23 (same name-first syntax as language 22). Functions use `name(params) -> ReturnType`, and all loops share the `for` keyword.
+Now that variables and operators are clear, let's look at functions and control flow in language 23. Functions use `name(params) -> ReturnType`, and all loops share the `for` keyword.
 
 ## 1. Functions
 
@@ -49,12 +49,11 @@ demo_generic() -> i32 {
 ```
 
 - Type arguments are specialized at compile time.
-- Language 23/22 also support generic `struct Box[T]`, `resource Box[T]`, and constant dimension parameters (`[const N: usize]`).
-- Note: The narrow value-capturing `fn i32(i32)` closures from language 20/21 are not fully covered in the name-first surface.
+- Language 23 also supports generic `struct Box[T]`, `resource Box[T]`, and constant dimension parameters (`[const N: usize]`).
 
 ## 3. `if / else` as Expressions
 
-Parentheses around `if` conditions are optional in name-first syntax (language 22+). When each branch ends with a value expression, `if` evaluates directly to a value:
+Parentheses around `if` conditions are optional. When each branch ends with a value expression, `if` evaluates directly to a value:
 
 ```fairyc
 score: i32 = 85
@@ -71,7 +70,7 @@ All branches must produce the exact same type.
 
 ## 4. Unified `for` Loops
 
-Language 23/22 use `for` for conditional loops, half-open range loops, and collection iteration:
+Language 23 uses `for` for conditional loops, half-open range loops, and collection iteration:
 
 ```fairyc
 // Conditional loop (replaces while)

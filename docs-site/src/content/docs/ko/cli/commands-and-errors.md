@@ -9,7 +9,7 @@ description: fairyc v4.38.0 주요 명령어 정리와 함께 자주 만나는 �
 
 | 명령어 | 언제 쓰나요? |
 | --- | --- |
-| `fairyc new <이름> --uid <고유ID> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | 콘솔(기본 `v3` / 언어 23, 선택형 `v4`는 언어 24, `v2`는 언어 22, `v1`은 언어 21) 또는 Win32 데스크톱 프로젝트 생성 |
+| `fairyc new <이름> --uid <고유ID> [--template <console\|v3\|v4\|win32>]` | 콘솔(기본 `v3` / 언어 23, 선택형 `v4`는 언어 24) 또는 Win32 데스크톱 프로젝트 생성 |
 | `fairyc check [--locked] [--cache]` | 실행 파일은 안 만들고 문법·타입·빌림·효과 검사 (`fairy.lock` 수정 안 함) |
 | `fairyc effects --json [--trace]` | 언어 24 실행 계약 비용(`alloc`, `wait`, `device`, `submit`)과 `E7103` 추적 조회 |
 | `fairyc lock [--native]` | 소스와 선택적 네이티브 입력을 `fairy.lock`에 명시적으로 기록 |
@@ -23,7 +23,7 @@ description: fairyc v4.38.0 주요 명령어 정리와 함께 자주 만나는 �
 | `fairyc build-lib --output <zip> --export <mod::fn=sym>` | C에서 호출 가능한 정적 라이브러리와 헤더 빌드(Linux GNU AMD64 호스트 라이브러리는 `--host-library --locked [--release] --output <build/library.so>`) |
 | `fairyc package [--locked] [--json]` | Windows x64 Win32 프로젝트 릴리스 빌드 및 무서명 로컬 ZIP 검증·생성 |
 | `fairyc ownership-diff --contracts <dir> [cand]` / `--callers` / `<이전> <이후>` | 언어 23 `v7` 계약, 호출자 호환성 또는 워크스페이스 소유권 차이 비교 |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 검토 기반 언어 24 전환 미리보기·적용(`--from 2 --to 3` 및 `--plan` 포함) |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 검토 기반 언어 24 전환 미리보기·적용 |
 | `fairyc inspect [--reuse-loads \| --explain-dispatch]` / `package-bundle --v2 [--mixed-modules]` | 디스패치·재사용 리포트 조회 또는 검증된 패키지·혼합 모듈 번들 교환 |
 | `fairyc experimental build-lib --target wasm32-unknown-emscripten --cc emcc [--bindings] [--diagnostics-json] [--cache]` | 실험적 브라우저 Wasm 라이브러리(`--plan --frame-contract --frame-buffer-v2` 포함), TypeScript 바인딩 및 링크 캐시 빌드 |
 | `fairyc language --json` / `fairyc examples --list \| --topic <이름>` | 내장 언어 23 문법 메타데이터와 예제 오프라인 조회 |

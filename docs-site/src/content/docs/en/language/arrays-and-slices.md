@@ -7,7 +7,7 @@ Systems code works constantly with contiguous memory blocks. Fairy C separates *
 
 ## 1. Fixed Arrays (`[N]T`)
 
-In name-first syntax (language 22+), write array types as `[Length]ElementType` (Stage 0 supports lengths from `1` to `4096`):
+In language 23, write array types as `[Length]ElementType` (Stage 0 supports lengths from `1` to `4096`):
 
 ```fairyc
 scores: [3]i32 = [10, 20, 30]

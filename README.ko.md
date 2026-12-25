@@ -38,14 +38,14 @@ Fairy C는 실용적인 시스템 개발을 위해 아래 원칙을 목표로 �
 
 - **명시적 자원 소유권**: `resource` 타입은 `drop { ... }` 블록을 가지며, 수동 `free()` 쌍에 의존하지 않고 살아 있는 값이 스코프를 벗어날 때 자동으로 정리 코드를 실행합니다.
 - **컴파일 타임 빌림 검사**: 읽기 전용(`view T`) 또는 배타적 가변(`edit T`) 접근을 대여하며, 겹치는 변경 충돌이나 댕글링 참조를 컴파일 시점에 차단합니다.
-- **검사된 산술과 명시적 오류 처리**: 정수 오버플로, 0으로 나누기, 범위 초과 접근은 조용히 래핑되지 않고 트랩되며, `result[T, E]`는 명시적으로 처리하거나 `try`로 전파해야 합니다. 단정밀도(`f32`) 산술 및 검사된 변환도 지원합니다(`v3.12`~`v3.14`).
+- **검사된 산술과 명시적 오류 처리**: 정수 오버플로, 0으로 나누기, 범위 초과 접근은 조용히 래핑되지 않고 트랩되며, `result[T, E]`는 명시적으로 처리하거나 `try`로 전파해야 합니다. 단정밀도(`f32`) 산술 및 검사된 변환도 지원합니다.
 - **명시적 기능 효과 태그**: 함수 시그니처에 `@effects(console)` 또는 `@effects(filesystem)` 같은 부수 효과를 명시합니다.
 - **검증된 C ABI 경계**: `extern C` 소유권 계약(`@ffi_release`, `borrow`, `consume`, `retain`, `out owned`)으로 기존 C API를 호출하거나, `fairyc build-lib`으로 Fairy C 함수를 정적 라이브러리와 C 헤더로 내보낼 수 있습니다.
 - [네이티브 메모리 연산](docs/language/0005-surface-syntax-v0.md#native-memory-operations)에서 원시 포인터, SIMD, Linux x86-64 인라인 어셈블리 예제를 볼 수 있습니다. `unsafe`에서도 소유권과 대여 검사는 유지되며 원시 포인터의 접근 범위와 수명은 개발자가 보장해야 합니다.
 
-Go 기반 Stage 0 컴파일러는 C11, 일부 Linux 타깃의 LLVM 네이티브 백엔드, 그리고 실험적 `wasm32-unknown-emscripten` 브라우저 라이브러리 타깃(`v3.5`~`v4.38`, `Frames v2`와 언어 24 브라우저 동등성 포함)을 지원합니다. 고정 폭 벡터 지원 범위는 `fairyc capabilities --matrix --json`으로 확인할 수 있습니다.
+Go 기반 Stage 0 컴파일러는 C11, 일부 Linux 타깃의 LLVM 네이티브 백엔드, 그리고 실험적 `wasm32-unknown-emscripten` 브라우저 라이브러리 타깃(`Frames v2`와 언어 24 브라우저 동등성 포함)을 지원합니다. 고정 폭 벡터 지원 범위는 `fairyc capabilities --matrix --json`으로 확인할 수 있습니다.
 
-[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · 선택형 [언어 24 실행 계약](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md) ([언어 22 안내](docs/language/0021-language-sdk.md))
+[Fairy C · fairyc-language/23 · SDK 2.2.0](docs/language/0030-public-boundaries.md) · 선택형 [언어 24 실행 계약](docs/language/0031-execution-contracts.md) · [`std.scratch`](docs/language/0032-fixed-scratch.md) · [`std.engine`](docs/language/0033-engine-math.md)
 
 ```fairyc
 use std.bytes
@@ -106,7 +106,7 @@ fairyc run
 
 Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fairyc prepare --all`로 [네이티브 빌드·실행 잠금](docs/cli/command-contract.md#stable-build-policy)을 생성한 뒤 `fairyc build --locked` 또는 `fairyc run --locked`를 실행하세요(`--dry-run --json`을 붙이면 잠금 파일을 바꾸지 않고 변경 사항을 미리 확인할 수 있습니다).
 
-언어 20 프로젝트는 `fairyc migrate --plan`으로 전환 계획을 확인하세요. 언어 22 프로젝트는 `--write` 전에 `fairyc migrate --from 2 --to 3 --check --json`으로 검증된 계약 차이를 확인하세요. 선택형 [언어 24 실행 계약](docs/language/0031-execution-contracts.md)을 쓰려면 `fairyc new`에 `--template v4`를 넘기거나 `fairyc migrate --from 3 --to 4 --check --json`을 실행하세요(공개 효과 비용 추가는 `--plan-effects --json`으로 검토한 뒤 `--write --accept-effects <sha256>`으로 적용합니다). `fairyc check --locked` 전에 먼저 `fairyc lock`을 실행해야 합니다. 자세한 내용은 [언어 21 전환 가이드](docs/adr/0577-language-21-ownership-and-explicit-locks.md)와 [언어 23 공개 경계 안내](docs/language/0030-public-boundaries.md)를 참고하세요. 테스트 식별자를 확인하려면 `fairyc test --list --json`을, 각 테스트를 격리된 네이티브 바이너리로 컴파일해 실행하려면 `--native`를 사용하세요.
+선택형 [언어 24 실행 계약](docs/language/0031-execution-contracts.md)을 쓰려면 `fairyc new`에 `--template v4`를 넘기거나 `fairyc migrate --from 3 --to 4 --check --json`을 실행하세요(공개 효과 비용 추가는 `--plan-effects --json`으로 검토한 뒤 `--write --accept-effects <sha256>`으로 적용합니다). `fairyc check --locked` 전에 먼저 `fairyc lock`을 실행해야 합니다. 자세한 내용은 [언어 23 공개 경계 안내](docs/language/0030-public-boundaries.md)를 참고하세요. 테스트 식별자를 확인하려면 `fairyc test --list --json`을, 각 테스트를 격리된 네이티브 바이너리로 컴파일해 실행하려면 `--native`를 사용하세요.
 
 `fairyc doctor --workspace --json`으로 소스, 도구 체인, 캐시, 오프라인 준비 상태를 점검할 수 있습니다. [검증된 빌드 기록(Reviewed builds)](docs/adr/0586-reviewed-build-evidence.md)은 승인된 소스 잠금을 바꾸지 않고 네이티브 입력 정보를 기록합니다.
 
@@ -114,14 +114,13 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 
 | 명령어 | 용도 |
 | --- | --- |
-| `fairyc new <name> --uid <uid> [--template <console\|v1\|v2\|v3\|v4\|win32>]` | 콘솔(기본 `v3` / 언어 23, 선택형 `v4`는 언어 24, `v2`는 언어 22, `v1`은 언어 21) 또는 Win32 데스크톱 시작 패키지 생성 |
+| `fairyc new <name> --uid <uid> [--template <console\|v3\|v4\|win32>]` | 콘솔(기본 `v3` / 언어 23, 선택형 `v4`는 언어 24) 또는 Win32 데스크톱 시작 패키지 생성 |
 | `fairyc check [--locked]` | 잠금 파일 변경 없이 구문, 타입, 빌림, 효과 검사 |
 | `fairyc check --locked --cache` | [패키지·모듈 편집 간 검증된 MIR 재사용](docs/adr/0581-module-and-nominal-mir-reuse.md) |
 | `fairyc effects --json [--trace]` | [언어 24 실행 계약](docs/language/0031-execution-contracts.md) 비용(`alloc`, `wait`, `device`, `submit`)과 `E7103` 위반 추적 조회 |
 | `fairyc prepare [--host-library] [--release \| --all] [--dry-run] [--json]` | [Linux AMD64 GCC 및 Windows AMD64 MSVC 네이티브 빌드·실행·Linux 호스트 라이브러리 잠금 준비](docs/cli/command-contract.md#workspace-preparation) |
 | `fairyc lock [--native]` | 소스와 선택적 네이티브 입력 정보를 `fairy.lock`에 기록 |
 | `fairyc package-bundle export --v2 [--mixed-modules]` / `verify` / `import` / `build` | [범위 지정 서명자 확인, 일치하는 패키지·선택적 독립 모듈 재사용 및 빌드 증거 기록](docs/adr/0585-signed-package-bundles-v2.md) |
-| `fairyc package-bundle export` / `import` | [서명된 패키지 캐시 기록을 오프라인으로 전달](docs/adr/0579-package-reuse-and-signed-bundles.md) |
 | `fairyc bind <header.h> --review \| --suggest-contracts \| --compare-header <base.h>` | C 헤더 점검, 타깃별 ABI 바인딩 검증, 헤더 업그레이드 차이 분석 및 핸들 계약 제안 |
 | `fairyc ffi-check <module> --header <header>` | [C 어댑터 선언](docs/adr/0582-ffi-contract-and-header-checks.md) 및 소유권 리포트 검사 |
 | `fairyc ffi-wrap <module> [--results [--review <report.json>]] [--check <header>]` | C11 소유권 헬퍼 및 실패 인식 핸들 결과 코드 생성·검사 |
@@ -129,7 +128,7 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 | `fairyc ownership-diff --templates <before> <after>` | [제네릭 시그니처와 반환 출처 비교](docs/adr/0584-generic-reuse-and-contract-review.md) |
 | `fairyc ownership-diff <before> <after>` | 두 워크스페이스 간 [공개 소유권 계약 비교](docs/adr/0578-dependent-resources-and-ownership-review.md) |
 | `fairyc fmt --check [--workspace \| <file.fy>]` / `fairyc fix --preview` | 포맷 검사 또는 자동 수정 미리보기 |
-| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 검토 기반 언어 24 전환 미리보기·적용(`--from 2 --to 3` 및 `--plan` 포함) |
+| `fairyc migrate --from 3 --to 4 --check [--json] \| --plan-effects --json \| --write [--accept-effects <sha256>]` | 검토 기반 언어 24 전환 미리보기·적용 |
 | `fairyc build [--release] [--locked]` | `build/` 아래에 네이티브 실행 파일 컴파일(Linux AMD64 GCC 오브젝트 재사용, Windows AMD64 MSVC 이미지 재사용) |
 | `fairyc build --plan \| --locked --cache --explain-cache[=v2] --timings` | 빌드 계획 조회 및 이미지 재사용·MIR 결정·네이티브 호출 내역을 stderr에 출력 |
 | `fairyc run [--release] [--locked] [-- <args...>]` | 임시 네이티브 바이너리를 빌드·실행하고 표준 입력과 종료 코드 전달 |
@@ -148,16 +147,16 @@ Windows AMD64(Visual Studio 2022 17.11 이상)와 Linux AMD64 GCC에서는 `fair
 ## C 상호 운용성, 브라우저 WebAssembly 및 Windows 데스크톱 앱
 
 - **자원 정리**: [SQLite](examples/sqlite_resource/README.md)(실패 인식 `results/` 포함), [zlib](examples/zlib_resource/README.md), [libpng](examples/libpng_resource/README.md) 예제에서 정상 호출, 획득 실패, 조기 반환, 다중 자원 소유권 검증(`bind --suggest-contracts`, `ffi-check --ownership-report --strict`)을 확인해 보세요.
-- **의존 수명**: [공유 별칭 추적, 자식 자원 조기 해제, 에디터 소유권 검사](docs/adr/0583-dependent-cleanup-and-editor-ownership.md)를 지원합니다(`v3.25` 호출자 소유권 오버레이 포함).
+- **의존 수명**: [공유 별칭 추적, 자식 자원 조기 해제, 에디터 소유권 검사](docs/adr/0583-dependent-cleanup-and-editor-ownership.md)(호출자 소유권 오버레이 포함)를 지원합니다.
 - **C 상호 운용성**: `extern C`을 사용해 외부 C 함수와 동기식 호출 범위 내 비캡처 콜백을 가져오거나([C 콜백 상호 운용 예제](examples/c_interop_callback/README.md)), Windows amd64 및 Linux GNU amd64에서 [`fairyc build-lib`](docs/cli/command-contract.md#stable-c-static-library-build)으로 스칼라·레코드 ABI를 C 호출자용 정적 라이브러리로 내보낼 수 있습니다([설치된 C 소비자 검사](VALIDATION.md#local-release-candidate-checks) 참고).
 - [SQLite 자원 관리 예제](examples/sqlite_resource/README.md)에서 정상 실행과 오류를 포함한 일곱 가지 경로의 연결·문장 해제 순서를 확인할 수 있습니다.
 - [실제 파일 스캔 중 SQLite 소유권 추적](examples/sqlite_index/README.md#trace-ownership-during-a-real-scan)과 컴파일 타임 소유권 진단 두 가지를 직접 재현해 볼 수 있습니다.
-- **브라우저 WebAssembly 및 `f32` (`v3.5`~`v4.38`, 실험적)**: [`wasm32-unknown-emscripten` 프로파일](docs/abi/wasm32-emscripten.md), [`f32` 산술](docs/adr/0605-f32-arithmetic.md), 검사된 JS/TypeScript 바인딩(`--bindings`), `Frames v2`(`--frame-buffer-v2`, [v3.40 노트](docs/ops/v3.40.0-notes.md)), 검증된 Wasm 링크 캐시(`--cache`), [Brownie Wasm 엔진](examples/brownie_engine/README.md)·[셀](examples/brownie_cells/README.md)·[런타임](examples/brownie_runtime/README.md) 예제를 살펴볼 수 있습니다.
+- **브라우저 WebAssembly 및 `f32` (실험적)**: [`wasm32-unknown-emscripten` 프로파일](docs/abi/wasm32-emscripten.md), [`f32` 산술](docs/adr/0605-f32-arithmetic.md), 검사된 JS/TypeScript 바인딩(`--bindings`), `Frames v2`(`--frame-buffer-v2`), 검증된 Wasm 링크 캐시(`--cache`), [Brownie Wasm 엔진](examples/brownie_engine/README.md)·[셀](examples/brownie_cells/README.md)·[런타임](examples/brownie_runtime/README.md) 예제를 살펴볼 수 있습니다.
 - **Windows 데스크톱 앱**: `fairyc new my-tool --uid example.my-tool --template win32`로 독립형 Win32 시작 템플릿을 생성한 뒤, `cd my-tool`, `fairyc lock`, `fairyc check --locked`와 `fairyc package --json`으로 포터블 ZIP을 빌드·검증할 수 있습니다(Windows x64, MSVC, Windows SDK 필요). 자세한 내용은 [Win32 데스크톱 도구](tools/win32_app/README.md), [최소 Win32 GUI 예제](examples/win32_minimal/README.md), [Win32 비동기 작업 모듈](modules/win32_jobs/README.md)을 참고하세요.
 
 ## 빌드 용량
 
-[Fairy 단독 `v3.29.0 · 2026-12-22` 스냅샷](docs/benchmarks/fairy-20261222/README.md)(`many-modules`, 모듈 16개, Ubuntu/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **486.4 KiB**(`498,119`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
+최신 [Fairy 단독 스냅샷(`2026-12-22`)](docs/benchmarks/fairy-20261222/README.md)(`many-modules`, 모듈 16개, Ubuntu/amd64 `dev`, 컴파일러와 C 툴체인 제외)에서 20회의 연속 소스 수정 후 유지된 빌드 산출물과 캐시 합계는 **486.4 KiB**(`498,119`바이트)였습니다. 타 언어 비교와 측정 경계는 [벤치마크 방법론](docs/benchmarks/README.md) 및 [파일 검색 CLI 벤치마크](docs/benchmarks/file-search/README.md)를 참고하세요.
 
 ## 상태 및 문서
 

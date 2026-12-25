@@ -70,7 +70,7 @@ code_of(err: ParseError) -> i32 {
 
 ## 4. `result[T, E]`, `fails`, `try`, `catch`
 
-이름 우선 문법(언어 22+)에서는 실패할 수 있는 함수 시그니처에 `-> T fails E`를 씁니다. 함수 본문 안의 `return 값`과 `fail 오류`는 각각 성공과 실패 `result[T, E]` 값을 만듭니다.
+언어 23에서는 실패할 수 있는 함수 시그니처에 `-> T fails E`를 씁니다. 함수 본문 안의 `return 값`과 `fail 오류`는 각각 성공과 실패 `result[T, E]` 값을 만듭니다.
 
 ```fairyc
 add_one(input: result[i32, ParseError]) -> i32 fails ParseError {

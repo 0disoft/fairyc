@@ -3,7 +3,7 @@ title: C 연동과 Win32 데스크톱 앱 입문
 description: "@repr(C), extern C 소유권 계약, C 바인딩 검증 도구, Win32 예제(win32_minimal, win32_hash) 구성을 살펴봅니다."
 ---
 
-기존 C 라이브러리나 Windows Win32 API를 불러 쓰고 싶을 때 Fairy C가 제공하는 연동 문법(언어 22와 공통인 이름 우선 언어 23 문법 기준)과 실제 예제 구성을 살펴보겠습니다.
+기존 C 라이브러리나 Windows Win32 API를 불러 쓰고 싶을 때 Fairy C가 제공하는 연동 문법(언어 23 기준)과 실제 예제 구성을 살펴보겠습니다.
 
 ## 1. C 연동의 핵심 문법 3가지
 
@@ -20,7 +20,7 @@ export struct Observation {
 ```
 
 ### `extern C` 소유권 계약과 `unsafe { ... }`
-C 쪽 함수를 선언할 때는 `extern C`를 쓰고, 언어 22에서는 원시 포인터 매개변수마다 `borrow`, `consume`, `retain`, `out owned` 같은 소유권 계약(또는 `@ffi_unchecked`)을 명시합니다. 실제 호출은 `unsafe { ... }` 블록으로 감쌉니다.
+C 쪽 함수를 선언할 때는 `extern C`를 쓰고, 원시 포인터 매개변수마다 `borrow`, `consume`, `retain`, `out owned` 같은 소유권 계약(또는 `@ffi_unchecked`)을 명시합니다. 실제 호출은 `unsafe { ... }` 블록으로 감쌉니다.
 
 ```fairyc
 @effects(filesystem)
@@ -46,9 +46,9 @@ extern C c_strlen(text: borrow *const u8) -> usize
 
 ### C 헤더 분석·검증 도구와 다중 자원 예제
 저장소에는 실제 C 라이브러리 소유권 해제 경로를 검증하는 세 가지 예제가 들어 있습니다.
-- `examples/sqlite_resource` (언어 22 예제 포함: `examples/sqlite_resource/language22`)
+- `examples/sqlite_resource`
 - `examples/zlib_resource`
-- `examples/libpng_resource` (`v2.93.0` 추가, 다중 리소스 소유권 검증)
+- `examples/libpng_resource` (다중 리소스 소유권 검증)
 
 C 헤더를 다룰 때는 아래 도구로 선언과 계약을 점검할 수 있습니다.
 

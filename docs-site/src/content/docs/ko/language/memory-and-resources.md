@@ -9,7 +9,7 @@ Fairy C를 처음 볼 때 가장 낯설지만 핵심이 되는 부분입니다. 
 
 정수(`i32`), `bool`, 작은 일반 `struct` 같은 값들은 다른 변수나 함수로 넘길 때 값이 그대로 복사(Copy)됩니다. 원래 변수를 계속 써도 문제없습니다.
 
-반대로 파일 핸들이나 동적 버퍼처럼 `resource`로 정의된 값은 단 하나의 변수만 주인(소유자)이 될 수 있습니다. 이름 우선 문법(언어 22+)에서는 이름 있는 자원을 소비하는 위치에서 `move 이름`을 명시하며, 넘긴 뒤 원래 변수를 다시 쓰려고 하면 컴파일러가 `E1101` 에러로 막습니다.
+반대로 파일 핸들이나 동적 버퍼처럼 `resource`로 정의된 값은 단 하나의 변수만 주인(소유자)이 될 수 있습니다. 언어 23에서는 이름 있는 자원을 소비하는 위치에서 `move 이름`을 명시하며, 넘긴 뒤 원래 변수를 다시 쓰려고 하면 컴파일러가 `E1101` 에러로 막습니다.
 
 ## 2. 빌리기: `view`와 `edit`
 
@@ -38,7 +38,7 @@ main() -> i32 {
 
 ## 3. 자동 정리 블록: `resource`와 `drop`
 
-C에서는 `malloc`/`free`, `CreateFile`/`CloseHandle`을 짝지어야 해서 중간에 `if (...) { return ... }`로 빠져나가면 정리를 놓치기 쉽습니다. 이름 우선 문법(언어 22+)에서는 `resource` 안에 `drop { ... }` 블록을 한 번만 적어 두면 됩니다.
+C에서는 `malloc`/`free`, `CreateFile`/`CloseHandle`을 짝지어야 해서 중간에 `if (...) { return ... }`로 빠져나가면 정리를 놓치기 쉽습니다. 언어 23에서는 `resource` 안에 `drop { ... }` 블록을 한 번만 적어 두면 됩니다.
 
 ```fairyc
 resource Buffer {
@@ -93,7 +93,7 @@ Win32 API나 C 라이브러리를 부를 때는 컴파일러가 메모리 수명
 extern C c_free(p: consume *void)
 ```
 
-- 언어 22+의 `extern C` 선언은 각 원시 포인터 매개변수에 `borrow`, `consume`, `retain`, `out owned` 같은 소유권 계약(또는 `@ffi_unchecked`)을 명시합니다. 언어 23에서는 공개 C 소유권 경계를 강화하는 `@ffi_release`가 추가됐습니다.
+- 언어 23의 `extern C` 선언은 각 원시 포인터 매개변수에 `borrow`, `consume`, `retain`, `out owned` 같은 소유권 계약(또는 `@ffi_unchecked`)을 명시하며, 공개 C 소유권 경계를 강화하는 `@ffi_release`도 지원합니다.
 - 원시 포인터 역참조, 포인터 캐스트, `extern C` 함수 호출은 반드시 `unsafe` 함수 또는 `unsafe { ... }` 안에서만 허용됩니다.
 - `unsafe`는 `@effects(...)` 검사를 면제해 주지 않습니다.
 - `null` 리터럴은 원시 포인터(`*T`, `*const T`) 초기화와 `p == null` / `p != null` 비교에만 사용할 수 있으며, 안전한 `view T` / `edit T`에는 넣을 수 없습니다.
