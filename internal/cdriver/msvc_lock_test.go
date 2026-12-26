@@ -155,3 +155,35 @@ func TestMSVCDefaultLibrariesFromLinkTrace(t *testing.T) {
 		t.Fatal("ignored changed default library")
 	}
 }
+
+func TestMSVCLockDLLDefinition(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	for _, file := range []string{"cl.exe", "link.exe", "c1.dll", "c2.dll", "crt.lib"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte(file), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc := WindowsHostToolchain{Path: filepath.Join(root, "cl.exe"), Version: "14.52", SDKVersion: "10.0"}
+	def := filepath.Join(dir, "exports.def")
+	if err := os.WriteFile(def, []byte("EXPORTS\nentry\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	entry := "\"/def:" + def + "\"\r\n"
+	for _, extra := range []string{entry, "", entry + entry, strings.Replace(entry, "exports.def", "other.def", 1)} {
+		c, err := new(NativeLock).beginMSVC(t.Context(), tc, dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.add(t.Context(), "exports", def); err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf("\"%s\"\r\n\"%s\"\r\n", filepath.Join(dir, "a.obj"), filepath.Join(root, "crt.lib")) + extra
+		if err := os.WriteFile(filepath.Join(dir, msvcLinkReport), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.finish(t.Context(), []string{"a.obj"}, ""); (err == nil) != (extra == entry) {
+			t.Fatalf("definition %q: %v", extra, err)
+		}
+	}
+}

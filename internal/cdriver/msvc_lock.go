@@ -20,10 +20,11 @@ type msvcInputs struct {
 	files map[string][32]byte
 }
 type msvcCapture struct {
-	lock *NativeLock
-	dir  string
-	h    hash.Hash
-	seen map[string]bool
+	lock    *NativeLock
+	dir     string
+	h       hash.Hash
+	seen    map[string]bool
+	exports string
 }
 
 func (l *NativeLock) beginMSVC(ctx context.Context, tc WindowsHostToolchain, dir string, resources bool) (*msvcCapture, error) {
@@ -34,7 +35,7 @@ func (l *NativeLock) beginMSVC(ctx context.Context, tc WindowsHostToolchain, dir
 	if l.msvc == nil {
 		l.msvc = &msvcInputs{files: make(map[string][32]byte)}
 	}
-	c := &msvcCapture{l, dir, sha256.New(), make(map[string]bool)}
+	c := &msvcCapture{lock: l, dir: dir, h: sha256.New(), seen: make(map[string]bool)}
 	fmt.Fprintf(c.h, "msvc-v1 %q %q %q %q %q\n", l.Inputs, tc.Version, tc.SDKVersion, environmentValue(tc.Environment, "INCLUDE"), environmentValue(tc.Environment, "LIB"))
 	bin := filepath.Dir(tc.Path)
 	tools := []string{tc.Path, filepath.Join(bin, "link.exe"), filepath.Join(bin, "c1.dll"), filepath.Join(bin, "c2.dll")}
@@ -61,6 +62,9 @@ func (c *msvcCapture) add(ctx context.Context, kind, name string) error {
 		return fmt.Errorf("unresolved MSVC %s %q", kind, name)
 	}
 	name = filepath.Clean(name)
+	if kind == "exports" {
+		c.exports = name
+	}
 	label := name
 	staged := withinNativeRoot(c.dir, name)
 	if staged {
@@ -143,6 +147,7 @@ func (c *msvcCapture) finish(ctx context.Context, objects []string, trace string
 	for _, name := range objects {
 		pending[strings.ToLower(filepath.Join(c.dir, name))] = true
 	}
+	def := c.exports
 	libs := 0
 	for _, line := range strings.Split(strings.TrimPrefix(string(data), "\ufeff"), "\n") {
 		line = strings.TrimSpace(line)
@@ -152,7 +157,15 @@ func (c *msvcCapture) finish(ctx context.Context, objects []string, trace string
 		if len(line) < 3 || line[0] != '"' || line[len(line)-1] != '"' {
 			return fmt.Errorf("malformed MSVC link report")
 		}
-		name := filepath.Clean(line[1 : len(line)-1])
+		arg := line[1 : len(line)-1]
+		if len(arg) >= 5 && strings.EqualFold(arg[:5], "/def:") {
+			if def == "" || !strings.EqualFold(arg[5:], def) {
+				return fmt.Errorf("unexpected MSVC definition input %q", arg)
+			}
+			def = ""
+			continue
+		}
+		name := filepath.Clean(arg)
 		key := strings.ToLower(name)
 		if pending[key] {
 			delete(pending, key)
@@ -183,7 +196,7 @@ func (c *msvcCapture) finish(ctx context.Context, objects []string, trace string
 			libs++
 		}
 	}
-	if len(pending) > 0 || libs == 0 {
+	if len(pending) > 0 || def != "" || libs == 0 {
 		return fmt.Errorf("incomplete MSVC link report")
 	}
 	if err := c.lock.RecheckMSVC(ctx); err != nil {
