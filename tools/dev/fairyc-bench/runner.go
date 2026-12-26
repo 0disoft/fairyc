@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,11 +12,21 @@ import (
 	"time"
 )
 
-func commandOutput(argv ...string) string {
-	b, _ := exec.Command(argv[0], argv[1:]...).Output()
-	return strings.TrimSpace(string(b))
+func commandOutput(ctx context.Context, timeout time.Duration, argv ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.WaitDelay = 2 * time.Second
+	configureProcess(cmd)
+	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
+	}
+	return strings.TrimSpace(string(out)), nil
 }
-func gitValue(args ...string) string { return commandOutput(append([]string{"git"}, args...)...) }
 
 func run(ctx context.Context, o Options) error {
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
@@ -34,11 +45,27 @@ func run(ctx context.Context, o Options) error {
 	if err = os.Mkdir(o.Output, 0o755); err != nil {
 		return fmt.Errorf("create new output directory: %w", err)
 	}
-	r := Receipt{Schema: receiptSchema, Started: time.Now().UTC().Format(time.RFC3339), Commit: gitValue("rev-parse", "HEAD"), Dirty: gitValue("status", "--porcelain") != "", Host: Host{OS: runtime.GOOS, Arch: runtime.GOARCH, CPU: cpuName(), CPUs: runtime.NumCPU(), GoVersion: runtime.Version()}, Method: "Build footprints sum logical file lengths after each command in disjoint output/cache roots. Toolchain installations are inventoried separately; transient peak disk usage is not measured. Cold means empty experiment caches, not OS page caches. Timings include driver startup. C directly rebuilds all sources, including no-op. Development profiles have different debug/safety defaults.", Options: RunSettings{Languages: o.Languages, Profiles: o.Profiles, Workloads: o.Workloads, Edits: o.Edits, Modules: o.Modules, Repetitions: o.Repetitions, Timeout: o.Timeout.String()}}
+	// Git metadata is optional outside a checkout. Never report a timed-out
+	// status probe as a clean working tree.
+	commit, err := commandOutput(ctx, o.Timeout, "git", "rev-parse", "HEAD")
+	if err != nil && (ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, exec.ErrWaitDelay)) {
+		return err
+	}
+	var status string
+	if commit != "" {
+		status, err = commandOutput(ctx, o.Timeout, "git", "status", "--porcelain")
+		if err != nil {
+			return err
+		}
+	}
+	r := Receipt{Schema: receiptSchema, Started: time.Now().UTC().Format(time.RFC3339), Commit: commit, Dirty: status != "", Host: Host{OS: runtime.GOOS, Arch: runtime.GOARCH, CPU: cpuName(), CPUs: runtime.NumCPU(), GoVersion: runtime.Version()}, Method: "Build footprints sum logical file lengths after each command in disjoint output/cache roots. Toolchain installations are inventoried separately; transient peak disk usage is not measured. Cold means empty experiment caches, not OS page caches. Timings include driver startup. C directly rebuilds all sources, including no-op. Development profiles have different debug/safety defaults.", Options: RunSettings{Languages: o.Languages, Profiles: o.Profiles, Workloads: o.Workloads, Edits: o.Edits, Modules: o.Modules, Repetitions: o.Repetitions, Timeout: o.Timeout.String()}}
 	failed := false
 	installed := map[string]int{}
 	for _, language := range o.Languages {
-		a := discover(ctx, o, language)
+		a := discover(ctx, o, language, commit)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if a.toolchain.Status == "ready" && o.Workloads[0] == "rust-dependencies" {
 			o.dependencyLock, r.Preparation, err = resolveDependencyLock(ctx, o, a)
 			if err != nil {
@@ -49,7 +76,10 @@ func run(ctx context.Context, o Options) error {
 		}
 		r.Toolchains = append(r.Toolchains, a.toolchain)
 		if a.toolchain.Status == "ready" {
-			addInstallations(&r, a, installed)
+			addInstallations(ctx, o.Timeout, &r, a, installed)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
 		for _, profile := range o.Profiles {
 			if profile == "small-dev" && language != "rust" {

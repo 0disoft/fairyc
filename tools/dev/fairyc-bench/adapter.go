@@ -19,7 +19,7 @@ type adapter struct {
 	toolchain  Toolchain
 }
 
-func discover(ctx context.Context, o Options, language string) adapter {
+func discover(ctx context.Context, o Options, language, commit string) adapter {
 	a := adapter{language: language, toolchain: Toolchain{Language: language, Status: "ready"}}
 	var versionArgs []string
 	switch language {
@@ -36,7 +36,7 @@ func discover(ctx context.Context, o Options, language string) adapter {
 			}
 		}
 		if o.Fairy == "" {
-			a.toolchain.Version = "checkout " + gitValue("rev-parse", "HEAD")
+			a.toolchain.Version = "checkout " + commit
 		} else {
 			a.toolchain.Version = "external prebuilt; identity is executable SHA-256"
 		}
@@ -54,7 +54,13 @@ func discover(ctx context.Context, o Options, language string) adapter {
 	case "rust":
 		a.executable = "cargo"
 		versionArgs = []string{"--version"}
-		a.toolchain.Backend = strings.TrimSpace(commandOutput("rustc", "-Vv"))
+		backend, err := commandOutput(ctx, o.Timeout, "rustc", "-Vv")
+		if err != nil {
+			a.toolchain.Status = "unavailable"
+			a.toolchain.Reason = err.Error()
+			return a
+		}
+		a.toolchain.Backend = backend
 	case "zig":
 		a.executable = o.Zig
 		versionArgs = []string{"version"}

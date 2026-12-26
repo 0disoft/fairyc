@@ -1,19 +1,21 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
 // Installation trees are separate from per-case outputs. Shared native tools
 // are inventoried once and list all their consumers.
-func addInstallations(r *Receipt, a adapter, seen map[string]int) {
+func addInstallations(ctx context.Context, timeout time.Duration, r *Receipt, a adapter, seen map[string]int) {
 	add := func(name, scope, path string) {
 		if i, ok := seen[path]; ok {
 			for _, language := range r.Installations[i].UsedBy {
@@ -63,7 +65,9 @@ func addInstallations(r *Receipt, a adapter, seen map[string]int) {
 	case "zig":
 		add("Zig distribution", "installed executable directory, including bundled libraries and documentation", filepath.Dir(a.executable))
 	case "rust":
-		if root := commandOutput("rustc", "--print", "sysroot"); root != "" {
+		if root, err := commandOutput(ctx, timeout, "rustc", "--print", "sysroot"); err != nil {
+			r.Installations = append(r.Installations, Installation{Name: "Rust active toolchain", UsedBy: []string{"rust"}, Status: "incomplete", Reason: err.Error()})
+		} else if root != "" {
 			add("Rust active toolchain", "active rustc sysroot, including installed libraries, tools and documentation", root)
 		}
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -70,8 +71,8 @@ func TestInstallationDeduplication(t *testing.T) {
 	r := Receipt{}
 	a := adapter{language: "zig", executable: filepath.Join(root, "zig")}
 	seen := map[string]int{}
-	addInstallations(&r, a, seen)
-	addInstallations(&r, a, seen)
+	addInstallations(t.Context(), time.Second, &r, a, seen)
+	addInstallations(t.Context(), time.Second, &r, a, seen)
 	if len(r.Installations) != 1 || r.Installations[0].Bytes != 8 || r.Installations[0].Files != 2 || len(r.Installations[0].UsedBy) != 1 {
 		t.Fatalf("incorrect installation inventory: %+v", r.Installations)
 	}
@@ -168,5 +169,19 @@ func TestInventoryIgnoresParentDirectoryNames(t *testing.T) {
 		if f.Intermediate != 4 || f.Debug != 2 || f.Total != 6 {
 			t.Errorf("%s: %+v", name, f)
 		}
+	}
+}
+
+func TestMetadataCommandStopsOnDeadlineAndCancellation(t *testing.T) {
+	t.Setenv("FAIRYC_BENCH_TEST_HELPER", "1")
+	t.Setenv("FAIRYC_BENCH_TEST_SLEEP", "1")
+	args := []string{os.Args[0], "-test.run=^TestProcessHelper$"}
+	if out, err := commandOutput(t.Context(), 50*time.Millisecond, args...); !errors.Is(err, context.DeadlineExceeded) || out != "" {
+		t.Fatal(out, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if out, err := commandOutput(ctx, time.Minute, args...); !errors.Is(err, context.Canceled) || out != "" {
+		t.Fatal(out, err)
 	}
 }
