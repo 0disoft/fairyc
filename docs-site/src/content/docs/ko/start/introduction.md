@@ -19,7 +19,7 @@ Fairy C는 **가비지 컬렉터(GC) 없이 C와 가까운 실행 모델을 유�
 
 작은 네이티브 CLI 도구나 C API 래퍼, Win32 데스크톱 앱처럼 의존성 적은 실행 파일을 만들고 싶을 때 잘 맞습니다.
 
-다만 현재 `fairyc`는 **Stage 0 프로토타입(`v4.38.0`)**입니다. `new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets` 같은 기본 명령으로 패키지를 만들고 빌드할 수는 있지만, 모든 OS 타깃에 대한 공식 적합성 인증(`supported: no`)이나 완성된 대형 표준 라이브러리를 기대할 단계는 아직 아닙니다. 저장소에 보이는 `fairyc experimental ...` 명령들 역시 컴파일러 내부 개발용이므로 일반 작업에서는 쓰지 않는 편이 좋습니다.
+다만 현재 `fairyc`는 **Stage 0 프로토타입(`v4.43.0`)**입니다. `new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets` 같은 기본 명령으로 패키지를 만들고 빌드할 수는 있지만, 모든 OS 타깃에 대한 공식 적합성 인증(`supported: no`)이나 완성된 대형 표준 라이브러리를 기대할 단계는 아직 아닙니다. 저장소에 보이는 `fairyc experimental ...` 명령들 역시 컴파일러 내부 개발용이므로 일반 작업에서는 쓰지 않는 편이 좋습니다.
 
 ## C++, Rust와는 어떤 점이 다른가요?
 

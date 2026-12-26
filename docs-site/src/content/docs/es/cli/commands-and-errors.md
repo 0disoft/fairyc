@@ -1,6 +1,6 @@
 ---
 title: Uso de la CLI y errores comunes
-description: Comandos diarios de fairyc v4.38.0, códigos de salida y soluciones rápidas para errores comunes del compilador.
+description: Comandos diarios de fairyc v4.43.0, códigos de salida y soluciones rápidas para errores comunes del compilador.
 ---
 
 Aquí tienes una guía rápida de los comandos estables de la CLI `fairyc` y los errores de compilación más habituales al empezar.

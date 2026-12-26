@@ -2,21 +2,21 @@
 
 ## Published Linux and Windows AMD64 release
 
-**[v4.38.0 release scope](v4.38.0-notes.md)** covers the compiler and LSP only. Independent operator verification is incomplete. The broader v4 support review remains on hold.
+**[v4.43.0 release scope](v4.43.0-notes.md)** covers the compiler and LSP only. Independent operator verification is incomplete. The broader v4 support review remains on hold.
 
 <a id="published-linux-and-windows-amd64-preview"></a>
 <!-- published-release:start -->
-[v4.38.0](https://github.com/0disoft/fairyc/releases/tag/v4.38.0) contains the unsigned
+[v4.43.0](https://github.com/0disoft/fairyc/releases/tag/v4.43.0) contains the unsigned
 Go Stage 0 compiler and language server for Linux GNU AMD64 and Windows AMD64,
-built from `9727260478b8cf284b676163b4e285edc2f6a7b2`.
+built from `68308e2596627f562d8b6558dd127d08ababeefc`.
 
-- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v4.38.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v4.38.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
-  Archive SHA-256 `13f28df72f067171a5453d31d53d39b5bebb58e18aec413629a09eb635dba9bd`.
-- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v4.38.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v4.38.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
-  Archive SHA-256 `04edd5e04f7283e7de78c793ed3848e550e6b22188f60792754579cc3248809d`.
+- Linux GNU AMD64 · [tar.gz](https://github.com/0disoft/fairyc/releases/download/v4.43.0/fairyc-linux-amd64-candidate.tar.gz) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v4.43.0/fairyc-linux-amd64-candidate.tar.gz.sha256)
+  Archive SHA-256 `f901c0988f2c70fcc841449992121f6d0d856cf2917be93da9cbd7ae27a22b26`.
+- Windows AMD64 · [ZIP](https://github.com/0disoft/fairyc/releases/download/v4.43.0/fairyc-windows-amd64-preview-candidate.zip) · [SHA-256 sidecar](https://github.com/0disoft/fairyc/releases/download/v4.43.0/fairyc-windows-amd64-preview-candidate.zip.sha256)
+  Archive SHA-256 `025afe95816253c16652d2331270bc1090c2eeda0e0056056be2eeaa1916f0ed`.
 
 Follow the [installation smoke guide](#local-installation-smoke) and confirm
-`fairyc --release-version` and `fairyc-lsp --release-version` both report `v4.38.0`.
+`fairyc --release-version` and `fairyc-lsp --release-version` both report `v4.43.0`.
 <!-- published-release:end -->
 
 For an existing `fairyc-language/20` project, keep its `fairy.lock` and run

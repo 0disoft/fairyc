@@ -1,6 +1,6 @@
 ---
 title: CLI Usage and Common Errors
-description: Everyday fairyc v4.38.0 commands, exit codes, and quick fixes for common compiler errors.
+description: Everyday fairyc v4.43.0 commands, exit codes, and quick fixes for common compiler errors.
 ---
 
 Here is a practical cheat sheet for the stable `fairyc` CLI commands and the compiler errors you are most likely to run into first.

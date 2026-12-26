@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The published `fairyc` compiler (`v4.38.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
+Fairy C (`.fy`) is an experimental native systems programming language for small executables and libraries that need predictable memory ownership and C call costs without a garbage collector or a heavy runtime. The published `fairyc` compiler (`v4.43.0`) is a Stage 0 prototype written in Go that lowers verified programs to C11 and builds native binaries with your system C toolchain.
 
-**v4.38.0 covers the compiler and LSP only.** Independent operator verification is incomplete. The [Brownie transition review](VALIDATION.md#brownie-transition-review) remains on hold.
+**v4.43.0 covers the compiler and LSP only.** Independent operator verification is incomplete. The [Brownie transition review](VALIDATION.md#brownie-transition-review) remains on hold.
 
 [Documentation](docs-site/src/content/docs/en/index.md) ·
 [Language Reference](docs/development/source-of-truth-language-and-backend.md) ·
@@ -79,7 +79,7 @@ main() -> i32 {
 ### Install
 
 <!-- published-release:start -->
-Download the [v4.38.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
+Download the [v4.43.0 release and SHA-256 sidecars](docs/ops/release.md#published-linux-and-windows-amd64-release)
 for Linux GNU AMD64 or Windows AMD64. Verify the archive before extracting it,
 keep the license files with the executables, and run `fairyc --release-version`
 to confirm the installed version.
@@ -89,7 +89,7 @@ Prebuilt `fairyc` and `fairyc-lsp` binaries do not require Go or Bun at runtime:
 
 - **Windows (amd64)**: Install [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* workload) for native compilation and testing. WSL2 is not required.
 - **Linux (GNU amd64)**: Install GCC (preferred) or Clang for native builds (see the [Task Manager CLI example](examples/task_manager_cli/README.md)).
-- **From source (`v4.38.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
+- **From source (`v4.43.0`)**: See [Building the Windows compiler](DEVELOPMENT.md#building-the-windows-compiler-binary) or [Contributing](CONTRIBUTING.md).
 
 Run `fairyc doctor` to verify host C toolchain discovery, or follow the [installation smoke guide](docs/ops/release.md#local-installation-smoke). Source checking (`fairyc check`) runs even without a C toolchain installed.
 
@@ -163,7 +163,7 @@ In the latest [Fairy-only snapshot (`2026-12-22`)](docs/benchmarks/fairy-2026122
 
 ## Status and Documentation
 
-**[v4.38.0 · Release notes](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
+**[v4.43.0 · Release notes](docs/ops/v4.43.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). Experimental ELF objects only. The board supplies startup code and the linker script.
 
 The [Apple Silicon development preview](docs/abi/apple-silicon-preview.md)
 uses a separate macOS ARM64 target and installation check.

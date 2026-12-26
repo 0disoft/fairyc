@@ -19,7 +19,7 @@ Fairy C es un lenguaje experimental de programación de sistemas que mantiene ej
 
 Fairy C funciona bien para utilidades CLI nativas pequeñas, envoltorios de ABI de C y aplicaciones Win32 concretas.
 
-Como el compilador es un **prototipo Stage 0 (`v4.38.0`)**, utiliza los comandos estables (`new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets`) y trata `fairyc experimental ...` como herramientas internas de desarrollo. La conformidad formal de destinos (`fairyc targets` muestra `supported: no`) y una biblioteca estándar completa siguen en progreso.
+Como el compilador es un **prototipo Stage 0 (`v4.43.0`)**, utiliza los comandos estables (`new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets`) y trata `fairyc experimental ...` como herramientas internas de desarrollo. La conformidad formal de destinos (`fairyc targets` muestra `supported: no`) y una biblioteca estándar completa siguen en progreso.
 
 ## ¿En qué se diferencia de C++ y Rust?
 

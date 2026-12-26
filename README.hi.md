@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूटेबल्स और लाइब्रेरीज़ के लिए एक प्रयोगात्मक नेटिव सिस्टम्स प्रोग्रामिंग भाषा है, जहाँ गार्बेज कलेक्टर या भारी रनटाइम के बिना पूर्वानुमेय मेमोरी ओनरशिप और C कॉल लागत का नियंत्रण आवश्यक होता है। प्रकाशित `fairyc` कंपाइलर (`v4.38.0`) Go में लिखा गया Stage 0 प्रोटोटाइप है जो सत्यापित प्रोग्रामों को C11 में बदलता है और आपके सिस्टम C टूलचेन से नेटिव बाइनरी बनाता है।
+Fairy C (`.fy`) छोटे नेटिव एग्ज़िक्यूटेबल्स और लाइब्रेरीज़ के लिए एक प्रयोगात्मक नेटिव सिस्टम्स प्रोग्रामिंग भाषा है, जहाँ गार्बेज कलेक्टर या भारी रनटाइम के बिना पूर्वानुमेय मेमोरी ओनरशिप और C कॉल लागत का नियंत्रण आवश्यक होता है। प्रकाशित `fairyc` कंपाइलर (`v4.43.0`) Go में लिखा गया Stage 0 प्रोटोटाइप है जो सत्यापित प्रोग्रामों को C11 में बदलता है और आपके सिस्टम C टूलचेन से नेटिव बाइनरी बनाता है।
 
-**v4.38.0 केवल कंपाइलर और LSP को कवर करता है।** स्वतंत्र ऑपरेटर सत्यापन अधूरा है। [Brownie ट्रांज़िशन समीक्षा](VALIDATION.md#brownie-transition-review) अभी होल्ड पर है।
+**v4.43.0 केवल कंपाइलर और LSP को कवर करता है।** स्वतंत्र ऑपरेटर सत्यापन अधूरा है। [Brownie ट्रांज़िशन समीक्षा](VALIDATION.md#brownie-transition-review) अभी होल्ड पर है।
 
 [दस्तावेज़](docs-site/src/content/docs/en/index.md) ·
 [भाषा संदर्भ](docs/development/source-of-truth-language-and-backend.md) ·
@@ -79,14 +79,14 @@ main() -> i32 {
 ### इंस्टॉलेशन
 
 <!-- published-release:start -->
-Linux GNU AMD64 या Windows AMD64 के लिए [v4.38.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
+Linux GNU AMD64 या Windows AMD64 के लिए [v4.43.0 रिलीज़ और SHA-256 साइडकार फ़ाइलें](docs/ops/release.md#published-linux-and-windows-amd64-release) डाउनलोड करें। निकालने से पहले आर्काइव सत्यापित करें, लाइसेंस फ़ाइलों को एग्ज़िक्यूटेबल्स के साथ रखें, और इंस्टॉल किए गए संस्करण की पुष्टि के लिए `fairyc --release-version` चलाएँ।
 <!-- published-release:end -->
 
 प्रीबिल्ट `fairyc` और `fairyc-lsp` बाइनरी को रनटाइम पर Go या Bun की आवश्यकता नहीं होती:
 
 - **Windows (amd64)**: नेटिव कंपाइलेशन और टेस्टिंग के लिए [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc) (*Desktop development with C++* वर्कलोड) इंस्टॉल करें। WSL2 की आवश्यकता नहीं है।
 - **Linux (GNU amd64)**: नेटिव बिल्ड के लिए GCC (अनुशंसित) या Clang इंस्टॉल करें ([Task Manager CLI उदाहरण](examples/task_manager_cli/README.md) देखें)।
-- **सोर्स से बिल्ड (`v4.38.0`)**: [Windows कंपाइलर बिल्ड गाइड](DEVELOPMENT.md#building-the-windows-compiler-binary) या [योगदान गाइड](CONTRIBUTING.md) देखें।
+- **सोर्स से बिल्ड (`v4.43.0`)**: [Windows कंपाइलर बिल्ड गाइड](DEVELOPMENT.md#building-the-windows-compiler-binary) या [योगदान गाइड](CONTRIBUTING.md) देखें।
 
 होस्ट C टूलचेन की खोज जाँचने के लिए `fairyc doctor` चलाएँ, या [इंस्टॉलेशन स्मोक गाइड](docs/ops/release.md#local-installation-smoke) का पालन करें। सोर्स जाँच (`fairyc check`) बिना C टूलचेन इंस्टॉल किए भी चलती है।
 
@@ -160,7 +160,7 @@ Windows AMD64 (Visual Studio 2022 17.11 या उसके बाद) और Li
 
 ## स्थिति और दस्तावेज़
 
-**[v4.38.0 · रिलीज़ नोट्स](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). केवल प्रायोगिक ELF ऑब्जेक्ट बनते हैं। बोर्ड के लिए स्टार्टअप कोड और लिंकर स्क्रिप्ट ज़रूरी हैं।
+**[v4.43.0 · रिलीज़ नोट्स](docs/ops/v4.43.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md). केवल प्रायोगिक ELF ऑब्जेक्ट बनते हैं। बोर्ड के लिए स्टार्टअप कोड और लिंकर स्क्रिप्ट ज़रूरी हैं।
 
 [Apple Silicon विकास पूर्वावलोकन](docs/abi/apple-silicon-preview.md) एक अलग macOS ARM64 टारगेट और इंस्टॉलेशन जाँच का उपयोग करता है।
 

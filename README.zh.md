@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。已发布的 `fairyc` 编译器（`v4.38.0`）是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
+Fairy C（`.fy`）是一门实验性原生系统编程语言，面向需要可预测内存所有权与 C 调用开销、且不依赖垃圾回收或重型运行时的小型可执行程序与库。已发布的 `fairyc` 编译器（`v4.43.0`）是用 Go 编写的 Stage 0 原型，会将通过验证的程序降级为 C11，并借助系统 C 工具链构建原生二进制文件。
 
-**`v4.38.0` 仅覆盖编译器与 LSP。** 独立操作员验证尚未完成，[Brownie 过渡评审](VALIDATION.md#brownie-transition-review)仍处于暂停状态。
+**`v4.43.0` 仅覆盖编译器与 LSP。** 独立操作员验证尚未完成，[Brownie 过渡评审](VALIDATION.md#brownie-transition-review)仍处于暂停状态。
 
 [文档](docs-site/src/content/docs/zh/index.md) ·
 [语言参考](docs/development/source-of-truth-language-and-backend.md) ·
@@ -79,14 +79,14 @@ main() -> i32 {
 ### 安装
 
 <!-- published-release:start -->
-请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v4.38.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
+请下载适用于 Linux GNU AMD64 或 Windows AMD64 的 [v4.43.0 发布版本及 SHA-256 校验文件](docs/ops/release.md#published-linux-and-windows-amd64-release)。解压前请先校验压缩包，将许可证文件与可执行文件保存在一起，并运行 `fairyc --release-version` 确认已安装版本。
 <!-- published-release:end -->
 
 预编译的 `fairyc` 与 `fairyc-lsp` 二进制文件在运行时无需 Go 或 Bun：
 
 - **Windows (amd64)**：请安装 [C++ Build Tools](https://learn.microsoft.com/en-us/cpp/overview/acquire-msvc)（*使用 C++ 的桌面开发*工作负载）以启用原生编译与测试。不需要 WSL2。
 - **Linux (GNU amd64)**：请安装 GCC（推荐）或 Clang 以进行原生构建（参见 [Task Manager CLI 示例](examples/task_manager_cli/README.md)）。
-- **从源码构建（`v4.38.0`）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
+- **从源码构建（`v4.43.0`）**：参见 [构建 Windows 编译器](DEVELOPMENT.md#building-the-windows-compiler-binary) 或 [参与贡献](CONTRIBUTING.md)。
 
 运行 `fairyc doctor` 检查主机 C 工具链识别情况，或参照[安装冒烟测试指南](docs/ops/release.md#local-installation-smoke)。即使未安装 C 工具链，也可以运行源码检查（`fairyc check`）。
 
@@ -160,7 +160,7 @@ fairyc run
 
 ## 项目状态与文档
 
-**[v4.38.0 · 发行说明](docs/ops/v4.38.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md)。仅生成实验性 ELF 目标文件，需要为开发板提供启动代码和链接脚本。
+**[v4.43.0 · 发行说明](docs/ops/v4.43.0-notes.md)** — [`riscv64-none-elf`](examples/rv64_board/README.md) · [`x86_64-none-elf`](examples/x86_64_board/README.md)。仅生成实验性 ELF 目标文件，需要为开发板提供启动代码和链接脚本。
 
 [Apple Silicon 开发预览](docs/abi/apple-silicon-preview.md)使用独立的 macOS ARM64 目标和安装检查流程。
 

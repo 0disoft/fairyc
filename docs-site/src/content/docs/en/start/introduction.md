@@ -19,7 +19,7 @@ Fairy C is an experimental systems programming language that keeps C-like native
 
 Fairy C is well suited for small native CLI tools, C ABI wrappers, and focused Win32 utilities.
 
-Because the compiler is a **Stage 0 prototype (`v4.38.0`)**, stick to the stable workspace commands (`new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets`) and treat `fairyc experimental ...` subcommands as internal compiler-development tools. Formal target conformance (`fairyc targets` currently shows `supported: no`) and a full standard library are still in progress.
+Because the compiler is a **Stage 0 prototype (`v4.43.0`)**, stick to the stable workspace commands (`new`, `check`, `lock`, `prepare`, `effects`, `build`, `run`, `test`, `bind`, `ffi-check`, `build-lib`, `migrate`, `explain`, `doctor`, `targets`) and treat `fairyc experimental ...` subcommands as internal compiler-development tools. Formal target conformance (`fairyc targets` currently shows `supported: no`) and a full standard library are still in progress.
 
 ## How Does It Compare to C++ and Rust?
 

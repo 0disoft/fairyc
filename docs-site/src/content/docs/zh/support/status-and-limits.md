@@ -1,19 +1,19 @@
 ---
 title: 当前支持范围与限制
-description: 了解 Stage 0 Fairy C（v4.38.0 发布）目前已支持的功能、尚未完成的部分，以及 fairyc targets 输出的含义。
+description: 了解 Stage 0 Fairy C（v4.43.0 发布）目前已支持的功能、尚未完成的部分，以及 fairyc targets 输出的含义。
 ---
 
 Fairy C 是一个以 `Apache-2.0 WITH LLVM-exception` 许可发布的活跃 <strong>Stage 0 编译器原型</strong>。了解当前已经可用的功能与仍在开发中的部分，有助于建立合理的预期。
 
-> <strong>验证基线</strong>：`2026-12-23` · `v4.38.0` 已发布 · 提交 [`972726047`](https://github.com/0disoft/fairyc/commit/9727260478b8cf284b676163b4e285edc2f6a7b2)
+> <strong>验证基线</strong>：`2026-12-26` · `v4.43.0` 已发布 · 提交 [`68308e259`](https://github.com/0disoft/fairyc/commit/68308e2596627f562d8b6558dd127d08ababeefc)
 
-**[v4.38.0 · 发行说明](https://github.com/0disoft/fairyc/blob/main/docs/ops/v4.38.0-notes.md)** — `riscv64-none-elf` · `x86_64-none-elf`。仅生成实验性 ELF 目标文件，需要为开发板提供启动代码和链接脚本。**`v4.38.0` 仅覆盖编译器与 LSP。** 独立操作员验证尚未完成，Brownie 过渡评审仍处于暂停状态。
+**[v4.43.0 · 发行说明](https://github.com/0disoft/fairyc/blob/main/docs/ops/v4.43.0-notes.md)** — `riscv64-none-elf` · `x86_64-none-elf`。仅生成实验性 ELF 目标文件，需要为开发板提供启动代码和链接脚本。**`v4.43.0` 仅覆盖编译器与 LSP。** 独立操作员验证尚未完成，Brownie 过渡评审仍处于暂停状态。
 
 > <strong>警告</strong>：在 `v7.7.0` 发布之前，不建议将 Fairy C 用于重要项目。`v7.0.0` 发布后，之前的所有版本及其下游依赖将被移除。
 
 ## 目前已支持的功能
 
-- 适用于 <strong>Linux GNU AMD64</strong> 与 <strong>Windows AMD64</strong> 的未签名预编译 `fairyc`、`fairyc-lsp` 发布包（`v4.38.0`），以及独立的 Apple Silicon（`macOS ARM64`）开发预览
+- 适用于 <strong>Linux GNU AMD64</strong> 与 <strong>Windows AMD64</strong> 的未签名预编译 `fairyc`、`fairyc-lsp` 发布包（`v4.43.0`），以及独立的 Apple Silicon（`macOS ARM64`）开发预览
 - 包管理、本地 `[workspace]` 路径依赖、显式锁定（`fairy.toml`、`fairy.lock`、`fairyc lock`）以及在 Linux AMD64 GCC 和 Windows AMD64 MSVC（Visual Studio 2022 17.11+）上准备原生构建锁（`fairyc prepare --all`，以及 Linux GNU AMD64 宿主库 `prepare --host-library` / `build-lib --host-library --locked`）
 - Windows AMD64 MSVC 已验证镜像复用、Linux AMD64 GCC 锁定目标文件复用、MIR 复用（`fairyc check --locked --cache`）、可选混合模块包（`--v2 --mixed-modules`）以及 Wasm 链接缓存
 - C11 后端、面向部分 Linux 目标的 LLVM 原生后端（`fairyc capabilities --matrix --json`）以及带受检 JS/TypeScript 绑定、`Frames v2`（`--frame-buffer-v2`）与语言 24 浏览器一致性的实验性 `wasm32-unknown-emscripten` 浏览器库目标

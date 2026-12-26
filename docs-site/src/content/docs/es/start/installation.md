@@ -1,14 +1,14 @@
 ---
 title: Instalación y configuración
-description: Descarga la versión v4.38.0 o compila el compilador Stage 0 fairyc (4.38.0-dev) desde el código fuente y verifica tu cadena de herramientas C.
+description: Descarga la versión v4.43.0 o compila el compilador Stage 0 fairyc (4.43.0-dev) desde el código fuente y verifica tu cadena de herramientas C.
 ---
 
-En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v4.38.0`). Esta versión cubre únicamente el compilador y el servidor LSP; la verificación independiente por un operador está incompleta. También puedes compilar la rama `main` más reciente (`4.38.0-dev`) desde el código fuente.
+En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64** y **Windows AMD64** (`v4.43.0`). Esta versión cubre únicamente el compilador y el servidor LSP; la verificación independiente por un operador está incompleta. También puedes compilar la rama `main` más reciente (`4.43.0-dev`) desde el código fuente.
 
 | Método | Versión / referencia | Cuándo conviene |
 | --- | --- | --- |
-| **Opción A: Archivo de versión** | `v4.38.0` (`2026-12-23`, commit `972726047`) | Usar `fairyc` y `fairyc-lsp` en Linux GNU AMD64 o Windows AMD64 sin Go ni Bun |
-| **Opción B: Compilar desde fuente** | Compilación desde `main` (`4.38.0-dev`) | Probar cambios de `v4.38` o contribuir al compilador |
+| **Opción A: Archivo de versión** | `v4.43.0` (`2026-12-26`, commit `68308e259`) | Usar `fairyc` y `fairyc-lsp` en Linux GNU AMD64 o Windows AMD64 sin Go ni Bun |
+| **Opción B: Compilar desde fuente** | Compilación desde `main` (`4.43.0-dev`) | Probar cambios de `v4.43` o contribuir al compilador |
 
 ## Compilador de C del sistema (requisito común)
 
@@ -17,32 +17,32 @@ En GitHub Releases hay archivos precompilados sin firmar para **Linux GNU AMD64*
 - **Windows (AMD64)**: Visual Studio 2022 17.11 o posterior / Build Tools (carga de trabajo *Desarrollo para el escritorio con C++*, con **compilador C/C++ MSVC x64** y **Windows SDK**). No se requiere WSL2.
 - **Linux (GNU AMD64)**: `gcc` (preferido) o `clang` disponible en `PATH`.
 
-## Opción A: Archivos precompilados de `v4.38.0`
+## Opción A: Archivos precompilados de `v4.43.0`
 
-Descarga el archivo y su `.sha256` correspondiente desde [GitHub Releases (`v4.38.0`)](https://github.com/0disoft/fairyc/releases/tag/v4.38.0):
+Descarga el archivo y su `.sha256` correspondiente desde [GitHub Releases (`v4.43.0`)](https://github.com/0disoft/fairyc/releases/tag/v4.43.0):
 
-- **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `13f28df72f067171a5453d31d53d39b5bebb58e18aec413629a09eb635dba9bd`)
-- **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `04edd5e04f7283e7de78c793ed3848e550e6b22188f60792754579cc3248809d`)
+- **Linux GNU AMD64**: `fairyc-linux-amd64-candidate.tar.gz` (SHA-256: `f901c0988f2c70fcc841449992121f6d0d856cf2917be93da9cbd7ae27a22b26`)
+- **Windows AMD64**: `fairyc-windows-amd64-preview-candidate.zip` (SHA-256: `025afe95816253c16652d2331270bc1090c2eeda0e0056056be2eeaa1916f0ed`)
 
 Verifica la suma de comprobación antes de extraer, conserva los archivos de licencia junto a los ejecutables y confirma la versión:
 
 ```powershell
 # Windows (PowerShell)
 Get-FileHash .\fairyc-windows-amd64-preview-candidate.zip -Algorithm SHA256
-Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v4.38.0
-.\fairyc-v4.38.0\fairyc.exe --release-version
+Expand-Archive .\fairyc-windows-amd64-preview-candidate.zip -DestinationPath .\fairyc-v4.43.0
+.\fairyc-v4.43.0\fairyc.exe --release-version
 ```
 
 ```bash
 # Linux (bash)
 sha256sum -c fairyc-linux-amd64-candidate.tar.gz.sha256
-mkdir -p fairyc-v4.38.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v4.38.0
-./fairyc-v4.38.0/fairyc --release-version
+mkdir -p fairyc-v4.43.0 && tar -xzf fairyc-linux-amd64-candidate.tar.gz -C fairyc-v4.43.0
+./fairyc-v4.43.0/fairyc --release-version
 ```
 
-Tanto `fairyc --release-version` como `fairyc-lsp --release-version` deben imprimir `v4.38.0`. Los binarios precompilados no requieren Go ni Bun en tiempo de ejecución.
+Tanto `fairyc --release-version` como `fairyc-lsp --release-version` deben imprimir `v4.43.0`. Los binarios precompilados no requieren Go ni Bun en tiempo de ejecución.
 
-## Opción B: Compilar `fairyc` desde fuente (`main` / `4.38.0-dev`)
+## Opción B: Compilar `fairyc` desde fuente (`main` / `4.43.0-dev`)
 
 Para compilar la versión Stage 0 más reciente desde fuente, asegúrate de tener **Git, Go y Bun**, clona el [repositorio de fairyc en GitHub](https://github.com/0disoft/fairyc) y entra en la raíz del proyecto:
 
@@ -69,11 +69,11 @@ fairyc doctor
 fairyc targets
 ```
 
-Ejemplo de salida de `--version` para una compilación desde fuente (`4.38.0-dev`; `compiler`, `revision` y `modified` varían según tu copia local):
+Ejemplo de salida de `--version` para una compilación desde fuente (`4.43.0-dev`; `compiler`, `revision` y `modified` varían según tu copia local):
 
 ```text
 Fairy C Stage 0
-product: 4.38.0-dev
+product: 4.43.0-dev
 compiler: development
 sdk: fairyc-sdk-stdlib/0 2.0.0
 language: fairyc-language/21

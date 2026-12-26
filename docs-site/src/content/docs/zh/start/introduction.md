@@ -19,7 +19,7 @@ Fairy C 是一门实验性系统编程语言，它在不引入垃圾回收（GC�
 
 Fairy C 适合编写小型原生 CLI 工具、C ABI 封装层以及轻量的 Win32 桌面小工具。
 
-由于当前编译器是 <strong>Stage 0 原型（`v4.38.0`）</strong>，请优先使用稳定工作区命令（`new`、`check`、`lock`、`prepare`、`effects`、`build`、`run`、`test`、`bind`、`ffi-check`、`build-lib`、`migrate`、`explain`、`doctor`、`targets`），将 `fairyc experimental ...` 视为编译器内部开发工具。正式目标规范一致性（`fairyc targets` 目前显示 `supported: no`）和完整的标准库仍在完善中。
+由于当前编译器是 <strong>Stage 0 原型（`v4.43.0`）</strong>，请优先使用稳定工作区命令（`new`、`check`、`lock`、`prepare`、`effects`、`build`、`run`、`test`、`bind`、`ffi-check`、`build-lib`、`migrate`、`explain`、`doctor`、`targets`），将 `fairyc experimental ...` 视为编译器内部开发工具。正式目标规范一致性（`fairyc targets` 目前显示 `supported: no`）和完整的标准库仍在完善中。
 
 ## 与 C++ 和 Rust 相比有何不同？
 
