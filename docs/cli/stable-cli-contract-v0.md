@@ -183,6 +183,55 @@ versioned exports. It requires sorted imports, fc5.h and bridge.inc. See
 [host staging](../../VALIDATION.md#linux-host-library-rehearsal) for the
 pinned host files. A successful link does not qualify an engine for deployment.
 
+### Review and check a C host ABI
+
+The Linux AMD64 `cabi` profile accepts `--strict-abi` on both preparation
+and locked builds. Use it consistently, including when using `--cache`.
+Changing strictness changes the lock inputs. To roll back, restore the
+previous lock and library or prepare again without the flag.
+
+```sh
+fairyc prepare --host-library --strict-abi --all
+fairyc build-lib --host-library --strict-abi --locked --output build/libdemo.so
+```
+
+Strict preparation reserves `fairyc_imports.h` in staging. GCC includes
+the reachable MIR prototypes in every declared host C unit before
+compiling it. Width, signedness, arity and return conflicts fail before
+linking. Use prototype-style C definitions. Each import needs a strong
+function definition in the host objects. A binary or dynamic symbol alone
+cannot be checked. This assumes ordinary trusted C definitions and does
+not establish the types of assembler aliases or the behavior of a host
+implementation. Static ZIPs and `brownie-abi5` do not use this option.
+
+For read-only review, run the first command before editing and the
+second afterwards. The parent directory must already exist.
+
+```sh
+fairyc prepare --host-library --review-abi --json >build/before.json
+fairyc prepare --host-library --review-abi --json --compare-abi build/before.json
+```
+
+This mode runs Fairy verification without executing GCC, updating a
+lock or publishing a library. A successful review can describe effects
+that are still ineligible for emission. It cannot validate C edits.
+Use strict preparation for that check. The optional baseline is a
+canonical `build/*.json` report up to 1 MiB. A completed review exits
+zero even when manual review is needed. An invalid baseline or stale
+`--plan-sha256 <current-plan-digest>` fails the review.
+
+The `fairyc.host-abi/v1` report contains the target and symbol-sorted
+`functions` with direction, C calling convention, Fairy parameter and
+result types, byte locations and conservative effects. `evidence` records
+MIR calls and cleanup sites. `host:` names declared imports. Other
+external calls appear under `external:` and `unverifiedExternal`.
+An unknown cost stays unknown. `abiChanges` and `effectChanges` are
+independent and carry manual review reasons. Added and changed locations
+refer to current sources, removed ones to the baseline. Byte offsets
+are package-source-relative and end-exclusive. The current `planSha256`
+covers source and host inputs and review facts, excluding the digest
+itself and comparison results. A report cannot grant permissions.
+
 ### Reuse Linux host builds
 
 Add `--cache` to `prepare --host-library` to populate the local cache

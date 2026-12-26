@@ -281,3 +281,47 @@ func TestHostLibraryCache(t *testing.T) {
 		t.Fatal(bypass)
 	}
 }
+
+func TestHostLibraryStrictABI(t *testing.T) {
+	root := boundaryProject(t, "v4")
+	putBoundary(t, root, "extern C offset(x: i32) -> i32\nexport answer(x: i32) -> i32 { return unsafe { offset(x) } }\n")
+	if err := os.Mkdir(filepath.Join(root, "host"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("fairy.host.json", `{"schema":"fairyc.host-library/v1","profile":"cabi","sources":["host.c"],"headers":[],"imports":["offset"],"exports":["main::answer=fairy_answer"]}`)
+	run := func(args string, expected int) string {
+		t.Helper()
+		code, out, msg := runForTest(strings.Fields(args), root)
+		if code != expected {
+			t.Fatal(args, code, out, msg)
+		}
+		return msg
+	}
+	const prepare = "prepare --host-library --strict-abi"
+	const build = "build-lib --host-library --locked --output build/test.so"
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	write("host/host.c", "int offset(int x){return x;}")
+	run(prepare+" --all --cache", 0)
+	run(build+" --strict-abi --cache", 0)
+	run(build+" --strict-abi --release", 0)
+	run(build, ExitBuildFailure)
+	for _, decl := range []string{"int offset(int64_t x)", "int offset(unsigned x)", "int offset(int x,int y)", "int64_t offset(int x)", "unsigned offset(int x)"} {
+		write("host/host.c", decl+"{return x;}")
+		before := remoteTree(t, root)
+		msg := run(prepare+" --cache", ExitBuildFailure)
+		if !strings.Contains(msg, "fairyc_imports.h") || !strings.Contains(msg, "unit1.o") || !reflect.DeepEqual(before, remoteTree(t, root)) {
+			t.Fatal(decl, msg)
+		}
+	}
+	write("host/host.c", "int other(void){return 1;}")
+	if msg := run(prepare, ExitBuildFailure); !strings.Contains(msg, "unverified host definition") {
+		t.Fatal(msg)
+	}
+	run("prepare --strict-abi", ExitInvalidInvocation)
+}

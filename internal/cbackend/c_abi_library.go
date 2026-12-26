@@ -31,6 +31,7 @@ type CABIExport struct {
 }
 
 type CABILibrary struct {
+	HostDeclarations string
 	BrowserFunctions []BrowserFunction
 	Browser          BrowserProfile
 	ABI              string
@@ -198,6 +199,9 @@ func emitCABILibrary(program mir.Program, exports []CABIExport, profile Profile,
 	recordDepths := plan.cABIRecordDepths(options)
 	if err := validateCABILibrary(plan, options, recordDepths, label, imports); err != nil {
 		return CABILibrary{}, err
+	}
+	if imports != nil {
+		library.HostDeclarations = hostDeclarations(plan.foreignFunctions)
 	}
 	indices, err := cABIAdditionalRoots(plan.functions, names, label)
 	if err != nil {
@@ -628,4 +632,26 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 		}
 	}
 	return nil
+}
+
+// The host profile already checked every reachable import's scalar types.
+func hostDeclarations(functions []mir.ForeignFunction) string {
+	lines := []string{}
+	for _, f := range functions {
+		result, ok := cABIFixedInteger(f.ResultType)
+		if !ok {
+			result = "void"
+		}
+		params := []string{}
+		for _, t := range f.ParameterTypes {
+			name, _ := cABIFixedInteger(t)
+			params = append(params, name)
+		}
+		if len(params) == 0 {
+			params = append(params, "void")
+		}
+		lines = append(lines, fmt.Sprintf("extern %s %s(%s);", result, f.LinkName, strings.Join(params, ", ")))
+	}
+	slices.Sort(lines)
+	return "#include <stdint.h>\n" + strings.Join(lines, "\n") + "\n"
 }

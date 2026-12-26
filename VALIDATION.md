@@ -1753,3 +1753,16 @@ time. Keep the cache opt-in even when the targets pass.
 ```sh
 go test -mod=readonly -count=1 ./internal/cdriver ./internal/hostlibrary ./internal/cli -run '^TestHost'
 ```
+
+### Host ABI review and strict checking
+
+On Linux AMD64 with GCC, run the strict definition checks and compare
+a disk CLI report with a versioned unsaved editor buffer.
+
+```sh
+go test -mod=readonly -count=1 ./internal/hostlibrary ./internal/cli ./internal/languageserver ./internal/mir -run 'Test(Host|ContractCleanup|AuditLegacyExecutionCleanup|Execution)'
+```
+
+Exercise the [strict host commands](docs/cli/stable-cli-contract-v0.md#review-and-check-a-c-host-abi)
+with the same flag on both sides of the lock. Check that a conflicting C
+prototype fails before linking and leaves the previous artifacts intact.

@@ -22,8 +22,9 @@ const nativeDeadlineSynopsis = " [" + CompileTimeoutFlag + " <1..600>] [" + Link
 var commands = [...]usageLine{
 	shared(`new <package-name> --uid <package-uid> [--template <console|win32>]`),
 	goOnly(`lock [--native [--release | --debug] [--verify-native]]`),
-	goOnly(`prepare --host-library [--cache] [--release | --all] [--dry-run] [--json]`),
-	goOnly(`build-lib --host-library [--cache] --locked [--release] --output <build/library.so> [--explain-build --json [--compare-build <build/report.json>]]`),
+	goOnly(`prepare --host-library --review-abi --json [--compare-abi <build/report.json>] [--plan-sha256 <hash>]`),
+	goOnly(`prepare --host-library [--strict-abi] [--cache] [--release | --all] [--dry-run] [--json]`),
+	goOnly(`build-lib --host-library [--strict-abi] [--cache] --locked [--release] --output <build/library.so> [--explain-build --json [--compare-build <build/report.json>]]`),
 	goOnly(`prepare [--release | --all] [--dry-run] [--json]`),
 	goOnly(`profile merge <input>... --output <output.profdata>`),
 	goOnly(`profile inspect <input>`),

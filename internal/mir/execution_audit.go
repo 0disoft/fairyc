@@ -25,6 +25,11 @@ type AuditCall struct {
 // AuditExecution uses the normal call and cleanup graph, including on
 // legacy MIR without profile annotations. Never modify the verified input.
 func AuditExecution(p Program, entry string) []ExecutionAudit {
+	return AuditExecutionRoots(p, []string{entry})
+}
+
+// AuditExecutionRoots shares one effect analysis across public entry points.
+func AuditExecutionRoots(p Program, entries []string) []ExecutionAudit {
 	p.Functions = slices.Clone(p.Functions)
 	names := map[hir.SymbolID]string{}
 	imports := map[hir.SymbolID]string{}
@@ -45,8 +50,11 @@ func AuditExecution(p Program, entry string) []ExecutionAudit {
 		_, path := s.Span.SourceFile()
 		edges[f.Name] = append(edges[f.Name], AuditCall{s.Role, target, external, path, s.Span.StartByte, s.Span.EndByte})
 	})
-	reachable := map[string]bool{entry: true}
-	queue := []string{entry}
+	reachable := map[string]bool{}
+	queue := slices.Clone(entries)
+	for _, name := range entries {
+		reachable[name] = true
+	}
 	for i := 0; i < len(queue); i++ {
 		for _, call := range edges[queue[i]] {
 			if !call.External && !reachable[call.Target] {

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hostlibrary"
 	"github.com/0disoft/fairyc/internal/lockfile"
+	"github.com/0disoft/fairyc/internal/nativeinput"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
 
@@ -30,6 +32,7 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 	if err != nil {
 		return err
 	}
+	p.StrictABI = req.strictABI
 	if err = p.Emit(w); err != nil {
 		return err
 	}
@@ -54,7 +57,7 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 
 func buildHostLibrary(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	var output, baseline string
-	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--cache"}, {Name: "--explain-build"}, {Name: "--json"}, {Name: "--compare-build", Kind: flagScalar}, {Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
+	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--strict-abi"}, {Name: "--cache"}, {Name: "--explain-build"}, {Name: "--json"}, {Name: "--compare-build", Kind: flagScalar}, {Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
 		if flag == "--compare-build" {
 			if _, err := validateBuildOutput(value); err != nil || !strings.HasSuffix(value, ".json") {
 				return fmt.Errorf("expected a build/ path ending in .json")
@@ -106,6 +109,7 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
+	p.StrictABI = flags["--strict-abi"]
 	if err = p.Emit(w); err != nil {
 		return buildFailure(stderr, err)
 	}
@@ -144,6 +148,53 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	}
 	if _, err = fmt.Fprintln(out, output); err != nil {
 		return publishedOutputError(stderr, output, err)
+	}
+	return ExitSuccess
+}
+
+func reviewHostABI(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
+	var path, expected string
+	_, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--host-library"}, {Name: "--review-abi"}, {Name: "--json"}, {Name: "--compare-abi", Kind: flagScalar}, {Name: "--plan-sha256", Kind: flagScalar}}, Required: []string{"--host-library", "--review-abi", "--json"}}, func(flag, value string) error {
+		switch flag {
+		case "--compare-abi":
+			if _, err := validateBuildOutput(value); err != nil || !strings.HasSuffix(value, ".json") {
+				return fmt.Errorf("expected build/*.json")
+			}
+			path = value
+		case "--plan-sha256":
+			expected = value
+		}
+		return nil
+	})
+	if err != nil {
+		return invocationError(stderr, err.Error())
+	}
+	var base *hostlibrary.Review
+	if path != "" {
+		dir, err := os.OpenRoot(root)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		defer dir.Close()
+		b, err := nativeinput.Read(dir, path, hostlibrary.MaxReview, (nativeinput.LoadOptions{Context: ctx}).WithDefaults())
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
+		base = new(hostlibrary.Review)
+		if err = json.Unmarshal(b, base); err != nil {
+			return buildFailure(stderr, err)
+		}
+	}
+	w, err := workspaceloader.LoadContext(ctx, root)
+	if err != nil {
+		return packageFailure(stderr, err)
+	}
+	report, err := hostlibrary.ReviewABI(ctx, root, w, base, expected)
+	if err != nil {
+		return buildFailure(stderr, err)
+	}
+	if err = json.NewEncoder(out).Encode(report); err != nil {
+		return outputError(stderr)
 	}
 	return ExitSuccess
 }

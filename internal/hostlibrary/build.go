@@ -155,6 +155,11 @@ func (p *Project) execute(parent context.Context, release, enabled bool, expecte
 			return nil, obs, err
 		}
 	}
+	if p.StrictABI {
+		if err := checkDefinitions(dir, objects[1:], p.imports); err != nil {
+			return nil, obs, err
+		}
+	}
 	fmt.Fprintf(&h, "%q\n", plan.Link)
 	finish := func(image []byte) string {
 		sum := sha256.New()

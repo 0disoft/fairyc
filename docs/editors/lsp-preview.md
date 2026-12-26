@@ -257,3 +257,14 @@ Clients may include the current integer `textDocument.version` on hover.
 A mismatched version returns ContentModified (-32801). Clients should
 discard replies if the document changed in transit. Hover is read-only.
 It neither inserts cleanup code nor authorizes compiler optimizations.
+
+### Host ABI review
+
+When `experimental.fairycHostABI` is true, request `fairyc/hostABI`
+with a `textDocument` containing `uri` and `version`. Optionally include
+a parsed `baseline` and the expected current `planSha256`. The result
+uses the [CLI review contract](../cli/stable-cli-contract-v0.md#review-and-check-a-c-host-abi).
+Open Fairy buffers participate in the review. The manifest and C files
+come from disk. The request neither invokes GCC nor creates edits.
+Stale document versions, mismatched plans and unavailable reviews
+return `-32801`. Refresh the inputs before requesting another review.

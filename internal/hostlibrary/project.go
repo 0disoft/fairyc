@@ -23,6 +23,7 @@ import (
 const manifest = "fairy.host.json"
 
 type Project struct {
+	StrictABI                          bool
 	profile                            string
 	imports, exports, sources, headers []string
 	files                              map[string][]byte
@@ -95,6 +96,9 @@ func (p *Project) Emit(w workspaceloader.Workspace) error {
 		return err
 	}
 	if p.profile == "brownie-abi5" {
+		if p.StrictABI {
+			return fmt.Errorf("--strict-abi requires cabi")
+		}
 		if len(p.exports) != 0 || p.files["fc5.h"] == nil || p.files["bridge.inc"] == nil {
 			return fmt.Errorf("brownie-abi5 requires fc5.h, bridge.inc and fixed exports")
 		}
@@ -114,17 +118,19 @@ func (p *Project) Emit(w workspaceloader.Workspace) error {
 		p.symbols = []string{"bc_get_api_v5", "bc5_analyze", "bc5_execute_mode", "bc5_query_extension", "bc5_engine_version", "bc5_engine_features", "bc5_engine_prepare", "bc5_engine_execute", "bc5_engine_release", "bc5_engine_tick"}
 		return nil
 	}
-	var exports []cbackend.CABIExport
-	for _, s := range p.exports {
-		name, symbol, ok := strings.Cut(s, "=")
-		if !ok || !strings.Contains(name, "::") {
-			return fmt.Errorf("expected module::function=fairy_symbol")
-		}
-		exports = append(exports, cbackend.CABIExport{Function: hir.QualifiedModulePath(id, name), Symbol: symbol})
+	exports, err := p.exportRoots(id)
+	if err != nil {
+		return err
 	}
 	lib, err := cbackend.EmitHostLibrary(result.MIR, exports, p.imports)
 	if err != nil {
 		return err
+	}
+	if p.StrictABI {
+		if p.files[importHeader] != nil {
+			return fmt.Errorf("reserved strict ABI header %s", importHeader)
+		}
+		p.files[importHeader] = []byte(lib.HostDeclarations)
 	}
 	if p.files[lib.HeaderName()] != nil {
 		return fmt.Errorf("reserved generated header %s", lib.HeaderName())
@@ -133,6 +139,17 @@ func (p *Project) Emit(w workspaceloader.Workspace) error {
 	p.files[lib.HeaderName()] = []byte(lib.Header)
 	p.symbols = lib.ExportedSymbols
 	return nil
+}
+func (p *Project) exportRoots(id hir.PackageID) ([]cbackend.CABIExport, error) {
+	var exports []cbackend.CABIExport
+	for _, s := range p.exports {
+		name, symbol, ok := strings.Cut(s, "=")
+		if !ok || !strings.Contains(name, "::") {
+			return nil, fmt.Errorf("expected module::function=fairy_symbol")
+		}
+		exports = append(exports, cbackend.CABIExport{Function: hir.QualifiedModulePath(id, name), Symbol: symbol})
+	}
+	return exports, nil
 }
 
 func (p *Project) Recheck(ctx context.Context, root string) error {

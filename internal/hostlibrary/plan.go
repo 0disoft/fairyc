@@ -70,6 +70,11 @@ func (p *Project) buildPlan(release bool) (Plan, map[string][]byte) {
 	for i, name := range append([]string{"engine.c"}, p.sources...) {
 		unit, obj := fmt.Sprintf("unit%d.i", i), fmt.Sprintf("unit%d.o", i)
 		plan.Units = append(plan.Units, Unit{name, append(slices.Clone(flags), "-E", name, "-o", unit), append(slices.Clone(flags), "-c", unit, "-o", obj)})
+		if p.StrictABI && i > 0 {
+			u := &plan.Units[i]
+			u.Preprocess = append([]string{"-include", importHeader}, u.Preprocess...)
+			u.Compile = append([]string{"-Werror=old-style-definition"}, u.Compile...)
+		}
 		link = append(link, obj)
 	}
 	plan.Link = append(link, "-o", "library.so")
