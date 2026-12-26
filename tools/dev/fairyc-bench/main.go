@@ -62,10 +62,10 @@ func entry(ctx context.Context, args []string) error {
 		return errors.New("unexpected positional arguments")
 	}
 	var err error
-	if o.Languages, err = selection(languages, "fairy", "zig", "rust", "c"); err != nil {
+	if o.Languages, err = selection(languages, availableLanguages...); err != nil {
 		return err
 	}
-	if o.Profiles, err = selection(profiles, "dev", "release", "small-dev"); err != nil {
+	if o.Profiles, err = selection(profiles, availableProfiles...); err != nil {
 		return err
 	}
 	if o.Workloads, err = selection(workloads, availableWorkloads...); err != nil {
@@ -74,16 +74,11 @@ func entry(ctx context.Context, args []string) error {
 	if err := validateWorkloadSelection(o.Languages, o.Workloads); err != nil {
 		return err
 	}
-	if o.Output == "" || o.Edits < 0 || o.Edits > 1000 || o.Modules < 2 || o.Modules > 64 || o.Repetitions < 1 || o.Repetitions > 100 || o.Timeout <= 0 {
+	settings := o.settings()
+	if o.Output == "" || !settings.validDimensions() || o.Timeout <= 0 {
 		return errors.New("require --output, edits 0..1000, modules 2..64, repetitions 1..100, positive timeout")
 	}
-	applicable := false
-	for _, language := range o.Languages {
-		for _, profile := range o.Profiles {
-			applicable = applicable || profile != "small-dev" || language == "rust"
-		}
-	}
-	if !applicable {
+	if settings.caseCount() == 0 {
 		return errors.New("selected profiles do not apply to any selected language")
 	}
 	return run(ctx, o)

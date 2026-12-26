@@ -58,7 +58,7 @@ func run(ctx context.Context, o Options) error {
 			return err
 		}
 	}
-	r := Receipt{Schema: receiptSchema, Started: time.Now().UTC().Format(time.RFC3339), Commit: commit, Dirty: status != "", Host: Host{OS: runtime.GOOS, Arch: runtime.GOARCH, CPU: cpuName(), CPUs: runtime.NumCPU(), GoVersion: runtime.Version()}, Method: "Build footprints sum logical file lengths after each command in disjoint output/cache roots. Toolchain installations are inventoried separately; transient peak disk usage is not measured. Cold means empty experiment caches, not OS page caches. Timings include driver startup. C directly rebuilds all sources, including no-op. Development profiles have different debug/safety defaults.", Options: RunSettings{Languages: o.Languages, Profiles: o.Profiles, Workloads: o.Workloads, Edits: o.Edits, Modules: o.Modules, Repetitions: o.Repetitions, Timeout: o.Timeout.String()}}
+	r := Receipt{Schema: receiptSchema, Started: time.Now().UTC().Format(time.RFC3339), Commit: commit, Dirty: status != "", Host: Host{OS: runtime.GOOS, Arch: runtime.GOARCH, CPU: cpuName(), CPUs: runtime.NumCPU(), GoVersion: runtime.Version()}, Method: "Build footprints sum logical file lengths after each command in disjoint output/cache roots. Toolchain installations are inventoried separately; transient peak disk usage is not measured. Cold means empty experiment caches, not OS page caches. Timings include driver startup. C directly rebuilds all sources, including no-op. Development profiles have different debug/safety defaults.", Options: o.settings()}
 	failed := false
 	installed := map[string]int{}
 	for _, language := range o.Languages {
@@ -82,7 +82,7 @@ func run(ctx context.Context, o Options) error {
 			}
 		}
 		for _, profile := range o.Profiles {
-			if profile == "small-dev" && language != "rust" {
+			if !profileApplies(language, profile) {
 				continue
 			}
 			for _, workload := range o.Workloads {

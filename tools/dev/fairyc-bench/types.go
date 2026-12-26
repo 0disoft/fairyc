@@ -53,6 +53,33 @@ type Host struct {
 	GoVersion string `json:"runnerGoVersion"`
 }
 
+var availableLanguages = []string{"fairy", "zig", "rust", "c"}
+var availableProfiles = []string{"dev", "release", "small-dev"}
+
+func (o Options) settings() RunSettings {
+	return RunSettings{Languages: o.Languages, Profiles: o.Profiles, Workloads: o.Workloads, Edits: o.Edits, Modules: o.Modules, Repetitions: o.Repetitions, Timeout: o.Timeout.String()}
+}
+
+func (s RunSettings) validDimensions() bool {
+	return s.Edits >= 0 && s.Edits <= 1000 && s.Modules >= 2 && s.Modules <= 64 && s.Repetitions >= 1 && s.Repetitions <= 100
+}
+
+func profileApplies(language, profile string) bool {
+	return profile != "small-dev" || language == "rust"
+}
+
+func (s RunSettings) caseCount() int {
+	count := 0
+	for _, language := range s.Languages {
+		for _, profile := range s.Profiles {
+			if profileApplies(language, profile) {
+				count += len(s.Workloads) * s.Repetitions
+			}
+		}
+	}
+	return count
+}
+
 type RunSettings struct {
 	Languages   []string `json:"languages"`
 	Profiles    []string `json:"profiles"`

@@ -74,10 +74,10 @@ func validateReceipt(r Receipt) error {
 	if r.Finished == "" {
 		return errors.New("receipt is unfinished")
 	}
-	if r.Options.Edits < 0 || r.Options.Edits > 1000 || r.Options.Modules < 2 || r.Options.Modules > 64 || r.Options.Repetitions < 1 || r.Options.Repetitions > 100 {
+	if !r.Options.validDimensions() {
 		return errors.New("invalid run settings")
 	}
-	for _, setting := range []struct{ values, allowed []string }{{r.Options.Languages, []string{"fairy", "zig", "rust", "c"}}, {r.Options.Profiles, []string{"dev", "release", "small-dev"}}, {r.Options.Workloads, availableWorkloads}} {
+	for _, setting := range []struct{ values, allowed []string }{{r.Options.Languages, availableLanguages}, {r.Options.Profiles, availableProfiles}, {r.Options.Workloads, availableWorkloads}} {
 		values, err := selection(strings.Join(setting.values, ","), setting.allowed...)
 		if err != nil {
 			return err
@@ -86,15 +86,7 @@ func validateReceipt(r Receipt) error {
 			return fmt.Errorf("invalid receipt selection %q: expected one exact identifier per entry", setting.values)
 		}
 	}
-	expected := 0
-	for _, language := range r.Options.Languages {
-		for _, profile := range r.Options.Profiles {
-			if profile != "small-dev" || language == "rust" {
-				expected += len(r.Options.Workloads) * r.Options.Repetitions
-			}
-		}
-	}
-	if len(r.Cases) != expected {
+	if len(r.Cases) != r.Options.caseCount() {
 		return errors.New("receipt does not cover its declared matrix")
 	}
 	for _, i := range r.Installations {
@@ -108,7 +100,7 @@ func validateReceipt(r Receipt) error {
 		if c.Workload == "rust-dependencies" && c.Status == "passed" && (c.DependencyLock == "" || len(c.Preparation) == 0) {
 			return fmt.Errorf("missing dependency preparation for %s", c.ID)
 		}
-		if !slices.Contains(r.Options.Languages, c.Language) || !slices.Contains(r.Options.Profiles, c.Profile) || !slices.Contains(r.Options.Workloads, c.Workload) || (c.Profile == "small-dev" && c.Language != "rust") || c.Repetition < 1 || c.Repetition > r.Options.Repetitions {
+		if !slices.Contains(r.Options.Languages, c.Language) || !slices.Contains(r.Options.Profiles, c.Profile) || !slices.Contains(r.Options.Workloads, c.Workload) || !profileApplies(c.Language, c.Profile) || c.Repetition < 1 || c.Repetition > r.Options.Repetitions {
 			return errors.New("case outside declared matrix")
 		}
 		key := fmt.Sprintf("%s/%s/%s/%d", c.Language, c.Profile, c.Workload, c.Repetition)
