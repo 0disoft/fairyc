@@ -219,3 +219,51 @@ func TestReceiptInputLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestGrowthChartUsesColdAndEditMedians(t *testing.T) {
+	r := fixtureReceipt()
+	base := r.Cases[0]
+	r.Options.Repetitions = 2
+	r.Options.Edits = 2
+	r.Cases = nil
+	for i, totals := range [][4]int64{{1, 90, 6, 3}, {3, 80, 2, 9}} {
+		c := base
+		c.ID = []string{"first", "second"}[i]
+		c.Repetition = i + 1
+		c.Samples = nil
+		for j, total := range totals {
+			sample := base.Samples[0]
+			sample.Footprint = Footprint{Binary: total << 20, Total: total << 20}
+			if j == 1 {
+				sample.Stage = "no-op"
+			}
+			if j > 1 {
+				sample.Stage, sample.Change, sample.Edit = "edit", "private", j-1
+			}
+			c.Samples = append(c.Samples, sample)
+		}
+		clean := base.Samples[2]
+		clean.Edit = 2
+		c.Samples = append(c.Samples, clean)
+		r.Cases = append(r.Cases, c)
+	}
+	if err := validateReceipt(r); err != nil {
+		t.Fatal(err)
+	}
+	for _, shape := range growthChart(r).Shapes {
+		if shape.Kind == "line" && shape.Color == lineColors[0] {
+			// The maximum is 6 MiB. The no-op samples do not contribute to the scale.
+			if len(shape.Points) != 3 {
+				t.Fatal(shape.Points)
+			}
+			top := shape.Points[2].Y
+			for i, v := range []float64{2, 4, 6} {
+				if delta := shape.Points[i].Y - top - (1-v/6)*220; delta < -1e-8 || delta > 1e-8 {
+					t.Fatal(shape.Points)
+				}
+			}
+			return
+		}
+	}
+	t.Fatal("missing growth line")
+}

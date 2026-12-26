@@ -127,20 +127,22 @@ func growthChart(r Receipt, codes ...string) scene {
 		y += 28
 		left, top, width, height := 100.0, y, 970.0, 220.0
 		maximum := 1.0
-		value := func(g series, edit int) float64 {
-			v := []float64{}
-			for _, c := range g.Cases {
-				stage := "edit"
-				if edit == 0 {
-					stage = "cold"
+		lines := make([][]point, len(groups))
+		for i, g := range groups {
+			values := make([]float64, len(g.Cases))
+			lines[i] = make([]point, r.Options.Edits+1)
+			for edit := range lines[i] {
+				// validateReceipt guarantees cold, no-op, edits 1..N, clean.
+				sample := 0
+				if edit > 0 {
+					sample = edit + 1
 				}
-				v = append(v, float64(findSample(c, stage, edit).Footprint.Total)/(1<<20))
-			}
-			return median(v)
-		}
-		for _, g := range groups {
-			for edit := 0; edit <= r.Options.Edits; edit++ {
-				maximum = max(maximum, value(g, edit))
+				for j := range g.Cases {
+					values[j] = float64(g.Cases[j].Samples[sample].Footprint.Total) / (1 << 20)
+				}
+				m := median(values)
+				maximum = max(maximum, m)
+				lines[i][edit] = point{left + float64(edit)/float64(max(1, r.Options.Edits))*width, m}
 			}
 		}
 		for tick := 0; tick <= 4; tick++ {
@@ -155,10 +157,9 @@ func growthChart(r Receipt, codes ...string) scene {
 			x := left + float64(edit)/float64(max(1, r.Options.Edits))*width
 			s.text(x-5, top+height+22, 12, muted, fmt.Sprint(edit))
 		}
-		for i, g := range groups {
-			points := []point{}
-			for edit := 0; edit <= r.Options.Edits; edit++ {
-				points = append(points, point{left + float64(edit)/float64(max(1, r.Options.Edits))*width, top + height - value(g, edit)/maximum*height})
+		for i, points := range lines {
+			for j := range points {
+				points[j].Y = top + height - points[j].Y/maximum*height
 			}
 			s.line(points, lineColors[i%len(lineColors)])
 		}
