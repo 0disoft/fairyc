@@ -42,7 +42,7 @@ func TestDependencyReportPreparation(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "report.html")
-	if err := renderHTML(r, path, "en", []string{"en"}); err != nil {
+	if err := renderLocales(r, filepath.Dir(path), []string{"en"}); err != nil {
 		t.Fatal(err)
 	}
 	html, err := os.ReadFile(path)

@@ -34,9 +34,9 @@ type reportView struct {
 
 type reportLocale struct{ Code, Name, URL string }
 
-func renderHTML(r Receipt, path, locale string, locales []string) error {
+func renderHTML(r Receipt, path, locale string, locales []string, footprintSVG, growthSVG string) error {
 	t := translator(locale)
-	v := reportView{Receipt: r, Locale: locale, Date: strings.Split(r.Started, "T")[0], Commit: shortCommit(r), Footprint: template.HTML(footprintChart(r, locale).svg()), Growth: template.HTML(growthChart(r, locale).svg())}
+	v := reportView{Receipt: r, Locale: locale, Date: strings.Split(r.Started, "T")[0], Commit: shortCommit(r), Footprint: template.HTML(footprintSVG), Growth: template.HTML(growthSVG)}
 	v.Logo, v.Icons = reportBrand()
 	v.SummaryWorkload, v.SummaryRows = reportSummary(r, locale)
 	workload, _, _ := summaryGroups(r)

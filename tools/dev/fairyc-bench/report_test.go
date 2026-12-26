@@ -86,6 +86,12 @@ func TestReportArtifactsAndEscaping(t *testing.T) {
 		if strings.Contains(string(html), "<details") || strings.Count(string(html), `role="tab"`) != 6 || strings.Count(string(html), `role="tabpanel"`) != 6 {
 			t.Errorf("%s: report must use six menu panels without disclosures", code)
 		}
+		for _, chart := range []string{"footprint.svg", "growth.svg"} {
+			svg, err := os.ReadFile(filepath.Join(root, artifactName(chart, code)))
+			if err != nil || len(svg) == 0 || !strings.Contains(string(html), string(svg)) {
+				t.Fatalf("%s: embedded %s differs from export: %v", code, chart, err)
+			}
+		}
 		for _, name := range []string{"summary.svg", "summary.png", "footprint.svg", "footprint.png", "growth.svg", "growth.png"} {
 			if info, err := os.Stat(filepath.Join(root, artifactName(name, code))); err != nil || info.Size() == 0 {
 				t.Fatalf("%s: missing artifact %s", code, name)

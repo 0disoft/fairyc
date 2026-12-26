@@ -180,15 +180,17 @@ func renderLocales(r Receipt, output string, locales []string) error {
 		return err
 	}
 	for _, locale := range locales {
+		svg := make(map[string]string, 3)
 		for name, chart := range map[string]scene{"footprint": footprintChart(r, locale), "growth": growthChart(r, locale), "summary": summaryChart(r, locale)} {
-			if err := os.WriteFile(filepath.Join(output, artifactName(name+".svg", locale)), []byte(chart.svg()), 0o644); err != nil {
+			svg[name] = chart.svg()
+			if err := os.WriteFile(filepath.Join(output, artifactName(name+".svg", locale)), []byte(svg[name]), 0o644); err != nil {
 				return err
 			}
 			if err := chart.png(filepath.Join(output, artifactName(name+".png", locale))); err != nil {
 				return err
 			}
 		}
-		if err := renderHTML(r, filepath.Join(output, artifactName("report.html", locale)), locale, locales); err != nil {
+		if err := renderHTML(r, filepath.Join(output, artifactName("report.html", locale)), locale, locales, svg["footprint"], svg["growth"]); err != nil {
 			return err
 		}
 	}
