@@ -66,7 +66,8 @@ Success (0) prints the status, source state and one line per requested key.
 object on stdout. The source state describes the previous lock. A missing,
 invalid or stale source lock provides no reusable native entries. Each
 requested executable profile lists its build key before its run key.
-[Host libraries](stable-cli-contract-v0.md#linux-host-libraries) use a single
+[Linux host libraries](stable-cli-contract-v0.md#linux-host-libraries) and
+[Windows host bundles](stable-cli-contract-v0.md#experimental-windows-host-libraries) use a single
 `host-development` or `host-release` key per profile, with no run entry. A changed native
 digest covers both inputs and toolchain, which lock v2 cannot distinguish.
 Dry runs report `would_update` or `unchanged`. Writes report `updated` or

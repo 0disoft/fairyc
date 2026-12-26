@@ -16,13 +16,21 @@ import (
 )
 
 const linuxTarget = "x86_64-linux-gnu"
+const windowsTarget = "x86_64-windows-msvc"
+
+func hostTarget() string {
+	if runtime.GOOS == "windows" {
+		return windowsTarget
+	}
+	return linuxTarget
+}
 
 // Key keeps host libraries separate from executable and run locks.
 func Key(release bool) string {
 	if release {
-		return linuxTarget + "/host-release"
+		return hostTarget() + "/host-release"
 	}
-	return linuxTarget + "/host-development"
+	return hostTarget() + "/host-development"
 }
 
 type Stage struct {
@@ -64,8 +72,8 @@ func (p *Project) BuildCached(parent context.Context, release bool, expected str
 }
 func (p *Project) execute(parent context.Context, release, enabled bool, expected string) ([]byte, Observation, error) {
 	var obs Observation
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return nil, obs, fmt.Errorf("host libraries require Linux AMD64 GCC")
+	if (runtime.GOOS != "linux" && runtime.GOOS != "windows") || runtime.GOARCH != "amd64" {
+		return nil, obs, fmt.Errorf("host libraries require Linux or Windows AMD64")
 	}
 	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
@@ -74,6 +82,9 @@ func (p *Project) execute(parent context.Context, release, enabled bool, expecte
 		return nil, obs, err
 	}
 	defer os.RemoveAll(dir)
+	if hostTarget() == windowsTarget {
+		return p.buildMSVC(ctx, dir, release)
+	}
 	cc, err := exec.LookPath("gcc")
 	if err != nil {
 		return nil, obs, err

@@ -1766,3 +1766,20 @@ go test -mod=readonly -count=1 ./internal/hostlibrary ./internal/cli ./internal/
 Exercise the [strict host commands](docs/cli/stable-cli-contract-v0.md#review-and-check-a-c-host-abi)
 with the same flag on both sides of the lock. Check that a conflicting C
 prototype fails before linking and leaves the previous artifacts intact.
+
+### Native host library consumers
+
+Use the Frontend workflow mode `host-libraries` for both AMD64 runners.
+The same command can run locally with GCC and a C++ compiler on Linux,
+or Visual Studio 2022 17.11+ with x64 C++ tools and the SDK on Windows.
+
+```sh
+go test -mod=readonly -count=1 -v -run '^(TestHostOffsetConsumers|TestHostMSVC.*|TestMSVCNativeProfiles|TestMSVCLockEvidence|TestMSVCDefaultLibrariesFromLinkTrace)$' ./internal/lockfile ./internal/cdriver ./internal/hostlibrary ./internal/cli
+```
+
+Both consumer languages must observe `42 -2147483646 2147483647 -1`
+for normal, lower boundary, upper boundary and overflow inputs in
+both profiles. Only the public entry point is visible. Match each
+artifact hash against its own local report. Require preservation of
+the prior lock and artifact on link failure. Windows acceptance requires
+loading the DLL through the generated import library on a real runner.

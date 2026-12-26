@@ -32,7 +32,11 @@ func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 // buildPlan owns all execution arguments. The sorted file inventory and
 // declaration-ordered units have distinct ordering in the v1 lock stream.
 func (p *Project) buildPlan(release bool) (Plan, map[string][]byte) {
-	plan := Plan{Target: linuxTarget, Profile: p.profile, Release: release}
+	return p.buildPlanFor(hostTarget(), release)
+}
+
+func (p *Project) buildPlanFor(id string, release bool) (Plan, map[string][]byte) {
+	plan := Plan{Target: id, Profile: p.profile, Release: release}
 	files := maps.Clone(p.files)
 	add := func(name, kind string) {
 		plan.Inputs = append(plan.Inputs, Input{name, kind, digest(files[name])})
@@ -48,6 +52,12 @@ func (p *Project) buildPlan(release bool) (Plan, map[string][]byte) {
 			kind = "source"
 		}
 		add(name, kind)
+	}
+	if plan.Target == windowsTarget {
+		files["exports.def"] = []byte("LIBRARY fairyc_exports\nEXPORTS\n  " + strings.Join(p.symbols, "\n  ") + "\n")
+		add("exports.def", "exports")
+		p.planMSVC(&plan)
+		return plan, files
 	}
 	version := ""
 	if p.profile == "brownie-abi5" {

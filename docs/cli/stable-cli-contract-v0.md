@@ -332,6 +332,44 @@ and [ADR 0565](../adr/0565-native-rebuild-observation.md) for Linux unit reuse.
 
 The experimental Linux `run-workspace` path uses the same explicit toolchain and private vector linkage, executes a temporary ELF, and reports the eight-bit process status. A dedicated one-byte trap channel distinguishes a trap from an ordinary return with the same status. It retains its output rejection; stable `run` forwards program output, stdin and arguments.
 
+## Experimental Windows host libraries
+
+Windows AMD64 supports the same trusted `fairy.host.json` input for
+`cabi` with Visual Studio 2022 17.11 or later, x64 C++ tools and the
+Windows SDK. Run on Windows with the native compiler. The host selects
+the target. The Linux-only `brownie-abi5` profile and `--cache` are
+unavailable on Windows.
+
+```powershell
+fairyc prepare --host-library --strict-abi --all --dry-run --json
+fairyc prepare --host-library --strict-abi --all
+fairyc build-lib --host-library --strict-abi --locked --release --output build/offset.zip
+Expand-Archive build/offset.zip -DestinationPath build/offset
+```
+
+Use a new extraction directory. The ZIP contains exactly
+`fairyc_exports.dll`, `fairyc_exports.lib` and `fairyc_exports.h`.
+Include the header in a C or C++ program, link against the import
+library and place the DLL beside the executable. This is a host bundle
+with a fixed DLL name. Keep different bundles in separate directories.
+It is outside the static library ZIP verification protocol.
+
+MSVC compiles C11 units with the static CRT, `/Od` or `/O2`, and
+`/Brepro`. Strict mode forces the generated import declarations into
+the host C units. A module definition file lists the public exports.
+The driver checks the AMD64 objects, host function definitions and
+DLL export names. The `x86_64-windows-msvc/host-development` and
+`x86_64-windows-msvc/host-release` lock entries cover the build plan,
+compiler, SDK selection, actual headers and link inputs, preprocessed
+units and complete bundle. The optional build report's `imageSha256`
+covers the ZIP. A failed build leaves the previous ZIP in place.
+Regenerate after reviewing SDK or toolchain changes. Restore the
+matching lock and ZIP together for rollback.
+
+The [shared consumer fixture](../../internal/cli/testdata/host-offset)
+exercises the same interface on Linux and Windows. Cross compilation
+alone does not qualify a Windows build for production use.
+
 ## Compatibility rule
 
 [ADR 0564](../adr/0564-native-build-deadlines.md) adds optional compile and link

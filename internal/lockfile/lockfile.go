@@ -219,6 +219,7 @@ func validate(document Document, historical bool) error {
 	for key, value := range document.Native {
 		switch key {
 		case "x86_64-linux-gnu/host-development", "x86_64-linux-gnu/host-release", "x86_64-linux-gnu/development", "x86_64-linux-gnu/release", "x86_64-linux-gnu/debug", "x86_64-linux-gnu/development-run", "x86_64-linux-gnu/release-run",
+			"x86_64-windows-msvc/host-development", "x86_64-windows-msvc/host-release",
 			"x86_64-windows-msvc/development", "x86_64-windows-msvc/development-run", "x86_64-windows-msvc/release", "x86_64-windows-msvc/release-run":
 		default:
 			return fmt.Errorf("unsupported lock target/profile %q", key)

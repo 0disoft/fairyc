@@ -73,7 +73,7 @@ func (r Review) hash() string {
 }
 
 func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, base *Review, expected string) (*Review, error) {
-	if base != nil && (base.Schema != reviewSchema || base.Target != linuxTarget || base.Plan != base.hash() || len(base.Functions) == 0) {
+	if base != nil && (base.Schema != reviewSchema || base.Target != hostTarget() || base.Plan != base.hash() || len(base.Functions) == 0) {
 		return nil, fmt.Errorf("invalid host ABI baseline")
 	}
 	p, err := Load(ctx, root)
@@ -107,7 +107,7 @@ func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, ba
 		hashes[name] = digest(data)
 	}
 	inputs, _ := json.Marshal([]any{src, hashes})
-	r := &Review{Schema: reviewSchema, Target: linuxTarget, Inputs: digest(inputs), ABI: []Change{}, Effects: []Change{}}
+	r := &Review{Schema: reviewSchema, Target: hostTarget(), Inputs: digest(inputs), ABI: []Change{}, Effects: []Change{}}
 	functions := map[string]*mir.Function{}
 	for i := range checked.MIR.Functions {
 		f := &checked.MIR.Functions[i]

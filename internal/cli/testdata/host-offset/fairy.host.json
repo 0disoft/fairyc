@@ -1,0 +1,1 @@
+{"schema":"fairyc.host-library/v1","profile":"cabi","sources":["host.c"],"headers":["config.h"],"imports":["offset"],"exports":["main::answer=fairy_answer"]}

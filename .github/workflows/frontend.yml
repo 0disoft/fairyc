@@ -11,6 +11,7 @@ on:
           - windows-preview
           - windows-full
           - windows-consumer
+          - host-libraries
         default: full
       candidate_sha:
         description: 'Full lowercase commit SHA: run only Windows native smoke, overriding mode'
@@ -281,3 +282,23 @@ jobs:
             ${{ runner.temp }}/observed/report.json
           if-no-files-found: error
           retention-days: 14
+
+  host-libraries:
+    name: C and C++ host library (${{ matrix.os }})
+    if: ${{ inputs.mode == 'host-libraries' && inputs.candidate_sha == '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check host locks and run native consumers in both profiles
+        run: go test -mod=readonly -count=1 -v -run '^(TestHostOffsetConsumers|TestHostMSVC.*|TestMSVCNativeProfiles|TestMSVCLockEvidence|TestMSVCDefaultLibrariesFromLinkTrace)$' ./internal/lockfile ./internal/cdriver ./internal/hostlibrary ./internal/cli

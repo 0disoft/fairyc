@@ -103,9 +103,12 @@ func EmitCABILibraryWithOptions(program mir.Program, exports []CABIExport, profi
 	return emitCABILibrary(program, exports, profile, options, nil)
 }
 
-// EmitHostLibrary admits only explicitly named C integer imports in a Linux shared library.
-func EmitHostLibrary(program mir.Program, exports []CABIExport, imports []string) (CABILibrary, error) {
-	return emitCABILibrary(program, exports, Profile{Target: target.X8664LinuxGNU, Dialect: DialectC11}, CABILibraryOptions{}, imports)
+// EmitHostLibrary admits only explicitly named C integer imports in a native shared library.
+func EmitHostLibrary(program mir.Program, exports []CABIExport, imports []string, profile Profile) (CABILibrary, error) {
+	if profile.Dialect != DialectC11 || (profile.Target != target.X8664LinuxGNU && profile.Target != target.X8664WindowsMSVC) {
+		return CABILibrary{}, fmt.Errorf("unsupported host C profile")
+	}
+	return emitCABILibrary(program, exports, profile, CABILibraryOptions{}, imports)
 }
 
 func emitCABILibrary(program mir.Program, exports []CABIExport, profile Profile, options CABILibraryOptions, imports []string) (CABILibrary, error) {
@@ -308,7 +311,7 @@ func emitCABILibrary(program mir.Program, exports []CABIExport, profile Profile,
 		symbols = appendFrameAPI(&declarations, &wrappers, symbols, &library.BrowserFunctions, options.BrowserFramesV2)
 	}
 	body := declarations.String()
-	if options.CXX23 {
+	if options.CXX23 || (imports != nil && profile.Target == target.X8664WindowsMSVC) {
 		body = "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" + body + "#ifdef __cplusplus\n}\n#endif\n"
 	}
 	extraIncludes := ""

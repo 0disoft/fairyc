@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/hostlibrary"
@@ -31,6 +32,9 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 	p, err := hostlibrary.Load(ctx, root)
 	if err != nil {
 		return err
+	}
+	if runtime.GOOS == "windows" && req.hostCache {
+		return fmt.Errorf("Windows host cache is unavailable")
 	}
 	p.StrictABI = req.strictABI
 	if err = p.Emit(w); err != nil {
@@ -68,7 +72,11 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 		if flag != "--output" {
 			return nil
 		}
-		if _, err := validateBuildOutput(value); err != nil || !(strings.HasSuffix(value, ".so") || filepath.Base(value) == "libbrownie.so.5") {
+		if runtime.GOOS == "windows" {
+			if _, err := validateBuildOutput(value); err != nil || !strings.HasSuffix(value, ".zip") {
+				return fmt.Errorf("expected a Windows host build/*.zip path")
+			}
+		} else if _, err := validateBuildOutput(value); err != nil || !(strings.HasSuffix(value, ".so") || filepath.Base(value) == "libbrownie.so.5") {
 			return fmt.Errorf("expected a build/ path ending in .so or named libbrownie.so.5")
 		}
 		output = value
@@ -76,6 +84,9 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	})
 	if err != nil {
 		return invocationError(stderr, err.Error())
+	}
+	if runtime.GOOS == "windows" && flags["--cache"] {
+		return invocationError(stderr, "Windows host cache is unavailable")
 	}
 	explain := flags["--explain-build"]
 	if explain != flags["--json"] || baseline != "" && !explain {

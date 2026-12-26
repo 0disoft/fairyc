@@ -10,8 +10,8 @@ func TestHostPlanOrderAndProfiles(t *testing.T) {
 	p := Project{profile: "brownie-abi5", sources: []string{"z.c", "a.c"}, headers: []string{"fc5.h"},
 		imports: []string{"input"}, symbols: []string{"answer"},
 		files: map[string][]byte{manifest: []byte("{}"), "a.c": nil, "fc5.h": nil, "z.c": nil, "engine.c": nil}}
-	release, files := p.buildPlan(true)
-	dev, _ := p.buildPlan(false)
+	release, files := p.buildPlanFor(linuxTarget, true)
+	dev, _ := p.buildPlanFor(linuxTarget, false)
 	if _, ok := p.files["exports.map"]; ok || string(files["exports.map"]) != "BROWNIE_5 { global: answer; local: *; };\n" {
 		t.Fatal("version script or project mutation")
 	}
@@ -34,7 +34,7 @@ func TestHostPlanOrderAndProfiles(t *testing.T) {
 	if !slices.Equal(release.Link, want) {
 		t.Fatal(release.Link)
 	}
-	again, _ := p.buildPlan(true)
+	again, _ := p.buildPlanFor(linuxTarget, true)
 	if !reflect.DeepEqual(again, release) {
 		t.Fatal("unstable plan")
 	}

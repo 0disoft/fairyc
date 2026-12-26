@@ -407,17 +407,17 @@ func TestMSVCNativeProfiles(t *testing.T) {
 	}
 	digest := strings.Repeat("ab", 32)
 	doc.Native = map[string]string{"x86_64-linux-gnu/debug": digest}
-	for _, name := range []string{"development", "development-run", "release", "release-run"} {
+	for _, name := range []string{"development", "development-run", "release", "release-run", "host-development", "host-release"} {
 		doc.Native["x86_64-windows-msvc/"+name] = digest
 	}
 	raw, err := Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved, err := Parse(raw); err != nil || len(saved.Native) != 5 {
+	if saved, err := Parse(raw); err != nil || len(saved.Native) != 7 {
 		t.Fatal(err, saved.Native)
 	}
-	for _, key := range []string{"x86_64-windows-msvc/debug", "x86_64-windows-msvc/other", "aarch64-windows-msvc/development"} {
+	for _, key := range []string{"x86_64-windows-msvc/debug", "x86_64-windows-msvc/host-release-run", "x86_64-windows-msvc/other", "aarch64-windows-msvc/development"} {
 		doc.Native[key] = digest
 		if err := Validate(doc); err == nil {
 			t.Fatal(key)

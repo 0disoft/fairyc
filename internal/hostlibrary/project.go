@@ -1,4 +1,4 @@
-// Package hostlibrary builds explicitly selected Linux host libraries from a
+// Package hostlibrary builds explicitly selected native host libraries from a
 // verified Fairy program and a declared list of trusted workspace C inputs.
 package hostlibrary
 
@@ -14,8 +14,10 @@ import (
 
 	"github.com/0disoft/fairyc/internal/admission"
 	"github.com/0disoft/fairyc/internal/cbackend"
+	"github.com/0disoft/fairyc/internal/cdriver"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/nativeinput"
+	"github.com/0disoft/fairyc/internal/target"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
 	"github.com/0disoft/fairyc/internal/workspaceloader"
 )
@@ -23,6 +25,7 @@ import (
 const manifest = "fairy.host.json"
 
 type Project struct {
+	msvc                               cdriver.NativeLock
 	StrictABI                          bool
 	profile                            string
 	imports, exports, sources, headers []string
@@ -96,6 +99,9 @@ func (p *Project) Emit(w workspaceloader.Workspace) error {
 		return err
 	}
 	if p.profile == "brownie-abi5" {
+		if hostTarget() == windowsTarget {
+			return fmt.Errorf("brownie-abi5 requires Linux AMD64")
+		}
 		if p.StrictABI {
 			return fmt.Errorf("--strict-abi requires cabi")
 		}
@@ -122,7 +128,7 @@ func (p *Project) Emit(w workspaceloader.Workspace) error {
 	if err != nil {
 		return err
 	}
-	lib, err := cbackend.EmitHostLibrary(result.MIR, exports, p.imports)
+	lib, err := cbackend.EmitHostLibrary(result.MIR, exports, p.imports, cbackend.Profile{Target: target.ID(hostTarget()), Dialect: cbackend.DialectC11})
 	if err != nil {
 		return err
 	}
@@ -153,6 +159,9 @@ func (p *Project) exportRoots(id hir.PackageID) ([]cbackend.CABIExport, error) {
 }
 
 func (p *Project) Recheck(ctx context.Context, root string) error {
+	if err := p.msvc.RecheckMSVC(ctx); err != nil {
+		return err
+	}
 	current, err := Load(ctx, root)
 	if err != nil {
 		return err
