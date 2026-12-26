@@ -150,7 +150,7 @@ func (p *Project) exportRoots(id hir.PackageID) ([]cbackend.CABIExport, error) {
 	var exports []cbackend.CABIExport
 	for _, s := range p.exports {
 		name, symbol, ok := strings.Cut(s, "=")
-		if !ok || !strings.Contains(name, "::") {
+		if !ok || !strings.Contains(name, "::") || !identifier.MatchString(symbol) || symbol == "fairy_" || !strings.HasPrefix(symbol, "fairy_") {
 			return nil, fmt.Errorf("expected module::function=fairy_symbol")
 		}
 		exports = append(exports, cbackend.CABIExport{Function: hir.QualifiedModulePath(id, name), Symbol: symbol})

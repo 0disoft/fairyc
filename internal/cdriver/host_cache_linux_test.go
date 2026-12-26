@@ -30,7 +30,7 @@ func TestHostLinkEvidence(t *testing.T) {
 	write("link.d", "library.so: exports.map unit0.o "+lib+"\n")
 	trace := []byte("GNU ld (GNU Binutils) 2.46\nattempt to open " + shadow + " failed\nattempt to open " + lib + " succeeded\n")
 	obj := []string{"unit0.o"}
-	for _, bad := range [][]byte{nil, []byte("GNU ld (GNU Binutils)\n"), append(bytes.Clone(trace), []byte("attempt to open relative.so succeeded\n")...)} {
+	for _, bad := range [][]byte{nil, trace[:bytes.LastIndex(trace, []byte("attempt to open"))], []byte("GNU ld (GNU Binutils)\n"), append(bytes.Clone(trace), []byte("attempt to open relative.so succeeded\n")...)} {
 		if _, ok := hostLinkEvidence(dir, bad, obj); ok {
 			t.Fatal("accepted incomplete search evidence")
 		}

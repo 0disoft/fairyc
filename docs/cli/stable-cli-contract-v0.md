@@ -212,10 +212,16 @@ fairyc prepare --host-library --review-abi --json >build/before.json
 fairyc prepare --host-library --review-abi --json --compare-abi build/before.json
 ```
 
-This mode runs Fairy verification without executing GCC, updating a
+This mode runs Fairy verification without invoking a C compiler, updating a
 lock or publishing a library. A successful review can describe effects
 that are still ineligible for emission. It cannot validate C edits.
-Use strict preparation for that check. The optional baseline is a
+Use strict preparation for that check. Review enforces fixed-width
+integer signatures (imports may also return void). Removing the last
+call to a declared import reports the removal before the manifest is
+updated. Publication still requires the exact reachable import set.
+When an export disappears, its removed effects point to the old source.
+
+The optional baseline is a
 canonical `build/*.json` report up to 1 MiB. A completed review exits
 zero even when manual review is needed. An invalid baseline or stale
 `--plan-sha256 <current-plan-digest>` fails the review.
@@ -254,7 +260,10 @@ local file metadata for tool and dependency changes.
 Link reuse additionally requires all objects, the ordered lock inputs
 (including the version script), GNU ld dependency and search evidence
 from the original link, unchanged file signatures and a matching lock
-recomputed with the image bytes. Missing evidence forces a real link.
+recomputed with the image bytes. Every external dependency in the
+link report needs a corresponding successful search. Partial traces
+and images cached before this check require a real link. Existing
+object entries and workspace locks remain usable.
 Link evidence flags are observational and excluded from the logical plan.
 A linker rejecting these flags can cause a second, ordinary link attempt.
 Input and lock rechecks still precede publication. Omit `--cache` to
@@ -288,7 +297,14 @@ change a command or bypass verification. No report is saved automatically.
 
 - `plan` records target, profile, release mode, ordered input names,
   kinds and SHA-256 digests, ordered compilation units and link arguments.
-  The generated exports map follows the sorted input files.
+  The declared `imports` and public `exports` identify the symbol boundary.
+  The generated exports map or definition follows the sorted input files.
+- `configurationSha256` covers target, profile, release mode, ordered units
+  and logical link arguments. Earlier v1 reports without these additions
+  still compare using the plan. Invalid digest fields and inconsistent
+  configuration digests are rejected. After a lock mismatch, review
+  the changes and prepare the same mode with matching `--strict-abi`
+  and `--release` flags.
 - `compilerSha256` identifies the selected GCC executable file, which
   may be a wrapper. It does not identify every downstream tool.
   `preprocessed` maps source names to translation unit hashes.
@@ -358,7 +374,8 @@ MSVC compiles C11 units with the static CRT, `/Od` or `/O2`, and
 `/Brepro`. Strict mode forces the generated import declarations into
 the host C units. A module definition file lists the public exports.
 The driver checks the AMD64 objects, host function definitions and
-DLL export names. The `x86_64-windows-msvc/host-development` and
+DLL export names, ordinal mappings and local executable addresses.
+Forwarded exports are rejected. The `x86_64-windows-msvc/host-development` and
 `x86_64-windows-msvc/host-release` lock entries cover the build plan,
 compiler, SDK selection, actual headers and link inputs, preprocessed
 units and complete bundle. The optional build report's `imageSha256`

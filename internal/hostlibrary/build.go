@@ -54,11 +54,6 @@ type Observation struct {
 	Lock         string            `json:"lockSha256"`
 }
 
-func (p *Project) Build(parent context.Context, release bool) ([]byte, string, error) {
-	image, obs, err := p.BuildObserved(parent, release)
-	return image, obs.Lock, err
-}
-
 // Run the same real link even for a dry run. Only the original v1 inputs
 // enter the lock digest. Timing and presentation are never part of the key.
 func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, Observation, error) {
@@ -103,6 +98,7 @@ func (p *Project) execute(parent context.Context, release, enabled bool, expecte
 			defer cache.Close()
 		}
 	}
+	toolchain := cache
 	var h bytes.Buffer
 	fmt.Fprintf(&h, "%s\n%s\n", Key(plan.Release), obs.Compiler)
 	for _, f := range plan.Inputs {
@@ -208,10 +204,10 @@ func (p *Project) execute(parent context.Context, release, enabled bool, expecte
 	}
 	obs.Lock = finish(image)
 	obs.Image = digest(image)
+	if toolchain != nil && !toolchain.Unchanged() {
+		return nil, obs, fmt.Errorf("host toolchain changed during build")
+	}
 	if cache != nil {
-		if !cache.Unchanged() {
-			return nil, obs, fmt.Errorf("host toolchain changed during build")
-		}
 		if (expected == "" || obs.Lock == expected) && cache.RememberImage(prefix, dir, trace, objects, image) {
 			obs.Cache.Image = "stored"
 		}

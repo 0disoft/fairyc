@@ -33,9 +33,7 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 	if err != nil {
 		return err
 	}
-	if runtime.GOOS == "windows" && req.hostCache {
-		return fmt.Errorf("Windows host cache is unavailable")
-	}
+
 	p.StrictABI = req.strictABI
 	if err = p.Emit(w); err != nil {
 		return err
@@ -105,9 +103,16 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 		return packageFailure(stderr, err)
 	}
 	release := flags["--release"]
+	prepare := "fairyc prepare --host-library"
+	if flags["--strict-abi"] {
+		prepare += " --strict-abi"
+	}
+	if release {
+		prepare += " --release"
+	}
 	expected := doc.Native[hostlibrary.Key(release)]
 	if expected == "" {
-		return buildFailure(stderr, fmt.Errorf("missing host lock; run fairyc prepare --host-library --all"))
+		return buildFailure(stderr, fmt.Errorf("missing host lock; run %s", prepare))
 	}
 	w, err := workspaceloader.LoadContext(ctx, root)
 	if err != nil {
@@ -140,7 +145,7 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 				return outputError(stderr)
 			}
 		}
-		return buildFailure(stderr, fmt.Errorf("host lock mismatch; review inputs and rerun fairyc prepare --host-library --all"))
+		return buildFailure(stderr, fmt.Errorf("host lock mismatch; review inputs and rerun %s", prepare))
 	}
 	if err = checkHostInputs(ctx, root, p, doc); err != nil {
 		return buildFailure(stderr, err)

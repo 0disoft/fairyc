@@ -46,13 +46,16 @@ func TestHostMSVCDLL(t *testing.T) {
 	h.DataDirectory[0] = pe.DataDirectory{VirtualAddress: 4096, Size: 96}
 	write(pe.FileHeader{Machine: pe.IMAGE_FILE_MACHINE_AMD64, NumberOfSections: 1, SizeOfOptionalHeader: uint16(binary.Size(h)), Characteristics: pe.IMAGE_FILE_DLL})
 	write(h)
-	write(pe.SectionHeader32{VirtualAddress: 4096, VirtualSize: 128, SizeOfRawData: 128, PointerToRawData: 512})
+	write(pe.SectionHeader32{VirtualAddress: 4096, VirtualSize: 128, Characteristics: pe.IMAGE_SCN_MEM_EXECUTE, SizeOfRawData: 128, PointerToRawData: 512})
 	b.Write(make([]byte, 640-b.Len()))
 	section := b.Bytes()[512:]
 	le.PutUint32(section[20:], 1)
 	le.PutUint32(section[24:], 1)
 	le.PutUint32(section[32:], 4096+40)
 	le.PutUint32(section[40:], 4096+48)
+	le.PutUint32(section[28:], 4096+64)
+	le.PutUint32(section[36:], 4096+68)
+	le.PutUint32(section[64:], 4096+100)
 	copy(section[48:], "fairy_answer")
 	names := []string{"fairy_answer"}
 	if err := verifyDLL(b.Bytes(), names); err != nil {
@@ -61,6 +64,18 @@ func TestHostMSVCDLL(t *testing.T) {
 	if verifyDLL(b.Bytes(), []string{"unexpected"}) == nil {
 		t.Fatal("accepted wrong symbol")
 	}
+	le.PutUint16(section[68:], 1)
+	if verifyDLL(b.Bytes(), names) == nil {
+		t.Fatal("accepted invalid ordinal")
+	}
+	le.PutUint16(section[68:], 0)
+	for _, bad := range []uint32{0, 4096 + 48, 4096 + 128} {
+		le.PutUint32(section[64:], bad)
+		if verifyDLL(b.Bytes(), names) == nil {
+			t.Fatal("accepted invalid export", bad)
+		}
+	}
+	le.PutUint32(section[64:], 4096+100)
 	le.PutUint32(section[20:], 2)
 	if verifyDLL(b.Bytes(), names) == nil {
 		t.Fatal("accepted ordinal leak")

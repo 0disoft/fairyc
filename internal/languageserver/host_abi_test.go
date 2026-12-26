@@ -40,6 +40,12 @@ func TestHostABIReview(t *testing.T) {
 	b, _ := json.Marshal(base)
 	write("build/base.json", string(b))
 	const compare = " --compare-abi build/base.json"
+	write("src/main.fy", "export answer(x: i32) -> i32 { return x }\n")
+	if r := run(compare, true); len(r.ABI) != 1 || r.ABI[0].Symbol != "offset" || r.ABI[0].Kind != "removed" || len(r.Effects) != 2 || r.Effects[1].Effect != "unknown" || r.Effects[1].Kind != "removed" || r.Effects[0].Effect != "host:offset" || r.Effects[0].Kind != "removed" {
+		t.Fatal(r)
+	}
+	write("src/main.fy", "export answer(x: bool) -> bool { return x }\n")
+	run(compare, false)
 	changed := "use std.bytes as bytes\n" + strings.Replace(strings.Replace(input, "export ", "@effects(alloc)\nexport ", 1), "return helper(x)", "b := bytes.empty()\n return helper(x)", 1)
 	write("src/main.fy", changed)
 	current := run(compare, true)

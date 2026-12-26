@@ -265,6 +265,8 @@ with a `textDocument` containing `uri` and `version`. Optionally include
 a parsed `baseline` and the expected current `planSha256`. The result
 uses the [CLI review contract](../cli/stable-cli-contract-v0.md#review-and-check-a-c-host-abi).
 Open Fairy buffers participate in the review. The manifest and C files
-come from disk. The request neither invokes GCC nor creates edits.
+come from disk. The request neither invokes a C compiler nor creates edits.
+Removing a host call can report both an import removal and reduced
+execution requirements. A removed symbol uses its baseline location.
 Stale document versions, mismatched plans and unavailable reviews
 return `-32801`. Refresh the inputs before requesting another review.

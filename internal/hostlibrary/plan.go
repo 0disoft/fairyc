@@ -2,6 +2,7 @@ package hostlibrary
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -19,12 +20,24 @@ type Unit struct {
 	Compile    []string `json:"compile"`
 }
 type Plan struct {
+	Imports []string `json:"imports,omitempty"`
+	Exports []string `json:"exports,omitempty"`
 	Target  string   `json:"target"`
 	Profile string   `json:"profile"`
 	Release bool     `json:"release"`
 	Inputs  []Input  `json:"inputs"`
 	Units   []Unit   `json:"units"`
 	Link    []string `json:"link"`
+}
+
+func (p Plan) ConfigurationDigest() string {
+	data, _ := json.Marshal(struct {
+		Target, Profile string
+		Release         bool
+		Units           []Unit
+		Link            []string
+	}{p.Target, p.Profile, p.Release, p.Units, p.Link})
+	return digest(data)
 }
 
 func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -36,7 +49,7 @@ func (p *Project) buildPlan(release bool) (Plan, map[string][]byte) {
 }
 
 func (p *Project) buildPlanFor(id string, release bool) (Plan, map[string][]byte) {
-	plan := Plan{Target: id, Profile: p.profile, Release: release}
+	plan := Plan{Imports: slices.Clone(p.imports), Exports: slices.Clone(p.symbols), Target: id, Profile: p.profile, Release: release}
 	files := maps.Clone(p.files)
 	add := func(name, kind string) {
 		plan.Inputs = append(plan.Inputs, Input{name, kind, digest(files[name])})

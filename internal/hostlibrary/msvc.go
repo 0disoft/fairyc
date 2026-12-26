@@ -48,7 +48,10 @@ func (p *Project) buildMSVC(ctx context.Context, dir string, release bool) ([]by
 			return nil, obs, err
 		}
 	}
-	data, err := json.Marshal(plan)
+	// Keep the original v1 lock encoding. The manifest already binds both lists.
+	lockPlan := plan
+	lockPlan.Imports, lockPlan.Exports = nil, nil
+	data, err := json.Marshal(lockPlan)
 	if err != nil {
 		return nil, obs, err
 	}
@@ -145,15 +148,34 @@ func verifyDLL(data []byte, symbols []string) error {
 		return nil
 	}
 	le := binary.LittleEndian
-	exp := at(h.DataDirectory[0].VirtualAddress)
+	directory := h.DataDirectory[0]
+	exp := at(directory.VirtualAddress)
 	if len(exp) < 40 || int(le.Uint32(exp[20:])) != len(symbols) || int(le.Uint32(exp[24:])) != len(symbols) {
 		return fmt.Errorf("unexpected DLL export count")
 	}
 	names := at(le.Uint32(exp[32:]))
-	if len(names) < 4*len(symbols) {
+	addresses, ordinals := at(le.Uint32(exp[28:])), at(le.Uint32(exp[36:]))
+	if directory.Size < 40 || len(addresses) < 4*len(symbols) || len(ordinals) < 2*len(symbols) || len(names) < 4*len(symbols) {
 		return fmt.Errorf("truncated DLL export table")
 	}
+	seen := make([]bool, len(symbols))
 	for i, want := range symbols {
+		ordinal := int(le.Uint16(ordinals[2*i:]))
+		if ordinal >= len(symbols) || seen[ordinal] {
+			return fmt.Errorf("invalid DLL ordinal for %q", want)
+		}
+		seen[ordinal] = true
+		rva := le.Uint32(addresses[4*ordinal:])
+		executable := false
+		for _, s := range f.Sections {
+			if rva >= s.VirtualAddress && rva-s.VirtualAddress < s.VirtualSize && s.Characteristics&pe.IMAGE_SCN_MEM_EXECUTE != 0 {
+				executable = true
+				break
+			}
+		}
+		if !executable || len(at(rva)) == 0 || (rva >= directory.VirtualAddress && rva-directory.VirtualAddress < directory.Size) {
+			return fmt.Errorf("expected a local executable DLL export for %q", want)
+		}
 		name, _, ok := bytes.Cut(at(le.Uint32(names[4*i:])), []byte{0})
 		if !ok || string(name) != want {
 			return fmt.Errorf("unexpected DLL exports, expected %q", want)

@@ -147,7 +147,10 @@ func hostLinkEvidence(dir string, trace []byte, objects []string) (hostEvidence,
 	if len(paths) == 0 {
 		return empty, false
 	}
-	searched := false
+	pending := map[string]bool{}
+	for path := range paths {
+		pending[path] = true
+	}
 	for line := range strings.SplitSeq(string(trace), "\n") {
 		attempt, ok := strings.CutPrefix(line, "attempt to open ")
 		if !ok {
@@ -177,13 +180,14 @@ func hostLinkEvidence(dir string, trace []byte, objects []string) (hostEvidence,
 			if _, err := os.Stat(name); !os.IsNotExist(err) {
 				return empty, false
 			}
+		} else {
+			delete(pending, name)
 		}
-		searched = true
 		if !add(name) {
 			return empty, false
 		}
 	}
-	if !searched {
+	if len(pending) > 0 {
 		return empty, false
 	}
 	e := hostEvidence{}
@@ -199,7 +203,7 @@ func hostLinkEvidence(dir string, trace []byte, objects []string) (hostEvidence,
 // Image data is only usable when the caller recomputes the original lock
 // from the entire logical command stream and the returned bytes.
 func (c *HostCache) Image(inputs [32]byte, verify func([]byte) bool) []byte {
-	key := c.keyFor("host-image/v1", inputs)
+	key := c.keyFor("host-image/v2", inputs)
 	record, ok := c.store.Get(key)
 	if !ok {
 		return nil
@@ -226,5 +230,5 @@ func (c *HostCache) RememberImage(inputs [32]byte, dir string, trace []byte, obj
 	if err != nil {
 		return false
 	}
-	return c.store.Put(nativeObjectRecord(c.keyFor("host-image/v1", inputs), append(append(header, '\n'), image...))) == nil
+	return c.store.Put(nativeObjectRecord(c.keyFor("host-image/v2", inputs), append(append(header, '\n'), image...))) == nil
 }

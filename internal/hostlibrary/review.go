@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/bindingreport"
+	"github.com/0disoft/fairyc/internal/cbackend"
 	"github.com/0disoft/fairyc/internal/hir"
 	"github.com/0disoft/fairyc/internal/mir"
 	"github.com/0disoft/fairyc/internal/workspacecompiler"
@@ -117,8 +118,11 @@ func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, ba
 	used := map[string]bool{}
 	for _, e := range exports {
 		f := functions[e.Function]
-		if f == nil || used[e.Symbol] || !identifier.MatchString(e.Symbol) || !strings.HasPrefix(e.Symbol, "fairy_") || slices.Contains(roots, e.Function) {
+		if f == nil || used[e.Symbol] || slices.Contains(roots, e.Function) {
 			return nil, fmt.Errorf("invalid host export %q", e.Symbol)
+		}
+		if !cbackend.HostSignatureSupported(f.ParameterTypes, f.ResultType, false) {
+			return nil, fmt.Errorf("host export %q requires fixed-width integer parameters and result", e.Symbol)
 		}
 		used[e.Symbol] = true
 		roots = append(roots, e.Function)
@@ -151,15 +155,17 @@ func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, ba
 			if used[f.LinkName] || f.ABI != "C" {
 				return nil, fmt.Errorf("unexpected host import %q", f.LinkName)
 			}
+			if !cbackend.HostSignatureSupported(f.ParameterTypes, f.ResultType, true) {
+				return nil, fmt.Errorf("host import %q requires fixed-width integer parameters and an integer or void result", f.LinkName)
+			}
 			used[f.LinkName] = true
 			delete(imports, f.LinkName)
 			r.Functions = append(r.Functions, signature("import", f.LinkName, f.Name, f.ParameterTypes, f.ResultType, f.Span))
 		}
 	}
 	r.Unverified = slices.Sorted(maps.Keys(imports))
-	if len(r.Functions) != len(exports)+len(p.imports) {
-		return nil, fmt.Errorf("host imports must match reachable declarations")
-	}
+	// A removed call must be reviewable before updating the manifest.
+	// EmitHostLibrary still requires an exact match for publication.
 	slices.SortFunc(r.Functions, func(a, b Signature) int { return strings.Compare(a.Symbol, b.Symbol) })
 	r.Plan = r.hash()
 	if expected != "" && expected != r.Plan {
@@ -227,5 +233,8 @@ func (r *Review) compare(base *Review) {
 	for _, name := range slices.Sorted(maps.Keys(prev)) {
 		s := prev[name]
 		r.ABI = append(r.ABI, Change{name, "removed", "", s.At, "review consumers of removed C symbol"})
+		for _, cost := range s.Effects {
+			r.Effects = append(r.Effects, Change{name, "removed", cost, s.At, "confirm reduced execution requirements"})
+		}
 	}
 }

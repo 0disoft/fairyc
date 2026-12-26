@@ -134,6 +134,16 @@ func TestHostLibraryExplain(t *testing.T) {
 	}
 	raw := run(explain, 0)
 	first := report(raw)
+	if len(first.Configuration) != 64 || !slices.Equal(first.Plan.Imports, []string{"offset"}) || !slices.Equal(first.Plan.Exports, []string{"fairy_answer"}) {
+		t.Fatal(raw)
+	}
+	for _, v := range []string{first.Configuration, first.Lock, first.Compiler, first.Image, first.Preprocessed["engine.c"]} {
+		write("build/previous.json", strings.Replace(raw, v, strings.Repeat("x", 64), 1))
+		run(compare, ExitBuildFailure)
+	}
+	if code, _, msg := runForTest(strings.Fields(base+" --strict-abi --release"), root); code != ExitBuildFailure || !strings.Contains(msg, "prepare --host-library --strict-abi --release") {
+		t.Fatal(code, msg)
+	}
 	if first.Status != "published" || first.Comparison != "unavailable" || len(first.Changes) != 0 {
 		t.Fatal(raw)
 	}

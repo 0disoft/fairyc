@@ -2,11 +2,12 @@ package cli
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
-	"reflect"
+	"unicode/utf8"
 
 	"github.com/0disoft/fairyc/internal/hostlibrary"
 	"github.com/0disoft/fairyc/internal/nativeinput"
@@ -15,12 +16,38 @@ import (
 const hostReportSchema = "fairyc.host-build/v1"
 
 type hostBuildReport struct {
-	Schema     string   `json:"schema"`
-	Status     string   `json:"status"`
-	Output     string   `json:"output"`
-	Comparison string   `json:"comparison"`
-	Changes    []string `json:"changes"`
+	Configuration string   `json:"configurationSha256"`
+	Schema        string   `json:"schema"`
+	Status        string   `json:"status"`
+	Output        string   `json:"output"`
+	Comparison    string   `json:"comparison"`
+	Changes       []string `json:"changes"`
 	hostlibrary.Observation
+}
+
+func (r hostBuildReport) validBaseline() bool {
+	valid := func(s string) bool { _, err := hex.DecodeString(s); return len(s) == 64 && err == nil }
+	p := r.Plan
+	if r.Schema != hostReportSchema || r.Status != "published" || p.Target == "" || p.Profile == "" || len(p.Units) == 0 || len(p.Link) == 0 || len(p.Inputs) == 0 || !valid(r.Lock) || !valid(r.Image) || !valid(r.Compiler) || len(r.Preprocessed) != len(p.Units) {
+		return false
+	}
+	if r.Configuration != "" && r.Configuration != p.ConfigurationDigest() {
+		return false
+	}
+	inputs := map[string]bool{}
+	for _, f := range p.Inputs {
+		if f.Name == "" || inputs[f.Name] || f.Kind == "" || !valid(f.SHA256) {
+			return false
+		}
+		inputs[f.Name] = true
+	}
+	for _, u := range p.Units {
+		if !inputs[u.Source] || !valid(r.Preprocessed[u.Source]) || len(u.Preprocess) == 0 || len(u.Compile) == 0 {
+			return false
+		}
+		delete(inputs, u.Source)
+	}
+	return true
 }
 
 func readHostBaseline(ctx context.Context, root, path string) (*hostBuildReport, error) {
@@ -34,7 +61,7 @@ func readHostBaseline(ctx context.Context, root, path string) (*hostBuildReport,
 		return nil, err
 	}
 	var prev hostBuildReport
-	if err = json.Unmarshal(b, &prev); err != nil || prev.Schema != hostReportSchema || prev.Status != "published" || prev.Plan.Target == "" || len(prev.Plan.Units) == 0 || len(prev.Lock) != 64 {
+	if !utf8.Valid(b) || json.Unmarshal(b, &prev) != nil || !prev.validBaseline() {
 		return nil, fmt.Errorf("expected a published %s report", hostReportSchema)
 	}
 	return &prev, nil
@@ -43,7 +70,7 @@ func readHostBaseline(ctx context.Context, root, path string) (*hostBuildReport,
 // A baseline explains observed differences only. Never authorize publication
 // or select tool arguments from the baseline.
 func hostReport(obs hostlibrary.Observation, prev *hostBuildReport, output, status string) hostBuildReport {
-	r := hostBuildReport{Schema: hostReportSchema, Status: status, Output: output, Comparison: "unavailable", Changes: []string{}, Observation: obs}
+	r := hostBuildReport{Configuration: obs.Plan.ConfigurationDigest(), Schema: hostReportSchema, Status: status, Output: output, Comparison: "unavailable", Changes: []string{}, Observation: obs}
 	if prev == nil {
 		return r
 	}
@@ -51,7 +78,7 @@ func hostReport(obs hostlibrary.Observation, prev *hostBuildReport, output, stat
 	if prev.Compiler != obs.Compiler {
 		r.Changes = append(r.Changes, "compiler")
 	}
-	if a.Target != b.Target || a.Profile != b.Profile || a.Release != b.Release || !reflect.DeepEqual(a.Units, b.Units) || !reflect.DeepEqual(a.Link, b.Link) {
+	if a.ConfigurationDigest() != r.Configuration {
 		r.Changes = append(r.Changes, "configuration")
 	}
 	before := make(map[string]hostlibrary.Input)

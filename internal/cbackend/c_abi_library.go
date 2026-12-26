@@ -509,6 +509,17 @@ func cABIFixedInteger(typ hir.Type) (string, bool) {
 	}
 }
 
+// HostSignatureSupported checks transport types without requiring an emittable effect graph.
+func HostSignatureSupported(params []hir.Type, result hir.Type, allowVoid bool) bool {
+	for _, t := range params {
+		if _, ok := cABIFixedInteger(t); !ok {
+			return false
+		}
+	}
+	_, ok := cABIFixedInteger(result)
+	return ok || (allowVoid && result == hir.TypeVoid)
+}
+
 func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, recordDepths map[hir.Type]int, label string, imports []string) error {
 	allow := options.allowForeign()
 	if imports != nil {
@@ -519,13 +530,7 @@ func validateCABILibrary(plan *emissionAnalysis, options CABILibraryOptions, rec
 			if f.ABI != "C" || !slices.Contains(imports, f.LinkName) {
 				return false
 			}
-			for _, t := range f.ParameterTypes {
-				if _, ok := cABIFixedInteger(t); !ok {
-					return false
-				}
-			}
-			_, ok := cABIFixedInteger(f.ResultType)
-			return ok || f.ResultType == hir.TypeVoid
+			return HostSignatureSupported(f.ParameterTypes, f.ResultType, true)
 		}
 	}
 	for _, f := range plan.foreignFunctions {

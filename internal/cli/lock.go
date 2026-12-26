@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -130,6 +131,9 @@ func runPrepare(ctx context.Context, args []string, root string, out, stderr io.
 	}
 	if flags["--cache"] && !flags["--host-library"] {
 		return invocationError(stderr, "prepare --cache requires --host-library")
+	}
+	if flags["--cache"] && runtime.GOOS == "windows" {
+		return invocationError(stderr, "Windows host cache is unavailable")
 	}
 	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, strictABI: flags["--strict-abi"], hostCache: flags["--cache"], host: flags["--host-library"], release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
 }
