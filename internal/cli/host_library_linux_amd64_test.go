@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -240,6 +242,28 @@ func TestHostLibraryCache(t *testing.T) {
 	hit := build(" --cache", 0)
 	if hit.Lock != full.Lock || hit.Image != full.Image || hit.Cache == nil {
 		t.Fatal(hit)
+	}
+	// Only the expected lock changes. The cached inputs and image still match.
+	lock, err := os.ReadFile(filepath.Join(root, "fairy.lock"))
+	if err != nil || len(full.Lock) != 64 || bytes.Count(lock, []byte(full.Lock)) != 1 {
+		t.Fatal("missing unique development lock", err)
+	}
+	wrong := strings.Repeat("0", 64)
+	write("fairy.lock", strings.Replace(string(lock), full.Lock, wrong, 1))
+	write("build/test.so", "previously published output")
+	prior := remoteTree(t, root)
+	rejected := build(" --cache", ExitBuildFailure)
+	if rejected.Status != "lock_mismatch" || rejected.Cache == nil || rejected.Cache.Image == "hit" || rejected.Link.Calls == 0 || rejected.Lock != full.Lock || rejected.Image != full.Image {
+		t.Fatal(rejected)
+	}
+	if !reflect.DeepEqual(prior, remoteTree(t, root)) {
+		t.Fatal("lock rejection changed the workspace")
+	}
+	write("fairy.lock", string(lock))
+	recovered := build(" --cache", 0)
+	image, err := os.ReadFile(filepath.Join(root, "build/test.so"))
+	if err != nil || recovered.Status != "published" || recovered.Lock != full.Lock || recovered.Image != full.Image || fmt.Sprintf("%x", sha256.Sum256(image)) != full.Image {
+		t.Fatal("failed to restore the locked image", recovered, err)
 	}
 	if hit.Cache.Status == "unsupported_toolchain" || hit.Cache.Status == "unknown_specs" || hit.Cache.Status == "unknown_tools" || hit.Cache.Status == "unknown_search" {
 		if hit.Compile.Calls != 3 || hit.Link.Calls != 1 {
