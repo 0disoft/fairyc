@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 
 	"github.com/0disoft/fairyc/internal/cdriver"
@@ -171,11 +170,17 @@ func (a adapter) build(project, state, profile string) ([]string, []string, erro
 		if err := os.MkdirAll(filepath.Join(project, "build"), 0o755); err != nil {
 			return nil, nil, err
 		}
-		paths, err := filepath.Glob(filepath.Join(project, "src", "*.c"))
+		src := filepath.Join(project, "src")
+		entries, err := os.ReadDir(src)
 		if err != nil {
 			return nil, nil, err
 		}
-		sort.Strings(paths)
+		var paths []string
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".c") {
+				paths = append(paths, filepath.Join(src, entry.Name()))
+			}
+		}
 		if strings.EqualFold(filepath.Base(a.executable), "cl.exe") {
 			args = append(args, "/nologo", "/std:c11", "/MD", "/Fo"+filepath.Join(project, "build")+string(filepath.Separator), "/Fe"+a.binary(project, profile))
 			if profile == "release" {

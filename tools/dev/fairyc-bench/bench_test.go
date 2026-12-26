@@ -126,3 +126,30 @@ func TestCommandTimeoutAndPortableReceipt(t *testing.T) {
 		t.Fatal("raw run path leaked")
 	}
 }
+
+func TestCBuildUsesLiteralProjectDirectory(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "trial[1]")
+	if err := writeSources(project, map[string]string{"src/z.c": "", "src/a.c": "", "src/header.h": ""}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSources(filepath.Join(root, "trial1"), map[string]string{"src/wrong.c": ""}); err != nil {
+		t.Fatal(err)
+	}
+	for _, cc := range []string{"gcc", "cl.exe"} {
+		a := adapter{language: "c", executable: cc}
+		args, _, err := a.build(project, filepath.Join(root, "state"), "dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var files []string
+		for _, arg := range args {
+			if strings.HasSuffix(arg, ".c") {
+				files = append(files, arg)
+			}
+		}
+		if len(files) != 2 || files[0] != filepath.Join(project, "src", "a.c") || files[1] != filepath.Join(project, "src", "z.c") {
+			t.Fatalf("%s sources: %q", cc, files)
+		}
+	}
+}
