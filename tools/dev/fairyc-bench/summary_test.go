@@ -18,7 +18,7 @@ func TestSummaryMeansAndWidths(t *testing.T) {
 		t.Fatal("summary must use the selected workload and passed configurations")
 	}
 	row := rows[0]
-	if row.Project != "20 B" || row.Shared != "4 B" || row.Total != "25 B" {
+	if row.Project != "20 B" || row.Shared != "4 B" || row.Total != "25 B" || row.Temp != "1 B" {
 		t.Fatalf("summary must average the same retained bytes as charts: %+v", row)
 	}
 	if row.ProjectWidth != 80 || row.SharedWidth != 16 || row.TempWidth != 4 {

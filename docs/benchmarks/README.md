@@ -235,7 +235,12 @@ installation requirement for each language.
 `render` validates the receipt and writes a self-contained, static `report.html` with its charts,
 styles, and table filters embedded. The top menu switches between summary, footprint, growth,
 measurements, toolchains, and notes. The selected menu stays active when changing language.
-It also writes `footprint.svg`, `footprint.png`, `growth.svg`,
+The summary pairs each mean total with its proportional bar and component sizes, including
+retained temporary files when present. On narrow screens, each row places those values below
+the language and total. Use the Measurements tab to filter individual runs by language, profile
+and workload. Failed runs remain visible above the selected view.
+
+The renderer also writes `footprint.svg`, `footprint.png`, `growth.svg`,
 `growth.png`, `summary.svg`, `summary.png`, and a copy of `receipt.json`. The compact summary selects
 `dev` and Rust `small-dev` for `many-modules` when that workload is present. SVG and PNG use bundled
 font subsets and Go text shaping, including Hindi conjuncts. Rendering needs no browser, installed

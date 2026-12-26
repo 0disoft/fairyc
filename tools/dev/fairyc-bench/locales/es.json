@@ -1,4 +1,10 @@
 {
+  "%d modules": "%d módulos",
+  "%d source edits": "%d ediciones del código",
+  "Runs: %d": "Ejecuciones: %d",
+  "Passed: %d": "Correctas: %d",
+  "Mean retained size": "Tamaño medio conservado",
+  "No matching measurements": "No hay mediciones para estos filtros. Prueba con otros valores.",
   "Build footprint": "Huella de compilación",
   "Summary": "Resumen",
   "Footprint": "Huella",

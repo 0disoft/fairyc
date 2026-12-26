@@ -1,4 +1,10 @@
 {
+  "%d modules": "%d modules",
+  "%d source edits": "%d modifications du code",
+  "Runs: %d": "Exécutions : %d",
+  "Passed: %d": "Réussites : %d",
+  "Mean retained size": "Taille moyenne conservée",
+  "No matching measurements": "Aucune mesure ne correspond à ces filtres. Modifiez les critères.",
   "Build footprint": "Empreinte de compilation",
   "Summary": "Résumé",
   "Footprint": "Empreinte",

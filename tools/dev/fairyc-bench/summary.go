@@ -1,7 +1,7 @@
 package main
 
 type summaryRow struct {
-	Label, Project, Shared, Total        string
+	Label, Project, Shared, Temp, Total  string
 	ProjectWidth, SharedWidth, TempWidth float64
 }
 
@@ -31,7 +31,7 @@ func reportSummary(r Receipt, locale string) (string, []summaryRow) {
 		if g.Language == "rust" || g.Profile != "dev" {
 			label += " / " + t(g.Profile)
 		}
-		rows = append(rows, summaryRow{Label: label, Project: bytesLabel(project), Shared: bytesLabel(shared), Total: bytesLabel(project + shared + temporary), ProjectWidth: project / maximum * 100, SharedWidth: shared / maximum * 100, TempWidth: temporary / maximum * 100})
+		rows = append(rows, summaryRow{Label: label, Project: bytesLabel(project), Shared: bytesLabel(shared), Temp: bytesLabel(temporary), Total: bytesLabel(project + shared + temporary), ProjectWidth: project / maximum * 100, SharedWidth: shared / maximum * 100, TempWidth: temporary / maximum * 100})
 	}
 	return t(workload), rows
 }

@@ -1,4 +1,10 @@
 {
+  "%d modules": "%d मॉड्यूल",
+  "%d source edits": "%d स्रोत संपादन",
+  "Runs: %d": "कुल रन: %d",
+  "Passed: %d": "सफल: %d",
+  "Mean retained size": "बिल्ड के बाद बचा औसत आकार",
+  "No matching measurements": "कोई माप नहीं मिला। फ़िल्टर बदलकर देखें।",
   "Build footprint": "बिल्ड फ़ुटप्रिंट",
   "Summary": "सारांश",
   "Footprint": "फ़ुटप्रिंट",

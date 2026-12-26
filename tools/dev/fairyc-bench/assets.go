@@ -15,7 +15,7 @@ func reportBrand() (template.URL, map[string]template.HTML) {
 		panic(err)
 	}
 	icons := make(map[string]template.HTML)
-	for _, key := range []string{"summary", "footprint", "growth", "measurements", "toolchains", "notes", "download"} {
+	for _, key := range []string{"download"} {
 		data, err := reportAssets.ReadFile("assets/icons/" + key + ".svg")
 		if err != nil {
 			panic(err)

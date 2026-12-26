@@ -1,4 +1,10 @@
 {
+  "%d modules": "모듈 %d개",
+  "%d source edits": "소스 편집 %d회",
+  "Runs: %d": "반복 %d회",
+  "Passed: %d": "측정 %d개 통과",
+  "Mean retained size": "빌드 후 남은 평균 용량",
+  "No matching measurements": "측정값이 없습니다. 필터를 변경하세요.",
   "Build footprint": "빌드 결과물 용량",
   "Summary": "요약",
   "Footprint": "용량 상세",

@@ -1,4 +1,10 @@
 {
+  "%d modules": "%d 个模块",
+  "%d source edits": "源文件编辑 %d 次",
+  "Runs: %d": "运行 %d 次",
+  "Passed: %d": "通过 %d",
+  "Mean retained size": "平均保留大小",
+  "No matching measurements": "筛选后没有测量结果。",
   "Build footprint": "构建占用",
   "Summary": "摘要",
   "Footprint": "占用",

@@ -1,4 +1,10 @@
 {
+  "%d modules": "%d modules",
+  "%d source edits": "%d source edits",
+  "Runs: %d": "Runs: %d",
+  "Passed: %d": "Passed: %d",
+  "Mean retained size": "Mean retained size",
+  "No matching measurements": "No matching measurements. Change a filter to see other runs.",
   "Build footprint": "Build footprint",
   "Summary": "Summary",
   "Footprint": "Footprint",
