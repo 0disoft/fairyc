@@ -37,7 +37,7 @@ func searchReference(input []byte, revision int) string {
 func searchSources(language string, revision int) map[string]string {
 	files := sources(language, 1, revision)
 	argument := ""
-	if revision/5%2 == 1 {
+	if usesBiasParameter(revision) {
 		argument = ", 0"
 	}
 	switch language {

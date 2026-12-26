@@ -60,7 +60,7 @@ serde_json = "1"
 regex = "1"
 `
 	argument := ""
-	if revision/5%2 == 1 {
+	if usesBiasParameter(revision) {
 		argument = ", 0"
 	}
 	files["src/main.rs"] = `mod m000;

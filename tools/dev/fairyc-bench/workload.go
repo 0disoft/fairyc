@@ -46,9 +46,23 @@ func reference(input []byte, revision, modules int) string {
 	return fmt.Sprintf("tokens=%d checksum=%d\n", tokens, checksum)
 }
 
+const signatureEditInterval = 5
+
+func editChange(revision int) string {
+	if revision%signatureEditInterval == 0 {
+		return "public-interface"
+	}
+	return "private"
+}
+
+// The extra parameter stays in the signature until the next public edit.
+func usesBiasParameter(revision int) bool {
+	return revision/signatureEditInterval%2 == 1
+}
+
 func sources(language string, modules, revision int) map[string]string {
 	files := map[string]string{}
-	publicEdit := revision/5%2 == 1
+	publicEdit := usesBiasParameter(revision)
 	switch language {
 	case "fairy":
 		files["fairy.toml"] = "schema = \"fairyc.manifest/v1\"\n[package]\nuid = \"bench.footprint\"\nname = \"bench\"\nversion = \"0.1.0\"\nlanguage = \"" + sdkstdlib.LanguageRevision + "\"\nsource = \"src\"\n"

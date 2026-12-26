@@ -130,13 +130,6 @@ func run(ctx context.Context, o Options) error {
 	return nil
 }
 
-func editChange(revision int) string {
-	if revision%5 == 0 {
-		return "public-interface"
-	}
-	return "private"
-}
-
 func runCase(ctx context.Context, o Options, a adapter, c *Case, input []byte) error {
 	root := filepath.Join(o.Output, "cases", c.ID)
 	project := filepath.Join(root, "project")
