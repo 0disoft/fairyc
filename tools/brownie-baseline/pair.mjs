@@ -37,16 +37,20 @@ export function checkLoader(build) {
 }
 
 export function checkWeb(build,profile,adapter) {
+  checkWebReceipt(build,adapter);
+  for(const key of ['language','target','sdk','compiledSDK','engineSHA256','version','emcc','compileFlags','linkFlags','exports'])
+    assert.deepEqual(profile[key],web[key],key);
+  assert.deepEqual(profile.emission.cImports.map(i=>i.symbol),web.symbols);
+  assert.deepEqual(profile.sources,['host.c','abi5_runtime.c','stage0_text_view.c']);
+}
+
+export function checkWebReceipt(build,adapter) {
   checkLoader(build);
   for(const [key,value] of Object.entries({adapter,engine:migrated.engine,lock:migrated.lock,
     sdk:web.compiledSDK,memoryBytes:web.memoryBytes,stackBytes:web.stackBytes,inputBytes:web.inputBytes,clock:web.clock}))
     assert.deepEqual(build[key],value,key);
   assert.ok(build.version.startsWith('emcc ') && build.version.split(/\s+/).includes(web.emcc));
-  for(const key of ['language','target','sdk','compiledSDK','engineSHA256','version','emcc','compileFlags','linkFlags','exports'])
-    assert.deepEqual(profile[key],web[key],key);
-  assert.deepEqual(profile.emission.cImports.map(i=>i.symbol),web.symbols);
   const sources=['host.c','abi5_runtime.c','stage0_text_view.c'];
-  assert.deepEqual(profile.sources,sources);
   assert.deepEqual(build.compile,[...sources,'scalar.c'].map(file=>
     [...web.compileFlags,'-include','brownie_move.h','-c',file,'-o',file.replace(/\.c$/,'.o')]));
   for(const [name,archive,api,src] of [['fairyc','libbrownie_move.a',web.exports,'host'],['scalar','scalar.a',web.scalarExports,'scalar']]) {

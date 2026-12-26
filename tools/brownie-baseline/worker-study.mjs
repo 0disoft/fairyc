@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkLoader,hash,loaderPin} from './pair.mjs';
+import {checkWebReceipt,hash,loaderPin} from './pair.mjs';
 import {checkControl,controlDigest} from './review.mjs';
 import {main,summarize,typedSummary} from './browser24.mjs';
 
@@ -14,7 +14,7 @@ const median=values=>{
   return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;
 };
 
-export function decision(ab,aa) {
+export function decision(ab,aa,identical=false) {
   assert.equal(ab.length,9);
   assert.equal(aa.length,4);
   assert.ok([...ab,...aa].every(x=>Number.isFinite(x)&&x>0));
@@ -24,7 +24,7 @@ export function decision(ab,aa) {
   const forward=median(ab.filter((_,i)=>i%3!==1));
   const reverse=median(ab.filter((_,i)=>i%3===1));
   const status=outside?'inconclusive-control':(forward>1.05)!==(reverse>1.05)?'inconclusive-order':
-    hits>=2?'regression-signal':'no-repeated-signal';
+    hits>=2?(identical?'inconclusive-identical':'regression-signal'):'no-repeated-signal';
   return {status,median:median(ab),forward,reverse,groups,hits,outside,ab,aa};
 }
 
@@ -48,14 +48,21 @@ export function analyze(dir) {
   const control=load('control');
   const build=readFileSync(join(dir,'web-build.json'));
   assert.equal(hash(build),first.build);
-  assert.deepEqual(JSON.parse(build).sha256,first.assets);
+  const receipt=JSON.parse(build);
+  assert.equal(receipt.schema,'fairyc.brownie-web/v1');
+  assert.deepEqual(receipt.sha256,first.assets);
+  assert.equal(receipt.review,first.review);
+  checkWebReceipt(receipt,first.adapter);
   checkControl(control);
   assert.equal(first.controlDigest,controlDigest);
   assert.equal(first.review,loaderPin);
-  checkLoader({review:first.review,sha256:first.assets});
+
   assert.equal(first.vectors,control.identity.files['web/parity.json']);
   assert.deepEqual(first.rows.page,control.rows);
-  assert.equal(Object.keys(first.typedAssets).length,8);
+  // SHA-256 of sorted [filename, SHA-256] pairs from the pinned control web/build.json.
+  const pins=Object.keys(first.typedAssets).sort().map(name=>[name,first.typedAssets[name].control]);
+  assert.equal(hash(JSON.stringify(pins)),'b83f976a214cf7e42b6da4678df141655493e60c8c598c2580774316b058cbd2','control assets');
+  const identicalTypedAssets=pins.every(([name,digest])=>(receipt.sha256[name]??digest)===digest);
   assert.equal(new Set([...runs,...controls].map(r=>r.measuredAt)).size,16,'repeated run');
   for(const r of [...runs,...controls]){
     for(const k of ['browser','review','cpu','platform','arch','playwright','build','adapter','assets','suite','vectors','grants','controlDigest']){
@@ -68,12 +75,26 @@ export function analyze(dir) {
     for(const [name,v] of Object.entries(r.typedAssets)){
       const expected=first.typedAssets[name];
       assert.equal(v.control,expected.control);
-      assert.equal(v.candidate,r.order==='aa'?v.control:expected.candidate);
+      assert.equal(v.candidate,r.order==='aa'?v.control:(receipt.sha256[name]??v.control));
     }
   }
   for(const r of runs){
     assert.equal(r.schema,'fairyc.browser-abi5/v1');
+    assert.equal(r.order,undefined);
     assert.equal(r.unit,'us per advance');
+    assert.equal(r.pairs,36);
+    assert.equal(r.engine,receipt.engine);
+    assert.equal(r.emcc,receipt.version);
+    assert.equal(r.typedUnit,'ms per tick');
+    for(const name of ['alternate1','bytes100','bytes4096'])
+      assert.deepEqual(r.typed[name],typedSummary(r.typed[name].rounds));
+    for(const name of ['direct','dual','single']){
+      const {samples,...recorded}=r.modes[name];
+      assert.deepEqual(recorded,summarize(samples));
+    }
+    assert.equal(r.lifecycle.ok.outcome,'return');
+    assert.equal(r.lifecycle.ok.error,0);
+    assert.equal(r.lifecycle.fail.outcome,'trap');
     assert.equal(r.rows.page.length,33);
     assert.deepEqual(r.rows.page,r.rows.worker);
     assert.deepEqual(r.rows,first.rows);
@@ -94,12 +115,12 @@ export function analyze(dir) {
       const result=typedSummary(rounds,r.order==="ba");
       (r.order==='aa'?aa:ab).push(result.medianRatio);
     }
-    g08[key]=decision(ab,aa);
+    g08[key]=decision(ab,aa,identicalTypedAssets);
   }
   const eligible=Object.entries(modes).filter(([,m])=>m.qualified).map(([name])=>name);
   return {schema:'fairyc.worker-study/v1',browser:first.browser,cpu:first.cpu,build:first.build,
     functional:'passed',independentAcceptance:'unverified',modes,g08,
-    identicalTypedAssets:Object.values(first.typedAssets).every(v=>v.control===v.candidate),
+    identicalTypedAssets,
     recommendation:{default:'serial',eligible,scope:'independent contiguous same-plan rows with sufficient worst-case fuel only',
       policyChanged:false,manualApprovalRequired:true}};
 }

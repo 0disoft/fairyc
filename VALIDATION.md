@@ -1814,7 +1814,13 @@ node "$b/worker-study.mjs" --summarize "$STUDY" >"$STUDY/recomputed.json"
 cmp "$STUDY/summary.json" "$STUDY/recomputed.json"
 ```
 
-The study saves the build receipt, reviewed control and raw runs. Three
+The study saves the build receipt, reviewed control and raw runs.
+Offline analysis checks the receipt against the reviewed link arguments,
+adapter identity, loader and resource limits. It checks the eight typed
+control assets against the sorted filename and digest pairs from the
+pinned control build, derives candidate hashes from the receipt or the
+unchanged control, and recomputes each saved mode and typed summary.
+Reject inconsistent captures and repeat the study in a fresh directory. Three
 fresh browsers check the 33 page and Worker vectors and lifecycle before
 measuring direct, dual and single Worker modes. Each mode must satisfy
 the movement budgets in **all three** runs. Eligibility covers only
@@ -1831,5 +1837,7 @@ the five ratios per run. Any control outside 0.95–1.05 or conflicting
 forward and reverse classifications suspends the decision. Otherwise,
 two or more group medians above 1.05 flag a repeated signal. Even then,
 identical execution assets cannot establish a compiler regression.
+A repeated signal on identical assets is marked `inconclusive-identical`
+after checking control noise and order dependence.
 Review the raw samples and machine load before acting. Local results
 never satisfy independent operator acceptance.

@@ -62,6 +62,8 @@ test('control noise and order dependence suspend G08 decisions',()=>{
   const group=Array(9).fill(1.06),control=Array(4).fill(1);
   assert.equal(decision(group,control).status,'regression-signal');
   assert.equal(decision(group,[1,1,1,0.94]).status,'inconclusive-control');
+  assert.equal(decision(group,control,true).status,'inconclusive-identical');
+  assert.equal(decision(group,[1,1,1,0.94],true).status,'inconclusive-control');
   const skew=group.map((v,i)=>i%3===1?1:v);
   assert.equal(decision(skew,control).status,'inconclusive-order');
   assert.throws(()=>decision(group.slice(1),control));
