@@ -100,6 +100,13 @@ func run(ctx context.Context, o Options) error {
 	return nil
 }
 
+func editChange(revision int) string {
+	if revision%5 == 0 {
+		return "public-interface"
+	}
+	return "private"
+}
+
 func runCase(ctx context.Context, o Options, a adapter, c *Case, input []byte) error {
 	root := filepath.Join(o.Output, "cases", c.ID)
 	project := filepath.Join(root, "project")
@@ -130,10 +137,7 @@ func runCase(ctx context.Context, o Options, a adapter, c *Case, input []byte) e
 		}
 		if step > 1 {
 			stage = "edit"
-			change = "private"
-			if revision%5 == 0 {
-				change = "public-interface"
-			}
+			change = editChange(revision)
 		}
 		files := sources(a.language, modules, revision)
 		expected := reference(input, revision, modules)

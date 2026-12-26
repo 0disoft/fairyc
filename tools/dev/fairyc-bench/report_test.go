@@ -169,3 +169,30 @@ func TestRenderRejectsNoncanonicalMatrixEntries(t *testing.T) {
 		}
 	}
 }
+
+func TestReceiptEditClassification(t *testing.T) {
+	r := fixtureReceipt()
+	r.Options.Edits = 6
+	c := &r.Cases[0]
+	clean := c.Samples[2]
+	clean.Edit = r.Options.Edits
+	c.Samples = c.Samples[:2]
+	for i, kind := range []string{"private", "private", "private", "private", "public-interface", "private"} {
+		sample := c.Samples[0]
+		sample.Stage, sample.Edit, sample.Change = "edit", i+1, kind
+		c.Samples = append(c.Samples, sample)
+	}
+	c.Samples = append(c.Samples, clean)
+	if err := validateReceipt(r); err != nil {
+		t.Fatal(err)
+	}
+	for edit, wrong := range map[int]string{4: "public-interface", 5: "private", 6: ""} {
+		sample := &c.Samples[edit+1]
+		original := sample.Change
+		sample.Change = wrong
+		if err := validateReceipt(r); err == nil {
+			t.Fatalf("accepted edit %d as %q", edit, wrong)
+		}
+		sample.Change = original
+	}
+}

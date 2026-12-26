@@ -147,6 +147,9 @@ func validateReceipt(r Receipt) error {
 					stage = "clean"
 					edit = r.Options.Edits
 				}
+				if stage == "edit" && s.Change != editChange(edit) {
+					return fmt.Errorf("invalid change type for %s edit %d: expected %q", c.ID, edit, editChange(edit))
+				}
 				if s.Stage != stage || s.Edit != edit {
 					return fmt.Errorf("invalid sample sequence for %s", c.ID)
 				}
