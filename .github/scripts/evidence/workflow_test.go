@@ -41,6 +41,7 @@ func TestRouting(t *testing.T) {
 		"windows-consumer": "(inputs.mode == 'windows-full' || inputs.mode == 'windows-consumer' || inputs.mode == 'full') && inputs.candidate_sha == ''",
 		"windows-preview":  "inputs.mode == 'windows-preview' && inputs.candidate_sha == ''",
 		"native-c":         "inputs.mode == 'full' && inputs.candidate_sha == ''",
+		"host-libraries":   "inputs.mode == 'host-libraries' && inputs.candidate_sha == ''",
 	}
 	if len(guards) != len(expected) {
 		t.Fatal(guards)
