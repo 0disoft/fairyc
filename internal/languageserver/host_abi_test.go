@@ -34,6 +34,10 @@ func TestHostABIReview(t *testing.T) {
 		return r
 	}
 	base := run("", true)
+	var emptyOut, emptyErr bytes.Buffer
+	if code := cli.Run(append(strings.Fields(cmd), "--plan-sha256", ""), root, &emptyOut, &emptyErr); code != cli.ExitBuildFailure || emptyOut.Len() != 0 || !strings.Contains(emptyErr.String(), "stale host ABI plan") {
+		t.Fatal(code, emptyOut.String(), emptyErr.String())
+	}
 	if len(base.Functions) != 2 || base.Functions[0].Symbol != "fairy_answer" || len(base.Evidence) != 2 || base.Functions[0].Effects[0] != "host:offset" {
 		t.Fatal(base)
 	}
@@ -80,6 +84,13 @@ func TestHostABIReview(t *testing.T) {
 			t.Fatal(err, got, current)
 		}
 	}
+	out.Reset()
+	send(t, &s, 2, "fairyc/hostABI", map[string]any{"textDocument": documentID{uri, 2}, "baseline": base})
+	var unpinned hostlibrary.Review
+	if err := json.Unmarshal(editorResult(t, &out), &unpinned); err != nil || !reflect.DeepEqual(current, unpinned) {
+		t.Fatal(err, unpinned)
+	}
+	query(2, "", false)
 	query(2, current.Plan, true)
 	query(1, current.Plan, false)
 	query(2, base.Plan, false)

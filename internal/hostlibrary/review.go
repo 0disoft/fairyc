@@ -73,7 +73,7 @@ func (r Review) hash() string {
 	return digest(data)
 }
 
-func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, base *Review, expected string) (*Review, error) {
+func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, base *Review, expected *string) (*Review, error) {
 	if base != nil && (base.Schema != reviewSchema || base.Target != hostTarget() || base.Plan != base.hash() || len(base.Functions) == 0) {
 		return nil, fmt.Errorf("invalid host ABI baseline")
 	}
@@ -168,7 +168,7 @@ func ReviewABI(ctx context.Context, root string, w workspaceloader.Workspace, ba
 	// EmitHostLibrary still requires an exact match for publication.
 	slices.SortFunc(r.Functions, func(a, b Signature) int { return strings.Compare(a.Symbol, b.Symbol) })
 	r.Plan = r.hash()
-	if expected != "" && expected != r.Plan {
+	if expected != nil && *expected != r.Plan {
 		return nil, fmt.Errorf("stale host ABI plan")
 	}
 	if base != nil {

@@ -16,7 +16,7 @@ func (s *server) hostABI(m message) error {
 			Version *int
 		}
 		Baseline   *hostlibrary.Review
-		PlanSHA256 string
+		PlanSHA256 *string
 	}
 	if len(m.Params) > hostlibrary.MaxReview+4096 || json.Unmarshal(m.Params, &p) != nil || p.TextDocument.Version == nil {
 		return s.invalidParams(m.ID, "expected versioned document and optional host ABI baseline")

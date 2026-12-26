@@ -169,7 +169,8 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 }
 
 func reviewHostABI(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	var path, expected string
+	var path string
+	var expected *string
 	_, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--host-library"}, {Name: "--review-abi"}, {Name: "--json"}, {Name: "--compare-abi", Kind: flagScalar}, {Name: "--plan-sha256", Kind: flagScalar}}, Required: []string{"--host-library", "--review-abi", "--json"}}, func(flag, value string) error {
 		switch flag {
 		case "--compare-abi":
@@ -178,7 +179,7 @@ func reviewHostABI(ctx context.Context, args []string, root string, out, stderr 
 			}
 			path = value
 		case "--plan-sha256":
-			expected = value
+			expected = &value
 		}
 		return nil
 	})
