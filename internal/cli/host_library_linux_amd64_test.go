@@ -357,5 +357,19 @@ func TestHostLibraryStrictABI(t *testing.T) {
 	if msg := run(prepare, ExitBuildFailure); !strings.Contains(msg, "unverified host definition") {
 		t.Fatal(msg)
 	}
+	// A weak definition can satisfy the linker, but not the strict ABI contract.
+	write("host/host.c", "__attribute__((weak)) int offset(int x){return x+1;}\n")
+	run("prepare --host-library --all --cache", 0)
+	run(build+" --cache", 0)
+	beforeWeakRejection := remoteTree(t, root)
+	for _, args := range []string{prepare + " --all --cache", build + " --strict-abi --cache"} {
+		msg := run(args, ExitBuildFailure)
+		if !strings.Contains(msg, `unverified host definition "offset"`) || !strings.Contains(msg, "strong C function") {
+			t.Fatalf("%s: unexpected rejection: %s", args, msg)
+		}
+		if !reflect.DeepEqual(beforeWeakRejection, remoteTree(t, root)) {
+			t.Fatalf("%s changed the lock or published output", args)
+		}
+	}
 	run("prepare --strict-abi", ExitInvalidInvocation)
 }
