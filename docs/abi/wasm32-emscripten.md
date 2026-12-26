@@ -908,3 +908,31 @@ The [paired rehearsal](../../VALIDATION.md#paired-brownie-language-24-rehearsal)
 links the migrated engine for native, scalar reference and browser execution.
 It uses a verification-only SDK in a new directory. The original language 21
 SDK and its deployment pointer are unchanged.
+
+## Reviewed loader generation in 4.43
+
+The [generated profile](../../tools/dev/fairyc-brownie/web370-24-loader.json)
+pins the existing language 24 overlay and the exact two output loader
+digests. The installed adapter accepts only the embedded reviews with
+a matching independent digest. The profile inherits the base engine
+contract, Emscripten 3.1.69 flags, host inputs, export lists, fixed
+16 MiB non-shared memory and 4 MiB stack. It grants no Wasm imports.
+
+The ordinary browser planner and the adapter use the same loader
+generator. The movement module loads `fairyc.wasm` and opens a session.
+The scalar module loads `scalar.wasm` and gives the verified module to
+the typed cell and session implementation. Both expose the existing
+`inspect` and `load` entry points. The generated path assembles the
+inspector and initialization code directly. It never searches a JS
+function body for text to replace.
+
+The original reviews for language 21 and 24 retain the frozen loader
+and compatibility driver. Use the original review and corresponding
+digest in a fresh output directory to roll back. Keep each complete
+asset set together. The adapter and review identifiers in the build
+receipt identify provenance and can differ for identical executable
+assets. An identical loader hash alone does not prove Wasm parity.
+
+See [the Worker study](../../VALIDATION.md#generated-loader-and-worker-study)
+for the separate functionality, performance and acceptance decisions.
+The study never changes scheduling or grants deployment approval.

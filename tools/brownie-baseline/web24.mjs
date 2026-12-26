@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {checkControl} from './review.mjs';
 import {migrated} from './migrate24.mjs';
-import {pair} from './pair.mjs';
+import {checkLoader} from './pair.mjs';
 import {scalar} from './run.mjs';
 
 assert.equal(process.argv.length,5,'usage: web24.mjs BUILD CONTROL PARITY');
@@ -16,7 +16,7 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const spec=readFileSync(parity);
 assert.equal(hash(spec),control.identity.files['web/parity.json']);
 const build=JSON.parse(readFileSync(join(root,'web-build.json')));
-assert.equal(build.review,pair.web24);
+checkLoader(build);
 assert.equal(build.engine,migrated.engine);
 assert.equal(build.lock,migrated.lock);
 const asset=name=>{

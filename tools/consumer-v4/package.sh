@@ -17,6 +17,7 @@ git archive "$rev" examples/brownie_engine/host.c examples/brownie_engine/archiv
 tar xf "$out/web.tar" -C "$out/kit/share/brownie" --strip-components=2
 git show "$rev:tools/dev/fairyc-brownie/pair370.json" >"$out/kit/share/brownie/pair370.json"
 git show "$rev:tools/dev/fairyc-brownie/web370-24.json" >"$out/kit/share/brownie/web370-24.json"
+git show "$rev:tools/dev/fairyc-brownie/web370-24-loader.json" >"$out/kit/share/brownie/web370-24-loader.json"
 git show "$rev:tools/dev/fairyc-brownie/web370.json" >"$out/kit/share/brownie/web370.json"
 for cmd in fairyc fairyc-lsp probe fairyc-brownie; do
     pkg=./cmd/$cmd

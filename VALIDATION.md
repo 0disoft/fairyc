@@ -1783,3 +1783,53 @@ both profiles. Only the public entry point is visible. Match each
 artifact hash against its own local report. Require preservation of
 the prior lock and artifact on link failure. Windows acceptance requires
 loading the DLL through the generated import library on a real runner.
+
+### Generated loader and Worker study
+
+Use the trusted inputs, local Chrome, Playwright, Emscripten, control
+bundle and three grants from the language 24 browser rehearsal. Use
+an installed kit built from this revision and three new output paths.
+The two web builds may each take several minutes. Run them serially
+on a shared machine. The adapter allows twelve minutes for each link
+driver including compilation of the two engine translation units.
+
+```sh
+set -eu
+b=tools/brownie-baseline
+node --test "$b"/*.test.mjs
+go test -mod=readonly ./tools/dev/fairyc-brownie
+go test -mod=readonly ./internal/cdriver -run 'TestBrowser|TestFrameV2Cache'
+bash "$b/test-web.sh" "$KIT" "$ENGINE24" "$BROWNIE/tools/web" \
+  29976e9819408c065cd4ec78de2d52117564211c515a0c87122823a20e5c8f87 "$LEGACY" 24
+bash "$b/test-web.sh" "$KIT" "$ENGINE24" "$BROWNIE/tools/web" \
+  54bc52cef96a1c9778c30694b7076533bb387cee74f039a4795702ed749a765b "$WEB" 24-loader
+for dir in "$LEGACY" "$WEB"; do
+  node "$b/web24.mjs" "$dir" "$CONTROL" "$BUNDLE/web/parity.json"
+done
+diff -rq --exclude=web-build.json "$LEGACY" "$WEB"
+pin=$(sha256sum "$WEB/web-build.json" | cut -d' ' -f1)
+node "$b/worker-study.mjs" "$WEB" "$pin" "$KIT/bin/fairyc-brownie" \
+  "$CONTROL" "$BUNDLE/web" "$GRANTS" "$STUDY"
+node "$b/worker-study.mjs" --summarize "$STUDY" >"$STUDY/recomputed.json"
+cmp "$STUDY/summary.json" "$STUDY/recomputed.json"
+```
+
+The study saves the build receipt, reviewed control and raw runs. Three
+fresh browsers check the 33 page and Worker vectors and lifecycle before
+measuring direct, dual and single Worker modes. Each mode must satisfy
+the movement budgets in **all three** runs. Eligibility covers only
+contiguous independent rows under a single plan with worst-case fuel
+reserved. Single rows remain serial by default.
+
+G08 uses separate sessions for bytes (1 and 1,000 rows), same plan
+(1,000 rows) and a fuelBatch trap (1 row). Each fresh browser records
+five paired rounds of 100 ticks per side after warmup. Three groups of
+forward, reverse, forward runs are interleaved with four original versus
+original controls. Reversing order changes which side goes first, while
+ratios always divide candidate p95 by original p95. Use the median of
+the five ratios per run. Any control outside 0.95–1.05 or conflicting
+forward and reverse classifications suspends the decision. Otherwise,
+two or more group medians above 1.05 flag a repeated signal. Even then,
+identical execution assets cannot establish a compiler regression.
+Review the raw samples and machine load before acting. Local results
+never satisfy independent operator acceptance.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/0disoft/fairyc/internal/cbackend"
@@ -61,5 +62,21 @@ func TestWeb24Review(t *testing.T) {
 	bad := bytes.Replace(web24Review, []byte("2.2.0"), []byte("2.0.0"), 1)
 	if _, err := approvedInputs(bad, hashNative(bad)); err == nil {
 		t.Fatal("accepted substituted SDK")
+	}
+}
+
+func TestGeneratedLoaderReview(t *testing.T) {
+	const pin = "54bc52cef96a1c9778c30694b7076533bb387cee74f039a4795702ed749a765b"
+	current, err := approvedInputs(loaderReview, pin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior, err := approvedInputs(web24Review, hashNative(web24Review))
+	if err != nil || !reflect.DeepEqual(current, prior) {
+		t.Fatal("loader profile must inherit the frozen engine, kit and host", err)
+	}
+	bad := bytes.Replace(loaderReview, []byte("verified-module"), []byte("session"), 1)
+	if _, err := approvedInputs(bad, hashNative(bad)); err == nil {
+		t.Fatal("self-approved initialization")
 	}
 }

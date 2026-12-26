@@ -24,8 +24,21 @@ export function checkNative(build,profile,revision,adapter) {
   assert.deepEqual(build.imports.map(i=>i.symbol),web.symbols);
 }
 
+export const loaderPin='54bc52cef96a1c9778c30694b7076533bb387cee74f039a4795702ed749a765b';
+
+export function checkLoader(build) {
+  if(build.review===pair.web24) return;
+  assert.equal(build.review,loaderPin);
+  const data=source('web370-24-loader.json');
+  assert.equal(hash(data),loaderPin);
+  const profile=JSON.parse(data);
+  assert.equal(profile.overlay,pair.web24);
+  for(const m of profile.modules) assert.equal(build.sha256[m.module+'.mjs'],m.sha256);
+}
+
 export function checkWeb(build,profile,adapter) {
-  for(const [key,value] of Object.entries({adapter,review:pair.web24,engine:migrated.engine,lock:migrated.lock,
+  checkLoader(build);
+  for(const [key,value] of Object.entries({adapter,engine:migrated.engine,lock:migrated.lock,
     sdk:web.compiledSDK,memoryBytes:web.memoryBytes,stackBytes:web.stackBytes,inputBytes:web.inputBytes,clock:web.clock}))
     assert.deepEqual(build[key],value,key);
   assert.ok(build.version.startsWith('emcc ') && build.version.split(/\s+/).includes(web.emcc));

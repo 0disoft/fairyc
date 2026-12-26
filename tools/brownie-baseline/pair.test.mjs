@@ -34,3 +34,13 @@ test('web pair rejects wrong target options, memory and host symbols',()=>{
   for(const change of [{target:pair.target},{language:21},{emission:{cImports:[]}}])
     assert.throws(()=>checkWeb(build,{...profile,...change},'current'));
 });
+
+import {checkLoader,loaderPin} from './pair.mjs';
+test('generated loader review binds each public module to its own approved bytes',()=>{
+  const sha256={'fairyc.mjs':'872a70eb940a354865b45468e5e9039fc7b8e56214cba9f829e9a1e74867667c',
+    'scalar.mjs':'0239f76e910522d4ef307c208719e75f54dbb38a7a58c9b8ec5bda3ae4c6b4a0'};
+  checkLoader({review:loaderPin,sha256});
+  for(const file of Object.keys(sha256))
+    assert.throws(()=>checkLoader({review:loaderPin,sha256:{...sha256,[file]:'changed'}}));
+  assert.throws(()=>checkLoader({review:'unknown',sha256}));
+});

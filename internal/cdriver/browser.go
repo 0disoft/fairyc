@@ -21,9 +21,6 @@ const (
 	browserStack           = 1 << 20
 )
 
-//go:embed browser_loader.mjs
-var browserLoader string
-
 //go:embed browser_scalar.mjs
 var scalarAPI string
 
@@ -134,11 +131,10 @@ func (p BrowserPlan) buildBrowserLibrary(ctx context.Context, metrics *BrowserCa
 
 func (p BrowserPlan) verifyBrowserLibrary(dir string, wasm []byte, invoke func(string, ...string) (string, error), metrics *BrowserCacheMetrics) (BrowserLibrary, error) {
 	library := p.library
-	api, err := json.Marshal(p.Exports)
+	loader, err := p.loaderSpec().Render(p.loaderAPI)
 	if err != nil {
 		return BrowserLibrary{}, err
 	}
-	loader := []byte(fmt.Sprintf("const api = %s, pages = %d, maxPages = %d;\n%s\n%s", api, p.MemoryBytes/65536, p.MaximumMemoryBytes/65536, browserLoader, p.loaderAPI))
 	inspect := "inspect"
 	if p.bindings {
 		suffix, err := p.checkedLoader(wasm)

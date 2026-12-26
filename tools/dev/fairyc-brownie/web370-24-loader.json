@@ -1,0 +1,8 @@
+{
+  "schema": "fairyc.brownie-loader/v1",
+  "overlay": "29976e9819408c065cd4ec78de2d52117564211c515a0c87122823a20e5c8f87",
+  "modules": [
+    {"module":"fairyc","initialization":"session","sha256":"872a70eb940a354865b45468e5e9039fc7b8e56214cba9f829e9a1e74867667c"},
+    {"module":"scalar","initialization":"verified-module","sha256":"0239f76e910522d4ef307c208719e75f54dbb38a7a58c9b8ec5bda3ae4c6b4a0"}
+  ]
+}

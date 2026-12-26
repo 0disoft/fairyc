@@ -36,6 +36,9 @@ func approvedInputs(data []byte, digest string) (webInputs, error) {
 	if hashNative(data) != digest {
 		return inputs, fmt.Errorf("web review digest mismatch")
 	}
+	if bytes.Equal(data, loaderReview) {
+		data = web24Review
+	}
 	if bytes.Equal(data, web24Review) {
 		var overlay struct {
 			Base   string
@@ -122,6 +125,16 @@ func web(review, digest, root, brownie, out string) error {
 			return err
 		}
 	}
+	if bytes.Equal(data, loaderReview) {
+		if err = renderLoaders(tmp); err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(tmp, "overlay.json"), web24Review, 0600); err != nil {
+			return err
+		}
+	} else if err = os.WriteFile(filepath.Join(tmp, "legacy-loader.mjs"), legacyLoader, 0600); err != nil {
+		return err
+	}
 	if err = generateEngine(engine, tmp, true); err != nil {
 		return err
 	}
@@ -134,7 +147,7 @@ func web(review, digest, root, brownie, out string) error {
 	if err = os.WriteFile(filepath.Join(tmp, "web.mjs"), webDriver, 0600); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "web.mjs", exe)
 	cmd.Dir = tmp

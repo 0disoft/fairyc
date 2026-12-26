@@ -97,12 +97,14 @@ export async function measure(mode,pairs) {
 // Replay the three previous Chrome outliers with fresh plans for each side.
 export async function typed(side,scenario,grants) {
   const {TypedWorker,TypedPlanSession}=await import('./'+side+'/typed-client.mjs');
-  const session=scenario!=='bytes100';
-  const binary=scenario!=='alternate1';
-  const n=session?(binary?4096:1):100;
+  const stop=scenario==='stop1';
+  const session=!stop && scenario!=='bytes100';
+  const binary=scenario.startsWith('bytes');
+  const n={alternate1:1,bytes100:100,bytes4096:4096,bytes1:1,bytes1000:1000,same1000:1000,stop1:1}[scenario];
+  check(n,'unknown typed scenario');
   const cap=binary?99:5;
   const key=binary?'ledger':'move_x_v1';
-  const rows=Array.from({length:n},()=>binary?[Uint8Array.of(70,66,1,1,1,2,0,3,144)]:[10,3]);
+  const rows=Array.from({length:n},()=>binary?[Uint8Array.of(70,66,1,1,1,2,0,3,144)]:stop?[2147483647,1]:[10,3]);
   const steps=rows.map(args=>({key,args,cap}));
   const options={tickFuel:BigInt(n*cap),tickTimeoutMs:60000};
   const worker=session?new TypedPlanSession():new TypedWorker();
@@ -116,7 +118,9 @@ export async function typed(side,scenario,grants) {
       const result=session?await worker.tick(plan,steps,options):await worker.tickMany(plan,rows,batch);
       const elapsed=performance.now()-start;
       const fuel=binary?98:5;
-      check(result.committed && result.events.length===n && result.spent===BigInt(fuel*n) &&
+      if(stop) check(!result.committed && !result.events && result.index===0 &&
+        result.event.outcome==='trap' && result.event.error===6 && result.event.fuel_used===4 && result.spent===4n,scenario);
+      else check(result.committed && result.events.length===n && result.spent===BigInt(fuel*n) &&
         result.events.every(e=>e.outcome==='return' && e.value===(binary?1536n:13) && e.fuel_used===fuel),scenario);
       if(i) samples.push(elapsed);
     }

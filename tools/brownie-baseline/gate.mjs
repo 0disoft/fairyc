@@ -9,7 +9,7 @@ import {brownieReview,controlDigest} from './review.mjs';
 import {verifyTree,checkTrace,migrated} from './migrate24.mjs';
 import {scalar} from './run.mjs';
 import {verifyPair} from "./candidate.mjs";
-import {pair} from "./pair.mjs";
+import {checkLoader} from "./pair.mjs";
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const read=(dir,file)=>readFileSync(join(dir,file));
@@ -120,7 +120,7 @@ export async function gate(root,paired) {
   if(paired) {
     assert.ok(engine24);
     assert.equal(bundle.schema,"fairyc.brownie-pair-run/v1");
-    assert.equal(web.review,pair.web24);
+    checkLoader(web);
     const actual=verifyPair(root);
     for(const key of Object.keys(actual)) assert.deepEqual(bundle[key],actual[key]);
     for(const name of ["chrome","parity","sdk","consumers"]) assert.equal(hash(read(root,name+".log")),bundle.checks[name].log_sha256);

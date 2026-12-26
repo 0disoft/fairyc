@@ -27,8 +27,12 @@ type browserCache struct {
 }
 
 func (p BrowserPlan) browserKey(version string, sdk [32]byte) ([32]byte, error) {
+	body, err := p.loaderSpec().body()
+	if err != nil {
+		return [32]byte{}, err
+	}
 	h := sha256.New()
-	err := json.NewEncoder(h).Encode([]any{"fairyc.wasm-cache/v1", p, p.library.HeaderName(), p.library.Header, p.library.Source, p.library.Browser, p.library.BrowserFunctions, p.runtimeSource, p.bindings, browserLoader, p.loaderAPI, checkedAPI, version, sdk})
+	err = json.NewEncoder(h).Encode([]any{"fairyc.wasm-cache/v1", p, p.library.HeaderName(), p.library.Header, p.library.Source, p.library.Browser, p.library.BrowserFunctions, p.runtimeSource, p.bindings, body, p.loaderAPI, checkedAPI, version, sdk})
 	if err == nil && p.bindings && p.library.Browser.Options.BrowserFramesV2 {
 		err = json.NewEncoder(h).Encode([]any{frameBindingsV2, p.declarations()})
 	}

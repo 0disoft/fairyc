@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
+import {cpus} from 'node:os';
 import {once} from 'node:events';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -28,10 +29,10 @@ export function summarize(samples) {
   return {rows,withinBudget:rows[0].ratio<=1.05 && rows[2].ratio<=0.85};
 }
 
-export function typedSummary(rounds) {
+export function typedSummary(rounds,reverse=false) {
   assert.equal(rounds.length,5);
   const ratios=rounds.map(({control,candidate,candidateFirst},i)=>{
-    assert.equal(candidateFirst,i%2===1);
+    assert.equal(candidateFirst,(i%2===1)!==reverse);
     for(const values of [control,candidate]) {
       assert.equal(values.length,100);
       for(const v of values) assert.ok(Number.isFinite(v) && v>=0);
@@ -42,7 +43,7 @@ export function typedSummary(rounds) {
   return {ratios,medianRatio:ratios.toSorted((a,b)=>a-b)[2],rounds};
 }
 
-function site(root,build,baseline,grants,control) {
+function site(root,build,baseline,grants,control,aa) {
   const files=new Map([['/','<!doctype html><title>Fairy C verification</title>']]);
   const asset=name=>{
     const data=read(root,name);
@@ -78,7 +79,7 @@ function site(root,build,baseline,grants,control) {
   for(const name of ['typed-client.mjs','typed-worker.mjs','worker-compat.mjs','typed-batch.mjs',
     'typed-cells.mjs','scalar.mjs','scalar.wasm','deadline.mjs']) {
     const before=original(name);
-    const after=files.get('/'+name)??before;
+    const after=aa?before:files.get('/'+name)??before;
     files.set('/control/'+name,before);
     files.set('/candidate/'+name,after);
     typedAssets[name]={control:hash(before),candidate:hash(after)};
@@ -93,7 +94,7 @@ function site(root,build,baseline,grants,control) {
   return {server,typedAssets,approvals};
 }
 
-async function main(root,pin,adapter,controlFile,baseline,grants,out) {
+export async function main(root,pin,adapter,controlFile,baseline,grants,out,order) {
   const bytes=read(root,'web-build.json');
   assert.equal(hash(bytes),pin,'web build digest mismatch');
   const build=JSON.parse(bytes);
@@ -108,19 +109,42 @@ async function main(root,pin,adapter,controlFile,baseline,grants,out) {
   assert.equal(hash(spec),control.identity.files['web/parity.json']);
   const require=createRequire(import.meta.url);
   const {chromium}=require('playwright');
-  const {server,typedAssets,approvals}=site(root,build,baseline,grants,control);
+  const {server,typedAssets,approvals}=site(root,build,baseline,grants,control,order==='aa');
   let browser,timer;
   try {
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     browser=await chromium.launch({channel:'chrome',headless:true});
-    timer=setTimeout(()=>browser.close(),180000);
+    timer=setTimeout(()=>browser.close(),360000);
     const page=await browser.newPage();
     const errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     await page.goto('http://127.0.0.1:'+server.address().port);
     const isolated=await page.evaluate(()=>crossOriginIsolated);
     assert.equal(isolated,true);
+    const metadata={measuredAt:new Date().toISOString(),browser:browser.version(),cpu:cpus()[0].model,playwright:require('playwright/package.json').version,
+      platform:process.platform,arch:process.arch,isolated,controlDigest,build:pin,adapter:adapterHash,
+      review:build.review,assets:build.sha256,typedAssets,grants:hash(JSON.stringify(approvals)),vectors:hash(spec),
+      suite:hash(readFileSync(new URL('browser-suite.mjs',import.meta.url)))};
+    if(order) {
+      assert.ok(['ab','ba','aa'].includes(order));
+      const cases={};
+      for(const scenario of ['bytes1','stop1','bytes1000','same1000']){
+        const rounds=[];
+        for(let i=0;i<5;i++){
+          const row={candidateFirst:(i%2===1)!==(order==='ba')};
+          for(const side of row.candidateFirst?['candidate','control']:['control','candidate']){
+            row[side]=await page.evaluate(async args=>(await import('./browser-suite.mjs')).typed(...args),
+              [side,scenario,approvals]);
+          }
+          rounds.push(row);
+        }
+        cases[scenario]=rounds;
+      }
+      assert.deepEqual(errors,[]);
+      writeFileSync(out,JSON.stringify({...metadata,schema:'fairyc.worker-control/v1',order,unit:'ms per tick',cases})+'\n',{flag:'wx'});
+      return;
+    }
     const rows=await page.evaluate(async spec=>(await import('./browser-suite.mjs')).parity(spec),JSON.parse(spec));
     assert.deepEqual(rows.page,control.rows);
     assert.deepEqual(rows.worker,control.rows);
@@ -148,9 +172,8 @@ async function main(root,pin,adapter,controlFile,baseline,grants,out) {
       console.log(scenario,typed[scenario].medianRatio);
     }
     assert.deepEqual(errors,[]);
-    const report={grants:hash(JSON.stringify(approvals)),schema:'fairyc.browser-abi5/v1',browser:browser.version(),playwright:require('playwright/package.json').version,
-      isolated,platform:process.platform,arch:process.arch,controlDigest,build:pin,adapter:adapterHash,emcc:build.version,
-      engine:build.engine,assets:build.sha256,rows,lifecycle,pairs,unit:'us per advance',modes,typedAssets,typedUnit:'ms per tick',typed};
+    const report={...metadata,schema:'fairyc.browser-abi5/v1',emcc:build.version,
+      engine:build.engine,rows,lifecycle,pairs,unit:'us per advance',modes,typedUnit:'ms per tick',typed};
     writeFileSync(out,JSON.stringify(report,null,2)+'\n',{flag:'wx'});
   } finally {
     clearTimeout(timer);

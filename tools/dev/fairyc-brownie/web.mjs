@@ -8,7 +8,9 @@ const hash=file=>createHash("sha256").update(read(file)).digest("hex");
 const text=file=>read(file,"utf8");
 const baseReview=JSON.parse(text("base.json")), selected=JSON.parse(text("review.json"));
 if(selected.schema==="fairyc.brownie-web-overlay/v1") assert.equal(selected.base,hash("base.json"));
-const review={...baseReview,...selected}, profile=JSON.parse(text("engine-profile.json"));
+const generated=selected.schema==="fairyc.brownie-loader/v1";
+if(generated) assert.equal(hash("overlay.json"),selected.overlay);
+const review={...baseReview,...(generated?JSON.parse(text("overlay.json")):selected)}, profile=JSON.parse(text("engine-profile.json"));
 const target=JSON.parse(text("target.json"));
 for(const key of ["engineSHA256","target","language","sdk","emcc","compileFlags","linkFlags","exports"]) {
     assert.deepEqual(profile[key],review[key],key);
@@ -34,8 +36,6 @@ for (const file of [...profile.sources,"scalar.c"]) {
     compile.push(args);
 }
 const {memoryBytes,stackBytes,inputBytes}=review;
-const stackAPI=["emscripten_stack_init","emscripten_stack_get_free","emscripten_stack_get_base",
-    "emscripten_stack_get_end","emscripten_stack_get_current","__set_stack_limits"];
 async function link(scalar) {
     const base=scalar?"scalar":"fairyc", api=scalar?review.scalarExports:review.exports;
     const archive=scalar?"scalar.a":"libbrownie_move.a";
@@ -46,18 +46,12 @@ async function link(scalar) {
     const args=[archive,...profile.compileFlags,...profile.linkFlags,"-sINITIAL_MEMORY="+memoryBytes,
         "-sSTACK_SIZE="+stackBytes,"-sEXPORTED_FUNCTIONS=_"+api.join(",_"),"-o",base+".wasm"];
     run("emcc",args);
-    let loader=text("browser_loader.mjs");
-    if(scalar) {
-        for(const [from,to] of [["./fairyc.wasm","./scalar.wasm"],["export async function load(","async function loadVerifiedModule("],
-            ["return openModule(module);","return module;"]]) {
-            assert.equal(loader.split(from).length,2,"unexpected loader at "+from);
-            loader=loader.replace(from,to);
-        }
-        loader+="\n"+text("typed-cells.mjs");
+    if(generated) {
+        assert.equal(hash(base+".mjs"),selected.modules[Number(scalar)].sha256);
+    } else {
+        const {legacy}=await import("./legacy-loader.mjs");
+        legacy({text,write,base,api,scalar,memoryBytes,stackBytes});
     }
-    const pages=memoryBytes/65536;
-    write(base+".mjs","const api="+JSON.stringify([...api,...stackAPI])+", pages="+pages+", maxPages="+pages+
-        ", stackBytes="+stackBytes+";\n"+loader+"\n"+text(scalar?"scalar-session.js":"session.mjs"));
     const {inspect}=await import("./"+base+".mjs");
     const module=await inspect(read(base+".wasm"));
     const {exports:e}=await WebAssembly.instantiate(module);

@@ -47,3 +47,26 @@ test('a stale plan must fail for the expected reason in each JS realm',()=>{
     assert.throws(()=>scalarRows(vm,spec),/expected stale plan rejection/);
   }
 });
+
+import {decision,movement} from './worker-study.mjs';
+
+test('each of three fresh movement runs must clear both thresholds',()=>{
+  const runs=[samples(),samples(),samples()];
+  assert.equal(movement(runs).qualified,true);
+  runs[2][1].grouped=106;
+  assert.equal(movement(runs).qualified,false);
+  assert.throws(()=>movement(runs.slice(1)));
+});
+
+test('control noise and order dependence suspend G08 decisions',()=>{
+  const group=Array(9).fill(1.06),control=Array(4).fill(1);
+  assert.equal(decision(group,control).status,'regression-signal');
+  assert.equal(decision(group,[1,1,1,0.94]).status,'inconclusive-control');
+  const skew=group.map((v,i)=>i%3===1?1:v);
+  assert.equal(decision(skew,control).status,'inconclusive-order');
+  assert.throws(()=>decision(group.slice(1),control));
+  assert.throws(()=>decision(group,[1,1,1,NaN]));
+  const reversed=Array.from({length:5},(_,i)=>({candidateFirst:i%2===0,control:Array(100).fill(1),candidate:Array(100).fill(2)}));
+  assert.equal(typedSummary(reversed,true).medianRatio,2);
+  assert.throws(()=>typedSummary(reversed));
+});
