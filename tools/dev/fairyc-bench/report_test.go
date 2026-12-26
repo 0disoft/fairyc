@@ -196,3 +196,26 @@ func TestReceiptEditClassification(t *testing.T) {
 		sample.Change = original
 	}
 }
+
+func TestReceiptInputLimit(t *testing.T) {
+	const document = `{"commit":"abc"}`
+	for _, tc := range []struct {
+		input string
+		limit int
+		valid bool
+	}{
+		{document, len(document), true},
+		{document + " \r\n", len(document) + 3, true},
+		{document, len(document) - 1, false},
+		{document + " ", len(document), false},
+		{document + " \n{}", len(document) + 2, false},
+		{document + " {}", len(document) + 3, false},
+		{`{"unknown":1}`, 100, false},
+	} {
+		var r Receipt
+		err := decodeReceipt(strings.NewReader(tc.input), int64(tc.limit), &r)
+		if (err == nil) != tc.valid || tc.valid && r.Commit != "abc" {
+			t.Fatalf("input %q, limit %d: commit %q, err %v", tc.input, tc.limit, r.Commit, err)
+		}
+	}
+}

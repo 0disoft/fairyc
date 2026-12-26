@@ -40,16 +40,25 @@ func renderCLI(args []string) error {
 		return err
 	}
 	defer file.Close()
-	decoder := json.NewDecoder(io.LimitReader(file, 64<<20))
-	decoder.DisallowUnknownFields()
 	var receipt Receipt
-	if err := decoder.Decode(&receipt); err != nil {
+	if err := decodeReceipt(file, 64<<20, &receipt); err != nil {
 		return err
 	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
+	return renderLocales(receipt, output, codes)
+}
+
+func decodeReceipt(input io.Reader, limit int64, receipt *Receipt) error {
+	// Reserve one byte to distinguish a real EOF from the reader's cutoff.
+	bounded := &io.LimitedReader{R: input, N: limit + 1}
+	decoder := json.NewDecoder(bounded)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(receipt); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF || bounded.N == 0 {
 		return errors.New("receipt contains trailing data or exceeds 64 MiB")
 	}
-	return renderLocales(receipt, output, codes)
+	return nil
 }
 
 func validateReceipt(r Receipt) error {
