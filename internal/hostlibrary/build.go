@@ -78,6 +78,11 @@ func (p *Project) execute(parent context.Context, release, enabled bool, expecte
 	}
 	defer os.RemoveAll(dir)
 	if hostTarget() == windowsTarget {
+		// Match the long paths MSVC records even when TEMP uses an 8.3 alias.
+		dir, err = filepath.EvalSymlinks(dir)
+		if err != nil {
+			return nil, obs, fmt.Errorf("resolve host build directory: %w", err)
+		}
 		return p.buildMSVC(ctx, dir, release)
 	}
 	cc, err := exec.LookPath("gcc")
