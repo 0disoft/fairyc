@@ -153,3 +153,20 @@ func TestCBuildUsesLiteralProjectDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestInventoryIgnoresParentDirectoryNames(t *testing.T) {
+	for _, name := range []string{"incremental", ".zig-cache", "output.dSYM"} {
+		root := filepath.Join(t.TempDir(), name)
+		project := filepath.Join(root, "project")
+		if err := writeSources(project, map[string]string{"build/main.obj": "1234", "build/debug.pdb": "12"}); err != nil {
+			t.Fatal(err)
+		}
+		f, err := inventory(project, filepath.Join(root, "state"), filepath.Join(project, "build", "bench"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Intermediate != 4 || f.Debug != 2 || f.Total != 6 {
+			t.Errorf("%s: %+v", name, f)
+		}
+	}
+}

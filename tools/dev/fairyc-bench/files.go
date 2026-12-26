@@ -72,7 +72,14 @@ func inventory(project, state, binary string) (Footprint, error) {
 				return fmt.Errorf("non-regular measured file: %s", path)
 			}
 			size := info.Size()
-			lower := strings.ToLower(filepath.ToSlash(path))
+			var lower string
+			if root != state {
+				relative, err := filepath.Rel(project, path)
+				if err != nil {
+					return err
+				}
+				lower = "/" + strings.ToLower(filepath.ToSlash(relative))
+			}
 			switch {
 			case path == binary:
 				result.Binary += size
