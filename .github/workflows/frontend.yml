@@ -302,3 +302,15 @@ jobs:
           cache: false
       - name: Check host locks and run native consumers in both profiles
         run: go test -mod=readonly -count=1 -v -run '^(TestHostOffsetConsumers|TestHostMSVC.*|TestMSVCNativeProfiles|TestMSVCLockEvidence|TestMSVCDefaultLibrariesFromLinkTrace)$' ./internal/lockfile ./internal/cdriver ./internal/hostlibrary ./internal/cli
+
+  windows-vsix-tests:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 68308e2596627f562d8b6558dd127d08ababeefc
+      - run: |
+          if ((git rev-parse HEAD) -ne '68308e2596627f562d8b6558dd127d08ababeefc') { throw 'Wrong revision' }
+          node --test tools/vsix-source.test.mjs
