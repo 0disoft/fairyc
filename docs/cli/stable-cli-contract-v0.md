@@ -183,6 +183,50 @@ versioned exports. It requires sorted imports, fc5.h and bridge.inc. See
 [host staging](../../VALIDATION.md#linux-host-library-rehearsal) for the
 pinned host files. A successful link does not qualify an engine for deployment.
 
+### Explain a locked host build
+
+Use `--explain-build --json` together to replace the output path on
+stdout with one `fairyc.host-build/v1` object. To compare a later build,
+save the first successful report under a different name in `build/`.
+Create the directory before redirecting stdout.
+
+```sh
+mkdir -p build
+fairyc build-lib --host-library --locked --release --output build/libdemo.so \
+  --explain-build --json >build/first.json
+fairyc build-lib --host-library --locked --release --output build/libdemo.so \
+  --explain-build --json --compare-build build/first.json
+```
+
+The optional baseline must be a regular UTF-8 JSON report from a
+published build, at most 1 MiB, with a canonical `build/*.json` path.
+Here `published` means the requested library was written locally.
+The baseline is diagnostic data only. It cannot authorize a build,
+change a command or bypass verification. No report is saved automatically.
+
+- `plan` records target, profile, release mode, ordered input names,
+  kinds and SHA-256 digests, ordered compilation units and link arguments.
+  The generated exports map follows the sorted input files.
+- `compilerSha256` identifies the selected GCC executable file, which
+  may be a wrapper. It does not identify every downstream tool.
+  `preprocessed` maps source names to translation unit hashes.
+  `imageSha256` identifies the linked bytes and `lockSha256` is the
+  computed host lock entry. These are distinct from the full lockfile hash.
+- `preprocess`, `compile` and `link` contain `calls` and cumulative
+  `elapsedNs` for GCC subprocesses. Timings never affect lock or
+  comparison results. The report excludes temporary root paths,
+  environment variables and source contents.
+- `comparison` is `unavailable` without a baseline. Otherwise it is
+  `changed` or `unchanged`. The `changes` array lists observed differences
+  such as `compiler`, `configuration`, `source:host.c`, `header:config.h`,
+  `preprocessed:host.c`, `generated:engine.c`, `manifest:fairy.host.json`,
+  `exports:exports.map`, `removed_inputs`, `image` or `lock`. Several
+  differences can have a single cause. A match still recompiles and links.
+- After a complete link, a mismatching lock yields `status: lock_mismatch`,
+  exit 6 and a diagnostic on stderr. The requested `output` is not replaced.
+  Other failures, including source lock rejection before emission, need
+  not produce a report. Check the exit code before consuming the output.
+
 `internal/cdriver` owns platform execution, trap-channel receipt validation,
 output rejection and process-status normalization. Windows run stays isolated,
 Linux stable run uses the workspace root, and native tests run isolated on

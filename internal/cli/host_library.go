@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -47,8 +48,15 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 }
 
 func buildHostLibrary(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	var output string
-	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
+	var output, baseline string
+	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--explain-build"}, {Name: "--json"}, {Name: "--compare-build", Kind: flagScalar}, {Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
+		if flag == "--compare-build" {
+			if _, err := validateBuildOutput(value); err != nil || !strings.HasSuffix(value, ".json") {
+				return fmt.Errorf("expected a build/ path ending in .json")
+			}
+			baseline = value
+			return nil
+		}
 		if flag != "--output" {
 			return nil
 		}
@@ -60,6 +68,17 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	})
 	if err != nil {
 		return invocationError(stderr, err.Error())
+	}
+	explain := flags["--explain-build"]
+	if explain != flags["--json"] || baseline != "" && !explain {
+		return invocationError(stderr, "host reports require --explain-build --json")
+	}
+	var prev *hostBuildReport
+	if baseline != "" {
+		prev, err = readHostBaseline(ctx, root, baseline)
+		if err != nil {
+			return buildFailure(stderr, err)
+		}
 	}
 	path := filepath.Join(root, lockfile.FileName)
 	doc, observed, err := lockfile.Read(path)
@@ -85,11 +104,16 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	if err = p.Emit(w); err != nil {
 		return buildFailure(stderr, err)
 	}
-	image, sum, err := p.Build(ctx, release)
+	image, obs, err := p.BuildObserved(ctx, release)
 	if err != nil {
 		return buildFailure(stderr, err)
 	}
-	if sum != expected {
+	if obs.Lock != expected {
+		if explain {
+			if err := json.NewEncoder(out).Encode(hostReport(obs, prev, output, "lock_mismatch")); err != nil {
+				return outputError(stderr)
+			}
+		}
 		return buildFailure(stderr, fmt.Errorf("host lock mismatch; review inputs and rerun fairyc prepare --host-library --all"))
 	}
 	if err = checkHostInputs(ctx, root, p, doc); err != nil {
@@ -100,6 +124,12 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	}
 	if err = publishBuildArtifactWithOptions(root, output, image, true, buildPublicationOptions{Context: ctx, Mode: 0644}); err != nil {
 		return buildFailure(stderr, err)
+	}
+	if explain {
+		if err := json.NewEncoder(out).Encode(hostReport(obs, prev, output, "published")); err != nil {
+			return publishedOutputError(stderr, output, err)
+		}
+		return ExitSuccess
 	}
 	if _, err = fmt.Fprintln(out, output); err != nil {
 		return publishedOutputError(stderr, output, err)

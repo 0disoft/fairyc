@@ -4,69 +4,84 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
-	"strings"
 	"time"
 )
+
+const linuxTarget = "x86_64-linux-gnu"
 
 // Key keeps host libraries separate from executable and run locks.
 func Key(release bool) string {
 	if release {
-		return "x86_64-linux-gnu/host-release"
+		return linuxTarget + "/host-release"
 	}
-	return "x86_64-linux-gnu/host-development"
+	return linuxTarget + "/host-development"
 }
 
-// Link actual shared objects even for prepare --dry-run. Hash the exact
-// preprocessed units consumed by GCC, including transitive system headers.
+type Stage struct {
+	Calls     int   `json:"calls"`
+	ElapsedNS int64 `json:"elapsedNs"`
+}
+type Observation struct {
+	Plan         Plan              `json:"plan"`
+	Compiler     string            `json:"compilerSha256"`
+	Preprocessed map[string]string `json:"preprocessed"`
+	Preprocess   Stage             `json:"preprocess"`
+	Compile      Stage             `json:"compile"`
+	Link         Stage             `json:"link"`
+	Image        string            `json:"imageSha256"`
+	Lock         string            `json:"lockSha256"`
+}
+
 func (p *Project) Build(parent context.Context, release bool) ([]byte, string, error) {
+	image, obs, err := p.BuildObserved(parent, release)
+	return image, obs.Lock, err
+}
+
+// Run the same real link even for a dry run. Only the original v1 inputs
+// enter the lock digest. Timing and presentation are never part of the key.
+func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, Observation, error) {
+	var obs Observation
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		return nil, "", fmt.Errorf("host libraries require Linux AMD64 GCC")
+		return nil, obs, fmt.Errorf("host libraries require Linux AMD64 GCC")
 	}
 	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "fairyc-host-")
 	if err != nil {
-		return nil, "", err
+		return nil, obs, err
 	}
 	defer os.RemoveAll(dir)
 	cc, err := exec.LookPath("gcc")
 	if err != nil {
-		return nil, "", err
+		return nil, obs, err
 	}
 	binary, err := os.ReadFile(cc)
 	if err != nil {
-		return nil, "", err
+		return nil, obs, err
 	}
+	plan, files := p.buildPlan(release)
+	obs = Observation{Plan: plan, Compiler: digest(binary), Preprocessed: make(map[string]string)}
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\n%x\n", Key(release), sha256.Sum256(binary))
-	write := func(name string, b []byte) error {
-		fmt.Fprintf(h, "%s %x\n", name, sha256.Sum256(b))
-		return os.WriteFile(filepath.Join(dir, name), b, 0600)
-	}
-	for _, name := range slices.Sorted(maps.Keys(p.files)) {
-		if err := write(name, p.files[name]); err != nil {
-			return nil, "", err
+	fmt.Fprintf(h, "%s\n%s\n", Key(plan.Release), obs.Compiler)
+	for _, f := range plan.Inputs {
+		fmt.Fprintf(h, "%s %s\n", f.Name, f.SHA256)
+		if err := os.WriteFile(filepath.Join(dir, f.Name), files[f.Name], 0600); err != nil {
+			return nil, obs, err
 		}
 	}
-	version := ""
-	if p.profile == "brownie-abi5" {
-		version = "BROWNIE_5"
-	}
-	script := version + " { global: " + strings.Join(p.symbols, "; ") + "; local: *; };\n"
-	if err := write("exports.map", []byte(script)); err != nil {
-		return nil, "", err
-	}
-	run := func(args ...string) error {
+	run := func(stage *Stage, args []string) error {
 		fmt.Fprintf(h, "%q\n", args)
 		cmd := exec.CommandContext(ctx, cc, args...)
 		cmd.Dir = dir
-		if log, err := cmd.CombinedOutput(); err != nil {
+		stage.Calls++
+		start := time.Now()
+		log, err := cmd.CombinedOutput()
+		stage.ElapsedNS += time.Since(start).Nanoseconds()
+		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -74,41 +89,29 @@ func (p *Project) Build(parent context.Context, release bool) ([]byte, string, e
 		}
 		return nil
 	}
-	opt := "-O0"
-	if release {
-		opt = "-O2"
-	}
-	flags := []string{"-std=gnu11", "-D_GNU_SOURCE", opt, "-fPIC", "-pthread", "-ffunction-sections", "-fdata-sections"}
-	link := []string{"-shared", "-pthread", "-Wl,--gc-sections,-z,defs,--version-script=exports.map"}
-	if p.profile == "brownie-abi5" {
-		link = append(link, "-Wl,-soname,libbrownie.so.5")
-	}
-	for _, symbol := range slices.Concat(p.imports, p.symbols) {
-		link = append(link, "-Wl,--require-defined="+symbol)
-	}
-	for i, name := range append([]string{"engine.c"}, p.sources...) {
-		unit := fmt.Sprintf("unit%d.i", i)
-		if err := run(append(flags, "-E", name, "-o", unit)...); err != nil {
-			return nil, "", err
+	for _, unit := range plan.Units {
+		if err := run(&obs.Preprocess, unit.Preprocess); err != nil {
+			return nil, obs, err
 		}
-		b, err := os.ReadFile(filepath.Join(dir, unit))
+		b, err := os.ReadFile(filepath.Join(dir, unit.Preprocess[len(unit.Preprocess)-1]))
 		if err != nil {
-			return nil, "", err
+			return nil, obs, err
 		}
-		fmt.Fprintf(h, "%x\n", sha256.Sum256(b))
-		obj := fmt.Sprintf("unit%d.o", i)
-		if err := run(append(flags, "-c", unit, "-o", obj)...); err != nil {
-			return nil, "", err
+		obs.Preprocessed[unit.Source] = digest(b)
+		fmt.Fprintln(h, obs.Preprocessed[unit.Source])
+		if err := run(&obs.Compile, unit.Compile); err != nil {
+			return nil, obs, err
 		}
-		link = append(link, obj)
 	}
-	if err := run(append(link, "-o", "library.so")...); err != nil {
-		return nil, "", err
+	if err := run(&obs.Link, plan.Link); err != nil {
+		return nil, obs, err
 	}
-	image, err := os.ReadFile(filepath.Join(dir, "library.so"))
+	image, err := os.ReadFile(filepath.Join(dir, plan.Link[len(plan.Link)-1]))
 	if err != nil {
-		return nil, "", err
+		return nil, obs, err
 	}
 	h.Write(image)
-	return image, fmt.Sprintf("%x", h.Sum(nil)), nil
+	obs.Lock = fmt.Sprintf("%x", h.Sum(nil))
+	obs.Image = digest(image)
+	return image, obs, nil
 }

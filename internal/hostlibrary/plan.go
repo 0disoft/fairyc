@@ -1,0 +1,77 @@
+package hostlibrary
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+type Input struct {
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`
+	SHA256 string `json:"sha256"`
+}
+type Unit struct {
+	Source     string   `json:"source"`
+	Preprocess []string `json:"preprocess"`
+	Compile    []string `json:"compile"`
+}
+type Plan struct {
+	Target  string   `json:"target"`
+	Profile string   `json:"profile"`
+	Release bool     `json:"release"`
+	Inputs  []Input  `json:"inputs"`
+	Units   []Unit   `json:"units"`
+	Link    []string `json:"link"`
+}
+
+func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
+// buildPlan owns all execution arguments. The sorted file inventory and
+// declaration-ordered units have distinct ordering in the v1 lock stream.
+func (p *Project) buildPlan(release bool) (Plan, map[string][]byte) {
+	plan := Plan{Target: linuxTarget, Profile: p.profile, Release: release}
+	files := maps.Clone(p.files)
+	add := func(name, kind string) {
+		plan.Inputs = append(plan.Inputs, Input{name, kind, digest(files[name])})
+	}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		kind := "generated"
+		switch {
+		case name == manifest:
+			kind = "manifest"
+		case slices.Contains(p.headers, name):
+			kind = "header"
+		case slices.Contains(p.sources, name):
+			kind = "source"
+		}
+		add(name, kind)
+	}
+	version := ""
+	if p.profile == "brownie-abi5" {
+		version = "BROWNIE_5"
+	}
+	files["exports.map"] = []byte(version + " { global: " + strings.Join(p.symbols, "; ") + "; local: *; };\n")
+	add("exports.map", "exports")
+	opt := "-O0"
+	if release {
+		opt = "-O2"
+	}
+	flags := []string{"-std=gnu11", "-D_GNU_SOURCE", opt, "-fPIC", "-pthread", "-ffunction-sections", "-fdata-sections"}
+	link := []string{"-shared", "-pthread", "-Wl,--gc-sections,-z,defs,--version-script=exports.map"}
+	if p.profile == "brownie-abi5" {
+		link = append(link, "-Wl,-soname,libbrownie.so.5")
+	}
+	for _, symbol := range slices.Concat(p.imports, p.symbols) {
+		link = append(link, "-Wl,--require-defined="+symbol)
+	}
+	for i, name := range append([]string{"engine.c"}, p.sources...) {
+		unit, obj := fmt.Sprintf("unit%d.i", i), fmt.Sprintf("unit%d.o", i)
+		plan.Units = append(plan.Units, Unit{name, append(slices.Clone(flags), "-E", name, "-o", unit), append(slices.Clone(flags), "-c", unit, "-o", obj)})
+		link = append(link, obj)
+	}
+	plan.Link = append(link, "-o", "library.so")
+	return plan, files
+}

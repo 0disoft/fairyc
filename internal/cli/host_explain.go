@@ -1,0 +1,88 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"reflect"
+
+	"github.com/0disoft/fairyc/internal/hostlibrary"
+	"github.com/0disoft/fairyc/internal/nativeinput"
+)
+
+const hostReportSchema = "fairyc.host-build/v1"
+
+type hostBuildReport struct {
+	Schema     string   `json:"schema"`
+	Status     string   `json:"status"`
+	Output     string   `json:"output"`
+	Comparison string   `json:"comparison"`
+	Changes    []string `json:"changes"`
+	hostlibrary.Observation
+}
+
+func readHostBaseline(ctx context.Context, root, path string) (*hostBuildReport, error) {
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	b, err := nativeinput.Read(dir, path, 1<<20, (nativeinput.LoadOptions{Context: ctx}).WithDefaults())
+	if err != nil {
+		return nil, err
+	}
+	var prev hostBuildReport
+	if err = json.Unmarshal(b, &prev); err != nil || prev.Schema != hostReportSchema || prev.Status != "published" || prev.Plan.Target == "" || len(prev.Plan.Units) == 0 || len(prev.Lock) != 64 {
+		return nil, fmt.Errorf("expected a published %s report", hostReportSchema)
+	}
+	return &prev, nil
+}
+
+// A baseline explains observed differences only. Never authorize publication
+// or select tool arguments from the baseline.
+func hostReport(obs hostlibrary.Observation, prev *hostBuildReport, output, status string) hostBuildReport {
+	r := hostBuildReport{Schema: hostReportSchema, Status: status, Output: output, Comparison: "unavailable", Changes: []string{}, Observation: obs}
+	if prev == nil {
+		return r
+	}
+	a, b := prev.Plan, obs.Plan
+	if prev.Compiler != obs.Compiler {
+		r.Changes = append(r.Changes, "compiler")
+	}
+	if a.Target != b.Target || a.Profile != b.Profile || a.Release != b.Release || !reflect.DeepEqual(a.Units, b.Units) || !reflect.DeepEqual(a.Link, b.Link) {
+		r.Changes = append(r.Changes, "configuration")
+	}
+	before := make(map[string]hostlibrary.Input)
+	for _, f := range a.Inputs {
+		before[f.Name] = f
+	}
+	for _, f := range b.Inputs {
+		if before[f.Name] != f {
+			r.Changes = append(r.Changes, f.Kind+":"+f.Name)
+		}
+		delete(before, f.Name)
+	}
+	if len(before) > 0 {
+		r.Changes = append(r.Changes, "removed_inputs")
+	}
+	if !maps.Equal(prev.Preprocessed, obs.Preprocessed) {
+		for _, u := range b.Units {
+			if prev.Preprocessed[u.Source] != obs.Preprocessed[u.Source] {
+				r.Changes = append(r.Changes, "preprocessed:"+u.Source)
+			}
+		}
+	}
+	if prev.Image != obs.Image {
+		r.Changes = append(r.Changes, "image")
+	}
+	if len(r.Changes) == 0 && prev.Lock != obs.Lock {
+		r.Changes = append(r.Changes, "lock")
+	}
+	r.Comparison = "unchanged"
+	if len(r.Changes) > 0 {
+		r.Comparison = "changed"
+	}
+	return r
+}

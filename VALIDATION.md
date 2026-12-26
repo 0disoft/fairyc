@@ -1705,3 +1705,36 @@ log for the [external review](tools/consumer-v4/README.md#external-observations)
 Only a real independent run may use decision.mjs --release with the
 independentOperator lane. Browser diagnostics and performance holds
 remain separate. No tag, installed file or release status changes here.
+
+### Host build plan and timing baseline
+
+Use Linux AMD64 with GCC and GNU ld. Run the CLI tests, including both
+profiles, actual C consumption, dry-run immutability, toolchain and input
+changes. The [host build explanation](docs/cli/stable-cli-contract-v0.md#explain-a-locked-host-build)
+does not enable caching.
+
+```sh
+go test -mod=readonly -count=1 ./internal/hostlibrary
+go test -mod=readonly -count=1 ./internal/cli -run '^TestHostLibrary'
+```
+
+Use two trusted, dependency-free, release or development locked inputs.
+Use the cabi example from the CLI contract with a reference build/test.so
+and the staged Brownie engine with build/libbrownie.so.5. Generate the
+reference images and matching locks using the previous compiler on the
+same machine. Use absolute CLI and workspace paths and new result directories
+outside the workspaces. Keep the toolchain fixed and run sequentially.
+
+```sh
+node tools/brownie-baseline/host-build.mjs "$FAIRYC" "$SMALL" "$OUT/small" 30 development
+node tools/brownie-baseline/host-build.mjs "$FAIRYC" "$ENGINE" "$OUT/engine" 30 development
+```
+
+Each set uses a new workspace copy with no existing output. First and
+unchanged runs must match the reference bytes. The third appends a
+comment to one declared C source, keeping the original lock. This measures
+rejection after a real link, not the cost of a successful update. The
+previous output must remain intact. OS caches are not flushed. Record
+process wall time separately from GCC stage totals and keep each JSON
+sample. Compare like profiles only. To measure release mode, supply release
+locks and reference images and use `release` as the final argument.
