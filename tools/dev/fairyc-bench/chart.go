@@ -205,28 +205,6 @@ func (s scene) svg() string {
 	return b.String()
 }
 
-func summaryGroups(r Receipt) (string, []series, bool) {
-	workload := r.Options.Workloads[0]
-	for _, name := range r.Options.Workloads {
-		if name == "many-modules" {
-			workload = name
-		}
-	}
-	filtered := r
-	filtered.Options.Workloads = []string{workload}
-	filtered.Cases = nil
-	for _, c := range r.Cases {
-		if c.Workload == workload && (c.Profile == "dev" || c.Profile == "small-dev") {
-			filtered.Cases = append(filtered.Cases, c)
-		}
-	}
-	development := len(filtered.Cases) > 0
-	if !development {
-		filtered.Cases = r.Cases
-	}
-	return workload, seriesFor(filtered, workload), development
-}
-
 func summaryChart(r Receipt, codes ...string) scene {
 	locale := chartLocale(codes)
 	t := translator(locale)
@@ -237,39 +215,24 @@ func summaryChart(r Receipt, codes ...string) scene {
 	}
 	s := chartHeader(r, t("Build footprint"), locale)
 	s.text(32, 99, 13, muted, t("%s | %d source edits | %s", t(workload), r.Options.Edits, t(profiles)))
-	maximum := 1.0
-	for _, g := range groups {
-		total := 0.0
-		for _, c := range g.Cases {
-			total += float64(finalSample(c).Footprint.Total)
-		}
-		maximum = max(maximum, total/float64(len(g.Cases)))
-	}
+	summaries, maximum := summarizeFootprints(groups)
 	y := 132.0
-	for _, g := range groups {
-		project, shared, temporary := 0.0, 0.0, 0.0
-		for _, c := range g.Cases {
-			f := finalSample(c).Footprint
-			project += float64(f.Total - f.SharedCache - f.Temporary)
-			shared += float64(f.SharedCache)
-			temporary += float64(f.Temporary)
-		}
-		n := float64(len(g.Cases))
-		label := map[string]string{"fairy": "Fairy C", "zig": "Zig", "rust": "Rust", "c": "C"}[g.Language]
-		if g.Profile != "dev" {
-			label += " / " + t(g.Profile)
+	for _, item := range summaries {
+		label := item.label
+		if item.profile != "dev" {
+			label += " / " + t(item.profile)
 		}
 		s.text(32, y+19, 16, ink, label)
 		s.rect(250, y, 590, 26, "#e9eef3")
 		x := 250.0
-		for i, b := range []float64{project, shared, temporary} {
-			w := b / n / maximum * 590
+		for i, b := range []float64{item.project, item.shared, item.temporary} {
+			w := b / maximum * 590
 			if w > 0 {
 				s.rect(x, y, w, 26, []string{bucketColors[0], bucketColors[5], bucketColors[6]}[i])
 				x += w
 			}
 		}
-		s.text(860, y+19, 16, ink, bytesLabel((project+shared+temporary)/n))
+		s.text(860, y+19, 16, ink, bytesLabel(item.chartTotal))
 		y += 48
 	}
 	if len(groups) == 0 {
