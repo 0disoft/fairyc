@@ -73,8 +73,8 @@ func runLock(ctx context.Context, args []string, root string, out, stderr io.Wri
 }
 
 type lockRequest struct {
-	native, release, debug, verify   bool
-	prepare, all, dryRun, json, host bool
+	native, release, debug, verify              bool
+	prepare, all, dryRun, json, host, hostCache bool
 }
 
 type preparationEntry struct {
@@ -115,14 +115,17 @@ func preparationSuggestion(entries []preparationEntry) string {
 }
 
 func runPrepare(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
-	flags, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--release"}, {Name: "--all"}, {Name: "--host-library"}, {Name: "--dry-run"}, {Name: "--json"}}}, func(string, string) error { return nil })
+	flags, err := parseCommandFlags(args, flagSchema{Command: "prepare", Flags: []flagDefinition{{Name: "--release"}, {Name: "--all"}, {Name: "--host-library"}, {Name: "--cache"}, {Name: "--dry-run"}, {Name: "--json"}}}, func(string, string) error { return nil })
 	if err != nil {
 		return invocationError(stderr, err.Error())
 	}
 	if flags["--release"] && flags["--all"] {
 		return invocationError(stderr, "choose either --release or --all")
 	}
-	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, host: flags["--host-library"], release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
+	if flags["--cache"] && !flags["--host-library"] {
+		return invocationError(stderr, "prepare --cache requires --host-library")
+	}
+	return prepareLock(ctx, root, lockRequest{native: true, prepare: true, hostCache: flags["--cache"], host: flags["--host-library"], release: flags["--release"], all: flags["--all"], dryRun: flags["--dry-run"], json: flags["--json"]}, out, stderr)
 }
 
 func sourceLockStatus(doc lockfile.Document, readErr error, w workspaceloader.Workspace) (string, error) {

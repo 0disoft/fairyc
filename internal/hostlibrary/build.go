@@ -1,6 +1,7 @@
 package hostlibrary
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -8,7 +9,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"time"
+
+	"github.com/0disoft/fairyc/internal/cdriver"
 )
 
 const linuxTarget = "x86_64-linux-gnu"
@@ -25,7 +29,13 @@ type Stage struct {
 	Calls     int   `json:"calls"`
 	ElapsedNS int64 `json:"elapsedNs"`
 }
+type CacheReport struct {
+	Status  string   `json:"status"`
+	Objects []string `json:"objectsReused"`
+	Image   string   `json:"image"`
+}
 type Observation struct {
+	Cache        *CacheReport      `json:"cache,omitempty"`
 	Plan         Plan              `json:"plan"`
 	Compiler     string            `json:"compilerSha256"`
 	Preprocessed map[string]string `json:"preprocessed"`
@@ -44,6 +54,15 @@ func (p *Project) Build(parent context.Context, release bool) ([]byte, string, e
 // Run the same real link even for a dry run. Only the original v1 inputs
 // enter the lock digest. Timing and presentation are never part of the key.
 func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, Observation, error) {
+	return p.execute(parent, release, false, "")
+}
+
+// BuildCached primes the cache on preparation (no expected lock). Only
+// locked builds may consume entries and still verify the final digest.
+func (p *Project) BuildCached(parent context.Context, release bool, expected string) ([]byte, Observation, error) {
+	return p.execute(parent, release, true, expected)
+}
+func (p *Project) execute(parent context.Context, release, enabled bool, expected string) ([]byte, Observation, error) {
 	var obs Observation
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return nil, obs, fmt.Errorf("host libraries require Linux AMD64 GCC")
@@ -65,22 +84,33 @@ func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, O
 	}
 	plan, files := p.buildPlan(release)
 	obs = Observation{Plan: plan, Compiler: digest(binary), Preprocessed: make(map[string]string)}
-	h := sha256.New()
-	fmt.Fprintf(h, "%s\n%s\n", Key(plan.Release), obs.Compiler)
+	var cache *cdriver.HostCache
+	if enabled {
+		obs.Cache = &CacheReport{Objects: []string{}, Image: "bypass"}
+		cache, obs.Cache.Status = cdriver.OpenHostCache(ctx, cc)
+		if cache != nil {
+			defer cache.Close()
+		}
+	}
+	var h bytes.Buffer
+	fmt.Fprintf(&h, "%s\n%s\n", Key(plan.Release), obs.Compiler)
 	for _, f := range plan.Inputs {
-		fmt.Fprintf(h, "%s %s\n", f.Name, f.SHA256)
+		fmt.Fprintf(&h, "%s %s\n", f.Name, f.SHA256)
 		if err := os.WriteFile(filepath.Join(dir, f.Name), files[f.Name], 0600); err != nil {
 			return nil, obs, err
 		}
 	}
+	var trace []byte
 	run := func(stage *Stage, args []string) error {
-		fmt.Fprintf(h, "%q\n", args)
 		cmd := exec.CommandContext(ctx, cc, args...)
 		cmd.Dir = dir
 		stage.Calls++
 		start := time.Now()
 		log, err := cmd.CombinedOutput()
 		stage.ElapsedNS += time.Since(start).Nanoseconds()
+		if stage == &obs.Link {
+			trace = log
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -89,7 +119,9 @@ func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, O
 		}
 		return nil
 	}
+	var objects []string
 	for _, unit := range plan.Units {
+		fmt.Fprintf(&h, "%q\n", unit.Preprocess)
 		if err := run(&obs.Preprocess, unit.Preprocess); err != nil {
 			return nil, obs, err
 		}
@@ -98,20 +130,75 @@ func (p *Project) BuildObserved(parent context.Context, release bool) ([]byte, O
 			return nil, obs, err
 		}
 		obs.Preprocessed[unit.Source] = digest(b)
-		fmt.Fprintln(h, obs.Preprocessed[unit.Source])
-		if err := run(&obs.Compile, unit.Compile); err != nil {
+		fmt.Fprintln(&h, obs.Preprocessed[unit.Source])
+
+		fmt.Fprintf(&h, "%q\n", unit.Compile)
+		obj := unit.Compile[len(unit.Compile)-1]
+		objects = append(objects, obj)
+		path := filepath.Join(dir, obj)
+		// Embedded assembler may read files that preprocessing did not see.
+		if cache != nil && (bytes.Contains(b, []byte(".incbin")) || bytes.Contains(b, []byte(".include")) || bytes.Contains(b, []byte("#pragma GCC pch_preprocess"))) {
+			obs.Cache.Status = "untracked_inputs"
+			cache = nil
+		}
+		if cache != nil {
+			key := cache.ObjectKey(plan.Target, plan.Profile, obs.Compiler, digest(files[unit.Source]), obs.Preprocessed[unit.Source], unit.Compile)
+			if expected != "" && cache.Restore(key, path) {
+				obs.Cache.Objects = append(obs.Cache.Objects, unit.Source)
+				continue
+			}
+			if err := run(&obs.Compile, unit.Compile); err != nil {
+				return nil, obs, err
+			}
+			cache.RememberObject(key, path)
+		} else if err := run(&obs.Compile, unit.Compile); err != nil {
 			return nil, obs, err
 		}
 	}
-	if err := run(&obs.Link, plan.Link); err != nil {
-		return nil, obs, err
+	fmt.Fprintf(&h, "%q\n", plan.Link)
+	finish := func(image []byte) string {
+		sum := sha256.New()
+		sum.Write(h.Bytes())
+		sum.Write(image)
+		return fmt.Sprintf("%x", sum.Sum(nil))
+	}
+	prefix := sha256.Sum256(h.Bytes())
+	if cache != nil && expected != "" && len(obs.Cache.Objects) == len(objects) {
+		image := cache.Image(prefix, func(b []byte) bool { return finish(b) == expected })
+		if image != nil {
+			obs.Cache.Image = "hit"
+			obs.Lock = expected
+			obs.Image = digest(image)
+			return image, obs, ctx.Err()
+		}
+	}
+	args := plan.Link
+	if cache != nil {
+		args = append(slices.Clone(args), "-Wl,--dependency-file=link.d,--verbose")
+	}
+	if err := run(&obs.Link, args); err != nil {
+		if cache == nil || ctx.Err() != nil {
+			return nil, obs, err
+		}
+		// An older linker may not support dependency reporting.
+		if err := run(&obs.Link, plan.Link); err != nil {
+			return nil, obs, err
+		}
+		trace = nil
 	}
 	image, err := os.ReadFile(filepath.Join(dir, plan.Link[len(plan.Link)-1]))
 	if err != nil {
 		return nil, obs, err
 	}
-	h.Write(image)
-	obs.Lock = fmt.Sprintf("%x", h.Sum(nil))
+	obs.Lock = finish(image)
 	obs.Image = digest(image)
-	return image, obs, nil
+	if cache != nil {
+		if !cache.Unchanged() {
+			return nil, obs, fmt.Errorf("host toolchain changed during build")
+		}
+		if (expected == "" || obs.Lock == expected) && cache.RememberImage(prefix, dir, trace, objects, image) {
+			obs.Cache.Image = "stored"
+		}
+	}
+	return image, obs, ctx.Err()
 }

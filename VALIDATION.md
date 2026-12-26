@@ -1738,3 +1738,18 @@ previous output must remain intact. OS caches are not flushed. Record
 process wall time separately from GCC stage totals and keep each JSON
 sample. Compare like profiles only. To measure release mode, supply release
 locks and reference images and use `release` as the final argument.
+
+### Linux host cache validation
+
+Run on Linux AMD64 with packaged GCC and GNU ld supporting dependency
+reports. Append `--cache` to each baseline command, using new output
+directories. Each triplet has an isolated user cache. For N translation
+units expect N preprocess calls throughout, N/0/1 compiles and 1/0/1
+links. Require an unchanged image hit and exit 6 on the edit. Compare
+wall-clock p95 with the previous development baseline on the same host.
+Target at least 50% lower unchanged time and at most 5% higher first
+time. Keep the cache opt-in even when the targets pass.
+
+```sh
+go test -mod=readonly -count=1 ./internal/cdriver ./internal/hostlibrary ./internal/cli -run '^TestHost'
+```

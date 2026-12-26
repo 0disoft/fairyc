@@ -165,8 +165,8 @@ The dry run compiles and links in temporary storage. It publishes neither
 a lock nor a library. The development and release keys use `host-development`
 and `host-release` under `x86_64-linux-gnu/` in fairy.lock. Omit `--all` to
 prepare development alone, or use `--release` for release alone. Both profiles
-must succeed before an all-profile update. Each locked build recompiles and
-checks GCC, fixed arguments, manifest bytes, host files, generated source,
+must succeed before an all-profile update. By default, each locked build
+recompiles and checks GCC, fixed arguments, manifest bytes, host files, generated source,
 preprocessed translation units and linked bytes. Re-prepare after reviewing
 changes. Non-reproducible C inputs such as current timestamps can invalidate
 a lock. Keep separate copies of the previous lock and library for rollback.
@@ -182,6 +182,39 @@ The `brownie-abi5` profile selects the reviewed engine root set and fixed
 versioned exports. It requires sorted imports, fc5.h and bridge.inc. See
 [host staging](../../VALIDATION.md#linux-host-library-rehearsal) for the
 pinned host files. A successful link does not qualify an engine for deployment.
+
+### Reuse Linux host builds
+
+Add `--cache` to `prepare --host-library` to populate the local cache
+during a full build. Preparation never consumes cached objects or images.
+A dry run neither reads nor writes this cache. To opt in independently
+on a locked build, use the following command.
+
+```sh
+fairyc build-lib --host-library --locked --cache --output build/libdemo.so \
+  --explain-build --json
+```
+
+Every unit still runs through the preprocessor. Object reuse requires
+matching source and preprocessed hashes, target, profile, flags and
+local GCC toolchain identity. Unsupported drivers, unknown specs or
+an unavailable store fall back to ordinary builds. Use a trusted local
+user cache only. The bounded `fairyc/native-host-v1` store relies on
+local file metadata for tool and dependency changes.
+
+Link reuse additionally requires all objects, the ordered lock inputs
+(including the version script), GNU ld dependency and search evidence
+from the original link, unchanged file signatures and a matching lock
+recomputed with the image bytes. Missing evidence forces a real link.
+Link evidence flags are observational and excluded from the logical plan.
+A linker rejecting these flags can cause a second, ordinary link attempt.
+Input and lock rechecks still precede publication. Omit `--cache` to
+force the original full build with the same lock format.
+
+With the option, the build report includes `cache.status` (enabled or
+a bypass reason), `cache.objectsReused` (source names in build order)
+and `cache.image` (hit, stored or bypass). Counters record actual calls.
+Toolchain probes are outside the three stage counters.
 
 ### Explain a locked host build
 

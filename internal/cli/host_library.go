@@ -38,18 +38,23 @@ func prepareHostLibrary(ctx context.Context, root string, w workspaceloader.Work
 		profiles = append(profiles, true)
 	}
 	for _, release := range profiles {
-		_, sum, err := p.Build(ctx, release)
+		var obs hostlibrary.Observation
+		if req.hostCache && !req.dryRun {
+			_, obs, err = p.BuildCached(ctx, release, "")
+		} else {
+			_, obs, err = p.BuildObserved(ctx, release)
+		}
 		if err != nil {
 			return err
 		}
-		report.Native = append(report.Native, recordNativeEntry(doc, hostlibrary.Key(release), sum))
+		report.Native = append(report.Native, recordNativeEntry(doc, hostlibrary.Key(release), obs.Lock))
 	}
 	return checkHostInputs(ctx, root, p, *doc)
 }
 
 func buildHostLibrary(ctx context.Context, args []string, root string, out, stderr io.Writer) int {
 	var output, baseline string
-	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--explain-build"}, {Name: "--json"}, {Name: "--compare-build", Kind: flagScalar}, {Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
+	flags, err := parseCommandFlags(args, flagSchema{Command: "build-lib", Flags: []flagDefinition{{Name: "--cache"}, {Name: "--explain-build"}, {Name: "--json"}, {Name: "--compare-build", Kind: flagScalar}, {Name: "--host-library"}, {Name: "--locked"}, {Name: "--release"}, {Name: "--output", Kind: flagScalar}}, Required: []string{"--host-library", "--locked", "--output"}}, func(flag, value string) error {
 		if flag == "--compare-build" {
 			if _, err := validateBuildOutput(value); err != nil || !strings.HasSuffix(value, ".json") {
 				return fmt.Errorf("expected a build/ path ending in .json")
@@ -104,7 +109,13 @@ func buildHostLibrary(ctx context.Context, args []string, root string, out, stde
 	if err = p.Emit(w); err != nil {
 		return buildFailure(stderr, err)
 	}
-	image, obs, err := p.BuildObserved(ctx, release)
+	var image []byte
+	var obs hostlibrary.Observation
+	if flags["--cache"] {
+		image, obs, err = p.BuildCached(ctx, release, expected)
+	} else {
+		image, obs, err = p.BuildObserved(ctx, release)
+	}
 	if err != nil {
 		return buildFailure(stderr, err)
 	}

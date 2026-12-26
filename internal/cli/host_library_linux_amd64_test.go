@@ -176,3 +176,108 @@ func TestHostLibraryExplain(t *testing.T) {
 	write("build/previous.json", "{}")
 	run(compare, ExitBuildFailure)
 }
+
+func TestHostLibraryCache(t *testing.T) {
+	root := boundaryProject(t, "v4")
+	putBoundary(t, root, "extern C offset(x: i32) -> i32\nexport answer(x: i32) -> i32 { return unsafe { offset(x) } }\n")
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	if err := os.Mkdir(filepath.Join(root, "host"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("fairy.host.json", `{"schema":"fairyc.host-library/v1","profile":"cabi","sources":["host.c","other.c"],"headers":["config.h","inner.h"],"imports":["offset"],"exports":["main::answer=fairy_answer"]}`)
+	write("host/inner.h", "#define VALUE 2\n")
+	write("host/config.h", "#include \"inner.h\"\n")
+	write("host/host.c", "#include \"config.h\"\nint offset(int x){return x+VALUE;}\n")
+	write("host/other.c", "int other(void){return 0;}\n")
+	run := func(args string, want int) string {
+		t.Helper()
+		code, out, msg := runForTest(strings.Fields(args), root)
+		if code != want {
+			t.Fatalf("%s: %d %s %s", args, code, msg, out)
+		}
+		return out
+	}
+	const prepare = "prepare --host-library --cache"
+	const base = "build-lib --host-library --locked --output build/test.so --explain-build --json"
+	run("prepare --cache", ExitInvalidInvocation)
+	run(prepare+" --dry-run --json", 0)
+	if entries, err := os.ReadDir(cache); err != nil || len(entries) != 0 {
+		t.Fatal(entries, err)
+	}
+	run(prepare+" --all", 0)
+	build := func(extra string, code int) hostBuildReport {
+		t.Helper()
+		var r hostBuildReport
+		if err := json.Unmarshal([]byte(run(base+extra, code)), &r); err != nil {
+			t.Fatal(err)
+		}
+		if r.Preprocess.Calls != 3 {
+			t.Fatal(r)
+		}
+		return r
+	}
+	full := build("", 0)
+	if full.Cache != nil || full.Compile.Calls != 3 || full.Link.Calls != 1 {
+		t.Fatal(full)
+	}
+	hit := build(" --cache", 0)
+	if hit.Lock != full.Lock || hit.Image != full.Image || hit.Cache == nil {
+		t.Fatal(hit)
+	}
+	if hit.Cache.Status == "unsupported_toolchain" || hit.Cache.Status == "unknown_specs" || hit.Cache.Status == "unknown_tools" || hit.Cache.Status == "unknown_search" {
+		if hit.Compile.Calls != 3 || hit.Link.Calls != 1 {
+			t.Fatal(hit)
+		}
+		return
+	}
+	if hit.Compile.Calls != 0 || len(hit.Cache.Objects) != 3 {
+		t.Fatal(hit)
+	}
+	if hit.Cache.Image == "hit" && hit.Link.Calls != 0 {
+		t.Fatal(hit)
+	}
+	if hit.Cache.Image != "hit" && (hit.Cache.Image != "bypass" || hit.Link.Calls == 0) {
+		t.Fatal(hit)
+	}
+	release := build(" --cache --release", 0)
+	if release.Lock == hit.Lock || release.Compile.Calls != 0 {
+		t.Fatal(release)
+	}
+	before := remoteTree(t, root)
+	write("host/inner.h", "#define VALUE 3\n")
+	partial := build(" --cache --release", ExitBuildFailure)
+	if partial.Compile.Calls != 1 || partial.Link.Calls == 0 || !slices.Equal(partial.Cache.Objects, []string{"engine.c", "other.c"}) {
+		t.Fatal(partial)
+	}
+	write("host/inner.h", "#define VALUE 2\n")
+	if !reflect.DeepEqual(remoteTree(t, root), before) {
+		t.Fatal("rejected cache build changed output")
+	}
+	if err := filepath.WalkDir(cache, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		return os.WriteFile(path, []byte("corrupt"), 0600)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	repair := build(" --cache", 0)
+	if repair.Compile.Calls != 3 || repair.Link.Calls == 0 || repair.Image != full.Image {
+		t.Fatal(repair)
+	}
+	t.Setenv("CPATH", t.TempDir())
+	bypass := build(" --cache", 0)
+	if bypass.Cache.Status != "unsupported_toolchain" || bypass.Compile.Calls != 3 || bypass.Link.Calls != 1 {
+		t.Fatal(bypass)
+	}
+}
