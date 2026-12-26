@@ -134,7 +134,7 @@ func TestHostOffsetConsumers(t *testing.T) {
 				if cpp {
 					lang = "/TP"
 				}
-				execute(tc.Path, "/nologo", lang, "consumer.c", "fairyc_exports.lib", "/Fe:consumer.exe")
+				execute(tc.Path, "/nologo", lang, "consumer.c", "/Fe:consumer.exe", "/link", "fairyc_exports.lib")
 			} else {
 				compiler, lang := "gcc", "c"
 				if cpp {
