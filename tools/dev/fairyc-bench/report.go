@@ -69,8 +69,12 @@ func validateReceipt(r Receipt) error {
 		return errors.New("invalid run settings")
 	}
 	for _, setting := range []struct{ values, allowed []string }{{r.Options.Languages, []string{"fairy", "zig", "rust", "c"}}, {r.Options.Profiles, []string{"dev", "release", "small-dev"}}, {r.Options.Workloads, availableWorkloads}} {
-		if _, err := selection(strings.Join(setting.values, ","), setting.allowed...); err != nil {
+		values, err := selection(strings.Join(setting.values, ","), setting.allowed...)
+		if err != nil {
 			return err
+		}
+		if !slices.Equal(values, setting.values) {
+			return fmt.Errorf("invalid receipt selection %q: expected one exact identifier per entry", setting.values)
 		}
 	}
 	expected := 0

@@ -148,3 +148,24 @@ func TestSingleLocaleRender(t *testing.T) {
 		t.Fatal("unsupported locale created output")
 	}
 }
+
+func TestRenderRejectsNoncanonicalMatrixEntries(t *testing.T) {
+	for _, name := range []string{"c,rust", " c", "dev,release", "tokenizer,file-search"} {
+		r := fixtureReceipt()
+		switch name {
+		case "dev,release":
+			r.Options.Profiles[0], r.Cases[0].Profile = name, name
+		case "tokenizer,file-search":
+			r.Options.Workloads[0], r.Cases[0].Workload = name, name
+		default:
+			r.Options.Languages[0], r.Cases[0].Language = name, name
+		}
+		output := filepath.Join(t.TempDir(), "report")
+		if err := renderLocales(r, output, []string{"en"}); err == nil {
+			t.Fatalf("accepted %q", name)
+		}
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Fatalf("created output for %q: %v", name, err)
+		}
+	}
+}
