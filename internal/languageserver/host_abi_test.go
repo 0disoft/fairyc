@@ -94,6 +94,38 @@ func TestHostABIReview(t *testing.T) {
 	query(2, current.Plan, true)
 	query(1, current.Plan, false)
 	query(2, base.Plan, false)
+	rejectEdit := func(path string) string {
+		t.Helper()
+		other := fileURI(filepath.Join(root, path))
+		send(t, &s, 0, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": other, "version": 1, "languageId": "fairyc", "text": "helper2() -> i32 { return 0 }\n"}})
+		send(t, &s, 0, "textDocument/didChange", map[string]any{"textDocument": documentID{other, 2}, "contentChanges": []any{map[string]any{"range": Range{Position{10, 0}, Position{10, 0}}, "text": "x"}}})
+		if doc := s.docs[other]; doc == nil || !doc.needsFullText {
+			t.Fatal("expected rejected edit", other)
+		}
+		return other
+	}
+	rejectEdit("scratch.fy")
+	out.Reset()
+	send(t, &s, 2, "fairyc/hostABI", map[string]any{"textDocument": documentID{uri, 2}, "baseline": base, "planSha256": current.Plan})
+	// Recovery publishes diagnostics before the request response.
+	wire := out.Bytes()
+	body := bytes.LastIndex(wire, []byte("\r\n\r\n"))
+	var response struct {
+		ID     int
+		Result hostlibrary.Review
+		Error  json.RawMessage
+	}
+	if body < 0 || json.Unmarshal(wire[body+4:], &response) != nil || response.ID != 2 || response.Error != nil || !reflect.DeepEqual(current, response.Result) {
+		t.Fatalf("unrelated scratch edit changed ABI review: %s", wire)
+	}
+	other := rejectEdit("src/other.fy")
+	out.Reset()
+	send(t, &s, 2, "fairyc/hostABI", map[string]any{"textDocument": documentID{uri, 2}})
+	if !strings.Contains(out.String(), "-32801") {
+		t.Fatal(out.String())
+	}
+	send(t, &s, 0, "textDocument/didClose", map[string]any{"textDocument": documentID{other, 2}})
+	query(2, current.Plan, true)
 	write("host/host.c", "int offset(int x){return 0;}")
 	query(2, current.Plan, false)
 	write("build/base.json", strings.Replace(string(b), "fairy_answer", "fairy_other", 1))

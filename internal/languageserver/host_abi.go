@@ -39,10 +39,11 @@ func (s *server) hostABI(m message) error {
 	}
 	root := d.View.root
 	overlays := map[string][]byte{}
+	pending := map[string]bool{}
 	for _, opened := range s.docs {
 		if contained(root, opened.Path) {
 			if opened.needsFullText {
-				return stale()
+				pending[opened.Path] = true
 			}
 			overlays[opened.Path] = opened.Text
 		}
@@ -54,6 +55,20 @@ func (s *server) hostABI(m message) error {
 	w, err := workspaceloader.LoadEditorOverlaysContext(ctx, root, overlays)
 	if err != nil {
 		return stale()
+	}
+	// Membership can change on disk since the editor analysis. Check the
+	// sources actually loaded for this review, including unsaved new files.
+	if len(pending) > 0 {
+		for _, pkg := range w.Packages {
+			if pkg.SourceKind == workspaceloader.SourceKindSDK {
+				continue
+			}
+			for _, file := range pkg.Sources {
+				if pending[pkg.LocalSourcePath(file.Path)] {
+					return stale()
+				}
+			}
+		}
 	}
 	r, err := hostlibrary.ReviewABI(ctx, root, w, p.Baseline, p.PlanSHA256)
 	if err != nil {
